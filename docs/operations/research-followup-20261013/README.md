@@ -1,8 +1,8 @@
-# Narrow follow-up diagnostic action — not executed
+# Narrow follow-up diagnostic action — consumed
 
-This proposal exists only to classify the actual rejected Google lifecycle before a functional correction. It is not a route-success claim. Standard package/build/vercel/project configuration is unchanged, and no public diagnostic endpoint is added.
+The reviewed one-shot diagnostic action has executed. Its entitlement is consumed and must never be extended, reset or replayed. The safe observed status was `requires_action`; exact runtime evidence stays in the private coordination receipt. The functional correction is now prepared for independent source review; its phone phase remains unbound. The historical execution procedure below records the original reviewed action and is not a new authorization. It is not a route-success claim. Standard package/build/vercel/project configuration is unchanged, and no public diagnostic endpoint is added.
 
-## One concrete Root action after immutable source/SQL review
+## Original reviewed execution procedure (historical; do not repeat)
 
 1. Review the source commit/backend tree, SQL and action-generator hashes, all local PG/fixture results and explicit extra scope: one Google grounding diagnostic, then at most one native intent/plan with 8 Google/6 GH. Old global ceilings remain 16 Google/10 GH; baseline 6/0 reaches at most 15/6. Failed calls and revisions count.
 2. Install only the reviewed additive SQL in the existing `wanderful_owner_budget_v1` schema. Preserve the old singleton and original wave. The cumulative invoker constraint is extended to include the new, separately visible phase counters; existing original guard, RLS, active lease/scope checks and role restrictions remain.
