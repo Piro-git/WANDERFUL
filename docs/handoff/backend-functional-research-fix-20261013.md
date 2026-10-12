@@ -1,0 +1,9 @@
+# Functional research fix — current handoff
+
+Task branch `codex/backend-phone-20261012`, single backend writer. Current work is an immutable review proposal for exactly one server-side status diagnostic followed by a separately source-/time-bound native phase. No diagnostic or provider call, production migration, project build change, phone update or new allowance was executed in this unit.
+
+The rejected response was only classified as `provider_not_completed`; its actual lifecycle state was not retained. Source-only status logging is insufficient as a functional repair. The proposed operator action is constrained to one Fetch and closed metadata, with local validation of a completed payload and append-only cumulative accounting. Standard builds remain unchanged after an automatic review rejected a permanent build hook. See `docs/operations/research-followup-20261013/README.md` for the concrete Root-review action.
+
+Local PostgreSQL checks cover preserved old wave/singleton, monotone cumulative totals, diagnostic race/replay, one-time phone binding, expired/future/prebound inserts, disabled guards, unsafe grants, revoked key/owner, source mismatch, no reset or uncharged global increments. Fixture regressions preserve the shared research/native contract and completion gate. No actual lifecycle cause or functional route success is yet established.
+
+Next: Root reviews exact source/SQL/operator bytes and explicit operation before the single cloud diagnostic. Use the observed state to implement only documented stateless completion/continuation behavior; no incomplete/failed/tool-pending state is promoted to verified research. Native app remains unchanged. Private proofs and runtime/ledger data stay outside public Git; checkpoint publication is owned by the separate backup task.
