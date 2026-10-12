@@ -8,7 +8,7 @@ Research evidence is separate from transport history. Genuine earlier server too
 
 The one operator diagnosis was executed and consumed. Its exact deployment, safe typed result, cumulative counters and source/protection checks are recorded only in the private coordination receipt. The actual function name was not retained and is not guessed. That reproduction does not establish the exact lifecycle of the earlier phone rejection or prove a real route, photo, Saved or packing outcome. The corrected source is not deployed; phone binding remains absent pending Root's independent source review.
 
-Validation: 108 focused credential-free fixture checks passed with no failures or skips; JavaScript build/syntax check passed for 410 files. Native source and build configuration are unchanged. Previous accounting PostgreSQL checks apply to the unchanged entitlement implementation. This task commits its own branch; Root coordinates the separate GitHub backup and the iPhone owner.
+Validation: 109 focused credential-free fixture checks passed with no failures or skips; JavaScript build/syntax check passed for 410 files. Native source and build configuration are unchanged. Previous accounting PostgreSQL checks apply to the unchanged entitlement implementation. This task commits its own branch; Root coordinates the separate GitHub backup and the iPhone owner.
 
 Next: independently review this immutable patch, then select the reviewed ordinary backend deployment and bind the already authorized native phase once to its corrected tree and fresh bounded window. Do not run another operator diagnosis or reuse expired/spent admissions.
 
