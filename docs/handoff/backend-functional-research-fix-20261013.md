@@ -12,4 +12,6 @@ This is a bounded hypothesis, not documented proof that `validated` guarantees b
 
 Primary contracts: [model capabilities](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash), [function modes](https://ai.google.dev/gemini-api/docs/function-calling#function-calling-modes), [Interactions request schema](https://ai.google.dev/api/interactions-api), [builtin combinations](https://ai.google.dev/gemini-api/docs/url-context).
 
-Validation: 110 focused credential-free fixture checks passed, with no failures or skips. JavaScript build/syntax checks passed for 410 files. The private lane closed at its original expiry, verified with a GET returning 503; no grant or counter was reset.
+Validation: 118 focused credential-free fixture checks passed, with no failures or skips. JavaScript build/syntax checks passed for 410 files. The private lane closed at its original expiry, verified with a GET returning 503; no grant or counter was reset.
+
+Review follow-up: the five synthetic web-enabled native HTTP-flow fixtures omitted the now-required completed status. Their shared mock response now states completed and asserts the validated request mode. All eight local HTTP-flow variants pass. Production completion gates and provider code are unchanged in this follow-up. The earlier independent 126-pass/5-fail log is preserved privately; a fresh Root review remains required.
