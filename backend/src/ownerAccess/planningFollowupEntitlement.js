@@ -15,7 +15,9 @@ export async function followupSecurity(c){
  const g=await c.query(`SELECT t.tgname FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='wanderful_owner_budget_v1' AND NOT t.tgisinternal AND t.tgenabled='O' AND NOT p.prosecdef AND pg_get_userbyid(p.proowner)<>current_user AND p.proconfig @> ARRAY['search_path=pg_catalog']`);
  const expected=['supplement_cumulative_totals','supplement_no_truncate','supplement_totals','supplement_write','entitlement_write','entitlement_no_truncate','entitlement_totals'];
  const probe=await c.query("SELECT to_regclass('wanderful_owner_budget_v1.protocol_verification') IS NOT NULL AS installed");
- if(probe.rows[0].installed)expected.push('protocol_verification_write','protocol_verification_no_truncate','protocol_verification_totals');if(g.rows.map(x=>x.tgname).sort().join()!==expected.sort().join())throw Error('followup_guard_unavailable');
+ if(probe.rows[0].installed)expected.push('protocol_verification_write','protocol_verification_no_truncate','protocol_verification_totals');
+ const generate=await c.query("SELECT to_regclass('wanderful_owner_budget_v1.generate_content_verification') IS NOT NULL AS installed");
+ if(generate.rows[0].installed)expected.push('generate_content_verification_write','generate_content_verification_no_truncate','generate_content_verification_totals');if(g.rows.map(x=>x.tgname).sort().join()!==expected.sort().join())throw Error('followup_guard_unavailable');
 }
 export async function followupRow(c,p,phase){
  if(!/^[a-f0-9]{64}$/.test(p?.approvalSHA256??'')||!/^[a-f0-9]{40}$/.test(p?.backendTree??''))throw appAttestError('route_session_exhausted');

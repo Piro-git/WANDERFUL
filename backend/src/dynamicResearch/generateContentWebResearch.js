@@ -101,11 +101,23 @@ export function validateGenerateContentResearchRequest(body){
  generateContentResearchBody(body.contents,{readOnly:body.tools.length===1});return body;
 }
 async function stage(name,operation){try{return await operation();}catch(e){e.privateResearchStage=name;throw e;}}
-export function createGenerateContentWebResearch({apiKey,model,fetchImpl=globalThis.fetch}){
+export function generateContentResponseSummary(payload){
+ const c=Array.isArray(payload?.candidates)&&payload.candidates.length===1?payload.candidates[0]:null,meta=c?.groundingMetadata;
+ const count=(x,max)=>Array.isArray(x)&&x.length<=max?x.length:null;
+ const n=payload?.usageMetadata?.totalTokenCount;
+ const html=meta?.searchEntryPoint?.renderedContent;
+ return Object.freeze({finishReason:finishes.has(c?.finishReason)?c.finishReason:c?.finishReason===undefined?'MISSING':'UNRECOGNIZED',
+ queryCount:count(meta?.webSearchQueries,20),sourceCount:count(meta?.groundingChunks,40),supportCount:count(meta?.groundingSupports,40),
+ readCount:c?.urlContextMetadata===undefined?0:Array.isArray(c?.urlContextMetadata?.urlMetadata)&&c.urlContextMetadata.urlMetadata.length<=20?c.urlContextMetadata.urlMetadata.filter(x=>x?.urlRetrievalStatus==='URL_RETRIEVAL_STATUS_SUCCESS').length:null,
+ functionCalls:Array.isArray(c?.content?.parts)&&c.content.parts.length<=16?c.content.parts.filter(x=>x?.functionCall!==undefined).length:null,
+ attributionBytes:html===undefined?0:typeof html==='string'&&Buffer.byteLength(html)<=65536?Buffer.byteLength(html):null,
+ totalTokens:Number.isSafeInteger(n)&&n>=0&&n<=1000000?n:null});
+}
+export function createGenerateContentWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse}){
  if(typeof apiKey!=='string'||!apiKey.trim()||model!=='gemini-3.8-flash')throw new TypeError('research_configuration_missing');
  return async(request,{signal,reserveGeneration=()=>true}={})=>{
   const original={role:'user',parts:[{text:buildWebResearchInput(request)}]};
-  const interact=async(contents,readOnly=false)=>fetchBoundedJson({url:new URL(GENERATE_CONTENT_RESEARCH_URL),fetchImpl,signal,init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},body:JSON.stringify(generateContentResearchBody(contents,{readOnly}))},deadlineMs:60000,maximumDeadlineMs:60000,maximumAttempts:1,maximumResponseBytes:262144,maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
+  const interact=async(contents,readOnly=false)=>{const payload=await fetchBoundedJson({url:new URL(GENERATE_CONTENT_RESEARCH_URL),fetchImpl,signal,init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},body:JSON.stringify(generateContentResearchBody(contents,{readOnly}))},deadlineMs:60000,maximumDeadlineMs:60000,maximumAttempts:1,maximumResponseBytes:262144,maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});try{observeResponse?.(generateContentResponseSummary(payload));}catch{}return payload;};
   const first=await stage('web_generate_http',()=>interact([original]));
   const partial=await stage('web_generate_validation',()=>parseGenerateContentGrounding(first,{requireRead:false}));
   const urls=[...new Set(partial.blocks.flatMap(b=>b.citations.map(c=>c.url)))];

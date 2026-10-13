@@ -11,3 +11,8 @@ Validation: 134 selected credential-free tests passed with zero failures/skips, 
 Source-review follow-up fixes only URL-only optional empty-query inheritance and retention of real initial Search Suggestions. Supplied malformed metadata and combined attribution limits remain strict; all final source/read/citation gates are unchanged. No live action is authorized or performed.
 
 Follow-up validation: 137 focused credential-free fixtures passed (0 failures/skips), including the two independent review reproductions and all optional/malformed/query/attribution/byte-cap cases. Syntax/build checks passed for 418 files. Confidence-score validation and all STOP/final citation/exact URL/source-read/privacy gates are unchanged. No live action occurred.
+
+
+### Concrete GenerateContent verification package prepared
+
+After independent review of `67b735c`, the separate one-job/two-Google verification has concrete migration, pure activation generator, private runtime worker, selected one-off deployment config and real disposable-PostgreSQL negative tests. Source lives under `docs/operations/research-generate-content-20261013` and the named GenerateContent verification backend modules/tests. A fresh read-only live baseline still showed requests2/Google11/no GH counter (zero), no active leases, old protocol finished/used1/unsuccessful, original wave guard unchanged and new table absent. No new migration, provider request, deployment, promotion or native action was executed while preparing this package. The private action-plan receipt pins source and every executable artifact for Root review; exact activation values are frozen only after that review. Existing native source remains unchanged.
