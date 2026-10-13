@@ -22,7 +22,7 @@ for(const [state,q] of [['absent',undefined],['empty',[]],['invalid_type',{}],['
  assert.equal(calls,1);assert.equal(reserves,0);
 });
 for(const failure of ['nonstop','function','no_sources','bad_span','too_many_sources'])test(`search ${failure} cannot authorize reading`,async()=>{
- const f=payload(),c=f.candidates[0];if(failure==='nonstop')c.finishReason='MAX_TOKENS';if(failure==='function')c.content.parts=[{functionCall:{name:'private',args:{}}}];if(failure==='no_sources')delete c.groundingMetadata.groundingChunks;if(failure==='bad_span')c.groundingMetadata.groundingSupports[0].segment={partIndex:0,startIndex:100,endIndex:101};if(failure==='too_many_sources'){c.groundingMetadata.groundingChunks=Array.from({length:4},(_,i)=>({web:{uri:'https://example.org/'+i}}));delete c.groundingMetadata.groundingSupports;}
+ const f=payload(),c=f.candidates[0];if(failure==='nonstop')c.finishReason='MAX_TOKENS';if(failure==='function')c.content.parts=[{functionCall:{name:'private',args:{}}}];if(failure==='no_sources')delete c.groundingMetadata.groundingChunks;if(failure==='bad_span')c.groundingMetadata.groundingSupports[0].segment={partIndex:0,startIndex:100,endIndex:101};if(failure==='too_many_sources'){c.groundingMetadata.groundingChunks=Array.from({length:41},(_,i)=>({web:{uri:'https://example.org/'+i}}));delete c.groundingMetadata.groundingSupports;}
  let reads=0;await assert.rejects(()=>factory(async()=>Response.json(f))(request,{reserveGeneration:()=>{reads++;return true;}}));assert.equal(reads,0);
 });
 for(const bad of ['no_final_citations','wrong_read_identity','proxy_identity','invalid_queries','nonstop'])test(`final ${bad} cannot reuse earlier proof`,async()=>{
@@ -38,4 +38,20 @@ test('transport rejects combined tools, stage mismatch, extra keys and fabricate
 test('summary and private logger expose only closed query/attribution states',()=>{
  const f=payload(),s=stagedResearchResponseSummary(f);assert.ok(Object.isFrozen(s));assert.equal(s.queryMetadataState,'present');assert.equal(s.attributionState,'present');assert.ok(!JSON.stringify(s).includes('SYNTHETIC'));
  const logged=[];const logger=createPrivatePlanningLogger({info:v=>logged.push(v)});logger.info({event:'llm_first_planning_completed',diagnosticQueryMetadataState:'invalid_entries',diagnosticAttributionState:'absent',secret:'SYNTHETIC'});assert.equal(logged[0].diagnosticQueryMetadataState,'invalid_entries');logger.info({event:'llm_first_planning_completed',diagnosticQueryMetadataState:'SYNTHETIC_PRIVATE',diagnosticAttributionState:'SYNTHETIC_PRIVATE'});assert.ok(!JSON.stringify(logged).includes('SYNTHETIC'));
+});
+
+for(const invalid of [false,true])test(`five valid discovery sources select three exact read URLs; unselected final citation rejected=${invalid}`,async()=>{
+ const first=payload(),c=first.candidates[0],urls=Array.from({length:5},(_,i)=>'https://official.example.org/source-'+i);
+ c.groundingMetadata.groundingChunks=urls.map(uri=>({web:{uri,title:'Source'}}));c.groundingMetadata.groundingSupports=[{groundingChunkIndices:[0,1,2,3,4]}];
+ let calls=0,reservations=0;const run=factory(async(_url,init)=>{
+  calls++;if(calls===1)return Response.json(first);
+  const body=JSON.parse(init.body);assert.deepEqual(body.contents[1],c.content);assert.deepEqual(JSON.parse(body.contents[2].parts[0].text).urls,urls.slice(0,3));
+  const final=payload({queries:[],read:true});final.candidates[0].groundingMetadata.groundingChunks[0].web.uri=urls[invalid?4:0];final.candidates[0].urlContextMetadata.urlMetadata=urls.slice(0,3).map(retrievedUrl=>({retrievedUrl,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}));return Response.json(final);
+ });
+ if(invalid)await assert.rejects(()=>run(request,{reserveGeneration:()=>{reservations++;return true;}}));else{const web=await run(request,{reserveGeneration:()=>{reservations++;return true;}});assert.equal(web.blocks[0].citations[0].url,urls[0]);assert.deepEqual(web.searchSuggestions,[c.groundingMetadata.searchEntryPoint.renderedContent]);}
+ assert.equal(calls,2);assert.equal(reservations,1);
+});
+test('invalid fifth discovery URL still fails before bounded selection or paid read',async()=>{
+ const f=payload(),c=f.candidates[0];c.groundingMetadata.groundingChunks=Array.from({length:5},(_,i)=>({web:{uri:i===4?'http://127.0.0.1/private':'https://official.example.org/'+i}}));c.groundingMetadata.groundingSupports=[{groundingChunkIndices:[0]}];let calls=0;
+ await assert.rejects(()=>factory(async()=>{calls++;return Response.json(f);})(request,{reserveGeneration:()=>assert.fail('invalid discovery read')}));assert.equal(calls,1);
 });
