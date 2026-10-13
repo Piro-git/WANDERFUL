@@ -3,7 +3,7 @@ import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 
 const invalid=(reason='web_envelope_invalid')=>{throw Object.assign(new Error('web_research_unverified'),{code:'web_research_unverified',privateResearchValidationReason:reason});};
 export const WEB_RESEARCH_LIMITS=Object.freeze({maximumSteps:60,maximumTextCharacters:12000,maximumCitations:40,maximumSuggestionBytes:65536,timeoutMs:60000});
-function publicSourceURL(value) {
+export function publicSourceURL(value) {
   if(typeof value!=='string'||value.length>4096)return null;
   let url;try{url=new URL(value);}catch{return null;}
   if(url.protocol!=='https:'||url.username||url.password||url.port||!url.hostname.includes('.')||
@@ -14,7 +14,7 @@ function publicSourceURL(value) {
 }
 // Interactions UrlCitation offsets are UTF-8 bytes; the native envelope uses UTF-16.
 // Record only scalar boundaries, rejecting malformed Unicode rather than replacing it.
-function citationBoundaries(text) {
+export function citationBoundaries(text) {
   const boundaries=new Map([[0,0]]);let bytes=0,units=0;
   for(const scalar of text) {
     const code=scalar.codePointAt(0);
@@ -199,6 +199,13 @@ export function validateWebResearchEnvelope(web) {
     !Array.isArray(web.retrievedSourceURLs)||!web.retrievedSourceURLs.length||web.retrievedSourceURLs.length>20||
     web.retrievedSourceURLs.some(u=>typeof u!=='string'||publicSourceURL(u)!==u)||
     web.observedSearchQueries!=null&&(!Number.isSafeInteger(web.observedSearchQueries)||web.observedSearchQueries<0||web.observedSearchQueries>20*WEB_RESEARCH_LIMITS.maximumSteps))invalid();
+  if(web.provenance!==undefined){
+    const p=web.provenance;
+    if(p?.protocol!=='gemini_generate_content'||p.finishReason!=='STOP'||!['answer_response','final_readback'].includes(p.answerStage)||!['answer_response','initial_search'].includes(p.queryStage)||
+      typeof p.readbackUsed!=='boolean'||p.readbackUsed!==(p.answerStage==='final_readback')||p.queryStage==='initial_search'&&!p.readbackUsed||web.observedSearchCalls!=null||p.reportedQueryCount!==web.observedSearchQueries||
+      !(p.reportedQueryCount>0)||!Number.isSafeInteger(p.groundingSourceCount)||p.groundingSourceCount<1||p.groundingSourceCount>40||
+      p.successfulReadCount!==web.retrievedSourceURLs.length)invalid('search_evidence_missing');
+  }
   // Legacy envelopes had only a positive query count. New unknown totals need
   // explicit successful call evidence; omission must not pass vacuously.
   if(web.observedSearchCalls==null?!(web.observedSearchQueries>0):

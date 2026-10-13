@@ -1,3 +1,4 @@
+import {createGenerateContentWebResearch} from './generateContentWebResearch.js';
 import {createGenericConditionLookup,createGeminiConditionExtraction} from './genericConditions.js';
 import {createSourceDocumentLookup} from './sourceDocuments.js';
 import {createGeminiQualityReview} from './quality.js';
@@ -10,11 +11,17 @@ import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
 import {selectedPlanningConfiguration} from '../llmPlanning/adapters/selectedIntentPlanningAdapter.js';
 
+export function selectedWebResearchFactory(env){
+ if(env.DYNAMIC_WEB_RESEARCH_PROTOCOL===undefined||env.DYNAMIC_WEB_RESEARCH_PROTOCOL==='interactions')return createGeminiWebResearch;
+ if(env.DYNAMIC_WEB_RESEARCH_PROTOCOL==='generate_content')return createGenerateContentWebResearch;
+ throw new TypeError('research_configuration_missing');
+}
+
 export function createCurrentInformationDependency({env,fetchImpl}) {
   const config=selectedPlanningConfiguration(env);
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   return createGenericConditionLookup({
-    researchWeb:createGeminiWebResearch({apiKey:config.apiKey,model:config.model,fetchImpl}),
+    researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl}),
     extractConditions:createGeminiConditionExtraction({apiKey:config.apiKey,model:config.model,fetchImpl}),
     userAgent:env.DYNAMIC_RESEARCH_USER_AGENT
   });
@@ -27,7 +34,7 @@ export function createDynamicDependencies({env,fetchImpl,provider,webResearchEna
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   return {
-    ...(webResearchEnabled ? {researchWeb:createGeminiWebResearch({apiKey:config.apiKey,model:config.model,fetchImpl})} : {}),
+    ...(webResearchEnabled ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl})} : {}),
     ...(webResearchEnabled ? {currentInformation:createCurrentInformationDependency({env,fetchImpl})} : {}),
     sourceDocuments:createSourceDocumentLookup({fetchImpl,userAgent}),
     access:createAccessLookup({fetchImpl,userAgent}),

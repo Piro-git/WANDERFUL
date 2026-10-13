@@ -51,11 +51,11 @@ test('unavailable durable storage, expired window, mapped-only/legacy schema and
   assert.equal((await expired.plan(body(),context())).statusCode,403);
 });
 
-test('actual global composition keeps original prompt and consumes each Google/GH attempt before fetch',async()=>{
+for(const protocol of ['interactions','generate_content'])test(`actual global composition preserves intent/routing and charges research protocol ${protocol} before fetch`,async()=>{
   const fixture=JSON.parse(readFileSync(new URL('../../TrailMindTests/Fixtures/dynamic-research-offline.json',import.meta.url))),events=[];
   const repo=repository(events);let turns=0;
   const call=(name,args)=>({type:'function_call',id:randomUUID(),name,arguments:args});
-  const cfg=ownerDynamicPlanningConfiguration(config(),{now:clock});
+  const cfg=ownerDynamicPlanningConfiguration({...config(),DYNAMIC_WEB_RESEARCH_PROTOCOL:protocol},{now:clock});
   const endpoint=createOwnerDynamicPlanningEndpoints({repository:repo,configuration:cfg,now:()=>clock,fetchImpl:async(url,init)=>{
     const u=new URL(url);assert.equal(init.redirect,'error');
     if(['generativelanguage.googleapis.com','graphhopper.com'].includes(u.hostname)){
@@ -63,7 +63,9 @@ test('actual global composition keeps original prompt and consumes each Google/G
     }
     events.push(['fetch',u.hostname]);
     if(u.hostname==='generativelanguage.googleapis.com'){
-      const input=JSON.parse(init.body);assert.equal(input.store,false);assert.equal(input.model,'gemini-3.8-flash');
+      const input=JSON.parse(init.body);
+      if(u.pathname.endsWith(':generateContent')){assert.equal(protocol,'generate_content');assert.equal(input.model,undefined);return Response.json({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:'General source description.'}]},groundingMetadata:{webSearchQueries:['Fixture village'],groundingChunks:[{web:{uri:'https://park.example.org/ridge',title:'Public source'}}],groundingSupports:[{segment:{partIndex:0,startIndex:0,endIndex:27,text:'General source description.'},groundingChunkIndices:[0]}]},urlContextMetadata:{urlMetadata:[{retrievedUrl:'https://park.example.org/ridge',urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}]});}
+      assert.equal(input.store,false);assert.equal(input.model,'gemini-3.8-flash');
       if(input.tools.some(t=>t.type==='google_search')){assert.deepEqual(input.generation_config,{tool_choice:'validated'});return Response.json({status:'completed',steps:[{type:'google_search_call',id:'web',arguments:{queries:['Fixture village']}},
         {type:'google_search_result',call_id:'web',result:[{search_suggestions:'<div>Suggestions</div>'}]},
         {type:'url_context_call',id:'read',arguments:{urls:['https://park.example.org/ridge']}},

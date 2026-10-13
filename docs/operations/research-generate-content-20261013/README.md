@@ -1,0 +1,23 @@
+# GenerateContent research candidate — offline, not deployed
+
+Three real Interactions attempts, including validated mode and a research-only system instruction, ended in unregistered client calls without search/read/citations. The latest fixed operator job consumed one Google attempt and is finished; its unused conditional-read slot is not reusable. Exact actual evidence remains private. This candidate changes approach through an explicitly selected, documented GenerateContent research endpoint, with the same Gemini 3.8 Flash model/key. It does not assert that Interactions is unsupported or prove a provider-side cause from an unknown discarded function name.
+
+## Contract and scope
+
+Only `DYNAMIC_WEB_RESEARCH_PROTOCOL=generate_content` selects the new adapter; absence/`interactions` preserves the old behavior. Intent, route client tools, quality, GraphHopper, native UX and app source remain unchanged. The owner transport admits only the fixed model endpoint with the research-only tool/body shape and the existing durable pre-fetch Google reservation. No proxy for arbitrary URLs, model names or client functions is added.
+
+The direct REST body uses `contents`, `systemInstruction`, and declared `googleSearch`/`urlContext` tools. Acceptance uses the actual single candidate `finishReason=STOP`, provider `groundingMetadata.webSearchQueries`, real web `groundingChunks`, valid `groundingSupports` and `urlContextMetadata.urlMetadata` success states. It never synthesizes Interactions steps, call IDs, completed status, undisclosed search-call totals, HTML attribution or citation offsets.
+
+Native output keeps the established google_grounding envelope. `observedSearchCalls=null` remains unknown; `observedSearchQueries` is the actual reported query-list length. Explicit provenance identifies GenerateContent, actual STOP, source counts, query stage and final answer stage. The existing native decoder accepts positive disclosed queries without call counts and ignores extra optional provenance keys; no native code/build/install has been changed or verified in this unit.
+
+Supports with explicit valid part and UTF-8 offsets map to native UTF-16 spans. Missing span metadata produces only source references backed by successful retrieval. Missing support lists may use the provider's response-scoped source-reference list for an unambiguous single text part, without sentence claims. Malformed supplied indices, offsets or text never fall back silently. Every returned citation URL must have its own exact successful read. Google proxy citation URLs and retrieved canonical URLs are not equated by title, host similarity or guessed redirects.
+
+An omitted first read can trigger exactly one separately reserved URL-only followup after actual STOP and validated search metadata/citations. All original returned content/thought signatures are resent unchanged. Final answer/citation metadata comes from that final response; earlier spans/sources cannot rescue missing final grounding. Prior genuine reported query metadata/attribution may remain as initial-search evidence, with explicit stage provenance. Pending client functions, non-STOP/safety/partial output, malformed evidence, cancellation or budget refusal remain terminal.
+
+## Proposed next bounded verification (not authorized/executed)
+
+Root must review immutable source and an exact public request first. A new distinct fixed operator authorization/receipt in the same accounting schema is needed; old protocol_verification job (used1/finished), old sequence2 and old original counters cannot be reused, relabeled, reset or renewed. Proposed maximum one job, two GenerateContent HTTP attempts (conditional URL-only readback), zero GH/native, <=10 minutes. Existing global11/0 reaches at most13/0 under unchanged16/10 caps. Accounting must include a separately visible new counter and preserve the old guard/lease/RLS/role conditions.
+
+The new receipt must store actual finish enums (`STOP`, etc.), reported query/source/read/support counts and final-envelope validity, not mapped `completed`/synthetic call counts. No arbitrary names, text, URLs, arguments, signatures, source IDs or response body are stored/logged. Exact guard/claim/reserve/result implementation, SQL and selected one-off config still require separate Root review before any live action. No additional DDL, provider call, deployment, native build or user prompt is approved by this document.
+
+Primary contracts: [GenerateContent Search](https://ai.google.dev/gemini-api/docs/generate-content/google-search), [URL context](https://ai.google.dev/gemini-api/docs/generate-content/url-context), [response metadata/UTF-8 Segment schema](https://ai.google.dev/api/generate-content).

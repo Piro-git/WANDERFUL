@@ -1,3 +1,4 @@
+import {GENERATE_CONTENT_RESEARCH_URL,validateGenerateContentResearchRequest} from '../dynamicResearch/generateContentWebResearch.js';
 import {followupConfiguration} from './planningFollowupEntitlement.js';
 import {supplementConfiguration} from './planningSupplement.js';
 import {canonicalOwnerOrigin} from './ownerAccessEndpoint.js';
@@ -16,6 +17,7 @@ export const OWNER_PLANNING_CAPS = Object.freeze({requests:2,google:16,graphhopp
 export function ownerDynamicPlanningConfiguration(env,{now=Date.now()}={}) {
   if(env.NODE_ENV!=='production'||env.OWNER_ACCESS_ENABLED!=='true'||env.OWNER_ACCESS_DYNAMIC_RESEARCH_ENABLED!=='true'||
     env.AI_PROVIDER!=='google'||env.GOOGLE_MODEL!=='gemini-3.8-flash'||!env.GOOGLE_API_KEY?.trim()||!env.GRAPHHOPPER_API_KEY?.trim()) unavailable();
+  if(env.DYNAMIC_WEB_RESEARCH_PROTOCOL!==undefined&&!['interactions','generate_content'].includes(env.DYNAMIC_WEB_RESEARCH_PROTOCOL))unavailable();
   const origin=canonicalOwnerOrigin(env.OWNER_ACCESS_ORIGIN);
   const keyId=env.OWNER_ACCESS_KEY_ID;decodeBase64Url(keyId,{expectedLength:32,maxLength:64});
   const expiry=env.OWNER_ACCESS_TEST_EXPIRES_AT,expiresAt=Date.parse(expiry);
@@ -24,7 +26,7 @@ export function ownerDynamicPlanningConfiguration(env,{now=Date.now()}={}) {
   const supplement=supplementConfiguration(env,{origin,keyId,expiresAt});
   const followup=followupConfiguration(env,{origin,keyId,expiresAt});
   return Object.freeze({origin,keyId,expiresAt,...(supplement?{supplement}:{}),...(followup?{followup}:{}),providerEnv:Object.freeze({
-    NODE_ENV:'production',AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:env.GOOGLE_API_KEY,GRAPHHOPPER_API_KEY:env.GRAPHHOPPER_API_KEY,
+    NODE_ENV:'production',AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',DYNAMIC_WEB_RESEARCH_PROTOCOL:env.DYNAMIC_WEB_RESEARCH_PROTOCOL??'interactions',GOOGLE_API_KEY:env.GOOGLE_API_KEY,GRAPHHOPPER_API_KEY:env.GRAPHHOPPER_API_KEY,
     LLM_FIRST_PLANNING_ENABLED:'true',ROUTE_PROVIDER_ENABLED:'true',INTENT_PROVIDER_ENABLED:'true',INTENT_REQUEST_COST:'3',
     DYNAMIC_RESEARCH_ENABLED:'true',DYNAMIC_WEB_RESEARCH_ENABLED:'true',DYNAMIC_RESEARCH_USER_AGENT:env.DYNAMIC_RESEARCH_USER_AGENT,
     DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:OWNER_PLANNING_WAVE,DYNAMIC_RESEARCH_BUDGET_EXPIRES_AT:expiry,
@@ -62,15 +64,17 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
       if(!access||context.signal?.aborted||init.signal?.aborted||now()>=configuration.expiresAt)throw appAttestError('authorization_unavailable');
       const target=new URL(url);
       if(target.username||target.password||target.hash)throw Error('owner_provider_unavailable');
-      const provider=target.origin==='https://generativelanguage.googleapis.com'&&target.pathname==='/v1beta/interactions'?'google':
+      const generateContent=target.href===GENERATE_CONTENT_RESEARCH_URL&&configuration.providerEnv.DYNAMIC_WEB_RESEARCH_PROTOCOL==='generate_content';
+      const provider=generateContent?'google':target.origin==='https://generativelanguage.googleapis.com'&&target.pathname==='/v1beta/interactions'?'google':
         target.origin==='https://graphhopper.com'&&target.pathname==='/api/1/route'?'graphhopper':undefined;
       if(provider){
         if(init.method!=='POST')throw Error('owner_provider_unavailable');
         if(provider==='google'){
           const request=JSON.parse(init.body);
-          if(request.model!=='gemini-3.8-flash'||(request.store!==undefined&&request.store!==false)||[...target.searchParams.keys()].length||
+          if(generateContent){validateGenerateContentResearchRequest(request);}
+          else {if(request.model!=='gemini-3.8-flash'||(request.store!==undefined&&request.store!==false)||[...target.searchParams.keys()].length||
             request.tools?.some(t=>!['function','google_search','url_context'].includes(t?.type)))throw Error('owner_provider_unavailable');
-          request.store=false;init={...init,body:JSON.stringify(request)};
+          request.store=false;}init={...init,body:JSON.stringify(request)};
         } else if([...target.searchParams.keys()].some(k=>k!=='key'))throw Error('owner_provider_unavailable');
         try {
           const reserved=await repository.consumePlanningProviderAttempt({...access,provider,keyId:configuration.keyId,expiresAt:configuration.expiresAt,...(configuration.supplement?{supplement:configuration.supplement}:{}),...(configuration.followup?{followup:configuration.followup}:{})});
@@ -80,7 +84,7 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
           throw error;
         }
         if(context.signal?.aborted||init.signal?.aborted)throw appAttestError('authorization_unavailable');
-        const phase=provider==='graphhopper'?'graphhopper':JSON.parse(init.body).tools?.some(t=>t.type==='google_search')?'web_grounding':JSON.parse(init.body).tools?.some(t=>t.type==='url_context')?'page_read':JSON.parse(init.body).tools?.some(t=>t.type==='function')?'place_routing':'intent';
+        const phase=provider==='graphhopper'?'graphhopper':generateContent?(JSON.parse(init.body).tools.some(t=>t.googleSearch!==undefined)?'web_grounding':'page_read'):JSON.parse(init.body).tools?.some(t=>t.type==='google_search')?'web_grounding':JSON.parse(init.body).tools?.some(t=>t.type==='url_context')?'page_read':JSON.parse(init.body).tools?.some(t=>t.type==='function')?'place_routing':'intent';
         try{const response=await fetchImpl(url,{...init,redirect:'error'});try{logger?.info({event:'owner_provider_attempt_completed',provider,phase,httpStatus:response?.status});}catch{}return response;}
         catch(error){try{logger?.info({event:'owner_provider_attempt_failed',provider,phase});}catch{}throw error;}
       }
