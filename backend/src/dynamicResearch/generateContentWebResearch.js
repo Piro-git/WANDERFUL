@@ -92,6 +92,61 @@ export function parseGenerateContentGrounding(payload,{requireRead=true,searchEv
   provenance:{protocol:'gemini_generate_content',finishReason:c.finishReason,answerStage:readbackUsed?'final_readback':'answer_response',queryStage:reportedQueries?'answer_response':'initial_search',reportedQueryCount:queryCount,groundingSourceCount:sources.length,successfulReadCount:readURLs.length,readbackUsed}};
  if(requireRead)validateWebResearchEnvelope(web);return web;
 }
+/** URL Context acknowledges retrieval, not attribution of its generated prose.
+ * Re-parse the genuine discovery response; retain only original supported text
+ * whose exact cited URLs were successfully read. Never cite the readback text.
+ */
+export function parseGenerateContentURLRead(searchPayload,payload,{requiredSourceURLs,now=Date.now()}={}){
+ const search=parseGenerateContentGrounding(searchPayload,{requireRead:false,now});
+ const c=generateContentCandidate(payload),meta=c.groundingMetadata;
+ const expected=[...new Set(search.blocks.flatMap(b=>b.citations.map(c=>c.url)))].slice(0,3);
+ if(!Array.isArray(requiredSourceURLs)||JSON.stringify(requiredSourceURLs)!==JSON.stringify(expected))fail('page_result_invalid');
+ const readURLs=reads(c);
+ // Validate every attempted URL, including failed/unsafe URLs, against the
+ // exact request. Conflicting duplicate retrieval statuses are rejected.
+ const attempts=c.urlContextMetadata?.urlMetadata??[],seen=new Set();
+ for(const attempt of attempts){const url=publicSourceURL(attempt.retrievedUrl);
+  if(!expected.includes(url)||seen.has(url))fail('page_result_invalid');seen.add(url);
+ }
+ if(!readURLs.length)fail('source_page_evidence_missing');
+ // A readback that supplies grounding must meet the original full contract.
+ // Malformed/dangling annotations cannot escape validation via this path.
+ const suggestions=[...search.searchSuggestions];
+ if(meta!==undefined){
+  if(!object(meta))fail('search_evidence_missing');
+  if(meta.groundingChunks!==undefined&&(!Array.isArray(meta.groundingChunks)||meta.groundingChunks.length))
+   return parseGenerateContentGrounding(payload,{searchEvidence:search,requiredSourceURLs,readbackUsed:true,now});
+  if(meta.groundingSupports!==undefined&&(!Array.isArray(meta.groundingSupports)||meta.groundingSupports.length)||
+   meta.webSearchQueries!==undefined&&(!Array.isArray(meta.webSearchQueries)||meta.webSearchQueries.length>20||meta.webSearchQueries.some(q=>typeof q!=='string'||!q.trim()||q.length>1000)))fail('search_evidence_missing');
+  if(meta.searchEntryPoint!==undefined){
+   if(!object(meta.searchEntryPoint))fail('search_suggestions_invalid');
+   const html=meta.searchEntryPoint.renderedContent;
+   if(html!==undefined){if(typeof html!=='string'||!html.trim()||Buffer.byteLength(html)>65536)fail('search_suggestions_invalid');if(!suggestions.includes(html))suggestions.push(html);}
+  }
+ }
+ const blocks=[];
+ for(const block of search.blocks){
+  if(block.citations.every(c=>readURLs.includes(c.url))){blocks.push(structuredClone(block));continue;}
+  // Source-level citations cover the entire block; never guess which passage
+  // belongs to one source. Only real provider passage spans may be excerpted.
+  if(block.citations.some(c=>c.scope==='source'))continue;
+  const spans=new Map();
+  for(const citation of block.citations){const key=citation.startIndex+':'+citation.endIndex;
+   if(!spans.has(key))spans.set(key,[]);spans.get(key).push(citation);
+  }
+  for(const citations of spans.values()){
+   if(!citations.every(c=>readURLs.includes(c.url)))continue;
+   const {startIndex,endIndex}=citations[0],text=block.text.slice(startIndex,endIndex);
+   // Do not erase an overlapping unread attribution while extracting a span.
+   if(!text.trim()||block.citations.some(c=>!readURLs.includes(c.url)&&c.startIndex<endIndex&&c.endIndex>startIndex))continue;
+   blocks.push({text,citations:citations.map(c=>({...c,startIndex:0,endIndex:text.length}))});
+  }
+ }
+ if(!blocks.length)fail('grounded_text_missing');
+ const web={...search,blocks,searchSuggestions:suggestions,retrievedSourceURLs:readURLs,
+  provenance:{...search.provenance,answerStage:'initial_search_with_verified_reads',queryStage:'initial_search',successfulReadCount:readURLs.length,readbackUsed:true}};
+ validateWebResearchEnvelope(web);return web;
+}
 function bounded(x,depth=0){return depth<=8&&(x===null||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x)||typeof x==='string'&&x.length<=65536||Array.isArray(x)&&x.length<=80&&x.every(v=>bounded(v,depth+1))||object(x)&&Object.keys(x).length<=80&&Object.values(x).every(v=>bounded(v,depth+1)));}
 export function generateContentResearchBody(contents,{readOnly=false}={}){
  if(!Array.isArray(contents)||contents.length<1||contents.length>3||!bounded(contents)||Buffer.byteLength(JSON.stringify(contents))>524288)fail('research_action_invalid');

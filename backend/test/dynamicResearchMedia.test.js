@@ -69,3 +69,10 @@ test('Commons license URLs without a trailing slash normalize to the canonical s
   assert.equal(licensedCommonsPhoto(d,evidence()),null);
  }
 });
+
+test('a verified direct Commons link bypasses slow Wikidata but still validates the exact photo license',async()=>{
+ const direct={...place,id:'osm:node:9',commonsFile:'Named place.jpg',source:{url:'https://www.openstreetmap.org/node/9'}};const calls=[];
+ const reader=createLinkedPlaceReader({userAgent:'Wanderful offline test',fetchImpl:async url=>{calls.push(new URL(url).hostname);return Response.json(photo());}});
+ const linked=await reader.enrich(direct);assert.equal(linked.sourceURL,direct.source.url);assert.deepEqual(calls,[]);
+ assert.equal((await reader.photo(linked)).license,'CC BY-SA 4.0');assert.deepEqual(calls,['commons.wikimedia.org']);
+});

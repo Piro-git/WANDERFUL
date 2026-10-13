@@ -85,7 +85,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const result=selected.map(place=>({...place,photo:null}));
     // Media is optional: leave time to return the checked core, including when a
     // provider ignores cancellation. The caller's cancellation still wins.
-    const mediaMs=Math.min(2000,deadlineAt-Date.now()-100);
+    // Allow the existing bounded Wikidata + Commons chain (5s per request),
+    // still capped by the planner/caller deadline and the same 3-place budget.
+    const mediaMs=Math.min(10000,deadlineAt-Date.now()-100);
     if(mediaMs<=0)return result;
     const mediaController=new AbortController();
     const stop=()=>mediaController.abort();
@@ -122,7 +124,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           // A malformed file or transient per-place failure must not hide media
           // for the other, independently identified stops. Only an explicit
           // provider throttling response opens the request-local circuit.
-          if(['rate_limited','timed_out','provider_unavailable'].includes(error?.code))mediaUnavailable=true;
+          if(error?.code==='rate_limited')mediaUnavailable=true;
         }
       }
     };

@@ -201,8 +201,8 @@ export function validateWebResearchEnvelope(web) {
     web.observedSearchQueries!=null&&(!Number.isSafeInteger(web.observedSearchQueries)||web.observedSearchQueries<0||web.observedSearchQueries>20*WEB_RESEARCH_LIMITS.maximumSteps))invalid();
   if(web.provenance!==undefined){
     const p=web.provenance;
-    if(p?.protocol!=='gemini_generate_content'||p.finishReason!=='STOP'||!['answer_response','final_readback'].includes(p.answerStage)||!['answer_response','initial_search'].includes(p.queryStage)||
-      typeof p.readbackUsed!=='boolean'||p.readbackUsed!==(p.answerStage==='final_readback')||p.queryStage==='initial_search'&&!p.readbackUsed||web.observedSearchCalls!=null||p.reportedQueryCount!==web.observedSearchQueries||
+    if(p?.protocol!=='gemini_generate_content'||p.finishReason!=='STOP'||!['answer_response','final_readback','initial_search_with_verified_reads'].includes(p.answerStage)||!['answer_response','initial_search'].includes(p.queryStage)||
+      typeof p.readbackUsed!=='boolean'||p.readbackUsed!==(p.answerStage!=='answer_response')||p.answerStage==='initial_search_with_verified_reads'&&p.queryStage!=='initial_search'||p.queryStage==='initial_search'&&!p.readbackUsed||web.observedSearchCalls!=null||p.reportedQueryCount!==web.observedSearchQueries||
       !(p.reportedQueryCount>0)||!Number.isSafeInteger(p.groundingSourceCount)||p.groundingSourceCount<1||p.groundingSourceCount>40||
       p.successfulReadCount!==web.retrievedSourceURLs.length)invalid('search_evidence_missing');
   }
@@ -223,6 +223,7 @@ export function validateWebResearchEnvelope(web) {
         if(!web.retrievedSourceURLs.includes(c.url))invalid('source_page_evidence_missing');
       } else if(!Number.isSafeInteger(c.startIndex)||!Number.isSafeInteger(c.endIndex)||c.endIndex<=c.startIndex||
         !boundaries.has(c.startIndex)||!boundaries.has(c.endIndex))invalid('citation_range_invalid');
+      if(web.provenance?.answerStage==='initial_search_with_verified_reads'&&!web.retrievedSourceURLs.includes(c.url))invalid('source_page_evidence_missing');
       citationCount++;hasRead ||= web.retrievedSourceURLs.includes(c.url);
     }
   }

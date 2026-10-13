@@ -75,12 +75,13 @@ export function createLinkedPlaceReader({fetchImpl=globalThis.fetch,userAgent}) 
     // Optional media metadata, never a prerequisite for inspecting mapped evidence.
     async enrich(place,{signal}={}) {
       const direct=directOsmCommonsEvidence(place);
-      if(!QID.test(place?.wikidataId??''))return direct;
-      try {
-        const payload=await fetchJSON(new URL(`https://www.wikidata.org/wiki/Special:EntityData/${place.wikidataId}.json`),signal);
-        const linked=linkedWikidataEvidence(payload,place);
-        return linked?.imageFile ? linked : direct;
-      } catch(error) { if(direct)return direct; throw error; }
+      // This already binds the exact file to the mapped place. Avoid an
+      // unnecessary Wikidata round trip before fetching its license metadata.
+      if(direct)return direct;
+      if(!QID.test(place?.wikidataId??''))return null;
+      const payload=await fetchJSON(new URL(`https://www.wikidata.org/wiki/Special:EntityData/${place.wikidataId}.json`),signal);
+      const linked=linkedWikidataEvidence(payload,place);
+      return linked?.imageFile ? linked : null;
     },
     async photo(evidence,{signal}={}) {
       if(!evidence?.imageFile)return null;

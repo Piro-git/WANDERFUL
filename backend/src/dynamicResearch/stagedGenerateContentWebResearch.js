@@ -1,6 +1,6 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {buildWebResearchInput,validateWebResearchEnvelope} from './webResearch.js';
-import {GENERATE_CONTENT_RESEARCH_URL,generateContentCandidate,parseGenerateContentGrounding,generateContentResponseSummary,generateContentResearchBody} from './generateContentWebResearch.js';
+import {GENERATE_CONTENT_RESEARCH_URL,generateContentCandidate,parseGenerateContentGrounding,parseGenerateContentURLRead,generateContentResponseSummary,generateContentResearchBody} from './generateContentWebResearch.js';
 import {RESEARCH_SYSTEM_INSTRUCTION} from './researchProtocol.js';
 
 export const STAGED_SEARCH_INSTRUCTION=RESEARCH_SYSTEM_INSTRUCTION+' This is the search-only discovery stage. Use the declared Google Search tool to find relevant named places for the complete original request. Return concise source-backed findings with at most three cited source URLs. Page reading is a separately authorized later stage. Do not invent query metadata or tool results.';
@@ -63,7 +63,7 @@ export function createStagedGenerateContentWebResearch({apiKey,model,fetchImpl=g
   if(signal?.aborted)throw Object.assign(Error('cancelled'),{code:'cancelled'});
   const final=await stage('web_generate_read_http',()=>interact(history,true));
   return stage('web_generate_read_validation',()=>{
-   const web=parseGenerateContentGrounding(final,{searchEvidence:partial,requiredSourceURLs:urls,readbackUsed:true});
+   const web=parseGenerateContentURLRead(first,final,{requiredSourceURLs:urls});
    if(web.retrievedSourceURLs.some(u=>!urls.includes(u)))throw Object.assign(Error('web_research_unverified'),{code:'web_research_unverified',privateResearchValidationReason:'page_result_invalid'});
    validateWebResearchEnvelope(web);return web;
   },final);

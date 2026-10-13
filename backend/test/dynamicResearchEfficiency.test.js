@@ -207,3 +207,37 @@ test('evidence-aware replay needs only discovery plus one model turn per genuine
     assert.deepEqual(run.attemptedItineraries,scenario.itineraries.map(ids=>ids.map(i=>`osm:node:${i+1}`)));
   }
 });
+
+test('media may finish after the former 2s cutoff while staying inside 10s and route order',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','Date']});
+ const deps=fixture();let completed=0;
+ deps.enrich=async p=>{await new Promise(r=>setTimeout(r,1500));return {imageFile:p.id};};
+ deps.photo=async e=>{await new Promise(r=>setTimeout(r,1500));completed++;return {url:'fixture:'+e.imageFile};};
+ const promise=planDynamicResearch(request,deps);await tick();
+ for(let n=0;n<4;n++){t.mock.timers.tick(1500);await tick();}
+ const result=await promise;assert.equal(completed,3);assert.equal(result.counts.photos,3);assert.equal(result.places[2].photo.url,'fixture:'+places[2].id);
+});
+test('a per-place timeout leaves later independently identified media eligible without retry',async()=>{
+ const deps=fixture(),seen=[];deps.enrich=async p=>{seen.push(p.id);if(p.id===places[0].id)throw Object.assign(Error('slow'),{code:'timed_out'});return {imageFile:p.id};};
+ deps.photo=async e=>({url:'fixture:'+e.imageFile});const result=await planDynamicResearch(request,deps);
+ assert.equal(seen.length,3);assert.equal(result.places[0].photo,null);assert.ok(result.places[2].photo);
+});
+test('10s optional media ceiling aborts stalled dependencies without discarding route',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','Date']});const deps=fixture(),signals=[];deps.enrich=async(p,{signal})=>{signals.push(signal);return new Promise(()=>{});};
+ const promise=planDynamicResearch(request,deps);await tick();t.mock.timers.tick(10000);await tick();const result=await promise;
+ assert.equal(result.accepted,true);assert.ok(signals.every(s=>s.aborted));assert.ok(result.places.every(p=>!p.photo));assert.equal(result.counts.enrichments,2);
+});
+
+test('real Wikidata and Commons adapters complete a licensed two-stage chain beyond 2s',async t=>{
+ const {createLinkedPlaceReader}=await import('../src/dynamicResearch/placeMedia.js');
+ t.mock.timers.enable({apis:['setTimeout','Date']});const calls=[];
+ const claim=value=>({rank:'normal',mainsnak:{snaktype:'value',datavalue:{value}}});
+ const reader=createLinkedPlaceReader({userAgent:'Wanderful offline latency test',fetchImpl:async url=>{
+  const u=new URL(url);calls.push(u.hostname);await new Promise(r=>setTimeout(r,1500));
+  if(u.hostname==='www.wikidata.org')return Response.json({entities:{Q1:{id:'Q1',type:'item',claims:{P625:[claim({...places[0].coordinate,globe:'http://www.wikidata.org/entity/Q2'})],P18:[claim('Verified.jpg')]}}}});
+  return Response.json({query:{pages:[{title:'File:Verified.jpg',imageinfo:[{mime:'image/jpeg',thumburl:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Verified.jpg/800px-Verified.jpg',extmetadata:{Artist:{value:'Fixture author'},LicenseShortName:{value:'CC BY 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by/4.0/'}}}]}]}});
+ }});
+ const deps={...fixture([[search()],[route([0])]]),enrich:reader.enrich,photo:reader.photo};
+ const promise=planDynamicResearch(request,deps);await tick();t.mock.timers.tick(1500);await tick();await tick();t.mock.timers.tick(1500);await tick();
+ const result=await promise;assert.deepEqual(calls,['www.wikidata.org','commons.wikimedia.org']);assert.equal(result.places[0].photo.license,'CC BY 4.0');assert.equal(result.places[0].photo.placeSourceURL,'https://www.wikidata.org/wiki/Q1');assert.equal(result.counts.enrichments,1);assert.equal(result.counts.photos,1);
+});
