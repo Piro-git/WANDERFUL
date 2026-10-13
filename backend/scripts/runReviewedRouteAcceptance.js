@@ -67,6 +67,7 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
    const endpoint=createLLMFirstPlanningEndpoint({env:runEnv,fetchImpl:accountedFetch,provider,dynamicResearchDependencies:deps,authorizer:{authorize:async()=>({authorized:true,limitsConsumed:true,rateLimitKey:'reviewed-operator',release:async()=>{}})},logger:{info:v=>{privateEvents.push(safePrivateFailure({code:v.diagnosticCode,privateResearchStage:v.diagnosticStage,privateResearchValidationReason:v.diagnosticValidationReason,privateResearchQueryMetadataState:v.diagnosticQueryMetadataState,privateResearchAttributionState:v.diagnosticAttributionState}));}}});
    const start=Date.now();const response=await endpoint(request,{signal:controller.signal});planElapsedMs=Date.now()-start;payload=response.payload;
    if(response.statusCode===200)photoChecks=await checkAcceptancePhotos(payload,{fetchImpl,signal:controller.signal,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT});
+   planElapsedMs=Date.now()-start;
   }catch(e){error=e;}
   const check=routeAcceptanceEvidence(payload,{intent,planElapsedMs,photoChecks});
   const result={schemaVersion:1,state:payload?.state??'failed',acceptance:check.acceptance,intent,resolvedStart:geocoded,planElapsedMs,photoChecks,providerAttempts:paid,providerTrace:trace,researchMetadata:research,diagnostics:error?safePrivateFailure(error):privateEvents,planningResponse:payload};
