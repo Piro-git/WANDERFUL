@@ -9,7 +9,7 @@ const categories = Object.freeze({viewpoint:['tourism','viewpoint'], peak:['natu
   emergency_shelter:['amenity','shelter','shelter_type','basic_hut']});
 const stayKinds=new Set(['alpine_hut','wilderness_hut','campsite','emergency_shelter']);
 const pairs=kind=>Array.from({length:categories[kind].length/2},(_,i)=>categories[kind].slice(i*2,i*2+2));
-const fail=()=>{throw new TypeError('invalid_place_evidence');};
+const fail=()=>{throw Object.assign(new TypeError('invalid_place_evidence'),{code:'invalid_place_evidence'});};
 export function validCoordinate(point) {
   return point && Number.isFinite(point.latitude)&&Math.abs(point.latitude)<=90&&
     Number.isFinite(point.longitude)&&Math.abs(point.longitude)<=180;
@@ -106,12 +106,17 @@ function createSourceLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now}=
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
   // Fixed endpoint for the bounded private pilot; replace through reviewed adapter configuration for deployment.
   return async(request,{signal}={})=>{
-    const query=named?buildNamedPlaceSearch(request):buildPlaceSearch(request);
-    const payload=await fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
-      init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
-      deadlineMs:PLACE_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:PLACE_LIMITS.maximumResponseBytes,
-      maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
-    return named?parseNamedPlace(payload,request,now()):parsePlaces(payload,request,now());
+    let stage=named?'planner_resolve_request':'planner_search_request';
+    try {
+      const query=named?buildNamedPlaceSearch(request):buildPlaceSearch(request);
+      stage=named?'planner_resolve_http':'planner_search_http';
+      const payload=await fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
+        init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
+        deadlineMs:PLACE_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:PLACE_LIMITS.maximumResponseBytes,
+        maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
+      stage=named?'planner_resolve_response':'planner_search_response';
+      return named?parseNamedPlace(payload,request,now()):parsePlaces(payload,request,now());
+    } catch(error){if(error instanceof Error)error.privateResearchStage=stage;throw error;}
   };
 }
 

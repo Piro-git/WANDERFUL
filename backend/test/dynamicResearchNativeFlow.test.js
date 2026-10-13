@@ -42,7 +42,7 @@ for (const {web,revise,named=false,locale,optional=false} of [{web:false,revise:
    if(body.tools?.some(t=>t.name==='review_route_quality'))return json({steps:[call('review','review_route_quality',{decision:'complete',summary:'Measured route connecting the selected mapped stops.',remainingWishes:['Current access is unverified.'],evidenceIds:fixture.route.places.map(p=>p.id)})]});
    assert.equal(body.store,false);assert.ok(JSON.stringify(body.input).includes(prompt));
    if(revise && turn===2) assert.ok(JSON.stringify(body.input).includes('route_connection_not_found'));
-   return json({steps:turns[turn++]});
+   return json({status:'requires_action',steps:turns[turn++]});
   }
   if(target.hostname==='overpass-api.de') {
    const query=new URLSearchParams(init.body).get('data');

@@ -14,7 +14,7 @@ import {validateDynamicRequest} from '../src/dynamicResearch/contract.js';
 import {GENERATE_CONTENT_RESEARCH_URL} from '../src/dynamicResearch/generateContentWebResearch.js';
 import {validateStagedGenerateContentRequest} from '../src/dynamicResearch/stagedGenerateContentWebResearch.js';
 import {publicFetch} from '../src/dynamicResearch/publicSources.js';
-import {safePrivateFailure} from '../src/ownerAccess/privatePlanningDiagnostics.js';
+import {safePrivateFailure,createPrivatePlanningLogger} from '../src/ownerAccess/privatePlanningDiagnostics.js';
 const blocked=()=>{throw Object.assign(Error('acceptance_unavailable'),{code:'acceptance_unavailable'});};
 export function acceptanceRequestFromRemote(intent,start,input=ROUTE_ACCEPTANCE_INPUT){
  if(intent?.parserSource!=='remoteAI'||intent.rawPrompt!==input.prompt||intent.routeType!=='loop'||!intent.startLocationQuery||!start?.coordinate)blocked();
@@ -66,7 +66,7 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
    const deps=createDynamicDependencies({env:runEnv,fetchImpl:accountedFetch,provider,webResearchEnabled:true,publicFetchImpl,observeResearchResponse:s=>{if(research.length<6)research.push(s);}});
    // Same real composed dependencies and schema3 endpoint as native. The isolated
    // operator job is its authorizer; no native session/P256 signature is forged.
-   const endpoint=createLLMFirstPlanningEndpoint({env:runEnv,fetchImpl:accountedFetch,provider,dynamicResearchDependencies:deps,authorizer:{authorize:async()=>({authorized:true,limitsConsumed:true,rateLimitKey:'reviewed-operator',release:async()=>{}})},logger:{info:v=>{privateEvents.push(safePrivateFailure({code:v.diagnosticCode,privateResearchStage:v.diagnosticStage,privateResearchLimit:v.diagnosticLimit,privateResearchValidationReason:v.diagnosticValidationReason,privateResearchQueryMetadataState:v.diagnosticQueryMetadataState,privateResearchAttributionState:v.diagnosticAttributionState}));}}});
+   const endpoint=createLLMFirstPlanningEndpoint({env:runEnv,fetchImpl:accountedFetch,provider,dynamicResearchDependencies:deps,authorizer:{authorize:async()=>({authorized:true,limitsConsumed:true,rateLimitKey:'reviewed-operator',release:async()=>{}})},logger:createPrivatePlanningLogger({info:v=>{if(privateEvents.length<8)privateEvents.push(v);}})});
    const start=Date.now();const response=await endpoint(request,{signal:controller.signal});planElapsedMs=Date.now()-start;payload=response.payload;
    if(response.statusCode===200)photoChecks=await checkAcceptancePhotos(payload,{fetchImpl,signal:controller.signal,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT});
    planElapsedMs=Date.now()-start;

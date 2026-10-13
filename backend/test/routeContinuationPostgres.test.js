@@ -93,7 +93,8 @@ test('continuation preserves consumed operator result and enforces remaining10/3
    const job=await claim();await new Promise(r=>setTimeout(r,Math.max(0,p.expiresAt-Date.now()+40)));await assert.rejects(()=>reserve(job));assert.equal(await global(),14);
   }));
   await t.test('revoked continuation blocks further charges and native activation',()=>withCase(async({admin,insert,claim,reserve,phone})=>{await insert();const job=await claim();await admin.query("UPDATE wanderful_owner_budget_v1.route_acceptance SET revoked_at=clock_timestamp() WHERE phase='continuation'");await assert.rejects(()=>reserve(job));await assert.rejects(phone);await admin.query('ROLLBACK');}));
-  await t.test('complete worker and missing-evidence failures use real composition with synthetic HTTP',async()=>{for(const scenario of ['complete','missing_query','missing_photo','text_limit'])await withCase(async({admin,p,insert,runtimeURL})=>{
+  await t.test('complete worker and missing-evidence failures use real composition with synthetic HTTP',async()=>{  const failures={unexpected_exception:['planner_unexpected_failure','planner_search_result',undefined],null_step:['invalid_model_response','planner_interaction_response','step_shape'],missing_id:['invalid_tool_call','planner_tool_validation','missing_or_invalid_id'],duplicate_ids:['invalid_tool_call','planner_tool_validation','duplicate_id'],terminal_siblings:['invalid_tool_call','planner_tool_validation','terminal_siblings'],unknown_tool:['unknown_research_tool','planner_tool_validation','unknown_tool'],bad_arguments:['invalid_tool_arguments','planner_tool_arguments','search_schema'],bad_resolution:['invalid_tool_arguments','planner_tool_arguments','resolve_schema'],undisclosed_id:['unread_or_unknown_place_id','planner_tool_arguments','route_ids'],bad_lifecycle:['invalid_model_response','planner_interaction_response','interaction_status'],bad_source:['invalid_place_evidence','planner_search_response',undefined],observed_four_turn_failure:['model_did_not_finish_route','planner_interaction_response','no_function_call']};
+  for(const scenario of ['complete','multistep_complete','missing_query','missing_photo','text_limit',...Object.keys(failures)])await withCase(async({admin,p,insert,runtimeURL})=>{
    await insert();class LocalPool{constructor(){return new pg.Pool({connectionString:runtimeURL,max:2});}}
    const fixture=JSON.parse(await readFile(new URL('../../TrailMindTests/Fixtures/dynamic-research-offline.json',import.meta.url),'utf8'));
    const scale=c=>[-4.7+(c[0]+4.7)*2.2,57.2+(c[1]-57.2)*2.2];
@@ -106,22 +107,54 @@ test('continuation preserves consumed operator result and enforces remaining10/3
    const fetchImpl=async(url,init)=>{const u=new URL(url);assert.equal(init.redirect,'error');
     if(u.hostname==='generativelanguage.googleapis.com'){
      const body=JSON.parse(init.body);
-     if(u.pathname.endsWith(':generateContent')){const read=!!body.tools[0].urlContext;read?reads++:search++;return Response.json({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:scenario==='text_limit'?'x'.repeat(12001):text,thoughtSignature:'SYNTHETIC_SIGNATURE'}]},groundingMetadata:{...(read?{}:{...(scenario==='missing_query'?{}:{webSearchQueries:['Synthetic public query']})}),groundingChunks:read?[{web:{uri:source,title:'Public source'}}]:Array.from({length:5},(_,i)=>({web:{uri:i?source+'-'+i:source,title:'Public source'}})),groundingSupports:[{segment:{partIndex:0,startIndex:0,endIndex:scenario==='text_limit'?12001:text.length,text:scenario==='text_limit'?'x'.repeat(12001):text},groundingChunkIndices:read?[0]:[0,1,2,3,4]}],...(read?{}:{searchEntryPoint:{renderedContent:'<div>Actual synthetic attribution</div>'}})},...(read?{urlContextMetadata:{urlMetadata:[{retrievedUrl:source,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}:{})}]});}
+     if(u.pathname.endsWith(':generateContent')){const read=!!body.tools[0].urlContext;read?reads++:search++;return Response.json({usageMetadata:{totalTokenCount:read?11982:1990},candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:scenario==='text_limit'?'x'.repeat(12001):text,thoughtSignature:'SYNTHETIC_SIGNATURE'}]},groundingMetadata:{...(read?{}:{...(scenario==='missing_query'?{}:{webSearchQueries:['Synthetic public query','Second public query']})}),groundingChunks:read?[{web:{uri:source,title:'Public source'}},{web:{uri:source+'-1',title:'Public source'}}]:Array.from({length:7},(_,i)=>({web:{uri:i?source+'-'+i:source,title:'Public source'}})),groundingSupports:Array.from({length:7},(_,i)=>({segment:{partIndex:0,startIndex:0,endIndex:scenario==='text_limit'?12001:text.length,text:scenario==='text_limit'?'x'.repeat(12001):text},groundingChunkIndices:[read?i%2:i]})),...(read?{}:{searchEntryPoint:{renderedContent:'<div>'+'.'.repeat(4736)+'</div>'}})},...(read?{urlContextMetadata:{urlMetadata:[source,source+'-1',source+'-2'].map(retrievedUrl=>({retrievedUrl,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}))}}:{})}]});}
      if(!body.tools?.length)return Response.json({output_text:JSON.stringify({activityType:'hiking',routeType:'loop',startLocationQuery:'Ilsenburg',endLocationQuery:null,regionQuery:null,targetDistanceKm:15,targetDurationMinutes:null,difficulty:null,desiredFeatures:['viewpoint'],avoidFeatures:[],transportMode:'walking',confidence:0.9})});
      if(body.tools.some(t=>t.name==='review_route_quality')){quality++;return Response.json({steps:[call('review_route_quality',{decision:'partial',summary:'Measured synthetic route.',remainingWishes:['Access remains unverified.'],evidenceIds:fixture.route.places.map(p=>p.id)})]});}
      if(body.tools.some(t=>t.name==='extract_local_conditions')){conditions++;return Response.json({steps:[call('extract_local_conditions',{notices:[]})]});}
-     return Response.json({steps:turns++===0?[call('search_places',{radiusMeters:10000,kinds:['viewpoint']})]:[call('route_itinerary',{placeIds:fixture.route.places.map(p=>p.id)})]});
+     const discovery=call('search_places',{radiusMeters:10000,kinds:['viewpoint']}),routing=call('route_itinerary',{placeIds:fixture.route.places.map(p=>p.id)});
+     const signature={type:'thought',signature:'SYNTHETIC_SIGNATURE'};
+     if(turns>0)assert.ok(body.input.some(v=>v.type==='thought'&&v.signature===signature.signature));
+     let steps=turns++===0?[signature,discovery]:[routing];
+     if(scenario==='null_step')steps=[null];
+     if(scenario==='missing_id')steps=[{...discovery,id:null}];
+     if(scenario==='duplicate_ids')steps=[discovery,discovery];
+     if(scenario==='terminal_siblings')steps=[discovery,routing];
+     if(scenario==='unknown_tool')steps=[{...discovery,name:'PRIVATE_UNKNOWN_TOOL'}];
+     if(scenario==='bad_arguments')steps=[{...discovery,arguments:{radiusMeters:1,kinds:['viewpoint']}}];
+     if(scenario==='bad_resolution')steps=[call('resolve_named_place',{name:' Source place',radiusMeters:1000})];
+     if(scenario==='undisclosed_id')steps=[routing];
+     if(['multistep_complete','observed_four_turn_failure'].includes(scenario)&&turns===2)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000})];
+     if(scenario==='observed_four_turn_failure'&&turns===3)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000})];
+     if(scenario==='observed_four_turn_failure'&&turns===4)steps=[{type:'model_output',content:[{type:'text',text:'PRIVATE_UNVERIFIED_ROUTE'}]}];
+     return Response.json({status:scenario==='bad_lifecycle'?'incomplete':'requires_action',steps});
     }
     if(u.hostname==='graphhopper.com')return Response.json(u.pathname.endsWith('geocode')?{hits:[{name:'Ilsenburg',point:{lat:57.2,lng:-4.7},osm_value:'town'}]}:{paths:[fixture.route.path],snapped_waypoints:fixture.route.path.points});
+    if(u.hostname==='overpass-api.de'&&scenario==='bad_source')return Response.json({remark:'PRIVATE_SOURCE_FAILURE'});
     if(u.hostname==='overpass-api.de')return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements:fixture.route.places.map((p,i)=>({type:'node',id:i+1,version:1,timestamp:'2020-01-01T00:00:00Z',lat:p.coordinate.latitude,lon:p.coordinate.longitude,tags:{name:p.name,tourism:'viewpoint',wikimedia_commons:'File:Fixture.jpg'}}))});
     if(u.hostname==='commons.wikimedia.org'&&scenario==='missing_photo')return Response.json({query:{pages:[]}});
     if(u.hostname==='commons.wikimedia.org')return Response.json({query:{pages:[{title:'File:Fixture.jpg',imageinfo:[{thumburl:photoURL,mime:'image/jpeg',extmetadata:{LicenseShortName:{value:'CC BY 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by/4.0/'},Artist:{value:'Synthetic photographer'}}}]}]}});
     if(u.hostname==='upload.wikimedia.org'){images++;assert.equal(init.method,'HEAD');return new Response(null,{status:200,headers:{'content-type':'image/jpeg'}});}
     assert.fail('Unexpected fixture upstream '+u.hostname);
    };
-   const result=await runReviewedRouteAcceptance({env,Pool:LocalPool,fetchImpl,publicFetchImpl:async()=>new Response('<html><head><title>Public source</title></head><body><p>Public source description with sufficient text for a factual document. This source contains no verified notice about current outdoor conditions, access or closures.</p></body></html>',{headers:{'content-type':'text/html'}})});
+   const originalClone=globalThis.structuredClone;
+   if(scenario==='unexpected_exception')globalThis.structuredClone=value=>{if(value?.id==='osm:node:1')throw new TypeError('PRIVATE_UNEXPECTED_EXCEPTION');return originalClone(value);};
+   let result;try{result=await runReviewedRouteAcceptance({env,Pool:LocalPool,fetchImpl,publicFetchImpl:async()=>new Response('<html><head><title>Public source</title></head><body><p>Public source description with sufficient text for a factual document. This source contains no verified notice about current outdoor conditions, access or closures.</p></body></html>',{headers:{'content-type':'text/html'}})});}finally{globalThis.structuredClone=originalClone;}
    const stored=(await admin.query("SELECT result_payload FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='continuation'")).rows[0].result_payload;
-   assert.equal(result.acceptancePass,scenario==='complete',stored);if(['missing_query','text_limit'].includes(scenario)){assert.equal(result.google,2);assert.equal(result.graphhopper,1);assert.equal(reads,0);assert.equal(quality,0);if(scenario==='missing_query')assert.equal(JSON.parse(stored).researchMetadata[0].queryMetadataState,'absent');else assert.ok(JSON.parse(stored).diagnostics.some(d=>d.diagnosticLimit==='text_characters'));}else{assert.equal(result.google,9);assert.equal(result.graphhopper,2);assert.equal(search,2);assert.equal(reads,2);assert.equal(quality,1);assert.equal(conditions,1);assert.equal(images,scenario==='complete'?3:0);assert.equal(JSON.parse(stored).researchMetadata.length,4);}assert.ok(!JSON.stringify(result).includes('SYNTHETIC'));
+   const saved=JSON.parse(stored),pass=['complete','multistep_complete'].includes(scenario);assert.equal(result.acceptancePass,pass,stored);
+   assert.ok(!JSON.stringify(saved.diagnostics).includes('PRIVATE_'));assert.ok(!JSON.stringify(saved.diagnostics).includes('SYNTHETIC_SIGNATURE'));
+   if(failures[scenario]){
+    const [code,stage,reason]=failures[scenario],diagnostic=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');
+    assert.equal(saved.planningResponse.error.code,scenario==='unexpected_exception'?'internal_failure':'research_unavailable');
+    assert.equal(diagnostic.diagnosticCode,code,stored);assert.equal(diagnostic.diagnosticStage,stage,stored);assert.equal(diagnostic.diagnosticReason,reason,stored);
+    assert.equal(diagnostic.diagnosticCount_routes,0);assert.equal(result.graphhopper,1);assert.equal(result.google,scenario==='observed_four_turn_failure'?7:4);assert.equal(quality,0);assert.equal(images,0);
+    assert.equal(saved.researchMetadata[0].queryCount,2);assert.equal(saved.researchMetadata[0].sourceCount,7);assert.equal(saved.researchMetadata[0].supportCount,7);assert.equal(saved.researchMetadata[0].attributionBytes,4747);assert.equal(saved.researchMetadata[1].readCount,3);assert.equal(saved.researchMetadata[1].sourceCount,2);assert.equal(saved.researchMetadata[1].totalTokens,11982);
+   }else if(['missing_query','text_limit'].includes(scenario)){
+    assert.equal(result.google,2);assert.equal(result.graphhopper,1);assert.equal(reads,0);assert.equal(quality,0);
+    if(scenario==='missing_query')assert.equal(saved.researchMetadata[0].queryMetadataState,'absent');else assert.ok(saved.diagnostics.some(d=>d.diagnosticLimit==='text_characters'));
+   }else{
+    assert.equal(result.google,scenario==='multistep_complete'?10:9);assert.equal(result.graphhopper,2);assert.equal(search,2);assert.equal(reads,2);assert.equal(quality,1);assert.equal(conditions,1);assert.equal(images,pass?3:0);assert.equal(saved.researchMetadata.length,4);
+   }
+   assert.ok(!JSON.stringify(result).includes('SYNTHETIC'));
    await assert.rejects(()=>runReviewedRouteAcceptance({env,Pool:LocalPool,fetchImpl:()=>assert.fail('replay paid IO')}));
   });});
  }finally{await runtime?.end();await op?.end();await control.end();}

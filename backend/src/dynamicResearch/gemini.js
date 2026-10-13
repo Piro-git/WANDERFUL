@@ -12,11 +12,16 @@ export const RESEARCH_TOOLS = Object.freeze([
 // Inject the existing durable accounting fetch here. This adapter never retries or probes.
 export function createGeminiResearchInteraction({apiKey,model,fetchImpl=globalThis.fetch}) {
   if(typeof apiKey!=='string'||!apiKey.trim()||typeof model!=='string'||!/^gemini-[a-z0-9.-]+$/.test(model))throw new TypeError('research_configuration_missing');
-  return async(input,{signal}={})=>fetchBoundedJson({
+  return async(input,{signal}={})=>{
+   const response=await fetchBoundedJson({
     url:new URL('https://generativelanguage.googleapis.com/v1beta/interactions'),fetchImpl,signal,
     init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},
       body:JSON.stringify({model,store:false,input,tools:RESEARCH_TOOLS})},
     deadlineMs:30000,maximumAttempts:1,maximumResponseBytes:262144,maximumErrorResponseBytes:8192,
     setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout
   });
+   // Function results may only execute from the documented synchronous action state.
+   if(!response||!['requires_action','completed'].includes(response.status)||response.status==='completed'&&Array.isArray(response.steps)&&response.steps.some(s=>s?.type==='function_call'))throw Object.assign(new Error('invalid_model_response'),{code:'invalid_model_response',privatePlannerReason:'interaction_status',privateResearchProviderStatus:['in_progress','requires_action','completed','failed','cancelled','incomplete','budget_exceeded','queued'].includes(response?.status)?response.status:'unrecognized',privateResearchStage:'planner_interaction_response'});
+   return response;
+  };
 }
