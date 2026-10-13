@@ -1,7 +1,7 @@
 import {parseGenerateContentGrounding} from '../src/dynamicResearch/generateContentWebResearch.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {routeAcceptanceEvidence,checkAcceptancePhotos} from '../src/ownerAccess/routeAcceptanceEvidence.js';
-import {routeAcceptanceActivationSQL,routeAcceptancePhoneActivationSQL,routeAcceptanceContinuationSQL,routeAcceptanceBuildConfiguration} from '../src/ownerAccess/routeAcceptanceActivation.js';
+import {routeAcceptanceActivationSQL,routeAcceptancePhoneActivationSQL,routeAcceptanceContinuationSQL,routeAcceptanceCompletionSQL,routeAcceptanceBuildConfiguration} from '../src/ownerAccess/routeAcceptanceActivation.js';
 import {ROUTE_ACCEPTANCE_INPUT_SHA256} from '../src/ownerAccess/routeAcceptanceRequest.js';
 import {routeAcceptanceConfiguration} from '../src/ownerAccess/routeAcceptanceBudget.js';
 import {dynamicResearchExecutionLimits} from '../src/operations/dynamicResearchBudget.js';
@@ -44,4 +44,10 @@ test('continuation activation appends exactly one new phase and inherits rather 
  const now=Date.now(),p={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,keyId:'K'.repeat(43),origin:'https://backend-zeta-amber-69.vercel.app',expiresAt:now+300000};
  const sql=routeAcceptanceContinuationSQL(p,{now});assert.match(sql,/SELECT 'continuation'/);assert.match(sql,/grant_expires_at,clock_timestamp/);assert.ok(!sql.includes('UPDATE wanderful_owner_budget_v1.route_acceptance'));
  for(const patch of [{expiresAt:now+600001},{expiresAt:now+119999},{inputSHA256:'0'.repeat(64)},{backendTree:"';DROP TABLE x"}])assert.throws(()=>routeAcceptanceContinuationSQL({...p,...patch},{now}));
+});
+
+test('completion activation uses a new phase with inherited deadline and fixed input/source identity',()=>{
+ const now=Date.now(),p={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,keyId:'K'.repeat(43),origin:'https://backend-zeta-amber-69.vercel.app',expiresAt:now+300000};
+ const sql=routeAcceptanceCompletionSQL(p,{now});assert.match(sql,/SELECT 'completion'/);assert.match(sql,/FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='continuation'/);assert.ok(!sql.includes('UPDATE'));
+ for(const patch of [{expiresAt:now+600001},{expiresAt:now+119999},{backendTree:'bad'},{inputSHA256:'0'.repeat(64)}])assert.throws(()=>routeAcceptanceCompletionSQL({...p,...patch},{now}));
 });

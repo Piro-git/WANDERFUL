@@ -24,9 +24,9 @@ export function acceptanceRequestFromRemote(intent,start,input=ROUTE_ACCEPTANCE_
   constraints:{maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null,hardAvoidances:[]}});
 }
 export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,fetchImpl=globalThis.fetch,publicFetchImpl=publicFetch}={}){
- const acceptancePhase=env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_remaining_route_once'?'continuation':'operator';
- if(!['approved_complete_route_once','approved_remaining_route_once'].includes(env.WANDERFUL_ROUTE_ACCEPTANCE))return {ran:false};
- const googleCap=acceptancePhase==='continuation'?10:12,graphhopperCap=acceptancePhase==='continuation'?3:4;
+ const acceptancePhase=env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_completion_once'?'completion':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_remaining_route_once'?'continuation':'operator';
+ if(!['approved_complete_route_once','approved_remaining_route_once','approved_completion_once'].includes(env.WANDERFUL_ROUTE_ACCEPTANCE))return {ran:false};
+ const googleCap=['continuation','completion'].includes(acceptancePhase)?10:12,graphhopperCap=acceptancePhase==='completion'?2:acceptancePhase==='continuation'?3:4;
  if(env.VERCEL_ENV!=='production'||['OWNER_ACCESS_ENABLED','OWNER_ACCESS_SUPPLEMENT_ENABLED','OWNER_ACCESS_FOLLOWUP_ENABLED'].some(k=>env[k]!=='false')||env.OWNER_ACCESS_ACCEPTANCE_ENABLED==='true'||env.GOOGLE_MODEL!=='gemini-3.8-flash'||!env.GOOGLE_API_KEY?.trim()||!env.GRAPHHOPPER_API_KEY?.trim())blocked();
  const expiry=Date.parse(env.WANDERFUL_ACCEPTANCE_EXPIRES_AT);if(!Number.isSafeInteger(expiry)||new Date(expiry).toISOString()!==env.WANDERFUL_ACCEPTANCE_EXPIRES_AT||expiry-Date.now()<120000||expiry-Date.now()>600000||env.WANDERFUL_ACCEPTANCE_INPUT_SHA256!==ROUTE_ACCEPTANCE_INPUT_SHA256)blocked();
  const p={approvalSHA256:env.WANDERFUL_ACCEPTANCE_APPROVAL_SHA256,backendTree:env.WANDERFUL_ACCEPTANCE_BACKEND_TREE,inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,keyId:env.OWNER_ACCESS_KEY_ID,origin:env.OWNER_ACCESS_ORIGIN,expiresAt:expiry};
