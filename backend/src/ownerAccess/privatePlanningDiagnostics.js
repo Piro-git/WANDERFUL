@@ -1,3 +1,4 @@
+import {safeProviderRejection} from '../llmPlanning/adapters/providerRejectionDiagnostics.js';
 import {safeWaypointFailure,safeWaypointTarget} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingEvidence} from '../llmPlanning/backtrackingGeometry.js';
 // Private-lane diagnostics: closed enums/numbers only, no arbitrary error/message/body.
@@ -65,7 +66,7 @@ export function safePrivateProgress(value) {
 }
 export function safePrivateFailure(error){
  const out={diagnosticCode:CODES.has(error?.code)?error.code:(PLANNER_STAGES.has(error?.privatePlannerStage)?'planner_unexpected_failure':'unclassified'),diagnosticStage:STAGES.has(error?.privateResearchStage)?error.privateResearchStage:PLANNER_STAGES.has(error?.privatePlannerStage)?error.privatePlannerStage:'unclassified'};
- Object.assign(out,safePrivateProgress(error));
+ Object.assign(out,safePrivateProgress(error),safeProviderRejection(error?.privateProviderRejection));
  const route=error?.privatePlannerRoute;
  if(route){
   const distance=route.statistics?.distanceMeters,target=route.targetDistanceMeters;
@@ -103,7 +104,7 @@ export function createPrivatePlanningLogger(sink){
   if(['routed','checked','failed'].includes(value.resultState))out.resultState=value.resultState;
   if(['under_250ms','250ms_to_1s','1s_to_5s','5s_to_15s','15s_to_30s','30s_or_more','unknown'].includes(value.durationBucket))out.durationBucket=value.durationBucket;
   if(CODES.has(value.errorCode)||['research_unavailable','internal_failure','authorization_failed','authorization_unavailable','feature_unavailable','unsupported'].includes(value.errorCode))out.errorCode=value.errorCode;
-  Object.assign(out,privateRouteFields(value),safePrivateProgress(value));
+  Object.assign(out,privateRouteFields(value),safePrivateProgress(value),safeProviderRejection(value));
   if(TOOLS.has(value.diagnosticTool))out.diagnosticTool=value.diagnosticTool;
   if(REASONS.has(value.diagnosticReason))out.diagnosticReason=value.diagnosticReason;
   for(const [key,max] of Object.entries(COUNTERS)){const field='diagnosticCount_'+key,n=value[field];if(Number.isSafeInteger(n)&&n>=0&&n<=max)out[field]=n;}

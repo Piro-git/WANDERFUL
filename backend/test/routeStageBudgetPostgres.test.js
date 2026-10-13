@@ -260,7 +260,7 @@ test('stage-budget acceptance preserves seven consumed jobs and bounds new11/3 a
    assert.deepEqual((await admin.query("SELECT google_used,graphhopper_used FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='stage_budget'")).rows[0],{google_used:0,graphhopper_used:0});
   }));
   await t.test('complete worker and missing-evidence failures use real composition with synthetic HTTP',async()=>{  const failures={unexpected_exception:['planner_unexpected_failure','planner_search_result',undefined],null_step:['invalid_model_response','planner_interaction_response','step_shape'],missing_id:['invalid_tool_call','planner_tool_validation','missing_or_invalid_id'],duplicate_ids:['invalid_tool_call','planner_tool_validation','duplicate_id'],terminal_siblings:['invalid_tool_call','planner_tool_validation','terminal_siblings'],unknown_tool:['unknown_research_tool','planner_tool_validation','unknown_tool'],bad_arguments:['invalid_tool_arguments','planner_tool_arguments','search_schema'],bad_resolution:['invalid_tool_arguments','planner_tool_arguments','resolve_schema'],undisclosed_id:['unread_or_unknown_place_id','planner_tool_arguments','route_ids'],bad_lifecycle:['invalid_model_response','planner_interaction_response','interaction_status'],bad_source:['invalid_place_evidence','planner_search_response',undefined]};
-  for(const scenario of ['contract_batched','contract_sequential','contract_required','contract_quality_limit','contract_gh_provider','contract_provider','prefetched_complete','backtracking_complete','budget_complete','itinerary_cap','revision_complete','revision_rejected','complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo','url_only_no_reads','url_only_dangling','missing_query','missing_photo','text_limit',...Object.keys(failures)])await withCase(async({admin,p,insert,runtimeURL})=>{
+  for(const scenario of ['read_provider_rejection','contract_batched','contract_sequential','contract_required','contract_quality_limit','contract_gh_provider','contract_provider','prefetched_complete','backtracking_complete','budget_complete','itinerary_cap','revision_complete','revision_rejected','complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo','url_only_no_reads','url_only_dangling','missing_query','missing_photo','text_limit',...Object.keys(failures)])await withCase(async({admin,p,insert,runtimeURL})=>{
    await insert();class LocalPool{constructor(){return new pg.Pool({connectionString:runtimeURL,max:2});}}
    const fixture=JSON.parse(await readFile(new URL('../../TrailMindTests/Fixtures/dynamic-research-offline.json',import.meta.url),'utf8'));
    const smallFixture=structuredClone(fixture);
@@ -288,6 +288,10 @@ test('stage-budget acceptance preserves seven consumed jobs and bounds new11/3 a
    const fetchImpl=async(url,init)=>{const u=new URL(url);assert.equal(init.redirect,'error');
     if(u.hostname==='generativelanguage.googleapis.com'){
      const body=JSON.parse(init.body);
+     if(u.pathname.endsWith(':generateContent')&&body.tools?.[0]?.urlContext){
+      assert.equal(body.contents.length,1);assert.equal(body.contents[0].role,'user');assert.equal(body.contents[0].parts.length,2);assert.ok(!JSON.stringify(body).includes('SYNTHETIC_SIGNATURE'));
+      if(scenario==='read_provider_rejection'){reads++;return Response.json({error:{status:'INVALID_ARGUMENT',message:'Invalid JSON payload received. PRIVATE_PROVIDER_BODY',details:[{'@type':'type.googleapis.com/google.rpc.BadRequest',fieldViolations:[{field:'contents[1].PRIVATE_FIELD',description:'PRIVATE_DESCRIPTION'}]}]}},{status:400});}
+     }
      if(u.pathname.endsWith(':generateContent')&&scenario.startsWith('url_only')){
       const read=!!body.tools[0].urlContext;read?reads++:search++;
       const urls=[source,source+'-1',source+'-2',source+'-3'],parts=Array.from({length:7},(_,i)=>'Grounded source passage '+i+'.');let offset=0;
@@ -423,6 +427,11 @@ test('stage-budget acceptance preserves seven consumed jobs and bounds new11/3 a
     assert.equal(saved.researchMetadata[0].queryCount,2);assert.equal(saved.researchMetadata[0].sourceCount,7);assert.equal(saved.researchMetadata[0].supportCount,7);assert.equal(saved.researchMetadata[0].attributionBytes,4747);assert.equal(saved.researchMetadata[1].readCount,3);assert.equal(saved.researchMetadata[1].sourceCount,2);assert.equal(saved.researchMetadata[1].totalTokens,11982);
    }else if(['url_only_no_reads','url_only_dangling'].includes(scenario)){
     assert.equal(result.google,3);assert.equal(result.graphhopper,1);assert.equal(turns,0);assert.equal(quality,0);assert.equal(images,0);assert.ok(saved.diagnostics.some(d=>d.diagnosticStage==='web_generate_read_validation'));
+
+   }else if(scenario==='read_provider_rejection'){
+    assert.equal(result.google,3);assert.equal(result.graphhopper,1);assert.equal(turns,0);assert.equal(routeCalls,0);assert.equal(quality,0);assert.equal(images,0);assert.equal(reads,1);
+    const d=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');assert.equal(d.diagnosticCode,'provider_rejected');assert.equal(d.diagnosticStage,'web_generate_read_http');assert.equal(d.diagnosticProviderHTTPStatus,400);assert.equal(d.diagnosticProviderRPCStatus,'INVALID_ARGUMENT');assert.equal(d.diagnosticProviderMessageCategory,'invalid_payload');assert.equal(d.diagnosticProviderFieldMask,1);assert.equal(saved.planningResponse.error.code,'research_unavailable');assert.ok(!JSON.stringify(saved).includes('PRIVATE_PROVIDER_BODY'));assert.ok(!JSON.stringify(saved).includes('PRIVATE_FIELD'));assert.ok(!JSON.stringify(saved.planningResponse).includes('diagnosticProvider'));
+    t.diagnostic(JSON.stringify({scenario,google:result.google,graphhopper:result.graphhopper,acceptancePass:result.acceptancePass,diagnostics:d}));
    }else if(['missing_query','text_limit'].includes(scenario)){
     assert.equal(result.google,2);assert.equal(result.graphhopper,1);assert.equal(reads,0);assert.equal(quality,0);
     if(scenario==='missing_query')assert.equal(saved.researchMetadata[0].queryMetadataState,'absent');else assert.ok(saved.diagnostics.some(d=>d.diagnosticLimit==='text_characters'));
