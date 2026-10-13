@@ -15,3 +15,12 @@ Primary contracts: [model capabilities](https://ai.google.dev/gemini-api/docs/mo
 Validation: 118 focused credential-free fixture checks passed, with no failures or skips. JavaScript build/syntax checks passed for 410 files. The private lane closed at its original expiry, verified with a GET returning 503; no grant or counter was reset.
 
 Review follow-up: the five synthetic web-enabled native HTTP-flow fixtures omitted the now-required completed status. Their shared mock response now states completed and asserts the validated request mode. All eight local HTTP-flow variants pass. Production completion gates and provider code are unchanged in this follow-up. The earlier independent 126-pass/5-fail log is preserved privately; a fresh Root review remains required.
+
+
+## Concrete finite verification preparation
+
+The separately reviewed source candidate passed Root's 131-fixture review. A dedicated fixed operator receipt, additive same-schema guards and exact claim/reserve/result worker are now prepared for the next independent review. The original guard, old spent native fields and 16/10 global caps remain. Maximum one job and two Google attempts (the second only the existing validated search -> URL-read path), zero routing/native calls. Standard build and public API mounts remain unchanged; execution requires an explicitly selected one-off config and fresh source/input/time-bound Root authorization.
+
+The worker uses the exact current research factory plus final-envelope validator, with an optional frozen closed response observer. Live context is disabled by default and no provider/DB/deployment execution has occurred in this preparation. Local PostgreSQL checks and synthetic worker fixtures validate accounting and privacy only; the real route/photo goal remains open. Detailed execution scope is in `docs/operations/research-protocol-verification-20261013/README.md`; actual runtime/approval/ledger proofs remain private.
+
+Operator preparation validation: 122 focused credential-free fixtures, 11 new local PostgreSQL checks and all seven prior followup PostgreSQL checks passed with zero failures/skips. JavaScript syntax/build passed for 416 files; the pure SQL generator syntax also passed. This does not establish actual provider behavior or authorize execution.
