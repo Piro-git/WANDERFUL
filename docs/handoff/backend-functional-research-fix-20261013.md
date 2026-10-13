@@ -7,3 +7,7 @@ The offline candidate adds an explicitly selected GenerateContent research adapt
 Next: Root reviews immutable source/tests and exact public request. Any real verification needs a distinct fixed honest authorization/receipt and new exact SQL/action review, within unchanged cumulative caps. This candidate is not deployed; fixtures are not proof of real research, route, photos, Saved or packing.
 
 Validation: 134 selected credential-free tests passed with zero failures/skips, including direct GenerateContent metadata/provenance, final URL correlation, unknown call counts, missing STOP, source-only citations, history/signatures, scope selection and original owner/intent/routing HTTP flows. Native Swift decoder compatibility is supported by the unchanged existing optional-call-count/positive-query contract and source inspection; no physical/native build was performed.
+
+Source-review follow-up fixes only URL-only optional empty-query inheritance and retention of real initial Search Suggestions. Supplied malformed metadata and combined attribution limits remain strict; all final source/read/citation gates are unchanged. No live action is authorized or performed.
+
+Follow-up validation: 137 focused credential-free fixtures passed (0 failures/skips), including the two independent review reproductions and all optional/malformed/query/attribution/byte-cap cases. Syntax/build checks passed for 418 files. Confidence-score validation and all STOP/final citation/exact URL/source-read/privacy gates are unchanged. No live action occurred.

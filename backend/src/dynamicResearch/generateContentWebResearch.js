@@ -33,16 +33,28 @@ export function parseGenerateContentGrounding(payload,{requireRead=true,searchEv
  const c=generateContentCandidate(payload),meta=c.groundingMetadata;
  if(!object(meta))fail('search_evidence_missing');
  const queries=meta.webSearchQueries;
- if(queries!==undefined&&(!Array.isArray(queries)||!queries.length||queries.length>20||queries.some(q=>typeof q!=='string'||!q.trim()||q.length>1000)))fail('search_evidence_missing');
- if(queries===undefined&&(!(searchEvidence?.observedSearchQueries>0)||searchEvidence?.provenance?.protocol!=='gemini_generate_content'))fail('search_evidence_missing');
- const queryCount=queries?.length??searchEvidence.observedSearchQueries;
+ if(queries!==undefined&&(!Array.isArray(queries)||queries.length>20||queries.some(q=>typeof q!=='string'||!q.trim()||q.length>1000)))fail('search_evidence_missing');
+ const reportedQueries=queries?.length>0;
+ const priorSearch=readbackUsed&&searchEvidence?.provenance?.protocol==='gemini_generate_content'&&searchEvidence.provenance.finishReason==='STOP'&&Number.isSafeInteger(searchEvidence.observedSearchQueries)&&searchEvidence.observedSearchQueries>0&&searchEvidence.observedSearchQueries<=20;
+ // A URL-only stage may omit or disclose zero queries. The initial stage may
+ // not: only its already validated metadata can carry the search evidence.
+ if(!reportedQueries&&!priorSearch)fail('search_evidence_missing');
+ const queryCount=reportedQueries?queries.length:searchEvidence.observedSearchQueries;
  if(!Array.isArray(meta.groundingChunks)||!meta.groundingChunks.length||meta.groundingChunks.length>40)fail('search_evidence_missing');
  const sources=meta.groundingChunks.map(chunk=>{
   const url=publicSourceURL(chunk?.web?.uri);if(!object(chunk)||!object(chunk.web)||!url||chunk.web.title!==undefined&&(typeof chunk.web.title!=='string'||chunk.web.title.length>500))fail('citation_url_invalid');
   return {url,title:chunk.web.title??new URL(url).hostname};
  });
  if(requiredSourceURLs&&sources.some(s=>!requiredSourceURLs.includes(s.url)))fail('citation_url_invalid');
- let suggestions=queries===undefined?[...searchEvidence.searchSuggestions]:[];if(meta.searchEntryPoint!==undefined){if(!object(meta.searchEntryPoint))fail('search_suggestions_invalid');const html=meta.searchEntryPoint.renderedContent;if(html!==undefined){if(typeof html!=='string'||!html.trim()||Buffer.byteLength(html)>65536)fail('search_suggestions_invalid');suggestions=[html];}}
+ const suggestions=priorSearch?[...searchEvidence.searchSuggestions]:[];
+ // Preserve real attribution from both stages, independently of whether the
+ // readback repeats query metadata. Deduplicate exact bytes only.
+ if(meta.searchEntryPoint!==undefined){
+  if(!object(meta.searchEntryPoint))fail('search_suggestions_invalid');
+  const html=meta.searchEntryPoint.renderedContent;
+  if(html!==undefined){if(typeof html!=='string'||!html.trim()||Buffer.byteLength(html)>65536)fail('search_suggestions_invalid');if(!suggestions.includes(html))suggestions.push(html);}
+ }
+ if(suggestions.length>5||suggestions.some(h=>typeof h!=='string'||!h.trim())||Buffer.byteLength(suggestions.join(''))>65536)fail('search_suggestions_invalid');
  const readURLs=reads(c);if(!Array.isArray(readURLs)||readURLs.length>20||readURLs.some(u=>publicSourceURL(u)!==u))fail('page_result_invalid');
  const blocks=c.content.parts.map(part=>part.thought===true?null:{text:part.text,citations:[]});
  const supports=meta.groundingSupports;
@@ -75,7 +87,7 @@ export function parseGenerateContentGrounding(payload,{requireRead=true,searchEv
  const citedURLs=[...new Set(shown.flatMap(b=>b.citations.map(c=>c.url)))];
  if(requireRead&&citedURLs.some(u=>!readURLs.includes(u)))fail('source_page_evidence_missing');
  const web={provider:'google_grounding',retrievedAt:new Date(now).toISOString(),blocks:shown,searchSuggestions:suggestions,retrievedSourceURLs:readURLs,observedSearchQueries:queryCount,observedSearchCalls:null,
-  provenance:{protocol:'gemini_generate_content',finishReason:c.finishReason,answerStage:readbackUsed?'final_readback':'answer_response',queryStage:queries===undefined?'initial_search':'answer_response',reportedQueryCount:queryCount,groundingSourceCount:sources.length,successfulReadCount:readURLs.length,readbackUsed}};
+  provenance:{protocol:'gemini_generate_content',finishReason:c.finishReason,answerStage:readbackUsed?'final_readback':'answer_response',queryStage:reportedQueries?'answer_response':'initial_search',reportedQueryCount:queryCount,groundingSourceCount:sources.length,successfulReadCount:readURLs.length,readbackUsed}};
  if(requireRead)validateWebResearchEnvelope(web);return web;
 }
 function bounded(x,depth=0){return depth<=8&&(x===null||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x)||typeof x==='string'&&x.length<=65536||Array.isArray(x)&&x.length<=80&&x.every(v=>bounded(v,depth+1))||object(x)&&Object.keys(x).length<=80&&Object.values(x).every(v=>bounded(v,depth+1)));}

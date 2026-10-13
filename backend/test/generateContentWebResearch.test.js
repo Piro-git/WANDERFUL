@@ -53,3 +53,29 @@ test('metadata provenance cannot fabricate observed call count, query count, com
  const web=parseGenerateContentGrounding(fixture());
  for(const change of [w=>{w.observedSearchCalls=1;},w=>{w.provenance.reportedQueryCount=2;},w=>{w.provenance.finishReason='completed';},w=>{w.provenance.successfulReadCount=2;}]){const copy=structuredClone(web);change(copy);assert.throws(()=>validateWebResearchEnvelope(copy));}
 });
+
+test('URL-only query absence or empty list preserves prior genuine reported queries; initial absence/empty/malformed and malformed final queries reject',async()=>{
+ for(const queries of [undefined,[],['Actually reported final query']]){
+  const first=fixture();delete first.candidates[0].urlContextMetadata;first.candidates[0].groundingMetadata.webSearchQueries=['One actual fixture query','Another actual fixture query'];
+  const last=fixture();if(queries===undefined)delete last.candidates[0].groundingMetadata.webSearchQueries;else last.candidates[0].groundingMetadata.webSearchQueries=queries;
+  let calls=0;const fn=createGenerateContentWebResearch({apiKey:'offline-only',model:'gemini-3.8-flash',fetchImpl:async()=>{calls++;return Response.json(calls===1?first:last);}});const web=await fn(request);assert.equal(calls,2);assert.equal(web.observedSearchQueries,queries?.length?1:2);assert.equal(web.observedSearchCalls,null);assert.equal(web.provenance.queryStage,queries?.length?'answer_response':'initial_search');assert.equal(web.provenance.successfulReadCount,1);
+ }
+ for(const queries of [undefined,[],null,[''],['x'.repeat(1001)],'not-an-array']){
+  const initial=fixture();if(queries===undefined)delete initial.candidates[0].groundingMetadata.webSearchQueries;else initial.candidates[0].groundingMetadata.webSearchQueries=queries;assert.throws(()=>parseGenerateContentGrounding(initial));
+ }
+ for(const queries of [null,[''],'not-an-array']){
+  const first=fixture();delete first.candidates[0].urlContextMetadata;const last=fixture();last.candidates[0].groundingMetadata.webSearchQueries=queries;let calls=0;const fn=createGenerateContentWebResearch({apiKey:'offline-only',model:'gemini-3.8-flash',fetchImpl:async()=>{calls++;return Response.json(calls===1?first:last);}});await assert.rejects(fn(request));assert.equal(calls,2);
+ }
+});
+test('actual initial attribution survives optional final entry point with repeated queries; exact duplicates deduplicate and distinct snippets preserve both',async()=>{
+ const initialHTML='<div>Actual initial attribution</div>',finalHTML='<div>Actual final attribution</div>';
+ for(const entry of [undefined,{}, {renderedContent:initialHTML},{renderedContent:finalHTML}]){
+  const first=fixture();delete first.candidates[0].urlContextMetadata;first.candidates[0].groundingMetadata.searchEntryPoint={renderedContent:initialHTML};const last=fixture();if(entry===undefined)delete last.candidates[0].groundingMetadata.searchEntryPoint;else last.candidates[0].groundingMetadata.searchEntryPoint=entry;
+  let calls=0;const fn=createGenerateContentWebResearch({apiKey:'offline-only',model:'gemini-3.8-flash',fetchImpl:async()=>{calls++;return Response.json(calls===1?first:last);}});const web=await fn(request);assert.deepEqual(web.searchSuggestions,entry?.renderedContent===finalHTML?[initialHTML,finalHTML]:[initialHTML]);assert.equal(web.provenance.successfulReadCount,1);validateWebResearchEnvelope(web);
+ }
+ const none=fixture();delete none.candidates[0].groundingMetadata.searchEntryPoint;assert.deepEqual(parseGenerateContentGrounding(none).searchSuggestions,[]);
+});
+test('combined actual attribution byte cap and malformed supplied snippets remain strict, including on readback',async()=>{
+ for(const entry of [null,{renderedContent:null},{renderedContent:''},{renderedContent:'x'.repeat(65537)}]){const f=fixture();f.candidates[0].groundingMetadata.searchEntryPoint=entry;assert.throws(()=>parseGenerateContentGrounding(f));}
+ const first=fixture();delete first.candidates[0].urlContextMetadata;first.candidates[0].groundingMetadata.searchEntryPoint={renderedContent:'a'.repeat(40000)};const last=fixture();last.candidates[0].groundingMetadata.searchEntryPoint={renderedContent:'b'.repeat(40000)};let calls=0;const fn=createGenerateContentWebResearch({apiKey:'offline-only',model:'gemini-3.8-flash',fetchImpl:async()=>{calls++;return Response.json(calls===1?first:last);}});await assert.rejects(fn(request),{privateResearchValidationReason:'search_suggestions_invalid'});assert.equal(calls,2);
+});
