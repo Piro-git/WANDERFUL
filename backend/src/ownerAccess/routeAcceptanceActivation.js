@@ -42,13 +42,25 @@ SELECT 'completion',${quote(p.approvalSHA256)},${quote(p.backendTree)},${quote(p
 COMMIT;
 `;
 }
+export function routeAcceptanceSourceReadSQL(p,{now=Date.now()}={}){
+ checked(p,now);if(p.expiresAt-now<120000||p.expiresAt-now>600000)reject();
+ return `BEGIN;
+SELECT pg_advisory_xact_lock(78261642489301);
+DO $$ BEGIN
+ IF current_user<>'postgres' OR EXISTS(SELECT 1 FROM wanderful_owner_v1.leases WHERE released_at IS NULL AND expires_at>clock_timestamp()) THEN RAISE EXCEPTION 'Inactive operator continuation only';END IF;
+END $$;
+INSERT INTO wanderful_owner_budget_v1.route_acceptance(phase,approval_sha256,backend_tree,input_sha256,key_id,origin,grant_expires_at,activated_at,expires_at)
+SELECT 'source_read',${quote(p.approvalSHA256)},${quote(p.backendTree)},${quote(p.inputSHA256)},${quote(p.keyId)},${quote(p.origin)},grant_expires_at,clock_timestamp(),${stamp(p.expiresAt)} FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='completion';
+COMMIT;
+`;
+}
 export function routeAcceptancePhoneActivationSQL(p,{now=Date.now()}={}){
  checked(p,now);if(!/^[a-f0-9]{64}$/.test(p.phoneApprovalSHA256??'')||p.expiresAt-now<120000||p.expiresAt-now>1800000)reject();
  return `BEGIN;
 SELECT pg_advisory_xact_lock(78261642489301);
 DO $$ BEGIN
  IF current_user<>'postgres' OR EXISTS(SELECT 1 FROM wanderful_owner_v1.leases WHERE released_at IS NULL AND expires_at>clock_timestamp()) THEN RAISE EXCEPTION 'Inactive reviewed native activation required';END IF;
- UPDATE wanderful_owner_budget_v1.route_acceptance SET phone_approval_sha256=${quote(p.phoneApprovalSHA256)},activated_at=clock_timestamp(),expires_at=${stamp(p.expiresAt)} WHERE phase='phone' AND coalesce((SELECT approval_sha256 FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='completion'),(SELECT approval_sha256 FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='continuation'),approval_sha256)=${quote(p.approvalSHA256)} AND coalesce((SELECT backend_tree FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='completion'),(SELECT backend_tree FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='continuation'),backend_tree)=${quote(p.backendTree)} AND input_sha256=${quote(p.inputSHA256)} AND key_id=${quote(p.keyId)} AND origin=${quote(p.origin)} AND activated_at IS NULL;
+ UPDATE wanderful_owner_budget_v1.route_acceptance SET phone_approval_sha256=${quote(p.phoneApprovalSHA256)},activated_at=clock_timestamp(),expires_at=${stamp(p.expiresAt)} WHERE phase='phone' AND coalesce((SELECT approval_sha256 FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='source_read'),(SELECT approval_sha256 FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='completion'),(SELECT approval_sha256 FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='continuation'),approval_sha256)=${quote(p.approvalSHA256)} AND coalesce((SELECT backend_tree FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='source_read'),(SELECT backend_tree FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='completion'),(SELECT backend_tree FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='continuation'),backend_tree)=${quote(p.backendTree)} AND input_sha256=${quote(p.inputSHA256)} AND key_id=${quote(p.keyId)} AND origin=${quote(p.origin)} AND activated_at IS NULL;
  IF NOT FOUND THEN RAISE EXCEPTION 'Exact dormant phase required';END IF;
 END $$;
 COMMIT;
