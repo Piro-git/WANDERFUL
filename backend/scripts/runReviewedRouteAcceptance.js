@@ -24,17 +24,17 @@ export function acceptanceRequestFromRemote(intent,start,input=ROUTE_ACCEPTANCE_
   constraints:{maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null,hardAvoidances:[]}});
 }
 export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,fetchImpl=globalThis.fetch,publicFetchImpl=publicFetch}={}){
- const acceptancePhase=env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_geometry_once'?'geometry':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_revision_once'?'revision':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_source_read_once'?'source_read':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_completion_once'?'completion':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_remaining_route_once'?'continuation':'operator';
- if(!['approved_complete_route_once','approved_remaining_route_once','approved_completion_once','approved_source_read_once','approved_revision_once','approved_geometry_once'].includes(env.WANDERFUL_ROUTE_ACCEPTANCE))return {ran:false};
- const googleCap=['continuation','completion','source_read'].includes(acceptancePhase)?10:12,graphhopperCap=['completion','source_read'].includes(acceptancePhase)?2:['continuation','revision','geometry'].includes(acceptancePhase)?3:4;
+ const acceptancePhase=env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_selection_once'?'selection':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_geometry_once'?'geometry':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_revision_once'?'revision':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_source_read_once'?'source_read':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_completion_once'?'completion':env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_remaining_route_once'?'continuation':'operator';
+ if(!['approved_complete_route_once','approved_remaining_route_once','approved_completion_once','approved_source_read_once','approved_revision_once','approved_geometry_once','approved_selection_once'].includes(env.WANDERFUL_ROUTE_ACCEPTANCE))return {ran:false};
+ const googleCap=acceptancePhase==='selection'?11:['continuation','completion','source_read'].includes(acceptancePhase)?10:12,graphhopperCap=['completion','source_read'].includes(acceptancePhase)?2:['continuation','revision','geometry','selection'].includes(acceptancePhase)?3:4;
  if(env.VERCEL_ENV!=='production'||['OWNER_ACCESS_ENABLED','OWNER_ACCESS_SUPPLEMENT_ENABLED','OWNER_ACCESS_FOLLOWUP_ENABLED'].some(k=>env[k]!=='false')||env.OWNER_ACCESS_ACCEPTANCE_ENABLED==='true'||env.GOOGLE_MODEL!=='gemini-3.8-flash'||!env.GOOGLE_API_KEY?.trim()||!env.GRAPHHOPPER_API_KEY?.trim())blocked();
- const expiry=Date.parse(env.WANDERFUL_ACCEPTANCE_EXPIRES_AT);if(!Number.isSafeInteger(expiry)||new Date(expiry).toISOString()!==env.WANDERFUL_ACCEPTANCE_EXPIRES_AT||expiry-Date.now()<(acceptancePhase==='geometry'?270000:120000)||expiry-Date.now()>600000||env.WANDERFUL_ACCEPTANCE_INPUT_SHA256!==ROUTE_ACCEPTANCE_INPUT_SHA256)blocked();
+ const expiry=Date.parse(env.WANDERFUL_ACCEPTANCE_EXPIRES_AT);if(!Number.isSafeInteger(expiry)||new Date(expiry).toISOString()!==env.WANDERFUL_ACCEPTANCE_EXPIRES_AT||expiry-Date.now()<(['geometry','selection'].includes(acceptancePhase)?270000:120000)||expiry-Date.now()>600000||env.WANDERFUL_ACCEPTANCE_INPUT_SHA256!==ROUTE_ACCEPTANCE_INPUT_SHA256)blocked();
  const p={approvalSHA256:env.WANDERFUL_ACCEPTANCE_APPROVAL_SHA256,backendTree:env.WANDERFUL_ACCEPTANCE_BACKEND_TREE,inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,keyId:env.OWNER_ACCESS_KEY_ID,origin:env.OWNER_ACCESS_ORIGIN,expiresAt:expiry};
  const pool=new Pool(ownerVercelDatabaseConfiguration(env));pool.on('error',()=>{});const repo=new PostgresOwnerRepository({pool}),jobId=randomUUID();
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),Math.min(240000,expiry-Date.now()));
  let itineraryCalls=0;
  const paid={google:0,graphhopper:0},trace=[],research=[],privateEvents=[];let intent=null,geocoded=null,payload=null,planElapsedMs=null,photoChecks=[],error=null;
- const active=(beforeFirstPaid=paid.google+paid.graphhopper===0)=>{if(controller.signal.aborted||Date.now()>=expiry||acceptancePhase==='geometry'&&beforeFirstPaid&&expiry-Date.now()<270000)blocked();};
+ const active=(beforeFirstPaid=paid.google+paid.graphhopper===0)=>{if(controller.signal.aborted||Date.now()>=expiry||['geometry','selection'].includes(acceptancePhase)&&beforeFirstPaid&&expiry-Date.now()<270000)blocked();};
  const accountedFetch=async(url,init={})=>{
   active();const target=new URL(url);if(target.username||target.password||target.hash)blocked();
   const gc=target.href===GENERATE_CONTENT_RESEARCH_URL,interaction=target.href==='https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -45,7 +45,7 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
     if(gc){validateStagedGenerateContentRequest(body);phase=body.tools[0].googleSearch?'search':'read';}
     else{if(body.model!=='gemini-3.8-flash'||body.store!==undefined&&body.store!==false||body.tools?.some(t=>t.type!=='function'||!['search_places','resolve_named_place','route_itinerary','review_route_quality','extract_local_conditions'].includes(t.name)))blocked();body.store=false;init={...init,body:JSON.stringify(body)};if(body.tools?.length)phase=body.tools.some(t=>t.name==='review_route_quality')?'quality':body.tools.some(t=>t.name==='extract_local_conditions')?'conditions':'itinerary';}
    }else if(target.pathname.endsWith('/route')?init.method!=='POST':[undefined,'GET'].includes(init.method)===false)blocked();
-   if(acceptancePhase==='geometry'&&phase==='itinerary'&&itineraryCalls++>=4)blocked();
+   if(['geometry','selection'].includes(acceptancePhase)&&phase==='itinerary'&&itineraryCalls++>=(acceptancePhase==='selection'?3:4))blocked();
    if(paid[provider]>=(provider==='google'?googleCap:graphhopperCap))blocked();
    const firstPaid=paid.google+paid.graphhopper===0;
    await repo.transaction(c=>reserveRouteAcceptanceProvider(c,p,acceptancePhase,provider,{jobId}));paid[provider]++;
