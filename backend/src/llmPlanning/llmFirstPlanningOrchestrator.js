@@ -1,3 +1,4 @@
+import {safeWaypointFailure} from './waypointFailureEvidence.js';
 import {measureBacktracking,safeBacktrackingEvidence} from './backtrackingGeometry.js';
 import { createHash } from "node:crypto";
 import { outdoorAdventureOrchestrationError } from "../outdoorAdventure/orchestrationErrors.js";
@@ -233,7 +234,9 @@ export function evaluateLLMRouteCandidateV1(input) {
     if (error instanceof CandidateRejected) {
       return { accepted: false, reasonCode: error.reasonCode,
         ...(error.reasonCode === "excessive_backtracking" && backtrackingEvidence ? {backtrackingEvidence} : {}),
-        ...(error.failedWaypointIndex === undefined ? {} : { failedWaypointIndex: error.failedWaypointIndex }) };
+        ...(error.failedWaypointIndex === undefined ? {} : { failedWaypointIndex: error.failedWaypointIndex }),
+        ...(safeWaypointFailure(error.waypointEvidence, error.reasonCode) ?
+          {waypointEvidence: safeWaypointFailure(error.waypointEvidence, error.reasonCode)} : {}) };
     }
     return { accepted: false, reasonCode: "malformed_geometry" };
   }
@@ -501,9 +504,14 @@ function verifyWaypoints(requested, snapped, path, maximumApproachMeters) {
   const checks = [];
   let minimumProgress = 0;
   for (let index = 0; index < requested.length; index += 1) {
+    const evidence = (measurement, distanceMeters, thresholdMeters) => ({
+      index, count: requested.length, role: index === 0 ? 'start' : index === requested.length - 1 ? 'end' : 'stop',
+      measurement, distanceMeters, thresholdMeters
+    });
     const snapDistanceMeters = haversine(requested[index], snapped[index]);
     if (snapDistanceMeters > POLICY.limits.maximumWaypointSnapMeters) {
-      reject("waypoint_snap_exceeded", index);
+      reject("waypoint_snap_exceeded", index,
+        evidence('source_to_snap', snapDistanceMeters, POLICY.limits.maximumWaypointSnapMeters));
     }
     const approach = closestPathPoint(path, snapped[index], minimumProgress, maximumApproachMeters);
     if (approach.distanceMeters > maximumApproachMeters) {
@@ -511,7 +519,8 @@ function verifyWaypoints(requested, snapped, path, maximumApproachMeters) {
       const outOfOrder = globalApproach.distanceMeters <= maximumApproachMeters &&
         globalApproach.progress < minimumProgress;
       reject(outOfOrder ? "waypoint_order_invalid" : "waypoint_not_reached",
-        outOfOrder ? undefined : index);
+        outOfOrder ? undefined : index,
+        outOfOrder ? undefined : evidence('snap_to_path', approach.distanceMeters, maximumApproachMeters));
     }
     // A tolerated source-to-snap gap plus a tolerated snap-to-line gap must not
     // double the actual source waypoint's approach allowance.
@@ -521,7 +530,8 @@ function verifyWaypoints(requested, snapped, path, maximumApproachMeters) {
       const outOfOrder = globalApproach.distanceMeters <= maximumApproachMeters &&
         globalApproach.progress < minimumProgress;
       reject(outOfOrder ? "waypoint_order_invalid" : "waypoint_not_reached",
-        outOfOrder ? undefined : index);
+        outOfOrder ? undefined : index,
+        outOfOrder ? undefined : evidence('source_to_path', sourceApproach.distanceMeters, maximumApproachMeters));
     }
     minimumProgress = Math.max(approach.progress, sourceApproach.progress);
     checks.push({
@@ -899,8 +909,8 @@ function round(value, places) {
   return Math.round(value * scale) / scale;
 }
 
-function reject(reasonCode, failedWaypointIndex) {
-  throw new CandidateRejected(reasonCode, failedWaypointIndex);
+function reject(reasonCode, failedWaypointIndex, waypointEvidence) {
+  throw new CandidateRejected(reasonCode, failedWaypointIndex, waypointEvidence);
 }
 
 function cancelled() {
@@ -919,10 +929,11 @@ function deepFreeze(value) {
 }
 
 class CandidateRejected extends Error {
-  constructor(reasonCode, failedWaypointIndex) {
+  constructor(reasonCode, failedWaypointIndex, waypointEvidence) {
     super(reasonCode);
     this.reasonCode = reasonCode;
     this.failedWaypointIndex = failedWaypointIndex;
+    this.waypointEvidence = waypointEvidence;
   }
 }
 

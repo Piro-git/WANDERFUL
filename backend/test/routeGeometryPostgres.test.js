@@ -224,7 +224,7 @@ test('geometry acceptance preserves five consumed jobs and bounds new12/3 and cu
    assert.deepEqual((await admin.query("SELECT google_used,graphhopper_used FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='geometry'")).rows[0],{google_used:0,graphhopper_used:0});
   }));
   await t.test('complete worker and missing-evidence failures use real composition with synthetic HTTP',async()=>{  const failures={unexpected_exception:['planner_unexpected_failure','planner_search_result',undefined],null_step:['invalid_model_response','planner_interaction_response','step_shape'],missing_id:['invalid_tool_call','planner_tool_validation','missing_or_invalid_id'],duplicate_ids:['invalid_tool_call','planner_tool_validation','duplicate_id'],terminal_siblings:['invalid_tool_call','planner_tool_validation','terminal_siblings'],unknown_tool:['unknown_research_tool','planner_tool_validation','unknown_tool'],bad_arguments:['invalid_tool_arguments','planner_tool_arguments','search_schema'],bad_resolution:['invalid_tool_arguments','planner_tool_arguments','resolve_schema'],undisclosed_id:['unread_or_unknown_place_id','planner_tool_arguments','route_ids'],bad_lifecycle:['invalid_model_response','planner_interaction_response','interaction_status'],bad_source:['invalid_place_evidence','planner_search_response',undefined],observed_four_turn_failure:['model_did_not_finish_route','planner_interaction_response','no_function_call']};
-  for(const scenario of ['backtracking_complete','budget_complete','itinerary_cap','revision_complete','revision_rejected','complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo','url_only_no_reads','url_only_dangling','missing_query','missing_photo','text_limit',...Object.keys(failures)])await withCase(async({admin,p,insert,runtimeURL})=>{
+  for(const scenario of ['prefetched_complete','backtracking_complete','budget_complete','itinerary_cap','revision_complete','revision_rejected','complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo','url_only_no_reads','url_only_dangling','missing_query','missing_photo','text_limit',...Object.keys(failures)])await withCase(async({admin,p,insert,runtimeURL})=>{
    await insert();class LocalPool{constructor(){return new pg.Pool({connectionString:runtimeURL,max:2});}}
    const fixture=JSON.parse(await readFile(new URL('../../TrailMindTests/Fixtures/dynamic-research-offline.json',import.meta.url),'utf8'));
    const smallFixture=structuredClone(fixture);
@@ -267,6 +267,7 @@ test('geometry acceptance preserves five consumed jobs and bounds new12/3 and cu
       feedbackRead=true;
      }
      let steps=turns++===0?[signature,discovery]:[routing];
+     if(scenario==='prefetched_complete'){assert.ok(JSON.stringify(body.input).includes('already performed the general category search'));steps=[signature,routing];}
      if(budgetComplete&&turns===2)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000})];
      if(scenario==='itinerary_cap'&&turns>1)steps=[call('resolve_named_place',{name:'Absent optional source '+turns,radiusMeters:1000})];
      if(scenario==='null_step')steps=[null];
@@ -276,7 +277,7 @@ test('geometry acceptance preserves five consumed jobs and bounds new12/3 and cu
      if(scenario==='unknown_tool')steps=[{...discovery,name:'PRIVATE_UNKNOWN_TOOL'}];
      if(scenario==='bad_arguments')steps=[{...discovery,arguments:{radiusMeters:1,kinds:['viewpoint']}}];
      if(scenario==='bad_resolution')steps=[call('resolve_named_place',{name:' Source place',radiusMeters:1000})];
-     if(scenario==='undisclosed_id')steps=[routing];
+     if(scenario==='undisclosed_id')steps=[call('route_itinerary',{placeIds:['osm:node:999999999']})];
      if(['multistep_complete','observed_four_turn_failure'].includes(scenario)&&turns===2)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000})];
      if(scenario==='observed_four_turn_failure'&&turns===3)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000})];
      if(scenario==='observed_four_turn_failure'&&turns===4)steps=[{type:'model_output',content:[{type:'text',text:'PRIVATE_UNVERIFIED_ROUTE'}]}];
@@ -307,7 +308,7 @@ test('geometry acceptance preserves five consumed jobs and bounds new12/3 and cu
    if(scenario==='unexpected_exception')globalThis.structuredClone=value=>{if(value?.id==='osm:node:1')throw new TypeError('PRIVATE_UNEXPECTED_EXCEPTION');return originalClone(value);};
    let result;try{result=await runReviewedRouteAcceptance({env,Pool:LocalPool,fetchImpl,publicFetchImpl:async()=>new Response('<html><head><title>Public source</title></head><body><p>Public source description with sufficient text for a factual document. This source contains no verified notice about current outdoor conditions, access or closures.</p></body></html>',{headers:{'content-type':'text/html'}})});}finally{globalThis.structuredClone=originalClone;}
    const stored=(await admin.query("SELECT result_payload FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='geometry'")).rows[0].result_payload;
-   const saved=JSON.parse(stored),pass=['backtracking_complete','budget_complete','revision_complete','complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo'].includes(scenario);assert.equal(result.acceptancePass,pass,stored);
+   const saved=JSON.parse(stored),pass=['prefetched_complete','backtracking_complete','budget_complete','revision_complete','complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo'].includes(scenario);assert.equal(result.acceptancePass,pass,stored);
    assert.ok(!JSON.stringify(saved.diagnostics).includes('PRIVATE_'));assert.ok(!JSON.stringify(saved.diagnostics).includes('SYNTHETIC_SIGNATURE'));
    if(revising){
     assert.equal(routeCalls,2);assert.equal(feedbackRead,true);assert.equal(turns,budgetComplete?4:3);assert.equal(result.graphhopper,3);
@@ -338,7 +339,7 @@ test('geometry acceptance preserves five consumed jobs and bounds new12/3 and cu
     const [code,stage,reason]=failures[scenario],diagnostic=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');
     assert.equal(saved.planningResponse.error.code,scenario==='unexpected_exception'?'internal_failure':'research_unavailable');
     assert.equal(diagnostic.diagnosticCode,code,stored);assert.equal(diagnostic.diagnosticStage,stage,stored);assert.equal(diagnostic.diagnosticReason,reason,stored);
-    assert.equal(diagnostic.diagnosticCount_routes,0);assert.equal(result.graphhopper,1);assert.equal(result.google,scenario==='observed_four_turn_failure'?7:4);assert.equal(quality,0);assert.equal(images,0);
+    assert.equal(diagnostic.diagnosticCount_routes,0);assert.equal(result.graphhopper,1);assert.equal(result.google,scenario==='observed_four_turn_failure'?7:['unexpected_exception','bad_source'].includes(scenario)?3:4);assert.equal(quality,0);assert.equal(images,0);
     assert.equal(saved.researchMetadata[0].queryCount,2);assert.equal(saved.researchMetadata[0].sourceCount,7);assert.equal(saved.researchMetadata[0].supportCount,7);assert.equal(saved.researchMetadata[0].attributionBytes,4747);assert.equal(saved.researchMetadata[1].readCount,3);assert.equal(saved.researchMetadata[1].sourceCount,2);assert.equal(saved.researchMetadata[1].totalTokens,11982);
    }else if(['url_only_no_reads','url_only_dangling'].includes(scenario)){
     assert.equal(result.google,3);assert.equal(result.graphhopper,1);assert.equal(turns,0);assert.equal(quality,0);assert.equal(images,0);assert.ok(saved.diagnostics.some(d=>d.diagnosticStage==='web_generate_read_validation'));
@@ -346,8 +347,9 @@ test('geometry acceptance preserves five consumed jobs and bounds new12/3 and cu
     assert.equal(result.google,2);assert.equal(result.graphhopper,1);assert.equal(reads,0);assert.equal(quality,0);
     if(scenario==='missing_query')assert.equal(saved.researchMetadata[0].queryMetadataState,'absent');else assert.ok(saved.diagnostics.some(d=>d.diagnosticLimit==='text_characters'));
    }else{
-    assert.equal(result.google,scenario==='multistep_complete'?10:9);assert.equal(result.graphhopper,2);assert.equal(search,2);assert.equal(reads,2);assert.equal(quality,1);assert.equal(conditions,1);assert.equal(images,['partial_photo','url_only_partial_photo'].includes(scenario)?1:pass?3:0);if(['partial_photo','url_only_partial_photo'].includes(scenario)){assert.equal(saved.acceptance.licensedPlacePhotoCount,1);assert.equal(saved.acceptance.placesWithoutPhoto,2);}assert.equal(saved.researchMetadata.length,4);
+    assert.equal(result.google,scenario==='prefetched_complete'?8:scenario==='multistep_complete'?10:9);assert.equal(result.graphhopper,2);assert.equal(search,2);assert.equal(reads,2);assert.equal(quality,1);assert.equal(conditions,1);assert.equal(images,['partial_photo','url_only_partial_photo'].includes(scenario)?1:pass?3:0);if(['partial_photo','url_only_partial_photo'].includes(scenario)){assert.equal(saved.acceptance.licensedPlacePhotoCount,1);assert.equal(saved.acceptance.placesWithoutPhoto,2);}assert.equal(saved.researchMetadata.length,4);
    }
+   if(scenario==='prefetched_complete'){assert.equal(turns,1);assert.equal(saved.planningResponse.route.counts.searches,1);assert.equal(saved.planningResponse.route.counts.generations,7);t.diagnostic(JSON.stringify({scenario,google:result.google,graphhopper:result.graphhopper,itineraryTurns:turns,qualityReviews:quality,imageHEADs:images,phases:saved.diagnostics.find(d=>d.event==='llm_first_planning_completed').diagnosticPhaseDurations,acceptance:saved.acceptance}));}
    if(scenario.startsWith('url_only')&&pass){assert.equal(saved.researchMetadata[0].sourceCount,4);assert.equal(saved.researchMetadata[0].supportCount,7);assert.equal(saved.researchMetadata[1].sourceCount,null);assert.equal(saved.researchMetadata[1].readCount,2);assert.equal(saved.planningResponse.route.webResearch.provenance.answerStage,'initial_search_with_verified_reads');assert.ok(!JSON.stringify(saved.planningResponse).includes('UNVERIFIED_READBACK_CONTENT'));}
    assert.deepEqual((await admin.query("SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a WHERE phase='phone'")).rows[0].a,phoneSnapshot);
    assert.ok(!JSON.stringify(result).includes('SYNTHETIC'));

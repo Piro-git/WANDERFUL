@@ -1,3 +1,4 @@
+import {safeWaypointFailure} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure,measureRepeatedPath} from '../llmPlanning/backtrackingGeometry.js';
 import {validCoordinate,distanceMeters} from './places.js';
 import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
@@ -59,6 +60,7 @@ export function createDynamicItineraryRouter({provider}) {
       const backtrackingEvidence=quality.reasonCode==='excessive_backtracking'?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
       return {accepted:false,reasonCode:quality.reasonCode,
         ...(backtrackingEvidence?{backtrackingEvidence}:{}),
+        ...(safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)?{waypointEvidence:safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)}:{}),
         ...(unreachedPlaceId?{unreachedPlaceIds:[unreachedPlaceId]}:{})};
     }
     if (flatGeometryStatisticsConflict(quality.path)) {
@@ -67,7 +69,15 @@ export function createDynamicItineraryRouter({provider}) {
     const statistics={distanceMeters:path.distance,durationSeconds:path.time/1000,elevationGainMeters:path.ascend??null};
     const rejected=reasonCode=>({accepted:false,reasonCode,statistics});
     const unreached=quality.waypointChecks.filter(c=>c.snapDistanceMeters>100||c.routeApproachMeters>100);
-    if(unreached.length)return {...rejected('place_approach_too_far'),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean)};
+    if(unreached.length) {
+      const failed=unreached[0],index=failed.waypointIndex;
+      const waypointEvidence=safeWaypointFailure({index,count:points.length,
+        role:index===0?'start':index===points.length-1?'end':'stop',
+        measurement:failed.snapDistanceMeters>100?'source_to_snap':'source_to_path',
+        distanceMeters:failed.snapDistanceMeters>100?failed.snapDistanceMeters:failed.routeApproachMeters,thresholdMeters:100},'place_approach_too_far');
+      return {...rejected('place_approach_too_far'),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
+        ...(waypointEvidence?{waypointEvidence}:{})};
+    }
     if((constraints.maximumDistanceKm!=null&&path.distance>constraints.maximumDistanceKm*1000)||
       (constraints.maximumDurationMinutes!=null&&path.time>constraints.maximumDurationMinutes*60000)||
       (constraints.maximumElevationGainMeters!=null&&(!Number.isFinite(path.ascend)||path.ascend>constraints.maximumElevationGainMeters)))return rejected('hard_constraint_exceeded');

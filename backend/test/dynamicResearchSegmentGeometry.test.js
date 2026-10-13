@@ -46,10 +46,12 @@ test('segment projection works across the date line and rejects a distant stop',
   const result=await createDynamicItineraryRouter({provider:{route:async()=>offRouteResponse}})(outside);
   assert.equal(result.accepted,false);
   assert.equal(result.reasonCode,'waypoint_not_reached');
+  assert.equal(result.waypointEvidence.role,'stop');assert.equal(result.waypointEvidence.index,1);assert.equal(result.waypointEvidence.thresholdMeters,100);assert.ok(result.waypointEvidence.distanceMeters>100);
   assert.deepEqual(result.unreachedPlaceIds,['osm:node:1']);
   assert.equal(result.statistics,undefined);
   const unsnapped=await route(outside);
   assert.equal(unsnapped.reasonCode,'waypoint_snap_exceeded');
+  assert.equal(unsnapped.waypointEvidence.measurement,'source_to_snap');assert.equal(unsnapped.waypointEvidence.thresholdMeters,150);
   assert.deepEqual(unsnapped.unreachedPlaceIds,['osm:node:1']);
   assert.equal(unsnapped.statistics,undefined);
 });
@@ -76,6 +78,7 @@ test('dynamic stop corridor matches the native 100 metre boundary',async()=>{
     assert.equal(result.accepted,accepted);
     if(!accepted) {
       assert.equal(result.reasonCode,'waypoint_not_reached');
+  assert.equal(result.waypointEvidence.role,'stop');assert.equal(result.waypointEvidence.index,1);assert.equal(result.waypointEvidence.thresholdMeters,100);assert.ok(result.waypointEvidence.distanceMeters>100);
       assert.deepEqual(result.unreachedPlaceIds,['osm:node:1']);
       assert.equal(result.statistics,undefined);
     }
@@ -93,4 +96,15 @@ test('the first valid segment wins when a later revisit is closer',async()=>{
   assert.equal(result.accepted,true);
   assert.equal(result.waypointChecks[1].routePointIndex,1);
   assert.equal(result.waypointChecks[2].routePointIndex,1);
+});
+
+for(const role of ['start','end'])test('failed '+role+' is identified without inventing an unreachable POI',async()=>{
+  const a={latitude:57.2,longitude:-4.7},b={latitude:57.2,longitude:-4.68},c={latitude:57.21,longitude:-4.68},d={latitude:57.21,longitude:-4.7};
+  const {input,response}=routeFixture([a,b,c,d],[b,c]);
+  const outside={latitude:57.196,longitude:-4.7};
+  if(role==='start'){input.request.anchor=outside;input.request.intent.routeType='pointToPoint';input.request.end=a;response.snapped_waypoints.coordinates[0]=[outside.longitude,outside.latitude];}
+  else {input.request.intent.routeType='pointToPoint';input.request.end=outside;response.snapped_waypoints.coordinates[3]=[outside.longitude,outside.latitude];}
+  const result=await createDynamicItineraryRouter({provider:{route:async()=>response}})(input);
+  assert.equal(result.reasonCode,'waypoint_not_reached');assert.equal(result.waypointEvidence.role,role);
+  assert.equal(result.waypointEvidence.index,role==='start'?0:3);assert.equal(result.waypointEvidence.count,4);assert.equal(result.unreachedPlaceIds,undefined);
 });
