@@ -1,7 +1,7 @@
 import {parseGenerateContentGrounding} from '../src/dynamicResearch/generateContentWebResearch.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {routeAcceptanceEvidence,checkAcceptancePhotos} from '../src/ownerAccess/routeAcceptanceEvidence.js';
-import {routeAcceptanceActivationSQL,routeAcceptancePhoneActivationSQL,routeAcceptanceContinuationSQL,routeAcceptanceCompletionSQL,routeAcceptanceSourceReadSQL,routeAcceptanceRevisionSQL,routeAcceptanceBuildConfiguration} from '../src/ownerAccess/routeAcceptanceActivation.js';
+import {routeAcceptanceActivationSQL,routeAcceptancePhoneActivationSQL,routeAcceptanceContinuationSQL,routeAcceptanceCompletionSQL,routeAcceptanceSourceReadSQL,routeAcceptanceRevisionSQL,routeAcceptanceGeometrySQL,routeAcceptanceBuildConfiguration} from '../src/ownerAccess/routeAcceptanceActivation.js';
 import {ROUTE_ACCEPTANCE_INPUT_SHA256} from '../src/ownerAccess/routeAcceptanceRequest.js';
 import {routeAcceptanceConfiguration} from '../src/ownerAccess/routeAcceptanceBudget.js';
 import {dynamicResearchExecutionLimits} from '../src/operations/dynamicResearchBudget.js';
@@ -62,4 +62,17 @@ test('revision activation appends one exact inherited grant and cannot mutate ol
  const now=Date.now(),p={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),keyId:'k'.repeat(43),origin:'https://backend-zeta-amber-69.vercel.app',inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,expiresAt:now+540000};
  const sql=routeAcceptanceRevisionSQL(p,{now});assert.match(sql,/SELECT 'revision'/);assert.match(sql,/WHERE phase='source_read'/);assert.ok(!sql.includes('UPDATE'));assert.match(sql,/grant_expires_at,clock_timestamp\(\)/);
  for(const change of [{expiresAt:now+600001},{expiresAt:now+119999},{inputSHA256:'0'.repeat(64)},{keyId:'invalid'}])assert.throws(()=>routeAcceptanceRevisionSQL({...p,...change},{now}));
+});
+
+test('geometry activation is byte-stable before approval, inherits deadline and budgets full job rest',()=>{
+ const p={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),keyId:'k'.repeat(43),origin:'https://backend-zeta-amber-69.vercel.app',inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256};
+ const sql=routeAcceptanceGeometrySQL(p,{now:1});assert.equal(sql,routeAcceptanceGeometrySQL(p,{now:99999}));
+ assert.match(sql,/SELECT 'geometry'/);assert.match(sql,/WHERE phase='revision'/);assert.ok(!sql.includes('UPDATE'));
+ assert.match(sql,/interval '270 seconds'/);assert.match(sql,/LEAST\(grant_expires_at,date_trunc\('milliseconds',clock_timestamp\(\)\)\+interval '9 minutes'\)/);
+ for(const patch of [{backendTree:"';DROP TABLE x"},{keyId:'bad'},{origin:'https://evil.example'},{inputSHA256:'0'.repeat(64)}])assert.throws(()=>routeAcceptanceGeometrySQL({...p,...patch}));
+});
+
+test('geometry worker refuses insufficient deployment remainder before opening DB or paid transport',async()=>{
+ const env={WANDERFUL_ROUTE_ACCEPTANCE:'approved_geometry_once',VERCEL_ENV:'production',OWNER_ACCESS_ENABLED:'false',OWNER_ACCESS_SUPPLEMENT_ENABLED:'false',OWNER_ACCESS_FOLLOWUP_ENABLED:'false',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'offline',GRAPHHOPPER_API_KEY:'offline',WANDERFUL_ACCEPTANCE_INPUT_SHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,WANDERFUL_ACCEPTANCE_EXPIRES_AT:new Date(Date.now()+260000).toISOString()};
+ await assert.rejects(()=>runReviewedRouteAcceptance({env,Pool:class{constructor(){assert.fail('database opened');}},fetchImpl:()=>assert.fail('paid transport')}),{code:'acceptance_unavailable'});
 });
