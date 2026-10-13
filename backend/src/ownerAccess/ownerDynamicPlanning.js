@@ -1,4 +1,7 @@
-import {GENERATE_CONTENT_RESEARCH_URL,validateGenerateContentResearchRequest} from '../dynamicResearch/generateContentWebResearch.js';
+import {routeAcceptanceConfiguration} from './routeAcceptanceBudget.js';
+import {routeAcceptanceEvidence,checkAcceptancePhotos} from './routeAcceptanceEvidence.js';
+import {GENERATE_CONTENT_RESEARCH_URL} from '../dynamicResearch/generateContentWebResearch.js';
+import {validateStagedGenerateContentRequest} from '../dynamicResearch/stagedGenerateContentWebResearch.js';
 import {followupConfiguration} from './planningFollowupEntitlement.js';
 import {supplementConfiguration} from './planningSupplement.js';
 import {canonicalOwnerOrigin} from './ownerAccessEndpoint.js';
@@ -23,16 +26,17 @@ export function ownerDynamicPlanningConfiguration(env,{now=Date.now()}={}) {
   const expiry=env.OWNER_ACCESS_TEST_EXPIRES_AT,expiresAt=Date.parse(expiry);
   if(!Number.isFinite(now)||!Number.isFinite(expiresAt)||new Date(expiresAt).toISOString()!==expiry||expiresAt<=now||expiresAt-now>1800000||
     typeof env.DYNAMIC_RESEARCH_USER_AGENT!=='string'||!env.DYNAMIC_RESEARCH_USER_AGENT.trim()||env.DYNAMIC_RESEARCH_USER_AGENT.length>200||/[\u0000-\u001f]/.test(env.DYNAMIC_RESEARCH_USER_AGENT)) unavailable();
+  const acceptance=routeAcceptanceConfiguration(env,{origin,keyId,expiresAt});
   const supplement=supplementConfiguration(env,{origin,keyId,expiresAt});
   const followup=followupConfiguration(env,{origin,keyId,expiresAt});
-  return Object.freeze({origin,keyId,expiresAt,...(supplement?{supplement}:{}),...(followup?{followup}:{}),providerEnv:Object.freeze({
-    NODE_ENV:'production',AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',DYNAMIC_WEB_RESEARCH_PROTOCOL:env.DYNAMIC_WEB_RESEARCH_PROTOCOL??'interactions',GOOGLE_API_KEY:env.GOOGLE_API_KEY,GRAPHHOPPER_API_KEY:env.GRAPHHOPPER_API_KEY,
+  return Object.freeze({origin,keyId,expiresAt,...(acceptance?{acceptance}:{}),...(supplement?{supplement}:{}),...(followup?{followup}:{}),providerEnv:Object.freeze({
+    NODE_ENV:'production',AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',DYNAMIC_WEB_RESEARCH_PROTOCOL:acceptance?'generate_content':env.DYNAMIC_WEB_RESEARCH_PROTOCOL??'interactions',GOOGLE_API_KEY:env.GOOGLE_API_KEY,GRAPHHOPPER_API_KEY:env.GRAPHHOPPER_API_KEY,
     LLM_FIRST_PLANNING_ENABLED:'true',ROUTE_PROVIDER_ENABLED:'true',INTENT_PROVIDER_ENABLED:'true',INTENT_REQUEST_COST:'3',
     DYNAMIC_RESEARCH_ENABLED:'true',DYNAMIC_WEB_RESEARCH_ENABLED:'true',DYNAMIC_RESEARCH_USER_AGENT:env.DYNAMIC_RESEARCH_USER_AGENT,
     DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:OWNER_PLANNING_WAVE,DYNAMIC_RESEARCH_BUDGET_EXPIRES_AT:expiry,
     DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'2',ROUTE_GLOBAL_MAX_COST:'24',APP_ATTEST_INSTALLATION_MAX_COST:'24',
     ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400',
-    DYNAMIC_RESEARCH_MAX_GENERATIONS:'8',DYNAMIC_RESEARCH_MAX_CURRENT_INFORMATION_GENERATIONS:'3',
+    DYNAMIC_RESEARCH_MAX_GENERATIONS:acceptance?'11':'8',...(acceptance?{DYNAMIC_RESEARCH_MAX_ROUTES:'3'}:{}),DYNAMIC_RESEARCH_MAX_CURRENT_INFORMATION_GENERATIONS:'3',
     ROUTE_ALLOW_INSECURE_LOCAL_ROUTING:'false',INTENT_ALLOW_INSECURE_LOCAL_PARSING:'false',APP_ATTEST_ALLOW_IN_MEMORY:'false'
   })});
 }
@@ -45,7 +49,7 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
   const run=async (body,context={},intentOnly=false)=>{
     if(now()>=configuration.expiresAt)return failure(403,'owner_access_expired');
     try {if(intentOnly){if(!body||typeof body.prompt!=='string'||Object.keys(body).some(k=>!['prompt','locale','userLocationHint'].includes(k)))throw Error();}
-      else {validateDynamicRequest(body);if(body.researchMode!=='web_and_map'||(configuration.supplement||configuration.followup)&&body.schemaVersion!==3)throw Error();}}
+      else {validateDynamicRequest(body);if(body.researchMode!=='web_and_map'||(configuration.supplement||configuration.followup||configuration.acceptance)&&body.schemaVersion!==3)throw Error();}}
     catch{return failure(400,'invalid_request');}
     let access,providerBudgetError;
     const authorizer={async authorize({headers,cost,signal}){
@@ -55,7 +59,7 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
       const token=value.slice('TrailMindRouteSession '.length);decodeBase64Url(token,{expectedLength:32,maxLength:64});
       const tokenHash=hashOpaqueValue(token),requestId=assertRequestId(headers['x-trailmind-request-id']);
       const result=await repository.authorizeSession({tokenHash,requestId,cost,scope:'intent',maximumConcurrency:1,
-        planning:{keyId:configuration.keyId,expiresAt:configuration.expiresAt,admitRequest:!intentOnly,...(configuration.supplement?{supplement:configuration.supplement}:{}),...(configuration.followup?{followup:configuration.followup}:{})}});
+        planning:{keyId:configuration.keyId,expiresAt:configuration.expiresAt,admitRequest:!intentOnly,...(configuration.acceptance?{acceptance:configuration.acceptance}:{}),...(configuration.supplement?{supplement:configuration.supplement}:{}),...(configuration.followup?{followup:configuration.followup}:{})}});
       access={tokenHash,leaseId:result.leaseId};
       return {authorized:true,limitsConsumed:true,rateLimitKey:result.installationId,remainingCost:result.remainingCost,
         async release(){await repository.releaseLease(result.leaseId);}};
@@ -71,13 +75,13 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
         if(init.method!=='POST')throw Error('owner_provider_unavailable');
         if(provider==='google'){
           const request=JSON.parse(init.body);
-          if(generateContent){validateGenerateContentResearchRequest(request);}
+          if(generateContent){validateStagedGenerateContentRequest(request);}
           else {if(request.model!=='gemini-3.8-flash'||(request.store!==undefined&&request.store!==false)||[...target.searchParams.keys()].length||
             request.tools?.some(t=>!['function','google_search','url_context'].includes(t?.type)))throw Error('owner_provider_unavailable');
           request.store=false;}init={...init,body:JSON.stringify(request)};
         } else if([...target.searchParams.keys()].some(k=>k!=='key'))throw Error('owner_provider_unavailable');
         try {
-          const reserved=await repository.consumePlanningProviderAttempt({...access,provider,keyId:configuration.keyId,expiresAt:configuration.expiresAt,...(configuration.supplement?{supplement:configuration.supplement}:{}),...(configuration.followup?{followup:configuration.followup}:{})});
+          const reserved=await repository.consumePlanningProviderAttempt({...access,provider,keyId:configuration.keyId,expiresAt:configuration.expiresAt,...(configuration.acceptance?{acceptance:configuration.acceptance}:{}),...(configuration.supplement?{supplement:configuration.supplement}:{}),...(configuration.followup?{followup:configuration.followup}:{})});
           if(!reserved)throw appAttestError('app_attest_rate_limited');
         } catch(error){
           if(error.code==='app_attest_rate_limited')providerBudgetError=error;
@@ -101,7 +105,13 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
       throw Error('owner_provider_unavailable');
     };
     const options={env:configuration.providerEnv,authorizer,intentAuthorizer:authorizer,fetchImpl:boundedFetch,logger};
+    const planStarted=Date.now();
     const result=await (intentOnly?createIntentSessionEndpoint(options):createLLMFirstPlanningEndpoint(options))(body,context);
+    if(configuration.acceptance&&!intentOnly&&access){
+      const photoChecks=await checkAcceptancePhotos(result.payload,{fetchImpl,signal:context.signal,userAgent:configuration.providerEnv.DYNAMIC_RESEARCH_USER_AGENT});
+      const check=routeAcceptanceEvidence(result.payload,{intent:{parserSource:body.parserSource},planElapsedMs:Date.now()-planStarted,photoChecks});
+      await repository.finishPlanningAcceptance(configuration.acceptance,{...result.payload,acceptance:check.acceptance,photoChecks},check.pass);
+    }
     return providerBudgetError?appAttestErrorResult(providerBudgetError):result;
   };
   return {plan:(body,context)=>run(body,context),parseIntent:(body,context)=>run(body,context,true)};

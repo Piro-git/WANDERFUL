@@ -1,0 +1,41 @@
+import {parseGenerateContentGrounding} from '../src/dynamicResearch/generateContentWebResearch.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+import {routeAcceptanceEvidence,checkAcceptancePhotos} from '../src/ownerAccess/routeAcceptanceEvidence.js';
+import {routeAcceptanceActivationSQL,routeAcceptancePhoneActivationSQL,routeAcceptanceBuildConfiguration} from '../src/ownerAccess/routeAcceptanceActivation.js';
+import {ROUTE_ACCEPTANCE_INPUT_SHA256} from '../src/ownerAccess/routeAcceptanceRequest.js';
+import {routeAcceptanceConfiguration} from '../src/ownerAccess/routeAcceptanceBudget.js';
+import {dynamicResearchExecutionLimits} from '../src/operations/dynamicResearchBudget.js';
+import {runReviewedRouteAcceptance} from '../scripts/runReviewedRouteAcceptance.js';
+const fixture=()=>JSON.parse(readFileSync(new URL('../../TrailMindTests/Fixtures/dynamic-research-offline.json',import.meta.url)));
+const url='https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Fixture.jpg/800px-Fixture.jpg';
+test('acceptance requires checked route, sources, actual licensed place photo and image reachability',()=>{
+ const p=fixture();assert.equal(routeAcceptanceEvidence(p).pass,false);
+ const x={intent:{parserSource:'remoteAI'},planElapsedMs:1000,photoChecks:[{url,status:200,isImage:true}]};
+ p.route.qualityReview={schemaVersion:1,decision:'complete'};
+ p.route.places[0].photo={url,credit:'Fixture author',licenseURL:'https://creativecommons.org/licenses/by/4.0/',placeSourceURL:p.route.places[0].source.url};
+ p.route.webResearch=parseGenerateContentGrounding({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:'Synthetic source.'}]},groundingMetadata:{webSearchQueries:['Fixture'],groundingChunks:[{web:{uri:'https://example.org/source',title:'Source'}}],groundingSupports:[{groundingChunkIndices:[0]}]},urlContextMetadata:{urlMetadata:[{retrievedUrl:'https://example.org/source',urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}]});
+ assert.equal(routeAcceptanceEvidence(p,x).pass,true);
+ for(const patch of [{photoChecks:[]},{intent:{parserSource:'localRuleBased'}},{planElapsedMs:120000},{planElapsedMs:-1}])assert.equal(routeAcceptanceEvidence(p,{...x,...patch}).pass,false);
+ for(const mutate of [p=>p.state='failed',p=>p.route.accepted=false,p=>p.route.qualityReview.decision='reject',p=>p.route.webResearch=null,p=>p.route.statistics.distanceMeters=0,p=>p.route.places.forEach(v=>v.photo=null)]){const q=structuredClone(p);mutate(q);assert.equal(routeAcceptanceEvidence(q,x).pass,false);}
+});
+test('image checks use bounded public HEAD, no redirects/credentials, and reject foreign URLs/nonimages/abort',async()=>{
+ let calls=0;const payload={route:{places:[{photo:{url}},{photo:{url:'https://evil.example/x'}}]}};
+ const checks=await checkAcceptancePhotos(payload,{fetchImpl:async(u,i)=>{calls++;assert.equal(u.href,url);assert.equal(i.method,'HEAD');assert.equal(i.redirect,'error');assert.deepEqual(Object.keys(i.headers),['User-Agent']);return new Response(null,{headers:{'content-type':'text/html'}});}});assert.equal(calls,1);assert.equal(checks.some(c=>c.isImage),false);
+ const controller=new AbortController();controller.abort();await checkAcceptancePhotos(payload,{signal:controller.signal,fetchImpl:()=>assert.fail('aborted fetch')});
+});
+test('activation generators reject changed source/identity, excess duration and unsafe interpolation',()=>{
+ const now=Date.now(),p={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,keyId:'K'.repeat(43),origin:'https://backend-zeta-amber-69.vercel.app',expiresAt:now+300000,grantExpiresAt:now+3600000};
+ assert.match(routeAcceptanceActivationSQL(p,{now}),/NULL,NULL/);
+ for(const patch of [{backendTree:"';DROP TABLE x"},{inputSHA256:'f'.repeat(64)},{expiresAt:now+600001},{grantExpiresAt:now+86400001},{origin:'https://evil.example'}])assert.throws(()=>routeAcceptanceActivationSQL({...p,...patch},{now}));
+ assert.throws(()=>routeAcceptancePhoneActivationSQL(p,{now}));assert.match(routeAcceptancePhoneActivationSQL({...p,phoneApprovalSHA256:'c'.repeat(64)},{now}),/activated_at IS NULL/);
+});
+test('normal build stays inert; selected one-off matches reviewed builder and absent opt-in performs no work',async()=>{
+ const normal=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url))),selected=JSON.parse(readFileSync(new URL('../vercel.route-acceptance.json',import.meta.url)));
+ assert.equal(normal.buildCommand,undefined);assert.equal(selected.buildCommand,routeAcceptanceBuildConfiguration.buildCommand);
+ assert.deepEqual(await runReviewedRouteAcceptance({env:{},Pool:class{constructor(){assert.fail('database');}},fetchImpl:()=>assert.fail('network')}),{ran:false});
+});
+test('acceptance config and route cap fail closed without reviewed phone approval',()=>{
+ assert.equal(routeAcceptanceConfiguration({},{}),undefined);assert.throws(()=>routeAcceptanceConfiguration({OWNER_ACCESS_ACCEPTANCE_ENABLED:'true'},{}));
+ assert.equal(dynamicResearchExecutionLimits({DYNAMIC_RESEARCH_MAX_ROUTES:'3'}).routes,3);
+ for(const v of ['0','6','NaN'])assert.throws(()=>dynamicResearchExecutionLimits({DYNAMIC_RESEARCH_MAX_ROUTES:v}));
+});

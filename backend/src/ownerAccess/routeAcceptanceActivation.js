@@ -1,0 +1,33 @@
+import {ROUTE_ACCEPTANCE_INPUT_SHA256} from './routeAcceptanceRequest.js';
+const reject=()=>{throw new TypeError('acceptance_activation_invalid');};
+const quote=v=>"'"+v.replaceAll("'","''")+"'";
+function checked(p,now){
+ if(!/^[a-f0-9]{64}$/.test(p?.approvalSHA256??'')||!/^[a-f0-9]{40}$/.test(p?.backendTree??'')||!/^[A-Za-z0-9_-]{43}$/.test(p?.keyId??'')||p.origin!=='https://backend-zeta-amber-69.vercel.app'||p.inputSHA256!==ROUTE_ACCEPTANCE_INPUT_SHA256||!Number.isSafeInteger(now))reject();
+}
+const stamp=n=>{if(!Number.isSafeInteger(n))reject();return "to_timestamp("+n+"/1000.0)";};
+export function routeAcceptanceActivationSQL(p,{now=Date.now()}={}){
+ checked(p,now);if(p.expiresAt-now<120000||p.expiresAt-now>600000||p.grantExpiresAt<p.expiresAt||p.grantExpiresAt-now>86400000)reject();
+ return `BEGIN;
+SELECT pg_advisory_xact_lock(78261642489301);
+DO $$ BEGIN
+ IF current_user<>'postgres' OR EXISTS(SELECT 1 FROM wanderful_owner_budget_v1.route_acceptance) OR EXISTS(SELECT 1 FROM wanderful_owner_v1.leases WHERE released_at IS NULL AND expires_at>clock_timestamp()) OR (SELECT cost FROM wanderful_owner_v1.windows WHERE scope='wanderful-live-wave-20261003:google' AND identity_hash='global') IS DISTINCT FROM 12 THEN RAISE EXCEPTION 'Exact unused acceptance baseline required';END IF;
+END $$;
+INSERT INTO wanderful_owner_budget_v1.route_acceptance(phase,approval_sha256,backend_tree,input_sha256,key_id,origin,grant_expires_at,activated_at,expires_at) VALUES
+('operator',${quote(p.approvalSHA256)},${quote(p.backendTree)},${quote(p.inputSHA256)},${quote(p.keyId)},${quote(p.origin)},${stamp(p.grantExpiresAt)},clock_timestamp(),${stamp(p.expiresAt)}),
+('phone',${quote(p.approvalSHA256)},${quote(p.backendTree)},${quote(p.inputSHA256)},${quote(p.keyId)},${quote(p.origin)},${stamp(p.grantExpiresAt)},NULL,NULL);
+COMMIT;
+`;
+}
+export function routeAcceptancePhoneActivationSQL(p,{now=Date.now()}={}){
+ checked(p,now);if(!/^[a-f0-9]{64}$/.test(p.phoneApprovalSHA256??'')||p.expiresAt-now<120000||p.expiresAt-now>1800000)reject();
+ return `BEGIN;
+SELECT pg_advisory_xact_lock(78261642489301);
+DO $$ BEGIN
+ IF current_user<>'postgres' OR EXISTS(SELECT 1 FROM wanderful_owner_v1.leases WHERE released_at IS NULL AND expires_at>clock_timestamp()) THEN RAISE EXCEPTION 'Inactive reviewed native activation required';END IF;
+ UPDATE wanderful_owner_budget_v1.route_acceptance SET phone_approval_sha256=${quote(p.phoneApprovalSHA256)},activated_at=clock_timestamp(),expires_at=${stamp(p.expiresAt)} WHERE phase='phone' AND approval_sha256=${quote(p.approvalSHA256)} AND backend_tree=${quote(p.backendTree)} AND input_sha256=${quote(p.inputSHA256)} AND key_id=${quote(p.keyId)} AND origin=${quote(p.origin)} AND activated_at IS NULL;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Exact dormant phase required';END IF;
+END $$;
+COMMIT;
+`;
+}
+export const routeAcceptanceBuildConfiguration=Object.freeze({buildCommand:"npm run build && node scripts/runReviewedRouteAcceptance.js && mkdir -p public && printf 'User-agent: *\\nDisallow: /\\n' > public/robots.txt"});

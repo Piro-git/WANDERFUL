@@ -64,7 +64,7 @@ for(const protocol of ['interactions','generate_content'])test(`actual global co
     events.push(['fetch',u.hostname]);
     if(u.hostname==='generativelanguage.googleapis.com'){
       const input=JSON.parse(init.body);
-      if(u.pathname.endsWith(':generateContent')){assert.equal(protocol,'generate_content');assert.equal(input.model,undefined);return Response.json({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:'General source description.'}]},groundingMetadata:{webSearchQueries:['Fixture village'],groundingChunks:[{web:{uri:'https://park.example.org/ridge',title:'Public source'}}],groundingSupports:[{segment:{partIndex:0,startIndex:0,endIndex:27,text:'General source description.'},groundingChunkIndices:[0]}]},urlContextMetadata:{urlMetadata:[{retrievedUrl:'https://park.example.org/ridge',urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}]});}
+      if(u.pathname.endsWith(':generateContent')){assert.equal(protocol,'generate_content');assert.equal(input.model,undefined);assert.equal(input.tools.length,1);assert.ok(input.tools[0].googleSearch!==undefined||input.tools[0].urlContext!==undefined);return Response.json({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:'General source description.'}]},groundingMetadata:{webSearchQueries:['Fixture village'],groundingChunks:[{web:{uri:'https://park.example.org/ridge',title:'Public source'}}],groundingSupports:[{segment:{partIndex:0,startIndex:0,endIndex:27,text:'General source description.'},groundingChunkIndices:[0]}]},urlContextMetadata:{urlMetadata:[{retrievedUrl:'https://park.example.org/ridge',urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}]});}
       assert.equal(input.store,false);assert.equal(input.model,'gemini-3.8-flash');
       if(input.tools.some(t=>t.type==='google_search')){assert.deepEqual(input.generation_config,{tool_choice:'validated'});return Response.json({status:'completed',steps:[{type:'google_search_call',id:'web',arguments:{queries:['Fixture village']}},
         {type:'google_search_result',call_id:'web',result:[{search_suggestions:'<div>Suggestions</div>'}]},
@@ -84,7 +84,7 @@ for(const protocol of ['interactions','generate_content'])test(`actual global co
   assert.equal(response.payload.route.geometryProvider,'graphhopper');assert.equal(response.payload.route.statistics.distanceMeters,fixture.route.path.distance);
   assert.equal(response.payload.route.plannerSource,'gemini_tools');assert.equal(response.payload.route.places.length,3);
   assert.equal(events[0][1].planning.keyId,keyId);assert.equal(events[0][1].planning.admitRequest,true);
-  assert.equal(events.filter(e=>e[0]==='reserve'&&e[1].provider==='google').length,5);
+  assert.equal(events.filter(e=>e[0]==='reserve'&&e[1].provider==='google').length,protocol==='generate_content'?7:5);
   assert.equal(events.filter(e=>e[0]==='reserve'&&e[1].provider==='graphhopper').length,1);
   assert.equal(events.at(-1)[0],'release');
 });

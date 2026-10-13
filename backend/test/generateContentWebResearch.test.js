@@ -1,3 +1,4 @@
+import {createStagedGenerateContentWebResearch} from '../src/dynamicResearch/stagedGenerateContentWebResearch.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createGenerateContentWebResearch,parseGenerateContentGrounding,generateContentCandidate,generateContentResearchBody,GENERATE_CONTENT_RESEARCH_URL} from '../src/dynamicResearch/generateContentWebResearch.js';
 import {validateWebResearchEnvelope} from '../src/dynamicResearch/webResearch.js';
@@ -12,7 +13,7 @@ test('native-compatible metadata envelope keeps real STOP/query/source/read prov
 });
 test('documented REST request is research-only, preserves full request and stays separate from intent/routing protocol',async()=>{
  let calls=0;const fn=createGenerateContentWebResearch({apiKey:'offline-only',model:'gemini-3.8-flash',fetchImpl:async(u,init)=>{calls++;assert.equal(u.href,GENERATE_CONTENT_RESEARCH_URL);const body=JSON.parse(init.body);assert.deepEqual(body.tools,[{googleSearch:{}},{urlContext:{}}]);assert.equal(body.model,undefined);assert.equal(body.store,undefined);assert.equal(body.stream,undefined);assert.equal(body.cachedContent,undefined);assert.equal(body.responseSchema,undefined);const input=JSON.parse(body.contents[0].parts[0].text);for(const [k,v]of Object.entries(request))assert.deepEqual(input[k],v);return Response.json(fixture());}});await fn(request);assert.equal(calls,1);
- assert.equal(selectedWebResearchFactory({}),createGeminiWebResearch);assert.equal(selectedWebResearchFactory({DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content'}),createGenerateContentWebResearch);assert.throws(()=>selectedWebResearchFactory({DYNAMIC_WEB_RESEARCH_PROTOCOL:'unknown'}));
+ assert.equal(selectedWebResearchFactory({}),createGeminiWebResearch);assert.equal(selectedWebResearchFactory({DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content'}),createStagedGenerateContentWebResearch);assert.throws(()=>selectedWebResearchFactory({DYNAMIC_WEB_RESEARCH_PROTOCOL:'unknown'}));
 });
 test('all non-STOP/missing/safety/function-call responses fail without recovery or extra requests',async()=>{
  for(const change of [f=>{delete f.candidates[0].finishReason;},f=>{f.candidates[0].finishReason='MAX_TOKENS';},f=>{f.candidates[0].finishReason='SAFETY';},f=>{f.candidates[0].content.parts.push({functionCall:{name:'never-execute',args:{}}});},f=>{f.candidates.push(structuredClone(f.candidates[0]));},f=>{f.promptFeedback={blockReason:'SAFETY'};}]){

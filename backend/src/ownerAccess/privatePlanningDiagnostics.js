@@ -4,11 +4,15 @@ const STAGES=new Set(['web_generate_http','web_generate_validation','web_generat
 const VALIDATION_REASONS=new Set(['research_action_invalid','provider_not_completed','model_output_failed','provider_steps_invalid', 'search_call_invalid', 'search_queries_missing', 'search_result_invalid', 'search_suggestions_missing', 'search_suggestions_invalid', 'page_call_invalid', 'page_result_invalid', 'model_content_invalid', 'answer_text_invalid', 'annotation_list_invalid', 'citation_url_invalid', 'citation_title_invalid', 'citation_range_missing', 'citation_range_invalid', 'grounded_text_missing', 'search_evidence_missing', 'source_page_evidence_missing', 'web_limits_exceeded', 'unicode_invalid', 'web_envelope_invalid']);
 const PROVIDER_STATUSES=new Set(['in_progress','requires_action','failed','cancelled','incomplete','budget_exceeded','queued','unrecognized']);
 const FINISH_REASONS=new Set(['STOP','MAX_TOKENS','SAFETY','RECITATION','LANGUAGE','OTHER','BLOCKLIST','PROHIBITED_CONTENT','SPII','MALFORMED_FUNCTION_CALL','UNEXPECTED_TOOL_CALL','TOO_MANY_TOOL_CALLS','MISSING_THOUGHT_SIGNATURE','MALFORMED_RESPONSE','ESCALATION','MISSING','UNRECOGNIZED']);
+const QUERY_STATES=new Set(['unavailable','absent','invalid_type','over_limit','empty','invalid_entries','present']);
+const ATTRIBUTION_STATES=new Set(['absent','invalid_type','over_limit','empty','present']);
 const PROVIDERS=new Set(['google','graphhopper']);
 const PHASES=new Set(['intent','web_grounding','page_read','place_routing','graphhopper']);
 export function safePrivateFailure(error){
  const out={diagnosticCode:CODES.has(error?.code)?error.code:'unclassified',diagnosticStage:STAGES.has(error?.privateResearchStage)?error.privateResearchStage:'unclassified'};
  if(VALIDATION_REASONS.has(error?.privateResearchValidationReason))out.diagnosticValidationReason=error.privateResearchValidationReason;
+ if(QUERY_STATES.has(error?.privateResearchQueryMetadataState))out.diagnosticQueryMetadataState=error.privateResearchQueryMetadataState;
+ if(ATTRIBUTION_STATES.has(error?.privateResearchAttributionState))out.diagnosticAttributionState=error.privateResearchAttributionState;
  if(FINISH_REASONS.has(error?.privateResearchFinishReason))out.diagnosticFinishReason=error.privateResearchFinishReason;
  if(PROVIDER_STATUSES.has(error?.privateResearchProviderStatus))out.diagnosticProviderStatus=error.privateResearchProviderStatus;
  if(error?.privateResearchProviderStatus==='requires_action')for(const [key,field] of [['builtin','diagnosticPendingBuiltinCalls'],['planning','diagnosticPendingPlanningCalls'],['other','diagnosticPendingOtherCalls']]){
@@ -31,6 +35,8 @@ export function createPrivatePlanningLogger(sink){
   if(CODES.has(value.diagnosticCode)||value.diagnosticCode==='unclassified')out.diagnosticCode=value.diagnosticCode;
   if(STAGES.has(value.diagnosticStage)||value.diagnosticStage==='unclassified')out.diagnosticStage=value.diagnosticStage;
   if(VALIDATION_REASONS.has(value.diagnosticValidationReason))out.diagnosticValidationReason=value.diagnosticValidationReason;
+  if(QUERY_STATES.has(value.diagnosticQueryMetadataState))out.diagnosticQueryMetadataState=value.diagnosticQueryMetadataState;
+  if(ATTRIBUTION_STATES.has(value.diagnosticAttributionState))out.diagnosticAttributionState=value.diagnosticAttributionState;
   if(FINISH_REASONS.has(value.diagnosticFinishReason))out.diagnosticFinishReason=value.diagnosticFinishReason;
   if(PROVIDER_STATUSES.has(value.diagnosticProviderStatus))out.diagnosticProviderStatus=value.diagnosticProviderStatus;
   if(value.diagnosticProviderStatus==='requires_action')for(const key of ['diagnosticPendingBuiltinCalls','diagnosticPendingPlanningCalls','diagnosticPendingOtherCalls'])if(Number.isSafeInteger(value[key])&&value[key]>=0&&value[key]<=60)out[key]=value[key];

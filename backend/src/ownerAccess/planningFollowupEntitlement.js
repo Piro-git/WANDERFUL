@@ -17,7 +17,8 @@ export async function followupSecurity(c){
  const probe=await c.query("SELECT to_regclass('wanderful_owner_budget_v1.protocol_verification') IS NOT NULL AS installed");
  if(probe.rows[0].installed)expected.push('protocol_verification_write','protocol_verification_no_truncate','protocol_verification_totals');
  const generate=await c.query("SELECT to_regclass('wanderful_owner_budget_v1.generate_content_verification') IS NOT NULL AS installed");
- if(generate.rows[0].installed)expected.push('generate_content_verification_write','generate_content_verification_no_truncate','generate_content_verification_totals');if(g.rows.map(x=>x.tgname).sort().join()!==expected.sort().join())throw Error('followup_guard_unavailable');
+ if(generate.rows[0].installed)expected.push('generate_content_verification_write','generate_content_verification_no_truncate','generate_content_verification_totals');const acceptance=await c.query("SELECT to_regclass('wanderful_owner_budget_v1.route_acceptance') IS NOT NULL AS installed");
+ if(acceptance.rows[0].installed)expected.push('route_acceptance_write','route_acceptance_no_truncate','route_acceptance_totals');if(g.rows.map(x=>x.tgname).sort().join()!==expected.sort().join())throw Error('followup_guard_unavailable');
 }
 export async function followupRow(c,p,phase){
  if(!/^[a-f0-9]{64}$/.test(p?.approvalSHA256??'')||!/^[a-f0-9]{40}$/.test(p?.backendTree??''))throw appAttestError('route_session_exhausted');
