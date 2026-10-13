@@ -1,3 +1,4 @@
+import {createPlanningCallBudget} from '../src/dynamicResearch/callBudget.js';
 // Opt-in operator execution only. Ordinary builds/imports never run this.
 import pg from 'pg';import {randomUUID} from 'node:crypto';
 import {ownerVercelDatabaseConfiguration} from '../src/ownerAccess/vercelOwnerRuntime.js';
@@ -32,7 +33,7 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
  const p={approvalSHA256:env.WANDERFUL_ACCEPTANCE_APPROVAL_SHA256,backendTree:env.WANDERFUL_ACCEPTANCE_BACKEND_TREE,inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,keyId:env.OWNER_ACCESS_KEY_ID,origin:env.OWNER_ACCESS_ORIGIN,expiresAt:expiry};
  const pool=new Pool(ownerVercelDatabaseConfiguration(env));pool.on('error',()=>{});const repo=new PostgresOwnerRepository({pool}),jobId=randomUUID();
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),Math.min(240000,expiry-Date.now()));
- let itineraryCalls=0;
+ const callBudget=createPlanningCallBudget({google:googleCap,graphhopper:graphhopperCap,selection:['selection','geometry'].includes(acceptancePhase)?4:googleCap});
  const paid={google:0,graphhopper:0},trace=[],research=[],privateEvents=[];let intent=null,geocoded=null,payload=null,planElapsedMs=null,photoChecks=[],error=null;
  const active=(beforeFirstPaid=paid.google+paid.graphhopper===0)=>{if(controller.signal.aborted||Date.now()>=expiry||['geometry','selection'].includes(acceptancePhase)&&beforeFirstPaid&&expiry-Date.now()<270000)blocked();};
  const accountedFetch=async(url,init={})=>{
@@ -45,8 +46,7 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
     if(gc){validateStagedGenerateContentRequest(body);phase=body.tools[0].googleSearch?'search':'read';}
     else{if(body.model!=='gemini-3.8-flash'||body.store!==undefined&&body.store!==false||body.tools?.some(t=>t.type!=='function'||!['search_places','resolve_named_place','route_itinerary','review_route_quality','extract_local_conditions'].includes(t.name)))blocked();body.store=false;init={...init,body:JSON.stringify(body)};if(body.tools?.length)phase=body.tools.some(t=>t.name==='review_route_quality')?'quality':body.tools.some(t=>t.name==='extract_local_conditions')?'conditions':'itinerary';}
    }else if(target.pathname.endsWith('/route')?init.method!=='POST':[undefined,'GET'].includes(init.method)===false)blocked();
-   if(['geometry','selection'].includes(acceptancePhase)&&phase==='itinerary'&&itineraryCalls++>=(acceptancePhase==='selection'?3:4))blocked();
-   if(paid[provider]>=(provider==='google'?googleCap:graphhopperCap))blocked();
+   callBudget.reserveAttempt(provider,phase);
    const firstPaid=paid.google+paid.graphhopper===0;
    await repo.transaction(c=>reserveRouteAcceptanceProvider(c,p,acceptancePhase,provider,{jobId}));paid[provider]++;
    const record={provider,phase,attempt:paid[provider],httpStatus:null};trace.push(record);active(firstPaid);
@@ -66,7 +66,7 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
    const candidates=await adapters.locationGeocoder(intent.startLocationQuery,{locale:ROUTE_ACCEPTANCE_INPUT.locale,signal:controller.signal});if(!candidates.length)blocked();geocoded=candidates[0];
    const request=acceptanceRequestFromRemote(intent,geocoded);
    const provider=createGraphHopperProvider({env:runEnv,fetchImpl:accountedFetch});
-   const deps=createDynamicDependencies({env:runEnv,fetchImpl:accountedFetch,provider,webResearchEnabled:true,publicFetchImpl,observeResearchResponse:s=>{if(research.length<6)research.push(s);}});
+   const deps=createDynamicDependencies({callBudget,env:runEnv,fetchImpl:accountedFetch,provider,webResearchEnabled:true,publicFetchImpl,observeResearchResponse:s=>{if(research.length<6)research.push(s);}});
    // Same real composed dependencies and schema3 endpoint as native. The isolated
    // operator job is its authorizer; no native session/P256 signature is forged.
    const endpoint=createLLMFirstPlanningEndpoint({env:runEnv,fetchImpl:accountedFetch,provider,dynamicResearchDependencies:deps,authorizer:{authorize:async()=>({authorized:true,limitsConsumed:true,rateLimitKey:'reviewed-operator',release:async()=>{}})},logger:createPrivatePlanningLogger({info:v=>{if(privateEvents.length<8)privateEvents.push(v);}})});

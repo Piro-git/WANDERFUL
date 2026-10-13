@@ -15,3 +15,12 @@ export function safeWaypointFailure(value, reasonCode) {
   // Keep threshold comparisons lossless at the rejection boundary.
   return {index, count, role, measurement, distanceMeters, thresholdMeters};
 }
+
+// Private topology summary only: no source identity, coordinate, name or text.
+export function safeWaypointTarget(value) {
+  if(!value||!['poi_node','poi_way_center','poi_relation_center','mapped_entrance','endpoint'].includes(value.kind)||
+    !['unknown','documented','excluded','not_applicable'].includes(value.accessState)||
+    !Number.isFinite(value.sourceOffsetMeters)||value.sourceOffsetMeters<0||value.sourceOffsetMeters>100000||
+    value.poiVisitConfirmed!==false)return null;
+  return {kind:value.kind,accessState:value.accessState,sourceOffsetMeters:value.sourceOffsetMeters,poiVisitConfirmed:false};
+}

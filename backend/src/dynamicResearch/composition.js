@@ -27,13 +27,14 @@ export function createCurrentInformationDependency({env,fetchImpl,observeResearc
   });
 }
 
-export function createDynamicDependencies({env,fetchImpl,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl}) {
+export function createDynamicDependencies({callBudget,env,fetchImpl,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl}) {
   const config=selectedPlanningConfiguration(env);
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   // Explicit descriptive client identification is required before any public source request.
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   return {
+    ...(callBudget?{callBudget}:{}),
     ...(webResearchEnabled ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse})} : {}),
     ...(webResearchEnabled ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl})} : {}),
     sourceDocuments:createSourceDocumentLookup({fetchImpl,userAgent,publicFetchImpl}),

@@ -1,4 +1,4 @@
-import {safeWaypointFailure} from '../llmPlanning/waypointFailureEvidence.js';
+import {safeWaypointFailure,safeWaypointTarget} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure,measureRepeatedPath} from '../llmPlanning/backtrackingGeometry.js';
 import {validCoordinate,distanceMeters} from './places.js';
 import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
@@ -35,6 +35,13 @@ export function createDynamicItineraryRouter({provider}) {
       return t.coordinate;
     });
     const points=[request.anchor,...targets,intent.routeType==='loop'?request.anchor:request.end];
+    const targetEvidence=index=>{
+      const place=places[index-1],target=targets[index-1];
+      if(!place)return safeWaypointTarget({kind:'endpoint',accessState:'not_applicable',sourceOffsetMeters:0,poiVisitConfirmed:false});
+      const entrance=place.access?.state==='documented'&&place.access?.target?.kind==='entrance';
+      return safeWaypointTarget({kind:entrance?'mapped_entrance':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
+        accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.coordinate,target),poiVisitConfirmed:false});
+    };
     const routeRequest=validateRouteRequest({profile:intent.activityType==='biking'?'bike':'foot',routeType:intent.routeType,points,
       locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class','hike_rating']});
     let providerResponse;
@@ -59,6 +66,7 @@ export function createDynamicItineraryRouter({provider}) {
         ? places[failed-1].id : null;
       const backtrackingEvidence=quality.reasonCode==='excessive_backtracking'?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
       return {accepted:false,reasonCode:quality.reasonCode,
+        ...(quality.waypointEvidence?{targetEvidence:targetEvidence(failed)}:{}),
         ...(backtrackingEvidence?{backtrackingEvidence}:{}),
         ...(safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)?{waypointEvidence:safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)}:{}),
         ...(unreachedPlaceId?{unreachedPlaceIds:[unreachedPlaceId]}:{})};
@@ -75,7 +83,7 @@ export function createDynamicItineraryRouter({provider}) {
         role:index===0?'start':index===points.length-1?'end':'stop',
         measurement:failed.snapDistanceMeters>100?'source_to_snap':'source_to_path',
         distanceMeters:failed.snapDistanceMeters>100?failed.snapDistanceMeters:failed.routeApproachMeters,thresholdMeters:100},'place_approach_too_far');
-      return {...rejected('place_approach_too_far'),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
+      return {...rejected('place_approach_too_far'),targetEvidence:targetEvidence(index),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
         ...(waypointEvidence?{waypointEvidence}:{})};
     }
     if((constraints.maximumDistanceKm!=null&&path.distance>constraints.maximumDistanceKm*1000)||

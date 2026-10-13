@@ -1,3 +1,4 @@
+import {PlanningCallLimitError} from '../dynamicResearch/callBudget.js';
 import { RouteError, routeError } from "./routeErrors.js";
 
 const DEFAULT_BASE_URL = "https://graphhopper.com/api/1";
@@ -467,7 +468,7 @@ function assertProviderRequestActive({ timedOut, clientSignal }) {
 function normalizeProviderError(error, { timedOut, clientSignal }) {
   if (clientSignal?.aborted) return routeError("request_cancelled", { cause: error });
   if (timedOut) return routeError("route_timed_out", { cause: error });
-  if (error instanceof RouteError) return error;
+  if (error instanceof RouteError || error instanceof PlanningCallLimitError) return error;
   return routeError("routing_unavailable", { cause: error });
 }
 

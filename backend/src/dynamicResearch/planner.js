@@ -1,5 +1,6 @@
+import {PlanningCallLimitError} from './callBudget.js';
 import {initialPlaceSearch,spatialSelectionHints} from './selectionHints.js';
-import {safeWaypointFailure} from '../llmPlanning/waypointFailureEvidence.js';
+import {safeWaypointFailure,safeWaypointTarget} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
@@ -37,6 +38,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const phaseFor={planner_web:'web',planner_interaction_http:'model',planner_search:'search',planner_resolve:'resolve',planner_route:'route',planner_current_information:'currentInformation',planner_quality:'quality',planner_access:'access',planner_route_evidence:'evidence'};
   const timedPhase=async(phase,work)=>{const start=now();try{return await work();}finally{if(phase)phaseDurations[phase]=(phaseDurations[phase]??0)+Math.max(0,now()-start);}};
   const at=(stage,tool=null)=>{diagnosticStage=stage;diagnosticTool=tool;};
+  const requiredPlaceIds=new Set(),resolvedIdentities=new Map();
+  const inCallStage=(stage,work)=>deps.callBudget?deps.callBudget.run(stage,work):work();
   const consideredIds=new Set();
   const sourceDocuments=new Map();
   const failedPlaces=new Map(),accessChecked=new Set(),unavailableConditionSources=new Set();
@@ -60,6 +63,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const consumeReview=()=>{reviewReserved=false;reserve('qualityReviews');reserve('generations');};
   // Same revision gate, with a closed primary blocker for private failure evidence.
   const revisionBlocker=()=>counts.routes>=limits.routes?'routes_exhausted':
+    deps.callBudget&&!deps.callBudget.canCorrect({currentInformationPending})?'call_capacity_exhausted':
     counts.qualityReviews>=limits.qualityReviews?'quality_reviews_exhausted':
     counts.generations+2>limits.generations?'generations_exhausted':
     counts.toolCalls>=limits.toolCalls?'tool_calls_exhausted':
@@ -205,7 +209,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       at('planner_web');
       if(typeof deps.researchWeb!=='function')fail('web_research_unavailable');
       reserve('generations');
-      webResearch=await perform(()=>deps.researchWeb({prompt:request.prompt,locationName:request.locationName,preferences:request.preferences??{},intent:request.intent,constraints:request.constraints??{},plannedStartAt:request.plannedStartAt??null},{signal:controller.signal,reserveGeneration:()=>reserve('generations')}));
+      webResearch=await inCallStage('initialResearch',()=>perform(()=>deps.researchWeb({prompt:request.prompt,locationName:request.locationName,preferences:request.preferences??{},intent:request.intent,constraints:request.constraints??{},plannedStartAt:request.plannedStartAt??null},{signal:controller.signal,reserveGeneration:()=>reserve('generations')})));
       active();
       validateWebResearchEnvelope(webResearch);
       if(typeof deps.reviewPlan!=='function')fail('quality_review_unavailable');
@@ -239,13 +243,15 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         hintedPlaceCount=places.size;
       }
       at('planner_turn_budget');
+      const callContext=deps.callBudget?.selectionContext({firstRoute:counts.routes===0,currentInformationPending,canCorrect:limits.routes-counts.routes>1});
+      if(callContext)history.push({type:'user_input',content:[{type:'text',text:JSON.stringify({callBudget:callContext,requiredPlaceIds:[...requiredPlaceIds]})}]});
       reserve('generations');
       at('planner_history');
       if(Buffer.byteLength(JSON.stringify(history))>limits.historyBytes)fail('research_history_limit');
       const disclosedIds=new Set(places.keys());
       at('planner_interaction_http');
       const turnStarted=now();let response;
-      try{response=await perform(()=>deps.interact(history,{signal:controller.signal}));}
+      try{response=await inCallStage('selection',()=>perform(()=>deps.interact(history,{signal:controller.signal,allowLookups:callContext?.allowLookups??true})));}
       finally{turnDiagnostics.push({turn:turnDiagnostics.length+1,durationMs:Math.max(0,now()-turnStarted)});}
       active();
       at('planner_interaction_response');
@@ -266,6 +272,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         batchIds.add(call.id);
         if(!['search_places','resolve_named_place','route_itinerary'].includes(call.name))fail('unknown_research_tool','unknown_tool');
       }
+      if(callContext&&calls.some(c=>c.name!=='route_itinerary'))deps.callBudget.assertLookupAllowed(callContext);
       for(const call of calls) {
         at('planner_tool_budget',call.name);
         reserve('toolCalls');
@@ -297,32 +304,41 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             }
           }
         } else if(call.name==='resolve_named_place') {
-          if(!exactKeys(args,['name','radiusMeters'])||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!safeLabel(args.name)||args.name!==args.name.trim()||!args.name.isWellFormed())fail('invalid_tool_arguments','resolve_schema');
+          if(!(exactKeys(args,['name','radiusMeters'])||exactKeys(args,['name','radiusMeters','required'])&&typeof args.required==='boolean')||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!safeLabel(args.name)||args.name!==args.name.trim()||!args.name.isWellFormed())fail('invalid_tool_arguments','resolve_schema');
           if(typeof deps.resolve!=='function')fail('research_configuration_missing');
           const key=JSON.stringify([args.name,args.radiusMeters]);
-          if(sourceUnavailable)result=unavailable;
-          else if(resolutionKeys.has(key))result={error:'duplicate_resolution'};
+          if(sourceUnavailable){if(args.required!==false)fail('research_no_acceptable_route','required_place_unresolved');result=unavailable;}
+          else if(resolutionKeys.has(key)){
+            if(args.required!==false){const id=resolvedIdentities.get(key);if(!id)fail('research_no_acceptable_route','required_place_unresolved');requiredPlaceIds.add(id);}
+            result={error:'duplicate_resolution'};
+          }
           else {
             at('planner_lookup_budget',call.name);reserve('resolutions');resolutionKeys.add(key);
             at('planner_resolve',call.name);
             const resolved=await lookup(()=>deps.resolve({anchor:request.anchor,...args},{signal:controller.signal}));
             active();
             at('planner_resolve_result',call.name);
-            if(resolved===null)result=unavailable;
+            if(resolved===null){if(args.required!==false)fail('research_no_acceptable_route','required_place_unresolved');result=unavailable;}
             else {
               if(!['resolved','ambiguous','no_match_in_region'].includes(resolved?.state))fail('invalid_place_evidence','resolution_state');
               if(resolved.state==='resolved') {
                 const place=resolved.place;
                 if(typeof place?.id!=='string'||!place.id||!validCoordinate(place.coordinate)||!place.source)fail('invalid_place_evidence','place_record');
                 if(!places.has(place.id))places.set(place.id,structuredClone(place));
+                resolvedIdentities.set(key,place.id);
                 const registered=places.get(place.id);
-                result={state:'resolved',place:disclosedPlace(registered)};
-              } else result={state:resolved.state};
+                if(args.required!==false)requiredPlaceIds.add(place.id);
+                result={state:'resolved',required:requiredPlaceIds.has(place.id),place:disclosedPlace(registered)};
+              } else {
+                if(args.required!==false)fail('research_no_acceptable_route','required_place_unresolved');
+                result={state:resolved.state,required:false};
+              }
             }
           }
         } else if(call.name==='route_itinerary') {
           if(!exactKeys(args,['placeIds'])||!Array.isArray(args.placeIds)||args.placeIds.length<(request.intent.routeType==='pointToPoint'?0:1)||
             new Set(args.placeIds).size!==args.placeIds.length||args.placeIds.some(id=>!disclosedIds.has(id)))fail('unread_or_unknown_place_id','route_ids');
+          if([...requiredPlaceIds].some(id=>!args.placeIds.includes(id)))fail('research_no_acceptable_route','required_place_omitted');
           at('planner_access',call.name);
           await inspectAccess(args.placeIds.map(id=>places.get(id)));
           for(const id of args.placeIds)consideredIds.add(id);
@@ -347,6 +363,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               const evidence=measured?.reasonCode==='excessive_backtracking'?safeBacktrackingFailure(measured.backtrackingEvidence,request.intent.routeType):null;
               attemptDiagnostics.push({attempt:counts.routes,accepted:measured?.accepted===true,reasonCode:measured?.reasonCode??'routing_failure',durationMs:Math.max(0,now()-routeStarted),
                 ...(evidence?{backtrackingEvidence:evidence}:{}),
+                ...(safeWaypointTarget(measured?.targetEvidence)?{targetEvidence:safeWaypointTarget(measured.targetEvidence)}:{}),
                 ...(safeWaypointFailure(measured?.waypointEvidence,measured?.reasonCode)?{waypointEvidence:safeWaypointFailure(measured.waypointEvidence,measured.reasonCode)}:{})});
             }
             const backtrackingEvidence=measured?.reasonCode==='excessive_backtracking'?safeBacktrackingFailure(measured.backtrackingEvidence,request.intent.routeType):null;
@@ -360,7 +377,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 currentInformationScope={area:corridor,placeIds:new Set(selected.map(p=>p.id))};
                 try {
                   at('planner_current_information',call.name);
-                  const current=await perform(()=>deps.currentInformation({request,area:corridor,path,routePlaces:selected,visitTime:request.plannedStartAt??null},{
+                  const current=await inCallStage('currentInformation',()=>perform(()=>deps.currentInformation({request,area:corridor,path,routePlaces:selected,visitTime:request.plannedStartAt??null},{
                     signal:controller.signal,
                     reserveGeneration:()=>{
                       active();
@@ -371,10 +388,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                       active();if(counts.currentInformationSources>=limits.currentInformationSources)return false;
                       reserve('currentInformationSources');return true;
                     }
-                  }));
+                  })));
                   if(current.researchEvidence)validateWebResearchEnvelope(current.researchEvidence);
                   conditionSnapshot=mergeConditionSnapshots(conditionSnapshot,current);
                 } catch(error) {
+                  if(error instanceof PlanningCallLimitError)throw error;
                   active();
                   const checkedAt=new Date().toISOString();
                   conditionSnapshot=mergeConditionSnapshots(conditionSnapshot,{area:corridor,checkedAt,notices:[],sources:[{
@@ -408,9 +426,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                   webResearch:finalWeb,localConditions,limitations:measured.limitations??[],
                   remainingRouteAttempts:limits.routes-counts.routes,remainingQualityReviews:limits.qualityReviews-counts.qualityReviews,
                   remainingGenerations:limits.generations-counts.generations,canRevise:canRevise(),finalReview:!canRevise()};
-                qualityReview=validateQualityReview(await perform(()=>deps.reviewPlan(context,{signal:controller.signal})),context);
+                qualityReview=validateQualityReview(await inCallStage('quality',()=>perform(()=>deps.reviewPlan(context,{signal:controller.signal}))),context);
                 if(qualityReview.decision==='reject'||(qualityReview.decision==='revise'&&!context.canRevise)) {
                   captureRouteFailure('quality_review',qualityReview.decision==='reject'?'quality_rejected':'quality_revision_requested',measured,revisionBlocker());
+                  if(qualityReview.decision==='revise'&&deps.callBudget&&!deps.callBudget.canCorrect({currentInformationPending})){const b=deps.callBudget.snapshot();throw new PlanningCallLimitError('google',b.used.google,b.limits.google,'quality_revision_capacity',2);}
                   fail('research_no_acceptable_route');
                 }
                 if(qualityReview.decision==='revise') {
@@ -436,6 +455,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 ...(finalWeb?{webResearch:finalWeb}:{}),plannerSource:'gemini_tools',counts:{...counts}};
             } else {
               reviewReserved=false; // Rejected geometry did not consume its held quality turn.
+              if((measured.unreachedPlaceIds??[]).some(id=>requiredPlaceIds.has(id)))fail('research_no_acceptable_route','required_place_unreachable');
               const blockedBy=revisionBlocker();
               if(typeof deps.reviewPlan==='function'&&blockedBy!=='available') {
                 captureRouteFailure(measured.reasonCode==='active_official_restriction'?'local_conditions':'router',measured.reasonCode,measured,blockedBy);
