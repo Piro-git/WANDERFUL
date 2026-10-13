@@ -126,3 +126,19 @@ test('quality exhaustion is a bounded no-match outcome, not an outage or an unre
  assert.equal(result.payload.route,undefined);assert.equal(routes,1);assert.equal(f.counts().releases,1);
  assert.match(result.payload.error.message,/hard limits were preserved/);
 });
+
+test('private per-attempt diagnostics persist at endpoint completion and never enter public route payloads',async()=>{
+ const f=fixture(),result=await createLLMFirstPlanningEndpoint(f.options)(request);
+ assert.equal(result.statusCode,200);const d=f.logs.at(-1);
+ assert.equal(d.diagnosticRouteAttempts.length,1);assert.equal(d.diagnosticRouteAttempts[0].accepted,true);
+ assert.ok(Number.isFinite(d.diagnosticPhaseDurations.model));assert.ok(Number.isFinite(d.diagnosticPhaseDurations.route));
+ assert.ok(!JSON.stringify(result.payload).includes('diagnostic'));
+});
+test('endpoint terminal backtracking evidence stays private and preserves research_no_acceptable_route',async()=>{
+ const f=fixture();f.options.env={...env,DYNAMIC_RESEARCH_MAX_ROUTES:'1'};
+ f.options.dynamicResearchDependencies.reviewPlan=async()=>assert.fail('review of rejected geometry');
+ f.options.dynamicResearchDependencies.route=async()=>({accepted:false,reasonCode:'excessive_backtracking',backtrackingEvidence:{metricVersion:'reverse_arc_length_v2',ratio:1,threshold:0.45,totalLengthMeters:2000,repeatedLengthMeters:2000,coordinates:'PRIVATE'}});
+ const result=await createLLMFirstPlanningEndpoint(f.options)(request);assert.equal(result.payload.error.code,'research_no_acceptable_route');
+ assert.ok(!JSON.stringify(result.payload).includes('reverse_arc_length'));assert.ok(!JSON.stringify(result.payload).includes('PRIVATE'));
+ assert.equal(f.logs.at(-1).diagnosticRouteAttempts[0].backtrackingEvidence.ratio,1);assert.ok(!JSON.stringify(f.logs).includes('PRIVATE'));
+});

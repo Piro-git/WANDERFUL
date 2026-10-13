@@ -1,3 +1,4 @@
+import {safeBacktrackingFailure,measureRepeatedPath} from '../llmPlanning/backtrackingGeometry.js';
 import {validCoordinate,distanceMeters} from './places.js';
 import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
 import {validateRouteRequest} from '../routing/routeValidation.js';
@@ -55,7 +56,9 @@ export function createDynamicItineraryRouter({provider}) {
       const unreachedPlaceId=Number.isInteger(failed)&&failed>0&&failed<=places.length&&
         ['waypoint_snap_exceeded','waypoint_not_reached'].includes(quality.reasonCode)
         ? places[failed-1].id : null;
+      const backtrackingEvidence=quality.reasonCode==='excessive_backtracking'?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
       return {accepted:false,reasonCode:quality.reasonCode,
+        ...(backtrackingEvidence?{backtrackingEvidence}:{}),
         ...(unreachedPlaceId?{unreachedPlaceIds:[unreachedPlaceId]}:{})};
     }
     if (flatGeometryStatisticsConflict(quality.path)) {
@@ -78,7 +81,11 @@ export function createDynamicItineraryRouter({provider}) {
       }
       if(covered!==path.points.coordinates.length-1)return rejected('road_evidence_incomplete');
     }
-    if(hardAvoidances.includes('repeatedPath')&&quality.metrics.backtrackingRatio>0.02)return rejected('repeated_path_excluded');
+    if(hardAvoidances.includes('repeatedPath')) {
+      const repeated=measureRepeatedPath(quality.path.points.coordinates.map(p=>({longitude:p[0],latitude:p[1]})));
+      if(!repeated.complete)return rejected('hard_constraint_evidence_unavailable');
+      if(repeated.ratio>0.02)return rejected('repeated_path_excluded');
+    }
     if(target!=null&&(path.distance<target*1000*0.8||path.distance>target*1000*1.3))return rejected('soft_distance_deviation');
     return {accepted:true,stopVisits:places.map(p=>({placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false})),geometryProvider:'graphhopper',path:quality.path,statistics,waypointChecks:quality.waypointChecks,
       metrics:quality.metrics,limitations:['Routes are planning aids. Check weather, local rules, trail conditions and water availability.',

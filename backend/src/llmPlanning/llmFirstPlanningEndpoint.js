@@ -1,4 +1,4 @@
-import {safePrivateFailure} from '../ownerAccess/privatePlanningDiagnostics.js';
+import {safePrivateFailure,safePrivateProgress} from '../ownerAccess/privatePlanningDiagnostics.js';
 import {validateConditionRecheck,recheckConditions} from '../dynamicResearch/recheck.js';
 import {createConditionLookup} from '../dynamicResearch/conditionSources.js';
 import {validateDynamicRequest} from '../dynamicResearch/contract.js';
@@ -146,7 +146,8 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         // explicit zero in the privacy-safe completion receipt as well.
         fallbackAttemptCount = 0;
         const route = await planDynamicResearch(request, dependencies, {
-          signal: context.signal, limits: dynamicResearchExecutionLimits(env)
+          signal: context.signal, limits: dynamicResearchExecutionLimits(env),
+          onPrivateDiagnostic: value => {privateDiagnostic={...(privateDiagnostic??{}),...safePrivateProgress(value)};}
         });
         const payload = { schemaVersion: 3, state: "routed", route };
         if (Buffer.byteLength(JSON.stringify(payload), "utf8") > POLICY.limits.maximumResponseBytes) {

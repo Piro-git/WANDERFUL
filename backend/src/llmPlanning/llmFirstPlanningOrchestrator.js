@@ -1,3 +1,4 @@
+import {measureBacktracking,safeBacktrackingEvidence} from './backtrackingGeometry.js';
 import { createHash } from "node:crypto";
 import { outdoorAdventureOrchestrationError } from "../outdoorAdventure/orchestrationErrors.js";
 import { validateResearchGuidedRoutePathV1 } from "../routeResearch/routedAlternativesContract.js";
@@ -39,6 +40,7 @@ export const LLM_FIRST_REJECTION_CODES_V1 = Object.freeze([
   "waypoint_order_invalid",
   "excessive_detour",
   "excessive_backtracking",
+  "backtracking_evidence_unavailable",
   "loop_shape_invalid",
   "point_to_point_shape_invalid",
   "difficulty_evidence_conflict",
@@ -134,6 +136,7 @@ export async function planLLMFirstAdventureV1(
 }
 
 export function evaluateLLMRouteCandidateV1(input) {
+  let backtrackingEvidence;
   try {
     const maximumWaypointApproachMeters = input.maximumWaypointApproachMeters ??
       POLICY.limits.maximumWaypointApproachMeters;
@@ -204,10 +207,14 @@ export function evaluateLLMRouteCandidateV1(input) {
       : POLICY.limits.maximumPointToPointDetourRatio;
     if (detourRatio > maximumDetour) reject("excessive_detour");
 
-    const backtrackingRatio = routeBacktrackingRatio(coordinates);
+    const measuredBacktracking = measureBacktracking(coordinates);
+    if (!measuredBacktracking.complete) reject("backtracking_evidence_unavailable");
+    const backtrackingRatio = measuredBacktracking.ratio;
     const maximumBacktracking = expectedRouteType === "loop"
       ? POLICY.limits.maximumLoopBacktrackingRatio
       : POLICY.limits.maximumPointToPointBacktrackingRatio;
+    backtrackingEvidence = safeBacktrackingEvidence({...measuredBacktracking,threshold:maximumBacktracking});
+    if (!backtrackingEvidence) reject("backtracking_evidence_unavailable");
     if (backtrackingRatio > maximumBacktracking) reject("excessive_backtracking");
 
     validateAvailableDifficultyAndAccessEvidence(path, input.intent);
@@ -225,6 +232,7 @@ export function evaluateLLMRouteCandidateV1(input) {
   } catch (error) {
     if (error instanceof CandidateRejected) {
       return { accepted: false, reasonCode: error.reasonCode,
+        ...(error.reasonCode === "excessive_backtracking" && backtrackingEvidence ? {backtrackingEvidence} : {}),
         ...(error.failedWaypointIndex === undefined ? {} : { failedWaypointIndex: error.failedWaypointIndex }) };
     }
     return { accepted: false, reasonCode: "malformed_geometry" };
@@ -752,34 +760,6 @@ function boundedOperation(operation, milliseconds, parentSignal, deps) {
   });
 }
 
-function routeBacktrackingRatio(coordinates) {
-  const sampled = resample(coordinates, 160);
-  const segments = sampled.slice(1).map((finish, index) => ({
-    start: sampled[index],
-    finish,
-    midpoint: {
-      latitude: (sampled[index].latitude + finish.latitude) / 2,
-      longitude: (sampled[index].longitude + finish.longitude) / 2
-    },
-    bearing: bearing(sampled[index], finish)
-  }));
-  const matched = new Set();
-  const minimumSeparation = segments.length < 12
-    ? 1
-    : Math.max(4, Math.floor(segments.length / 18));
-  for (let left = 0; left < segments.length; left += 1) {
-    for (let right = left + minimumSeparation; right < segments.length; right += 1) {
-      if (haversine(segments[left].midpoint, segments[right].midpoint) > 45) continue;
-      const delta = angularDifference(segments[left].bearing, segments[right].bearing);
-      if (delta >= 135) {
-        matched.add(left);
-        matched.add(right);
-      }
-    }
-  }
-  return segments.length === 0 ? 1 : matched.size / segments.length;
-}
-
 function resample(coordinates, maximumCount) {
   if (coordinates.length <= maximumCount) return coordinates;
   const result = [];
@@ -857,20 +837,6 @@ function haversine(start, finish) {
     Math.cos(start.latitude * radians) * Math.cos(finish.latitude * radians) *
     Math.sin(longitudeDelta / 2) ** 2;
   return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
-}
-
-function bearing(start, finish) {
-  const radians = Math.PI / 180;
-  const delta = (finish.longitude - start.longitude) * radians;
-  const y = Math.sin(delta) * Math.cos(finish.latitude * radians);
-  const x = Math.cos(start.latitude * radians) * Math.sin(finish.latitude * radians) -
-    Math.sin(start.latitude * radians) * Math.cos(finish.latitude * radians) * Math.cos(delta);
-  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-}
-
-function angularDifference(left, right) {
-  const difference = Math.abs(left - right) % 360;
-  return Math.min(difference, 360 - difference);
 }
 
 function profileFor(activity) {
