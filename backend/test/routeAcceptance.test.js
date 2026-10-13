@@ -1,7 +1,7 @@
 import {parseGenerateContentGrounding} from '../src/dynamicResearch/generateContentWebResearch.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {routeAcceptanceEvidence,checkAcceptancePhotos} from '../src/ownerAccess/routeAcceptanceEvidence.js';
-import {routeAcceptanceActivationSQL,routeAcceptancePhoneActivationSQL,routeAcceptanceContinuationSQL,routeAcceptanceCompletionSQL,routeAcceptanceSourceReadSQL,routeAcceptanceBuildConfiguration} from '../src/ownerAccess/routeAcceptanceActivation.js';
+import {routeAcceptanceActivationSQL,routeAcceptancePhoneActivationSQL,routeAcceptanceContinuationSQL,routeAcceptanceCompletionSQL,routeAcceptanceSourceReadSQL,routeAcceptanceRevisionSQL,routeAcceptanceBuildConfiguration} from '../src/ownerAccess/routeAcceptanceActivation.js';
 import {ROUTE_ACCEPTANCE_INPUT_SHA256} from '../src/ownerAccess/routeAcceptanceRequest.js';
 import {routeAcceptanceConfiguration} from '../src/ownerAccess/routeAcceptanceBudget.js';
 import {dynamicResearchExecutionLimits} from '../src/operations/dynamicResearchBudget.js';
@@ -56,4 +56,10 @@ test('source-read activation only appends a fresh immutable identity and inherit
  const now=Date.now(),p={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),keyId:'K'.repeat(43),origin:'https://backend-zeta-amber-69.vercel.app',inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,expiresAt:now+540000};
  const sql=routeAcceptanceSourceReadSQL(p,{now});assert.match(sql,/SELECT 'source_read'/);assert.match(sql,/WHERE phase='completion'/);assert.ok(!sql.includes('UPDATE'));
  for(const change of [{expiresAt:now+600001},{inputSHA256:'0'.repeat(64)},{keyId:'invalid'}])assert.throws(()=>routeAcceptanceSourceReadSQL({...p,...change},{now}));
+});
+
+test('revision activation appends one exact inherited grant and cannot mutate old rows',()=>{
+ const now=Date.now(),p={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),keyId:'k'.repeat(43),origin:'https://backend-zeta-amber-69.vercel.app',inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,expiresAt:now+540000};
+ const sql=routeAcceptanceRevisionSQL(p,{now});assert.match(sql,/SELECT 'revision'/);assert.match(sql,/WHERE phase='source_read'/);assert.ok(!sql.includes('UPDATE'));assert.match(sql,/grant_expires_at,clock_timestamp\(\)/);
+ for(const change of [{expiresAt:now+600001},{expiresAt:now+119999},{inputSHA256:'0'.repeat(64)},{keyId:'invalid'}])assert.throws(()=>routeAcceptanceRevisionSQL({...p,...change},{now}));
 });
