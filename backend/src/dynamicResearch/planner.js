@@ -29,7 +29,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const deadlineAt=Date.now()+limits.deadlineMs;
   const timer=setTimeout(()=>{timedOut=true;abort();},limits.deadlineMs);
   const counts={currentInformationGenerations:0,currentInformationSources:0,sourceDocuments:0,qualityReviews:0,accessChecks:0,localSources:0,avoidedRouteCalls:0,generations:0,searches:0,resolutions:0,enrichments:0,photos:0,routes:0,toolCalls:0};
-  let diagnosticStage='planner_context',diagnosticTool=null,diagnosticBudget=null;
+  let diagnosticStage='planner_context',diagnosticTool=null,diagnosticBudget=null,diagnosticRoute=null;
   const at=(stage,tool=null)=>{diagnosticStage=stage;diagnosticTool=tool;};
   const consideredIds=new Set();
   const sourceDocuments=new Map();
@@ -48,12 +48,22 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const reserveReview=()=>{
     active();
     if(typeof deps.reviewPlan!=='function')return;
-    if(counts.qualityReviews>=limits.qualityReviews||counts.generations+held('generations')>=limits.generations){const key=counts.qualityReviews>=limits.qualityReviews?'qualityReviews':'generations';diagnosticBudget={name:key,used:counts[key],held:held(key),limit:limits[key]};fail('research_no_acceptable_route','review_reservation');}
+    if(counts.qualityReviews>=limits.qualityReviews||counts.generations+held('generations')>=limits.generations){const key=counts.qualityReviews>=limits.qualityReviews?'qualityReviews':'generations';diagnosticBudget={name:key,used:counts[key],held:held(key),limit:limits[key]};diagnosticRoute={source:'review_reservation'};fail('research_no_acceptable_route','review_reservation');}
     reviewReserved=true;
   };
   const consumeReview=()=>{reviewReserved=false;reserve('qualityReviews');reserve('generations');};
-  const canRevise=()=>counts.routes<limits.routes&&counts.qualityReviews<limits.qualityReviews&&
-    counts.generations+2<=limits.generations&&counts.toolCalls<limits.toolCalls&&Date.now()+1000<deadlineAt;
+  // Same revision gate, with a closed primary blocker for private failure evidence.
+  const revisionBlocker=()=>counts.routes>=limits.routes?'routes_exhausted':
+    counts.qualityReviews>=limits.qualityReviews?'quality_reviews_exhausted':
+    counts.generations+2>limits.generations?'generations_exhausted':
+    counts.toolCalls>=limits.toolCalls?'tool_calls_exhausted':
+    Date.now()+1000>=deadlineAt?'deadline_insufficient':'available';
+  const canRevise=()=>revisionBlocker()==='available';
+  const captureRouteFailure=(source,reasonCode,measured,revisionBlockedBy)=>{
+    // Keep only the router's validated statistics, never its raw path or provider body.
+    diagnosticRoute={source,reasonCode,statistics:measured.statistics,
+      targetDistanceMeters:request.intent.targetDistanceKm*1000,revisionBlockedBy};
+  };
   const perform=async(fn)=>{
     active();
     let rejectAbort;
@@ -352,7 +362,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                   remainingRouteAttempts:limits.routes-counts.routes,remainingQualityReviews:limits.qualityReviews-counts.qualityReviews,
                   remainingGenerations:limits.generations-counts.generations,canRevise:canRevise(),finalReview:!canRevise()};
                 qualityReview=validateQualityReview(await perform(()=>deps.reviewPlan(context,{signal:controller.signal})),context);
-                if(qualityReview.decision==='reject'||(qualityReview.decision==='revise'&&!context.canRevise))fail('research_no_acceptable_route');
+                if(qualityReview.decision==='reject'||(qualityReview.decision==='revise'&&!context.canRevise)) {
+                  captureRouteFailure('quality_review',qualityReview.decision==='reject'?'quality_rejected':'quality_revision_requested',measured,revisionBlocker());
+                  fail('research_no_acceptable_route');
+                }
                 if(qualityReview.decision==='revise') {
                   result={accepted:false,reasonCode:'quality_revision_requested',statistics:measured.statistics,
                     qualityReview,remainingRouteAttempts:limits.routes-counts.routes,
@@ -376,7 +389,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 ...(finalWeb?{webResearch:finalWeb}:{}),plannerSource:'gemini_tools',counts:{...counts}};
             } else {
               reviewReserved=false; // Rejected geometry did not consume its held quality turn.
-              if(typeof deps.reviewPlan==='function'&&!canRevise())fail('research_no_acceptable_route');
+              const blockedBy=revisionBlocker();
+              if(typeof deps.reviewPlan==='function'&&blockedBy!=='available') {
+                captureRouteFailure(measured.reasonCode==='active_official_restriction'?'local_conditions':'router',measured.reasonCode,measured,blockedBy);
+                fail('research_no_acceptable_route');
+              }
               const unreachable=new Set((measured.unreachedPlaceIds??[]).filter(id=>selected.some(p=>p.id===id)));
               for(const id of unreachable)failedPlaces.set(id,'final_geometry_did_not_reach_target');
               const target=request.intent.targetDistanceKm;
@@ -405,6 +422,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     failure.privatePlannerStage=diagnosticStage;failure.privatePlannerTool=diagnosticTool;
     failure.privatePlannerCounts={generations:counts.generations,toolCalls:counts.toolCalls,searches:counts.searches,resolutions:counts.resolutions,routes:counts.routes,places:places.size};
     if(diagnosticBudget)failure.privatePlannerBudget=diagnosticBudget;
+    if(diagnosticRoute)failure.privatePlannerRoute=diagnosticRoute;
     throw failure;
   } finally {
     clearTimeout(timer);signal?.removeEventListener('abort',abort);controller.abort();

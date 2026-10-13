@@ -14,8 +14,36 @@ const ATTRIBUTION_STATES=new Set(['absent','invalid_type','over_limit','empty','
 const RESEARCH_LIMITS=new Set(['cited_blocks','text_characters','citation_count','readback_sources']);
 const PROVIDERS=new Set(['google','graphhopper']);
 const PHASES=new Set(['intent','web_grounding','page_read','place_routing','graphhopper']);
+// These are validator enum values, never arbitrary provider/model explanations.
+const ROUTE_REASONS=new Set(['too_many_places','hard_constraint_evidence_unavailable','access_excluded','route_connection_not_found','malformed_geometry','activity_profile_mismatch','route_type_mismatch','invalid_provider_provenance','routing_failure','invalid_statistics','waypoint_snap_unavailable','waypoint_snap_exceeded','waypoint_not_reached','waypoint_order_invalid','target_distance_deviation','excessive_detour','excessive_backtracking','implausible_coordinate','loop_shape_invalid','point_to_point_shape_invalid','difficulty_evidence_conflict','access_evidence_conflict','place_approach_too_far','hard_constraint_exceeded','road_evidence_unavailable','road_exclusion_unverified','road_evidence_incomplete','repeated_path_excluded','soft_distance_deviation']);
+const MEASURED_ROUTE_REASONS=new Set(['place_approach_too_far','hard_constraint_exceeded','road_evidence_unavailable','road_exclusion_unverified','road_evidence_incomplete','repeated_path_excluded','soft_distance_deviation']);
+const REVISION_BLOCKERS=new Set(['routes_exhausted','quality_reviews_exhausted','generations_exhausted','tool_calls_exhausted','deadline_insufficient','available']);
+const ROUTE_NUMBERS={diagnosticRouteDistanceMeters:[0,1e7],diagnosticRouteDurationSeconds:[0,3e7],diagnosticRouteElevationGainMeters:[0,1e6],diagnosticRouteTargetDistanceMeters:[1,1e7],diagnosticRouteDistanceDeviationMeters:[-1e7,1e7]};
+function privateRouteFields(value){
+ const out={},source=value?.diagnosticRouteSource,reason=value?.diagnosticRouteReason;
+ if(!['router','local_conditions','quality_review','review_reservation'].includes(source))return out;
+ out.diagnosticRouteSource=source;
+ const validReason=source==='router'?ROUTE_REASONS.has(reason):source==='local_conditions'?reason==='active_official_restriction':source==='quality_review'?['quality_rejected','quality_revision_requested'].includes(reason):false;
+ if(validReason)out.diagnosticRouteReason=reason;
+ if(REVISION_BLOCKERS.has(value.diagnosticRevisionBlockedBy))out.diagnosticRevisionBlockedBy=value.diagnosticRevisionBlockedBy;
+ // Early geometry failures have no validated statistics; never project a raw provider value.
+ const measured=validReason&&(source!=='router'||MEASURED_ROUTE_REASONS.has(reason));
+ if(measured)for(const [key,[min,max]] of Object.entries(ROUTE_NUMBERS)){
+  const n=value[key];if(Number.isFinite(n)&&n>=min&&n<=max)out[key]=n;
+ }
+ return out;
+}
 export function safePrivateFailure(error){
  const out={diagnosticCode:CODES.has(error?.code)?error.code:(PLANNER_STAGES.has(error?.privatePlannerStage)?'planner_unexpected_failure':'unclassified'),diagnosticStage:STAGES.has(error?.privateResearchStage)?error.privateResearchStage:PLANNER_STAGES.has(error?.privatePlannerStage)?error.privatePlannerStage:'unclassified'};
+ const route=error?.privatePlannerRoute;
+ if(route){
+  const distance=route.statistics?.distanceMeters,target=route.targetDistanceMeters;
+  Object.assign(out,privateRouteFields({diagnosticRouteSource:route.source,diagnosticRouteReason:route.reasonCode,
+   diagnosticRevisionBlockedBy:route.revisionBlockedBy,diagnosticRouteDistanceMeters:distance,
+   diagnosticRouteDurationSeconds:route.statistics?.durationSeconds,diagnosticRouteElevationGainMeters:route.statistics?.elevationGainMeters,
+   diagnosticRouteTargetDistanceMeters:target,
+   diagnosticRouteDistanceDeviationMeters:Number.isFinite(distance)&&distance>=0&&distance<=1e7&&Number.isFinite(target)&&target>0&&target<=1e7?distance-target:undefined}));
+ }
  if(TOOLS.has(error?.privatePlannerTool))out.diagnosticTool=error.privatePlannerTool;
  if(REASONS.has(error?.privatePlannerReason))out.diagnosticReason=error.privatePlannerReason;
  for(const [key,max] of Object.entries(COUNTERS)){const n=error?.privatePlannerCounts?.[key];if(Number.isSafeInteger(n)&&n>=0&&n<=max)out['diagnosticCount_'+key]=n;}
@@ -44,6 +72,7 @@ export function createPrivatePlanningLogger(sink){
   if(['routed','checked','failed'].includes(value.resultState))out.resultState=value.resultState;
   if(['under_250ms','250ms_to_1s','1s_to_5s','5s_to_15s','15s_to_30s','30s_or_more','unknown'].includes(value.durationBucket))out.durationBucket=value.durationBucket;
   if(CODES.has(value.errorCode)||['research_unavailable','internal_failure','authorization_failed','authorization_unavailable','feature_unavailable','unsupported'].includes(value.errorCode))out.errorCode=value.errorCode;
+  Object.assign(out,privateRouteFields(value));
   if(TOOLS.has(value.diagnosticTool))out.diagnosticTool=value.diagnosticTool;
   if(REASONS.has(value.diagnosticReason))out.diagnosticReason=value.diagnosticReason;
   for(const [key,max] of Object.entries(COUNTERS)){const field='diagnosticCount_'+key,n=value[field];if(Number.isSafeInteger(n)&&n>=0&&n<=max)out[field]=n;}

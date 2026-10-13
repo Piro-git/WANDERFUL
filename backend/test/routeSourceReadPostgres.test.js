@@ -156,11 +156,12 @@ test('source-read acceptance preserves all three consumed jobs and bounds new10/
    // common unchanged-parent assertion by rolling back the entire test action.
   }));
   await t.test('complete worker and missing-evidence failures use real composition with synthetic HTTP',async()=>{  const failures={unexpected_exception:['planner_unexpected_failure','planner_search_result',undefined],null_step:['invalid_model_response','planner_interaction_response','step_shape'],missing_id:['invalid_tool_call','planner_tool_validation','missing_or_invalid_id'],duplicate_ids:['invalid_tool_call','planner_tool_validation','duplicate_id'],terminal_siblings:['invalid_tool_call','planner_tool_validation','terminal_siblings'],unknown_tool:['unknown_research_tool','planner_tool_validation','unknown_tool'],bad_arguments:['invalid_tool_arguments','planner_tool_arguments','search_schema'],bad_resolution:['invalid_tool_arguments','planner_tool_arguments','resolve_schema'],undisclosed_id:['unread_or_unknown_place_id','planner_tool_arguments','route_ids'],bad_lifecycle:['invalid_model_response','planner_interaction_response','interaction_status'],bad_source:['invalid_place_evidence','planner_search_response',undefined],observed_four_turn_failure:['model_did_not_finish_route','planner_interaction_response','no_function_call']};
-  for(const scenario of ['complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo','url_only_no_reads','url_only_dangling','missing_query','missing_photo','text_limit',...Object.keys(failures)])await withCase(async({admin,p,insert,runtimeURL})=>{
+  for(const scenario of ['route_rejected','complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo','url_only_no_reads','url_only_dangling','missing_query','missing_photo','text_limit',...Object.keys(failures)])await withCase(async({admin,p,insert,runtimeURL})=>{
    await insert();class LocalPool{constructor(){return new pg.Pool({connectionString:runtimeURL,max:2});}}
    const fixture=JSON.parse(await readFile(new URL('../../TrailMindTests/Fixtures/dynamic-research-offline.json',import.meta.url),'utf8'));
-   const scale=c=>[-4.7+(c[0]+4.7)*2.2,57.2+(c[1]-57.2)*2.2];
-   fixture.route.path.points.coordinates=fixture.route.path.points.coordinates.map(scale);fixture.route.path.distance*=2.2;fixture.route.path.time=Math.round(fixture.route.path.time*2.2);fixture.route.path.instructions.forEach(i=>{i.distance*=2.2;i.time=Math.round(i.time*2.2);});
+   const scaleFactor=scenario==='route_rejected'?1:2.2;
+   const scale=c=>[-4.7+(c[0]+4.7)*scaleFactor,57.2+(c[1]-57.2)*scaleFactor];
+   fixture.route.path.points.coordinates=fixture.route.path.points.coordinates.map(scale);fixture.route.path.distance*=scaleFactor;fixture.route.path.time=Math.round(fixture.route.path.time*scaleFactor);fixture.route.path.instructions.forEach(i=>{i.distance*=scaleFactor;i.time=Math.round(i.time*scaleFactor);});
    fixture.route.places.forEach(p=>{const c=scale([p.coordinate.longitude,p.coordinate.latitude]);p.coordinate={longitude:c[0],latitude:c[1]};});
    const env={WANDERFUL_ROUTE_ACCEPTANCE:'approved_source_read_once',VERCEL_ENV:'production',OWNER_ACCESS_ENABLED:'false',OWNER_ACCESS_SUPPLEMENT_ENABLED:'false',OWNER_ACCESS_FOLLOWUP_ENABLED:'false',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'SYNTHETIC_PRIVATE_KEY',GRAPHHOPPER_API_KEY:'SYNTHETIC_GH_KEY',DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline acceptance test',WANDERFUL_ACCEPTANCE_APPROVAL_SHA256:p.approvalSHA256,WANDERFUL_ACCEPTANCE_BACKEND_TREE:p.backendTree,WANDERFUL_ACCEPTANCE_INPUT_SHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,WANDERFUL_ACCEPTANCE_EXPIRES_AT:new Date(p.expiresAt).toISOString(),OWNER_ACCESS_KEY_ID:keyId,OWNER_ACCESS_ORIGIN:origin,OWNER_ACCESS_DATABASE_URL:'postgresql://wanderful_owner_runtime.mbvzwsrtqcrwhvykugcd:synthetic-password@aws-0-eu-central-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=/tmp/wanderful-app-attest-ca.pem',APP_ATTEST_DATABASE_CA_PEM:await readFile(new URL('./fixtures/supabase-public-ca-20261005.pem',import.meta.url),'utf8'),APP_ATTEST_DATABASE_CA_SHA256:'807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa'};
    let turns=0,search=0,reads=0,quality=0,conditions=0,images=0,photoMetadata=0;const source='https://park.example.org/ridge',text='General source description.';
@@ -210,7 +211,15 @@ test('source-read acceptance preserves all three consumed jobs and bounds new10/
    const stored=(await admin.query("SELECT result_payload FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='source_read'")).rows[0].result_payload;
    const saved=JSON.parse(stored),pass=['complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo'].includes(scenario);assert.equal(result.acceptancePass,pass,stored);
    assert.ok(!JSON.stringify(saved.diagnostics).includes('PRIVATE_'));assert.ok(!JSON.stringify(saved.diagnostics).includes('SYNTHETIC_SIGNATURE'));
-   if(failures[scenario]){
+   if(scenario==='route_rejected'){
+    const d=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');
+    assert.equal(saved.planningResponse.error.code,'research_no_acceptable_route');
+    assert.equal(d.diagnosticRouteSource,'router');assert.equal(d.diagnosticRouteReason,'soft_distance_deviation');
+    assert.equal(d.diagnosticRevisionBlockedBy,'routes_exhausted');assert.equal(d.diagnosticCount_routes,1);
+    assert.equal(d.diagnosticRouteDistanceMeters,fixture.route.path.distance);assert.equal(d.diagnosticRouteDistanceDeviationMeters,fixture.route.path.distance-15000);
+    assert.equal(result.google,5);assert.equal(result.graphhopper,2);assert.equal(quality,0);assert.equal(images,0);
+    assert.ok(!JSON.stringify(saved.planningResponse).includes('diagnosticRoute'));
+   }else if(failures[scenario]){
     const [code,stage,reason]=failures[scenario],diagnostic=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');
     assert.equal(saved.planningResponse.error.code,scenario==='unexpected_exception'?'internal_failure':'research_unavailable');
     assert.equal(diagnostic.diagnosticCode,code,stored);assert.equal(diagnostic.diagnosticStage,stage,stored);assert.equal(diagnostic.diagnosticReason,reason,stored);
