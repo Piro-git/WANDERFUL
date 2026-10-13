@@ -6,11 +6,13 @@ const PROVIDER_STATUSES=new Set(['in_progress','requires_action','failed','cance
 const FINISH_REASONS=new Set(['STOP','MAX_TOKENS','SAFETY','RECITATION','LANGUAGE','OTHER','BLOCKLIST','PROHIBITED_CONTENT','SPII','MALFORMED_FUNCTION_CALL','UNEXPECTED_TOOL_CALL','TOO_MANY_TOOL_CALLS','MISSING_THOUGHT_SIGNATURE','MALFORMED_RESPONSE','ESCALATION','MISSING','UNRECOGNIZED']);
 const QUERY_STATES=new Set(['unavailable','absent','invalid_type','over_limit','empty','invalid_entries','present']);
 const ATTRIBUTION_STATES=new Set(['absent','invalid_type','over_limit','empty','present']);
+const RESEARCH_LIMITS=new Set(['cited_blocks','text_characters','citation_count','readback_sources']);
 const PROVIDERS=new Set(['google','graphhopper']);
 const PHASES=new Set(['intent','web_grounding','page_read','place_routing','graphhopper']);
 export function safePrivateFailure(error){
  const out={diagnosticCode:CODES.has(error?.code)?error.code:'unclassified',diagnosticStage:STAGES.has(error?.privateResearchStage)?error.privateResearchStage:'unclassified'};
  if(VALIDATION_REASONS.has(error?.privateResearchValidationReason))out.diagnosticValidationReason=error.privateResearchValidationReason;
+ if(RESEARCH_LIMITS.has(error?.privateResearchLimit))out.diagnosticLimit=error.privateResearchLimit;
  if(QUERY_STATES.has(error?.privateResearchQueryMetadataState))out.diagnosticQueryMetadataState=error.privateResearchQueryMetadataState;
  if(ATTRIBUTION_STATES.has(error?.privateResearchAttributionState))out.diagnosticAttributionState=error.privateResearchAttributionState;
  if(FINISH_REASONS.has(error?.privateResearchFinishReason))out.diagnosticFinishReason=error.privateResearchFinishReason;
@@ -35,6 +37,7 @@ export function createPrivatePlanningLogger(sink){
   if(CODES.has(value.diagnosticCode)||value.diagnosticCode==='unclassified')out.diagnosticCode=value.diagnosticCode;
   if(STAGES.has(value.diagnosticStage)||value.diagnosticStage==='unclassified')out.diagnosticStage=value.diagnosticStage;
   if(VALIDATION_REASONS.has(value.diagnosticValidationReason))out.diagnosticValidationReason=value.diagnosticValidationReason;
+  if(RESEARCH_LIMITS.has(value.diagnosticLimit))out.diagnosticLimit=value.diagnosticLimit;
   if(QUERY_STATES.has(value.diagnosticQueryMetadataState))out.diagnosticQueryMetadataState=value.diagnosticQueryMetadataState;
   if(ATTRIBUTION_STATES.has(value.diagnosticAttributionState))out.diagnosticAttributionState=value.diagnosticAttributionState;
   if(FINISH_REASONS.has(value.diagnosticFinishReason))out.diagnosticFinishReason=value.diagnosticFinishReason;

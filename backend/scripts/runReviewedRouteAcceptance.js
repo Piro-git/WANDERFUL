@@ -24,7 +24,9 @@ export function acceptanceRequestFromRemote(intent,start,input=ROUTE_ACCEPTANCE_
   constraints:{maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null,hardAvoidances:[]}});
 }
 export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,fetchImpl=globalThis.fetch,publicFetchImpl=publicFetch}={}){
- if(env.WANDERFUL_ROUTE_ACCEPTANCE!=='approved_complete_route_once')return {ran:false};
+ const acceptancePhase=env.WANDERFUL_ROUTE_ACCEPTANCE==='approved_remaining_route_once'?'continuation':'operator';
+ if(!['approved_complete_route_once','approved_remaining_route_once'].includes(env.WANDERFUL_ROUTE_ACCEPTANCE))return {ran:false};
+ const googleCap=acceptancePhase==='continuation'?10:12,graphhopperCap=acceptancePhase==='continuation'?3:4;
  if(env.VERCEL_ENV!=='production'||['OWNER_ACCESS_ENABLED','OWNER_ACCESS_SUPPLEMENT_ENABLED','OWNER_ACCESS_FOLLOWUP_ENABLED'].some(k=>env[k]!=='false')||env.OWNER_ACCESS_ACCEPTANCE_ENABLED==='true'||env.GOOGLE_MODEL!=='gemini-3.8-flash'||!env.GOOGLE_API_KEY?.trim()||!env.GRAPHHOPPER_API_KEY?.trim())blocked();
  const expiry=Date.parse(env.WANDERFUL_ACCEPTANCE_EXPIRES_AT);if(!Number.isSafeInteger(expiry)||new Date(expiry).toISOString()!==env.WANDERFUL_ACCEPTANCE_EXPIRES_AT||expiry-Date.now()<120000||expiry-Date.now()>600000||env.WANDERFUL_ACCEPTANCE_INPUT_SHA256!==ROUTE_ACCEPTANCE_INPUT_SHA256)blocked();
  const p={approvalSHA256:env.WANDERFUL_ACCEPTANCE_APPROVAL_SHA256,backendTree:env.WANDERFUL_ACCEPTANCE_BACKEND_TREE,inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,keyId:env.OWNER_ACCESS_KEY_ID,origin:env.OWNER_ACCESS_ORIGIN,expiresAt:expiry};
@@ -42,8 +44,8 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
     if(gc){validateStagedGenerateContentRequest(body);phase=body.tools[0].googleSearch?'search':'read';}
     else{if(body.model!=='gemini-3.8-flash'||body.store!==undefined&&body.store!==false||body.tools?.some(t=>t.type!=='function'||!['search_places','resolve_named_place','route_itinerary','review_route_quality','extract_local_conditions'].includes(t.name)))blocked();body.store=false;init={...init,body:JSON.stringify(body)};if(body.tools?.length)phase=body.tools.some(t=>t.name==='review_route_quality')?'quality':body.tools.some(t=>t.name==='extract_local_conditions')?'conditions':'itinerary';}
    }else if(target.pathname.endsWith('/route')?init.method!=='POST':[undefined,'GET'].includes(init.method)===false)blocked();
-   if(paid[provider]>=(provider==='google'?12:4))blocked();
-   await repo.transaction(c=>reserveRouteAcceptanceProvider(c,p,'operator',provider,{jobId}));paid[provider]++;active();
+   if(paid[provider]>=(provider==='google'?googleCap:graphhopperCap))blocked();
+   await repo.transaction(c=>reserveRouteAcceptanceProvider(c,p,acceptancePhase,provider,{jobId}));paid[provider]++;active();
    const record={provider,phase,attempt:paid[provider],httpStatus:null};trace.push(record);
    const response=await fetchImpl(target,{...init,redirect:'error'});record.httpStatus=response.status;return response;
   }
@@ -53,9 +55,9 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
   blocked();
  };
  try{
-  await repo.readiness();await repo.planningWaveReadiness();await repo.transaction(c=>claimRouteAcceptance(c,p,jobId));
+  await repo.readiness();await repo.planningWaveReadiness();await repo.transaction(c=>claimRouteAcceptance(c,p,jobId,{phase:acceptancePhase}));
   try{
-   const runEnv={...env,NODE_ENV:'production',AI_PROVIDER:'google',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content',LLM_FIRST_PLANNING_ENABLED:'true',ROUTE_PROVIDER_ENABLED:'true',INTENT_PROVIDER_ENABLED:'true',DYNAMIC_RESEARCH_ENABLED:'true',DYNAMIC_WEB_RESEARCH_ENABLED:'true',DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:'route-acceptance-20261013',DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'1',ROUTE_GLOBAL_MAX_COST:'12',APP_ATTEST_INSTALLATION_MAX_COST:'12',ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400',DYNAMIC_RESEARCH_MAX_GENERATIONS:'11',DYNAMIC_RESEARCH_MAX_ROUTES:'3',DYNAMIC_RESEARCH_MAX_CURRENT_INFORMATION_GENERATIONS:'3',LLM_FIRST_PLANNING_GEOCODE_TIMEOUT_MS:'10000'};
+   const runEnv={...env,NODE_ENV:'production',AI_PROVIDER:'google',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content',LLM_FIRST_PLANNING_ENABLED:'true',ROUTE_PROVIDER_ENABLED:'true',INTENT_PROVIDER_ENABLED:'true',DYNAMIC_RESEARCH_ENABLED:'true',DYNAMIC_WEB_RESEARCH_ENABLED:'true',DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:'route-acceptance-20261013',DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'1',ROUTE_GLOBAL_MAX_COST:'12',APP_ATTEST_INSTALLATION_MAX_COST:'12',ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400',DYNAMIC_RESEARCH_MAX_GENERATIONS:String(googleCap-1),DYNAMIC_RESEARCH_MAX_ROUTES:String(graphhopperCap-1),DYNAMIC_RESEARCH_MAX_CURRENT_INFORMATION_GENERATIONS:'3',LLM_FIRST_PLANNING_GEOCODE_TIMEOUT_MS:'10000'};
    intent=await parseIntentEndpoint(ROUTE_ACCEPTANCE_INPUT,{env:runEnv,fetchImpl:accountedFetch,signal:controller.signal});
    const adapters=createProductionLLMPlanningAdapters({env:runEnv,fetchImpl:accountedFetch});
    const candidates=await adapters.locationGeocoder(intent.startLocationQuery,{locale:ROUTE_ACCEPTANCE_INPUT.locale,signal:controller.signal});if(!candidates.length)blocked();geocoded=candidates[0];
@@ -64,14 +66,14 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
    const deps=createDynamicDependencies({env:runEnv,fetchImpl:accountedFetch,provider,webResearchEnabled:true,publicFetchImpl,observeResearchResponse:s=>{if(research.length<6)research.push(s);}});
    // Same real composed dependencies and schema3 endpoint as native. The isolated
    // operator job is its authorizer; no native session/P256 signature is forged.
-   const endpoint=createLLMFirstPlanningEndpoint({env:runEnv,fetchImpl:accountedFetch,provider,dynamicResearchDependencies:deps,authorizer:{authorize:async()=>({authorized:true,limitsConsumed:true,rateLimitKey:'reviewed-operator',release:async()=>{}})},logger:{info:v=>{privateEvents.push(safePrivateFailure({code:v.diagnosticCode,privateResearchStage:v.diagnosticStage,privateResearchValidationReason:v.diagnosticValidationReason,privateResearchQueryMetadataState:v.diagnosticQueryMetadataState,privateResearchAttributionState:v.diagnosticAttributionState}));}}});
+   const endpoint=createLLMFirstPlanningEndpoint({env:runEnv,fetchImpl:accountedFetch,provider,dynamicResearchDependencies:deps,authorizer:{authorize:async()=>({authorized:true,limitsConsumed:true,rateLimitKey:'reviewed-operator',release:async()=>{}})},logger:{info:v=>{privateEvents.push(safePrivateFailure({code:v.diagnosticCode,privateResearchStage:v.diagnosticStage,privateResearchLimit:v.diagnosticLimit,privateResearchValidationReason:v.diagnosticValidationReason,privateResearchQueryMetadataState:v.diagnosticQueryMetadataState,privateResearchAttributionState:v.diagnosticAttributionState}));}}});
    const start=Date.now();const response=await endpoint(request,{signal:controller.signal});planElapsedMs=Date.now()-start;payload=response.payload;
    if(response.statusCode===200)photoChecks=await checkAcceptancePhotos(payload,{fetchImpl,signal:controller.signal,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT});
    planElapsedMs=Date.now()-start;
   }catch(e){error=e;}
   const check=routeAcceptanceEvidence(payload,{intent,planElapsedMs,photoChecks});
   const result={schemaVersion:1,state:payload?.state??'failed',acceptance:check.acceptance,intent,resolvedStart:geocoded,planElapsedMs,photoChecks,providerAttempts:paid,providerTrace:trace,researchMetadata:research,diagnostics:error?safePrivateFailure(error):privateEvents,planningResponse:payload};
-  const resultSHA256=await repo.transaction(c=>finishRouteAcceptance(c,p,'operator',jobId,result,check.pass));
+  const resultSHA256=await repo.transaction(c=>finishRouteAcceptance(c,p,acceptancePhase,jobId,result,check.pass));
   return {ran:true,acceptancePass:check.pass,google:paid.google,graphhopper:paid.graphhopper,resultSHA256};
  }finally{clearTimeout(timer);controller.abort();await pool.end();}
 }
