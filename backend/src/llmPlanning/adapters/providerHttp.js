@@ -1,4 +1,5 @@
 import {classifyProviderRejection} from './providerRejectionDiagnostics.js';
+import {validDiagnosticURLContext} from './sourceReadDiagnostics.js';
 import {
   LLMPlanningAdapterError,
   llmPlanningAdapterError
@@ -50,7 +51,7 @@ async function parseResponse(response, settings, signal) {
   }
   if (!response.ok) {
     const diagnostic = settings.errorDiagnostics === 'google_rpc'
-      ? await readRejectionDiagnostic(response, settings.maximumErrorResponseBytes, signal)
+      ? await readRejectionDiagnostic(response, settings.maximumErrorResponseBytes, signal, settings.errorDiagnosticURLs)
       : await discardBoundedBody(response, settings.maximumErrorResponseBytes, signal);
     const code = response.status === 401 || response.status === 403 ? 'configuration_missing'
       : response.status === 429 ? 'rate_limited' : response.status >= 500 ? 'provider_unavailable' : 'provider_rejected';
@@ -77,7 +78,7 @@ async function parseResponse(response, settings, signal) {
   }
 }
 
-async function readRejectionDiagnostic(response, maximumBytes, signal) {
+async function readRejectionDiagnostic(response, maximumBytes, signal, requestURLs) {
   const httpStatus = response.status;
   let bytes;
   try { bytes = await readBoundedBody(response, maximumBytes, signal); }
@@ -90,7 +91,7 @@ async function readRejectionDiagnostic(response, maximumBytes, signal) {
     return classifyProviderRejection(null, {httpStatus, bodyState:'non_json'});
   try {
     const payload = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
-    return classifyProviderRejection(payload, {httpStatus});
+    return classifyProviderRejection(payload, {httpStatus,requestURLs});
   } catch {
     return classifyProviderRejection(null, {httpStatus, bodyState:'invalid_json'});
   }
@@ -161,6 +162,7 @@ function validateOptions(input) {
       input.maximumErrorResponseBytes >= input.maximumResponseBytes ||
       input.maximumAttempts !== 1 ||
       input.errorDiagnostics !== undefined && input.errorDiagnostics !== 'google_rpc' ||
+      input.errorDiagnosticURLs !== undefined && (input.errorDiagnostics !== 'google_rpc' || !validDiagnosticURLContext(input.errorDiagnosticURLs)) ||
       typeof input.setTimeoutImpl !== "function" || typeof input.clearTimeoutImpl !== "function") {
     throw llmPlanningAdapterError("configuration_missing");
   }
