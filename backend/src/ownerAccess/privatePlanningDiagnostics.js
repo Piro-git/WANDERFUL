@@ -1,3 +1,4 @@
+import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
 import {safeProviderRejection} from '../llmPlanning/adapters/providerRejectionDiagnostics.js';
 import {safeWaypointFailure,safeWaypointTarget} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingEvidence} from '../llmPlanning/backtrackingGeometry.js';
@@ -55,7 +56,7 @@ export function safePrivateProgress(value) {
  }
  const turns=value?.privatePlannerTurns??value?.diagnosticModelTurns;
  if(Array.isArray(turns)&&turns.length<=16) {
-  const filtered=turns.filter(t=>Number.isInteger(t?.turn)&&t.turn>=1&&t.turn<=16&&Number.isFinite(t.durationMs)&&t.durationMs>=0&&t.durationMs<=150000).map(t=>({turn:t.turn,durationMs:Math.round(t.durationMs)}));
+  const filtered=turns.filter(t=>Number.isInteger(t?.turn)&&t.turn>=1&&t.turn<=16&&Number.isFinite(t.durationMs)&&t.durationMs>=0&&t.durationMs<=150000).map(t=>({turn:t.turn,durationMs:Math.round(t.durationMs),...safeInteractionMetrics(t)}));
   if(filtered.length)out.diagnosticModelTurns=filtered;
  }
  if(phases&&typeof phases==='object'&&!Array.isArray(phases)) {

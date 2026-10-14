@@ -1,3 +1,4 @@
+import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
 import {PlanningCallLimitError} from './callBudget.js';
 import {initialPlaceSearch,spatialSelectionHints} from './selectionHints.js';
 import {safeWaypointFailure,safeWaypointTarget} from '../llmPlanning/waypointFailureEvidence.js';
@@ -250,9 +251,19 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       if(Buffer.byteLength(JSON.stringify(history))>limits.historyBytes)fail('research_history_limit');
       const disclosedIds=new Set(places.keys());
       at('planner_interaction_http');
-      const turnStarted=now();let response;
-      try{response=await inCallStage('selection',()=>perform(()=>deps.interact(history,{signal:controller.signal,allowLookups:callContext?.allowLookups??true})));}
-      finally{turnDiagnostics.push({turn:turnDiagnostics.length+1,durationMs:Math.max(0,now()-turnStarted)});}
+      const turnStarted=now();let response,metricsOpen=true;const turnMetrics={};
+      const onPrivateMetrics=value=>{
+        if(!metricsOpen)return;
+        const safe=safeInteractionMetrics(value);
+        // Snapshot the parent remainder at request reporting, never at response time.
+        if(safe.callDeadlineMs!==undefined&&turnMetrics.callDeadlineMs===undefined){
+          safe.remainingPlannerMs=Math.max(0,Math.min(limits.deadlineMs,Math.floor(deadlineAt-now())));
+          safe.effectiveDeadlineMs=Math.min(safe.callDeadlineMs,safe.remainingPlannerMs);
+        }
+        Object.assign(turnMetrics,safe);
+      };
+      try{response=await inCallStage('selection',()=>perform(()=>deps.interact(history,{signal:controller.signal,allowLookups:callContext?.allowLookups??true,onPrivateMetrics})));}
+      finally{metricsOpen=false;turnDiagnostics.push({turn:turnDiagnostics.length+1,durationMs:Math.max(0,now()-turnStarted),...safeInteractionMetrics(turnMetrics)});}
       active();
       at('planner_interaction_response');
       if(!Array.isArray(response?.steps)||response.steps.length>40||response.steps.some(s=>!s||typeof s!=='object'||Array.isArray(s)||typeof s.type!=='string'))fail('invalid_model_response','step_shape');

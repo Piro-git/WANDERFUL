@@ -1,3 +1,4 @@
+import {safeInteractionMetrics,interactionUsageMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 
 const object = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -12,16 +13,19 @@ export const RESEARCH_TOOLS = Object.freeze([
 // Inject the existing durable accounting fetch here. This adapter never retries or probes.
 export function createGeminiResearchInteraction({apiKey,model,fetchImpl=globalThis.fetch}) {
   if(typeof apiKey!=='string'||!apiKey.trim()||typeof model!=='string'||!/^gemini-[a-z0-9.-]+$/.test(model))throw new TypeError('research_configuration_missing');
-  return async(input,{signal,allowLookups=true}={})=>{
+  return async(input,{signal,allowLookups=true,onPrivateMetrics}={})=>{
+   // Serialize once: the byte count is of the exact UTF-8 body passed to transport.
+   const body=JSON.stringify({model,store:false,input,...(model==='gemini-3.8-flash'?{generation_config:{thinking_level:'low'}}:{}),tools:allowLookups?RESEARCH_TOOLS:RESEARCH_TOOLS.filter(t=>t.name==='route_itinerary')});
+   const report=value=>{try{onPrivateMetrics?.(safeInteractionMetrics(value));}catch{}};
+   report({requestBytes:Buffer.byteLength(body,'utf8'),thinkingMode:model==='gemini-3.8-flash'?'low':'provider_default',callDeadlineMs:30000});
    const response=await fetchBoundedJson({
     url:new URL('https://generativelanguage.googleapis.com/v1beta/interactions'),fetchImpl,signal,
     init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},
-      // Only the bounded itinerary-selection task uses lower thinking. Evidence and
-      // independent quality review retain their own policies; no output-token truncation.
-      body:JSON.stringify({model,store:false,input,...(model==='gemini-3.8-flash'?{generation_config:{thinking_level:'low'}}:{}),tools:allowLookups?RESEARCH_TOOLS:RESEARCH_TOOLS.filter(t=>t.name==='route_itinerary')})},
+      body},
     deadlineMs:30000,maximumAttempts:1,maximumResponseBytes:262144,maximumErrorResponseBytes:8192,
     setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout
   });
+   report(interactionUsageMetrics(response?.usage));
    // Function results may only execute from the documented synchronous action state.
    if(!response||!['requires_action','completed'].includes(response.status)||response.status==='completed'&&Array.isArray(response.steps)&&response.steps.some(s=>s?.type==='function_call'))throw Object.assign(new Error('invalid_model_response'),{code:'invalid_model_response',privatePlannerReason:'interaction_status',privateResearchProviderStatus:['in_progress','requires_action','completed','failed','cancelled','incomplete','budget_exceeded','queued'].includes(response?.status)?response.status:'unrecognized',privateResearchStage:'planner_interaction_response'});
    return response;
