@@ -22,11 +22,12 @@ function fixture(lat,lon){
 
 async function run(lat,lon,mode='complete'){
  const f=fixture(lat,lon);
- const allMisses=['two_misses','repeat_later_miss','later_required','new_unchecked'].includes(mode);
+ const collapsed=['collapse','circuit_pool'].includes(mode);
+ const allMisses=['collapse','circuit_pool','two_misses','repeat_later_miss','later_required','new_unchecked'].includes(mode);
  if(allMisses)f.places[1].coordinate={latitude:lat+113/111195,longitude:lon+0.025};
  if(mode==='new_unchecked')f.places[2].coordinate={...f.places[2].coordinate,latitude:lat+0.025+113/111195};
  const env={AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'synthetic',GRAPHHOPPER_API_KEY:'synthetic',DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline composition test',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content'};
- let turns=0,routes=0,quality=0,images=0,feedback,progress;
+ let turns=0,routes=0,quality=0,images=0,conditions=0,feedback,progress;const payloadEvidence=[];
  const source='https://park.example.org/source',text='Synthetic mapped highlights; current access is unverified.';
  const photoURL='https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Fixture.jpg/800px-Fixture.jpg';
  const fetchImpl=async(url,init)=>{
@@ -38,18 +39,29 @@ async function run(lat,lon,mode='complete'){
     const read=!!body.tools[0].urlContext;
     return Response.json({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text}]},groundingMetadata:{...(read?{}:{webSearchQueries:['Synthetic route query']}),groundingChunks:[{web:{uri:source,title:'Synthetic source'}}],groundingSupports:[{segment:{partIndex:0,startIndex:0,endIndex:text.length,text},groundingChunkIndices:[0]}]},...(read?{urlContextMetadata:{urlMetadata:[{retrievedUrl:source,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}:{})}]});
    }
-   if(body.tools.some(t=>t.name==='extract_local_conditions'))return Response.json({steps:[call('conditions','extract_local_conditions',{notices:[]})]});
+   if(body.tools.some(t=>t.name==='extract_local_conditions')){conditions++;return Response.json({steps:[call('conditions','extract_local_conditions',{notices:[]})]});}
    if(body.tools.some(t=>t.name==='review_route_quality')){
     quality++;assert.equal(routes,2);assert.equal(body.input.length,1);
     return Response.json({steps:[call('quality','review_route_quality',{decision:mode==='quality_reject'?'reject':'partial',summary:'Synthetic measured loop.',remainingWishes:['Access remains unverified.'],evidenceIds:allMisses?['osm:node:3','osm:node:4']:['osm:node:2','osm:node:3']})]});
    }
    turns++;
+   if(mode==='reused_source'&&turns===1)return Response.json({status:'requires_action',steps:[call('known','resolve_named_place',{name:f.places[1].name,radiusMeters:10000,required:false})]});
+   if(mode==='reused_source'&&turns===2){
+    const res=body.input.find(v=>v.type==='function_result'&&v.name==='resolve_named_place');const value=JSON.parse(res.result[0].text);
+    assert.equal(value.recordsAlreadyDisclosed,true);assert.deepEqual(value.place,{id:f.places[1].id});
+    const original=textItems(body.input).find(v=>v.discovery).discovery.places.find(p=>p.id===value.place.id);
+    const legacy=structuredClone(body);legacy.input.find(v=>v.type==='function_result'&&v.name==='resolve_named_place').result[0].text=JSON.stringify({...value,place:original});
+    const actualBytes=Buffer.byteLength(init.body),duplicateBytes=Buffer.byteLength(JSON.stringify(legacy));
+    assert.ok(duplicateBytes-actualBytes>500);payloadEvidence.push({actualRequestBytes:actualBytes,withDuplicateRecordBytes:duplicateBytes,savedBytes:duplicateBytes-actualBytes});
+   }
+   if(mode==='collapse'&&turns===3)return Response.json({status:'completed',steps:[]});
    if((mode==='required'||mode==='later_required')&&turns===1)return Response.json({status:'requires_action',steps:[call('required','resolve_named_place',{name:f.places[mode==='later_required'?1:0].name,radiusMeters:10000,required:true})]});
    if(routes===1){
     feedback=textItems(body.input.filter(v=>v.type==='function_result'&&v.name==='route_itinerary')).find(v=>v.reasonCode==='waypoint_not_reached');
+    if(mode==='circuit_pool'){assert.ok(feedback.circuitSelection);assert.ok(feedback.circuitSelection.sourcedAlternatives.some(p=>p.placeId==='osm:node:4'));}
     if(allMisses){assert.deepEqual(feedback.unreachedPlaceIds,['osm:node:1','osm:node:2']);assert.deepEqual(feedback.reachedPlaceIds,[]);}
    }
-   return Response.json({status:'requires_action',steps:[call('route'+turns,'route_itinerary',{placeIds:routes===0?['osm:node:1','osm:node:2']:(allMisses&&!(mode==='repeat_later_miss'&&turns===2)?['osm:node:3','osm:node:4']:['osm:node:2','osm:node:3'])})]});
+   return Response.json({status:'requires_action',steps:[call('route'+turns,'route_itinerary',{placeIds:routes===0?(collapsed?['osm:node:1','osm:node:2','osm:node:3']:['osm:node:1','osm:node:2']):mode==='collapse'?['osm:node:3']:(allMisses&&!(mode==='repeat_later_miss'&&turns===2)?['osm:node:3','osm:node:4']:['osm:node:2','osm:node:3'])})]});
   }
   if(u.hostname==='overpass-api.de'){
    const query=new URLSearchParams(init.body).get('data');
@@ -70,11 +82,11 @@ async function run(lat,lon,mode='complete'){
  };
  const deps=createDynamicDependencies({env,fetchImpl,provider:createGraphHopperProvider({env,fetchImpl}),webResearchEnabled:true,publicFetchImpl:async()=>new Response('<html><body>Synthetic source document with sufficient content. Mapped highlights do not verify current conditions, permission or safety.</body></html>',{headers:{'content-type':'text/html'}})});
  const pending=planDynamicResearch(f.request,deps,{limits:{...DYNAMIC_LIMITS,routes:2},onPrivateDiagnostic:p=>{progress=p;}});
- if(['required','later_required','repeat','quality_reject','new_unchecked'].includes(mode)){
-  await assert.rejects(pending,e=>['required','later_required'].includes(mode)?e.privatePlannerReason==='required_place_unreachable':e.code==='research_no_acceptable_route');
-  assert.equal(routes,['required','later_required'].includes(mode)?1:2);assert.equal(quality,mode==='quality_reject'?1:0);assert.equal(images,0);
+ if(['collapse','required','later_required','repeat','quality_reject','new_unchecked'].includes(mode)){
+  await assert.rejects(pending,e=>['required','later_required'].includes(mode)?e.privatePlannerReason==='required_place_unreachable':e.code===(mode==='collapse'?'model_did_not_finish_route':'research_no_acceptable_route'));
+  assert.equal(routes,['collapse','required','later_required'].includes(mode)?1:2);assert.equal(quality,mode==='quality_reject'?1:0);assert.equal(images,0);
  }else{
-  const route=await pending;assert.equal(route.selectedStops,undefined);assert.equal(route.waypointFailures,undefined);assert.equal(route.accepted,true);assert.equal(routes,2);assert.equal(quality,1);
+  const route=await pending;assert.equal(route.selectedStops,undefined);assert.equal(route.waypointFailures,undefined);assert.equal(route.accepted,true);assert.equal(routes,2);assert.equal(quality,1);assert.ok(conditions>=1);
   const payload={schemaVersion:3,state:'routed',route},checks=await checkAcceptancePhotos(payload,{fetchImpl});
   // 1ms is a synthetic acceptance input, never a latency measurement.
   assert.equal(routeAcceptanceEvidence(payload,{intent:{parserSource:'remoteAI'},planElapsedMs:1,photoChecks:checks}).pass,mode!=='no_photo');
@@ -93,13 +105,13 @@ async function run(lat,lon,mode='complete'){
  if(!allMisses)assert.ok(safe.diagnosticRouteAttempts[0].backtrackingEvidence?.ratio>0.99);
  assert.deepEqual(logs[0].diagnosticRouteAttempts,safe.diagnosticRouteAttempts);
  const first=safe.diagnosticRouteAttempts[0];
- assert.deepEqual(first.selectedStops,[{index:1,ref:1,required:mode==='required',introducedInAttempt:1},{index:2,ref:2,required:mode==='later_required',introducedInAttempt:1}]);
+ assert.deepEqual(first.selectedStops,[{index:1,ref:1,required:mode==='required',introducedInAttempt:1},{index:2,ref:2,required:mode==='later_required',introducedInAttempt:1},...(collapsed?[{index:3,ref:3,required:false,introducedInAttempt:1}]:[])]);
  assert.deepEqual(first.waypointFailures.map(f=>f.index),allMisses?[1,2]:[1]);
- for(const f of first.waypointFailures){assert.equal(f.count,4);assert.equal(f.thresholdMeters,100);assert.ok(f.distanceMeters>100);}
+ for(const f of first.waypointFailures){assert.equal(f.count,collapsed?5:4);assert.equal(f.thresholdMeters,100);assert.ok(f.distanceMeters>100);}
  if(routes===2){
   const second=safe.diagnosticRouteAttempts[1];
   assert.deepEqual(second.selectedStops,allMisses?
-    [{index:1,ref:3,required:false,introducedInAttempt:2},{index:2,ref:4,required:false,introducedInAttempt:2}]:
+    [{index:1,ref:3,required:false,introducedInAttempt:collapsed?1:2},{index:2,ref:4,required:false,introducedInAttempt:2}]:
     [{index:1,ref:2,required:false,introducedInAttempt:1},{index:2,ref:3,required:false,introducedInAttempt:2}]);
   if(mode==='new_unchecked'){
     assert.equal(second.waypointFailures[0].index,1);
@@ -107,6 +119,7 @@ async function run(lat,lon,mode='complete'){
   }
  }
  assert.ok(!JSON.stringify(safe).includes('osm:'));
+ return {turns,payloadEvidence};
 }
 for(const [lat,lon] of [[57.2,-4.7],[-30,140],[40,-105]])test(`production composition repairs simultaneous waypoint/return failures with unchanged gates (${lat},${lon})`,()=>run(lat,lon));
 for(const mode of ['required','repeat','quality_reject','no_photo'])test('composition keeps failure closed: '+mode,()=>run(40,-105,mode));
@@ -135,3 +148,7 @@ test('only app-owned snapshots are replaced; opaque model history, source data a
 });
 
 for(const mode of ['two_misses','repeat_later_miss','later_required','new_unchecked'])test('production composition audits all missed targets: '+mode,()=>run(40,-105,mode));
+
+for(const mode of ['collapse','circuit_pool'])test('production composition preserves a sourced circuit after two of three stops fail: '+mode,()=>run(40,-105,mode));
+
+test('production HTTP composition reduces repeated known-source payload while keeping all final gates',async t=>{const result=await run(40,-105,'reused_source');assert.equal(result.turns,3);assert.equal(result.payloadEvidence.length,1);t.diagnostic(JSON.stringify({kind:'production_request_bytes_synthetic_HTTP_not_latency',...result}));});

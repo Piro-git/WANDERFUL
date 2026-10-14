@@ -162,15 +162,16 @@ test('planning context exposes verified geography without granting model-coordin
 });
 
 
-test('failed stop feedback preserves reached IDs and the measured distance target for revision',async()=>{
+test('point-to-point failed stop feedback preserves reached IDs and measured distance target for revision',async()=>{
   const deps=dependencies([[search()],[route('r1',['1','2'])],[route('r2',['2'])]]);
   let attempts=0;
   deps.route=async()=>++attempts===1
     ?{accepted:false,reasonCode:'place_approach_too_far',unreachedPlaceIds:['osm:node:1'],reachedPlaceIds:['osm:node:2'],statistics:{distanceMeters:18000}}
     :{accepted:true,statistics:{distanceMeters:12500},limitations:[]};
-  await planDynamicResearch(request,deps);
+  await planDynamicResearch({...request,prompt:'A walk to the destination with an optional viewpoint.',end:{latitude:57.25,longitude:-4.6},intent:{...request.intent,routeType:'pointToPoint'}},deps);
   const feedback=deps.seen[2].filter(x=>x.type==='function_result'&&x.name==='route_itinerary').map(x=>JSON.parse(x.result[0].text)).at(-1);
   assert.deepEqual(feedback.reachedPlaceIds,['osm:node:2']);
+  assert.equal(feedback.circuitSelection,undefined);assert.ok(!feedback.revisionInstruction.includes('circuitSelection'));
   assert.deepEqual(feedback.unreachedPlaceIds,['osm:node:1']);
   assert.deepEqual(feedback.acceptedDistanceRangeMeters,{minimum:9600,maximum:15600});
   assert.equal(feedback.remainingRouteAttempts,DYNAMIC_LIMITS.routes-1);

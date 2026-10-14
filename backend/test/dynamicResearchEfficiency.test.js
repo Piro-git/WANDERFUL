@@ -73,8 +73,10 @@ test('registered identity cannot be replaced by later discovery or resolution',a
   deps.resolve=async()=>({state:'resolved',place:{...places[0],coordinate:{latitude:0,longitude:0},name:'Changed'}});
   deps.route=async({places:selected})=>{assert.deepEqual(selected.map(({access,...p})=>p),[places[0]]);return measured;};
   await planDynamicResearch(request,deps);
-  const resolved=JSON.parse(deps.history[2].at(-1).result[0].text).place;
-  assert.deepEqual(resolved.coordinate,places[0].coordinate);assert.equal(resolved.name,places[0].name);
+  const resolved=JSON.parse(deps.history[2].at(-1).result[0].text);
+  assert.equal(resolved.recordsAlreadyDisclosed,true);assert.deepEqual(resolved.place,{id:places[0].id});
+  const original=JSON.parse(deps.history[2].find(s=>s.type==='function_result'&&s.name==='search_places').result[0].text).places[0];
+  assert.deepEqual(original.coordinate,places[0].coordinate);assert.equal(original.name,places[0].name);
 });
 
 test('four stops never consume a provider route, but a valid three-stop revision can finish',async()=>{
