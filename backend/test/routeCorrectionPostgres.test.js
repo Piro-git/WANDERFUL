@@ -1,3 +1,4 @@
+import {runSourceTransitionCases} from './helpers/sourceTransitionCases.js';
 import {distanceMeters} from '../src/dynamicResearch/places.js';
 import {runReviewedRouteAcceptance} from '../scripts/runReviewedRouteAcceptance.js';
 import {claimRouteAcceptance,reserveRouteAcceptanceProvider,finishRouteAcceptance} from '../src/ownerAccess/routeAcceptanceBudget.js';
@@ -572,5 +573,6 @@ test('route-correction acceptance preserves eleven consumed jobs and bounds new1
    const used=(await admin.query("SELECT google_used,graphhopper_used FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='route_correction'")).rows[0];assert.deepEqual(used,{google_used:result.google,graphhopper_used:result.graphhopper});
    await assert.rejects(()=>runReviewedRouteAcceptance({env,Pool:LocalPool,fetchImpl:()=>assert.fail('replay paid IO')}));
   });});
+  await runSourceTransitionCases(t,withCase,original.grantExpiresAt);
  }finally{await runtime?.end();await op?.end();await control.end();}
 });

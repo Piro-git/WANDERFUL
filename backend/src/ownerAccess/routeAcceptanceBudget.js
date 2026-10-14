@@ -21,7 +21,7 @@ export async function routeAcceptanceSecurity(c){
  if(guards.rows.length!==3||guards.rows.some(g=>expected[g.tgname]!==g.tgtype||g.tgname==='route_acceptance_totals'&&(!g.tgdeferrable||!g.tginitdeferred)))deny();
 }
 export async function routeAcceptanceRow(c,p,phase,{finish=false}={}){
- if(!['operator','phone','continuation','completion','source_read','revision','geometry','selection','stage_budget','source_context','itinerary_metrics','intent_contract','route_correction'].includes(phase)||!HEX64.test(p?.approvalSHA256??'')||!HEX40.test(p?.backendTree??'')||!Number.isSafeInteger(p?.expiresAt))deny();
+ if(!['operator','phone','continuation','completion','source_read','revision','geometry','selection','stage_budget','source_context','itinerary_metrics','intent_contract','route_correction','source_transition'].includes(phase)||!HEX64.test(p?.approvalSHA256??'')||!HEX40.test(p?.backendTree??'')||!Number.isSafeInteger(p?.expiresAt))deny();
  // All reservations read cumulative counters under the same lock as the SQL guards.
  await c.query("SELECT pg_advisory_xact_lock(78261642489301)");
  await routeAcceptanceSecurity(c);
@@ -69,6 +69,7 @@ export async function reserveRouteAcceptanceAdmission(c,{cost,planning},leaseId)
  else deny();
 }
 export async function finishRouteAcceptance(c,p,phase,jobId,result,pass){
+ if(phase==='source_transition'&&pass===true)deny();
  const a=await routeAcceptanceRow(c,p,phase,{finish:true});if(jobId!==undefined&&a.job_id!==jobId||!a.job_id)deny();
  const text=JSON.stringify(result);if(Buffer.byteLength(text)>2097152)deny();const sha=createHash('sha256').update(text).digest('hex');
  await c.query('UPDATE wanderful_owner_budget_v1.route_acceptance SET result_payload=$1,result_sha256=$2,acceptance_pass=$3,result_finished_at=clock_timestamp() WHERE phase=$4',[text,sha,pass===true,phase]);return sha;
