@@ -16,7 +16,9 @@ export function createGeminiResearchInteraction({apiKey,model,fetchImpl=globalTh
    const response=await fetchBoundedJson({
     url:new URL('https://generativelanguage.googleapis.com/v1beta/interactions'),fetchImpl,signal,
     init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},
-      body:JSON.stringify({model,store:false,input,tools:allowLookups?RESEARCH_TOOLS:RESEARCH_TOOLS.filter(t=>t.name==='route_itinerary')})},
+      // Only the bounded itinerary-selection task uses lower thinking. Evidence and
+      // independent quality review retain their own policies; no output-token truncation.
+      body:JSON.stringify({model,store:false,input,...(model==='gemini-3.8-flash'?{generation_config:{thinking_level:'low'}}:{}),tools:allowLookups?RESEARCH_TOOLS:RESEARCH_TOOLS.filter(t=>t.name==='route_itinerary')})},
     deadlineMs:30000,maximumAttempts:1,maximumResponseBytes:262144,maximumErrorResponseBytes:8192,
     setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout
   });

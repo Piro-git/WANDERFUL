@@ -32,10 +32,11 @@ export function spatialSelectionHints(request,registered) {
   const pairs=[];
   for(let i=0;i<chosen.length;i++)for(let j=i+1;j<chosen.length;j++) {
     const a=chosen[i].coordinate,b=chosen[j].coordinate,d=distanceMeters(a,b);
-    pairs.push({placeIds:[chosen[i].id,chosen[j].id],straightLineMeters:Math.floor(d),
-      ...(validCoordinate(end)?{twoStopChordLowerBoundMeters:Math.floor(d+Math.min(
-        distanceMeters(request.anchor,a)+distanceMeters(b,end),distanceMeters(request.anchor,b)+distanceMeters(a,end)))}:{})});
+    // Lossless tuples avoid repeating long place IDs and property names 66 times.
+    pairs.push([i,j,Math.floor(d),validCoordinate(end)?Math.floor(d+Math.min(
+      distanceMeters(request.anchor,a)+distanceMeters(b,end),distanceMeters(request.anchor,b)+distanceMeters(a,end))):null]);
   }
-  return {kind:'selection_hints_only',omittedFromTable:all.length-chosen.length,candidates,pairs,
-    instruction:'Distances and bearings describe source POIs, not verified paths or visits. The two-stop chord lower bound uses the shorter ordering from start through both source POIs to end; a documented entrance may differ. This table is bounded, not a ranking or exclusion. Collinear highlights may form a valid loop over different real paths. Preserve explicitly requested named highlights; resolve important missing names from sources. Choose an ordered circuit using the complete records and source evidence, then let GraphHopper validate it. Never infer access, connection, safety or actual walking distance from these hints.'};
+  return {kind:'selection_hints_only',omittedFromTable:all.length-chosen.length,candidates,
+    pairColumns:['candidateIndexA','candidateIndexB','straightLineMeters','twoStopChordLowerBoundMeters'],pairs,
+    instruction:'Each pair row follows pairColumns; indices are zero-based positions in candidates, never place IDs. Select actual placeId strings from the complete records. A null lower bound means no verified end coordinate. Distances and bearings describe source POIs, not verified paths or visits. The two-stop chord lower bound uses the shorter ordering from start through both source POIs to end; a documented entrance may differ. This table is bounded, not a ranking or exclusion. Collinear highlights may form a valid loop over different real paths. Preserve explicitly requested named highlights; resolve important missing names from sources. Choose an ordered circuit using the complete records and source evidence, then let GraphHopper validate it. Never infer access, connection, safety or actual walking distance from these hints.'};
 }

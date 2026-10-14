@@ -90,7 +90,7 @@ test('spatial hints are bounded, antimeridian-safe and never an exclusion or ord
  const many=Array.from({length:80},(_,i)=>({...places[0],id:`osm:node:${i+1}`,coordinate:{latitude:10,longitude:i? -179.99:179.99}}));
  const hints=spatialSelectionHints({...request,anchor:{latitude:10,longitude:179.98}},many);
  assert.equal(hints.candidates.length,12);assert.equal(hints.pairs.length,66);assert.equal(hints.omittedFromTable,68);
- assert.ok(hints.pairs[0].straightLineMeters<3000);assert.ok(hints.candidates[0].bearingFromStartDegrees<100);
+ assert.ok(hints.pairs[0][2]<3000);assert.ok(hints.candidates[0].bearingFromStartDegrees<100);
  assert.match(hints.instruction,/Collinear highlights may form a valid loop/);
  assert.equal(hints.candidates[0].accessState,'unknown');assert.equal(hints.candidates[0].excluded,undefined);
  const entrance={...many[0],access:{state:'documented',target:{kind:'entrance'}}};
