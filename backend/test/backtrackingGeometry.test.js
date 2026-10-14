@@ -90,3 +90,20 @@ test('great-circle collinear subdivision at ordinary latitudes preserves a parti
  const base=[a,b,interp(0.5)],split=[a,...Array.from({length:137},(_,i)=>interp((i+1)/137)),interp(0.5)];
  for(const points of [base,split,[...split].reverse(),split.flatMap(p=>[p,p])])assert.ok(Math.abs(measureBacktracking(points).ratio-2/3)<1e-6);
 });
+
+
+test('bounded incomplete reverse-arc measurement preserves the earlier waypoint rejection',()=>{
+ const overloaded=[...Array.from({length:20001},(_,i)=>p(i%2,0)),p(1000,0),A];
+ const verdict=evaluate(overloaded,[A,p(500,200),A]);
+ assert.equal(verdict.accepted,false);assert.equal(verdict.reasonCode,'waypoint_not_reached');
+ assert.equal(verdict.backtrackingEvidence,undefined);
+});
+
+test('simultaneous waypoint/backtracking evidence requires valid provenance, geometry and statistics',()=>{
+ const waypoints=[A,p(500,200),p(1000,0),A];
+ for(const mutate of [r=>{r.provider='unverified';},r=>{r.paths[0].distance*=10;},r=>{r.paths[0].points.coordinates=[];}]){
+  const providerResponse=response(outBack,waypoints);mutate(providerResponse);
+  const verdict=evaluateLLMRouteCandidateV1({intent,routeRequest:{profile:'foot',routeType:'loop',points:waypoints},requestedWaypoints:waypoints,providerResponse});
+  assert.equal(verdict.accepted,false);assert.equal(verdict.backtrackingEvidence,undefined);
+ }
+});

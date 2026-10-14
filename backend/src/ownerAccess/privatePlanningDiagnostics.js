@@ -47,7 +47,7 @@ export function safePrivateProgress(value) {
    if(!row||!Number.isInteger(row.attempt)||row.attempt<1||row.attempt>5||typeof row.accepted!=='boolean'||!Number.isFinite(row.durationMs)||row.durationMs<0||row.durationMs>150000)continue;
    const result={attempt:row.attempt,accepted:row.accepted,durationMs:Math.round(row.durationMs)};
    if(!row.accepted&&ROUTE_REASONS.has(row.reasonCode))result.reasonCode=row.reasonCode;
-   const evidence=!row.accepted&&row.reasonCode==='excessive_backtracking'?safeBacktrackingEvidence(row.backtrackingEvidence):null;
+   const evidence=!row.accepted&&ROUTE_REASONS.has(row.reasonCode)?safeBacktrackingEvidence(row.backtrackingEvidence):null;
    if(evidence&&evidence.ratio>evidence.threshold)result.backtrackingEvidence=evidence;
    const waypoint=!row.accepted?safeWaypointFailure(row.waypointEvidence,row.reasonCode):null;
    if(waypoint){result.waypointEvidence=waypoint;const target=safeWaypointTarget(row.targetEvidence);if(target)result.targetEvidence=target;}

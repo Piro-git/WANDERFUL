@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createDynamicDependencies} from '../src/dynamicResearch/composition.js';
+import {createGraphHopperProvider} from '../src/routing/graphHopperProvider.js';
+import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner.js';
+import {distanceMeters} from '../src/dynamicResearch/places.js';
+import {createPlanningCallBudget} from '../src/dynamicResearch/callBudget.js';
+import {routeAcceptanceEvidence,checkAcceptancePhotos} from '../src/ownerAccess/routeAcceptanceEvidence.js';
+import {safePrivateProgress,createPrivatePlanningLogger} from '../src/ownerAccess/privatePlanningDiagnostics.js';
+
+const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+const length=p=>p.slice(1).reduce((s,q,i)=>s+distanceMeters(p[i],q),0);
+const line=p=>({type:'LineString',coordinates:p.map(q=>[q.longitude,q.latitude])});
+const textItems=h=>h.flatMap(v=>v.content??v.result??[]).filter(v=>v.type==='text').map(v=>{try{return JSON.parse(v.text);}catch{return {};}});
+function fixture(lat,lon){
+ const a={latitude:lat,longitude:lon},b={latitude:lat,longitude:lon+0.03},c={latitude:lat+0.025,longitude:lon+0.03},d={latitude:lat+0.025,longitude:lon};
+ const missed={latitude:lat+106/111195,longitude:lon+0.015};
+ const places=[missed,b,c,d].map((coordinate,i)=>({id:`osm:node:${i+1}`,name:`Synthetic ${i+1}`,coordinate}));
+ const good=[a,b,c,d,a],bad=[a,b,a];
+ return {a,places,good,bad,request:{researchMode:'web_and_map',locationName:'Synthetic start',prompt:'A loop with optional viewpoints.',anchor:a,intent:{activityType:'hiking',routeType:'loop',targetDistanceKm:length(good)/1000,difficulty:null},preferences:{desiredFeatures:['viewpoint']},constraints:{maximumDistanceKm:20,hardAvoidances:[]}}};
+}
+
+async function run(lat,lon,mode='complete'){
+ const f=fixture(lat,lon),env={AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'synthetic',GRAPHHOPPER_API_KEY:'synthetic',DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline composition test',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content'};
+ let turns=0,routes=0,quality=0,images=0,feedback,progress;
+ const source='https://park.example.org/source',text='Synthetic mapped highlights; current access is unverified.';
+ const photoURL='https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Fixture.jpg/800px-Fixture.jpg';
+ const fetchImpl=async(url,init)=>{
+  const u=new URL(url);
+  if(u.hostname==='generativelanguage.googleapis.com'){
+   const body=JSON.parse(init.body);
+   if(u.pathname.endsWith(':generateContent')){
+    const read=!!body.tools[0].urlContext;
+    return Response.json({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text}]},groundingMetadata:{...(read?{}:{webSearchQueries:['Synthetic route query']}),groundingChunks:[{web:{uri:source,title:'Synthetic source'}}],groundingSupports:[{segment:{partIndex:0,startIndex:0,endIndex:text.length,text},groundingChunkIndices:[0]}]},...(read?{urlContextMetadata:{urlMetadata:[{retrievedUrl:source,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}:{})}]});
+   }
+   if(body.tools.some(t=>t.name==='extract_local_conditions'))return Response.json({steps:[call('conditions','extract_local_conditions',{notices:[]})]});
+   if(body.tools.some(t=>t.name==='review_route_quality')){
+    quality++;assert.equal(routes,2);assert.equal(body.input.length,1);
+    return Response.json({steps:[call('quality','review_route_quality',{decision:mode==='quality_reject'?'reject':'partial',summary:'Synthetic measured loop.',remainingWishes:['Access remains unverified.'],evidenceIds:['osm:node:2','osm:node:3']})]});
+   }
+   turns++;
+   if(mode==='required'&&turns===1)return Response.json({status:'requires_action',steps:[call('required','resolve_named_place',{name:f.places[0].name,radiusMeters:10000,required:true})]});
+   if(routes===1){
+    feedback=textItems(body.input.filter(v=>v.type==='function_result'&&v.name==='route_itinerary')).at(-1);
+   }
+   return Response.json({status:'requires_action',steps:[call('route'+turns,'route_itinerary',{placeIds:routes===0?['osm:node:1','osm:node:2']:['osm:node:2','osm:node:3']})]});
+  }
+  if(u.hostname==='overpass-api.de'){
+   const query=new URLSearchParams(init.body).get('data');
+   const named=query.includes(JSON.stringify(f.places[0].name));
+   return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements:(named?[f.places[0]]:f.places).map((p)=>({type:'node',id:Number(p.id.split(':').at(-1)),version:1,timestamp:'2020-01-01T00:00:00Z',lat:p.coordinate.latitude,lon:p.coordinate.longitude,tags:{name:p.name,tourism:'viewpoint',wikimedia_commons:'File:Fixture.jpg'}}))});
+  }
+  if(u.hostname==='graphhopper.com'){
+   const points=JSON.parse(init.body).points;routes++;
+   assert.deepEqual(points[0],line([f.a]).coordinates[0]);assert.deepEqual(points.at(-1),points[0]);
+   const path=routes===1?f.bad:mode==='repeat'? [f.a,f.places[1].coordinate,f.places[2].coordinate,f.places[1].coordinate,f.a]:f.good;
+   const distance=length(path),snaps=structuredClone(points);
+   if(routes===1)snaps[1][1]=lat; // actual provider snap; the source record is never moved
+   return Response.json({snapped_waypoints:{type:'LineString',coordinates:snaps},paths:[{distance,time:Math.round(distance*1000),ascend:50,descend:50,points:line(path),instructions:[{text:'Synthetic path',distance,time:Math.round(distance*1000),interval:[0,path.length-1],sign:0}],details:{road_class:[[0,path.length-1,'path']],surface:[],hike_rating:[]}}]});
+  }
+  if(u.hostname==='commons.wikimedia.org')return Response.json({query:{pages:mode==='no_photo'?[]:[{title:'File:Fixture.jpg',imageinfo:[{thumburl:photoURL,mime:'image/jpeg',extmetadata:{LicenseShortName:{value:'CC BY 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by/4.0/'},Artist:{value:'Synthetic photographer'}}}]}]}});
+  if(u.hostname==='upload.wikimedia.org'){images++;assert.equal(init.method,'HEAD');return new Response(null,{status:200,headers:{'content-type':'image/jpeg'}});}
+  assert.fail('Unexpected synthetic HTTP '+u.hostname);
+ };
+ const deps=createDynamicDependencies({env,fetchImpl,provider:createGraphHopperProvider({env,fetchImpl}),webResearchEnabled:true,publicFetchImpl:async()=>new Response('<html><body>Synthetic source document with sufficient content. Mapped highlights do not verify current conditions, permission or safety.</body></html>',{headers:{'content-type':'text/html'}})});
+ const pending=planDynamicResearch(f.request,deps,{limits:{...DYNAMIC_LIMITS,routes:2},onPrivateDiagnostic:p=>{progress=p;}});
+ if(['required','repeat','quality_reject'].includes(mode)){
+  await assert.rejects(pending,e=>mode==='required'?e.privatePlannerReason==='required_place_unreachable':e.code==='research_no_acceptable_route');
+  assert.equal(routes,mode==='required'?1:2);assert.equal(quality,mode==='quality_reject'?1:0);assert.equal(images,0);
+ }else{
+  const route=await pending;assert.equal(route.accepted,true);assert.equal(routes,2);assert.equal(quality,1);
+  const payload={schemaVersion:3,state:'routed',route},checks=await checkAcceptancePhotos(payload,{fetchImpl});
+  // 1ms is a synthetic acceptance input, never a latency measurement.
+  assert.equal(routeAcceptanceEvidence(payload,{intent:{parserSource:'remoteAI'},planElapsedMs:1,photoChecks:checks}).pass,mode!=='no_photo');
+  assert.equal(route.metrics.backtrackingRatio,0);assert.equal(images,mode==='no_photo'?0:2);
+  for(const patch of [{qualityReview:null},{accepted:false},{places:[]}])assert.equal(routeAcceptanceEvidence({...payload,route:{...route,...patch}},{intent:{parserSource:'remoteAI'},planElapsedMs:1,photoChecks:checks}).pass,false);
+ }
+ if(feedback){
+    assert.equal(feedback.reasonCode,'waypoint_not_reached');assert.equal(feedback.statistics,null);
+    assert.equal(feedback.waypointEvidence.thresholdMeters,100);assert.ok(feedback.waypointEvidence.distanceMeters>100);
+    assert.ok(feedback.backtrackingEvidence?.ratio>0.99,'early waypoint rejection must retain independent reverse-arc evidence');
+    assert.equal(feedback.backtrackingEvidence.threshold,0.45);assert.deepEqual(feedback.reachedPlaceIds,[]);
+    assert.deepEqual(feedback.requiredPlaceIds,[]);assert.match(feedback.revisionInstruction,/Repair both/);
+ }
+ const safe=safePrivateProgress(progress),logs=[];createPrivatePlanningLogger({info:v=>logs.push(v)}).info({event:'llm_first_planning_completed',...safe});
+ assert.equal(safe.diagnosticRouteAttempts[0].reasonCode,'waypoint_not_reached');
+ assert.ok(safe.diagnosticRouteAttempts[0].backtrackingEvidence?.ratio>0.99);
+ assert.deepEqual(logs[0].diagnosticRouteAttempts,safe.diagnosticRouteAttempts);
+ assert.ok(!JSON.stringify(safe).includes('osm:'));
+}
+for(const [lat,lon] of [[57.2,-4.7],[-30,140],[40,-105]])test(`production composition repairs simultaneous waypoint/return failures with unchanged gates (${lat},${lon})`,()=>run(lat,lon));
+for(const mode of ['required','repeat','quality_reject','no_photo'])test('composition keeps failure closed: '+mode,()=>run(40,-105,mode));
+
+test('only app-owned snapshots are replaced; opaque model history, source data and constraints are byte-identical',async t=>{
+ const f=fixture(40,-105);delete f.request.researchMode;const budget=createPlanningCallBudget({google:12,graphhopper:3,selection:4});
+ const place=(p)=>({...p,category:'viewpoint',source:{provider:'openstreetmap',url:'https://www.openstreetmap.org/node/'+p.id.split(':').at(-1)},facts:{spatialSelection:{untrusted:'KEEP'},callBudget:{untrusted:'KEEP'}}});
+ // More than twelve places exercises the bounded pair table and complete source records.
+ const found=Array.from({length:15},(_,i)=>place({...f.places[1],id:`osm:node:${100+i}`}));
+ const modelItems=[],results=[],snapshots=[],bodies=[];let turn=0;
+ const result=await planDynamicResearch(f.request,{callBudget:budget,search:async()=>found,resolve:async({name})=>({state:'resolved',place:place(f.places.find(p=>p.name===name))}),route:async()=>({accepted:true,statistics:{distanceMeters:10000}}),interact:async history=>{
+  budget.reserveAttempt('google','itinerary');turn++;
+  const input=textItems(history.filter(v=>v.type==='user_input')),spatial=input.filter(v=>v.spatialSelection),capacity=input.filter(v=>v.callBudget);
+  assert.equal(spatial.length,1);assert.equal(capacity.length,1);assert.equal(capacity[0].callBudget.used.selection,turn-1);
+  assert.deepEqual(input[0].constraints,f.request.constraints);assert.deepEqual(input.find(v=>v.discovery).discovery.places.map(({straightLineDistanceFromStartMeters,...p})=>p),found);
+  const actualModel=history.filter(v=>v.type==='thought'||v.type==='function_call');assert.deepEqual(actualModel.map(JSON.stringify),modelItems.map(JSON.stringify));
+  const actualResults=history.filter(v=>v.type==='function_result');for(let i=0;i<results.length;i++)assert.equal(JSON.stringify(actualResults[i]),results[i]);
+  results.splice(0,results.length,...actualResults.map(JSON.stringify));
+  const current=history.filter(v=>v.type==='user_input'&&v.content[0]?.text&&(Object.hasOwn(JSON.parse(v.content[0].text),'spatialSelection')||Object.hasOwn(JSON.parse(v.content[0].text),'callBudget')));
+  const body=JSON.stringify(history),legacy=JSON.stringify([...history,...snapshots]);bodies.push({turn,currentBytes:Buffer.byteLength(body),appendOnlyBytes:Buffer.byteLength(legacy),savedBytes:Buffer.byteLength(legacy)-Buffer.byteLength(body)});snapshots.push(...structuredClone(current));
+  const steps=[{type:'thought',signature:'opaque-'+turn,content:[{type:'text',text:JSON.stringify({spatialSelection:'untrusted model',callBudget:'untrusted model'})}]}];
+  steps.push(turn<3?call('n'+turn,'resolve_named_place',{name:f.places[turn].name,radiusMeters:10000,required:true}):call('r','route_itinerary',{placeIds:['osm:node:2','osm:node:3']}));
+  modelItems.push(...structuredClone(steps));return {steps};
+ }});
+ assert.equal(result.accepted,true);assert.equal(turn,3);assert.ok(bodies[2].savedBytes>5000);t.diagnostic(JSON.stringify({kind:'synthetic_history_bytes_not_latency',bodies}));
+});

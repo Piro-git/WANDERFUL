@@ -183,6 +183,14 @@ export function evaluateLLMRouteCandidateV1(input) {
     // Candidate-only measurement after provenance, geometry and statistics checks.
     // It is never an accepted route, visit, access or safety claim.
     rejectedCandidateDistanceMeters = path.distance;
+    // Independent geometry feedback must survive an earlier waypoint rejection.
+    // Measure only after provenance and statistics validation; this is not route acceptance.
+    const measuredBacktracking = measureBacktracking(coordinates);
+    const maximumBacktracking = expectedRouteType === "loop"
+      ? POLICY.limits.maximumLoopBacktrackingRatio
+      : POLICY.limits.maximumPointToPointBacktrackingRatio;
+    backtrackingEvidence = measuredBacktracking.complete
+      ? safeBacktrackingEvidence({...measuredBacktracking,threshold:maximumBacktracking}) : null;
     const snaps = providerSnaps(input.providerResponse.paths[0], input.providerResponse);
     if (!snaps || snaps.length !== input.requestedWaypoints.length) {
       reject("waypoint_snap_unavailable");
@@ -211,14 +219,8 @@ export function evaluateLLMRouteCandidateV1(input) {
       : POLICY.limits.maximumPointToPointDetourRatio;
     if (detourRatio > maximumDetour) reject("excessive_detour");
 
-    const measuredBacktracking = measureBacktracking(coordinates);
-    if (!measuredBacktracking.complete) reject("backtracking_evidence_unavailable");
-    const backtrackingRatio = measuredBacktracking.ratio;
-    const maximumBacktracking = expectedRouteType === "loop"
-      ? POLICY.limits.maximumLoopBacktrackingRatio
-      : POLICY.limits.maximumPointToPointBacktrackingRatio;
-    backtrackingEvidence = safeBacktrackingEvidence({...measuredBacktracking,threshold:maximumBacktracking});
     if (!backtrackingEvidence) reject("backtracking_evidence_unavailable");
+    const backtrackingRatio = backtrackingEvidence.ratio;
     if (backtrackingRatio > maximumBacktracking) reject("excessive_backtracking");
 
     validateAvailableDifficultyAndAccessEvidence(path, input.intent);
@@ -236,7 +238,7 @@ export function evaluateLLMRouteCandidateV1(input) {
   } catch (error) {
     if (error instanceof CandidateRejected) {
       return { accepted: false, reasonCode: error.reasonCode,
-        ...(error.reasonCode === "excessive_backtracking" && backtrackingEvidence ? {backtrackingEvidence} : {}),
+        ...(backtrackingEvidence && backtrackingEvidence.ratio > backtrackingEvidence.threshold ? {backtrackingEvidence} : {}),
         ...(error.failedWaypointIndex === undefined ? {} : { failedWaypointIndex: error.failedWaypointIndex }),
         ...(safeWaypointFailure(error.waypointEvidence, error.reasonCode) ?
           {waypointEvidence: safeWaypointFailure(error.waypointEvidence, error.reasonCode),

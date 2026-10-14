@@ -8,7 +8,7 @@ const request={prompt:secret,anchor:{latitude:57.2,longitude:-4.7},intent:{route
 const place={id:'osm:node:1',name:secret,coordinate:{latitude:57.21,longitude:-4.69},source:{provider:'openstreetmap',url:'https://www.openstreetmap.org/node/1'}};
 const call=(id='s',name='search_places',args={radiusMeters:1000,kinds:['viewpoint']})=>({type:'function_call',id,name,arguments:args});
 const route=()=>call('r','route_itinerary',{placeIds:[place.id]});
-const resolve=()=>call('n','resolve_named_place',{name:'Source place',radiusMeters:1000});
+const resolve=(required=true)=>call('n','resolve_named_place',{name:'Source place',radiusMeters:1000,required});
 async function failure(turns,{deps={},limits=DYNAMIC_LIMITS}={}){
  let index=0,searches=0,routes=0;
  const dependencies={interact:async()=>turns[index++]??{steps:[]},search:async()=>{searches++;return [place];},route:async()=>{routes++;throw Error('Unexpected route');},...deps};
@@ -81,14 +81,14 @@ test('lookup budget failures identify the bounded resource and tool',async()=>{
 });
 test('ambiguous and absent named identities remain unavailable, never routing invented IDs',async()=>{
  for(const state of ['ambiguous','no_match_in_region']){
- const {d}=await failure([response([resolve()]),response([route()])],{deps:{resolve:async()=>({state})}});
+ const {d}=await failure([response([resolve(false)]),response([route()])],{deps:{resolve:async()=>({state})}});
  assert.equal(d.diagnosticCode,'unread_or_unknown_place_id');assert.equal(d.diagnosticCount_places,0);
  }
 });
 test('after a source outage existing inspected identities survive and lookup circuit stays closed',async()=>{
  let lookups=0,turn=0,routes=0;
  const deps={search:async()=>[place],resolve:async()=>{lookups++;throw Object.assign(new Error(secret),{code:'provider_unavailable'});},
- interact:async history=>{turn++;if(turn===1)return response([call()]);if(turn===2)return response([resolve()]);if(turn===3)return response([call('n2','resolve_named_place',{name:'Another source name',radiusMeters:1000})]);assert.ok(JSON.stringify(history).includes('source_temporarily_unavailable'));return response([route()]);},
+ interact:async history=>{turn++;if(turn===1)return response([call()]);if(turn===2)return response([resolve(false)]);if(turn===3)return response([call('n2','resolve_named_place',{name:'Another source name',radiusMeters:1000,required:false})]);assert.ok(JSON.stringify(history).includes('source_temporarily_unavailable'));return response([route()]);},
  route:async()=>{routes++;return {accepted:true,statistics:{distanceMeters:15000},limitations:[]};}};
  const result=await planDynamicResearch(request,deps);assert.equal(lookups,1);assert.equal(routes,1);assert.equal(result.places[0].id,place.id);
 });

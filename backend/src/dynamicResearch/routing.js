@@ -64,7 +64,7 @@ export function createDynamicItineraryRouter({provider}) {
       const unreachedPlaceId=Number.isInteger(failed)&&failed>0&&failed<=places.length&&
         ['waypoint_snap_exceeded','waypoint_not_reached'].includes(quality.reasonCode)
         ? places[failed-1].id : null;
-      const backtrackingEvidence=quality.reasonCode==='excessive_backtracking'?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
+      const backtrackingEvidence=quality.backtrackingEvidence&&!flatGeometryStatisticsConflict(path)?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
       return {accepted:false,reasonCode:quality.reasonCode,
         ...(Number.isFinite(quality.rejectedCandidateDistanceMeters)&&!flatGeometryStatisticsConflict(path)
           ?{rejectedCandidateDistanceMeters:quality.rejectedCandidateDistanceMeters}:{}),
