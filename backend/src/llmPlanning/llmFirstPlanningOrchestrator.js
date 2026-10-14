@@ -137,7 +137,7 @@ export async function planLLMFirstAdventureV1(
 }
 
 export function evaluateLLMRouteCandidateV1(input) {
-  let backtrackingEvidence, rejectedCandidateDistanceMeters;
+  let backtrackingEvidence, rejectedCandidateDistanceMeters, unreachedWaypointIndices;
   try {
     const maximumWaypointApproachMeters = input.maximumWaypointApproachMeters ??
       POLICY.limits.maximumWaypointApproachMeters;
@@ -195,8 +195,26 @@ export function evaluateLLMRouteCandidateV1(input) {
     if (!snaps || snaps.length !== input.requestedWaypoints.length) {
       reject("waypoint_snap_unavailable");
     }
-    const waypointChecks = verifyWaypoints(input.requestedWaypoints, snaps, coordinates,
-      maximumWaypointApproachMeters);
+    let waypointChecks;
+    try {
+      waypointChecks = verifyWaypoints(input.requestedWaypoints, snaps, coordinates,
+        maximumWaypointApproachMeters);
+    } catch (error) {
+      // Keep the ordered validator and its primary rejection unchanged. A bounded
+      // negative-only audit also identifies later targets absent from this path.
+      // Global proximity cannot prove ordered visits, access or future reachability.
+      if (error instanceof CandidateRejected &&
+          ['waypoint_snap_exceeded', 'waypoint_not_reached'].includes(error.reasonCode) &&
+          input.requestedWaypoints.length <= 5) {
+        unreachedWaypointIndices = input.requestedWaypoints.flatMap((target, index) => {
+          const missed = haversine(target, snaps[index]) > maximumWaypointApproachMeters ||
+            closestPathPoint(coordinates, snaps[index], 0, maximumWaypointApproachMeters).distanceMeters > maximumWaypointApproachMeters ||
+            closestPathPoint(coordinates, target, 0, maximumWaypointApproachMeters).distanceMeters > maximumWaypointApproachMeters;
+          return missed ? [index] : [];
+        });
+      }
+      throw error;
+    }
 
     const target = input.intent.targetDistanceKm;
     const targetDeviationRatio = target === null
@@ -238,6 +256,7 @@ export function evaluateLLMRouteCandidateV1(input) {
   } catch (error) {
     if (error instanceof CandidateRejected) {
       return { accepted: false, reasonCode: error.reasonCode,
+        ...(unreachedWaypointIndices?.length ? {unreachedWaypointIndices} : {}),
         ...(backtrackingEvidence && backtrackingEvidence.ratio > backtrackingEvidence.threshold ? {backtrackingEvidence} : {}),
         ...(error.failedWaypointIndex === undefined ? {} : { failedWaypointIndex: error.failedWaypointIndex }),
         ...(safeWaypointFailure(error.waypointEvidence, error.reasonCode) ?

@@ -21,7 +21,11 @@ function fixture(lat,lon){
 }
 
 async function run(lat,lon,mode='complete'){
- const f=fixture(lat,lon),env={AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'synthetic',GRAPHHOPPER_API_KEY:'synthetic',DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline composition test',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content'};
+ const f=fixture(lat,lon);
+ const allMisses=['two_misses','repeat_later_miss','later_required','new_unchecked'].includes(mode);
+ if(allMisses)f.places[1].coordinate={latitude:lat+113/111195,longitude:lon+0.025};
+ if(mode==='new_unchecked')f.places[2].coordinate={...f.places[2].coordinate,latitude:lat+0.025+113/111195};
+ const env={AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'synthetic',GRAPHHOPPER_API_KEY:'synthetic',DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline composition test',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content'};
  let turns=0,routes=0,quality=0,images=0,feedback,progress;
  const source='https://park.example.org/source',text='Synthetic mapped highlights; current access is unverified.';
  const photoURL='https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Fixture.jpg/800px-Fixture.jpg';
@@ -36,26 +40,27 @@ async function run(lat,lon,mode='complete'){
    if(body.tools.some(t=>t.name==='extract_local_conditions'))return Response.json({steps:[call('conditions','extract_local_conditions',{notices:[]})]});
    if(body.tools.some(t=>t.name==='review_route_quality')){
     quality++;assert.equal(routes,2);assert.equal(body.input.length,1);
-    return Response.json({steps:[call('quality','review_route_quality',{decision:mode==='quality_reject'?'reject':'partial',summary:'Synthetic measured loop.',remainingWishes:['Access remains unverified.'],evidenceIds:['osm:node:2','osm:node:3']})]});
+    return Response.json({steps:[call('quality','review_route_quality',{decision:mode==='quality_reject'?'reject':'partial',summary:'Synthetic measured loop.',remainingWishes:['Access remains unverified.'],evidenceIds:allMisses?['osm:node:3','osm:node:4']:['osm:node:2','osm:node:3']})]});
    }
    turns++;
-   if(mode==='required'&&turns===1)return Response.json({status:'requires_action',steps:[call('required','resolve_named_place',{name:f.places[0].name,radiusMeters:10000,required:true})]});
+   if((mode==='required'||mode==='later_required')&&turns===1)return Response.json({status:'requires_action',steps:[call('required','resolve_named_place',{name:f.places[mode==='later_required'?1:0].name,radiusMeters:10000,required:true})]});
    if(routes===1){
-    feedback=textItems(body.input.filter(v=>v.type==='function_result'&&v.name==='route_itinerary')).at(-1);
+    feedback=textItems(body.input.filter(v=>v.type==='function_result'&&v.name==='route_itinerary')).find(v=>v.reasonCode==='waypoint_not_reached');
+    if(allMisses){assert.deepEqual(feedback.unreachedPlaceIds,['osm:node:1','osm:node:2']);assert.deepEqual(feedback.reachedPlaceIds,[]);}
    }
-   return Response.json({status:'requires_action',steps:[call('route'+turns,'route_itinerary',{placeIds:routes===0?['osm:node:1','osm:node:2']:['osm:node:2','osm:node:3']})]});
+   return Response.json({status:'requires_action',steps:[call('route'+turns,'route_itinerary',{placeIds:routes===0?['osm:node:1','osm:node:2']:(allMisses&&!(mode==='repeat_later_miss'&&turns===2)?['osm:node:3','osm:node:4']:['osm:node:2','osm:node:3'])})]});
   }
   if(u.hostname==='overpass-api.de'){
    const query=new URLSearchParams(init.body).get('data');
-   const named=query.includes(JSON.stringify(f.places[0].name));
-   return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements:(named?[f.places[0]]:f.places).map((p)=>({type:'node',id:Number(p.id.split(':').at(-1)),version:1,timestamp:'2020-01-01T00:00:00Z',lat:p.coordinate.latitude,lon:p.coordinate.longitude,tags:{name:p.name,tourism:'viewpoint',wikimedia_commons:'File:Fixture.jpg'}}))});
+   const named=f.places.find(p=>query.includes(JSON.stringify(p.name)));
+   return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements:(named?[named]:f.places).map((p)=>({type:'node',id:Number(p.id.split(':').at(-1)),version:1,timestamp:'2020-01-01T00:00:00Z',lat:p.coordinate.latitude,lon:p.coordinate.longitude,tags:{name:p.name,tourism:'viewpoint',wikimedia_commons:'File:Fixture.jpg'}}))});
   }
   if(u.hostname==='graphhopper.com'){
    const points=JSON.parse(init.body).points;routes++;
    assert.deepEqual(points[0],line([f.a]).coordinates[0]);assert.deepEqual(points.at(-1),points[0]);
-   const path=routes===1?f.bad:mode==='repeat'? [f.a,f.places[1].coordinate,f.places[2].coordinate,f.places[1].coordinate,f.a]:f.good;
+   const path=routes===1?(allMisses?f.good:f.bad):mode==='repeat'? [f.a,f.places[1].coordinate,f.places[2].coordinate,f.places[1].coordinate,f.a]:f.good;
    const distance=length(path),snaps=structuredClone(points);
-   if(routes===1)snaps[1][1]=lat; // actual provider snap; the source record is never moved
+   if(routes===1){snaps[1][1]=lat;if(allMisses)snaps[2][1]=lat;} // actual provider snap; the source record is never moved
    return Response.json({snapped_waypoints:{type:'LineString',coordinates:snaps},paths:[{distance,time:Math.round(distance*1000),ascend:50,descend:50,points:line(path),instructions:[{text:'Synthetic path',distance,time:Math.round(distance*1000),interval:[0,path.length-1],sign:0}],details:{road_class:[[0,path.length-1,'path']],surface:[],hike_rating:[]}}]});
   }
   if(u.hostname==='commons.wikimedia.org')return Response.json({query:{pages:mode==='no_photo'?[]:[{title:'File:Fixture.jpg',imageinfo:[{thumburl:photoURL,mime:'image/jpeg',extmetadata:{LicenseShortName:{value:'CC BY 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by/4.0/'},Artist:{value:'Synthetic photographer'}}}]}]}});
@@ -64,27 +69,27 @@ async function run(lat,lon,mode='complete'){
  };
  const deps=createDynamicDependencies({env,fetchImpl,provider:createGraphHopperProvider({env,fetchImpl}),webResearchEnabled:true,publicFetchImpl:async()=>new Response('<html><body>Synthetic source document with sufficient content. Mapped highlights do not verify current conditions, permission or safety.</body></html>',{headers:{'content-type':'text/html'}})});
  const pending=planDynamicResearch(f.request,deps,{limits:{...DYNAMIC_LIMITS,routes:2},onPrivateDiagnostic:p=>{progress=p;}});
- if(['required','repeat','quality_reject'].includes(mode)){
-  await assert.rejects(pending,e=>mode==='required'?e.privatePlannerReason==='required_place_unreachable':e.code==='research_no_acceptable_route');
-  assert.equal(routes,mode==='required'?1:2);assert.equal(quality,mode==='quality_reject'?1:0);assert.equal(images,0);
+ if(['required','later_required','repeat','quality_reject','new_unchecked'].includes(mode)){
+  await assert.rejects(pending,e=>['required','later_required'].includes(mode)?e.privatePlannerReason==='required_place_unreachable':e.code==='research_no_acceptable_route');
+  assert.equal(routes,['required','later_required'].includes(mode)?1:2);assert.equal(quality,mode==='quality_reject'?1:0);assert.equal(images,0);
  }else{
   const route=await pending;assert.equal(route.accepted,true);assert.equal(routes,2);assert.equal(quality,1);
   const payload={schemaVersion:3,state:'routed',route},checks=await checkAcceptancePhotos(payload,{fetchImpl});
   // 1ms is a synthetic acceptance input, never a latency measurement.
   assert.equal(routeAcceptanceEvidence(payload,{intent:{parserSource:'remoteAI'},planElapsedMs:1,photoChecks:checks}).pass,mode!=='no_photo');
-  assert.equal(route.metrics.backtrackingRatio,0);assert.equal(images,mode==='no_photo'?0:2);
+  assert.equal(route.metrics.backtrackingRatio,0);if(mode==='repeat_later_miss')assert.equal(route.counts.avoidedRouteCalls,1);assert.equal(images,mode==='no_photo'?0:2);
   for(const patch of [{qualityReview:null},{accepted:false},{places:[]}])assert.equal(routeAcceptanceEvidence({...payload,route:{...route,...patch}},{intent:{parserSource:'remoteAI'},planElapsedMs:1,photoChecks:checks}).pass,false);
  }
  if(feedback){
     assert.equal(feedback.reasonCode,'waypoint_not_reached');assert.equal(feedback.statistics,null);
     assert.equal(feedback.waypointEvidence.thresholdMeters,100);assert.ok(feedback.waypointEvidence.distanceMeters>100);
-    assert.ok(feedback.backtrackingEvidence?.ratio>0.99,'early waypoint rejection must retain independent reverse-arc evidence');
-    assert.equal(feedback.backtrackingEvidence.threshold,0.45);assert.deepEqual(feedback.reachedPlaceIds,[]);
-    assert.deepEqual(feedback.requiredPlaceIds,[]);assert.match(feedback.revisionInstruction,/Repair both/);
+    if(!allMisses)assert.ok(feedback.backtrackingEvidence?.ratio>0.99,'early waypoint rejection must retain independent reverse-arc evidence');
+    if(!allMisses)assert.equal(feedback.backtrackingEvidence.threshold,0.45);assert.deepEqual(feedback.reachedPlaceIds,[]);
+    assert.deepEqual(feedback.requiredPlaceIds,[]);if(!allMisses)assert.match(feedback.revisionInstruction,/Repair both/);
  }
  const safe=safePrivateProgress(progress),logs=[];createPrivatePlanningLogger({info:v=>logs.push(v)}).info({event:'llm_first_planning_completed',...safe});
  assert.equal(safe.diagnosticRouteAttempts[0].reasonCode,'waypoint_not_reached');
- assert.ok(safe.diagnosticRouteAttempts[0].backtrackingEvidence?.ratio>0.99);
+ if(!allMisses)assert.ok(safe.diagnosticRouteAttempts[0].backtrackingEvidence?.ratio>0.99);
  assert.deepEqual(logs[0].diagnosticRouteAttempts,safe.diagnosticRouteAttempts);
  assert.ok(!JSON.stringify(safe).includes('osm:'));
 }
@@ -113,3 +118,5 @@ test('only app-owned snapshots are replaced; opaque model history, source data a
  }});
  assert.equal(result.accepted,true);assert.equal(turn,3);assert.ok(bodies[2].savedBytes>5000);t.diagnostic(JSON.stringify({kind:'synthetic_history_bytes_not_latency',bodies}));
 });
+
+for(const mode of ['two_misses','repeat_later_miss','later_required','new_unchecked'])test('production composition audits all missed targets: '+mode,()=>run(40,-105,mode));

@@ -108,3 +108,37 @@ for(const role of ['start','end'])test('failed '+role+' is identified without in
   assert.equal(result.reasonCode,'waypoint_not_reached');assert.equal(result.waypointEvidence.role,role);
   assert.equal(result.waypointEvidence.index,role==='start'?0:3);assert.equal(result.waypointEvidence.count,4);assert.equal(result.unreachedPlaceIds,undefined);
 });
+
+// Synthetic two-miss regression; no historical live geometry is available.
+for(const [lat,lon] of [[57.2,-4.7],[-30,140],[40,-105]])test(`one rejected route reports every geometrically missed target (${lat},${lon})`,async()=>{
+  const a={latitude:lat,longitude:lon},b={latitude:lat,longitude:lon+0.04},c={latitude:lat+0.03,longitude:lon+0.04},d={latitude:lat+0.03,longitude:lon};
+  const stops=[{latitude:lat+106/111195,longitude:lon+0.01},{latitude:lat+113/111195,longitude:lon+0.03},c];
+  const {input,response}=routeFixture([a,b,c,d],stops);
+  // Both provider snaps lie on the path; original source targets remain outside100m.
+  response.snapped_waypoints.coordinates[1][1]=lat;response.snapped_waypoints.coordinates[2][1]=lat;
+  const result=await createDynamicItineraryRouter({provider:{route:async()=>response}})(input);
+  assert.equal(result.reasonCode,'waypoint_not_reached');assert.equal(result.waypointEvidence.index,1);
+  assert.deepEqual(result.unreachedPlaceIds,['osm:node:1','osm:node:2']);
+  assert.equal(result.reachedPlaceIds,undefined);assert.equal(result.statistics,undefined);
+});
+
+test('negative audit preserves source-to-snap100m even when both points approach the path',async()=>{
+  const a={latitude:40,longitude:-105},b={latitude:40,longitude:-104.96},c={latitude:40.03,longitude:-104.96},d={latitude:40.03,longitude:-105};
+  const stops=[{latitude:40+106/111195,longitude:-104.99},{latitude:40+90/111195,longitude:-104.97}];
+  const {input,response}=routeFixture([a,b,c,d],stops);
+  response.snapped_waypoints.coordinates[1][1]=40+30/111195;
+  response.snapped_waypoints.coordinates[2][1]=40-20/111195;
+  const result=await createDynamicItineraryRouter({provider:{route:async()=>response}})(input);
+  assert.equal(result.reasonCode,'waypoint_not_reached');assert.deepEqual(result.unreachedPlaceIds,['osm:node:1','osm:node:2']);
+});
+
+test('negative audit uses a proven entrance target rather than the distant POI center',async()=>{
+  const a={latitude:40,longitude:-105},b={latitude:40,longitude:-104.96},c={latitude:40.03,longitude:-104.96},d={latitude:40.03,longitude:-105};
+  const missed={latitude:40+106/111195,longitude:-104.99};
+  const {input,response}=routeFixture([a,b,c,d],[missed,c]);
+  const poi=input.places[1];poi.id='osm:way:8';poi.coordinate={...c,latitude:c.latitude+0.01};
+  poi.access={state:'documented',placeId:poi.id,evidence:[{id:poi.id,nodeIds:[99,7,6,99]},{id:'osm:node:99'}],
+    target:{kind:'entrance',osmId:'osm:node:99',relationship:'entrance_node_on_poi_boundary',coordinate:c,remainingWalkMeters:null,poiVisitConfirmed:false}};
+  const result=await createDynamicItineraryRouter({provider:{route:async request=>{assert.deepEqual(request.points[2],c);return response;}}})(input);
+  assert.deepEqual(result.unreachedPlaceIds,['osm:node:1']);assert.equal(result.reachedPlaceIds,undefined);
+});

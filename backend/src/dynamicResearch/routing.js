@@ -64,6 +64,9 @@ export function createDynamicItineraryRouter({provider}) {
       const unreachedPlaceId=Number.isInteger(failed)&&failed>0&&failed<=places.length&&
         ['waypoint_snap_exceeded','waypoint_not_reached'].includes(quality.reasonCode)
         ? places[failed-1].id : null;
+      const unreachedPlaceIds=[...new Set([unreachedPlaceId,
+        ...(quality.unreachedWaypointIndices?.length&&!flatGeometryStatisticsConflict(path)?quality.unreachedWaypointIndices
+          .filter(i=>i>0&&i<=places.length).map(i=>places[i-1].id):[])].filter(Boolean))];
       const backtrackingEvidence=quality.backtrackingEvidence&&!flatGeometryStatisticsConflict(path)?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
       return {accepted:false,reasonCode:quality.reasonCode,
         ...(Number.isFinite(quality.rejectedCandidateDistanceMeters)&&!flatGeometryStatisticsConflict(path)
@@ -71,7 +74,7 @@ export function createDynamicItineraryRouter({provider}) {
         ...(quality.waypointEvidence?{targetEvidence:targetEvidence(failed)}:{}),
         ...(backtrackingEvidence?{backtrackingEvidence}:{}),
         ...(safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)?{waypointEvidence:safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)}:{}),
-        ...(unreachedPlaceId?{unreachedPlaceIds:[unreachedPlaceId]}:{})};
+        ...(unreachedPlaceIds.length?{unreachedPlaceIds}:{})};
     }
     if (flatGeometryStatisticsConflict(quality.path)) {
       return {accepted:false,reasonCode:'invalid_statistics'};
