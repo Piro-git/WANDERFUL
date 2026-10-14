@@ -152,3 +152,18 @@ test('intent-contract worker refuses a short deployment remainder before DB and 
  const env={WANDERFUL_ROUTE_ACCEPTANCE:'approved_intent_contract_once',VERCEL_ENV:'production',OWNER_ACCESS_ENABLED:'false',OWNER_ACCESS_SUPPLEMENT_ENABLED:'false',OWNER_ACCESS_FOLLOWUP_ENABLED:'false',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'offline',GRAPHHOPPER_API_KEY:'offline',WANDERFUL_ACCEPTANCE_INPUT_SHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,WANDERFUL_ACCEPTANCE_EXPIRES_AT:new Date(Date.now()+260000).toISOString()};
  await assert.rejects(runReviewedRouteAcceptance({env,Pool:class{constructor(){assert.fail('DB must not open');}},fetchImpl:()=>assert.fail('paid IO')}),{code:'acceptance_unavailable'});
 });
+
+test('route-correction activation keeps the reviewed9minute window and270s reserve byte-stable',async()=>{
+ const {routeAcceptanceRouteCorrectionSQL}=await import('../src/ownerAccess/routeAcceptanceActivation.js');
+ const {ROUTE_ACCEPTANCE_CAPS}=await import('../src/ownerAccess/routeAcceptanceBudget.js');
+ const p={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),keyId:'k'.repeat(43),origin:'https://backend-zeta-amber-69.vercel.app',inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256};
+ const sql=routeAcceptanceRouteCorrectionSQL(p,{now:1});assert.equal(sql,routeAcceptanceRouteCorrectionSQL(p,{now:100000}));
+ assert.match(sql,/SELECT 'route_correction'/);assert.match(sql,/WHERE phase='intent_contract'/);assert.match(sql,/270 seconds/);assert.match(sql,/9 minutes/);assert.ok(!sql.includes('UPDATE'));
+ assert.equal(ROUTE_ACCEPTANCE_CAPS.routeCorrectionGoogle,11);assert.equal(ROUTE_ACCEPTANCE_CAPS.routeCorrectionGraphHopper,3);assert.equal(ROUTE_ACCEPTANCE_CAPS.phoneGoogle,12);
+ for(const patch of [{backendTree:"';DROP TABLE x"},{keyId:'bad'},{origin:'https://evil.example'},{inputSHA256:'0'.repeat(64)}])assert.throws(()=>routeAcceptanceRouteCorrectionSQL({...p,...patch}));
+});
+
+test('route-correction worker refuses a short deployment remainder before DB and transport',async()=>{
+ const env={WANDERFUL_ROUTE_ACCEPTANCE:'approved_route_correction_once',VERCEL_ENV:'production',OWNER_ACCESS_ENABLED:'false',OWNER_ACCESS_SUPPLEMENT_ENABLED:'false',OWNER_ACCESS_FOLLOWUP_ENABLED:'false',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'offline',GRAPHHOPPER_API_KEY:'offline',WANDERFUL_ACCEPTANCE_INPUT_SHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,WANDERFUL_ACCEPTANCE_EXPIRES_AT:new Date(Date.now()+260000).toISOString()};
+ await assert.rejects(runReviewedRouteAcceptance({env,Pool:class{constructor(){assert.fail('DB must not open');}},fetchImpl:()=>assert.fail('paid IO')}),{code:'acceptance_unavailable'});
+});
