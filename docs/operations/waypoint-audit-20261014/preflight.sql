@@ -1,7 +1,7 @@
 -- Read-only future preflight. Preserve output privately; do not execute setup on a mismatch.
 SELECT jsonb_build_object(
  'now',clock_timestamp(),
- 'waypointAuditRemainingSeconds',extract(epoch FROM TIMESTAMPTZ '2026-10-14T16:00:00.000Z'-clock_timestamp()),
+ 'waypointAuditRemainingSeconds',extract(epoch FROM TIMESTAMPTZ '2026-10-14T18:30:00.000Z'-clock_timestamp()),
  'grantRemainingSeconds',(SELECT extract(epoch FROM grant_expires_at-clock_timestamp()) FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='operator'),
  'waypointAuditStartReady',(SELECT expires_at>=clock_timestamp()+interval '270 seconds' AND job_id IS NULL AND result_finished_at IS NULL AND revoked_at IS NULL FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='waypoint_audit'),
  'priorLoopFeedbackRowDigest',(SELECT md5(to_jsonb(a)::text) FROM wanderful_owner_budget_v1.route_acceptance a WHERE phase='loop_feedback'),

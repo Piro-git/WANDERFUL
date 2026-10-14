@@ -1,6 +1,6 @@
 # Waypoint correction and private diagnosis — full acceptance proposal
 
-OFFLINE proposal only. No execution is authorized. Root reviewed product commits `1cc2d9356ad088034943c5851c37e1f9b69103cf` and `68e2327fb1eb922fd4e088f8e48c59b357017e14`. This package binds their unchanged combined product to one new `waypoint_audit` phase and `approved_waypoint_audit_once` flag. Root must review this action package, followed by one new direct human approval in the Backend chat. Prior one-shot approvals are consumed.
+OFFLINE replacement proposal only. No execution is authorized. Diff base is expired, never executed package `86bda9676dd1d6c93e37556dfa51ebea32fefcad`. Its frozen plan, hashes and expired-stop receipt remain unchanged. Only the proposed deadline for the same unused `waypoint_audit` phase changes; this creates no second phase or additional run budget. Root reviewed product commits `1cc2d9356ad088034943c5851c37e1f9b69103cf` and `68e2327fb1eb922fd4e088f8e48c59b357017e14`. This package binds their unchanged combined product to one new `waypoint_audit` phase and `approved_waypoint_audit_once` flag. Root must review this action package, followed by one new direct human approval in the Backend chat. Earlier executed approvals are consumed; the approval for package `86bda967` was processed after its deadline and cannot authorize this replacement window.
 
 ## Complete test and unchanged acceptance
 
@@ -21,7 +21,7 @@ At most three final image HEAD checks; bounded Overpass/Wikidata/Wikimedia code 
 
 ## Accounting and preservation
 
-Current backend actual: 69 Google / 25 GraphHopper. Current backend cap: 75/25. Proposed backend cap: 81/28, an increase of 6/3. Including the still dormant phone phase, the cap changes from 87/28 to 93/31. This one phase can reserve at most 12/3. Unused slots from previous phases are not permission to replay them.
+Current backend actual: 69 Google / 25 GraphHopper. Current backend cap: 75/25. Proposed backend cap: 81/28, an increase of 6/3. Including the still dormant phone phase, the cap changes from 87/28 to 93/31. This same unused phase can reserve at most 12/3. Caps are identical to the expired proposal, with no additional budget on top of that proposal. Unused slots from previous phases are not permission to replay them.
 
 The prior non-acceptance history is 12/0. Historical actual is therefore 81/25; maximum historical after this backend run is 93/28; historical combined ceiling including dormant phone is 105/31. Original global counters stay 16 Google / 10 GraphHopper / 2 requests. The additive ceiling changes from 83/18 to 89/21.
 
@@ -29,7 +29,7 @@ All 16 existing rows, exact result bytes/hashes, counters, bindings and grants r
 
 ## Fixed time and one-shot execution contract
 
-The deadline remains 14 October 2026, 18:00 Berlin / 16:00 UTC. Full-route and loop-feedback grants retain that deadline; all older 14 grants, including phone, retain 14:07:20.536 UTC. New activation expires after at most 9 minutes and never after 16:00 UTC. Claim and first paid reservation require 270 s remaining, covering the 240 s worker plus 30 s receipt reserve. No renewal or deadline extension.
+The proposed deadline for the unused waypoint-audit phase is 14 October 2026, 20:30 Berlin / 18:30 UTC. Full-route and loop-feedback grants retain 18:00 Berlin / 16:00 UTC; all older 14 grants, including phone, retain 14:07:20.536 UTC. New activation expires after at most 9 minutes and never after 18:30 UTC. Claim and first paid reservation require 270 s remaining, covering the 240 s worker plus 30 s receipt reserve. No renewal of an activated phase or change to any earlier grant. The new window requires Root action review and a new direct human approval before execution.
 
 Before execution, verify current source hashes, all 16 prior rows/results/counters/grants, guard definitions, historical counters, key/security/zero leases, Vercel protection, disabled public flags, unchanged canonical alias and remaining time. Saved snapshots are dated. If preparation, Root review, direct approval, deployment and safe execution no longer fit, preserve the prepared package and stop.
 

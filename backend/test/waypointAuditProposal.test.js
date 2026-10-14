@@ -4,9 +4,9 @@ import {waypointAuditActivationSQL,WAYPOINT_AUDIT_GRANT_EXPIRES_AT} from '../src
 import {ROUTE_ACCEPTANCE_INPUT_SHA256} from '../src/ownerAccess/routeAcceptanceRequest.js';
 import {runReviewedRouteAcceptance} from '../scripts/runReviewedRouteAcceptance.js';
 import {createPlanningCallBudget} from '../src/dynamicResearch/callBudget.js';
-test('new immutable activation retains the same fixed18:00Berlin grant and never updates older grants',()=>{
+test('replacement activation binds only the unused phase to20:30Berlin and never updates older grants',()=>{
  const p={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,keyId:'K'.repeat(43),origin:'https://backend-zeta-amber-69.vercel.app'};
- assert.equal(WAYPOINT_AUDIT_GRANT_EXPIRES_AT,'2026-10-14T16:00:00.000Z');const sql=waypointAuditActivationSQL(p);assert.ok(!sql.includes('UPDATE'));assert.match(sql,/VALUES\('waypoint_audit'/);assert.match(sql,/2026-10-14T16:00:00.000Z/);assert.match(sql,/interval '9 minutes'/);
+ assert.equal(WAYPOINT_AUDIT_GRANT_EXPIRES_AT,'2026-10-14T18:30:00.000Z');const sql=waypointAuditActivationSQL(p);assert.ok(!sql.includes('UPDATE'));assert.match(sql,/VALUES\('waypoint_audit'/);assert.match(sql,/2026-10-14T18:30:00.000Z/);assert.match(sql,/interval '9 minutes'/);
  for(const k of Object.keys(p))assert.throws(()=>waypointAuditActivationSQL({...p,[k]:"'; DROP TABLE x;--"}));
 });
 test('full worker refuses short window before DB or provider IO',async()=>{

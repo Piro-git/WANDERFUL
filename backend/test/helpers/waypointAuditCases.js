@@ -11,18 +11,18 @@ export async function prepareWaypointAuditCase(f,grant){
  const previous=await prepareLoopFeedbackCase(f,grant);await previous.insert();const priorJob=await previous.claim();
  for(let i=0;i<6;i++)await previous.reserve(priorJob);for(let i=0;i<3;i++)await previous.reserve(priorJob,'graphhopper');
  const priorSHA=await previous.finish(priorJob,{state:'failed',diagnostics:[{diagnosticRouteReason:'excessive_backtracking',diagnosticRevisionBlockedBy:'routes_exhausted'}]},false);
- const {admin,repository}=f,oldRows=await rows(admin),fixed=new Date(grant+3600000).toISOString();
+ const {admin,repository}=f,oldRows=await rows(admin),fixed=new Date(grant+12600000).toISOString(),previousFixed=new Date(grant+3600000).toISOString();
  const digests=(await admin.query(`SELECT (SELECT md5(jsonb_agg(to_jsonb(a) ORDER BY phase)::text) FROM ${table} a WHERE phase<>'loop_feedback') AS fifteen,(SELECT md5(to_jsonb(a)::text) FROM ${table} a WHERE phase='loop_feedback') AS last`)).rows[0];
  const src=(await admin.query("SELECT prosrc FROM pg_proc WHERE oid='wanderful_owner_budget_v1.guard_route_acceptance_write()'::regprocedure")).rows[0].prosrc;
  const sql=await readFile(new URL('../../../docs/operations/waypoint-audit-20261014/waypointAuditSetup.sql',import.meta.url),'utf8');
  await assert.rejects(()=>admin.query(sql));await admin.query('ROLLBACK');
- const branch=sql.split('$branch$')[1].replaceAll('34c6b124f3399da589e2dbecb533a1da940f37b64155fef707e8ab31f8030289',priorSHA).replaceAll('2026-10-14T16:00:00.000Z',fixed);
+ const branch=sql.split('$branch$')[1].replaceAll('34c6b124f3399da589e2dbecb533a1da940f37b64155fef707e8ab31f8030289',priorSHA).replaceAll('2026-10-14T18:30:00.000Z',fixed);
  const changed=src.replace(" IF TG_OP='INSERT' THEN\n"," IF TG_OP='INSERT' THEN\n"+branch).replace("'full_route','loop_feedback') AND OLD.job_id IS NULL","'full_route','loop_feedback','waypoint_audit') AND OLD.job_id IS NULL");
- const setup=sql.replaceAll('e23538423a070f85a8d7d89b0f5fc040',md5(src)).replaceAll('4bafb372bc0d09851568aabad2587234',digests.fifteen).replaceAll('3a2365ea768ce206f3829b257c43e716',digests.last).replaceAll('34c6b124f3399da589e2dbecb533a1da940f37b64155fef707e8ab31f8030289',priorSHA).replaceAll('2026-10-14T14:07:20.536Z',new Date(grant).toISOString()).replaceAll('2026-10-14T16:00:00.000Z',fixed).replaceAll('a3bb6b3ded7392087211638d1ab378d2',md5(changed));
+ const setup=sql.replaceAll('e23538423a070f85a8d7d89b0f5fc040',md5(src)).replaceAll('4bafb372bc0d09851568aabad2587234',digests.fifteen).replaceAll('3a2365ea768ce206f3829b257c43e716',digests.last).replaceAll('34c6b124f3399da589e2dbecb533a1da940f37b64155fef707e8ab31f8030289',priorSHA).replaceAll('2026-10-14T14:07:20.536Z',new Date(grant).toISOString()).replaceAll('2026-10-14T16:00:00.000Z',previousFixed).replaceAll('2026-10-14T18:30:00.000Z',fixed).replaceAll('6299fbf37858b878d6527fcbe9f54cfa',md5(changed));
  for(const hash of [digests.fifteen,digests.last]){await assert.rejects(()=>admin.query(setup.replace(hash,'0'.repeat(32))));await admin.query('ROLLBACK');}
  await admin.query(setup);assert.deepEqual(await rows(admin),oldRows);
  const p={...f.p,approvalSHA256:'f2'.repeat(32),backendTree:'f2'.repeat(20)};
- const activation=pp=>waypointAuditActivationSQL(pp).replaceAll('2026-10-14T16:00:00.000Z',fixed);
+ const activation=pp=>waypointAuditActivationSQL(pp).replaceAll('2026-10-14T18:30:00.000Z',fixed);
  const insert=async()=>{await admin.query(activation(p));p.expiresAt=Number((await admin.query(`SELECT extract(epoch FROM expires_at)*1000 AS ms FROM ${table} WHERE phase='waypoint_audit'`)).rows[0].ms);};
  const claim=async()=>{const j=randomUUID();await repository.transaction(c=>claimRouteAcceptance(c,p,j,{phase}));return j;};
  const reserve=(job,provider='google')=>repository.transaction(c=>reserveRouteAcceptanceProvider(c,p,phase,provider,{jobId:job}));
@@ -32,11 +32,11 @@ export async function prepareWaypointAuditCase(f,grant){
 
 export async function runWaypointAuditCases(t,withCase,grant){
  const one=(name,fn)=>t.test('waypoint audit: '+name,()=>withCase(async f=>{const a=await prepareWaypointAuditCase(f,grant);await fn(a);await a.checkOldRows();}));
- await one('same fixed grant, no source/approval reuse or inherited-grant renewal',async({admin,p,activation,insert,setup})=>{
+ await one('separate replacement grant, no source/approval reuse or inherited-grant renewal',async({admin,p,activation,insert,setup})=>{
   for(const patch of [{backendTree:'ef'.repeat(20)},{approvalSHA256:'ef'.repeat(32)},{backendTree:'c'.repeat(40)},{backendTree:'cd'.repeat(20)},{approvalSHA256:'ab'.repeat(32)},{keyId:'X'.repeat(43)}]){await assert.rejects(()=>admin.query(activation({...p,...patch})));await admin.query('ROLLBACK');}
-  for(const sql of [activation(p).replaceAll(new Date(grant+3600000).toISOString(),new Date(grant+3600001).toISOString()),activation(p).replace("interval '9 minutes'","interval '269 seconds'"),activation(p).replace("interval '9 minutes'","interval '10 minutes'")]){await assert.rejects(()=>admin.query(sql));await admin.query('ROLLBACK');}
+  for(const sql of [activation(p).replaceAll(new Date(grant+12600000).toISOString(),new Date(grant+3600000).toISOString()),activation(p).replaceAll(new Date(grant+12600000).toISOString(),new Date(grant+12600001).toISOString()),activation(p).replace("interval '9 minutes'","interval '269 seconds'"),activation(p).replace("interval '9 minutes'","interval '10 minutes'")]){await assert.rejects(()=>admin.query(sql));await admin.query('ROLLBACK');}
   await insert();await assert.rejects(insert);await admin.query('ROLLBACK');await assert.rejects(()=>admin.query(setup));await admin.query('ROLLBACK');
-  assert.equal((await admin.query(`SELECT grant_expires_at=(SELECT grant_expires_at FROM ${table} WHERE phase='loop_feedback') AS fresh FROM ${table} WHERE phase='waypoint_audit'`)).rows[0].fresh,true);
+  assert.equal((await admin.query(`SELECT grant_expires_at=(SELECT grant_expires_at+interval '150 minutes' FROM ${table} WHERE phase='loop_feedback') AS fresh FROM ${table} WHERE phase='waypoint_audit'`)).rows[0].fresh,true);
  });
  await one('exact source, input, expiry, key and concurrent one-shot claim',async({p,repository,insert,claim})=>{
   await insert();for(const patch of [{backendTree:'0'.repeat(40)},{approvalSHA256:'0'.repeat(64)},{keyId:'X'.repeat(43)},{inputSHA256:'0'.repeat(64)},{expiresAt:p.expiresAt+1}])await assert.rejects(()=>repository.transaction(c=>claimRouteAcceptance(c,{...p,...patch},randomUUID(),{phase})));

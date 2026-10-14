@@ -1,6 +1,6 @@
 import {ROUTE_ACCEPTANCE_INPUT_SHA256} from './routeAcceptanceRequest.js';
-export const WAYPOINT_AUDIT_GRANT_EXPIRES_AT='2026-10-14T16:00:00.000Z';
-// OFFLINE proposal: same reviewed18:00Berlin deadline, never renew or edit any earlier phase.
+export const WAYPOINT_AUDIT_GRANT_EXPIRES_AT='2026-10-14T18:30:00.000Z';
+// OFFLINE proposal: replacement20:30Berlin proposal for the unused phase; never edit earlier grants.
 export function waypointAuditActivationSQL(p){
  if(!/^[a-f0-9]{64}$/.test(p?.approvalSHA256??'')||!/^[a-f0-9]{40}$/.test(p?.backendTree??'')||!/^[A-Za-z0-9_-]{43}$/.test(p?.keyId??'')||p.origin!=='https://backend-zeta-amber-69.vercel.app'||p.inputSHA256!==ROUTE_ACCEPTANCE_INPUT_SHA256)throw new TypeError('waypoint_audit_activation_invalid');
  return `BEGIN;
