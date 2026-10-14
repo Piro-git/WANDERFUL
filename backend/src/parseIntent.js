@@ -1,3 +1,4 @@
+import {safeIntentDiagnostic} from './intentDiagnostics.js';
 import {
   DEFAULT_GOOGLE_MODEL,
   DEFAULT_OPENROUTER_MODEL,
@@ -86,6 +87,7 @@ export class IntentParseError extends Error {
     this.name = "IntentParseError";
     this.code = INTENT_ERROR_DEFINITIONS[code] ? code : "intent_unavailable";
     this.statusCode = options.statusCode ?? definition[0];
+    if(options.privateDiagnostic)this.privateIntentDiagnostic=safeIntentDiagnostic(options.privateDiagnostic);
   }
 }
 
@@ -108,7 +110,8 @@ export function intentErrorResult(error) {
 }
 
 export async function parseIntentEndpoint(input, options = {}) {
-  const request = validateRequest(input);
+  let request;
+  try{request=validateRequest(input);}catch(error){throw intentError('invalid_request',{privateDiagnostic:{stage:'intent_request',reason:'request_invalid'}});}
   const env = options.env ?? process.env;
   const provider = selectedIntentProvider(env);
 
@@ -137,7 +140,7 @@ export async function parseIntentEndpoint(input, options = {}) {
     });
   }
 
-  throw intentError("configuration_unavailable");
+  throw intentError('configuration_unavailable',{privateDiagnostic:{stage:'intent_configuration',reason:'configuration_invalid'}});
 }
 
 async function parseWithOpenRouter(request, env, options = {}) {
@@ -198,7 +201,7 @@ async function parseWithGoogle(request, env, options = {}) {
         response_format: googleResponseFormat
       })
     },
-    responseText: googleResponseText
+    responseText: payload=>googleResponseText(payload,{requireCompletedInteraction:true})
   });
 }
 
@@ -206,12 +209,15 @@ async function executeProviderRequest({ request, env, options, url, init, respon
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const setTimeoutImpl = options.setTimeoutImpl ?? setTimeout;
   const clearTimeoutImpl = options.clearTimeoutImpl ?? clearTimeout;
-  if (typeof fetchImpl !== "function") throw intentError("configuration_unavailable");
+  const configurationFailure=()=>intentError('configuration_unavailable',{privateDiagnostic:{stage:'intent_configuration',reason:'configuration_invalid'}});
+  if (typeof fetchImpl !== "function") throw configurationFailure();
   if (typeof setTimeoutImpl !== "function" || typeof clearTimeoutImpl !== "function") {
-    throw intentError("configuration_unavailable");
+    throw configurationFailure();
   }
 
-  const configuration = providerExecutionConfiguration(env);
+  let configuration;try{configuration=providerExecutionConfiguration(env);}catch{throw configurationFailure();}
+  let stage='intent_http';
+  const metrics={responseLimitBytes:configuration.maxResponseBytes,deadlineMs:configuration.timeoutMs};
   const callerSignal = options.signal;
   const controller = new AbortController();
   let abortCode;
@@ -227,7 +233,7 @@ async function executeProviderRequest({ request, env, options, url, init, respon
     if (callerSignal?.aborted) throw intentError("request_cancelled");
   };
 
-  if (callerSignal?.aborted) throw intentError("request_cancelled");
+  if (callerSignal?.aborted) throw intentError('request_cancelled',{privateDiagnostic:{...metrics,stage,reason:'caller_cancelled'}});
   callerSignal?.addEventListener("abort", abortFromCaller, { once: true });
   if (callerSignal?.aborted) abortFromCaller();
 
@@ -241,53 +247,63 @@ async function executeProviderRequest({ request, env, options, url, init, respon
 
     const response = await fetchImpl(url, { ...init, signal: controller.signal });
     throwIfAborted();
-    if (!isProviderResponse(response)) throw intentError("invalid_provider_response");
+    if (!isProviderResponse(response)) throw invalidIntent('intent_http','response_shape');
+    metrics.httpStatus=response.status;
     if (!response.ok) {
       cancelProviderBody(response);
-      throw providerHttpError(response.status);
+      const failure=providerHttpError(response.status);failure.privateIntentDiagnostic={stage,reason:'http_status'};throw failure;
     }
 
+    stage='intent_body';
     const payload = await readBoundedProviderJson(
       response,
       configuration.maxResponseBytes,
-      controller.signal
+      controller.signal,metrics
     );
     throwIfAborted();
+    stage='intent_response';
     let content;
     try {
       content = responseText(payload);
     } catch (error) {
-      throw intentError("invalid_provider_response", { cause: error });
+      if(error instanceof IntentParseError)throw error;
+      throw invalidIntent(stage,'response_shape');
     }
     if (typeof content !== "string" || content.trim().length === 0) {
-      throw intentError("invalid_provider_response");
+      throw invalidIntent(stage,'text_missing');
     }
 
+    stage='intent_json';
     let parsed;
     try {
       parsed = JSON.parse(content);
     } catch (error) {
-      throw intentError("invalid_provider_response", { cause: error });
+      throw invalidIntent(stage,'intent_json');
     }
 
     throwIfAborted();
-    const result = sanitizeIntent(repairIntent(parsed, request.prompt), request.prompt, {
+    stage='intent_schema';
+    const result = sanitizeIntent(parsed, request.prompt, {
       parserSource: "remoteAI"
     });
     throwIfAborted();
     return result;
   } catch (error) {
-    if (abortCode) throw intentError(abortCode, { cause: error });
-    if (callerSignal?.aborted) throw intentError("request_cancelled", { cause: error });
-    if (error instanceof IntentParseError) throw error;
-    throw intentError("intent_unavailable", { cause: error });
+    const cancelled=abortCode||(callerSignal?.aborted?'request_cancelled':null);
+    const failure=cancelled?intentError(cancelled):error instanceof IntentParseError?error:intentError('intent_unavailable');
+    const detail=cancelled?{reason:cancelled==='intent_timed_out'?'timeout':'caller_cancelled'}:safeIntentDiagnostic(failure.privateIntentDiagnostic);
+    failure.privateIntentDiagnostic=safeIntentDiagnostic({...metrics,stage,reason:stage==='intent_http'?'transport_error':stage==='intent_schema'?'intent_schema':'unexpected_error',...detail});
+    throw failure;
   } finally {
     if (timeout !== undefined) clearTimeoutImpl(timeout);
     callerSignal?.removeEventListener("abort", abortFromCaller);
   }
 }
 
-export function googleResponseText(payload) {
+export function googleResponseText(payload,{requireCompletedInteraction=false}={}) {
+  // Only the direct intent HTTP lane opts into the documented REST contract.
+  // Existing non-intent adapter compatibility is outside this focused change.
+  if(requireCompletedInteraction)return completedGoogleIntentText(payload);
   const direct =
     payload?.output_text ??
     payload?.outputText ??
@@ -304,6 +320,34 @@ export function googleResponseText(payload) {
     ?.find((text) => typeof text === "string" && text.trim().length > 0);
 
   return modelOutput;
+}
+
+function invalidIntent(stage,reason,extra={}) {
+  return intentError('invalid_provider_response',{privateDiagnostic:{stage,reason,...extra}});
+}
+function completedGoogleIntentText(payload) {
+  const fail=(reason,extra={})=>{throw invalidIntent('intent_response',reason,extra);};
+  if(!payload||typeof payload!=='object'||Array.isArray(payload))fail('response_shape');
+  const known=['in_progress','requires_action','completed','failed','cancelled','incomplete','budget_exceeded','queued'];
+  const providerStatus=payload.status===undefined?'missing':known.includes(payload.status)?payload.status:'unrecognized';
+  if(providerStatus!=='completed')fail(providerStatus==='missing'?'provider_status_missing':providerStatus==='unrecognized'?'provider_status_unknown':'provider_not_completed',{providerStatus});
+  if(payload.errors!==undefined&&(!Array.isArray(payload.errors)||payload.errors.length))fail('provider_errors',{providerStatus});
+  if(!Array.isArray(payload.steps)||payload.steps.some(s=>!s||typeof s!=='object'||Array.isArray(s)||typeof s.type!=='string'))fail('step_shape',{providerStatus});
+  if(payload.steps.some(s=>!['thought','model_output'].includes(s.type)))fail('unexpected_step',{providerStatus});
+  const outputs=payload.steps.filter(s=>s.type==='model_output');
+  if(!outputs.length)fail('model_output_missing',{providerStatus});
+  const texts=[];
+  for(const output of outputs){
+    if(output.error!==undefined&&output.error!==null)fail('model_output_error',{providerStatus});
+    if(!Array.isArray(output.content))fail('content_shape',{providerStatus});
+    if(output.content.some(p=>!p||typeof p!=='object'||Array.isArray(p)||p.type!=='text'||typeof p.text!=='string'))fail('content_type',{providerStatus});
+    texts.push(...output.content.map(p=>p.text));
+  }
+  // Preserve every typed model text block in wire order, across all output steps.
+  // JSON.parse still requires one complete document; no prefix/markdown rescue.
+  const text=texts.join('');
+  if(!text.trim())fail('text_missing',{providerStatus});
+  return text;
 }
 
 function providerExecutionConfiguration(env) {
@@ -354,26 +398,26 @@ function isProviderResponse(response) {
   );
 }
 
-async function readBoundedProviderJson(response, maxBytes, signal) {
+async function readBoundedProviderJson(response, maxBytes, signal, metrics) {
   const declaredLength = providerContentLength(response);
   if (declaredLength !== null && declaredLength > maxBytes) {
     cancelProviderBody(response);
-    throw intentError("invalid_provider_response");
+    throw invalidIntent('intent_body','body_size');
   }
 
-  const text = await readBoundedProviderText(response, maxBytes, signal);
+  const text = await readBoundedProviderText(response, maxBytes, signal, metrics);
   try {
     return JSON.parse(text);
   } catch (error) {
-    throw intentError("invalid_provider_response", { cause: error });
+    throw invalidIntent('intent_provider_json','provider_json');
   }
 }
 
-async function readBoundedProviderText(response, maxBytes, signal) {
+async function readBoundedProviderText(response, maxBytes, signal, metrics) {
   if (response.body && typeof response.body.getReader === "function") {
     const reader = response.body.getReader();
     const chunks = [];
-    let byteCount = 0;
+    let byteCount = 0;metrics.responseBytes=0;
     const cancelForAbort = () => cancelReader(reader);
     signal?.addEventListener("abort", cancelForAbort, { once: true });
     try {
@@ -383,12 +427,12 @@ async function readBoundedProviderText(response, maxBytes, signal) {
         if (done) break;
         if (!(value instanceof Uint8Array)) {
           cancelReader(reader);
-          throw intentError("invalid_provider_response");
+          throw invalidIntent('intent_body','body_chunk');
         }
-        byteCount += value.byteLength;
+        byteCount += value.byteLength;metrics.responseBytes=byteCount;
         if (byteCount > maxBytes) {
           cancelReader(reader);
-          throw intentError("invalid_provider_response");
+          throw invalidIntent('intent_body','body_size');
         }
         chunks.push(value);
       }
@@ -399,11 +443,12 @@ async function readBoundedProviderText(response, maxBytes, signal) {
         bytes.set(chunk, offset);
         offset += chunk.byteLength;
       }
-      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+      catch{throw invalidIntent('intent_body','body_encoding');}
     } catch (error) {
       if (error instanceof IntentParseError) throw error;
       if (signal?.aborted) throw error;
-      throw intentError("invalid_provider_response", { cause: error });
+      throw invalidIntent('intent_body','body_read');
     } finally {
       signal?.removeEventListener("abort", cancelForAbort);
       try {
@@ -414,7 +459,7 @@ async function readBoundedProviderText(response, maxBytes, signal) {
     }
   }
 
-  throw intentError("invalid_provider_response");
+  throw invalidIntent('intent_body','body_unreadable');
 }
 
 function providerContentLength(response) {

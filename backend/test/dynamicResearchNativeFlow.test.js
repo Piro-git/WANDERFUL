@@ -31,7 +31,7 @@ for (const {web,revise,named=false,locale,optional=false} of [{web:false,revise:
   const target=new URL(url);
   if(target.hostname==='generativelanguage.googleapis.com') {
    const body=JSON.parse(init.body);
-   if(body.response_format)return json({output_text:JSON.stringify(parsed)});
+   if(body.response_format)return json({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:JSON.stringify(parsed)}]}]});
    if(body.tools?.some(tool=>tool.type==='google_search')){assert.deepEqual(body.generation_config,{tool_choice:'validated'});return json({status:'completed',steps:[
     {type:'google_search_call',id:'web-s',arguments:optional?{}:{queries:['village hilltop places']}},
     {type:'google_search_result',call_id:'web-s',result:optional?[{}]:[{search_suggestions:'<div>Provider suggestions</div>'}]},

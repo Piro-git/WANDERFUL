@@ -29,7 +29,7 @@ const PROVIDERS = Object.freeze([
       GOOGLE_API_KEY: "google-test-credential"
     },
     responsePayload(intent = validIntent()) {
-      return { output_text: JSON.stringify(intent) };
+      return {status:"completed",steps:[{type:"model_output",content:[{type:"text",text:JSON.stringify(intent)}]}]};
     }
   }
 ]);

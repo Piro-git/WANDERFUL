@@ -71,10 +71,10 @@ for(const protocol of ['interactions','generate_content'])test(`actual global co
         {type:'url_context_call',id:'read',arguments:{urls:['https://park.example.org/ridge']}},
         {type:'url_context_result',call_id:'read',result:[{url:'https://park.example.org/ridge',status:'success'}]},
         {type:'model_output',content:[{type:'text',text:'General source description.',annotations:[{type:'url_citation',url:'https://park.example.org/ridge',title:'Public source',start_index:0,end_index:27}]}]}]});}
-      assert.equal(input.generation_config,undefined);
-      if(input.tools.some(t=>t.name==='review_route_quality'))return Response.json({steps:[call('review_route_quality',{decision:'complete',summary:'Measured fixture route.',remainingWishes:['Access not verified.'],evidenceIds:fixture.route.places.map(p=>p.id)})]});
+      if(input.tools.some(t=>t.name==='review_route_quality')){assert.equal(input.generation_config,undefined);return Response.json({steps:[call('review_route_quality',{decision:'complete',summary:'Measured fixture route.',remainingWishes:['Access not verified.'],evidenceIds:fixture.route.places.map(p=>p.id)})]});}
+      assert.deepEqual(input.generation_config,{thinking_level:'low'});
       assert.ok(JSON.stringify(input.input).includes(prompt));
-      return Response.json({steps:turns++===0?[call('search_places',{radiusMeters:5000,kinds:['viewpoint']})]:[call('route_itinerary',{placeIds:fixture.route.places.map(p=>p.id)})]});
+      return Response.json({status:'requires_action',steps:turns++===0?[call('search_places',{radiusMeters:5000,kinds:['viewpoint']})]:[call('route_itinerary',{placeIds:fixture.route.places.map(p=>p.id)})]});
     }
     if(u.hostname==='overpass-api.de')return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements:fixture.route.places.map((p,i)=>({type:'node',id:i+1,version:1,timestamp:'2020-01-01T00:00:00Z',lat:p.coordinate.latitude,lon:p.coordinate.longitude,tags:{name:p.name,tourism:'viewpoint'}}))});
     if(u.hostname==='graphhopper.com')return Response.json({paths:[fixture.route.path],snapped_waypoints:fixture.route.path.points});
@@ -105,8 +105,8 @@ test('real remote intent parsing uses approved-key admission and same durable Go
     fetchImpl:async(_url,init)=>{
       assert.equal(events.at(-1)[0],'reserve');assert.equal(events.at(-1)[1].provider,'google');
       assert.ok(JSON.parse(init.body).input.includes(prompt));
-      return Response.json({output_text:JSON.stringify({activityType:'hiking',routeType:'loop',startLocationQuery:'Fixture village',endLocationQuery:null,
-        regionQuery:null,targetDistanceKm:6,targetDurationMinutes:null,difficulty:null,desiredFeatures:[],avoidFeatures:[],transportMode:'walking',confidence:0.9})});
+      return Response.json({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:JSON.stringify({activityType:'hiking',routeType:'loop',startLocationQuery:'Fixture village',endLocationQuery:null,
+        regionQuery:null,targetDistanceKm:6,targetDurationMinutes:null,difficulty:null,desiredFeatures:[],avoidFeatures:[],transportMode:'walking',confidence:0.9})}]}]});
     }});
   const result=await endpoint.parseIntent({prompt,locale:'en',userLocationHint:null},context());
   assert.equal(result.statusCode,200,JSON.stringify(result.payload));
