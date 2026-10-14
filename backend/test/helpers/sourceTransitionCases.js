@@ -10,8 +10,7 @@ const rows=async c=>(await c.query(`SELECT to_jsonb(a) AS a FROM ${table} a WHER
 const md5=s=>createHash('md5').update(s).digest('hex');
 const request=attempt=>({provider:'google',stage:attempt===1?'search':'read',attempt,inputSHA256});
 const verified={state:'verified',dispatchedGoogle:2,dispatchedGraphHopper:0,reservationCalls:2,verification:{searchAndReadEnvelope:true}};
-export async function runSourceTransitionCases(t,withCase,grant){
- async function prepare(f){
+export async function prepareSourceTransitionCase(f,grant){
   const {admin,insert,claim,reserve,finish,repository}=f;
   await insert();const oldJob=await claim();for(let n=0;n<3;n++)await reserve(oldJob);await reserve(oldJob,'graphhopper');
   const parentSHA=await finish(oldJob,{state:'failed',diagnostic:'synthetic_source_rejection'},false);
@@ -34,7 +33,8 @@ export async function runSourceTransitionCases(t,withCase,grant){
   const finishNew=(job,d)=>repository.transaction(c=>finishSourceTransition(c,p,job,d));
   return {...f,p,oldRows,setup,activate,claimNew,reserveNew,finishNew};
  }
- const one=(name,fn)=>t.test('source transition: '+name,()=>withCase(async f=>{const a=await prepare(f);await fn(a);assert.deepEqual(await rows(a.admin),a.oldRows);}));
+export async function runSourceTransitionCases(t,withCase,grant){
+ const one=(name,fn)=>t.test('source transition: '+name,()=>withCase(async f=>{const a=await prepareSourceTransitionCase(f,grant);await fn(a);assert.deepEqual(await rows(a.admin),a.oldRows);}));
  await one('one activation, exact identity, no migration replay or renewed grant',async({admin,p,activate,setup})=>{
   for(const patch of [{inputSHA256:'0'.repeat(64)},{backendTree:'c'.repeat(40)},{approvalSHA256:'a'.repeat(64)},{keyId:'X'.repeat(43)}]){await assert.rejects(async()=>admin.query(sourceTransitionActivationSQL({...p,...patch})));await admin.query('ROLLBACK');}
   for(const sql of [sourceTransitionActivationSQL(p).replace('grant_expires_at,clock_timestamp()',"grant_expires_at+interval '1 hour',clock_timestamp()"),sourceTransitionActivationSQL(p).replace("interval '9 minutes'","interval '10 minutes'"),sourceTransitionActivationSQL(p).replace("interval '9 minutes'","interval '149 seconds'")]){await assert.rejects(()=>admin.query(sql));await admin.query('ROLLBACK');}
