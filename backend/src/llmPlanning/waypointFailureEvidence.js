@@ -24,3 +24,31 @@ export function safeWaypointTarget(value) {
     value.poiVisitConfirmed!==false)return null;
   return {kind:value.kind,accessState:value.accessState,sourceOffsetMeters:value.sourceOffsetMeters,poiVisitConfirmed:false};
 }
+
+// Additional negative checks reuse the closed waypoint schema. An ordered failure
+// measures the remaining path, not global absence. Never infer an unreachable ID from it.
+export function safeWaypointFailures(value) {
+  if(!Array.isArray(value)||value.length<1||value.length>5)return null;
+  const out=[],indices=new Set();
+  for(const row of value) {
+    const reasonCode=row?.reasonCode;
+    if(!['waypoint_snap_exceeded','waypoint_not_reached','waypoint_order_invalid','place_approach_too_far'].includes(reasonCode))return null;
+    const evidence=safeWaypointFailure(row,reasonCode==='waypoint_order_invalid'?'waypoint_not_reached':reasonCode);
+    if(!evidence||indices.has(evidence.index)||(out.length&&evidence.count!==out[0].count))return null;
+    indices.add(evidence.index);out.push({reasonCode,...evidence});
+  }
+  return out;
+}
+
+// Request-local ordinal references only: no hash/encoding of a source identity.
+export function safeSelectedStops(value,attempt) {
+  if(!Number.isInteger(attempt)||attempt<1||attempt>5||!Array.isArray(value)||value.length>3)return null;
+  const refs=new Set(),out=[];
+  for(let i=0;i<value.length;i++) {
+    const row=value[i];
+    if(row?.index!==i+1||!Number.isInteger(row.ref)||row.ref<1||row.ref>15||refs.has(row.ref)||
+      typeof row.required!=='boolean'||!Number.isInteger(row.introducedInAttempt)||row.introducedInAttempt<1||row.introducedInAttempt>attempt)return null;
+    refs.add(row.ref);out.push({index:row.index,ref:row.ref,required:row.required,introducedInAttempt:row.introducedInAttempt});
+  }
+  return out;
+}

@@ -1,7 +1,7 @@
 import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
 import {PlanningCallLimitError} from './callBudget.js';
 import {initialPlaceSearch,spatialSelectionHints} from './selectionHints.js';
-import {safeWaypointFailure,safeWaypointTarget} from '../llmPlanning/waypointFailureEvidence.js';
+import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
@@ -36,6 +36,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const counts={currentInformationGenerations:0,currentInformationSources:0,sourceDocuments:0,qualityReviews:0,accessChecks:0,localSources:0,avoidedRouteCalls:0,generations:0,searches:0,resolutions:0,enrichments:0,photos:0,routes:0,toolCalls:0};
   let diagnosticStage='planner_context',diagnosticTool=null,diagnosticBudget=null,diagnosticRoute=null;
   const attemptDiagnostics=[],turnDiagnostics=[],phaseDurations={};
+  const diagnosticStopRefs=new Map(); // local to this request; never persisted with source IDs
+
   const phaseFor={planner_web:'web',planner_interaction_http:'model',planner_search:'search',planner_resolve:'resolve',planner_route:'route',planner_current_information:'currentInformation',planner_quality:'quality',planner_access:'access',planner_route_evidence:'evidence'};
   const timedPhase=async(phase,work)=>{const start=now();try{return await work();}finally{if(phase)phaseDurations[phase]=(phaseDurations[phase]??0)+Math.max(0,now()-start);}};
   const at=(stage,tool=null)=>{diagnosticStage=stage;diagnosticTool=tool;};
@@ -375,13 +377,18 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             reserve('routes');routeKeys.add(key);
             for(const id of args.placeIds)consideredIds.add(id);
             const selected=args.placeIds.map(id=>structuredClone(places.get(id)));
+            const selectedStops=args.placeIds.map((id,i)=>{
+              if(!diagnosticStopRefs.has(id))diagnosticStopRefs.set(id,{ref:diagnosticStopRefs.size+1,introducedInAttempt:counts.routes});
+              return {index:i+1,...diagnosticStopRefs.get(id),required:requiredPlaceIds.has(id)};
+            });
             at('planner_route',call.name);
             const routeStarted=now();
             let measured;
             try{measured=await perform(()=>deps.route({request,places:selected},{signal:controller.signal}));}
             finally{
               const evidence=measured?.accepted===false?safeBacktrackingFailure(measured.backtrackingEvidence,request.intent.routeType):null;
-              attemptDiagnostics.push({attempt:counts.routes,accepted:measured?.accepted===true,reasonCode:measured?.reasonCode??'routing_failure',durationMs:Math.max(0,now()-routeStarted),
+              attemptDiagnostics.push({attempt:counts.routes,selectedStops,accepted:measured?.accepted===true,reasonCode:measured?.reasonCode??'routing_failure',durationMs:Math.max(0,now()-routeStarted),
+                ...(measured?.accepted===false&&safeWaypointFailures(measured.waypointFailures)?{waypointFailures:safeWaypointFailures(measured.waypointFailures)}:{}),
                 ...(evidence?{backtrackingEvidence:evidence}:{}),
                 ...(safeWaypointTarget(measured?.targetEvidence)?{targetEvidence:safeWaypointTarget(measured.targetEvidence)}:{}),
                 ...(safeWaypointFailure(measured?.waypointEvidence,measured?.reasonCode)?{waypointEvidence:safeWaypointFailure(measured.waypointEvidence,measured.reasonCode)}:{})});

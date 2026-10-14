@@ -33,6 +33,7 @@ async function run(lat,lon,mode='complete'){
   const u=new URL(url);
   if(u.hostname==='generativelanguage.googleapis.com'){
    const body=JSON.parse(init.body);
+   assert.ok(!/"selectedStops"|"waypointFailures"/.test(JSON.stringify(body)), 'private diagnostics never enter model input');
    if(u.pathname.endsWith(':generateContent')){
     const read=!!body.tools[0].urlContext;
     return Response.json({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text}]},groundingMetadata:{...(read?{}:{webSearchQueries:['Synthetic route query']}),groundingChunks:[{web:{uri:source,title:'Synthetic source'}}],groundingSupports:[{segment:{partIndex:0,startIndex:0,endIndex:text.length,text},groundingChunkIndices:[0]}]},...(read?{urlContextMetadata:{urlMetadata:[{retrievedUrl:source,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}:{})}]});
@@ -73,7 +74,7 @@ async function run(lat,lon,mode='complete'){
   await assert.rejects(pending,e=>['required','later_required'].includes(mode)?e.privatePlannerReason==='required_place_unreachable':e.code==='research_no_acceptable_route');
   assert.equal(routes,['required','later_required'].includes(mode)?1:2);assert.equal(quality,mode==='quality_reject'?1:0);assert.equal(images,0);
  }else{
-  const route=await pending;assert.equal(route.accepted,true);assert.equal(routes,2);assert.equal(quality,1);
+  const route=await pending;assert.equal(route.selectedStops,undefined);assert.equal(route.waypointFailures,undefined);assert.equal(route.accepted,true);assert.equal(routes,2);assert.equal(quality,1);
   const payload={schemaVersion:3,state:'routed',route},checks=await checkAcceptancePhotos(payload,{fetchImpl});
   // 1ms is a synthetic acceptance input, never a latency measurement.
   assert.equal(routeAcceptanceEvidence(payload,{intent:{parserSource:'remoteAI'},planElapsedMs:1,photoChecks:checks}).pass,mode!=='no_photo');
@@ -91,6 +92,20 @@ async function run(lat,lon,mode='complete'){
  assert.equal(safe.diagnosticRouteAttempts[0].reasonCode,'waypoint_not_reached');
  if(!allMisses)assert.ok(safe.diagnosticRouteAttempts[0].backtrackingEvidence?.ratio>0.99);
  assert.deepEqual(logs[0].diagnosticRouteAttempts,safe.diagnosticRouteAttempts);
+ const first=safe.diagnosticRouteAttempts[0];
+ assert.deepEqual(first.selectedStops,[{index:1,ref:1,required:mode==='required',introducedInAttempt:1},{index:2,ref:2,required:mode==='later_required',introducedInAttempt:1}]);
+ assert.deepEqual(first.waypointFailures.map(f=>f.index),allMisses?[1,2]:[1]);
+ for(const f of first.waypointFailures){assert.equal(f.count,4);assert.equal(f.thresholdMeters,100);assert.ok(f.distanceMeters>100);}
+ if(routes===2){
+  const second=safe.diagnosticRouteAttempts[1];
+  assert.deepEqual(second.selectedStops,allMisses?
+    [{index:1,ref:3,required:false,introducedInAttempt:2},{index:2,ref:4,required:false,introducedInAttempt:2}]:
+    [{index:1,ref:2,required:false,introducedInAttempt:1},{index:2,ref:3,required:false,introducedInAttempt:2}]);
+  if(mode==='new_unchecked'){
+    assert.equal(second.waypointFailures[0].index,1);
+    assert.equal(second.selectedStops[0].ref,3); // a replacement, not either known failed identity
+  }
+ }
  assert.ok(!JSON.stringify(safe).includes('osm:'));
 }
 for(const [lat,lon] of [[57.2,-4.7],[-30,140],[40,-105]])test(`production composition repairs simultaneous waypoint/return failures with unchanged gates (${lat},${lon})`,()=>run(lat,lon));

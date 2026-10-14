@@ -1,4 +1,4 @@
-import {safeWaypointFailure,safeWaypointTarget} from '../llmPlanning/waypointFailureEvidence.js';
+import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure,measureRepeatedPath} from '../llmPlanning/backtrackingGeometry.js';
 import {validCoordinate,distanceMeters} from './places.js';
 import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
@@ -68,7 +68,9 @@ export function createDynamicItineraryRouter({provider}) {
         ...(quality.unreachedWaypointIndices?.length&&!flatGeometryStatisticsConflict(path)?quality.unreachedWaypointIndices
           .filter(i=>i>0&&i<=places.length).map(i=>places[i-1].id):[])].filter(Boolean))];
       const backtrackingEvidence=quality.backtrackingEvidence&&!flatGeometryStatisticsConflict(path)?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
+      const waypointFailures=safeWaypointFailures(quality.waypointFailures);
       return {accepted:false,reasonCode:quality.reasonCode,
+        ...(waypointFailures&&!flatGeometryStatisticsConflict(path)?{waypointFailures}:{}),
         ...(Number.isFinite(quality.rejectedCandidateDistanceMeters)&&!flatGeometryStatisticsConflict(path)
           ?{rejectedCandidateDistanceMeters:quality.rejectedCandidateDistanceMeters}:{}),
         ...(quality.waypointEvidence?{targetEvidence:targetEvidence(failed)}:{}),
@@ -88,7 +90,9 @@ export function createDynamicItineraryRouter({provider}) {
         role:index===0?'start':index===points.length-1?'end':'stop',
         measurement:failed.snapDistanceMeters>100?'source_to_snap':'source_to_path',
         distanceMeters:failed.snapDistanceMeters>100?failed.snapDistanceMeters:failed.routeApproachMeters,thresholdMeters:100},'place_approach_too_far');
-      return {...rejected('place_approach_too_far'),targetEvidence:targetEvidence(index),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
+      return {...rejected('place_approach_too_far'),waypointFailures:unreached.map(c=>({reasonCode:'place_approach_too_far',
+        index:c.waypointIndex,count:points.length,role:c.waypointIndex===0?'start':c.waypointIndex===points.length-1?'end':'stop',
+        measurement:c.snapDistanceMeters>100?'source_to_snap':'source_to_path',distanceMeters:c.snapDistanceMeters>100?c.snapDistanceMeters:c.routeApproachMeters,thresholdMeters:100})),targetEvidence:targetEvidence(index),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
         reachedPlaceIds:quality.waypointChecks.filter(c=>c.snapDistanceMeters<=100&&c.routeApproachMeters<=100).map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
         ...(waypointEvidence?{waypointEvidence}:{})};
     }

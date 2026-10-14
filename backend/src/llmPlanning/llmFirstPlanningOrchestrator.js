@@ -1,4 +1,4 @@
-import {safeWaypointFailure} from './waypointFailureEvidence.js';
+import {safeWaypointFailure,safeWaypointFailures} from './waypointFailureEvidence.js';
 import {measureBacktracking,safeBacktrackingEvidence} from './backtrackingGeometry.js';
 import { createHash } from "node:crypto";
 import { outdoorAdventureOrchestrationError } from "../outdoorAdventure/orchestrationErrors.js";
@@ -137,7 +137,7 @@ export async function planLLMFirstAdventureV1(
 }
 
 export function evaluateLLMRouteCandidateV1(input) {
-  let backtrackingEvidence, rejectedCandidateDistanceMeters, unreachedWaypointIndices;
+  let backtrackingEvidence, rejectedCandidateDistanceMeters, unreachedWaypointIndices, waypointFailures;
   try {
     const maximumWaypointApproachMeters = input.maximumWaypointApproachMeters ??
       POLICY.limits.maximumWaypointApproachMeters;
@@ -206,12 +206,29 @@ export function evaluateLLMRouteCandidateV1(input) {
       if (error instanceof CandidateRejected &&
           ['waypoint_snap_exceeded', 'waypoint_not_reached'].includes(error.reasonCode) &&
           input.requestedWaypoints.length <= 5) {
-        unreachedWaypointIndices = input.requestedWaypoints.flatMap((target, index) => {
-          const missed = haversine(target, snaps[index]) > maximumWaypointApproachMeters ||
-            closestPathPoint(coordinates, snaps[index], 0, maximumWaypointApproachMeters).distanceMeters > maximumWaypointApproachMeters ||
-            closestPathPoint(coordinates, target, 0, maximumWaypointApproachMeters).distanceMeters > maximumWaypointApproachMeters;
-          return missed ? [index] : [];
+        waypointFailures = input.requestedWaypoints.flatMap((target, index) => {
+          // Preserve the same short-circuit measurements; retain only the first
+          // violated contract for each target, not raw geometry or positive visits.
+          const checks = [
+            ['source_to_snap', () => haversine(target, snaps[index])],
+            ['snap_to_path', () => closestPathPoint(coordinates, snaps[index], 0, maximumWaypointApproachMeters).distanceMeters],
+            ['source_to_path', () => closestPathPoint(coordinates, target, 0, maximumWaypointApproachMeters).distanceMeters]
+          ];
+          for (const [measurement, measure] of checks) {
+            const distanceMeters = measure();
+            if (distanceMeters > maximumWaypointApproachMeters) return [{
+              reasonCode: measurement === 'source_to_snap' ? 'waypoint_snap_exceeded' : 'waypoint_not_reached',
+              index, count: input.requestedWaypoints.length,
+              role: index === 0 ? 'start' : index === input.requestedWaypoints.length - 1 ? 'end' : 'stop',
+              measurement, distanceMeters, thresholdMeters: maximumWaypointApproachMeters
+            }];
+          }
+          return [];
         });
+        unreachedWaypointIndices = waypointFailures.map(row => row.index);
+      }
+      if (error instanceof CandidateRejected && error.reasonCode === 'waypoint_order_invalid') {
+        waypointFailures = [{reasonCode:error.reasonCode,...error.waypointEvidence}];
       }
       throw error;
     }
@@ -257,6 +274,7 @@ export function evaluateLLMRouteCandidateV1(input) {
     if (error instanceof CandidateRejected) {
       return { accepted: false, reasonCode: error.reasonCode,
         ...(unreachedWaypointIndices?.length ? {unreachedWaypointIndices} : {}),
+        ...(safeWaypointFailures(waypointFailures) ? {waypointFailures:safeWaypointFailures(waypointFailures)} : {}),
         ...(backtrackingEvidence && backtrackingEvidence.ratio > backtrackingEvidence.threshold ? {backtrackingEvidence} : {}),
         ...(error.failedWaypointIndex === undefined ? {} : { failedWaypointIndex: error.failedWaypointIndex }),
         ...(safeWaypointFailure(error.waypointEvidence, error.reasonCode) ?
@@ -545,7 +563,7 @@ function verifyWaypoints(requested, snapped, path, maximumApproachMeters) {
         globalApproach.progress < minimumProgress;
       reject(outOfOrder ? "waypoint_order_invalid" : "waypoint_not_reached",
         outOfOrder ? undefined : index,
-        outOfOrder ? undefined : evidence('snap_to_path', approach.distanceMeters, maximumApproachMeters));
+        evidence('snap_to_path', approach.distanceMeters, maximumApproachMeters));
     }
     // A tolerated source-to-snap gap plus a tolerated snap-to-line gap must not
     // double the actual source waypoint's approach allowance.
@@ -556,7 +574,7 @@ function verifyWaypoints(requested, snapped, path, maximumApproachMeters) {
         globalApproach.progress < minimumProgress;
       reject(outOfOrder ? "waypoint_order_invalid" : "waypoint_not_reached",
         outOfOrder ? undefined : index,
-        outOfOrder ? undefined : evidence('source_to_path', sourceApproach.distanceMeters, maximumApproachMeters));
+        evidence('source_to_path', sourceApproach.distanceMeters, maximumApproachMeters));
     }
     minimumProgress = Math.max(approach.progress, sourceApproach.progress);
     checks.push({

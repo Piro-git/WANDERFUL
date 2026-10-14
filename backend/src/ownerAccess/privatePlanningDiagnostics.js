@@ -1,7 +1,7 @@
 import {INTENT_DIAGNOSTIC_CODES,INTENT_DIAGNOSTIC_STAGES,intentFailureFields,privateIntentLogFields} from '../intentDiagnostics.js';
 import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
 import {safeProviderRejection} from '../llmPlanning/adapters/providerRejectionDiagnostics.js';
-import {safeWaypointFailure,safeWaypointTarget} from '../llmPlanning/waypointFailureEvidence.js';
+import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures,safeSelectedStops} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingEvidence} from '../llmPlanning/backtrackingGeometry.js';
 // Private-lane diagnostics: closed enums/numbers only, no arbitrary error/message/body.
 const CODES=new Set([...INTENT_DIAGNOSTIC_CODES,'routing_unavailable','invalid_model_response','model_did_not_finish_route','invalid_tool_call','invalid_tool_arguments','invalid_place_evidence','unknown_research_tool','research_history_limit','unread_or_unknown_place_id','request_cancelled','invalid_research_request','invalid_research_limits','research_configuration_missing','invalid_access_evidence','invalid_route_evaluation','active_official_restriction','planner_unexpected_failure','configuration_missing','cancelled','timed_out','rate_limited','provider_rejected','provider_unavailable','redirect_rejected','invalid_content_type','response_too_large','invalid_response','web_research_unverified','web_research_unavailable','research_budget_exhausted','research_timed_out','invalid_route_evidence','quality_review_unavailable','invalid_quality_review','research_no_acceptable_route','invalid_request','route_session_invalid','route_session_expired','route_session_exhausted','app_attest_rate_limited']);
@@ -51,6 +51,10 @@ export function safePrivateProgress(value) {
    if(evidence&&evidence.ratio>evidence.threshold)result.backtrackingEvidence=evidence;
    const waypoint=!row.accepted?safeWaypointFailure(row.waypointEvidence,row.reasonCode):null;
    if(waypoint){result.waypointEvidence=waypoint;const target=safeWaypointTarget(row.targetEvidence);if(target)result.targetEvidence=target;}
+   const selectedStops=safeSelectedStops(row.selectedStops,row.attempt);
+   if(selectedStops)result.selectedStops=selectedStops;
+   const failures=!row.accepted&&ROUTE_REASONS.has(row.reasonCode)?safeWaypointFailures(row.waypointFailures):null;
+   if(failures&&selectedStops&&failures.every(f=>f.count===selectedStops.length+2))result.waypointFailures=failures;
    rows.push(result);
   }
   if(rows.length)out.diagnosticRouteAttempts=rows;
