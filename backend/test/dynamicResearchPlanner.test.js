@@ -166,7 +166,7 @@ test('failed stop feedback preserves reached IDs and the measured distance targe
   const deps=dependencies([[search()],[route('r1',['1','2'])],[route('r2',['2'])]]);
   let attempts=0;
   deps.route=async()=>++attempts===1
-    ?{accepted:false,reasonCode:'place_approach_too_far',unreachedPlaceIds:['osm:node:1'],statistics:{distanceMeters:18000}}
+    ?{accepted:false,reasonCode:'place_approach_too_far',unreachedPlaceIds:['osm:node:1'],reachedPlaceIds:['osm:node:2'],statistics:{distanceMeters:18000}}
     :{accepted:true,statistics:{distanceMeters:12500},limitations:[]};
   await planDynamicResearch(request,deps);
   const feedback=deps.seen[2].filter(x=>x.type==='function_result'&&x.name==='route_itinerary').map(x=>JSON.parse(x.result[0].text)).at(-1);

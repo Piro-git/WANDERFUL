@@ -66,6 +66,8 @@ export function createDynamicItineraryRouter({provider}) {
         ? places[failed-1].id : null;
       const backtrackingEvidence=quality.reasonCode==='excessive_backtracking'?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
       return {accepted:false,reasonCode:quality.reasonCode,
+        ...(Number.isFinite(quality.rejectedCandidateDistanceMeters)&&!flatGeometryStatisticsConflict(path)
+          ?{rejectedCandidateDistanceMeters:quality.rejectedCandidateDistanceMeters}:{}),
         ...(quality.waypointEvidence?{targetEvidence:targetEvidence(failed)}:{}),
         ...(backtrackingEvidence?{backtrackingEvidence}:{}),
         ...(safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)?{waypointEvidence:safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)}:{}),
@@ -84,6 +86,7 @@ export function createDynamicItineraryRouter({provider}) {
         measurement:failed.snapDistanceMeters>100?'source_to_snap':'source_to_path',
         distanceMeters:failed.snapDistanceMeters>100?failed.snapDistanceMeters:failed.routeApproachMeters,thresholdMeters:100},'place_approach_too_far');
       return {...rejected('place_approach_too_far'),targetEvidence:targetEvidence(index),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
+        reachedPlaceIds:quality.waypointChecks.filter(c=>c.snapDistanceMeters<=100&&c.routeApproachMeters<=100).map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
         ...(waypointEvidence?{waypointEvidence}:{})};
     }
     if((constraints.maximumDistanceKm!=null&&path.distance>constraints.maximumDistanceKm*1000)||

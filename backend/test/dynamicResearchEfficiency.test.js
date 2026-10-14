@@ -42,7 +42,7 @@ test('revision selects a newly disclosed candidate without reads or media for re
   const deps=fixture([[search()],[route([0,1])],[route([1,2],'revision')]]);
   let attempts=0;const enriched=[];
   deps.route=async()=>++attempts===1
-    ?{accepted:false,reasonCode:'place_approach_too_far',statistics:{distanceMeters:18000},unreachedPlaceIds:[places[0].id]}
+    ?{accepted:false,reasonCode:'place_approach_too_far',statistics:{distanceMeters:18000},unreachedPlaceIds:[places[0].id],reachedPlaceIds:[places[1].id]}
     :measured;
   deps.enrich=async p=>{assert.equal(attempts,2);enriched.push(p.id);return null;};
   const result=await planDynamicResearch(request,deps);

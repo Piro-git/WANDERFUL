@@ -137,7 +137,7 @@ export async function planLLMFirstAdventureV1(
 }
 
 export function evaluateLLMRouteCandidateV1(input) {
-  let backtrackingEvidence;
+  let backtrackingEvidence, rejectedCandidateDistanceMeters;
   try {
     const maximumWaypointApproachMeters = input.maximumWaypointApproachMeters ??
       POLICY.limits.maximumWaypointApproachMeters;
@@ -180,6 +180,9 @@ export function evaluateLLMRouteCandidateV1(input) {
       reject("invalid_statistics");
     }
 
+    // Candidate-only measurement after provenance, geometry and statistics checks.
+    // It is never an accepted route, visit, access or safety claim.
+    rejectedCandidateDistanceMeters = path.distance;
     const snaps = providerSnaps(input.providerResponse.paths[0], input.providerResponse);
     if (!snaps || snaps.length !== input.requestedWaypoints.length) {
       reject("waypoint_snap_unavailable");
@@ -236,7 +239,8 @@ export function evaluateLLMRouteCandidateV1(input) {
         ...(error.reasonCode === "excessive_backtracking" && backtrackingEvidence ? {backtrackingEvidence} : {}),
         ...(error.failedWaypointIndex === undefined ? {} : { failedWaypointIndex: error.failedWaypointIndex }),
         ...(safeWaypointFailure(error.waypointEvidence, error.reasonCode) ?
-          {waypointEvidence: safeWaypointFailure(error.waypointEvidence, error.reasonCode)} : {}) };
+          {waypointEvidence: safeWaypointFailure(error.waypointEvidence, error.reasonCode),
+            rejectedCandidateDistanceMeters} : {}) };
     }
     return { accepted: false, reasonCode: "malformed_geometry" };
   }
