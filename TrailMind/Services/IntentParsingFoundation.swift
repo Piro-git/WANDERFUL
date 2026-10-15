@@ -195,6 +195,7 @@ struct RemoteAIIntentParsingProvider: IntentParsingProvider, IntentParsingDebugP
         request.httpMethod = "POST"
         request.timeoutInterval = Self.timeoutSeconds
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpShouldHandleCookies = false
         request.httpBody = try JSONEncoder().encode(payload)
 
         await debugRecorder.set(

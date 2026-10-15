@@ -112,6 +112,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             try Task.checkCancellation()
             var http = URLRequest(url: planningEndpointURL)
             http.httpMethod = "POST"
+            http.httpShouldHandleCookies = false
             http.timeoutInterval = 160
             http.setValue("application/json", forHTTPHeaderField: "Content-Type")
             http.setValue("application/json", forHTTPHeaderField: "Accept")
