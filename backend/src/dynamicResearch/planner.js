@@ -82,7 +82,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const revisionBlocker=()=>counts.routes>=limits.routes?'routes_exhausted':
     deps.callBudget&&!deps.callBudget.canCorrect({currentInformationPending})?'call_capacity_exhausted':
     counts.qualityReviews>=limits.qualityReviews?'quality_reviews_exhausted':
-    counts.generations+2>limits.generations?'generations_exhausted':
+    counts.generations+held('generations')+2>limits.generations?'generations_exhausted':
     counts.toolCalls>=limits.toolCalls?'tool_calls_exhausted':
     now()+reservedTimeForPhase('model',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending})+1000>=deadlineAt?'deadline_insufficient':'available';
   const canRevise=()=>revisionBlocker()==='available';
@@ -291,34 +291,54 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         updateContext('spatialSelection',{spatialSelection:spatialSelectionHints(request,[...places.values()])});
         hintedPlaceCount=places.size;
       }
-      at('planner_turn_budget');
-      const callContext=deps.callBudget?.selectionContext({firstRoute:counts.routes===0,currentInformationPending,canCorrect:limits.routes-counts.routes>1});
-      if(callContext)updateContext('callBudget',{callBudget:callContext,requiredPlaceIds:[...requiredPlaceIds]});
-      reserve('generations');
-      at('planner_history');
-      if(Buffer.byteLength(JSON.stringify(history))>limits.historyBytes)fail('research_history_limit');
+      // After the bounded name lookup is exhausted, one eligible disclosed
+      // identity leaves no stop-order decision for another model turn. Use the
+      // same route/geometry/conditions/quality path; never fabricate model steps.
+      const solePlace=places.size===1?[...places.values()][0]:null;
+      const applicationSelection=counts.routes===0&&counts.resolutions>=limits.resolutions&&solePlace&&
+        modelDisclosedIds.has(solePlace.id)&&!failedPlaces.has(solePlace.id)&&solePlace.access?.state!=='excluded'&&
+        [...requiredPlaceIds].every(id=>id===solePlace.id)
+        ?{id:'application-route-after-resolution-cap-'+counts.toolCalls,name:'route_itinerary',arguments:{placeIds:[solePlace.id],requiredPlaceIds:[...requiredPlaceIds]}}:null;
       const disclosedIds=new Set(places.keys());
-      at('planner_interaction_http');
-      const turnStarted=now();let response,metricsOpen=true;const turnMetrics={};
-      const onPrivateMetrics=value=>{
-        if(!metricsOpen)return;
-        const safe=safeInteractionMetrics(value);
-        // Snapshot the parent remainder at request reporting, never at response time.
-        if(safe.callDeadlineMs!==undefined&&turnMetrics.callDeadlineMs===undefined){
-          safe.remainingPlannerMs=Math.max(0,Math.min(limits.deadlineMs,Math.floor(deadlineAt-now())));
-          const reserved=reservedTimeForPhase('model',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
-          safe.effectiveDeadlineMs=Math.max(0,Math.min(safe.callDeadlineMs,safe.remainingPlannerMs-reserved));
+      let callContext,calls;
+      if(applicationSelection) {
+        calls=[applicationSelection];
+        history.push({type:'user_input',content:[{type:'text',text:JSON.stringify({applicationSelection:{reason:'resolution_budget_exhausted',...applicationSelection.arguments},instruction:'The application selected the sole eligible disclosed identity after the bounded name lookup. This is not a model tool call. Real routing, required destinations, geometry, conditions and quality checks remain mandatory.'})}]});
+        if(Buffer.byteLength(JSON.stringify(history))>limits.historyBytes)fail('research_history_limit');
+      } else {
+        at('planner_turn_budget');
+        const finalizationHold=held('generations')+(typeof deps.reviewPlan==='function'?1:0);
+        if(counts.resolutions>=limits.resolutions&&counts.generations+finalizationHold>=limits.generations) {
+          diagnosticBudget={name:'generations',used:counts.generations,held:finalizationHold,limit:limits.generations};
+          fail('research_budget_exhausted','selection_route_reserve');
         }
-        Object.assign(turnMetrics,safe);
-      };
-      try{response=await inCallStage('selection',()=>perform(phaseSignal=>deps.interact(history,{signal:phaseSignal,allowLookups:callContext?.allowLookups??true,onPrivateMetrics})));}
-      finally{metricsOpen=false;turnDiagnostics.push({turn:turnDiagnostics.length+1,durationMs:Math.max(0,now()-turnStarted),...safeInteractionMetrics(turnMetrics)});}
-      active();
-      at('planner_interaction_response');
-      if(!Array.isArray(response?.steps)||response.steps.length>40||response.steps.some(s=>!s||typeof s!=='object'||Array.isArray(s)||typeof s.type!=='string'))fail('invalid_model_response','step_shape');
-      // Preserve all returned steps, including thought signatures, exactly as documented.
-      history.push(...response.steps);
-      const calls=response.steps.filter(s=>s.type==='function_call');
+        callContext=deps.callBudget?.selectionContext({firstRoute:counts.routes===0,currentInformationPending,canCorrect:limits.routes-counts.routes>1});
+        if(callContext)updateContext('callBudget',{callBudget:callContext,requiredPlaceIds:[...requiredPlaceIds]});
+        reserve('generations');
+        at('planner_history');
+        if(Buffer.byteLength(JSON.stringify(history))>limits.historyBytes)fail('research_history_limit');
+        at('planner_interaction_http');
+        const turnStarted=now();let response,metricsOpen=true;const turnMetrics={};
+        const onPrivateMetrics=value=>{
+          if(!metricsOpen)return;
+          const safe=safeInteractionMetrics(value);
+          // Snapshot the parent remainder at request reporting, never at response time.
+          if(safe.callDeadlineMs!==undefined&&turnMetrics.callDeadlineMs===undefined){
+            safe.remainingPlannerMs=Math.max(0,Math.min(limits.deadlineMs,Math.floor(deadlineAt-now())));
+            const reserved=reservedTimeForPhase('model',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
+            safe.effectiveDeadlineMs=Math.max(0,Math.min(safe.callDeadlineMs,safe.remainingPlannerMs-reserved));
+          }
+          Object.assign(turnMetrics,safe);
+        };
+        try{response=await inCallStage('selection',()=>perform(phaseSignal=>deps.interact(history,{signal:phaseSignal,allowLookups:callContext?.allowLookups??true,onPrivateMetrics})));}
+        finally{metricsOpen=false;turnDiagnostics.push({turn:turnDiagnostics.length+1,durationMs:Math.max(0,now()-turnStarted),...safeInteractionMetrics(turnMetrics)});}
+        active();
+        at('planner_interaction_response');
+        if(!Array.isArray(response?.steps)||response.steps.length>40||response.steps.some(s=>!s||typeof s!=='object'||Array.isArray(s)||typeof s.type!=='string'))fail('invalid_model_response','step_shape');
+        // Preserve all returned steps, including thought signatures, exactly as documented.
+        history.push(...response.steps);
+        calls=response.steps.filter(s=>s.type==='function_call');
+      }
       if(!calls.length)fail('model_did_not_finish_route','no_function_call');
       at('planner_tool_validation');
       // A terminal action cannot abandon siblings or hide their errors/budget use.
@@ -333,6 +353,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         if(!['search_places','resolve_named_place','route_itinerary'].includes(call.name))fail('unknown_research_tool','unknown_tool');
       }
       if(callContext&&calls.some(c=>c.name!=='route_itinerary'))deps.callBudget.assertLookupAllowed(callContext);
+      const appendResult=(call,result)=>history.push(call===applicationSelection
+        ?{type:'user_input',content:[{type:'text',text:JSON.stringify({applicationRouteResult:result})}]}
+        :{type:'function_result',name:call.name,call_id:call.id,result:[{type:'text',text:JSON.stringify(result)}]});
       for(const call of calls) {
         at('planner_tool_budget',call.name);
         reserve('toolCalls');
@@ -547,7 +570,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                     qualityReview,remainingRouteAttempts:limits.routes-counts.routes,
                     instruction:'Revise only to improve the stated unmet request using real discovered evidence. Hard constraints and validation are unchanged.'};
                   at('planner_tool_result',call.name);
-                  history.push({type:'function_result',name:call.name,call_id:call.id,result:[{type:'text',text:JSON.stringify(result)}]});
+                  appendResult(call,result);
                   continue;
                 }
               }
@@ -604,7 +627,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           }
         } else fail('unknown_research_tool');
         at('planner_tool_result',call.name);
-        history.push({type:'function_result',name:call.name,call_id:call.id,result:[{type:'text',text:JSON.stringify(result)}]});
+        appendResult(call,result);
       }
     }
     at('planner_turn_budget');diagnosticBudget={name:'generations',used:counts.generations,held:held('generations'),limit:limits.generations};

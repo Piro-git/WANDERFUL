@@ -46,7 +46,7 @@ test('campaign epoch must be supplied by operator activation; legacy environment
   assert.throws(()=>ownerDynamicPlanningConfiguration(env,{now:clock,sourceIdentity}));
   const expiry=new Date(clock+1_200_000).toISOString();
   for(const legacy of [undefined,'2000-01-01T00:00:00.000Z',new Date(clock+86_400_000).toISOString()]){
-    const c=ownerDynamicPlanningConfiguration({...env,OWNER_ACCESS_TEST_EXPIRES_AT:legacy},{now:clock,sourceIdentity,activationExpiresAt:expiry});assert.equal(c.expiresAt,Date.parse(expiry));
+    const c=ownerDynamicPlanningConfiguration({...env,OWNER_ACCESS_TEST_EXPIRES_AT:legacy},{now:clock,sourceIdentity,activationExpiresAt:expiry});assert.equal(c.expiresAt,Date.parse(expiry));assert.equal(c.providerEnv.DYNAMIC_RESEARCH_MAX_GENERATIONS,'8');
   }
   for(const expiry of [new Date(clock).toISOString(),new Date(clock+1_800_001).toISOString()])assert.throws(()=>ownerDynamicPlanningConfiguration(env,{now:clock,sourceIdentity,activationExpiresAt:expiry}));
 });
