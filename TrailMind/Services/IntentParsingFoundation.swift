@@ -132,7 +132,7 @@ struct RemoteAIIntentParsingProvider: IntentParsingProvider, IntentParsingDebugP
     }
 
     nonisolated static let infoPlistBaseURLKey = "INTENT_BACKEND_BASE_URL"
-    private static let timeoutSeconds: TimeInterval = 20
+    private static let timeoutSeconds: TimeInterval = 60
     private static let weightedCost = 3
 
     let parserSource: IntentParserSource = .remoteAI
@@ -215,6 +215,9 @@ struct RemoteAIIntentParsingProvider: IntentParsingProvider, IntentParsingDebugP
         do {
             (data, response) = try await loadAuthorized(request: request, mayRefresh: true)
         } catch {
+            #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+            await OwnerCampaignRuntime.shared.recordIntentFailure(.intentError(error))
+            #endif
             await debugRecorder.set(
                 IntentParserDebugInfo(
                     remoteAttempted: true,
@@ -244,6 +247,9 @@ struct RemoteAIIntentParsingProvider: IntentParsingProvider, IntentParsingDebugP
             throw ProviderError.invalidResponse
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
+            #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+            await OwnerCampaignRuntime.shared.recordIntentFailure(.init(category: .httpStatus, httpStatus: httpResponse.statusCode))
+            #endif
             await debugRecorder.set(
                 IntentParserDebugInfo(
                     remoteAttempted: true,
@@ -262,6 +268,9 @@ struct RemoteAIIntentParsingProvider: IntentParsingProvider, IntentParsingDebugP
         do {
             responseIntent = try JSONDecoder().decode(RemoteAdventureIntentResponse.self, from: data)
         } catch {
+            #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+            await OwnerCampaignRuntime.shared.recordIntentFailure(.intentError(error, httpStatus: httpResponse.statusCode))
+            #endif
             await debugRecorder.set(
                 IntentParserDebugInfo(
                     remoteAttempted: true,
@@ -291,6 +300,9 @@ struct RemoteAIIntentParsingProvider: IntentParsingProvider, IntentParsingDebugP
             )
             return intent
         } catch {
+            #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+            await OwnerCampaignRuntime.shared.recordIntentFailure(.intentError(error, httpStatus: httpResponse.statusCode))
+            #endif
             await debugRecorder.set(
                 IntentParserDebugInfo(
                     remoteAttempted: true,

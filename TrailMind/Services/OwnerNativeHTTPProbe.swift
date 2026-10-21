@@ -12,6 +12,33 @@ nonisolated struct OwnerNativeRouteObservation: Sendable {
     let durationSeconds: Double
 }
 
+/// Closed diagnostic values only; error descriptions, URLs, headers and response
+/// content never enter the native failure receipt.
+nonisolated struct OwnerNativeFailureDiagnostic: Sendable, Equatable {
+    enum Category: String, Sendable {
+        case transportTimeout = "transport_timeout"
+        case responseBinding = "response_binding"
+        case intentReceipt = "intent_receipt"
+        case httpStatus = "http_status"
+        case other
+    }
+    let category: Category
+    let urlErrorCode: Int?
+    let httpStatus: Int?
+
+    init(category: Category, urlErrorCode: Int? = nil, httpStatus: Int? = nil) {
+        self.category = category
+        self.urlErrorCode = urlErrorCode
+        self.httpStatus = httpStatus.flatMap { (100...599).contains($0) ? $0 : nil }
+    }
+
+    static func intentError(_ error: Error, httpStatus: Int? = nil) -> Self {
+        let urlError = error as? URLError
+        return Self(category: urlError?.code == .timedOut ? .transportTimeout : .other,
+                    urlErrorCode: urlError?.code.rawValue, httpStatus: httpStatus)
+    }
+}
+
 actor OwnerCampaignRuntime {
     static let shared = OwnerCampaignRuntime()
     private var binding: OwnerCampaignBinding?
@@ -23,6 +50,9 @@ actor OwnerCampaignRuntime {
     private var serverPlanSHA256: String?
     private var issuedIntentSHA256: String?
     private var planAccepted = false
+    private enum FailureOperation: String { case auth, intent, plan }
+    private var failureDiagnostic: OwnerNativeFailureDiagnostic?
+    private var failureOperation: FailureOperation?
     private let suppliedMetadata: [String: String]?
     private let suppliedDirectory: URL?
     private let suppliedArguments: [String]?
@@ -117,6 +147,10 @@ actor OwnerCampaignRuntime {
         let path = request.url!.path
         guard path.hasPrefix("/api/private-owner/") else { return } // Never persist auth bodies/headers.
         let name = path.hasSuffix("parse-intent") ? "intent" : "plan"
+        // A permitted pre-provider session refresh starts a fresh attempt;
+        // a prior rejected response must not mark a later success as failed.
+        failureDiagnostic = nil
+        failureOperation = nil
         let body = request.httpBody!
         if let prior = requestBodies[name] {
             guard prior == body else { throw OwnerCampaignBinding.Failure.invalidRequest }
@@ -126,16 +160,47 @@ actor OwnerCampaignRuntime {
         requestBodies[name] = body
     }
 
+    func recordIntentFailure(_ diagnostic: OwnerNativeFailureDiagnostic) {
+        guard binding != nil, failureDiagnostic == nil else { return }
+        failureDiagnostic = diagnostic
+        failureOperation = .intent
+    }
+
+    private func recordResponseFailure(_ category: OwnerNativeFailureDiagnostic.Category,
+                                       request: URLRequest, status: Int) {
+        failureDiagnostic = .init(category: category, httpStatus: status)
+        switch request.url?.path {
+        case "/api/private-owner/parse-intent": failureOperation = .intent
+        case "/api/private-owner/llm-plan-route": failureOperation = .plan
+        default: failureOperation = .auth
+        }
+    }
+
     func afterResponse(_ request: URLRequest, response: HTTPURLResponse, data: Data) throws {
         guard let binding = try load() else { return }
         try checkDeadline()
-        try binding.validateResponse(response, request: request, now: now())
-        guard response.statusCode == 200, request.url!.path.hasPrefix("/api/private-owner/") else { return }
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw OwnerCampaignBinding.Failure.invalidResponse }
+        do {
+            try binding.validateResponse(response, request: request, now: now())
+        } catch {
+            recordResponseFailure(.responseBinding, request: request, status: response.statusCode)
+            throw error
+        }
+        guard response.statusCode == 200 else {
+            recordResponseFailure(.httpStatus, request: request, status: response.statusCode)
+            return
+        }
+        guard request.url!.path.hasPrefix("/api/private-owner/") else { return }
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            recordResponseFailure(.other, request: request, status: response.statusCode)
+            throw OwnerCampaignBinding.Failure.invalidResponse
+        }
         if request.url!.path.hasSuffix("parse-intent") {
             guard let receipt = object["campaignIntentReceipt"] as? [String: Any], receipt["schemaVersion"] as? Int == 1,
                   receipt["stage"] as? String == binding.stage,
-                  let hash = receipt["intentResultSHA256"] as? String, OwnerCampaignBinding.isHex(hash) else { throw OwnerCampaignBinding.Failure.invalidResponse }
+                  let hash = receipt["intentResultSHA256"] as? String, OwnerCampaignBinding.isHex(hash) else {
+                recordResponseFailure(.intentReceipt, request: request, status: response.statusCode)
+                throw OwnerCampaignBinding.Failure.invalidResponse
+            }
             issuedIntentSHA256 = hash
         } else {
             guard issuedIntentSHA256 != nil,
@@ -146,6 +211,7 @@ actor OwnerCampaignRuntime {
                   let hash = receipt["planSHA256"] as? String, OwnerCampaignBinding.isHex(hash),
                   let acceptance = receipt["acceptance"] as? [String: Any],
                   ["sourceAndGeometryValidated", "hasLicensedPlacePhoto", "remoteIntent", "planWithinNativeDeadline", "photoReachabilityVerified"].allSatisfy({ acceptance[$0] as? Bool == true }) else {
+                recordResponseFailure(.other, request: request, status: response.statusCode)
                 throw OwnerCampaignBinding.Failure.invalidResponse
             }
             serverPlanSHA256 = hash; serverPlanElapsedMs = elapsed; planAccepted = true
@@ -179,6 +245,10 @@ actor OwnerCampaignRuntime {
             "distanceMeters": observation?.distanceMeters as Any? ?? NSNull(),
             "durationSeconds": observation?.durationSeconds as Any? ?? NSNull(),
             "licensedPhotoCount": observation?.licensedPhotoCount ?? 0,
+            "failureCategory": failureDiagnostic?.category.rawValue as Any? ?? NSNull(),
+            "failureOperation": failureOperation?.rawValue as Any? ?? NSNull(),
+            "urlErrorCode": failureDiagnostic?.urlErrorCode as Any? ?? NSNull(),
+            "httpStatus": failureDiagnostic?.httpStatus as Any? ?? NSNull(),
             "phoneVisualAcceptance": false, "savePackingAcceptance": false]
         try write(try JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys]), name: "native-result.json", binding: binding)
         return success
@@ -206,7 +276,7 @@ struct OwnerNativeHTTPProbeView: View {
     let appModel: AppModel
     @State private var status = "Private acceptance is inactive."
     @State private var started = false
-    @State private var presentsAcceptedRoute = false
+    @State private var presentsPlannerUI = false
 
     static var shouldWithholdRouteUI: Bool {
         shouldWithholdRouteUI(arguments: ProcessInfo.processInfo.arguments)
@@ -218,9 +288,9 @@ struct OwnerNativeHTTPProbeView: View {
     }
 
     var body: some View {
-        if presentsAcceptedRoute {
-            // Keep the actual generated result in the same planner. The normal
-            // Plan flow shows its existing suggestions without generating again.
+        if presentsPlannerUI {
+            // Show the actual existing planner state: accepted suggestions,
+            // an honest recovery/clarification, or Home before planning started.
             AppShellView(planner: planner)
         } else {
             VStack(spacing: 16) {
@@ -233,6 +303,16 @@ struct OwnerNativeHTTPProbeView: View {
     @MainActor private func runOnce() async {
         guard !started else { return }; started = true
         guard ProcessInfo.processInfo.arguments.contains("--wanderful-native-http-probe") else { return }
+        var acceptedRoute = false
+        defer {
+            // A decoded suggestion alone is not technical acceptance. Preserve
+            // the normal error/clarification states and never generate on exit.
+            if !acceptedRoute, case .suggestionsReady = planner.state {
+                planner.transitionToFailure(OutdoorAdventurePlanningClientFailure.invalidResponse,
+                    requestID: nil, originalPrompt: planner.prompt, stage: .preparation, preparedAttempt: nil)
+            }
+            presentsPlannerUI = true
+        }
         do {
             let binding = try await OwnerCampaignRuntime.shared.claimHTTPPermit()
             let key = try await OwnerAccessKeychainSigner(requiresExistingKey: true).publicKey()
@@ -261,9 +341,7 @@ struct OwnerNativeHTTPProbeView: View {
             }
             let accepted = try await OwnerCampaignRuntime.shared.finish(outcome: outcome, observation: observation)
             status = accepted ? "Private result recorded. Phone acceptance awaits review." : "Private acceptance stopped: " + outcome + "."
-            if accepted, case .suggestionsReady = planner.state {
-                presentsAcceptedRoute = true
-            }
+            acceptedRoute = accepted
         } catch {
             planner.cancelGeneration()
             _ = try? await OwnerCampaignRuntime.shared.finish(outcome: "failed", observation: nil)

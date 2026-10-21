@@ -308,6 +308,31 @@ final class IntentParsingFoundationTests: XCTestCase {
         }
     }
 
+    func testRemoteIntentUsesBoundedSixtySecondRequestAndDoesNotRetryTimeout() async throws {
+        let captured = CapturedURLRequest()
+        let requests = RequestCounter()
+        let provider = RemoteAIIntentParsingProvider(
+            baseURL: URL(string: "http://127.0.0.1:3000"),
+            authorizer: FakeIntentAuthorizer(),
+            dataLoader: { request in
+                _ = await requests.increment()
+                await captured.set(request)
+                throw URLError(.timedOut)
+            }
+        )
+        do {
+            _ = try await provider.parseIntent(rawPrompt: "A public offline route fixture")
+            XCTFail("Timeout unexpectedly accepted")
+        } catch let error as URLError { XCTAssertEqual(error.code, .timedOut) }
+        let actualRequest = await captured.get()
+        XCTAssertEqual(actualRequest?.timeoutInterval, 60)
+        let count = await requests.value()
+        XCTAssertEqual(count, 1, "A transport timeout must not buy another intent request")
+        let debug = await provider.intentParserDebugInfo()
+        XCTAssertEqual(debug?.remoteFailureReason, "network: timedOut")
+        XCTAssertNil(debug?.remoteStatusCode)
+    }
+
     func testRemoteParserForwardsFreeformPromptsVerbatimWithoutPresetSelection() async throws {
         let prompts = [
             "Plan About A 15km hiking loop from Ilsenburg With Views",
