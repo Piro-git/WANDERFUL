@@ -72,7 +72,7 @@ export function createOwnerRequestHandler({ repository, configuration, fetchImpl
       if (req.method==="GET" && path==="/readyz") {
         if(configuration.dynamic && Date.now()>=configuration.dynamic.expiresAt)throw Error('owner_access_expired');
         await repository.readiness();
-        if(configuration.dynamic?.campaign)await assertOverpassSourceReady({fetchImpl,signal:controller.signal,userAgent:configuration.dynamic.providerEnv.DYNAMIC_RESEARCH_USER_AGENT});
+        if(configuration.dynamic?.campaign)await assertOverpassSourceReady({fetchImpl,signal:controller.signal,userAgent:configuration.dynamic.providerEnv.DYNAMIC_RESEARCH_USER_AGENT,onPrivateHealth:value=>logger?.info(value)});
         return send(res,200,{status:"ready"});
       }
       const paths=[OWNER_CHALLENGE_PATH,OWNER_SESSION_PATH,"/api/parse-intent",dynamic?"/api/llm-plan-route":"/api/route"];

@@ -102,6 +102,14 @@ export function createPrivatePlanningLogger(sink){
  return {info(value){
   if(!value||typeof value!=='object')return;
   const out={};
+  if(value.event==='owner_source_health'){
+    if(!['primary','replica'].includes(value.endpoint)||!Number.isSafeInteger(value.durationMs)||value.durationMs<0||value.durationMs>120000)return;
+    const health={event:'owner_source_health',endpoint:value.endpoint,durationMs:value.durationMs};
+    if(Number.isInteger(value.httpStatus)&&value.httpStatus>=100&&value.httpStatus<=599)health.httpStatus=value.httpStatus;
+    else if(['timeout','transport','aborted'].includes(value.outcome))health.outcome=value.outcome;
+    else return;
+    try{sink.info(health);}catch{}return;
+  }
   if(['dynamic_research_admitted','llm_first_planning_completed','owner_provider_attempt_completed','owner_provider_attempt_failed'].includes(value.event))out.event=value.event;else return;
   if(PROVIDERS.has(value.provider))out.provider=value.provider;
   if(PHASES.has(value.phase))out.phase=value.phase;
