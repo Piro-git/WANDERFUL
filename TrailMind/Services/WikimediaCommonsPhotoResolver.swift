@@ -88,11 +88,15 @@ actor WikimediaCommonsPhotoResolver {
               entity["id"] as? String == wikidataID, entity["type"] as? String == "item",
               let claims = entity["claims"] as? [String: Any] else { throw WikimediaCommonsPhotoFailure.noEligiblePhoto }
         func values(_ property: String) -> [Any] {
-            (claims[property] as? [[String: Any]] ?? []).compactMap { claim in
-                guard claim["rank"] as? String != "deprecated",
-                      let snak = claim["mainsnak"] as? [String: Any], snak["snaktype"] as? String == "value" else { return nil }
-                return (snak["datavalue"] as? [String: Any])?["value"]
-            }
+            let all = claims[property] as? [[String: Any]] ?? []
+            let preferred = all.filter { $0["rank"] as? String == "preferred" }
+            let selected = preferred.isEmpty ? all.filter { $0["rank"] as? String == "normal" } : preferred
+            // Wikibase best rank: never pick an arbitrary coordinate or fall
+            // back to a normal claim when the preferred claim is invalid.
+            guard selected.count == 1, let claim = selected.first,
+                  let snak = claim["mainsnak"] as? [String: Any], snak["snaktype"] as? String == "value",
+                  let value = (snak["datavalue"] as? [String: Any])?["value"] else { return [] }
+            return [value]
         }
         let locations = values("P625"), images = values("P18")
         guard coordinate.isValid, locations.count == 1,
@@ -121,7 +125,8 @@ actor WikimediaCommonsPhotoResolver {
               (page["title"] as? String)?.replacingOccurrences(of: "_", with: " ") == "File:" + fileName.replacingOccurrences(of: "_", with: " "),
               (page["imageinfo"] as? [[String: Any]])?.count == 1,
               let info = (page["imageinfo"] as? [[String: Any]])?.first,
-              let thumbURL = URL(string: (info["thumburl"] as? String) ?? ""),
+              let rawThumbURL = URL(string: (info["thumburl"] as? String) ?? ""),
+              let thumbURL = Self.canonicalMediaURL(rawThumbURL),
               let originalURL = URL(string: (info["descriptionurl"] as? String) ?? ""),
               let metadata = info["extmetadata"] as? [String: Any] else {
             throw WikimediaCommonsPhotoFailure.noEligiblePhoto
@@ -130,7 +135,9 @@ actor WikimediaCommonsPhotoResolver {
         let attribution = Self.metadataValue(metadata, "Attribution")
         let author = Self.cleanCredit(attribution.isEmpty ? Self.metadataValue(metadata, "Artist") : attribution)
         let rawLicenceURL = Self.metadataValue(metadata, "LicenseUrl")
-        let normalizedLicenceURL = rawLicenceURL.hasPrefix("//") ? "https:" + rawLicenceURL : rawLicenceURL.replacingOccurrences(of: "http://", with: "https://", options: .anchored)
+        let transportLicenceURL = rawLicenceURL.hasPrefix("//") ? "https:" + rawLicenceURL : rawLicenceURL.replacingOccurrences(of: "http://", with: "https://", options: .anchored)
+        let normalizedLicenceURL = licence == "CC BY 3.0 de" && rawLicenceURL == "https://creativecommons.org/licenses/by/3.0/de/deed.en"
+            ? "https://creativecommons.org/licenses/by/3.0/de/" : transportLicenceURL
         guard !licence.isEmpty,
               let licenceURL = URL(string: normalizedLicenceURL.hasSuffix("/") ? normalizedLicenceURL : normalizedLicenceURL + "/"),
               !author.isEmpty, author.count <= 500,
@@ -173,6 +180,7 @@ actor WikimediaCommonsPhotoResolver {
         "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
         "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
         "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
+        "CC BY 3.0 de": "https://creativecommons.org/licenses/by/3.0/de/",
         "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/"
     ]
     nonisolated private static func metadataValue(_ metadata: [String: Any], _ key: String) -> String {
@@ -211,6 +219,15 @@ actor WikimediaCommonsPhotoResolver {
               let numericID = Int(parts[2]), numericID > 0,
               stop.source.url.path == "/\(parts[1])/\(numericID)" else { return nil }
         return file
+    }
+    nonisolated private static func canonicalMediaURL(_ url: URL) -> URL? {
+        guard isTrustedMediaURL(url), var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let tracking = ["utm_source": "commons.wikimedia.org", "utm_campaign": "imageinfo", "utm_content": "thumbnail"]
+        let items = components.queryItems ?? []
+        guard Set(items.map(\.name)).count == items.count,
+              items.allSatisfy({ tracking[$0.name] != nil && tracking[$0.name] == $0.value }) else { return nil }
+        components.query = nil
+        return components.url
     }
     nonisolated private static func isTrustedMediaURL(_ url: URL) -> Bool {
         url.scheme == "https" && ["upload.wikimedia.org", "thumb.wikimedia.org"].contains(url.host) &&

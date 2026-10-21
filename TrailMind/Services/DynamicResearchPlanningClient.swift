@@ -12,14 +12,78 @@ nonisolated struct DynamicResearchCoordinate: Codable, Hashable, Sendable {
 
 nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendable {
     struct Source: Codable, Hashable, Sendable {
+        enum Provenance: Hashable, Sendable {
+            case openStreetMap(version: Int, snapshotAt: String)
+            case wikidata(revision: Int)
+        }
         let provider: String
         let url: URL
         let license: String
         let attribution: String
-        let version: Int
         let updatedAt: String
         let retrievedAt: String
-        let snapshotAt: String
+        let provenance: Provenance
+
+        var version: Int? {
+            if case let .openStreetMap(version, _) = provenance { return version }
+            return nil
+        }
+        var snapshotAt: String? {
+            if case let .openStreetMap(_, snapshotAt) = provenance { return snapshotAt }
+            return nil
+        }
+        var revision: Int? {
+            if case let .wikidata(revision) = provenance { return revision }
+            return nil
+        }
+
+        // Preserve the existing OSM initializer and wire representation.
+        init(provider: String, url: URL, license: String, attribution: String, version: Int,
+             updatedAt: String, retrievedAt: String, snapshotAt: String) {
+            self.provider = provider; self.url = url; self.license = license; self.attribution = attribution
+            self.updatedAt = updatedAt; self.retrievedAt = retrievedAt
+            provenance = .openStreetMap(version: version, snapshotAt: snapshotAt)
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case provider, url, license, attribution, version, revision, updatedAt, retrievedAt, snapshotAt
+        }
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            provider = try values.decode(String.self, forKey: .provider)
+            url = try values.decode(URL.self, forKey: .url)
+            license = try values.decode(String.self, forKey: .license)
+            attribution = try values.decode(String.self, forKey: .attribution)
+            updatedAt = try values.decode(String.self, forKey: .updatedAt)
+            retrievedAt = try values.decode(String.self, forKey: .retrievedAt)
+            switch provider {
+            case "openstreetmap":
+                guard !values.contains(.revision) else {
+                    throw DecodingError.dataCorruptedError(forKey: .revision, in: values, debugDescription: "Mixed source provenance")
+                }
+                provenance = .openStreetMap(version: try values.decode(Int.self, forKey: .version),
+                                            snapshotAt: try values.decode(String.self, forKey: .snapshotAt))
+            case "wikidata":
+                guard !values.contains(.version), !values.contains(.snapshotAt) else {
+                    throw DecodingError.dataCorruptedError(forKey: .provider, in: values, debugDescription: "Wikidata has no OSM snapshot")
+                }
+                provenance = .wikidata(revision: try values.decode(Int.self, forKey: .revision))
+            default:
+                throw DecodingError.dataCorruptedError(forKey: .provider, in: values, debugDescription: "Unsupported place source")
+            }
+        }
+        func encode(to encoder: Encoder) throws {
+            var values = encoder.container(keyedBy: CodingKeys.self)
+            try values.encode(provider, forKey: .provider); try values.encode(url, forKey: .url)
+            try values.encode(license, forKey: .license); try values.encode(attribution, forKey: .attribution)
+            try values.encode(updatedAt, forKey: .updatedAt); try values.encode(retrievedAt, forKey: .retrievedAt)
+            switch provenance {
+            case let .openStreetMap(version, snapshotAt):
+                try values.encode(version, forKey: .version); try values.encode(snapshotAt, forKey: .snapshotAt)
+            case let .wikidata(revision):
+                try values.encode(revision, forKey: .revision)
+            }
+        }
     }
     struct Photo: Codable, Hashable, Sendable {
         let url: URL
@@ -35,6 +99,9 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
     let wikidataId: String?
     let commonsFile: String?
     let coordinate: DynamicResearchCoordinate
+    let coordinateKind: String?
+    let coordinatePrecisionDegrees: Double?
+    let coordinatePrecisionMeters: Int?
     let source: Source
     let photo: Photo?
     var access: RouteAccessEvidence? = nil
@@ -48,7 +115,10 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
         coordinate: DynamicResearchCoordinate,
         source: Source,
         photo: Photo?,
-        access: RouteAccessEvidence? = nil
+        access: RouteAccessEvidence? = nil,
+        coordinateKind: String? = nil,
+        coordinatePrecisionDegrees: Double? = nil,
+        coordinatePrecisionMeters: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -56,9 +126,50 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
         self.wikidataId = wikidataId
         self.commonsFile = commonsFile
         self.coordinate = coordinate
+        self.coordinateKind = coordinateKind
+        self.coordinatePrecisionDegrees = coordinatePrecisionDegrees
+        self.coordinatePrecisionMeters = coordinatePrecisionMeters
         self.source = source
         self.photo = photo
         self.access = access
+    }
+
+    static func canonicalSourceURL(for id: String) -> String? {
+        if id.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil {
+            return "https://www.openstreetmap.org/" + id.dropFirst(4).replacingOccurrences(of: ":", with: "/")
+        }
+        if id.range(of: "^wikidata:Q[1-9][0-9]{0,15}$", options: .regularExpression) != nil {
+            return "https://www.wikidata.org/wiki/" + id.dropFirst(9)
+        }
+        return nil
+    }
+
+    func hasValidSource(at now: Date, requireFresh: Bool) -> Bool {
+        guard let canonicalURL = Self.canonicalSourceURL(for: id), source.url.absoluteString == canonicalURL else { return false }
+        switch source.provenance {
+        case let .openStreetMap(version, snapshotAt):
+            guard source.provider == "openstreetmap", source.license == "ODbL-1.0", id.hasPrefix("osm:") else { return false }
+            // Stored OSM records retain their existing identity-only validation.
+            guard requireFresh else { return true }
+            let dates = ISO8601DateFormatter(); dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard version > 0, source.attribution == "© OpenStreetMap contributors",
+                  let snapshot = dates.date(from: snapshotAt), let retrieved = dates.date(from: source.retrievedAt) else { return false }
+            return snapshot <= now.addingTimeInterval(300) && now.timeIntervalSince(snapshot) <= 7 * 86_400 &&
+                retrieved <= now.addingTimeInterval(300) && now.timeIntervalSince(retrieved) <= 86_400
+        case let .wikidata(revision):
+            guard source.provider == "wikidata", source.license == "CC0", source.attribution == "Wikidata contributors",
+                  id.hasPrefix("wikidata:"), wikidataId == String(id.dropFirst(9)),
+                  category == "named_place", coordinateKind == "entity_coordinate", commonsFile == nil,
+                  revision > 0, revision <= 9_007_199_254_740_991,
+                  let degrees = coordinatePrecisionDegrees, degrees.isFinite, degrees > 0,
+                  let meters = coordinatePrecisionMeters, (1...100).contains(meters),
+                  ceil(degrees * 111320 * hypot(1, cos(coordinate.latitude * .pi / 180))) == Double(meters),
+                  let modified = PlanningEvidenceDate.parse(source.updatedAt),
+                  let retrieved = PlanningEvidenceDate.parse(source.retrievedAt),
+                  modified <= retrieved.addingTimeInterval(300), retrieved <= now.addingTimeInterval(300),
+                  !requireFresh || now.timeIntervalSince(retrieved) <= 86_400 else { return false }
+            return true
+        }
     }
 }
 
@@ -261,20 +372,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
         }
-        let dates = ISO8601DateFormatter()
-        dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var minimumPosition = 0.0
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
                   !stop.name.contains("<"), !stop.name.contains(">"),
                   ["viewpoint", "peak", "waterfall", "lake", "hut", "landmark", "named_place"].contains(stop.category),
-                  stop.source.provider == "openstreetmap", stop.source.license == "ODbL-1.0", stop.source.version > 0,
-                  stop.source.attribution == "© OpenStreetMap contributors",
-                  stop.id.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil,
-                  stop.source.url.absoluteString == "https://www.openstreetmap.org/" + stop.id.dropFirst(4).replacingOccurrences(of: ":", with: "/"),
-                  let snapshot = dates.date(from: stop.source.snapshotAt), let retrieved = dates.date(from: stop.source.retrievedAt),
-                  snapshot <= now.addingTimeInterval(300), now.timeIntervalSince(snapshot) <= 7 * 86_400,
-                  retrieved <= now.addingTimeInterval(300), now.timeIntervalSince(retrieved) <= 86_400 else {
+                  stop.hasValidSource(at: now, requireFresh: true) else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
             try stop.access?.validate(place: stop, now: now, requireFresh: true)
@@ -285,7 +388,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
             minimumPosition = position
-            if let photo = stop.photo { try validatePhoto(photo, stop: stop) }
+            if let photo = stop.photo {
+                // Fresh DTOs carry the canonical file URL. Historical stored
+                // photo records keep their previous validation contract.
+                guard photo.url.query == nil else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+                try validatePhoto(photo, stop: stop)
+            }
         }
         if let web = result["webResearch"] as? [String: Any] {
             let evidence = try JSONDecoder().decode(DynamicWebResearch.self, from: JSONSerialization.data(withJSONObject: web))
@@ -343,9 +451,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         guard stops.count <= 3, Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
-                  stop.id.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil,
-                  stop.source.provider == "openstreetmap", stop.source.license == "ODbL-1.0",
-                  stop.source.url.absoluteString == "https://www.openstreetmap.org/" + stop.id.dropFirst(4).replacingOccurrences(of: ":", with: "/") else {
+                  stop.hasValidSource(at: .now, requireFresh: false) else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
             try stop.access?.validate(place: stop)
@@ -356,7 +462,8 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     static func validatePhoto(_ photo: DynamicResearchStop.Photo, stop: DynamicResearchStop) throws {
         let licenses = ["CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
             "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/", "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
-            "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/"]
+            "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+            "CC BY 3.0 de": "https://creativecommons.org/licenses/by/3.0/de/"]
         let identityURLs: [URL] = [photo.sourceURL, photo.licenseURL, photo.placeSourceURL]
         for url in identityURLs {
             guard url.user == nil, url.password == nil, url.query == nil, url.fragment == nil, url.port == nil else {

@@ -53,9 +53,16 @@ struct DynamicResearchStopsView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 webStatus(for: stop).font(.caption).foregroundStyle(.secondary)
                                     .accessibilityIdentifier("route.evidence.\(stop.id)")
-                                Link("OpenStreetMap source", destination: stop.source.url).font(.caption).frame(minHeight: 44)
-                                Text("© OpenStreetMap contributors · ODbL 1.0").font(.caption2).foregroundStyle(.secondary)
-                                Text("Source date: \(String(stop.source.snapshotAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                if let snapshotAt = stop.source.snapshotAt {
+                                    Link("OpenStreetMap source", destination: stop.source.url).font(.caption).frame(minHeight: 44)
+                                    Text("© OpenStreetMap contributors · ODbL 1.0").font(.caption2).foregroundStyle(.secondary)
+                                    Text("Source date: \(String(snapshotAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                } else if let revision = stop.source.revision {
+                                    Link("Wikidata source", destination: stop.source.url).font(.caption).frame(minHeight: 44)
+                                    Text("Wikidata contributors · CC0").font(.caption2).foregroundStyle(.secondary)
+                                    Text("Entity revision: \(revision) · Modified: \(String(stop.source.updatedAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                    Text("Retrieved: \(String(stop.source.retrievedAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                }
                             }
                         } label: {
                             Text("Sources & details").frame(minHeight: 44)
