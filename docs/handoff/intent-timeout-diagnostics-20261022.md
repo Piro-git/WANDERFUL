@@ -13,3 +13,7 @@ Every completed explicit probe returns to the existing AppShell with the same pl
 ## Prepared verification
 
 Seven focused offline regression methods cover the 60-second request and absence of timeout retry, closed numeric transport diagnostics without sensitive error content, response binding and receipt guard categories, status/invalid-JSON categories, clearing after the existing session refresh, and default-off diagnostic inactivity. These methods are prepared but have not been executed at this checkpoint. `git diff --check` passes. Current source test results must not be inferred from historical parent tests. One incremental Device build may run only after checking current space and the existing DerivedData cache, with the 2 GiB floor. No simulator, download, signing, installation, app launch or provider call is part of this source preparation.
+
+## Compile correction
+
+The first current-source device build rejected a direct call from the probe View to the planner's file-private failure transition. A narrow private-owner-only `rejectUnacceptedOwnerProbeSuggestions()` method now performs that transition inside the planner's own file and leaves all other states untouched. The failed build is retained separately; it is not a PASS. The corrected source requires its own device build result.

@@ -307,9 +307,8 @@ struct OwnerNativeHTTPProbeView: View {
         defer {
             // A decoded suggestion alone is not technical acceptance. Preserve
             // the normal error/clarification states and never generate on exit.
-            if !acceptedRoute, case .suggestionsReady = planner.state {
-                planner.transitionToFailure(OutdoorAdventurePlanningClientFailure.invalidResponse,
-                    requestID: nil, originalPrompt: planner.prompt, stage: .preparation, preparedAttempt: nil)
+            if !acceptedRoute {
+                planner.rejectUnacceptedOwnerProbeSuggestions()
             }
             presentsPlannerUI = true
         }

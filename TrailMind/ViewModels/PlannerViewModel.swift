@@ -771,6 +771,16 @@ final class PlannerViewModel {
 
     func consumeGeneratedRoute() -> TrailRoute? { nil }
 
+    #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+    /// A decoded private probe result still requires actual technical acceptance.
+    /// This only changes existing local presentation state, never starts work.
+    func rejectUnacceptedOwnerProbeSuggestions() {
+        guard case .suggestionsReady = state else { return }
+        transitionToFailure(PlannerIssue.unverifiedRoutes, requestID: nil,
+            originalPrompt: prompt, stage: .preparation, preparedAttempt: nil)
+    }
+    #endif
+
     /// Compatibility waiter used by deterministic tests; planning starts at submission.
     func generate() async {
         let task = planningTask
