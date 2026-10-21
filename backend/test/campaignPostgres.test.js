@@ -66,7 +66,8 @@ test('real local PostgreSQL + actual Vercel/P256 HTTP composition, strict claims
       return Response.json(f.response(body.points.map(([longitude,latitude])=>({latitude,longitude}))));
     }
     if(u.hostname==='overpass-api.de'){
-      const query=new URLSearchParams(init.body).get('data'),elements=query.includes('->.pois')?f.elements:f.places.map(p=>({type:'node',id:Number(p.id.split(':').at(-1)),lat:p.coordinate.latitude,lon:p.coordinate.longitude,version:1,timestamp:new Date().toISOString(),tags:{name:p.name,tourism:'viewpoint',wikimedia_commons:'File:Fixture.jpg'}}));
+      const query=new URLSearchParams(init.body).get('data');if(query==='[out:json][timeout:5];node(0);out;')return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements:[]});
+      const elements=query.includes('->.pois')?f.elements:f.places.map(p=>({type:'node',id:Number(p.id.split(':').at(-1)),lat:p.coordinate.latitude,lon:p.coordinate.longitude,version:1,timestamp:new Date().toISOString(),tags:{name:p.name,tourism:'viewpoint',wikimedia_commons:'File:Fixture.jpg'}}));
       return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements});
     }
     if(u.hostname==='commons.wikimedia.org')return Response.json({query:{pages:[{title:'File:Fixture.jpg',imageinfo:[{thumburl:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Fixture.jpg/800px-Fixture.jpg',mime:'image/jpeg',extmetadata:{LicenseShortName:{value:'CC BY 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by/4.0/'},Artist:{value:'Synthetic photographer'}}}]}]}});

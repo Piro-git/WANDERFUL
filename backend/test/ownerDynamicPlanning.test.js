@@ -63,7 +63,7 @@ test('unavailable durable storage, expired window, mapped-only/legacy schema and
   assert.equal((await expired.plan(body(),context())).statusCode,403);
 });
 
-for(const protocol of ['interactions','generate_content'])test(`actual global composition preserves intent/routing and charges research protocol ${protocol} before fetch`,async()=>{
+for(const [protocol,sourceFailover] of [['interactions',false],['generate_content',false],['generate_content',true]])test(`actual global composition preserves intent/routing and charges research protocol ${protocol} before fetch; sourceFailover=${sourceFailover}`,async()=>{
   const fixture=JSON.parse(readFileSync(new URL('../../TrailMindTests/Fixtures/dynamic-research-offline.json',import.meta.url))),events=[];
   const repo=repository(events);let turns=0;
   const call=(name,args)=>({type:'function_call',id:randomUUID(),name,arguments:args});
@@ -88,7 +88,8 @@ for(const protocol of ['interactions','generate_content'])test(`actual global co
       assert.ok(JSON.stringify(input.input).includes(prompt));
       return Response.json({status:'requires_action',steps:turns++===0?[call('search_places',{radiusMeters:5000,kinds:['viewpoint']})]:[call('route_itinerary',{placeIds:fixture.route.places.map(p=>p.id)})]});
     }
-    if(u.hostname==='overpass-api.de')return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements:fixture.route.places.map((p,i)=>({type:'node',id:i+1,version:1,timestamp:'2020-01-01T00:00:00Z',lat:p.coordinate.latitude,lon:p.coordinate.longitude,tags:{name:p.name,tourism:'viewpoint'}}))});
+    if(sourceFailover&&u.hostname==='overpass-api.de')return new Response('Synthetic observed gateway failure',{status:502});
+    if(['overpass-api.de','overpass.private.coffee'].includes(u.hostname))return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements:fixture.route.places.map((p,i)=>({type:'node',id:i+1,version:1,timestamp:'2020-01-01T00:00:00Z',lat:p.coordinate.latitude,lon:p.coordinate.longitude,tags:{name:p.name,tourism:'viewpoint'}}))});
     if(u.hostname==='graphhopper.com')return Response.json({paths:[fixture.route.path],snapped_waypoints:fixture.route.path.points});
     assert.fail('unexpected upstream');
   }});
@@ -98,6 +99,7 @@ for(const protocol of ['interactions','generate_content'])test(`actual global co
   assert.equal(events[0][1].planning.keyId,keyId);assert.equal(events[0][1].planning.admitRequest,true);
   assert.equal(events.filter(e=>e[0]==='reserve'&&e[1].provider==='google').length,protocol==='generate_content'?7:5);
   assert.equal(events.filter(e=>e[0]==='reserve'&&e[1].provider==='graphhopper').length,1);
+  if(sourceFailover){assert.equal(events.filter(e=>e[0]==='fetch'&&e[1]==='overpass-api.de').length,1);assert.ok(events.some(e=>e[0]==='fetch'&&e[1]==='overpass.private.coffee'));}
   assert.equal(events.at(-1)[0],'release');
 });
 

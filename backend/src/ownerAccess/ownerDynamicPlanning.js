@@ -14,6 +14,7 @@ import {dwdQuery,harzQuery} from '../dynamicResearch/conditionSources.js';
 import {REVIEWED_SOURCE_HOSTS} from '../dynamicResearch/sourceDocuments.js';
 import {createIntentSessionEndpoint} from '../appAttest/intentSessionEndpoint.js';
 import {parseIntentEndpoint} from '../parseIntent.js';
+import {createOverpassSourceFetch} from './overpassSourceFetch.js';
 import {safePrivateFailure} from './privatePlanningDiagnostics.js';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -71,6 +72,7 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
       else {validateDynamicRequest(body);if(body.researchMode!=='web_and_map'||(configuration.supplement||configuration.followup||configuration.acceptance)&&body.schemaVersion!==3)throw Error();}}
     catch{return failure(400,'invalid_request');}
     let access,providerBudgetError,campaignStage,campaignStopped=false;
+    const overpassSourceFetch=createOverpassSourceFetch({fetchImpl});
     const authorizer={async authorize({headers,cost,signal}){
       if(signal?.aborted||now()>=configuration.expiresAt)throw appAttestError('authorization_unavailable');
       const value=headers.authorization;
@@ -125,7 +127,9 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
       const mapped=target.origin==='https://overpass-api.de'&&target.pathname==='/api/interpreter'&&init.method==='POST'||
         target.origin==='https://www.wikidata.org'&&/^\/wiki\/Special:EntityData\/Q[1-9][0-9]*\.json$/.test(target.pathname)&&(init.method??'GET')==='GET'||
         target.origin==='https://commons.wikimedia.org'&&target.pathname==='/w/api.php'&&target.searchParams.get('action')==='query'&&target.searchParams.get('prop')==='imageinfo'&&(init.method??'GET')==='GET';
-      if(mapped)return fetchImpl(url,{...init,redirect:'error'});
+      if(mapped)return target.origin==='https://overpass-api.de'
+        ?overpassSourceFetch(target,{...init,redirect:'error'})
+        :fetchImpl(url,{...init,redirect:'error'});
       const official=(init.method??'GET')==='GET'&&target.protocol==='https:'&&!target.port&&
         (REVIEWED_SOURCE_HOSTS.includes(target.hostname)||target.origin===new URL(dwdQuery([5,47,6,48])).origin&&target.pathname==='/geoserver/wfs'||
           target.origin===new URL(harzQuery([10.5,51.7,10.6,51.8])).origin&&target.pathname===new URL(harzQuery([10.5,51.7,10.6,51.8])).pathname);
