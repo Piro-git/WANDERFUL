@@ -208,8 +208,12 @@ struct OwnerNativeHTTPProbeView: View {
     @State private var started = false
 
     static var shouldWithholdRouteUI: Bool {
-        ProcessInfo.processInfo.arguments.contains("--wanderful-native-http-probe") ||
-            (OwnerCampaignRuntime.isConfigured() && Bundle.main.object(forInfoDictionaryKey: "WANDERFUL_OWNER_CAMPAIGN_STAGE") as? String == "http")
+        shouldWithholdRouteUI(arguments: ProcessInfo.processInfo.arguments)
+    }
+
+    static func shouldWithholdRouteUI(arguments: [String]) -> Bool {
+        // Campaign metadata gates network access, never the normal UI or saved routes.
+        arguments.contains("--wanderful-native-http-probe")
     }
 
     var body: some View {

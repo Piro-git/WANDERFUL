@@ -81,6 +81,33 @@ final class OwnerCampaignRuntimeTests: XCTestCase {
             XCTAssertFalse(FileManager.default.fileExists(atPath: f.directory.appendingPathComponent(f.binding.campaignID + ".http.claimed").path))
         }
     }
+    func testRouteUIRequiresAnExplicitProbeLaunchArgument() {
+        for arguments in [[], ["TrailMind"], ["TrailMind", "--unrelated-option"],
+                          ["TrailMind", "--wanderful-native-http-probe-disabled"]] {
+            XCTAssertFalse(OwnerNativeHTTPProbeView.shouldWithholdRouteUI(arguments: arguments))
+        }
+        XCTAssertTrue(OwnerNativeHTTPProbeView.shouldWithholdRouteUI(
+            arguments: ["TrailMind", "--wanderful-native-http-probe"]))
+    }
+
+    func testNormalLaunchKeepsRouteUIWhileExpiredHTTPCampaignStillBlocksTraffic() async throws {
+        let arguments = ["TrailMind"]
+        let f = try fixture(arguments: arguments)
+        defer { try? FileManager.default.removeItem(at: f.directory) }
+        XCTAssertEqual(f.metadata["WANDERFUL_OWNER_CAMPAIGN_STAGE"], "http")
+        let expiredAt = f.binding.expiresAt.addingTimeInterval(1)
+        let expired = OwnerCampaignRuntime(metadata: f.metadata, directory: f.directory,
+            arguments: arguments, researchConfigurationAllowed: true, now: { expiredAt })
+
+        XCTAssertFalse(OwnerNativeHTTPProbeView.shouldWithholdRouteUI(arguments: arguments))
+        do { try await expired.validateConfiguration(); XCTFail("Expired campaign admitted") } catch { }
+        do { try await expired.beforeSend(request(f, path: "/api/owner-access/challenge"))
+            XCTFail("Expired campaign opened traffic") } catch { }
+        XCTAssertEqual(try Data(contentsOf: f.directory.appendingPathComponent("http-permit.json")), f.permit)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:
+            f.directory.appendingPathComponent(f.binding.campaignID + ".http.claimed").path))
+    }
+
     func testDurableClaimSurvivesRelaunchAndReplayedPermit() async throws {
         let f = try fixture(); defer { try? FileManager.default.removeItem(at: f.directory) }
         _ = try await f.runtime.claimHTTPPermit()
