@@ -54,7 +54,7 @@ test("standalone HTTP routes normalize real parser/provider envelopes and reserv
     const request=JSON.parse(init.body);
     assert.equal(request.tools,undefined);
     assert.equal(request.model,"gemini-3.5-flash");
-    return Response.json({steps:[{type:"model_output",content:[{type:"text",text:JSON.stringify({
+    return Response.json({status:"completed",steps:[{type:"model_output",content:[{type:"text",text:JSON.stringify({
       activityType:"hiking",routeType:"pointToPoint",startLocationQuery:"Brandenburger Tor, Berlin",
       endLocationQuery:"Siegessäule, Berlin",targetDistanceKm:null,confidence:0.95
     })}]}]});

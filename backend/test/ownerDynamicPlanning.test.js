@@ -6,6 +6,7 @@ import {request as httpRequest} from 'node:http';
 import {ownerServiceConfiguration,createOwnerService} from '../src/ownerAccess/ownerService.js';
 import {ownerDynamicPlanningConfiguration,createOwnerDynamicPlanningEndpoints,OWNER_PLANNING_CAPS} from '../src/ownerAccess/ownerDynamicPlanning.js';
 import {appAttestError} from '../src/appAttest/appAttestErrors.js';
+import {createPrivatePlanningLogger} from '../src/ownerAccess/privatePlanningDiagnostics.js';
 const clock=Date.now();
 const keyId=randomBytes(32).toString('base64url');
 const config=()=>({NODE_ENV:'production',OWNER_ACCESS_ENABLED:'true',OWNER_ACCESS_DYNAMIC_RESEARCH_ENABLED:'true',OWNER_ACCESS_ORIGIN:'https://owner.example.com',
@@ -38,6 +39,17 @@ for(const denied of ['route_session_invalid','route_session_expired','route_sess
       fetchImpl:()=>{calls++;assert.fail('network after denied auth');}});
     const result=await endpoint.plan(body(),context());assert.notEqual(result.statusCode,200);assert.equal(result.payload.error.code,denied);assert.equal(calls,0);
   });
+
+test('campaign epoch must be supplied by operator activation; legacy environment expiry never activates or extends it',()=>{
+  const sourceIdentity={commit:'a'.repeat(40),backendTree:'b'.repeat(40),proofSHA256:'c'.repeat(64)};
+  const env={...config(),OWNER_ACCESS_CAMPAIGN_ENABLED:'true',OWNER_ACCESS_CAMPAIGN_ID:'workflow-epoch-fixture-20261015',VERCEL_ENV:'preview',VERCEL_URL:'owner.example.com',VERCEL_PROJECT_ID:'prj_s58Xlu24J4AkuvUIjDaX5Uc454R7',VERCEL_DEPLOYMENT_ID:'dpl_fixture'};
+  assert.throws(()=>ownerDynamicPlanningConfiguration(env,{now:clock,sourceIdentity}));
+  const expiry=new Date(clock+1_200_000).toISOString();
+  for(const legacy of [undefined,'2000-01-01T00:00:00.000Z',new Date(clock+86_400_000).toISOString()]){
+    const c=ownerDynamicPlanningConfiguration({...env,OWNER_ACCESS_TEST_EXPIRES_AT:legacy},{now:clock,sourceIdentity,activationExpiresAt:expiry});assert.equal(c.expiresAt,Date.parse(expiry));
+  }
+  for(const expiry of [new Date(clock).toISOString(),new Date(clock+1_800_001).toISOString()])assert.throws(()=>ownerDynamicPlanningConfiguration(env,{now:clock,sourceIdentity,activationExpiresAt:expiry}));
+});
 
 test('unavailable durable storage, expired window, mapped-only/legacy schema and missing token fail closed',async()=>{
   const cfg=ownerDynamicPlanningConfiguration(config(),{now:clock}),events=[];
@@ -143,4 +155,64 @@ test('reviewed supplement binding is server-selected and schema4 cannot spend it
  assert.equal((await endpoint.plan({...body(),schemaVersion:4},context())).statusCode,400);assert.equal(events.length,0);
  await endpoint.plan(body(),context());assert.deepEqual(events[0][1].planning.supplement,cfg.supplement);
  await endpoint.parseIntent({prompt,locale:'en'},context());assert.deepEqual(events.at(-1)[1].planning.supplement,cfg.supplement);
+});
+
+for(const throwingLogger of [false,true])test(`private intent logs the final safe transport classification; throwing logger ${throwingLogger}`,async()=>{
+  const events=[],logs=[],privateValue='SYNTHETIC_PRIVATE_TRANSPORT_BODY';let calls=0;
+  const logger=throwingLogger?{info(){throw Error(privateValue);}}:createPrivatePlanningLogger({info:row=>logs.push(row)});
+  const endpoint=createOwnerDynamicPlanningEndpoints({repository:repository(events),configuration:ownerDynamicPlanningConfiguration(config(),{now:clock}),now:()=>clock,logger,
+    fetchImpl:async()=>{calls++;throw Object.assign(Error(privateValue),{cause:Error(privateValue),body:privateValue});}});
+  const result=await endpoint.parseIntent({prompt,locale:'en'},context());
+  assert.equal(result.statusCode,503);assert.equal(result.payload.error.code,'intent_unavailable');
+  assert.equal(calls,1);assert.equal(events.filter(e=>e[0]==='reserve').length,1);assert.equal(events.filter(e=>e[0]==='release').length,1);
+  assert.ok(!JSON.stringify(result).includes('diagnostic'));assert.ok(!JSON.stringify([...logs,result]).includes(privateValue));
+  if(!throwingLogger){
+    assert.equal(logs.length,2);
+    assert.deepEqual(logs.at(-1),{event:'owner_provider_attempt_failed',provider:'google',phase:'intent',diagnosticIntentReason:'transport_error',
+      diagnosticIntentResponseLimitBytes:65536,diagnosticIntentDeadlineMs:15000,diagnosticCode:'intent_unavailable',diagnosticStage:'intent_http'});
+  }
+});
+
+for(const [status,code] of [[429,'rate_limited'],[503,'intent_unavailable']])test(`private intent records upstream HTTP ${status} without logging provider body or retrying`,async()=>{
+  const events=[],logs=[],privateValue='SYNTHETIC_PRIVATE_HTTP_BODY';let calls=0;
+  const endpoint=createOwnerDynamicPlanningEndpoints({repository:repository(events),configuration:ownerDynamicPlanningConfiguration(config(),{now:clock}),now:()=>clock,
+    logger:createPrivatePlanningLogger({info:row=>logs.push(row)}),fetchImpl:async()=>{calls++;return new Response(privateValue,{status});}});
+  const result=await endpoint.parseIntent({prompt,locale:'en'},context()),row=logs.at(-1);
+  assert.equal(result.statusCode,503);assert.equal(result.payload.error.code,code);assert.equal(calls,1);
+  assert.equal(row.event,'owner_provider_attempt_failed');assert.equal(row.diagnosticCode,code);assert.equal(row.diagnosticStage,'intent_http');
+  assert.equal(row.diagnosticIntentReason,'http_status');assert.equal(row.diagnosticIntentHTTPStatus,status);
+  assert.equal(events.filter(e=>e[0]==='reserve').length,1);assert.equal(events.filter(e=>e[0]==='release').length,1);
+  assert.ok(!JSON.stringify([...logs,result]).includes(privateValue));assert.ok(!JSON.stringify(result).includes('diagnostic'));
+});
+
+test('private intent distinguishes the 15-second provider deadline without waiting or retrying',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const events=[],logs=[];let calls=0,upstreamSignal,started;
+  const fetchStarted=new Promise(resolve=>{started=resolve;});
+  const endpoint=createOwnerDynamicPlanningEndpoints({repository:repository(events),configuration:ownerDynamicPlanningConfiguration(config(),{now:clock}),now:()=>clock,
+    logger:createPrivatePlanningLogger({info:row=>logs.push(row)}),fetchImpl:async(_url,init)=>{
+      calls++;upstreamSignal=init.signal;started();return new Promise((_resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new DOMException('Synthetic upstream abort','AbortError')),{once:true}));
+    }});
+  const pending=endpoint.parseIntent({prompt,locale:'en'},context());await fetchStarted;
+  t.mock.timers.tick(14999);assert.equal(upstreamSignal.aborted,false);
+  t.mock.timers.tick(1);const result=await pending,row=logs.at(-1);
+  assert.equal(result.statusCode,504);assert.equal(result.payload.error.code,'intent_timed_out');assert.equal(upstreamSignal.aborted,true);
+  assert.equal(row.diagnosticCode,'intent_timed_out');assert.equal(row.diagnosticStage,'intent_http');
+  assert.equal(row.diagnosticIntentReason,'timeout');assert.equal(row.diagnosticIntentDeadlineMs,15000);assert.equal(row.diagnosticIntentHTTPStatus,undefined);
+  assert.equal(calls,1);assert.equal(events.filter(e=>e[0]==='reserve').length,1);assert.equal(events.filter(e=>e[0]==='release').length,1);
+  assert.ok(!JSON.stringify(result).includes('diagnostic'));
+});
+
+test('private intent distinguishes caller cancellation from its provider deadline',async()=>{
+  const events=[],logs=[],caller=new AbortController();let calls=0,started;
+  const fetchStarted=new Promise(resolve=>{started=resolve;});
+  const endpoint=createOwnerDynamicPlanningEndpoints({repository:repository(events),configuration:ownerDynamicPlanningConfiguration(config(),{now:clock}),now:()=>clock,
+    logger:createPrivatePlanningLogger({info:row=>logs.push(row)}),fetchImpl:async(_url,init)=>{
+      calls++;started();return new Promise((_resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new DOMException('Synthetic caller abort','AbortError')),{once:true}));
+    }});
+  const pending=endpoint.parseIntent({prompt,locale:'en'},{...context(),signal:caller.signal});await fetchStarted;caller.abort();
+  const result=await pending,row=logs.at(-1);
+  assert.equal(result.statusCode,499);assert.equal(result.payload.error.code,'request_cancelled');
+  assert.equal(row.diagnosticCode,'request_cancelled');assert.equal(row.diagnosticStage,'intent_http');assert.equal(row.diagnosticIntentReason,'caller_cancelled');
+  assert.equal(calls,1);assert.equal(events.filter(e=>e[0]==='reserve').length,1);assert.equal(events.filter(e=>e[0]==='release').length,1);
 });

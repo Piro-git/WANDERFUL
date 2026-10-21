@@ -102,7 +102,12 @@ export function createVercelHandler(options = {}) {
 export function createVercelEntrypoint(options={}){
   const publicHandler=createVercelHandler(options);
   const ownerHandler=createVercelPrivateOwnerHandler(options);
-  return (request,response)=>isPrivateOwnerPath(request.url)?ownerHandler(request,response):publicHandler(request,response);
+  const campaignEnabled=(options.env??process.env).OWNER_ACCESS_CAMPAIGN_ENABLED==='true';
+  return (request,response)=>{
+    if(isPrivateOwnerPath(request.url))return ownerHandler(request,response);
+    if(campaignEnabled)return sendJson(response,404,{error:{code:'not_found',message:'Not found.'}});
+    return publicHandler(request,response);
+  };
 }
 
 export default createVercelEntrypoint();

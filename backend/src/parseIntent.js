@@ -197,6 +197,7 @@ async function parseWithGoogle(request, env, options = {}) {
       },
       body: JSON.stringify({
         model,
+        ...(model==='gemini-3.8-flash'?{generation_config:{thinking_level:'low'}}:{}),
         input: `${SYSTEM_PROMPT}\n\nInput:\n${userPrompt(request)}`,
         response_format: googleResponseFormat
       })

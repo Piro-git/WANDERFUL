@@ -9,6 +9,7 @@ import {createDynamicPlaceSearch,createNamedPlaceResolver} from './places.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
+import {createDynamicCircuitRouter} from './circuitRouting.js';
 import {selectedPlanningConfiguration} from '../llmPlanning/adapters/selectedIntentPlanningAdapter.js';
 
 export function selectedWebResearchFactory(env){
@@ -27,12 +28,13 @@ export function createCurrentInformationDependency({env,fetchImpl,observeResearc
   });
 }
 
-export function createDynamicDependencies({callBudget,env,fetchImpl,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl}) {
+export function createDynamicDependencies({callBudget,env,fetchImpl,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay}) {
   const config=selectedPlanningConfiguration(env);
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   // Explicit descriptive client identification is required before any public source request.
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
+  const route=createDynamicItineraryRouter({provider,onPrivateReplay});
   return {
     ...(callBudget?{callBudget}:{}),
     ...(webResearchEnabled ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse})} : {}),
@@ -46,6 +48,7 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
     resolve:createNamedPlaceResolver({fetchImpl,userAgent}),
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
-    route:createDynamicItineraryRouter({provider})
+    route,
+    routeCandidates:createDynamicCircuitRouter({route})
   };
 }

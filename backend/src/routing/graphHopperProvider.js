@@ -47,6 +47,8 @@ export function createGraphHopperProvider(options = {}) {
       }
       const upstreamRequest = buildGraphHopperRequest(request, configuration, context);
 
+      if(options.onPrivateReplay)await options.onPrivateReplay({type:'provider_request',payload:JSON.parse(upstreamRequest.init.body)});
+
       if (context.signal?.aborted) throw routeError("request_cancelled");
       const circuitToken = circuit.acquire(configuration.circuit);
       if (!circuitToken) throw routeError("routing_unavailable");
@@ -84,6 +86,7 @@ export function createGraphHopperProvider(options = {}) {
           maximumErrorResponseBytes: configuration.maximumErrorResponseBytes
         });
         assertProviderRequestActive({ timedOut, clientSignal: context.signal });
+        if(options.onPrivateReplay)await options.onPrivateReplay({type:'provider_response',response:result});
         circuit.settle(circuitToken, "success");
         return result;
       } catch (error) {
@@ -91,6 +94,7 @@ export function createGraphHopperProvider(options = {}) {
           timedOut,
           clientSignal: context.signal
         });
+        if(options.onPrivateReplay)try{await options.onPrivateReplay({type:'provider_failure',code:normalized.code});}catch{ /* Terminal/unknown runs remain sealed; their earlier capture is explicitly partial. */ }
         circuit.settle(circuitToken, providerCircuitOutcome(normalized));
         throw normalized;
       } finally {

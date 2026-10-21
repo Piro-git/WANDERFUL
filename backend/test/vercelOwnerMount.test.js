@@ -39,6 +39,14 @@ test('disabled/missing owner credentials cannot weaken public Vercel admission',
  const owner=response();await handler({method:'GET',url:'/api/private-owner/readyz',headers:{}},owner);assert.equal(owner.status,503);assert.equal(owner.body.error.code,'owner_access_unavailable');
 });
 
+test('opted campaign exposes only private owner namespace and never reaches a public provider or database handler',async()=>{
+ const handler=createVercelEntrypoint({env:{NODE_ENV:'production',OWNER_ACCESS_CAMPAIGN_ENABLED:'true'},PoolClass:class{constructor(){assert.fail('public campaign pool');}}});
+ for(const path of ['/healthz','/readyz','/api/parse-intent','/api/llm-plan-route','/api/route','/api/app-attest/register']){
+  const res=response();await handler({method:path.endsWith('z')?'GET':'POST',url:path,headers:{}},res);assert.equal(res.status,404);
+ }
+ const owner=response();await handler({method:'GET',url:'/api/private-owner/readyz',headers:{}},owner);assert.equal(owner.status,503);
+});
+
 class SyntheticPool {
  constructor(config){assert.equal(config.ssl.rejectUnauthorized,true);this.roleValid=true;this.guardActive=true;this.keyActive=true;this.queries=0;}
  on(){}async end(){}

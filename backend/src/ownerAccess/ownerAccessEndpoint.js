@@ -17,15 +17,18 @@ export function createOwnerAccessEndpoint(options = {}) {
   const repository = options.repository;
   const now = options.now ?? Date.now;
   const random = options.randomBytes ?? randomBytes;
+  const notAfter=options.notAfter??Infinity;
+  const validDeadline=options.notAfter===undefined||(Number.isSafeInteger(options.notAfter)&&options.notAfter>0);
   let origin;
   try { origin = canonicalOwnerOrigin(options.origin); } catch { /* Disabled below. */ }
-  const enabled = options.enabled === true && origin && repository &&
+  const enabled = options.enabled === true && validDeadline && origin && repository &&
     (options.environment === "test" || repository.isDurable === true) &&
     ["findActiveOwnerKey", "consumeOwnerOperation", "createOwnerChallenge",
       "findOwnerChallenge", "exchangeOwnerChallenge"].every((name) => typeof repository[name] === "function");
 
   return async function ownerAccessEndpoint(path, body, context = {}) {
     if (!enabled) return failure(503, "owner_access_unavailable");
+    if(now()>=notAfter)return failure(403,'owner_access_expired');
     if (![OWNER_CHALLENGE_PATH, OWNER_SESSION_PATH].includes(path)) return failure(404, "not_found");
     try {
       exactFields(body, path === OWNER_CHALLENGE_PATH
@@ -39,6 +42,7 @@ export function createOwnerAccessEndpoint(options = {}) {
         edgeIdentity: context.edgeIdentity, keyId, ...LIMITS
       }) !== true) return failure(429, "owner_access_rate_limited");
       const key = await repository.findActiveOwnerKey({ keyId });
+      if(now()>=notAfter)return failure(403,'owner_access_expired');
       if (!key) return failure(403, "owner_access_denied");
       const publicKey = ownerPublicKey(key.publicKeySPKI, keyId);
       if (typeof key.installationId !== "string" || !/^owner:[A-Za-z0-9_-]{16,128}$/.test(key.installationId)) {
@@ -47,7 +51,7 @@ export function createOwnerAccessEndpoint(options = {}) {
       if (path === OWNER_CHALLENGE_PATH) {
         const challengeId = freshBytes(random, 24).toString("base64url");
         const challenge = freshBytes(random, 32);
-        const expiresAt = now() + LIMITS.challengeTtlMs;
+        const expiresAt = Math.min(notAfter,now() + LIMITS.challengeTtlMs);
         if (await repository.createOwnerChallenge({
           keyId, installationId: key.installationId, challengeId, challenge,
           origin, expiresAt
@@ -70,7 +74,8 @@ export function createOwnerAccessEndpoint(options = {}) {
         return failure(401, "owner_access_invalid_proof");
       }
       const token = freshBytes(random, 32).toString("base64url");
-      const expiresAt = now() + LIMITS.sessionTtlMs;
+      const expiresAt = Math.min(notAfter,now() + LIMITS.sessionTtlMs);
+      if(expiresAt<=now())return failure(403,'owner_access_expired');
       // One transaction: lock active allowlist key + challenge, check expiry using DB
       // time, consume once, insert session. Never reset installation/global budgets.
       const exchanged = await repository.exchangeOwnerChallenge({
@@ -79,6 +84,7 @@ export function createOwnerAccessEndpoint(options = {}) {
         maximumCost: LIMITS.sessionMaximumCost
       });
       if (exchanged !== true) return failure(401, "owner_access_invalid_proof");
+      if(now()>=notAfter)return failure(403,'owner_access_expired');
       return success({ routeSessionToken: token, expiresAt: iso(expiresAt), remainingCost: LIMITS.sessionMaximumCost });
     } catch {
       // Do not return database, provider, key, signature, or request details.

@@ -1,0 +1,22 @@
+{
+  "kind": "exact_production_function_extract_with_fixture_types_and_synthetic_inputs",
+  "synthetic": true,
+  "notLinkedAppOrLiveProof": true,
+  "nativeCommit": "674d11de286c9185c995bf246d2a6794d3bf0fa4",
+  "sourceFunctions": [
+    {
+      "file": "DynamicResearchPlanningClient.swift",
+      "fullFileSHA256": "719441b105f33e3f26cd24d9a841d4556a795692f9332ce509483efc29ea7840",
+      "functionExtractSHA256": "b8f36b595a6627fae1f1c153b36e5227ba5e23c27acde60ecdebf67735eec69a"
+    },
+    {
+      "file": "IntentParsingFoundation.swift",
+      "fullFileSHA256": "0c1f5c0dfc3056e7d17d1094bbef7b2213ed21484e1f1b171d3e157dc965df5d",
+      "functionExtractSHA256": "b1ef725d1435a729751d96c25626c479d52e8814c65e8c5ed5e7565d43862d2d"
+    }
+  ],
+  "intentBodyUTF8": "{\"prompt\":\"Plan a 12 km hiking loop from Ilsenburg with a waterfall.\",\"userLocationHint\":null,\"locale\":\"en\"}",
+  "planBodyUTF8": "{\"anchor\":{\"latitude\":51.865000000000002,\"longitude\":10.678000000000001},\"constraints\":{\"hardAvoidances\":[],\"maximumDistanceKm\":null,\"maximumDurationMinutes\":null,\"maximumElevationGainMeters\":null},\"end\":null,\"intent\":{\"activityType\":\"hiking\",\"difficulty\":null,\"routeType\":\"loop\",\"targetDistanceKm\":12},\"locale\":\"en\",\"locationName\":\"Ilsenburg\",\"parserSource\":\"remoteAI\",\"plannedStartAt\":null,\"preferences\":{\"avoidFeatures\":[],\"desiredFeatures\":[],\"distanceOrigin\":\"prompt\",\"preferenceOrigin\":\"prompt\",\"targetDurationMinutes\":null},\"prompt\":\"Plan a 12 km hiking loop from Ilsenburg with a waterfall.\",\"researchMode\":\"web_and_map\",\"schemaVersion\":3}",
+  "planRawSHA256": "8f17e1c03ed81c2ab2ff1a38f73c318ce505bc1c9fbd1db98dacaeb655656740",
+  "expectedCanonicalSHA256": "bc363cf12c8d233d48882447af0b661fff4be0a3d7818f87256115cd45e07e4e"
+}

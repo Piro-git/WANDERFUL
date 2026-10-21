@@ -57,8 +57,9 @@ test('a rejected route at the route budget stops before another provider attempt
   const deps=fixture([[search()],[route([0])],[route([1],'revision')]]);let attempted=0,enriched=0;
   deps.route=async()=>{attempted++;return {accepted:false,reasonCode:'hard_constraint_exceeded'};};
   deps.enrich=async()=>{enriched++;};
-  await assert.rejects(planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,routes:1}}),{code:'research_budget_exhausted'});
+  await assert.rejects(planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,routes:1}}),{code:'research_no_acceptable_route'});
   assert.equal(attempted,1);assert.equal(enriched,0);
+  assert.equal(deps.history.length,2); // no paid model correction when no route can be checked
 });
 
 test('mixed terminal batches cannot launch lookups or abandon failing siblings',async()=>{

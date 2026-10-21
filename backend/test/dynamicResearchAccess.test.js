@@ -47,6 +47,8 @@ test('one batch query for many candidates, no retry on 429 and caller cancellati
  await assert.rejects(lookup({places:[place],activityType:'hiking'}),{code:'rate_limited'});assert.equal(calls,1);
  await assert.rejects(lookup({places:[place],activityType:'hiking'},{signal:AbortSignal.abort()}),{code:'cancelled'});assert.equal(calls,1);
  const query=buildAccessQuery([place,{...place,id:'osm:node:2'}]);assert.ok(query.includes('node(id:1,2)'));assert.ok(!query.includes('around'));
+ assert.ok(query.includes('node(w.connections)->.continuations;way(bn.continuations)[highway]->.extensions;node(w.extensions)->.routingnodes;'));
+ assert.ok(query.endsWith('out meta geom 6000;')); // still one bounded batch, never a graph crawl
 });
 
 test('invalid shared-node identities cannot manufacture a connected path',()=>{

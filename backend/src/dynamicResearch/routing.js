@@ -6,7 +6,7 @@ import {validateRouteRequest} from '../routing/routeValidation.js';
 import {RouteError} from '../routing/routeErrors.js';
 
 // All geometry/statistics originate in the central routing provider; model output contains IDs only.
-export function createDynamicItineraryRouter({provider}) {
+export function createDynamicItineraryRouter({provider,onPrivateReplay}) {
   return async({request,places},{signal}={})=>{
     const {intent}=request;
     // The bounded pilot supports five provider locations including both endpoints.
@@ -23,17 +23,7 @@ export function createDynamicItineraryRouter({provider}) {
       if(constraints[key]!=null&&(!Number.isFinite(constraints[key])||constraints[key]<=0))throw new TypeError('invalid_research_constraints');
     }
     if(places.some(p=>p.access?.state==='excluded'))return {accepted:false,reasonCode:'access_excluded'};
-    const targets=places.map(p=>{
-      const a=p.access;
-      if(a?.state!=='documented'||a.target?.kind!=='entrance')return p.coordinate;
-      const t=a.target,poi=a.evidence?.find(e=>e.id===p.id);
-      const nodeID=Number(t.osmId?.split(':').at(-1));
-      if(a.placeId!==p.id||t.relationship!=='entrance_node_on_poi_boundary'||!validCoordinate(t.coordinate)||
-        !p.id.startsWith('osm:way:')||!t.osmId?.startsWith('osm:node:')||!Number.isSafeInteger(nodeID)||nodeID<=0||
-        !a.evidence?.some(e=>e.id===t.osmId)||!Array.isArray(poi?.nodeIds)||poi.nodeIds.length<4||
-        poi.nodeIds[0]!==poi.nodeIds.at(-1)||!poi.nodeIds.includes(nodeID)||t.poiVisitConfirmed!==false||t.remainingWalkMeters!==null)throw new TypeError('invalid_access_evidence');
-      return t.coordinate;
-    });
+    const targets=places.map(routingTargetForPlace);
     const points=[request.anchor,...targets,intent.routeType==='loop'?request.anchor:request.end];
     const targetEvidence=index=>{
       const place=places[index-1],target=targets[index-1];
@@ -44,6 +34,7 @@ export function createDynamicItineraryRouter({provider}) {
     };
     const routeRequest=validateRouteRequest({profile:intent.activityType==='biking'?'bike':'foot',routeType:intent.routeType,points,
       locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class','hike_rating']});
+    if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
     let providerResponse;
     try {
       providerResponse=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true});
@@ -121,6 +112,20 @@ export function createDynamicItineraryRouter({provider}) {
       explanation:target==null?'Gemini selected and ordered sourced places. GraphHopper calculated the route.':
         `Gemini selected and ordered sourced places. GraphHopper measured ${(path.distance/1000).toFixed(1)} km against your requested ${target} km.`};
   };
+}
+
+// Shared by proposal preflight and final provider request construction. A POI
+// center must not accidentally become a hard-limit bound for a mapped entrance.
+export function routingTargetForPlace(p) {
+  const a=p.access;
+  if(a?.state!=='documented'||a.target?.kind!=='entrance')return p.coordinate;
+  const t=a.target,poi=a.evidence?.find(e=>e.id===p.id);
+  const nodeID=Number(t.osmId?.split(':').at(-1));
+  if(a.placeId!==p.id||t.relationship!=='entrance_node_on_poi_boundary'||!validCoordinate(t.coordinate)||
+    !p.id.startsWith('osm:way:')||!t.osmId?.startsWith('osm:node:')||!Number.isSafeInteger(nodeID)||nodeID<=0||
+    !a.evidence?.some(e=>e.id===t.osmId)||!Array.isArray(poi?.nodeIds)||poi.nodeIds.length<4||
+    poi.nodeIds[0]!==poi.nodeIds.at(-1)||!poi.nodeIds.includes(nodeID)||t.poiVisitConfirmed!==false||t.remainingWalkMeters!==null)throw new TypeError('invalid_access_evidence');
+  return t.coordinate;
 }
 
 function flatGeometryStatisticsConflict(path) {

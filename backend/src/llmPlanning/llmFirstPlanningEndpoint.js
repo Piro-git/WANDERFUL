@@ -147,6 +147,7 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         fallbackAttemptCount = 0;
         const route = await planDynamicResearch(request, dependencies, {
           signal: context.signal, limits: dynamicResearchExecutionLimits(env),
+          onPrivateReplay:options.onPrivateReplay,
           onPrivateDiagnostic: value => {privateDiagnostic={...(privateDiagnostic??{}),...safePrivateProgress(value)};}
         });
         const payload = { schemaVersion: 3, state: "routed", route };

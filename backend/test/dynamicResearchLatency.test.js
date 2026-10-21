@@ -57,9 +57,9 @@ test('overall remaining deadline wins before routing even when the per-call30s h
  assert.equal(seen[0].signal.aborted,true);assert.equal(routed,0);assert.equal(quality,0);assert.equal(budget.snapshot().used.google,1);t.mock.timers.tick(5000);await tick();assert.equal(routed,0);
 });
 
-test('scarcity after selection aborts routing before quality/media with no duplicate reservations',async t=>{
+test('routing phase preserves finalization time and stops before quality/media with no duplicate reservations',async t=>{
  t.mock.timers.enable({apis:['setTimeout','Date']});const seen=[],budget=createPlanningCallBudget({google:11,graphhopper:3,selection:4});let routeSignal,quality=0,media=0;
- const deps={callBudget:budget,search:async()=>places,interact:createGeminiResearchInteraction({apiKey:'offline',model:'gemini-3.8-flash',fetchImpl:delayedFetch(19000,budget,seen)}),route:async(_,{signal})=>{routeSignal=signal;budget.reserveAttempt('graphhopper','route');return new Promise(resolve=>setTimeout(()=>resolve({accepted:true,statistics:{distanceMeters:12000},limitations:[]}),2000));},reviewPlan:async()=>{quality++;},enrich:async()=>{media++;}};
- const p=planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,deadlineMs:20000}}),rejected=assert.rejects(p,{code:'research_timed_out'});await tick();t.mock.timers.tick(19000);await tick();assert.equal(budget.snapshot().used.graphhopper,1);
- t.mock.timers.tick(1000);await rejected;assert.equal(routeSignal.aborted,true);t.mock.timers.tick(1000);await tick();assert.equal(quality,0);assert.equal(media,0);assert.equal(budget.snapshot().used.google,1);assert.equal(budget.snapshot().used.graphhopper,1);
+ const deps={callBudget:budget,search:async()=>places,interact:createGeminiResearchInteraction({apiKey:'offline',model:'gemini-3.8-flash',fetchImpl:delayedFetch(5000,budget,seen)}),route:async(_,{signal})=>{routeSignal=signal;budget.reserveAttempt('graphhopper','route');return new Promise(resolve=>setTimeout(()=>resolve({accepted:true,statistics:{distanceMeters:12000},limitations:[]}),10000));},reviewPlan:async()=>{quality++;},enrich:async()=>{media++;}};
+ const p=planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,deadlineMs:20000}}),rejected=assert.rejects(p,{code:'research_timed_out'});await tick();t.mock.timers.tick(5000);await tick();assert.equal(budget.snapshot().used.graphhopper,1);
+ t.mock.timers.tick(9000);await rejected;assert.equal(routeSignal.aborted,true);t.mock.timers.tick(1000);await tick();assert.equal(quality,0);assert.equal(media,0);assert.equal(budget.snapshot().used.google,1);assert.equal(budget.snapshot().used.graphhopper,1);
 });

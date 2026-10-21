@@ -28,7 +28,7 @@ export function ownerVercelDatabaseConfiguration(env){
 // Independent owner admission; public App-Attest configuration stays separate.
 // This adds only reserved owner paths to the existing project, never a fallback
 // from public authentication. Request headers cannot select a different role.
-export function createVercelPrivateOwnerHandler({env=process.env,PoolClass=pg.Pool,fetchImpl=globalThis.fetch}={}){
+export function createVercelPrivateOwnerHandler({env=process.env,PoolClass=pg.Pool,fetchImpl=globalThis.fetch,publicFetchImpl}={}){
   let runtime,inFlight;
   async function admit(){
     if(inFlight)return inFlight;
@@ -36,19 +36,23 @@ export function createVercelPrivateOwnerHandler({env=process.env,PoolClass=pg.Po
       if(env.OWNER_ACCESS_DYNAMIC_RESEARCH_ENABLED!=='true'||env.OWNER_ACCESS_ENABLED!=='true')return false;
       try{
         if(!runtime){
-          const configuration=ownerServiceConfiguration(env);
+          const campaign=env.OWNER_ACCESS_CAMPAIGN_ENABLED==='true';
+          const legacyConfiguration=campaign?undefined:ownerServiceConfiguration(env);
           const pool=new PoolClass(ownerVercelDatabaseConfiguration(env));
           pool.on('error',()=>{});
           try{
             const repository=new PostgresOwnerRepository({pool});
             await repository.readiness();
-            const handler=createOwnerRequestHandler({repository,configuration,fetchImpl,privatePrefix:true,logger:createPrivatePlanningLogger(console)});
+            const activationExpiresAt=campaign?await repository.campaignActivationExpiry({campaignId:env.OWNER_ACCESS_CAMPAIGN_ID,keyId:env.OWNER_ACCESS_KEY_ID}):undefined;
+            const configuration=legacyConfiguration??ownerServiceConfiguration(env,{activationExpiresAt});
+            const handler=createOwnerRequestHandler({repository,configuration,fetchImpl,publicFetchImpl,privatePrefix:true,logger:createPrivatePlanningLogger(console)});
             runtime={pool,repository,handler,configuration};
           }catch{await pool.end();return false;}
         }
         if(Date.now()>=runtime.configuration.dynamic.expiresAt)return false;
         await runtime.repository.readiness();
         await runtime.repository.planningWaveReadiness();
+        if(runtime.configuration.dynamic.campaign)await runtime.repository.campaignReadiness(runtime.configuration.dynamic.campaign);
         if(runtime.configuration.dynamic.supplement)await runtime.repository.planningSupplementReadiness(runtime.configuration.dynamic.supplement);
         if(runtime.configuration.dynamic.acceptance)await runtime.repository.planningAcceptanceReadiness(runtime.configuration.dynamic.acceptance);
         if(runtime.configuration.dynamic.followup)await runtime.repository.planningFollowupReadiness(runtime.configuration.dynamic.followup);

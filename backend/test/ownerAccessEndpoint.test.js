@@ -9,7 +9,7 @@ import {
 const origin = "https://owner.example.com";
 const context = { edgeIdentity: "trusted-edge-owner-test" };
 
-function fixture() {
+function fixture(overrides={}) {
   let clock = 1_800_000_000_000;
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const publicKeySPKI = publicKey.export({ format: "der", type: "spki" });
@@ -42,7 +42,7 @@ function fixture() {
       return true;
     }
   };
-  const options = { enabled: true, origin, environment: "test", repository, now: () => clock };
+  const options = { enabled: true, origin, environment: "test", repository, now: () => clock,...overrides };
   const endpoint = createOwnerAccessEndpoint(options);
   async function proof(overrides = {}) {
     const response = await endpoint(OWNER_CHALLENGE_PATH, { keyId }, context);
@@ -79,6 +79,21 @@ test("registered owner receives a short-lived opaque session; only token hash pe
   assert.equal(f.sessions[0].tokenHash.length, 64);
   assert.ok(!JSON.stringify(f.sessions).includes(result.payload.routeSessionToken));
   assert.equal(result.headers["Cache-Control"], "no-store");
+});
+
+test('campaign challenge and renewed session share the one absolute epoch, including a cold endpoint after expiry',async()=>{
+  const notAfter=1_800_000_030_000,f=fixture({notAfter});
+  const first=await f.endpoint(OWNER_SESSION_PATH,await f.proof(),context);
+  assert.equal(first.statusCode,200);assert.equal(Date.parse(first.payload.expiresAt),notAfter);
+  assert.ok([...f.challenges.values()].every(c=>c.expiresAt===notAfter));
+  f.advance(10_000);
+  const renewed=await f.endpoint(OWNER_SESSION_PATH,await f.proof(),context);
+  assert.equal(renewed.statusCode,200);assert.equal(Date.parse(renewed.payload.expiresAt),notAfter);
+  f.advance(20_001);
+  assert.equal((await f.endpoint(OWNER_CHALLENGE_PATH,{keyId:f.keyId},context)).statusCode,403);
+  const cold=createOwnerAccessEndpoint(f.options);
+  assert.equal((await cold(OWNER_CHALLENGE_PATH,{keyId:f.keyId},context)).statusCode,403);
+  assert.equal(f.sessions.length,2);
 });
 
 test("concurrent replay consumes a challenge exactly once", async () => {
