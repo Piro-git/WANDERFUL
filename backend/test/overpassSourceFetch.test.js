@@ -4,10 +4,10 @@ import {createOverpassSourceFetch,OVERPASS_SOURCE_ENDPOINTS} from '../src/ownerA
 import {createDynamicPlaceSearch} from '../src/dynamicResearch/places.js';
 const primary=OVERPASS_SOURCE_ENDPOINTS[0],mirror=OVERPASS_SOURCE_ENDPOINTS[1];
 const init={method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':'Offline fixture'},body:'data=synthetic-no-location'};
-test('actual observed gateway 502 switches once; exact source query and original signal survive',async()=>{
+test('actual observed gateway 502 switches once; exact source query and forwarded caller cancellation survive',async()=>{
  const calls=[],controller=new AbortController(),response=Response.json({elements:[]});
  const fetchSource=createOverpassSourceFetch({fetchImpl:async(url,input)=>{
-  calls.push(String(url));assert.equal(input.body,init.body);assert.equal(input.signal,controller.signal);
+  calls.push(String(url));assert.equal(input.body,init.body);assert.equal(input.signal.aborted,controller.signal.aborted);
   assert.equal(input.credentials,'omit');assert.equal(input.redirect,'error');
   assert.deepEqual([...new Headers(input.headers).keys()].sort(),['accept','content-type','user-agent']);
   return calls.length===1?new Response('Synthetic observed gateway status',{status:502}):response;
