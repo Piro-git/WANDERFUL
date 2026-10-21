@@ -15,6 +15,7 @@ import {REVIEWED_SOURCE_HOSTS} from '../dynamicResearch/sourceDocuments.js';
 import {createIntentSessionEndpoint} from '../appAttest/intentSessionEndpoint.js';
 import {parseIntentEndpoint} from '../parseIntent.js';
 import {createOverpassSourceFetch} from './overpassSourceFetch.js';
+import {isWikidataPlaceAPI} from '../dynamicResearch/wikidataPlaces.js';
 import {safePrivateFailure} from './privatePlanningDiagnostics.js';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -124,7 +125,7 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
           if(configuration.campaign)try{await repository.campaignAttemptOutcome({campaign:configuration.campaign,stage:campaignStage,attemptId,unknown:true});}catch{}
           try{logger?.info({event:'owner_provider_attempt_failed',provider,phase});}catch{}throw error;}
       }
-      const mapped=target.origin==='https://overpass-api.de'&&target.pathname==='/api/interpreter'&&init.method==='POST'||
+      const mapped=isWikidataPlaceAPI(target,init)||target.origin==='https://overpass-api.de'&&target.pathname==='/api/interpreter'&&init.method==='POST'||
         target.origin==='https://www.wikidata.org'&&/^\/wiki\/Special:EntityData\/Q[1-9][0-9]*\.json$/.test(target.pathname)&&(init.method??'GET')==='GET'||
         target.origin==='https://commons.wikimedia.org'&&target.pathname==='/w/api.php'&&target.searchParams.get('action')==='query'&&target.searchParams.get('prop')==='imageinfo'&&(init.method??'GET')==='GET';
       if(mapped)return target.origin==='https://overpass-api.de'

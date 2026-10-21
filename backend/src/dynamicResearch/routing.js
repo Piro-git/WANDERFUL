@@ -4,9 +4,10 @@ import {validCoordinate,distanceMeters} from './places.js';
 import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
 import {validateRouteRequest} from '../routing/routeValidation.js';
 import {RouteError} from '../routing/routeErrors.js';
+import {assertWikidataPlace} from './wikidataPlaces.js';
 
 // All geometry/statistics originate in the central routing provider; model output contains IDs only.
-export function createDynamicItineraryRouter({provider,onPrivateReplay}) {
+export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.now}) {
   return async({request,places},{signal}={})=>{
     const {intent}=request;
     // The bounded pilot supports five provider locations including both endpoints.
@@ -23,13 +24,14 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay}) {
       if(constraints[key]!=null&&(!Number.isFinite(constraints[key])||constraints[key]<=0))throw new TypeError('invalid_research_constraints');
     }
     if(places.some(p=>p.access?.state==='excluded'))return {accepted:false,reasonCode:'access_excluded'};
+    for(const p of places)if(p.source?.provider==='wikidata'){assertWikidataPlace(p,{now:now()});if(p.access?.state==='documented'||p.access?.target||p.access?.evidence?.length||p.access?.routingTargets?.length)throw new TypeError('invalid_access_evidence');}
     const targets=places.map(routingTargetForPlace);
     const points=[request.anchor,...targets,intent.routeType==='loop'?request.anchor:request.end];
     const targetEvidence=index=>{
       const place=places[index-1],target=targets[index-1];
       if(!place)return safeWaypointTarget({kind:'endpoint',accessState:'not_applicable',sourceOffsetMeters:0,poiVisitConfirmed:false});
       const entrance=place.access?.state==='documented'&&place.access?.target?.kind==='entrance';
-      return safeWaypointTarget({kind:entrance?'mapped_entrance':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
+      return safeWaypointTarget({kind:entrance?'mapped_entrance':place.source?.provider==='wikidata'?'poi_entity_coordinate':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
         accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.coordinate,target),poiVisitConfirmed:false});
     };
     const routeRequest=validateRouteRequest({profile:intent.activityType==='biking'?'bike':'foot',routeType:intent.routeType,points,

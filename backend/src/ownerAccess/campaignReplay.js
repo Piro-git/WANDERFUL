@@ -1,4 +1,5 @@
 import {validCoordinate} from '../dynamicResearch/places.js';
+import {assertWikidataPlace} from '../dynamicResearch/wikidataPlaces.js';
 import {createDynamicItineraryRouter} from '../dynamicResearch/routing.js';
 import {safePrivateProgress} from './privatePlanningDiagnostics.js';
 const osm=/^osm:(node|way|relation):[1-9][0-9]{0,15}$/;
@@ -14,6 +15,11 @@ function source(e){
     ...(Array.isArray(e.nodeIds)?{nodeIds:[...e.nodeIds]}:{}),...(e.coordinate?{coordinate:coord(e.coordinate)}:{})};
 }
 function place(p){
+  if(p.source?.provider==='wikidata'){
+    assertWikidataPlace(p);
+    if(p.access&&(p.access.state!=='unknown'||p.access.target||p.access.evidence?.length||p.access.routingTargets?.length))fail();
+    return {id:p.id,wikidataId:p.wikidataId,coordinate:coord(p.coordinate),coordinateKind:'entity_coordinate',coordinatePrecisionDegrees:p.coordinatePrecisionDegrees,coordinatePrecisionMeters:p.coordinatePrecisionMeters,source:{provider:'wikidata',url:p.source.url,license:'CC0',attribution:'Wikidata contributors',revision:p.source.revision,updatedAt:p.source.updatedAt,retrievedAt:p.source.retrievedAt},...(p.access?{access:{schemaVersion:1,placeId:p.id,state:'unknown',reason:'source_unavailable',checkedAt:p.access.checkedAt,evidence:[],target:null}}:{})};
+  }
   if(!osm.test(p.id))fail();
   const a=p.access,t=a?.target;
   if(p.source?.id!=null&&p.source.id!==p.id)fail();
@@ -56,7 +62,7 @@ export function sanitizeCampaignReplay(event,{secrets=[]}={}){
       ...(p.details?{details:details(p.details)}:{}),...(p.snapped_waypoints?{snapped_waypoints:geometry(p.snapped_waypoints)}:{})})),
       ...(r.snapped_waypoints?{snapped_waypoints:geometry(r.snapped_waypoints)}:{})}};
   }else if(event.type==='selection'){
-    if([...event.placeIds,...event.requiredPlaceIds].some(id=>!osm.test(id)))fail();
+    if([...event.placeIds,...event.requiredPlaceIds].some(id=>!osm.test(id)&&!/^wikidata:Q[1-9][0-9]{0,15}$/.test(id)))fail();
     out={type:event.type,placeIds:[...event.placeIds],requiredPlaceIds:[...event.requiredPlaceIds]};
     if(event.request&&event.places){const selected=sanitizeCampaignReplay({type:'routing_sources',request:event.request,places:event.places},{secrets});out.request=selected.request;out.selectedSources=selected.places;}
   }else if(event.type==='provider_failure'){
@@ -77,7 +83,7 @@ export async function replayCampaignCapture(events){
     if(event.type==='provider_dispatch')payload=event.payload;
     if(event.type==='provider_response'){
       if(!input||!payload)fail();
-      const replay=createDynamicItineraryRouter({provider:{route:async request=>{
+      const replay=createDynamicItineraryRouter({now:()=>Math.max(...input.places.filter(p=>p.source?.provider==='wikidata').map(p=>Date.parse(p.source.retrievedAt)),Date.parse('1970-01-01T00:00:00Z')),provider:{route:async request=>{
         if(JSON.stringify(request.points.map(p=>[p.longitude,p.latitude]))!==JSON.stringify(payload.points))fail();return structuredClone(event.response);
       }}});
       const result=await replay({request:input.request,places:input.places});

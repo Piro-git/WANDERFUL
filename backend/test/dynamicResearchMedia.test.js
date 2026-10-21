@@ -38,7 +38,7 @@ test('explicit attribution overrides artist and stays plain text',()=>{
 });
 test('a verified Commons thumbnail CDN URL remains eligible',()=>{
  const d=photo();d.query.pages[0].imageinfo[0].thumburl='https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Named_place.jpg/800px-Named_place.jpg?utm_source=commons.wikimedia.org';
- assert.equal(licensedCommonsPhoto(d,evidence()).url,d.query.pages[0].imageinfo[0].thumburl);
+ assert.equal(licensedCommonsPhoto(d,evidence()).url,d.query.pages[0].imageinfo[0].thumburl.split('?')[0]);
 });
 test('source reader never fetches model-provided URLs or missing IDs',async()=>{
  let calls=0;

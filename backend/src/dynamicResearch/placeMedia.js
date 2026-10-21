@@ -1,5 +1,6 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {distanceMeters,safeLabel,validCoordinate} from './places.js';
+import {assertWikidataPlace,wikidataBestRankClaims} from './wikidataPlaces.js';
 
 const QID=/^Q[1-9][0-9]{0,15}$/;
 const supportedLicenses=new Map([
@@ -7,9 +8,10 @@ const supportedLicenses=new Map([
   ['CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'],
   ['CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/'],
   ['CC BY 3.0','https://creativecommons.org/licenses/by/3.0/'],
+  ['CC BY 3.0 de','https://creativecommons.org/licenses/by/3.0/de/'],
   ['CC BY-SA 3.0','https://creativecommons.org/licenses/by-sa/3.0/']
 ]);
-const claims=(entity,property)=>Array.isArray(entity.claims?.[property])?entity.claims[property].filter(c=>c&&c.rank!=='deprecated'&&c.mainsnak?.snaktype==='value').map(c=>c.mainsnak.datavalue?.value):[];
+const claims=(entity,property)=>wikidataBestRankClaims(entity,property).map(c=>c.mainsnak?.snaktype==='value'?c.mainsnak.datavalue?.value:null);
 const fileName=value=>safeLabel(value,240)&&!/^(?:File|Category):/i.test(value)&&!/[\\/]|\.\.|[\u0000-\u001f|{}[\]]/.test(value)?value:null;
 // Conservative plain-text extraction. Ambiguous markup/entities cause omission, never HTML rendering.
 function plainCredit(value) {
@@ -22,9 +24,14 @@ export function linkedWikidataEvidence(payload,place) {
   if(!QID.test(place?.wikidataId??''))return null;
   const entity=payload?.entities?.[place.wikidataId];
   if(entity?.id!==place.wikidataId||entity.type!=='item')return null;
+  if(place.source?.provider==='wikidata'){
+    try{assertWikidataPlace(place);}catch{return null;}
+    if(entity.lastrevid!==place.source.revision||!Number.isFinite(Date.parse(entity.modified))||new Date(entity.modified).toISOString()!==place.source.updatedAt||wikidataBestRankClaims(entity,'P625').length!==1)return null;
+  }
   const locations=claims(entity,'P625');
   if(locations.length!==1||locations[0]?.globe!=='http://www.wikidata.org/entity/Q2'||
     !validCoordinate(locations[0])||distanceMeters(place.coordinate,locations[0])>250)return null;
+  if(place.source?.provider==='wikidata'&&(locations[0].latitude!==place.coordinate.latitude||locations[0].longitude!==place.coordinate.longitude||locations[0].precision!==place.coordinatePrecisionDegrees))return null;
   const images=claims(entity,'P18');
   const file=images.length===1?fileName(images[0]):null;
   return {id:entity.id,sourceURL:`https://www.wikidata.org/wiki/${entity.id}`,license:'CC0',
@@ -53,12 +60,18 @@ export function licensedCommonsPhoto(payload,evidence) {
   if(!license||typeof rawLicense!=='string')return null;
   let licenseURL;
   try{licenseURL=new URL(rawLicense.startsWith('//')?`https:${rawLicense}`:rawLicense);}catch{return null;}
-  if(licenseURL.href.replace(/^http:/,'https:').replace(/\/?$/,'/')!==license)return null;
+  const exactGermanDeed=meta.LicenseShortName.value==='CC BY 3.0 de'&&licenseURL.href==='https://creativecommons.org/licenses/by/3.0/de/deed.en';
+  if(!exactGermanDeed&&licenseURL.href.replace(/^http:/,'https:').replace(/\/?$/,'/')!==license)return null;
   const credit=meta.Attribution?.value ? plainCredit(meta.Attribution.value) : plainCredit(meta.Artist?.value);
   if(!credit||!['image/jpeg','image/png','image/webp'].includes(info.mime)||!['image/jpeg','image/png','image/webp'].includes(info.thumbmime??info.mime))return null;
   let url;
   try{url=new URL(info.thumburl);}catch{return null;}
-  if(url.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(url.hostname)||!url.pathname.startsWith('/wikipedia/commons/')||url.username||url.password||url.hash)return null;
+  if(url.protocol!=='https:'||!['upload.wikimedia.org','thumb.wikimedia.org'].includes(url.hostname)||!url.pathname.startsWith('/wikipedia/commons/')||url.username||url.password||url.port||url.hash)return null;
+  const tracking={utm_source:'commons.wikimedia.org',utm_campaign:'imageinfo',utm_content:'thumbnail'};
+  if([...url.searchParams].some(([key,value])=>tracking[key]!==value||url.searchParams.getAll(key).length!==1))return null;
+  // These observed Commons imageinfo fields do not select a different file.
+  // Return the same verified file URL without tracking/query data in receipts.
+  url.search='';
   let parts;
   try{parts=decodeURIComponent(url.pathname).split('/');}catch{return null;}
   const mediaFile=parts.includes('thumb')?parts.at(-2):parts.at(-1);

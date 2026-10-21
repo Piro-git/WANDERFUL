@@ -5,7 +5,8 @@ import {createGeminiQualityReview} from './quality.js';
 import {createAccessLookup} from './access.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
-import {createDynamicPlaceSearch,createNamedPlaceResolver} from './places.js';
+import {createPlaceSources} from './placeSources.js';
+import {unknownAccess} from './access.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
@@ -35,17 +36,23 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const route=createDynamicItineraryRouter({provider,onPrivateReplay});
+  const sources=createPlaceSources({fetchImpl,userAgent}),access=createAccessLookup({fetchImpl,userAgent});
   return {
     ...(callBudget?{callBudget}:{}),
     ...(webResearchEnabled ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse})} : {}),
     ...(webResearchEnabled ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl})} : {}),
     sourceDocuments:createSourceDocumentLookup({fetchImpl,userAgent,publicFetchImpl}),
-    access:createAccessLookup({fetchImpl,userAgent}),
+    async access(input,options){
+      const mapped=input.places.filter(p=>p.source?.provider==='openstreetmap');
+      const checked=mapped.length&&sources.state()!=='named_fallback'?await access({...input,places:mapped},options):[];
+      return input.places.map(p=>checked.find(c=>c.placeId===p.id)??unknownAccess(p,'source_unavailable'));
+    },
     conditions:createConditionLookup({fetchImpl,userAgent}),
     reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl}),
     interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl}),
-    search:createDynamicPlaceSearch({fetchImpl,userAgent}),
-    resolve:createNamedPlaceResolver({fetchImpl,userAgent}),
+    search:sources.search,
+    resolve:sources.resolve,
+    placeSourceState:sources.state,
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
     route,
