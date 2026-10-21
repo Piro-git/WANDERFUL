@@ -206,6 +206,7 @@ struct OwnerNativeHTTPProbeView: View {
     let appModel: AppModel
     @State private var status = "Private acceptance is inactive."
     @State private var started = false
+    @State private var presentsAcceptedRoute = false
 
     static var shouldWithholdRouteUI: Bool {
         shouldWithholdRouteUI(arguments: ProcessInfo.processInfo.arguments)
@@ -217,10 +218,16 @@ struct OwnerNativeHTTPProbeView: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "lock.shield").font(.largeTitle)
-            Text(status).multilineTextAlignment(.center)
-        }.padding(32).task { await runOnce() }
+        if presentsAcceptedRoute {
+            // Keep the actual generated result in the same planner. The normal
+            // Plan flow shows its existing suggestions without generating again.
+            AppShellView(planner: planner)
+        } else {
+            VStack(spacing: 16) {
+                Image(systemName: "lock.shield").font(.largeTitle)
+                Text(status).multilineTextAlignment(.center)
+            }.padding(32).task { await runOnce() }
+        }
     }
 
     @MainActor private func runOnce() async {
@@ -254,6 +261,9 @@ struct OwnerNativeHTTPProbeView: View {
             }
             let accepted = try await OwnerCampaignRuntime.shared.finish(outcome: outcome, observation: observation)
             status = accepted ? "Private result recorded. Phone acceptance awaits review." : "Private acceptance stopped: " + outcome + "."
+            if accepted, case .suggestionsReady = planner.state {
+                presentsAcceptedRoute = true
+            }
         } catch {
             planner.cancelGeneration()
             _ = try? await OwnerCampaignRuntime.shared.finish(outcome: "failed", observation: nil)
