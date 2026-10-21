@@ -64,6 +64,7 @@ export function sanitizeCampaignReplay(event,{secrets=[]}={}){
   }else if(event.type==='selection'){
     if([...event.placeIds,...event.requiredPlaceIds].some(id=>!osm.test(id)&&!/^wikidata:Q[1-9][0-9]{0,15}$/.test(id)))fail();
     out={type:event.type,placeIds:[...event.placeIds],requiredPlaceIds:[...event.requiredPlaceIds]};
+    if(event.applicationSelection!==undefined){const a=event.applicationSelection;if(!a||Object.keys(a).sort().join()!=='modelDisclosed,modelSelectedName,reason'||!['resolution_budget_exhausted','finalization_reserve_only'].includes(a.reason)||typeof a.modelSelectedName!=='boolean'||typeof a.modelDisclosed!=='boolean')fail();out.applicationSelection={...a};}
     if(event.request&&event.places){const selected=sanitizeCampaignReplay({type:'routing_sources',request:event.request,places:event.places},{secrets});out.request=selected.request;out.selectedSources=selected.places;}
   }else if(event.type==='provider_failure'){
     if(!['configuration_missing','routing_unavailable','route_timed_out','request_cancelled','route_not_found','flexible_mode_unavailable','invalid_request','routing_rate_limited','research_budget_exhausted'].includes(event.code))fail();

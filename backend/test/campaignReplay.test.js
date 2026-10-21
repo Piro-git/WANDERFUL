@@ -36,3 +36,10 @@ test('capture refuses credentials in URLs/payloads and poisoned source nodes ins
   response.paths[0].details.surface=[[0,1,'arbitrary provider prose']];
   assert.throws(()=>sanitizeCampaignReplay({type:'provider_response',response}));
 });
+
+
+test('application selection metadata stays distinct from model disclosure and rejects extra claims',()=>{
+ const event={type:'selection',placeIds:['wikidata:Q123456'],requiredPlaceIds:[],applicationSelection:{reason:'finalization_reserve_only',modelSelectedName:true,modelDisclosed:false}};
+ assert.deepEqual(sanitizeCampaignReplay(event),event);
+ for(const patch of [{reason:'model_selected_route'},{modelDisclosed:'true'},{modelThought:'invented'}])assert.throws(()=>sanitizeCampaignReplay({...event,applicationSelection:{...event.applicationSelection,...patch}}));
+});
