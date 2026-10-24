@@ -1,0 +1,20 @@
+// Personal iPhone test build (free Apple ID signing, Debug configuration).
+// Copy to Configuration/PersonalTest.xcconfig (gitignored) and fill in the
+// values. Never commit the copy: it contains the personal backend token.
+//
+// The backend must run with PERSONAL_TEST_ENABLED=true and the same
+// PERSONAL_TEST_TOKEN (43 base64url characters, e.g. `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`).
+
+// Your Apple "Personal Team" ID from Xcode → Settings → Accounts.
+DEVELOPMENT_TEAM = XXXXXXXXXX
+// A bundle identifier that is unique for your free Apple ID.
+TRAILMIND_PRODUCT_BUNDLE_IDENTIFIER = com.piroscheibe.wanderful.local
+
+// In xcconfig, // starts a comment: write https:/$()/ for the double slash.
+WANDERFUL_PERSONAL_TEST_BACKEND_URL = https:/$()/your-backend.vercel.app
+WANDERFUL_PERSONAL_TEST_TOKEN = replace-with-the-43-character-token
+
+OTHER_SWIFT_FLAGS = $(inherited) -D WANDERFUL_OWNER_PHONE_TEST
+REMOTE_INTENT_ENABLED = true
+RESEARCH_GUIDED_PLANNING_ENABLED = true
+ROUTABLE_HIGHLIGHT_ACCESS_ENABLED = true

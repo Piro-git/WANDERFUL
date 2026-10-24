@@ -37,3 +37,4 @@ backend/**/*.osc
 
 # Generated identity proof binds the committed backend; never publish its old receipt.
 backend/.campaign-source-proof.json
+Configuration/PersonalTest.xcconfig
