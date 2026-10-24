@@ -1,0 +1,70 @@
+{
+  "package": {
+    "manifest": {
+      "schemaVersion": 2,
+      "campaignId": "workflow-offline-fixture-20261015",
+      "source": {
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "backendTree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "proofSHA256": "1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "configurationSHA256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "deployment": {
+        "projectId": "prj_synthetic",
+        "deploymentId": "dpl_synthetic",
+        "url": "https://backend-probe.example.com"
+      },
+      "native": {
+        "commit": "cccccccccccccccccccccccccccccccccccccccc",
+        "bundleId": "com.piroscheibe.wanderful.local",
+        "version": "1.0",
+        "buildNumber": "1"
+      },
+      "origin": "https://backend-probe.example.com",
+      "keyId": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+      "expiresAt": "2027-01-15T08:20:00.000Z",
+      "input": {
+        "intentSHA256": "ce0b122b4729bf12ead3fe783fd875da3e33996165e42d8f32da1ea0d282f627",
+        "promptSHA256": "8f64ce63bdbc3a6b4f01119625fe782e48aca8c173c440ec010dc7410344a971",
+        "constraintsSHA256": "3333333333333333333333333333333333333333333333333333333333333333",
+        "locale": "en"
+      },
+      "limits": {
+        "google": 20,
+        "graphhopper": 6,
+        "runMs": 180000,
+        "totalMs": 360000,
+        "http": {
+          "google": 10,
+          "graphhopper": 3
+        },
+        "phone": {
+          "google": 10,
+          "graphhopper": 3
+        }
+      },
+      "baseline": {
+        "rows": 17,
+        "google": 76,
+        "graphhopper": 28
+      }
+    },
+    "intent": {
+      "prompt": "Plan a 12 km loop from a chosen village.",
+      "locale": "en",
+      "userLocationHint": null
+    }
+  },
+  "metadata": {
+    "WANDERFUL_OWNER_CAMPAIGN_STAGE": "http",
+    "WANDERFUL_OWNER_CAMPAIGN_APPROVAL_SHA256": "4444444444444444444444444444444444444444444444444444444444444444",
+    "WANDERFUL_NATIVE_SOURCE_COMMIT": "cccccccccccccccccccccccccccccccccccccccc",
+    "CFBundleIdentifier": "com.piroscheibe.wanderful.local",
+    "CFBundleShortVersionString": "1.0",
+    "CFBundleVersion": "1",
+    "TRAILMIND_APP_ENVIRONMENT": "local",
+    "WANDERFUL_OWNER_ACCESS_ORIGIN": "https://backend-probe.example.com",
+    "WANDERFUL_OWNER_ACCESS_EXPIRES_AT": "1800001200"
+  },
+  "nodeManifestSHA256": "4eae6dfde0481d892b5e6aaf7a07511a9b90851635bec4544f57d94551790160"
+}

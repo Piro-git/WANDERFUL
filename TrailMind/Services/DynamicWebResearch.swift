@@ -142,8 +142,8 @@ nonisolated struct DynamicRouteEvidence: Decodable, Hashable, Sendable {
               claims.count == research.blocks.reduce(0, { $0 + $1.citations.count }) else { throw failure }
         for place in places {
             guard ["selected", "excluded"].contains(place.selection),
-                  place.placeId.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil,
-                  place.sourceURL.absoluteString == "https://www.openstreetmap.org/" + place.placeId.dropFirst(4).replacingOccurrences(of: ":", with: "/"),
+                  let canonicalURL = DynamicResearchStop.canonicalSourceURL(for: place.placeId),
+                  place.sourceURL.absoluteString == canonicalURL,
                   !place.name.isEmpty, place.name.utf16.count <= 180,
                   !place.name.unicodeScalars.contains(where: { $0.value < 32 || $0 == "<" || $0 == ">" }) else { throw failure }
             if place.selection == "selected" {

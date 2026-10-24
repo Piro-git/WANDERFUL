@@ -53,6 +53,9 @@ struct BoundedRouteHTTPTransport: Sendable {
     /// hint only; the received byte count is always enforced as the authority.
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         try Task.checkCancellation()
+        #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+        try await OwnerCampaignRuntime.shared.beforeSend(request)
+        #endif
         let (bytes, response) = try await session.bytes(for: request, delegate: rejectsRedirects ? BackendRedirectBlocker() : nil)
         try Task.checkCancellation()
 
@@ -85,6 +88,10 @@ struct BoundedRouteHTTPTransport: Sendable {
         }
 
         try Task.checkCancellation()
+        #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+        guard let httpResponse = response as? HTTPURLResponse else { throw OwnerCampaignBinding.Failure.invalidResponse }
+        try await OwnerCampaignRuntime.shared.afterResponse(request, response: httpResponse, data: data)
+        #endif
         return (data, response)
     }
 }

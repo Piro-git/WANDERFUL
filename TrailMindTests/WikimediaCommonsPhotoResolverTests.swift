@@ -4,6 +4,78 @@ import XCTest
 final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     override func tearDown() { CommonsURLProtocol.handler = nil; super.tearDown() }
 
+    func testDatedIlsesteinPreferredCoordinateAndGermanPortedLicenseMetadata() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/wikidata-ilsestein-media-offline.json")
+        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let wikidata = try XCTUnwrap(fixture["wikidata"] as? [String: Any])
+        let entities = try XCTUnwrap(wikidata["entities"] as? [String: Any])
+        let entity = try XCTUnwrap(entities["Q1659244"] as? [String: Any])
+        let claims = try XCTUnwrap(entity["claims"] as? [String: Any])
+        let locations = try XCTUnwrap(claims["P625"] as? [[String: Any]])
+        XCTAssertEqual(locations.map { $0["rank"] as? String }, ["normal", "preferred"])
+        let preferred = try XCTUnwrap(locations.first { $0["rank"] as? String == "preferred" })
+        let snak = try XCTUnwrap(preferred["mainsnak"] as? [String: Any])
+        let value = try XCTUnwrap((snak["datavalue"] as? [String: Any])?["value"] as? [String: Any])
+        let latitude = try XCTUnwrap(value["latitude"] as? Double), longitude = try XCTUnwrap(value["longitude"] as? Double)
+        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        CommonsURLProtocol.handler = { request in
+            Self.response(request.url?.host == "www.wikidata.org" ? wikidata : fixture["commons"]!)
+        }
+        let photo = try await resolver.photo(for: fixtureStop(wikidataID: "Q1659244", latitude: latitude, longitude: longitude))
+        XCTAssertEqual(photo?.sourceURL.lastPathComponent, "File:Ilsenburg_Ilsestein_Feb-2016_IMG_7171.JPG")
+        XCTAssertEqual(photo?.licence, "CC BY 3.0 de")
+        XCTAssertEqual(photo?.licenceURL.absoluteString, "https://creativecommons.org/licenses/by/3.0/de/")
+        XCTAssertNil(photo?.imageURL.query)
+        XCTAssertFalse(photo?.author.isEmpty ?? true)
+    }
+
+    func testBestRankMediaRejectsAmbiguityAndInvalidPreferredInsteadOfUsingNormal() async throws {
+        for mode in ["ambiguous_coordinate", "invalid_preferred", "ambiguous_image"] {
+            let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+            CommonsURLProtocol.handler = { _ in
+                var payload = Self.wikidataFixture(), entities = payload["entities"] as! [String: Any]
+                var entity = entities["Q42"] as! [String: Any], claims = entity["claims"] as! [String: Any]
+                let property = mode == "ambiguous_image" ? "P18" : "P625"
+                var values = claims[property] as! [[String: Any]]
+                if mode == "invalid_preferred" {
+                    var invalid = values[0]
+                    invalid["rank"] = "preferred"; invalid["mainsnak"] = ["snaktype": "novalue"]
+                    values.append(invalid)
+                } else {
+                    values[0]["rank"] = "preferred"; values.append(values[0])
+                }
+                claims[property] = values; entity["claims"] = claims; entities["Q42"] = entity; payload["entities"] = entities
+                return Self.response(payload)
+            }
+            let photo = try await resolver.photo(for: fixtureStop(wikidataID: "Q42"))
+            XCTAssertNil(photo, mode)
+        }
+    }
+
+    func testGermanLicenseAndCommonsTrackingNormalizationRemainExact() async throws {
+        for mode in ["accepted", "generic_license", "other_deed", "unknown_query", "wrong_tracking", "duplicate_tracking"] {
+            let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+            CommonsURLProtocol.handler = { _ in
+                let licenseURL = mode == "generic_license" ? "https://creativecommons.org/licenses/by/3.0/" :
+                    mode == "other_deed" ? "https://creativecommons.org/licenses/by/3.0/de/deed.fr" : "https://creativecommons.org/licenses/by/3.0/de/deed.en"
+                var payload = Self.commonsFixture(licence: "CC BY 3.0 de", licenceURL: licenseURL, author: "Offline author", title: "File:Mapped.jpg", fileName: "Mapped.jpg")
+                var query = payload["query"] as! [String: Any], pages = query["pages"] as! [String: Any]
+                var page = pages["7"] as! [String: Any], info = (page["imageinfo"] as! [[String: Any]])[0]
+                let suffix = mode == "unknown_query" ? "?width=800" : mode == "wrong_tracking" ? "?utm_source=other.example" :
+                    mode == "duplicate_tracking" ? "?utm_campaign=imageinfo&utm_campaign=imageinfo" : "?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"
+                info["thumburl"] = (info["thumburl"] as! String) + suffix
+                page["imageinfo"] = [info]; pages["7"] = page; query["pages"] = pages; payload["query"] = query
+                return Self.response(payload)
+            }
+            let photo = try await resolver.photo(for: fixtureStop(wikidataID: nil, commonsFile: "Mapped.jpg"))
+            if mode == "accepted" {
+                XCTAssertEqual(photo?.licence, "CC BY 3.0 de")
+                XCTAssertNil(photo?.imageURL.query)
+            } else { XCTAssertNil(photo, mode) }
+        }
+    }
+
     func testResolvesOnlyWikidataP18WithVerifiedCommonsMetadata() async throws {
         let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession(), capacity: 1)
         CommonsURLProtocol.handler = { request in

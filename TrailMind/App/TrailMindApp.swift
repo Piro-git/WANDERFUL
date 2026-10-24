@@ -72,7 +72,15 @@ struct TrailMindApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
+                #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+                if OwnerNativeHTTPProbeView.shouldWithholdRouteUI {
+                    OwnerNativeHTTPProbeView(planner: productionPlanner, appModel: appModel)
+                } else {
+                    rootView
+                }
+                #else
                 rootView
+                #endif
             }
             .environment(theme)
             .environment(appModel)

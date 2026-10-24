@@ -120,6 +120,9 @@
     "Check local access and conditions before you go." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Prüfe vor dem Start Zugänge und Bedingungen vor Ort."}}}},
     "Sources & details" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Quellen & Details"}}}},
     "Entrance details" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Details zum Eingang"}}}},
+    "Wikidata source" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wikidata-Quelle"}}}},
+    "Entity revision: %lld · Modified: %@" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Objektversion: %lld · Bearbeitet: %@"}}}},
+    "Retrieved: %@" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Abgerufen: %@"}}}},
     "Source date: %@" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Quellenstand: %@"}}}},
     "App language" : {
       "localizations" : {

@@ -46,3 +46,8 @@ Storage monitoring stayed active. Following the coordinator's authorized cleanup
 3. Only after that readiness, perform an authorized same-identity in-place phone update and one coordinated live flow. Verify real research/routing geometry and measured stats, source-matched Commons imagery/credit or an honest unavailable state, then saved route and packing persistence after ordinary relaunch. Preserve the existing app, Keychain and saved route/checklist identifiers; no uninstall/reset.
 
 Optional weather, accounts, payments, extra AI calls and navigation features remain outside this acceptance. Do not claim real route/photo coverage or App Store readiness from fixture results. Only the coordinator issues human readiness/Generate instructions. Direct messages to other chats are not authorized. Private device/signing/budget/runtime records, screenshots and xcresults remain outside Git.
+
+
+## 15 October continuation
+
+The normal, default-inactive native HTTP probe is now integrated on this branch. See `NATIVE_HTTP_PROBE_2026-10-15.md` for implementation, exact metadata/signing boundaries and the unresolved final iOS regression resource gate. Complete app/test-target builds are actual Xcode evidence; interrupted test runs are not a current PASS. A real evidence-directory integration issue was fixed and recompiled. No physical install/launch or live provider step occurred. Technical coordination with the specifically designated Backend Owner was subsequently authorized by the human; the older blanket coordination sentence above is historical to the 12 October handoff.

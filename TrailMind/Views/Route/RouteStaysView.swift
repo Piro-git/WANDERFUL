@@ -97,7 +97,7 @@ struct RouteStaysView: View {
         .accessibilityIdentifier("route.stays.\(candidate.id)")
     }
 
-    private func date(_ raw: String) -> String {
+    private func date(_ raw: String?) -> String {
         PlanningEvidenceDate.parse(raw)?.formatted(.dateTime.year().month().day().locale(locale)) ?? copy("Unbekannt", "Unknown")
     }
     private func symbol(_ kind: RouteStays.Kind) -> String {
