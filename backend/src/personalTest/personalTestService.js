@@ -121,6 +121,8 @@ export function createPersonalTestHandler({ env = process.env, now, ...dependenc
     const configuration = personalTestConfiguration(env);
     const session = createPersonalTestSession({ ...configuration, now });
     const handler = createIntentRequestHandler({
+      // The planning diagnostics exclude prompts, names and coordinates.
+      logger: { info(event) { console.log(JSON.stringify(event)); } },
       ...dependencies,
       env: configuration.providerEnv,
       authorizer: session,

@@ -23,7 +23,9 @@ function apiRead(fetchImpl,parameters,signal){
  const run=readTail.then(async()=>{
   signal?.throwIfAborted();
   const url=new URL('https://www.wikidata.org/w/api.php');
-  url.search=new URLSearchParams({...parameters,format:'json',maxlag:'5',maxage:'0'}).toString();
+  // Read-only interactive lookups: maxlag is meant for bots and made every read
+  // fail while the replicas lag, so it is not sent.
+  url.search=new URLSearchParams({...parameters,format:'json',maxage:'0'}).toString();
   const payload=await fetchBoundedJson({url,fetchImpl,signal,init:{method:'GET',credentials:'omit',headers:{Accept:'application/json','User-Agent':WIKIDATA_USER_AGENT}},
    deadlineMs:WIKIDATA_PLACE_LIMITS.requestMs,maximumAttempts:1,maximumResponseBytes:WIKIDATA_PLACE_LIMITS.responseBytes,maximumErrorResponseBytes:1024,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
   if(!payload||payload.error||payload.warnings||payload.redirects)fail();return payload;
@@ -34,7 +36,7 @@ export function isWikidataPlaceAPI(url,init={}){
  if(url.origin!=='https://www.wikidata.org'||url.pathname!=='/w/api.php'||url.port||url.username||url.password||url.hash||(init.method??'GET')!=='GET')return false;
  const action=url.searchParams.get('action'),common=['action','format','maxlag','maxage'];
  const fields=action==='wbsearchentities'?[...common,'search','language','uselang','type','limit']:action==='wbgetentities'?[...common,'ids','props']:[];
- if(!fields.length||[...url.searchParams.keys()].some(k=>!fields.includes(k)||url.searchParams.getAll(k).length!==1)||url.searchParams.get('format')!=='json'||url.searchParams.get('maxlag')!=='5'||url.searchParams.get('maxage')!=='0')return false;
+ if(!fields.length||[...url.searchParams.keys()].some(k=>!fields.includes(k)||url.searchParams.getAll(k).length!==1)||url.searchParams.get('format')!=='json'||!['5',null].includes(url.searchParams.get('maxlag'))||url.searchParams.get('maxage')!=='0')return false;
  return action==='wbsearchentities'?safeLabel(url.searchParams.get('search'))!==null&&['en','de'].includes(url.searchParams.get('language'))&&url.searchParams.get('uselang')===url.searchParams.get('language')&&url.searchParams.get('type')==='item'&&url.searchParams.get('limit')===String(WIKIDATA_PLACE_LIMITS.candidates):
   url.searchParams.get('props')==='info|labels|aliases|claims'&&url.searchParams.get('ids')?.split('|').length<=WIKIDATA_PLACE_LIMITS.candidates&&url.searchParams.get('ids').split('|').every(id=>QID.test(id));
 }

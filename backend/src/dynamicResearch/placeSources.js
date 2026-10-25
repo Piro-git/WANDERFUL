@@ -11,7 +11,10 @@ async function mapSlot(work,signal){
  try{return await Promise.race([Promise.resolve().then(()=>{controller.signal.throwIfAborted();return work(controller.signal);}),cancelled]);}
  finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);controller.signal.removeEventListener('abort',stop);controller.abort();}
 }
-const outage=error=>['provider_unavailable','timed_out','rate_limited'].includes(error?.code);
+// The public Overpass gateway also refuses shared cloud egress (403/406) while
+// overloaded. The query is built from fixed predicates only, so a refusal is a
+// source outage, not a planner error.
+const outage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
 // A category outage is not evidence that no places exist. Only a separately
 // source-verified named record can populate the planner after that outage.
 export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Date.now}={}){

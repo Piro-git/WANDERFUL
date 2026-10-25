@@ -118,3 +118,11 @@ test('OSM source slot stops at 3s even when IO ignores abort; subsequent named f
  assert.equal((await sources.resolve(request,{webResearch:web()})).state,'resolved');assert.equal(mapCalls,1);
  const caller=createPlaceSources({userAgent:'Offline fixture',fetchImpl:()=>assert.fail('IO after caller cancellation')});await assert.rejects(caller.search({anchor,radiusMeters:8000,kinds:['viewpoint']},{signal:AbortSignal.abort()}));assert.equal(caller.state(),'mapped_discovery');
 });
+
+test('an Overpass gateway refusal (406) switches to the named fallback instead of failing the plan',async()=>{
+ let osm=0;const sources=createPlaceSources({userAgent:'Offline fixture',fetchImpl:async u=>{if(new URL(u).hostname==='overpass-api.de'){osm++;return new Response('<html>406</html>',{status:406});}return Response.json({search:[]});}});
+ assert.deepEqual(await sources.search({anchor,radiusMeters:6000,kinds:['viewpoint']}),[]);
+ assert.equal(sources.state(),'named_fallback');
+ assert.deepEqual(await sources.search({anchor,radiusMeters:6000,kinds:['peak']}),[]);
+ assert.equal(osm,1);
+});
