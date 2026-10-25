@@ -65,7 +65,11 @@ export function personalTestConfiguration(env) {
       APP_ATTEST_ALLOW_IN_MEMORY: "false",
       ROUTE_ALLOW_INSECURE_LOCAL_ROUTING: "false",
       INTENT_ALLOW_INSECURE_LOCAL_PARSING: "false",
-      INTENT_ALLOW_DETERMINISTIC_MOCK: "false"
+      INTENT_ALLOW_DETERMINISTIC_MOCK: "false",
+      ...(env.OSM_PLACES_SUPABASE_URL || env.OSM_PLACES_SUPABASE_KEY ? {
+        OSM_PLACES_SUPABASE_URL: env.OSM_PLACES_SUPABASE_URL,
+        OSM_PLACES_SUPABASE_KEY: env.OSM_PLACES_SUPABASE_KEY
+      } : {})
     })
   });
 }

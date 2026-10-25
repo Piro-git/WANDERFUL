@@ -17,9 +17,9 @@ async function mapSlot(work,signal){
 const outage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
 // A category outage is not evidence that no places exist. Only a separately
 // source-verified named record can populate the planner after that outage.
-export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Date.now}={}){
- const search=createDynamicPlaceSearch({fetchImpl,userAgent,now});
- const resolve=createNamedPlaceResolver({fetchImpl,userAgent,now});
+export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Date.now,selfHosted=null}={}){
+ const search=createDynamicPlaceSearch({fetchImpl,userAgent,now,selfHosted});
+ const resolve=createNamedPlaceResolver({fetchImpl,userAgent,now,selfHosted});
  const wikidata=createWikidataNamedPlaceResolver({fetchImpl,now});
  let mapUnavailable=false;
  return {

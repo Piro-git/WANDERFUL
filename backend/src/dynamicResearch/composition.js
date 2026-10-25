@@ -6,6 +6,7 @@ import {createAccessLookup} from './access.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
+import {selfHostedPlaceSource} from './places.js';
 import {unknownAccess} from './access.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
@@ -29,6 +30,8 @@ export function createCurrentInformationDependency({env,fetchImpl,observeResearc
   });
 }
 
+const accessOutage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
+
 export function createDynamicDependencies({callBudget,env,fetchImpl,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay}) {
   const config=selectedPlanningConfiguration(env);
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
@@ -36,7 +39,7 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const route=createDynamicItineraryRouter({provider,onPrivateReplay});
-  const sources=createPlaceSources({fetchImpl,userAgent}),access=createAccessLookup({fetchImpl,userAgent});
+  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent});
   return {
     ...(callBudget?{callBudget}:{}),
     ...(webResearchEnabled ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse})} : {}),
@@ -44,7 +47,12 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
     sourceDocuments:createSourceDocumentLookup({fetchImpl,userAgent,publicFetchImpl}),
     async access(input,options){
       const mapped=input.places.filter(p=>p.source?.provider==='openstreetmap');
-      const checked=mapped.length&&sources.state()!=='named_fallback'?await access({...input,places:mapped},options):[];
+      let checked=[];
+      // Path access needs the full public Overpass graph. When that gateway is
+      // refusing or overloaded, access stays explicitly unknown instead of
+      // failing a plan whose places came from the self-hosted copy.
+      try{checked=mapped.length&&sources.state()!=='named_fallback'?await access({...input,places:mapped},options):[];}
+      catch(error){if(options?.signal?.aborted||!accessOutage(error))throw error;}
       return input.places.map(p=>checked.find(c=>c.placeId===p.id)??unknownAccess(p,'source_unavailable'));
     },
     conditions:createConditionLookup({fetchImpl,userAgent}),

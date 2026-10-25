@@ -33,12 +33,16 @@ function commonsFile(value) {
 }
 // Bounding boxes use Overpass's spatial index. The records are still checked
 // against the exact requested circle below, so corners never widen admission.
-function sourceBounds(anchor,radiusMeters) {
+function sourceBoundValues(anchor,radiusMeters) {
   const radians=radiusMeters/6371000, degrees=180/Math.PI;
   const south=Math.max(-90,anchor.latitude-radians*degrees),north=Math.min(90,anchor.latitude+radians*degrees);
   const delta=south===-90||north===90?180:Math.asin(Math.min(1,Math.sin(radians)/Math.cos(anchor.latitude/degrees)))*degrees;
   const wrap=x=>((x+540)%360)-180;
-  return `${south},${delta===180?-180:wrap(anchor.longitude-delta)},${north},${delta===180?180:wrap(anchor.longitude+delta)}`;
+  return {south,west:delta===180?-180:wrap(anchor.longitude-delta),north,east:delta===180?180:wrap(anchor.longitude+delta)};
+}
+function sourceBounds(anchor,radiusMeters) {
+  const {south,west,north,east}=sourceBoundValues(anchor,radiusMeters);
+  return `${south},${west},${north},${east}`;
 }
 export function buildPlaceSearch({anchor,radiusMeters,kinds}) {
   if(!validCoordinate(anchor)||!Number.isInteger(radiusMeters)||radiusMeters<250||radiusMeters>PLACE_LIMITS.maximumRadiusMeters||
@@ -102,16 +106,34 @@ export function parseNamedPlace(payload,request,now=Date.now()) {
   if(payload.elements.length===6||records.length>1)return {state:'ambiguous'};
   return records.length===1?{state:'resolved',place:records[0]}:{state:'no_match_in_region'};
 }
-function createSourceLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now}={},named=false) {
+// Our own Supabase copy of the same OSM records (see scripts/osm-places). It
+// answers in Overpass's response shape, so parsing and validation are shared.
+function selfHostedRequest(source,request,named,userAgent) {
+  const bounds=sourceBoundValues(request.anchor,request.radiusMeters);
+  const body=named?{...bounds,place_name:request.name}
+    :{...bounds,kinds:request.kinds,per_kind:Math.floor(PLACE_LIMITS.maximumPlaces/request.kinds.length)};
+  return {url:new URL(`rest/v1/rpc/${named?'osm_place_resolve':'osm_place_search'}`,source.url),
+    init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/json','User-Agent':userAgent,apikey:source.key},body:JSON.stringify(body)}};
+}
+export function selfHostedPlaceSource(env) {
+  const url=env?.OSM_PLACES_SUPABASE_URL?.trim(),key=env?.OSM_PLACES_SUPABASE_KEY?.trim();
+  if(!url&&!key)return null;
+  let parsed;try{parsed=new URL(url);}catch{throw new TypeError('research_configuration_missing');}
+  if(parsed.protocol!=='https:'||parsed.pathname!=='/'||parsed.search||parsed.hash||!/^[A-Za-z0-9._-]{20,400}$/.test(key??''))
+    throw new TypeError('research_configuration_missing');
+  return Object.freeze({url:parsed.href,key});
+}
+function createSourceLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,selfHosted=null}={},named=false) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
-  // Fixed endpoint for the bounded private pilot; replace through reviewed adapter configuration for deployment.
   return async(request,{signal}={})=>{
     let stage=named?'planner_resolve_request':'planner_search_request';
     try {
       const query=named?buildNamedPlaceSearch(request):buildPlaceSearch(request);
+      const {url,init}=selfHosted?selfHostedRequest(selfHosted,request,named,userAgent)
+        :{url:new URL('https://overpass-api.de/api/interpreter'),
+          init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()}};
       stage=named?'planner_resolve_http':'planner_search_http';
-      const payload=await fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
-        init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
+      const payload=await fetchBoundedJson({url,fetchImpl,signal,init,
         deadlineMs:PLACE_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:PLACE_LIMITS.maximumResponseBytes,
         maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
       stage=named?'planner_resolve_response':'planner_search_response';
