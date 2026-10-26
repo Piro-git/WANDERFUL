@@ -135,7 +135,9 @@ export function buildGraphHopperRequest(request, configuration, context = {}) {
 
   const customModel = buildCustomModel(request.preferences, request.algorithm);
   if (customModel) payload.custom_model = customModel;
-  if (request.algorithm || customModel) payload["ch.disable"] = true;
+  // GraphHopper's free packages reject flexible mode ("ch.disable") but serve
+  // round_trip and alternative_route on the default graph. Only custom models need it.
+  if (customModel) payload["ch.disable"] = true;
 
   return {
     url,

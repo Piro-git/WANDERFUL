@@ -32,14 +32,14 @@ describe("GraphHopper provider", () => {
     assert.equal(body.instructions, true);
   });
 
-  it("constructs supported alternative-route settings and flexible routing", () => {
+  it("constructs supported alternative-route settings without free-plan flexible mode", () => {
     const request = validateRouteRequest(alternativeRouteRequest());
     const body = JSON.parse(buildGraphHopperRequest(request, CONFIGURATION).init.body);
     assert.equal(body.algorithm, "alternative_route");
     assert.equal(body["alternative_route.max_paths"], 3);
     assert.equal(body["alternative_route.max_weight_factor"], 1.4);
     assert.equal(body["alternative_route.max_share_factor"], 0.65);
-    assert.equal(body["ch.disable"], true);
+    assert.equal("ch.disable" in body, false);
   });
 
   it("requests unsimplified geometry only for the internal strict-geometry lane", () => {
@@ -52,13 +52,13 @@ describe("GraphHopper provider", () => {
     }
   });
 
-  it("constructs supported round-trip settings and flexible routing", () => {
+  it("constructs supported round-trip settings without free-plan flexible mode", () => {
     const request = validateRouteRequest(loopRequest());
     const body = JSON.parse(buildGraphHopperRequest(request, CONFIGURATION).init.body);
     assert.equal(body.algorithm, "round_trip");
     assert.equal(body["round_trip.distance"], 15_000);
     assert.equal(body["round_trip.seed"], 11);
-    assert.equal(body["ch.disable"], true);
+    assert.equal("ch.disable" in body, false);
   });
 
   it("keeps standard multi-point loop fallbacks out of flexible mode", () => {
