@@ -89,7 +89,7 @@ Complete this for every release candidate:
 
 - [ ] `PrivacyInfo.xcprivacy` exists and parses.
 - [ ] Privacy manifest contains only the reviewed required-reason and collected-data declarations.
-- [ ] Info plist has the exact microphone/Speech disclosure and no location purpose key.
+- [ ] Info plist has the exact microphone, Speech and When In Use location disclosures from `scripts/release-contract.json`, the `location` background mode, and no Always-location key.
 - [ ] No `NSAllowsLocalNetworking` or arbitrary-load exception.
 - [ ] No `Local.xcconfig`, `.env`, provider key, database URL, signing secret, token, fixture prompt, mock route catalogue, XCTest bundle, or UI-test launch hook.
 - [ ] App icon and launch assets are final.
@@ -102,7 +102,7 @@ Secret scanning must report only file names/rules and redacted findings; it must
 - [ ] Generate Xcode's privacy report from the exact archive.
 - [ ] Reconcile every accessed API, collected data type, SDK, and tracking-domain result.
 - [ ] Compare observed release traffic with [DATA_FLOW_RETENTION_AND_DELETION.md](DATA_FLOW_RETENTION_AND_DELETION.md).
-- [ ] Confirm the exact Release executable contains no `RemoteAIIntentParsingProvider`, `RemoteWithLocalFallbackIntentParsingProvider`, or `parse-intent` marker.
+- [ ] Confirm the exact Release executable contains no `RemoteWithLocalFallbackIntentParsingProvider` marker and its Info plist has `REMOTE_INTENT_ENABLED = false`. `RemoteAIIntentParsingProvider` is compiled into Release and gated only by that flag.
 - [ ] Confirm the full typed prompt never reaches a remote AI provider in Release.
 - [ ] Confirm app traffic contains only expected Apple and TrailMind-backend domains; any direct app-to-GraphHopper request is a failure. Verify backend-to-GraphHopper egress separately.
 - [ ] Confirm production logs do not retain prompts, exact coordinates, credentials, tokens, assertions, or raw provider bodies.
