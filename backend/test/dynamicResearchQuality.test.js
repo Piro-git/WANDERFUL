@@ -181,3 +181,12 @@ test('a revised final corridor cannot inherit full current-source coverage from 
  assert.equal(f.contexts[1].localConditions.sources.find(s=>s.id==='generic-local-research').state,'not_checked');
  assert.ok(result.localConditions.limitations.some(s=>s.includes('earlier route option')));
 });
+
+test('omitted empty review lists and multi-line prose are normalized, content checks stay strict',()=>{
+ const review=validateQualityReview({decision:'complete',summary:'Rundweg über die Rabenklippen.\n\nAussicht nicht geprüft.'},{selectedPlaces:[]});
+ assert.equal(review.summary,'Rundweg über die Rabenklippen. Aussicht nicht geprüft.');
+ assert.deepEqual([review.remainingWishes,review.evidenceIds],[[],[]]);
+ assert.throws(()=>validateQualityReview({decision:'partial',summary:'Teilweise.'},{selectedPlaces:[]}),{code:'invalid_quality_review'});
+ assert.throws(()=>validateQualityReview({decision:'complete',summary:'Die Route\nist garantiert sicher.'},{selectedPlaces:[]}),{code:'invalid_quality_review'});
+ assert.throws(()=>validateQualityReview({decision:'complete',summary:'Fine.',evidenceIds:['osm:node:9']},{selectedPlaces:[]}),{code:'invalid_quality_review'});
+});

@@ -13,17 +13,26 @@ export const QUALITY_TOOL={type:'function',name:'review_route_quality',descripti
   remainingWishes:{type:'array',items:{type:'string',maxLength:240},maxItems:12},
   evidenceIds:{type:'array',items:{type:'string'},maxItems:12}
 })};
-export function validateQualityReview(value,{selectedPlaces,consideredPlaces,webResearch,localConditions}) {
-  const fail=()=>{throw Object.assign(new TypeError('invalid_quality_review'),{code:'invalid_quality_review'});};
+// Gemini drops empty arrays and writes multi-line prose. Normalize only that
+// layout; content checks below are unchanged.
+const oneLine=text=>typeof text==='string'?text.replace(/\s+/g,' ').trim():text;
+function normalizedReview(value) {
+  if(!value||typeof value!=='object'||Array.isArray(value))return value;
+  const list=items=>items===undefined?[]:Array.isArray(items)?items.map(oneLine):items;
+  return {...value,summary:oneLine(value.summary),remainingWishes:list(value.remainingWishes),evidenceIds:list(value.evidenceIds)};
+}
+export function validateQualityReview(raw,{selectedPlaces,consideredPlaces,webResearch,localConditions}) {
+  const value=normalizedReview(raw);
+  const fail=(reason='quality_shape')=>{throw Object.assign(new TypeError('invalid_quality_review'),{code:'invalid_quality_review',privateResearchValidationReason:reason});};
   if(!value||Object.keys(value).sort().join(',')!=='decision,evidenceIds,remainingWishes,summary'||
     !['complete','partial','revise','reject'].includes(value.decision)||!safeLabel(value.summary,600)||
     !Array.isArray(value.remainingWishes)||value.remainingWishes.length>12||value.remainingWishes.some(x=>!safeLabel(x,240))||
     !Array.isArray(value.evidenceIds)||value.evidenceIds.length>12||new Set(value.evidenceIds).size!==value.evidenceIds.length)fail();
-  if(value.decision==='partial'&&!value.remainingWishes.length)fail();
-  if([value.summary,...value.remainingWishes].some(unsupportedAssurance))fail();
+  if(value.decision==='partial'&&!value.remainingWishes.length)fail('quality_partial_without_wishes');
+  if([value.summary,...value.remainingWishes].some(unsupportedAssurance))fail('quality_unsupported_assurance');
   const selected=new Set(selectedPlaces.map(p=>p.id));
   const allowed=new Set([...selected,...(webResearch?.routeEvidence?.claims??[]).filter(c=>selected.has(c.placeId)).map(c=>c.id),...(localConditions?.notices??[]).map(n=>n.id)]);
-  if(value.evidenceIds.some(id=>!allowed.has(id)))fail();
+  if(value.evidenceIds.some(id=>!allowed.has(id)))fail('quality_unknown_evidence');
   // Recommendation identities are the selected records and checked evidence IDs.
   // Natural-language exclusions must remain explainable; name substring checks
   // confuse negation and legitimate names such as Brocken / Kleiner Brocken.
@@ -47,7 +56,7 @@ export function createGeminiQualityReview({apiKey,model,fetchImpl=globalThis.fet
       init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},body:JSON.stringify({model,store:false,input,tools:[QUALITY_TOOL]})},
       deadlineMs:30000,maximumAttempts:1,maximumResponseBytes:65536,maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
     const calls=response?.steps?.filter(s=>s.type==='function_call');
-    if(calls?.length!==1||calls[0].name!=='review_route_quality')throw Object.assign(new Error('invalid_quality_review'),{code:'invalid_quality_review'});
+    if(calls?.length!==1||calls[0].name!=='review_route_quality')throw Object.assign(new Error('invalid_quality_review'),{code:'invalid_quality_review',privateResearchValidationReason:'quality_no_function_call'});
     return calls[0].arguments;
   };
 }
