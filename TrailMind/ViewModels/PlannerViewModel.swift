@@ -1110,6 +1110,17 @@ extension PlannerViewModel {
         #endif
     }
 
+    /// Owner phone-test builds only: names the failure so a screenshot shows
+    /// where research stopped. Fixed labels only; empty in every other build.
+    static func personalTestFallbackDetail(after error: Error) -> String {
+        #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
+        let stage = OwnerPhoneTestDiagnostics.takeResearchRejection().map { " at \($0)" } ?? ""
+        return " [Test: \(error)\(stage)]"
+        #else
+        return ""
+        #endif
+    }
+
     static func userMessage(for error: Error) -> String {
         if let error = error as? AppAttestServiceError {
             return error.localizedDescription
@@ -2038,6 +2049,7 @@ private extension PlannerViewModel {
                 throw PlannerIssue.invalidIntent("Please confirm your maximum distance or time, for example ‘15 km maximum’ or ‘at most 3 hours’.")
             }
             var researchSourcesUnavailable = false
+            var researchFallbackDetail = ""
             if let dynamicResearchClient {
                 try dynamicResearchClient.validateConfiguration()
                 guard workingPrepared.intent.parserSource == .remoteAI,
@@ -2063,10 +2075,11 @@ private extension PlannerViewModel {
                 } catch where Self.personalTestFallsBackToStandardRouting(after: error) {
                     try ensureActive(requestID)
                     researchSourcesUnavailable = true
+                    researchFallbackDetail = Self.personalTestFallbackDetail(after: error)
                 }
             }
             let researchDecision: ResearchPathDecision = researchSourcesUnavailable
-                ? .useLegacy(context: nil, notice: Self.researchSourcesUnavailableNotice)
+                ? .useLegacy(context: nil, notice: Self.researchSourcesUnavailableNotice + researchFallbackDetail)
                 : try await researchPathDecision(
                 requestID: requestID,
                 preparedAttempt: workingPrepared,

@@ -348,6 +348,19 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
 
     static func validate(_ data: Data, request: RoutePlanningRequest, start: Coordinate,
                          end: Coordinate?, context: ResearchLedPlanningContext, now: Date = .now, requiresWebResearch: Bool = false) throws -> DynamicResearchPlanningResult {
+        var stage = "envelope"
+        do {
+            return try validateResponse(data, request: request, start: start, end: end, context: context,
+                now: now, requiresWebResearch: requiresWebResearch, stage: &stage)
+        } catch {
+            OwnerPhoneTestDiagnostics.recordResearchRejection(stage: stage)
+            throw error
+        }
+    }
+
+    private static func validateResponse(_ data: Data, request: RoutePlanningRequest, start: Coordinate,
+                         end: Coordinate?, context: ResearchLedPlanningContext, now: Date, requiresWebResearch: Bool,
+                         stage: inout String) throws -> DynamicResearchPlanningResult {
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               object["schemaVersion"] as? Int == 3, object["state"] as? String == "routed",
               let result = object["route"] as? [String: Any], result["accepted"] as? Bool == true,
@@ -355,23 +368,29 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
               (0...3).contains(places.count), (request.routeType == .pointToPoint || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        stage = "stops_decode"
         let stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
         guard Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        stage = "geometry"
         let pathData = try JSONSerialization.data(withJSONObject: ["provider": "graphhopper", "paths": [path]])
         var route = try GraphHopperClient.verifiedBackendRoute(fromSinglePathResponse: pathData,
             requestedStart: start, requestedEnd: end ?? start, planningRequest: request, limits: .standard)
+        stage = "context_limits"
         guard context.accepts(distanceKilometers: route.distanceKilometers, durationHours: route.durationHours) else {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
         }
+        stage = "maximum_elevation"
         if let maximum = context.maximumElevationGainMeters {
             guard let measuredAscent = path["ascend"] as? Double, measuredAscent.isFinite,
                   measuredAscent <= maximum else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         }
+        stage = "distance_window"
         if let target = request.targetDistanceKm {
             guard route.distanceKilometers >= target * 0.8, route.distanceKilometers <= target * 1.3 else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
         }
+        stage = "stops"
         var minimumPosition = 0.0
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
@@ -380,14 +399,17 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                   stop.hasValidSource(at: now, requireFresh: true) else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
+            stage = "stop_access"
             try stop.access?.validate(place: stop, now: now, requireFresh: true)
             guard stop.access?.state != .excluded else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+            stage = "stop_on_path"
             let target = stop.access?.state == .documented ? stop.access?.target?.coordinate ?? stop.coordinate : stop.coordinate
             guard let position = RouteStopGeometry.firstPosition(of: target, on: route.path,
                 after: minimumPosition, maximumDistanceMeters: 100) else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
             minimumPosition = position
+            stage = "stop_photo"
             if let photo = stop.photo {
                 // Fresh DTOs carry the canonical file URL. Historical stored
                 // photo records keep their previous validation contract.
@@ -395,6 +417,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 try validatePhoto(photo, stop: stop)
             }
         }
+        stage = "web_research"
         if let web = result["webResearch"] as? [String: Any] {
             let evidence = try JSONDecoder().decode(DynamicWebResearch.self, from: JSONSerialization.data(withJSONObject: web))
             try evidence.validate()
@@ -406,6 +429,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         } else if requiresWebResearch {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
         }
+        stage = "local_conditions"
         if let conditions = result["localConditions"] as? [String: Any] {
             let evidence = try JSONDecoder().decode(RouteLocalConditions.self, from: JSONSerialization.data(withJSONObject: conditions))
             try evidence.validate()
@@ -416,6 +440,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             guard evidence.blockingNoticeIds.isEmpty else { throw OutdoorAdventurePlanningClientFailure.rejected }
             route.localConditions = evidence
         }
+        stage = "quality_review"
         if let review = result["qualityReview"] as? [String: Any] {
             guard review["schemaVersion"] as? Int == 1, let decision = review["decision"] as? String, ["complete", "partial"].contains(decision),
                   let summary = review["summary"] as? String, PlanningEvidenceDate.validLabel(summary, maximum: 600),
@@ -430,6 +455,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         } else if requiresWebResearch {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
         }
+        stage = "route_stays"
         if result["routeStays"] != nil {
             route.routeStays = .unavailable(path: route.path, now: now)
             let rawStays = result["routeStays"] as? [String: Any] ?? [:]
