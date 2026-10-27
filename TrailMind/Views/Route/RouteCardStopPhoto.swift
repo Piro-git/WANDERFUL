@@ -46,7 +46,17 @@ enum RouteCardPhotoEligibility {
 /// Serial work keeps a long list of alternatives from starting parallel metadata
 /// requests and image decodes. The gallery's resolver cache is shared with this view.
 actor RouteCardStopPhotoService {
-    static let shared = RouteCardStopPhotoService()
+    static let shared = RouteCardStopPhotoService(nearbySearch: usesNearbySearch ? .shared : nil)
+
+    /// UI automation must not depend on live Commons results; the manual live preview opts back in.
+    private static var usesNearbySearch: Bool {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        return !arguments.contains("--trailmind-ui-testing") || arguments.contains("--card-photo-live")
+        #else
+        true
+        #endif
+    }
 
     private let resolver: WikimediaCommonsPhotoResolver
     private let nearbySearch: WikimediaCommonsNearbyPhotoSearch?
@@ -222,38 +232,32 @@ struct RouteSuggestionCardRow: View {
     let suggestion: RouteSuggestion
     let researchPresentation: ResearchRoutePresentation?
     private let photoService: RouteCardStopPhotoService
+    /// When set, the card asks the caller to open the route (through the paywall gate)
+    /// instead of pushing the detail view itself.
+    private let onOpen: ((RouteSuggestion) -> Void)?
     @State private var gallery: [RouteCardGalleryPhoto] = []
     @State private var galleryPage: Int?
     @State private var selectedSource: RouteCardGalleryPhoto?
 
     init(suggestion: RouteSuggestion, researchPresentation: ResearchRoutePresentation?,
-         photoService: RouteCardStopPhotoService = .shared) {
+         photoService: RouteCardStopPhotoService = .shared,
+         onOpen: ((RouteSuggestion) -> Void)? = nil) {
         self.suggestion = suggestion
         self.researchPresentation = researchPresentation
         self.photoService = photoService
+        self.onOpen = onOpen
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            NavigationLink {
-                RouteDetailView(route: suggestion.route, researchPresentation: researchPresentation)
-            } label: {
-                RouteCard(
-                    route: suggestion.route,
-                    comparisonLabel: suggestion.explanation,
-                    qualityExplanations: RouteQualityExplanationGenerator.explanations(
-                        for: suggestion.route,
-                        debugMetadata: suggestion.debugMetadata,
-                        maximumCount: 3
-                    ),
-                    researchPresentation: researchPresentation,
-                    stopPhoto: firstStopPhoto,
-                    gallery: gallery,
-                    galleryPage: $galleryPage
-                )
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(accessibilitySummary)
-                .accessibilityHint(isGerman ? "Öffnet die Routendetails." : "Opens this route’s details.")
+            Group {
+                if let onOpen {
+                    Button { onOpen(suggestion) } label: { card }
+                } else {
+                    NavigationLink {
+                        RouteDetailView(route: suggestion.route, researchPresentation: researchPresentation)
+                    } label: { card }
+                }
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("route.open.\(suggestion.route.id.uuidString)")
@@ -285,6 +289,25 @@ struct RouteSuggestionCardRow: View {
             CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
+    }
+
+    private var card: some View {
+        RouteCard(
+            route: suggestion.route,
+            comparisonLabel: suggestion.explanation,
+            qualityExplanations: RouteQualityExplanationGenerator.explanations(
+                for: suggestion.route,
+                debugMetadata: suggestion.debugMetadata,
+                maximumCount: 3
+            ),
+            researchPresentation: researchPresentation,
+            stopPhoto: firstStopPhoto,
+            gallery: gallery,
+            galleryPage: $galleryPage
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilitySummary)
+        .accessibilityHint(isGerman ? "Öffnet die Routendetails." : "Opens this route’s details.")
     }
 
     /// Used by the accessibility-size layout, which keeps the map beside one stop photo.

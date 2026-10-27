@@ -7,6 +7,7 @@ struct TrailMindApp: App {
     @State private var appModel: AppModel
     @State private var productionPlanner: PlannerViewModel
     @State private var premiumAccess: PremiumAccessStore
+    @State private var routeAccess: RouteAccessGate
     @State private var languageController: AppLanguageController
     @State private var sessionStartup = TrailMindSessionStartupState()
     #if DEBUG
@@ -47,8 +48,12 @@ struct TrailMindApp: App {
             initialValue: uiTestComposition?.premiumAccess ??
                 PremiumAccessFactory.makeProduction()
         )
+        _routeAccess = State(
+            initialValue: uiTestComposition == nil ? RouteAccessGate() : .unenforced()
+        )
         #else
         _premiumAccess = State(initialValue: PremiumAccessFactory.makeProduction())
+        _routeAccess = State(initialValue: RouteAccessGate())
         #endif
         _productionPlanner = State(
             initialValue: PlannerViewModel(
@@ -77,6 +82,7 @@ struct TrailMindApp: App {
             .environment(theme)
             .environment(appModel)
             .environment(premiumAccess)
+            .environment(routeAccess)
             .environment(languageController)
             .environment(\.locale, languageController.language.locale)
             .tint(theme.forestBright)
