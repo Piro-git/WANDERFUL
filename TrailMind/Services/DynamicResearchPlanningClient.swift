@@ -212,7 +212,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     static func requestBody(prompt: String, request: RoutePlanningRequest, start: Coordinate,
                             end: Coordinate?, context: ResearchLedPlanningContext, language: AppLanguage = .english) throws -> Data {
         let null = NSNull()
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "schemaVersion": 3, "parserSource": "remoteAI", "prompt": prompt, "locale": language.rawValue,
             "plannedStartAt": request.plannedStartAt.map { ISO8601DateFormatter().string(from: $0) } as Any? ?? null,
             "researchMode": "web_and_map", "locationName": request.startQuery,
@@ -229,6 +229,15 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                             "maximumDurationMinutes": context.maximumDurationMinutes as Any? ?? null,
                             "maximumElevationGainMeters": (context.maximumElevationGainMeters ?? ResearchPromptConstraints(prompt: prompt).maximumElevationGainMeters) as Any? ?? null, "hardAvoidances": context.hardAvoidances]
         ]
+        if let understanding = context.understanding {
+            var restated: [String: Any] = [
+                "mustVisitPlaces": understanding.mustVisitPlaces,
+                "companions": understanding.companions.map(\.rawValue),
+                "wishes": understanding.wishes
+            ]
+            if let summary = understanding.summary { restated["summary"] = summary }
+            body["understanding"] = restated
+        }
         let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard data.count <= 16_384 else { throw OutdoorAdventurePlanningClientFailure.requestTooLarge }
         return data

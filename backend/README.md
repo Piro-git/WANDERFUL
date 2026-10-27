@@ -24,11 +24,11 @@ Gemini is the primary provider. Set your Google API key only in the backend envi
 
 ```sh
 export GOOGLE_API_KEY="your-google-api-key"
-export GOOGLE_MODEL="gemini-3.5-flash"
+export GOOGLE_MODEL="gemini-3.8-flash"
 export AI_PROVIDER="google"
 ```
 
-`gemini-3.5-flash` is the default Google model used by this backend when `GOOGLE_MODEL` is not set.
+`gemini-3.8-flash` is the default Google model used by this backend when `GOOGLE_MODEL` is not set.
 
 OpenRouter remains supported as an optional fallback/alternate provider:
 

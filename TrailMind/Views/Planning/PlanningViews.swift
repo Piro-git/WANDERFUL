@@ -58,12 +58,18 @@ struct GeneratingRouteView: View {
                     .id(currentTitle)
                     .transition(.blurReplace)
 
-                Text("“\(planner.prompt)”")
-                    .font(.subheadline)
-                    .foregroundStyle(theme.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .padding(.horizontal, 30)
+                if let understanding = planner.understanding, understanding.summary != nil {
+                    IntentUnderstandingView(understanding: understanding)
+                        .padding(.horizontal, 30)
+                        .transition(.opacity)
+                } else {
+                    Text("“\(planner.prompt)”")
+                        .font(.subheadline)
+                        .foregroundStyle(theme.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .padding(.horizontal, 30)
+                }
             }
 
             VStack(spacing: 12) {
@@ -577,6 +583,7 @@ struct RouteSuggestionsView: View {
     let prompt: String
     let suggestions: [RouteSuggestion]
     let notice: String?
+    let understanding: IntentUnderstanding?
     let onStartOver: () -> Void
     /// Pushes a route; the parent owns the destination so it sits directly under the stack.
     var onOpenRoute: ((OpenedRouteSuggestion) -> Void)?
@@ -590,12 +597,14 @@ struct RouteSuggestionsView: View {
         notice: String?,
         researchContext:
             PlannerViewModel.ResearchPlanningContext? = nil,
+        understanding: IntentUnderstanding? = nil,
         onStartOver: @escaping () -> Void,
         onOpenRoute: ((OpenedRouteSuggestion) -> Void)? = nil
     ) {
         self.prompt = prompt
         self.suggestions = suggestions
         self.notice = notice
+        self.understanding = understanding
         self.onStartOver = onStartOver
         self.onOpenRoute = onOpenRoute
         researchPresentations =
@@ -623,6 +632,9 @@ struct RouteSuggestionsView: View {
                         .accessibilityIdentifier(
                             PlanningAccessibilityID.requestSummary
                         )
+                    if let understanding, understanding.hasPlanningDetails {
+                        IntentUnderstandingView(understanding: understanding, style: .results)
+                    }
                 }
 
                 if let notice = localizedNotice {

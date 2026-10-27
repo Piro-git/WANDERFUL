@@ -63,7 +63,9 @@ struct DynamicEvidenceUITestView: View {
     }
 
     var body: some View {
-        if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-card-photo") {
+        if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-understanding") {
+            IntentUnderstandingPreview()
+        } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-card-photo") {
             RouteCardPhotoUITestView(route: route)
         } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-photo-source") {
             // Source sheet only: no image or metadata request, no real place/photo claim.
@@ -91,6 +93,29 @@ struct DynamicEvidenceUITestView: View {
                 .navigationTitle("Offline evidence check")
             }
         }
+    }
+}
+/// Synthetic restatement for layout checks of the planning and results presentations.
+private struct IntentUnderstandingPreview: View {
+    @Environment(TrailTheme.self) private var theme
+    private let understanding = IntentUnderstanding(
+        summary: "Rundwanderung ab Ilsenburg über die Ilsefälle zum Brocken, höchstens 20 km, mit Hund und Einkehr.",
+        mustVisitPlaces: ["Ilsefälle", "Brocken"], companions: [.dog, .children],
+        wishes: ["Einkehr", "Badestelle"], maximumDistanceKm: 20)
+
+    var body: some View {
+        VStack(spacing: 40) {
+            IntentUnderstandingView(understanding: understanding)
+                .padding(.horizontal, 30)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("3 routes to compare").font(.trailTitle)
+                Text("Built around “Rundtour von Ilsenburg …”").font(.body).foregroundStyle(theme.secondaryText)
+                IntentUnderstandingView(understanding: understanding, style: .results)
+            }
+            .padding(TrailSpacing.page)
+        }
+        .frame(maxHeight: .infinity)
+        .background(TrailBackground())
     }
 }
 #endif

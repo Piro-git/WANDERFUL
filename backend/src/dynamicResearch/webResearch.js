@@ -93,11 +93,11 @@ export function parseGroundedWebResearch(payload,{now=Date.now(),requirePageRead
 // Prepare with the existing durable accounting fetch; live grounding needs its own explicit allowance.
 export function createGeminiWebResearch({apiKey,model,fetchImpl=globalThis.fetch}) {
   if(typeof apiKey!=='string'||!apiKey.trim()||model!=='gemini-3.8-flash')throw new TypeError('research_configuration_missing');
-  return async({prompt,locationName,preferences,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext},{signal,reserveGeneration=()=>{}}={})=>{
+  return async({prompt,locationName,preferences,understanding,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext},{signal,reserveGeneration=()=>{}}={})=>{
     if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000||typeof locationName!=='string'||!locationName.trim()||locationName.length>200)throw new TypeError('invalid_research_request');
     const context={};
     const validContext=(value,depth=0)=>depth<=6&&(value===null||typeof value==='boolean'||typeof value==='string'&&value.length<=4000||typeof value==='number'&&Number.isFinite(value)||Array.isArray(value)&&value.length<=80&&value.every(v=>validContext(v,depth+1))||typeof value==='object'&&value!==null&&Object.getPrototypeOf(value)===Object.prototype&&Object.keys(value).length<=80&&Object.values(value).every(v=>validContext(v,depth+1)));
-    for(const [key,value] of Object.entries({preferences,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext}))if(value!==undefined) {
+    for(const [key,value] of Object.entries({preferences,understanding,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext}))if(value!==undefined) {
       if(!validContext(value))throw new TypeError('invalid_research_request');context[key]=value;
     }
     if(Buffer.byteLength(JSON.stringify(context))>16000||plannedStartAt!=null&&(!/T.*(Z|[+-]\d\d:\d\d)$/.test(plannedStartAt)||!Number.isFinite(Date.parse(plannedStartAt))))throw new TypeError('invalid_research_request');

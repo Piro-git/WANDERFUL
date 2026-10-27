@@ -65,6 +65,7 @@ struct PlanFlowView: View {
                         suggestions: success.suggestions,
                         notice: success.notice,
                         researchContext: success.researchContext,
+                        understanding: success.understanding,
                         onStartOver: planner.reset,
                         onOpenRoute: { openedRoute = $0 }
                     )
