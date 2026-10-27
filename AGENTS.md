@@ -924,6 +924,8 @@ When working on this repo:
 
 1. Read this file before making changes.
 2. Always use the relevant `build-ios-apps` skill before doing iOS app work, especially build/run/test/debug tasks.
+   - Also use the `apple-design` skill (Apple HIG reviewer, installed in `~/.claude/skills/apple-design` and `~/.agents/skills/apple-design`) for any UI/UX work: designing or changing SwiftUI screens, components, layout, typography, color, motion, accessibility or dark mode, and review the result against it before finishing. Project style rules in this file take precedence.
+   - Also use the `swiftui-expert-skill` (SwiftUI best practices, installed in `~/.claude/skills/swiftui-expert-skill` and `~/.agents/skills/swiftui-expert-skill`) whenever writing, reviewing or refactoring SwiftUI code: state/`@Observable` data flow, view composition, layout, lists, navigation, animation, performance and API migration. This file's architecture and scope rules take precedence.
 3. Keep the scope narrow.
 4. Do not redesign the UI unless explicitly asked.
 5. Preserve the premium Apple-like style.
