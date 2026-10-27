@@ -58,12 +58,18 @@ struct GeneratingRouteView: View {
                     .id(currentTitle)
                     .transition(.blurReplace)
 
-                Text("“\(planner.prompt)”")
-                    .font(.subheadline)
-                    .foregroundStyle(theme.secondaryText)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .padding(.horizontal, 30)
+                if let understanding = planner.understanding, understanding.summary != nil {
+                    IntentUnderstandingView(understanding: understanding)
+                        .padding(.horizontal, 30)
+                        .transition(.opacity)
+                } else {
+                    Text("“\(planner.prompt)”")
+                        .font(.subheadline)
+                        .foregroundStyle(theme.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .padding(.horizontal, 30)
+                }
             }
 
             VStack(spacing: 12) {
@@ -572,11 +578,15 @@ struct PlanningRecoveryView: View {
 struct RouteSuggestionsView: View {
     @Environment(AppLanguageController.self) private var languageController
     @Environment(TrailTheme.self) private var theme
+    @Environment(RouteAccessGate.self) private var routeAccess: RouteAccessGate?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let prompt: String
     let suggestions: [RouteSuggestion]
     let notice: String?
+    let understanding: IntentUnderstanding?
     let onStartOver: () -> Void
+    /// Pushes a route; the parent owns the destination so it sits directly under the stack.
+    var onOpenRoute: ((OpenedRouteSuggestion) -> Void)?
     private let researchPresentations: [
         UUID: ResearchRoutePresentation
     ]
@@ -587,12 +597,16 @@ struct RouteSuggestionsView: View {
         notice: String?,
         researchContext:
             PlannerViewModel.ResearchPlanningContext? = nil,
-        onStartOver: @escaping () -> Void
+        understanding: IntentUnderstanding? = nil,
+        onStartOver: @escaping () -> Void,
+        onOpenRoute: ((OpenedRouteSuggestion) -> Void)? = nil
     ) {
         self.prompt = prompt
         self.suggestions = suggestions
         self.notice = notice
+        self.understanding = understanding
         self.onStartOver = onStartOver
+        self.onOpenRoute = onOpenRoute
         researchPresentations =
             ResearchPresentationProjector.routePresentations(
                 suggestions: suggestions,
@@ -618,6 +632,9 @@ struct RouteSuggestionsView: View {
                         .accessibilityIdentifier(
                             PlanningAccessibilityID.requestSummary
                         )
+                    if let understanding, understanding.hasPlanningDetails {
+                        IntentUnderstandingView(understanding: understanding, style: .results)
+                    }
                 }
 
                 if let notice = localizedNotice {
@@ -634,7 +651,8 @@ struct RouteSuggestionsView: View {
                 ForEach(suggestions) { suggestion in
                     RouteSuggestionCardRow(
                         suggestion: suggestion,
-                        researchPresentation: researchPresentations[suggestion.id]
+                        researchPresentation: researchPresentations[suggestion.id],
+                        onOpen: openThroughGate
                     )
                 }
 
@@ -658,8 +676,42 @@ struct RouteSuggestionsView: View {
             .padding(TrailSpacing.page)
         }
         .accessibilityIdentifier(PlanningAccessibilityID.suggestions)
+        .alert(
+            isGerman ? "Angebot konnte nicht geladen werden" : "Couldn’t load the offer",
+            isPresented: paywallFailureBinding
+        ) {
+            Button(isGerman ? "Erneut versuchen" : "Try again") { routeAccess?.retry() }
+            Button(isGerman ? "Abbrechen" : "Cancel", role: .cancel) {}
+        } message: {
+            Text(isGerman
+                 ? "Prüfe deine Internetverbindung und versuche es noch einmal."
+                 : "Check your internet connection and try again.")
+        }
         .navigationTitle("Your routes")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var isGerman: Bool { languageController.language == .german }
+
+    /// Nil keeps the plain navigation link (no gate or no parent destination).
+    private var openThroughGate: ((RouteSuggestion) -> Void)? {
+        guard let routeAccess, let onOpenRoute else { return nil }
+        let presentations = researchPresentations
+        return { suggestion in
+            routeAccess.open(suggestion.route) {
+                onOpenRoute(OpenedRouteSuggestion(
+                    suggestion: suggestion,
+                    researchPresentation: presentations[suggestion.id]
+                ))
+            }
+        }
+    }
+
+    private var paywallFailureBinding: Binding<Bool> {
+        Binding(
+            get: { routeAccess?.failure != nil },
+            set: { if !$0 { routeAccess?.failure = nil } }
+        )
     }
 
     private var localizedNotice: String? {
@@ -694,6 +746,15 @@ struct RouteSuggestionsView: View {
             "Your routes"
         }
     }
+}
+
+struct OpenedRouteSuggestion: Hashable, Identifiable {
+    let suggestion: RouteSuggestion
+    let researchPresentation: ResearchRoutePresentation?
+
+    var id: UUID { suggestion.id }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.suggestion == rhs.suggestion }
+    func hash(into hasher: inout Hasher) { hasher.combine(suggestion) }
 }
 
 enum RouteSuggestionsHeaderLayoutPolicy {

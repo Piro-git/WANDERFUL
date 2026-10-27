@@ -1914,6 +1914,38 @@ struct AdventureIntentPreferenceExplicitnessV1: Hashable, Sendable {
     )
 }
 
+/// The AI intent step's restatement of the request. Everything here is a requested
+/// preference: it guides research and is shown back to the user, never a verified fact.
+struct IntentUnderstanding: Hashable, Sendable {
+    enum Companion: String, CaseIterable, Hashable, Sendable {
+        case children, dog, seniors, stroller, wheelchair, beginners
+    }
+
+    let summary: String?
+    let mustVisitPlaces: [String]
+    let companions: [Companion]
+    let wishes: [String]
+    let maximumDistanceKm: Double?
+    let maximumDurationMinutes: Double?
+    let maximumElevationGainMeters: Double?
+
+    init(summary: String? = nil, mustVisitPlaces: [String] = [], companions: [Companion] = [],
+         wishes: [String] = [], maximumDistanceKm: Double? = nil, maximumDurationMinutes: Double? = nil,
+         maximumElevationGainMeters: Double? = nil) {
+        self.summary = summary
+        self.mustVisitPlaces = mustVisitPlaces
+        self.companions = companions
+        self.wishes = wishes
+        self.maximumDistanceKm = maximumDistanceKm
+        self.maximumDurationMinutes = maximumDurationMinutes
+        self.maximumElevationGainMeters = maximumElevationGainMeters
+    }
+
+    var hasPlanningDetails: Bool {
+        !mustVisitPlaces.isEmpty || !companions.isEmpty || !wishes.isEmpty
+    }
+}
+
 struct AdventureIntent: Hashable, Sendable {
     let rawPrompt: String
     let parserSource: IntentParserSource
@@ -1932,6 +1964,8 @@ struct AdventureIntent: Hashable, Sendable {
         [MustHaveResearchExperienceConstraint]
     let transportMode: TransportMode?
     let preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1
+    /// Present only when the remote AI step returned it.
+    let understanding: IntentUnderstanding?
 
     init(
         rawPrompt: String,
@@ -1950,7 +1984,8 @@ struct AdventureIntent: Hashable, Sendable {
         mustHaveResearchExperiences:
             [MustHaveResearchExperienceConstraint] = [],
         transportMode: TransportMode? = nil,
-        preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1 = .allSpecified
+        preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1 = .allSpecified,
+        understanding: IntentUnderstanding? = nil
     ) {
         self.rawPrompt = rawPrompt
         self.parserSource = parserSource
@@ -1969,6 +2004,7 @@ struct AdventureIntent: Hashable, Sendable {
             mustHaveResearchExperiences
         self.transportMode = transportMode ?? TransportMode(activityType: activityType)
         self.preferenceExplicitness = preferenceExplicitness
+        self.understanding = understanding
     }
 
     init(
@@ -2026,6 +2062,7 @@ struct ValidatedAdventureIntent: Hashable, Sendable {
         [MustHaveResearchExperienceConstraint]
     let transportMode: TransportMode?
     let preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1
+    let understanding: IntentUnderstanding?
 
     init(intent: AdventureIntent) {
         rawPrompt = intent.rawPrompt
@@ -2045,6 +2082,7 @@ struct ValidatedAdventureIntent: Hashable, Sendable {
             intent.mustHaveResearchExperiences
         transportMode = intent.transportMode
         preferenceExplicitness = intent.preferenceExplicitness
+        understanding = intent.understanding
     }
 
     func applying(_ request: RoutePlanningRequest) -> ValidatedAdventureIntent {
@@ -2065,7 +2103,8 @@ struct ValidatedAdventureIntent: Hashable, Sendable {
                 avoidFeatures: request.avoidFeatures,
                 mustHaveResearchExperiences: mustHaveResearchExperiences,
                 transportMode: TransportMode(activityType: request.activityType),
-                preferenceExplicitness: preferenceExplicitness
+                preferenceExplicitness: preferenceExplicitness,
+                understanding: understanding
             )
         )
     }

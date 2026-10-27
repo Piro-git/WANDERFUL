@@ -9,6 +9,21 @@ struct RouteCardPhotoUITestView: View {
 
     init(route: TrailRoute) {
         let args = ProcessInfo.processInfo.arguments
+        // Manual preview only: the synthetic route drawn along the Ilse valley (Harz), with live Commons photos.
+        if args.contains("--card-photo-live") {
+            let valley = [(51.8668, 10.6795), (51.8610, 10.6752), (51.8545, 10.6712), (51.8478, 10.6688),
+                          (51.8415, 10.6668), (51.8352, 10.6648)].map { GeoPoint(latitude: $0.0, longitude: $0.1) }
+            let preview = TrailRoute(id: route.id, provenance: route.provenance, title: route.title, location: route.location,
+                activity: route.activity, distanceKilometers: route.distanceKilometers,
+                elevationGainMeters: route.elevationGainMeters, durationHours: route.durationHours,
+                difficulty: route.difficulty, routeType: route.routeType, summary: route.summary,
+                whyItMatches: route.whyItMatches, highlights: route.highlights, waypoints: route.waypoints,
+                days: route.days, safetyNotes: route.safetyNotes, elevationProfile: route.elevationProfile,
+                path: valley)
+            suggestion = RouteSuggestion(route: preview, explanation: "Closest Match")
+            service = .shared
+            return
+        }
         var route = route
         let original = route.dynamicResearchStops[0]
         let point = route.path[0]
@@ -35,7 +50,7 @@ struct RouteCardPhotoUITestView: View {
         URLProtocol.registerClass(CardPhotoFixtureProtocol.self)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CardPhotoFixtureProtocol.self]
-        service = RouteCardStopPhotoService(session: URLSession(configuration: configuration))
+        service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: configuration))
     }
 
     var body: some View {

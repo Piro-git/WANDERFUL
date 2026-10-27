@@ -696,6 +696,55 @@ private struct RemoteAdventureIntentResponse: Decodable {
     let rawPrompt: String?
     let parserSource: String?
     let confidence: Double?
+    let understanding: RemoteUnderstanding?
+
+    /// Optional so older backends without the understanding step stay compatible.
+    struct RemoteUnderstanding: Decodable {
+        let summary: String?
+        let mustVisitPlaces: [String]?
+        let companions: [String]?
+        let wishes: [String]?
+        let maximumDistanceKm: Double?
+        let maximumDurationMinutes: Double?
+        let maximumElevationGainMeters: Double?
+
+        var intentUnderstanding: IntentUnderstanding {
+            IntentUnderstanding(
+                summary: Self.text(summary, maximumLength: 200),
+                mustVisitPlaces: Self.texts(mustVisitPlaces, count: 3, maximumLength: 80),
+                companions: Self.unique((companions ?? []).compactMap(IntentUnderstanding.Companion.init(rawValue:))),
+                wishes: Self.texts(wishes, count: 6, maximumLength: 60),
+                maximumDistanceKm: Self.bounded(maximumDistanceKm, 0.5...100),
+                maximumDurationMinutes: Self.bounded(maximumDurationMinutes, 10...1_440),
+                maximumElevationGainMeters: Self.bounded(maximumElevationGainMeters, 10...5_000)
+            )
+        }
+
+        private static func text(_ value: String?, maximumLength: Int) -> String? {
+            guard let value else { return nil }
+            let cleaned = value.components(separatedBy: .controlCharacters).joined(separator: " ")
+                .replacingOccurrences(of: "[<>]", with: " ", options: .regularExpression)
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return cleaned.isEmpty || cleaned.count > maximumLength ? nil : cleaned
+        }
+
+        private static func texts(_ values: [String]?, count: Int, maximumLength: Int) -> [String] {
+            var seen = Set<String>()
+            return (values ?? []).compactMap { text($0, maximumLength: maximumLength) }
+                .filter { seen.insert($0.lowercased()).inserted }
+                .prefix(count).map { $0 }
+        }
+
+        private static func unique<Value: Hashable>(_ values: [Value]) -> [Value] {
+            var seen = Set<Value>()
+            return values.filter { seen.insert($0).inserted }
+        }
+
+        private static func bounded(_ value: Double?, _ range: ClosedRange<Double>) -> Double? {
+            guard let value, value.isFinite, range.contains(value) else { return nil }
+            return value
+        }
+    }
 
     func adventureIntent(fallbackRawPrompt: String) throws -> AdventureIntent {
         guard parserSource == "remoteAI" else {
@@ -718,7 +767,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
             avoidFeatures: avoidFeatures.compactMap(Self.avoidFeatureValue),
             transportMode: transportModeValue(),
             preferenceExplicitness: RoutePromptParser()
-                .hikingPreferenceExplicitness(in: fallbackRawPrompt)
+                .hikingPreferenceExplicitness(in: fallbackRawPrompt),
+            understanding: understanding?.intentUnderstanding
         )
     }
 
@@ -730,6 +780,10 @@ private struct RemoteAdventureIntentResponse: Decodable {
             return .trailRunning
         case "biking":
             return .biking
+        case nil:
+            // Not naming an activity is normal ("something nice near Ilsenburg"). Hiking is the
+            // default outing; preference explicitness still lets a saved profile choose.
+            return .hiking
         default:
             throw RemoteAIIntentParsingProvider.ProviderError.invalidResponse
         }
@@ -742,11 +796,12 @@ private struct RemoteAdventureIntentResponse: Decodable {
         case "pointToPoint":
             return .pointToPoint
         case nil:
-            let hasLocation = hasText(startLocationQuery) || hasText(regionQuery)
-            if IntentPromptHeuristics.indicatesLoop(fallbackRawPrompt, hasLocation: hasLocation) {
-                return .loop
+            if hasText(endLocationQuery), hasText(startLocationQuery) {
+                return .pointToPoint
             }
-            throw RemoteAIIntentParsingProvider.ProviderError.invalidResponse
+            // Without a usable shape the request becomes a loop; validation then asks for the
+            // missing place instead of failing the whole request.
+            return .loop
         default:
             throw RemoteAIIntentParsingProvider.ProviderError.invalidResponse
         }
@@ -949,7 +1004,8 @@ struct IntentRepairService: Sendable {
             mustHaveResearchExperiences:
                 intent.mustHaveResearchExperiences,
             transportMode: intent.transportMode,
-            preferenceExplicitness: intent.preferenceExplicitness
+            preferenceExplicitness: intent.preferenceExplicitness,
+            understanding: intent.understanding
         )
     }
 

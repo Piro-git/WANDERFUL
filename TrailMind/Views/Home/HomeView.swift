@@ -6,6 +6,7 @@ struct PlanFlowView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TrailTheme.self) private var theme
     @State private var planner: PlannerViewModel
+    @State private var openedRoute: OpenedRouteSuggestion?
 
     #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
     private let ownerAcceptancePrompt: String?
@@ -64,7 +65,9 @@ struct PlanFlowView: View {
                         suggestions: success.suggestions,
                         notice: success.notice,
                         researchContext: success.researchContext,
-                        onStartOver: planner.reset
+                        understanding: success.understanding,
+                        onStartOver: planner.reset,
+                        onOpenRoute: { openedRoute = $0 }
                     )
                     .transition(.opacity.combined(with: .move(edge: .trailing)))
 
@@ -97,6 +100,9 @@ struct PlanFlowView: View {
                 }
             }
             .animation(reduceMotion ? nil : .smooth, value: planner.phase)
+            .navigationDestination(item: $openedRoute) { opened in
+                RouteDetailView(route: opened.suggestion.route, researchPresentation: opened.researchPresentation)
+            }
         }
         .onChange(of: languageController.language, initial: true) { _, language in
             planner.interfaceLanguage = language

@@ -310,6 +310,7 @@ final class PlannerViewModel {
         let suggestions: [RouteSuggestion]
         let notice: String?
         let researchContext: ResearchPlanningContext?
+        var understanding: IntentUnderstanding? = nil
     }
 
     struct PlanningRecovery: Equatable, Sendable {
@@ -488,6 +489,20 @@ final class PlannerViewModel {
             .suggestions
         case .noRoutes, .recoverableError, .cancelled:
             .recovery
+        }
+    }
+
+    /// What the AI intent step understood, once a request has been parsed.
+    var understanding: IntentUnderstanding? {
+        switch state {
+        case let .resolvingLocations(prepared):
+            prepared.intent.understanding
+        case let .generatingRoutes(resolved), let .preparingSuggestions(resolved):
+            resolved.prepared.intent.understanding
+        case let .suggestionsReady(success):
+            success.understanding
+        default:
+            nil
         }
     }
 
@@ -999,7 +1014,8 @@ private extension PlannerViewModel {
             mustHaveResearchExperiences:
                 intent.mustHaveResearchExperiences,
             transportMode: intent.transportMode,
-            preferenceExplicitness: preferenceExplicitness
+            preferenceExplicitness: preferenceExplicitness,
+            understanding: intent.understanding
         )
     }
 
@@ -2058,7 +2074,7 @@ private extension PlannerViewModel {
                     activeRequestID = nil
                     state = .suggestionsReady(PlanningSuccess(originalPrompt: workingPrepared.originalPrompt,
                         suggestions: [result.suggestion], notice: result.suggestion.route.dynamicResearchExplanation,
-                        researchContext: nil))
+                        researchContext: nil, understanding: workingPrepared.intent.understanding))
                     return
                 } catch where Self.personalTestFallsBackToStandardRouting(after: error) {
                     try ensureActive(requestID)
@@ -2093,7 +2109,8 @@ private extension PlannerViewModel {
                                 actualDistanceKm: suggestions.first?.route.distanceKilometers
                             ), routingNotice: notice
                         ),
-                        researchContext: context
+                        researchContext: context,
+                        understanding: preparedAttempt.intent.understanding
                     )
                 )
                 launchOutdoorEvidenceFetch(for: suggestions)
@@ -2202,7 +2219,8 @@ private extension PlannerViewModel {
                         researchNotice: legacyResearchNotice,
                         routingNotice: routingResult.notice
                     ),
-                    researchContext: legacyResearchContext
+                    researchContext: legacyResearchContext,
+                    understanding: preparedAttempt.intent.understanding
                 )
             )
             launchOutdoorEvidenceFetch(for: preparedSuggestions)
