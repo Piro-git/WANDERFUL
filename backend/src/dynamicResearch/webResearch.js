@@ -138,11 +138,11 @@ export function parseGroundedWebResearch(payload,{now=Date.now(),requirePageRead
     limitations:['Source references attribute research; they do not verify current access, safety, water or route geometry.']};
 }
 
-export function buildWebResearchInput({prompt,locationName,preferences,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext}) {
+export function buildWebResearchInput({prompt,locationName,preferences,understanding,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext}) {
     if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000||typeof locationName!=='string'||!locationName.trim()||locationName.length>200)throw new TypeError('invalid_research_request');
     const context={};
     const validContext=(value,depth=0)=>depth<=6&&(value===null||typeof value==='boolean'||typeof value==='string'&&value.length<=4000||typeof value==='number'&&Number.isFinite(value)||Array.isArray(value)&&value.length<=80&&value.every(v=>validContext(v,depth+1))||typeof value==='object'&&value!==null&&Object.getPrototypeOf(value)===Object.prototype&&Object.keys(value).length<=80&&Object.values(value).every(v=>validContext(v,depth+1)));
-    for(const [key,value] of Object.entries({preferences,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext}))if(value!==undefined) {
+    for(const [key,value] of Object.entries({preferences,understanding,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext}))if(value!==undefined) {
       if(!validContext(value))throw new TypeError('invalid_research_request');context[key]=value;
     }
     if(Buffer.byteLength(JSON.stringify(context))>16000||plannedStartAt!=null&&(!/T.*(Z|[+-]\d\d:\d\d)$/.test(plannedStartAt)||!Number.isFinite(Date.parse(plannedStartAt))))throw new TypeError('invalid_research_request');
@@ -153,8 +153,8 @@ export function buildWebResearchInput({prompt,locationName,preferences,intent,co
 // Prepare with the existing durable accounting fetch; live grounding needs its own explicit allowance.
 export function createGeminiWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse}) {
   if(typeof apiKey!=='string'||!apiKey.trim()||model!=='gemini-3.8-flash')throw new TypeError('research_configuration_missing');
-  return async({prompt,locationName,preferences,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext},{signal,reserveGeneration=()=>{}}={})=>{
-    const input=buildWebResearchInput({prompt,locationName,preferences,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext});
+  return async({prompt,locationName,preferences,understanding,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext},{signal,reserveGeneration=()=>{}}={})=>{
+    const input=buildWebResearchInput({prompt,locationName,preferences,understanding,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext});
     const interact=async(input,tools)=>{const payload=await fetchBoundedJson({url:new URL('https://generativelanguage.googleapis.com/v1beta/interactions'),fetchImpl,signal,
       init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},
         body:JSON.stringify(researchInteractionBody({model,input,tools}))},
