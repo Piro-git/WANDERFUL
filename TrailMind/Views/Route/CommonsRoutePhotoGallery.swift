@@ -106,15 +106,31 @@ struct CommonsRoutePhotoGallery: View {
 struct CommonsPhotoSourceView: View {
     let photo: CommonsRoutePhoto
     var placeName: String? = nil
+    /// Found by location near the route rather than linked to a named stop.
+    var isNearRoute = false
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.dismiss) private var dismiss
     private var isGerman: Bool { languageController.language == .german }
+    private var footnote: String {
+        if isNearRoute {
+            return isGerman
+                ? "Das Foto wurde in der Nähe der Route aufgenommen und zeigt keinen bestimmten Stopp. Ob die Ansicht vom Weg aus sichtbar ist, ist nicht geprüft. Aufnahmezeit und heutige Bedingungen können abweichen. Die Vorschau ist zugeschnitten."
+                : "This photo was taken near the route and does not show a specific stop. Whether the view is visible from the trail has not been checked. The capture date and current conditions may differ. The preview is cropped."
+        }
+        return isGerman
+            ? "Das Foto ist diesem Ort zugeordnet. Aufnahmezeit und heutige Bedingungen können abweichen. Die Vorschau ist zugeschnitten."
+            : "This photo is linked to this place. The capture date and current conditions may differ. The preview is cropped."
+    }
     var body: some View {
         NavigationStack {
             List {
                 if let placeName {
                     Section(isGerman ? "Ort" : "Place") {
                         Text(placeName).fixedSize(horizontal: false, vertical: true)
+                    }
+                } else if isNearRoute {
+                    Section(isGerman ? "Ort" : "Place") {
+                        Text(isGerman ? "In der Nähe der Route" : "Near the route").fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Section(isGerman ? "Urheberangabe" : "Attribution") {
@@ -125,7 +141,7 @@ struct CommonsPhotoSourceView: View {
                     Link(photo.licence, destination: photo.licenceURL).frame(minHeight: 44)
                 }
                 Section {
-                    Text(isGerman ? "Das Foto ist diesem Ort zugeordnet. Aufnahmezeit und heutige Bedingungen können abweichen. Die Vorschau ist zugeschnitten." : "This photo is linked to this place. The capture date and current conditions may differ. The preview is cropped.")
+                    Text(footnote)
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

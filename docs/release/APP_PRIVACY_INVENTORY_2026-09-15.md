@@ -42,6 +42,13 @@ This is a useful intended boundary, but the feature remains 404/fail-closed unle
   and licence links. The accompanying fixture suite covers valid, rejected, and
   cache cases, but was not executed in this documentation task. This is source
   evidence only; it is not a live asset-rights or visual acceptance result.
+- `WikimediaCommonsNearbyPhotoSearch` (added 2026-10-27) sends up to four route
+  points, rounded to three decimals (about 100 m), directly from the device to
+  `commons.wikimedia.org` geosearch so route cards can show photos near the
+  route. It applies the same licence, credit and media-URL checks plus a
+  250 m route-distance limit, and labels these images "near the route", never
+  as a named stop. Nothing is sent to the TrailMind backend for this. App
+  Privacy answers and the public policy must cover this coarse-location flow.
 - Keep GraphHopper/OpenStreetMap attribution visible where their data is used; re-check GraphHopper’s current terms and ODbL obligations for the actual release data flow.
 - Commons is not one blanket licence. For every displayed asset retain and show its exact author/credit, asset source, licence/version, and licence link. The candidate resolver’s allowlist is not legal clearance for personality, trademark, or other non-copyright rights.
 - Do not present a Commons photo, web citation, or mapped stop as proof of route safety, access, scenic quality, water availability, or current status.

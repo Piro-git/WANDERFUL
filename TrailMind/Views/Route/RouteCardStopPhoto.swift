@@ -10,6 +10,16 @@ nonisolated struct RouteCardStopPhoto: @unchecked Sendable {
     let image: UIImage
 }
 
+/// One page of a route card gallery. `placeName` is nil for photos that were only
+/// found near the route; those are never presented as showing a named stop.
+nonisolated struct RouteCardGalleryPhoto: @unchecked Sendable, Identifiable {
+    let placeName: String?
+    let photo: CommonsRoutePhoto
+    let image: UIImage
+
+    var id: URL { photo.sourceURL }
+}
+
 enum RouteCardPhotoEligibility {
     static func stops(on route: TrailRoute) -> [DynamicResearchStop] {
         guard route.path.count >= 2 else { return [] }
@@ -39,18 +49,24 @@ actor RouteCardStopPhotoService {
     static let shared = RouteCardStopPhotoService()
 
     private let resolver: WikimediaCommonsPhotoResolver
+    private let nearbySearch: WikimediaCommonsNearbyPhotoSearch?
     private let session: URLSession
     private var busy = false
-    private var images: [URL: UIImage] = [:]
-    private var imageOrder: [URL] = []
+    private var images: [String: UIImage] = [:]
+    private var imageOrder: [String] = []
     private enum ResolvedPhoto {
         case available(CommonsRoutePhoto)
         case absent
     }
     private var resolvedPhotos: [DynamicResearchStop: ResolvedPhoto] = [:]
 
-    init(resolver: WikimediaCommonsPhotoResolver = .shared, session: URLSession? = nil) {
+    init(
+        resolver: WikimediaCommonsPhotoResolver = .shared,
+        nearbySearch: WikimediaCommonsNearbyPhotoSearch? = .shared,
+        session: URLSession? = nil
+    ) {
         self.resolver = resolver
+        self.nearbySearch = nearbySearch
         if let session {
             self.session = session
         } else {
@@ -90,6 +106,66 @@ actor RouteCardStopPhotoService {
         return nil
     }
 
+    /// Stop photos first, then photos geotagged near the route, up to `limit` pages.
+    /// Callers pass `RouteCardPhotoEligibility.stops(on:)` and the accepted route path.
+    /// Metadata is resolved serially; the selected images then download in parallel.
+    func loadGallery(stops: [DynamicResearchStop], path: [GeoPoint], limit: Int = 6) async -> [RouteCardGalleryPhoto] {
+        var selected: [(placeName: String?, photo: CommonsRoutePhoto)] = []
+        do {
+            while busy {
+                try Task.checkCancellation()
+                try await Task.sleep(for: .milliseconds(80))
+            }
+            busy = true
+            defer { busy = false }
+
+            for stop in stops where selected.count < limit {
+                try Task.checkCancellation()
+                let stored = await MainActor.run { CommonsRoutePhotoGalleryModel.storedPhoto(for: stop) }
+                let photo: CommonsRoutePhoto?
+                if let stored {
+                    photo = stored
+                } else {
+                    photo = try? await resolvedPhoto(for: stop)
+                }
+                guard let photo, !selected.contains(where: { $0.photo.sourceURL == photo.sourceURL }) else { continue }
+                selected.append((stop.name, photo))
+            }
+
+            // A few spares replace images that fail to download or decode.
+            if selected.count < limit + 2, let nearbySearch {
+                try Task.checkCancellation()
+                let nearby = await nearbySearch.photos(
+                    along: path,
+                    anchors: stops.map(\.coordinate),
+                    limit: limit + 2 - selected.count
+                )
+                for photo in nearby where !selected.contains(where: { $0.photo.sourceURL == photo.sourceURL }) {
+                    selected.append((nil, photo))
+                }
+            }
+        } catch {
+            return []
+        }
+
+        let images = await withTaskGroup(of: (Int, UIImage?).self) { group in
+            for (index, item) in selected.enumerated() {
+                group.addTask {
+                    (index, try? await self.image(for: item.photo.imageURL, maximumPixelSize: Self.galleryPixelSize))
+                }
+            }
+            var images: [Int: UIImage] = [:]
+            for await (index, image) in group { images[index] = image }
+            return images
+        }
+        guard !Task.isCancelled else { return [] }
+        return selected.indices.compactMap { index in
+            images[index].map { RouteCardGalleryPhoto(placeName: selected[index].placeName, photo: selected[index].photo, image: $0) }
+        }.prefix(limit).map { $0 }
+    }
+
+    private static let galleryPixelSize = 1_100
+
     private func resolvedPhoto(for stop: DynamicResearchStop) async throws -> CommonsRoutePhoto? {
         if let cached = resolvedPhotos[stop] {
             switch cached {
@@ -103,8 +179,9 @@ actor RouteCardStopPhotoService {
         return photo
     }
 
-    private func image(for url: URL) async throws -> UIImage {
-        if let cached = images[url] { return cached }
+    private func image(for url: URL, maximumPixelSize: Int = 520) async throws -> UIImage {
+        let cacheKey = "\(maximumPixelSize):" + url.absoluteString
+        if let cached = images[cacheKey] { return cached }
         var request = URLRequest(url: url)
         request.cachePolicy = .returnCacheDataElseLoad
         let limits = RouteTransportLimits(
@@ -126,12 +203,12 @@ actor RouteCardStopPhotoService {
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceShouldCacheImmediately: true,
-                kCGImageSourceThumbnailMaxPixelSize: 520
+                kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize
               ] as CFDictionary) else { throw CocoaError(.fileReadCorruptFile) }
         let image = UIImage(cgImage: cgImage)
-        images[url] = image
-        imageOrder.append(url)
-        if imageOrder.count > 12 {
+        images[cacheKey] = image
+        imageOrder.append(cacheKey)
+        if imageOrder.count > 36 {
             let oldest = imageOrder.removeFirst()
             images.removeValue(forKey: oldest)
         }
@@ -145,8 +222,9 @@ struct RouteSuggestionCardRow: View {
     let suggestion: RouteSuggestion
     let researchPresentation: ResearchRoutePresentation?
     private let photoService: RouteCardStopPhotoService
-    @State private var stopPhoto: RouteCardStopPhoto?
-    @State private var selectedSource: CommonsRoutePhoto?
+    @State private var gallery: [RouteCardGalleryPhoto] = []
+    @State private var galleryPage: Int?
+    @State private var selectedSource: RouteCardGalleryPhoto?
 
     init(suggestion: RouteSuggestion, researchPresentation: ResearchRoutePresentation?,
          photoService: RouteCardStopPhotoService = .shared) {
@@ -169,7 +247,9 @@ struct RouteSuggestionCardRow: View {
                         maximumCount: 3
                     ),
                     researchPresentation: researchPresentation,
-                    stopPhoto: stopPhoto
+                    stopPhoto: firstStopPhoto,
+                    gallery: gallery,
+                    galleryPage: $galleryPage
                 )
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(accessibilitySummary)
@@ -178,28 +258,49 @@ struct RouteSuggestionCardRow: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("route.open.\(suggestion.route.id.uuidString)")
 
-            if let stopPhoto {
+            if let sourcePhoto {
                 Button {
-                    selectedSource = stopPhoto.photo
+                    selectedSource = sourcePhoto
                 } label: {
                     Label(isGerman ? "Fotoquelle & Lizenz" : "Photo source & license", systemImage: "info.circle")
                         .font(.caption)
                         .frame(minHeight: 44, alignment: .leading)
                 }
-                .accessibilityLabel(sourceAccessibilityLabel(for: stopPhoto))
+                .accessibilityLabel(sourceAccessibilityLabel(for: sourcePhoto))
                 .accessibilityIdentifier("route.card.photoSource.\(suggestion.route.id.uuidString)")
             }
         }
         .trailCard()
         .task(id: suggestion.route) {
-            stopPhoto = nil
-            let loaded = await photoService.load(stops: RouteCardPhotoEligibility.stops(on: suggestion.route))
-            if !Task.isCancelled { stopPhoto = loaded }
+            gallery = []
+            galleryPage = nil
+            let route = suggestion.route
+            let loaded = await photoService.loadGallery(
+                stops: RouteCardPhotoEligibility.stops(on: route),
+                path: route.path
+            )
+            if !Task.isCancelled { gallery = loaded }
         }
-        .sheet(item: $selectedSource) { photo in
-            CommonsPhotoSourceView(photo: photo, placeName: stopPhoto?.stopName)
+        .sheet(item: $selectedSource) { item in
+            CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
                 .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
+    }
+
+    /// Used by the accessibility-size layout, which keeps the map beside one stop photo.
+    private var firstStopPhoto: RouteCardStopPhoto? {
+        gallery.lazy.compactMap { item in
+            item.placeName.map { RouteCardStopPhoto(stopName: $0, photo: item.photo, image: item.image) }
+        }.first
+    }
+
+    /// The photo the source button describes: the visible page, or the first photo while the map page shows.
+    private var sourcePhoto: RouteCardGalleryPhoto? {
+        if dynamicTypeSize.isAccessibilitySize {
+            return gallery.first { $0.placeName != nil }
+        }
+        if let galleryPage, gallery.indices.contains(galleryPage) { return gallery[galleryPage] }
+        return gallery.first
     }
 
     private var accessibilitySummary: String {
@@ -209,15 +310,22 @@ struct RouteSuggestionCardRow: View {
             researchPresentation: researchPresentation,
             language: languageController.language
         ).label
-        guard let stopPhoto else { return base }
-        return base + (isGerman ? ". Foto eines Routenstopps: " : ". Photo of a route stop: ") + stopPhoto.stopName
+        var parts = [base]
+        if let stop = firstStopPhoto {
+            parts.append((isGerman ? "Foto eines Routenstopps: " : "Photo of a route stop: ") + stop.stopName)
+        }
+        if !dynamicTypeSize.isAccessibilitySize, gallery.count > 1 {
+            parts.append(isGerman ? "\(gallery.count) Fotos zum Durchblättern" : "\(gallery.count) photos to browse")
+        }
+        return parts.joined(separator: ". ")
     }
 
-    private func sourceAccessibilityLabel(for item: RouteCardStopPhoto) -> String {
+    private func sourceAccessibilityLabel(for item: RouteCardGalleryPhoto) -> String {
+        let place = item.placeName ?? (isGerman ? "ein Foto aus der Nähe der Route" : "a photo near the route")
         if isGerman {
-            return "Fotoquelle für \(item.stopName). \(item.photo.author). Lizenz \(item.photo.licence). Quelle öffnen."
+            return "Fotoquelle für \(place). \(item.photo.author). Lizenz \(item.photo.licence). Quelle öffnen."
         }
-        return "Photo source for \(item.stopName). \(item.photo.author). License \(item.photo.licence). Open source details."
+        return "Photo source for \(place). \(item.photo.author). License \(item.photo.licence). Open source details."
     }
 
     private var isGerman: Bool { languageController.language == .german }
