@@ -19,7 +19,9 @@ actor WikimediaCommonsNearbyPhotoSearch {
         var appeal: Int = 0
     }
 
-    nonisolated static let maximumProbes = 4
+    /// Short routes get four probes; longer ones up to six, so a summit at the far end is not missed.
+    nonisolated static let minimumProbes = 4
+    nonisolated static let maximumProbes = 6
     nonisolated static let probeRadiusMeters = 600
     nonisolated static let minimumProbeSpacingMeters = 500.0
     nonisolated static let maximumDistanceToRouteMeters = 250.0
@@ -45,12 +47,19 @@ actor WikimediaCommonsNearbyPhotoSearch {
 
     private let session: URLSession
     private let capacity: Int
+    /// Commons reports short overloads ("too busy"); a probe retries after each delay before giving up.
+    private let retryDelays: [Duration]
     private var cache: [[Probe]: [CommonsRoutePhoto]] = [:]
     private var insertionOrder: [[Probe]] = []
 
-    init(session: URLSession = .shared, capacity: Int = 24) {
+    init(
+        session: URLSession = .shared,
+        capacity: Int = 24,
+        retryDelays: [Duration] = [.milliseconds(700), .milliseconds(1_600)]
+    ) {
         self.session = session
         self.capacity = max(1, capacity)
+        self.retryDelays = retryDelays
     }
 
     /// Returns up to `limit` distinct photos, best first. Failures yield fewer photos, never an error.
@@ -87,18 +96,22 @@ actor WikimediaCommonsNearbyPhotoSearch {
 
     // MARK: - Pure helpers
 
-    /// Highlights on the route come first, then evenly spaced points along the path.
-    /// Coordinates are rounded to about 100 m before leaving the device.
+    /// Highlights on the route come first, then the middle, the quarters, the finish, the start
+    /// and the eighths. Coordinates are rounded to about 100 m before leaving the device.
     nonisolated static func probes(path: [GeoPoint], anchors: [DynamicResearchCoordinate]) -> [Probe] {
         var points = anchors.filter(\.isValid)
         let validPath = path.filter {
             $0.latitude.isFinite && $0.longitude.isFinite && abs($0.latitude) <= 90 && abs($0.longitude) <= 180
         }
+        var limit = minimumProbes
         if validPath.count >= 2 {
-            points += [0.5, 0.25, 0.75, 0.0].compactMap { pointAlong(validPath, fraction: $0) }
+            points += [0.5, 0.25, 0.75, 1.0, 0.0, 0.125, 0.375, 0.625, 0.875].compactMap {
+                pointAlong(validPath, fraction: $0)
+            }
+            limit = probeLimit(forLengthMeters: length(of: validPath))
         }
         var probes: [Probe] = []
-        for point in points where probes.count < maximumProbes {
+        for point in points where probes.count < limit {
             let rounded = DynamicResearchCoordinate(
                 latitude: (point.latitude * 1_000).rounded() / 1_000,
                 longitude: (point.longitude * 1_000).rounded() / 1_000
@@ -109,6 +122,12 @@ actor WikimediaCommonsNearbyPhotoSearch {
             probes.append(Probe(coordinate: rounded, radiusMeters: probeRadiusMeters))
         }
         return probes
+    }
+
+    /// One extra probe per 3 km beyond the first 3 km, within `minimumProbes...maximumProbes`.
+    nonisolated static func probeLimit(forLengthMeters length: Double) -> Int {
+        guard length.isFinite, length > 0 else { return minimumProbes }
+        return min(maximumProbes, max(minimumProbes, Int(length / 3_000) + 3))
     }
 
     /// Parses one Commons geosearch response into eligible photos close to the route.
@@ -226,6 +245,15 @@ actor WikimediaCommonsNearbyPhotoSearch {
         return root["error"] != nil
     }
 
+    nonisolated private static func length(of path: [GeoPoint]) -> Double {
+        zip(path, path.dropFirst()).reduce(0) { total, pair in
+            total + distanceMeters(
+                DynamicResearchCoordinate(latitude: pair.0.latitude, longitude: pair.0.longitude),
+                DynamicResearchCoordinate(latitude: pair.1.latitude, longitude: pair.1.longitude)
+            )
+        }
+    }
+
     nonisolated private static func pointAlong(_ path: [GeoPoint], fraction: Double) -> DynamicResearchCoordinate? {
         let coordinates = path.map { DynamicResearchCoordinate(latitude: $0.latitude, longitude: $0.longitude) }
         var lengths: [Double] = [0]
@@ -262,16 +290,36 @@ actor WikimediaCommonsNearbyPhotoSearch {
         guard let url = components.url else { throw WikimediaCommonsPhotoFailure.malformedResponse }
         var request = URLRequest(url: url)
         // Photos enhance a route card but must never hold up the route itself.
-        request.timeoutInterval = 6
-        do {
-            let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200, data.count <= 2_000_000,
-                  !Self.isErrorResponse(data) else {
-                throw WikimediaCommonsPhotoFailure.unavailable
+        request.timeoutInterval = 7
+        var delays = retryDelays[...]
+        while true {
+            switch await attempt(request) {
+            case .success(let data): return data
+            case .permanentFailure: throw WikimediaCommonsPhotoFailure.unavailable
+            case .retryableFailure:
+                guard let delay = delays.popFirst() else { throw WikimediaCommonsPhotoFailure.unavailable }
+                try await Task.sleep(for: delay)
             }
-            return data
-        } catch is CancellationError { throw CancellationError() }
-        catch { throw WikimediaCommonsPhotoFailure.unavailable }
+        }
+    }
+
+    private enum Attempt {
+        case success(Data)
+        case retryableFailure
+        case permanentFailure
+    }
+
+    /// Overload errors, 5xx/429 responses and transport failures are worth one more try; 4xx are not.
+    private func attempt(_ request: URLRequest) async -> Attempt {
+        guard let (data, response) = try? await session.data(for: request),
+              let http = response as? HTTPURLResponse else {
+            return Task.isCancelled ? .permanentFailure : .retryableFailure
+        }
+        guard http.statusCode == 200 else {
+            return http.statusCode == 429 || http.statusCode >= 500 ? .retryableFailure : .permanentFailure
+        }
+        guard data.count <= 2_000_000 else { return .permanentFailure }
+        return Self.isErrorResponse(data) ? .retryableFailure : .success(data)
     }
 
     private func store(_ photos: [CommonsRoutePhoto], for probes: [Probe]) {

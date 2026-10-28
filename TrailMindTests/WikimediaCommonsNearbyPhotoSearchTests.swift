@@ -18,7 +18,7 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
             DynamicResearchCoordinate(latitude: .nan, longitude: 10.6)
         ]
         let probes = Search.probes(path: path, anchors: anchors)
-        XCTAssertEqual(probes.count, Search.maximumProbes)
+        XCTAssertEqual(probes.count, Search.minimumProbes, "A 4 km route keeps four probes.")
         XCTAssertEqual(probes[0].coordinate, .init(latitude: 51.8, longitude: 10.612))
         XCTAssertEqual(probes[1].coordinate.latitude, 51.8)
         XCTAssertEqual(probes[1].coordinate.longitude, 10.63, accuracy: 0.011, "The route midpoint follows the anchors.")
@@ -28,6 +28,17 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
             }
         }
         XCTAssertTrue(Search.probes(path: [], anchors: []).isEmpty)
+    }
+
+    func testLongRoutesGetMoreProbesIncludingTheFinish() {
+        // About 13 km due north, like a valley walk up to a summit.
+        let long = stride(from: 51.70, through: 51.82, by: 0.01).map { GeoPoint(latitude: $0, longitude: 10.6) }
+        let probes = Search.probes(path: long, anchors: [])
+        XCTAssertEqual(probes.count, Search.maximumProbes)
+        XCTAssertTrue(probes.contains { abs($0.coordinate.latitude - 51.82) < 0.002 }, "The finish is always searched.")
+        XCTAssertEqual(Search.probeLimit(forLengthMeters: 2_000), Search.minimumProbes)
+        XCTAssertEqual(Search.probeLimit(forLengthMeters: 9_500), 6)
+        XCTAssertEqual(Search.probeLimit(forLengthMeters: .infinity), Search.minimumProbes)
     }
 
     func testAcceptsOnlyLicensedLandscapePhotosCloseToTheRouteNearestFirst() throws {
@@ -122,8 +133,19 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
         XCTAssertEqual(NearbyCommonsURLProtocol.requestCount, requests, "A complete result is served from the cache.")
     }
 
+    func testOverloadedCommonsIsRetriedBeforeGivingUp() async {
+        let search = Search(session: fixtureSession(), retryDelays: [.milliseconds(10)])
+        let firstRequests = FirstRequestTracker()
+        NearbyCommonsURLProtocol.handler = { request in
+            if firstRequests.isFirst(request.url?.query ?? "") { return Self.response(["error": ["code": "cirrussearch-too-busy-error"]]) }
+            return Self.response(["query": ["pages": [Self.page(file: "Close view.jpg", latitude: 51.8003, longitude: 10.64)]]])
+        }
+        let photos = await search.photos(along: path, anchors: [], limit: 4)
+        XCTAssertEqual(photos.map(\.sourceURL.lastPathComponent), ["File:Close_view.jpg"])
+    }
+
     func testFailedProbesYieldNoPhotosAndAreNotCached() async {
-        let search = Search(session: fixtureSession())
+        let search = Search(session: fixtureSession(), retryDelays: [.milliseconds(10)])
         for (body, status) in [(["error": "busy"], 503), (["error": ["code": "cirrussearch-too-busy-error"]], 200)] as [([String: Any], Int)] {
             NearbyCommonsURLProtocol.requestCount = 0
             NearbyCommonsURLProtocol.handler = { _ in Self.response(body, statusCode: status) }
@@ -181,6 +203,13 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
         return (HTTPURLResponse(url: URL(string: "https://commons.wikimedia.org/w/api.php")!, statusCode: statusCode,
                                 httpVersion: nil, headerFields: nil)!, data)
     }
+}
+
+/// Remembers which probes were already answered; URL loading calls it off the main actor.
+private nonisolated final class FirstRequestTracker: @unchecked Sendable {
+    private let lock = NSLock()
+    private var seen = Set<String>()
+    func isFirst(_ key: String) -> Bool { lock.withLock { seen.insert(key).inserted } }
 }
 
 private final class NearbyCommonsURLProtocol: URLProtocol {
