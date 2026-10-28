@@ -63,3 +63,47 @@ final class OnboardingFirstRouteTests: XCTestCase {
         XCTAssertEqual(TrailAvatar.all.map(\.assetName), (1...10).map { String(format: "Avatar%02d", $0) })
     }
 }
+
+@MainActor
+final class CurrentLocationResolutionTests: XCTestCase {
+    private final class FixedPlace: CurrentPlaceProviding {
+        func currentPlace() async throws -> LocationCandidate {
+            LocationCandidate(id: "current", name: "Garmisch", displayName: "Garmisch",
+                              coordinate: Coordinate(latitude: 47.49, longitude: 11.09),
+                              semanticKind: .settlement, provider: .appleGeocoder)
+        }
+    }
+
+    private final class RecordingResolver: LocationResolving {
+        var queries: [String] = []
+        func resolve(_ context: LocationQueryContext) async throws -> LocationResolution {
+            queries.append(context.originalQuery)
+            return .noResults(query: context.originalQuery)
+        }
+    }
+
+    private func context(_ query: String, field: IntentMissingField = .startLocationQuery) -> LocationQueryContext {
+        LocationQueryContext(originalQuery: query, originalPrompt: "Loop hike near me",
+                             routeType: .loop, activityType: .hiking, requestedField: field)
+    }
+
+    func testSelfReferencesStartFromTheDeviceInsteadOfGeocoding() async throws {
+        let base = RecordingResolver()
+        let resolver = CurrentLocationAwareResolver(base: base, currentPlace: FixedPlace())
+        for query in ["me", "Me", "near me", "in meiner Nähe", "mir", "my location", "aktueller Standort"] {
+            let result = try await resolver.resolve(context(query))
+            guard case let .resolved(candidate) = result else { return XCTFail("\(query) was geocoded") }
+            XCTAssertEqual(candidate.name, "Garmisch")
+        }
+        XCTAssertTrue(base.queries.isEmpty)
+    }
+
+    func testRealPlacesAndDestinationsStillGeocode() async throws {
+        let base = RecordingResolver()
+        let resolver = CurrentLocationAwareResolver(base: base, currentPlace: FixedPlace())
+        _ = try await resolver.resolve(context("Montenegro"))
+        _ = try await resolver.resolve(context("Mehring"))
+        _ = try await resolver.resolve(context("me", field: .endLocationQuery))
+        XCTAssertEqual(base.queries, ["Montenegro", "Mehring", "me"])
+    }
+}

@@ -652,8 +652,9 @@ final class PlannerViewModel {
                 geocodingService: geocodingService
             )
         } else {
-            self.locationResolver = LocationResolutionService(
-                provider: NativeGeocodingService()
+            self.locationResolver = CurrentLocationAwareResolver(
+                base: LocationResolutionService(provider: NativeGeocodingService()),
+                currentPlace: DeviceCurrentPlaceProvider()
             )
         }
         self.routingCoordinator = routingCoordinator
