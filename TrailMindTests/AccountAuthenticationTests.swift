@@ -139,7 +139,7 @@ final class AccountAuthenticationTests: XCTestCase {
         authenticator.prepare(first)
         let nonce = try XCTUnwrap(first.nonce)
         XCTAssertGreaterThanOrEqual(nonce.count, 43)
-        XCTAssertEqual(first.requestedScopes, [])
+        XCTAssertEqual(first.requestedScopes, [.email])
 
         XCTAssertThrowsError(try authenticator.credential(from: .failure(
             ASAuthorizationError(.canceled)

@@ -161,7 +161,9 @@ struct TrailMindApp: App {
                         } else {
                             OnboardingView(
                                 isComplete:
-                                    $hasCompletedUITestOnboarding
+                                    $hasCompletedUITestOnboarding,
+                                initialDraft: OnboardingUITestStart.draft(for: OnboardingUITestStart.step()),
+                                initialStep: OnboardingUITestStart.step()
                             )
                         }
                     case .onboardingLoading:

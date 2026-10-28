@@ -31,8 +31,9 @@ enum AppleAccountAuthenticationError: LocalizedError, Equatable, Sendable {
         let nonce = Self.nonce()
         activeNonce = nonce
         request.nonce = nonce
-        // Account identity needs no name/email scope; neither is displayed by the app.
-        request.requestedScopes = []
+        // The verified email claim is stored encrypted with the account (see backend
+        // accounts/appleSignIn.js); people may share a Hide My Email relay address.
+        request.requestedScopes = [.email]
     }
 
     func credential(from result: Result<ASAuthorization, Error>) throws -> AppleAccountCredential {

@@ -55,35 +55,21 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertEqual(AppTab.allCases, [.plan, .saved, .profile])
     }
 
-    func testOnboardingUsesAFocusedEightStepFlowWithoutUnsupportedClaims() {
-        XCTAssertEqual(OnboardingView.pages.count, 8)
-        XCTAssertEqual(OnboardingView.pages.first?.title, "Your perfect day, mapped.")
-        let copy = OnboardingView.pages
-            .flatMap { [$0.eyebrow, $0.title, $0.body] }
-            .joined(separator: " ")
+    func testOnboardingEndsOnTheFirstRouteWithoutUnsupportedClaims() {
+        XCTAssertEqual(OnboardingView.steps(includingAccount: true).count, 10)
+        XCTAssertEqual(OnboardingView.steps(includingAccount: false).count, 9)
+        XCTAssertFalse(OnboardingView.steps(includingAccount: false).contains(.account))
+        XCTAssertEqual(OnboardingView.steps(includingAccount: true).last, .firstRoute)
 
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("two days"))
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("practical stops"))
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("exposure"))
-        let trustPage = OnboardingView.pages.first { $0.step == .trust }
-        XCTAssertNotNil(trustPage)
-        XCTAssertTrue(trustPage?.body.contains("AI-assisted planning with routed geometry and estimated stats") == true)
-        XCTAssertTrue(trustPage?.body.contains("Review the route and current conditions before starting.") == true)
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("guaranteed safe"))
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("offline maps available"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("requested preferences"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("I don’t know yet"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("what you ask for later always wins"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("routed option"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("distance, time and elevation"))
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("a few optional answers"))
-    }
-
-    func testEveryOnboardingStepUsesItsOwnIllustration() {
-        let assets = OnboardingView.Step.allCases.map(\.illustrationAssetName)
-
-        XCTAssertEqual(assets.count, OnboardingView.pages.count)
-        XCTAssertEqual(Set(assets).count, assets.count)
+        for german in [true, false] {
+            let pages = OnboardingView.pages(german: german)
+            XCTAssertEqual(pages.map(\.step), OnboardingView.Step.allCases)
+            let copy = pages.flatMap { [$0.eyebrow, $0.title, $0.body] }.joined(separator: " ")
+            XCTAssertFalse(copy.localizedCaseInsensitiveContains("guaranteed"))
+            XCTAssertFalse(copy.localizedCaseInsensitiveContains("garantiert"))
+            XCTAssertFalse(copy.localizedCaseInsensitiveContains("offline"))
+            XCTAssertFalse(copy.localizedCaseInsensitiveContains("sync"))
+        }
     }
 
     func testV1OnboardingDoesNotConfigureOrPresentSuperwallBeforeProductValue() throws {
@@ -350,9 +336,10 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(source.contains("@Environment(\\.accessibilityReduceMotion) private var reduceMotion"))
         XCTAssertTrue(source.contains(".animation(reduceMotion ? nil : .snappy, value: selectedPage)"))
         XCTAssertTrue(source.contains("guard !reduceMotion else { return .opacity }"))
+        // Every page change goes through move(to:), which animates only without Reduce Motion.
         XCTAssertGreaterThanOrEqual(
             source.components(separatedBy: "withAnimation(reduceMotion ? nil : .snappy)").count - 1,
-            3
+            1
         )
     }
 

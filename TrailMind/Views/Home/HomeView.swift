@@ -5,6 +5,7 @@ struct PlanFlowView: View {
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppModel.self) private var appModel
     @State private var planner: PlannerViewModel
     @State private var openedRoute: OpenedRouteSuggestion?
 
@@ -106,6 +107,11 @@ struct PlanFlowView: View {
         }
         .onChange(of: languageController.language, initial: true) { _, language in
             planner.interfaceLanguage = language
+        }
+        .task {
+            guard let prompt = appModel.pendingPlanningPrompt else { return }
+            appModel.pendingPlanningPrompt = nil
+            startPlanning(prompt)
         }
         #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
         .task {

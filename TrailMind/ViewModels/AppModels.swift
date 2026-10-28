@@ -14,6 +14,8 @@ final class AppModel {
     var isHikingProfileStateLoaded: Bool
     var hikingProfileStatusMessage: String?
     var hikingProfileRecoveryRequired = false
+    /// The first route wish from onboarding; Plan starts it once and clears it.
+    var pendingPlanningPrompt: String?
 
     init(
         savedRoutes: SavedRoutesModel = SavedRoutesModel(),
