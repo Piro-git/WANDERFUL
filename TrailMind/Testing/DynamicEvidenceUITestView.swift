@@ -93,6 +93,8 @@ struct DynamicEvidenceUITestView: View {
                 licence: "CC BY-SA 4.0", licenceURL: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!,
                 author: String(repeating: "Synthetic attribution for layout verification. ", count: 8) + "Credit ends here.",
                 retrievedAt: .distantPast))
+        } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-terrain") {
+            RouteTerrainPreviewView(route: route)
         } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-preparation") {
             HikePreparationView(route: route)
         } else {

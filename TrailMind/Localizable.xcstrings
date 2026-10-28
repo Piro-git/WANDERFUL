@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "3D preview" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "3D-Vorschau" } } } },
+    "Fly along the route" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Entlang der Route fliegen" } } } },
+    "Flying along the route…" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Flug entlang der Route …" } } } },
+    "Finish" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Ziel" } } } },
+    "Shows the route on satellite imagery with terrain" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Zeigt die Route auf Satellitenbildern mit Gelände" } } } },
+    "Satellite imagery and terrain from Apple Maps. Imagery may be out of date and does not show current trail conditions." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Satellitenbilder und Gelände von Apple Karten. Die Bilder können veraltet sein und zeigen nicht den aktuellen Zustand der Wege." } } } },
     "Distance" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Strecke"}}}},
     "Climb" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Aufstieg"}}}},
     "Time" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Zeit"}}}},
