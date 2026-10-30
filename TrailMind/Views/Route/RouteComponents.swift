@@ -173,7 +173,7 @@ struct RouteCard: View {
     private var copy: RouteLocalizedCopy { RouteLocalizedCopy(route: route, language: languageController.language) }
 
     private var routeThumbnail: some View {
-        RouteThumbnailView(route: route)
+        RouteMapSnapshotView(route: route)
             .frame(maxWidth: .infinity)
             .frame(height: 154)
             .accessibilityHidden(true)
@@ -369,7 +369,7 @@ struct RouteCardPhotoPager: View {
                         .containerRelativeFrame(.horizontal)
                         .id(index)
                 }
-                RouteThumbnailView(route: route)
+                RouteMapSnapshotView(route: route)
                     .containerRelativeFrame(.horizontal)
                     .id(gallery.count)
             }
