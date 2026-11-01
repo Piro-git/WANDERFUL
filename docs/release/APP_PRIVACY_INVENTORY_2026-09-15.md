@@ -17,6 +17,7 @@ Apple requires App Privacy answers to cover the app and relevant third parties. 
 | Sign in with Apple / account record | integrated source, default-disabled | Wanderful backend and Apple | Account/User ID, and possibly email/name, must be declared if enabled | endpoint/storage/retention/deletion acceptance |
 | Commons photo asset metadata | integrated optional resolver/gallery, fail-closed | Wikimedia/CDN only if enabled | URL/media metadata and network identifiers need final review | archive/traffic proof and per-asset attribution display |
 | Google/Gemini research | gated/unassigned in tracked production configuration | Google only if released backend enables it | request content and possibly location must be assessed | model/grounding configuration, provider terms, logs/retention, live evidence |
+| Route weather forecast | `RouteWeatherClient` (WeatherKit), behind `ROUTE_WEATHER_ENABLED` | Apple WeatherKit, only when the user checks route weather | three sampled route coordinates and the trip window go to Apple; assess Precise/Coarse Location for App Functionality | signed-device traffic review, Apple WeatherKit terms, attribution display |
 
 ## Provisional answers that are safe only after verification
 

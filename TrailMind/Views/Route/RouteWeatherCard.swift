@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RouteWeatherCard: View {
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let route: TrailRoute
     private let client: any RouteWeatherProviding
@@ -16,7 +17,7 @@ struct RouteWeatherCard: View {
     init(route: TrailRoute, client: any RouteWeatherProviding = RouteWeatherClient(), initialForecast: RouteWeather? = nil) {
         self.route = route; self.client = client
         _forecast = State(initialValue: initialForecast)
-        let date = PlanningEvidenceDate.parse(initialForecast?.plannedStartAt ?? route.localConditions?.visitTime)
+        let date = initialForecast?.plannedStartAt ?? PlanningEvidenceDate.parse(route.localConditions?.visitTime)
         _selectedDate = State(initialValue: date ?? Date.now.addingTimeInterval(3600))
         _hasDate = State(initialValue: date != nil)
     }
@@ -47,18 +48,13 @@ struct RouteWeatherCard: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(weatherText(sample.fraction == 0 ? "Start" : sample.fraction == 1 ? "Finish" : sample.fraction == 0.33 ? "One third along the route" : sample.fraction == 0.67 ? "Two thirds along the route" : "Halfway along the route")).font(.subheadline.weight(.medium))
                                     Text(metrics([sample])).font(.subheadline)
-                                    Text(String(format: weatherText("Forecast interval: %d h"), sample.intervalHours)).font(.caption)
-                                    if let updated = PlanningEvidenceDate.parse(sample.sourceUpdatedAt),
-                                       let retrieved = PlanningEvidenceDate.parse(sample.retrievedAt) {
-                                        Text(String(format: weatherText("Model updated %@ · retrieved %@"), formatted(updated), formatted(retrieved)))
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
+                                    Text(String(format: weatherText("Model updated %@ · retrieved %@"),
+                                                formatted(sample.sourceUpdatedAt), formatted(sample.retrievedAt)))
+                                        .font(.caption).foregroundStyle(.secondary)
                                 }.accessibilityElement(children: .combine)
                             }
-                            Text(weatherText("Precipitation is the highest interval average, including rain or snow, not a peak intensity or a trip total. Wind is modelled near the ground, not gusts. Values are summarized across the trip window."))
+                            Text(weatherText("Precipitation is the highest hourly amount, including rain or snow, not a trip total. Wind is the sustained speed, not gusts. Values are summarized across the trip window."))
                                 .font(.caption).foregroundStyle(.secondary)
-                            Link(weatherText("Data license · CC BY 4.0"), destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
-                                .font(.caption)
                         }
                     }.padding(.top, 10)
                 }
@@ -95,7 +91,6 @@ struct RouteWeatherCard: View {
         guard let forecast else { return weatherText(hasDate ? "Check the forecast for your planned start." : "Choose a start date and time in the details to see your route forecast.") }
         switch forecast.state {
         case .available: return weatherText("This forecast needs a fresh check.")
-        case .dateRequired: return weatherText("Choose a start date and time in the details to see your route forecast.")
         case .outsideHorizon: return weatherText("This trip window is outside the available forecast. Choose a future start within about nine days and check again closer to departure.")
         case .durationUnsupported: return weatherText("Weather previews cover routes up to 24 hours. Check each day separately for a longer trip.")
         case .unavailable: return weatherText("Weather is currently unavailable for this route. Please try again later and consult a local forecast.")
@@ -103,7 +98,7 @@ struct RouteWeatherCard: View {
     }
     private func weatherSummary(_ value: RouteWeather) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let start = PlanningEvidenceDate.parse(value.plannedStartAt), let end = PlanningEvidenceDate.parse(value.windowEnd) {
+            if let start = value.plannedStartAt, let end = value.windowEnd {
                 Text("\(formatted(start)) – \(formatted(end))").font(.subheadline.weight(.medium))
             }
             let layout = dynamicTypeSize.isAccessibilitySize
@@ -114,19 +109,40 @@ struct RouteWeatherCard: View {
                     value.samples.map(\.temperatureMinC).min() ?? 0,
                     value.samples.map(\.temperatureMaxC).max() ?? 0), unit: "°C")
                 weatherMetric("Rain / snow", value: String(format: weatherText("up to %.1f"), locale: locale,
-                    value.samples.map(\.precipitationMaxMmPerHour).max() ?? 0), unit: weatherText("mm/h on average"),
-                    accessibility: String(format: weatherText("Average precipitation up to %.1f millimetres per hour"), locale: locale,
+                    value.samples.map(\.precipitationMaxMmPerHour).max() ?? 0), unit: "mm/h",
+                    accessibility: String(format: weatherText("Precipitation up to %.1f millimetres per hour"), locale: locale,
                         value.samples.map(\.precipitationMaxMmPerHour).max() ?? 0))
                 weatherMetric("Wind", value: String(format: "≤ %.0f", locale: locale,
                     value.samples.map(\.windMaxKmh).max() ?? 0), unit: "km/h")
             }
             .accessibilityIdentifier("route.weather.summary")
-            Link(weatherText("Weather data: MET Norway"), destination: URL(string: "https://api.met.no/")!).font(.caption)
-            if let updated = value.samples.compactMap({ PlanningEvidenceDate.parse($0.sourceUpdatedAt) }).min() {
+            if let source = value.source {
+                attribution(source)
+            }
+            if let updated = value.samples.map(\.sourceUpdatedAt).min() {
                 Text(String(format: weatherText("Data updated %@"), formatted(updated)))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+    /// Apple Weather mark and legal link, required next to WeatherKit data.
+    private func attribution(_ source: RouteWeather.Source) -> some View {
+        HStack(spacing: 10) {
+            AsyncImage(url: colorScheme == .dark ? source.markDarkURL : source.markLightURL) { image in
+                image.resizable().scaledToFit()
+            } placeholder: {
+                Text(source.serviceName).font(.caption.weight(.semibold))
+            }
+            .frame(height: 12)
+            .accessibilityLabel(source.serviceName)
+            Link(destination: source.legalPageURL) {
+                Text(weatherText("Other data sources"))
+                    .font(.caption)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+        }
+        .accessibilityIdentifier("route.weather.attribution")
     }
     private func weatherMetric(_ title: String, value: String, unit: String, accessibility: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {

@@ -1,24 +1,43 @@
 # Task handoff
 
 - Task / branch: launch V1 scope / `claude/launch-v1-scope`
-- Status: ready for review
+- Status: in progress
 - Last writer: local; handed off
-- Goal: record the owner's V1 feature decision and what each feature still needs before launch.
+- Goal: record the owner's V1 feature decisions and implement the resulting launch work.
 
 ## Completed and decisions
 
-- Owner decision 2026-11-01: AI planning, payments, background Route Guidance, route weather and voice are in V1; accounts later.
-- Added `docs/release/LAUNCH_V1_SCOPE_2026-11.md` with per-feature gates and three open owner decisions (payment path, weather approach, onboarding-v2).
-- Added a pointer section to `AGENTS.md`.
-- No source, configuration, flag, deployment or database change.
+- Owner decisions 2026-11-01: AI planning, Superwall payments (USD 39.99/year with
+  7-day trial, USD 3.99/week, same amounts in EUR), background Route Guidance,
+  route weather via Apple WeatherKit and voice are in V1; accounts later;
+  `claude/onboarding-v2` becomes the V1 onboarding with Sign in with Apple hidden.
+- `docs/release/LAUNCH_V1_SCOPE_2026-11.md` records the gates per feature;
+  `AGENTS.md` points to it.
+- Route weather moved from the backend MET Norway endpoint to on-device WeatherKit:
+  `RouteWeatherPlan` (pure sampling/window/summary logic), `RouteWeatherClient`
+  (WeatherKit), Apple Weather mark and legal link on `RouteWeatherCard`, About
+  data-flow item, WeatherKit entitlement in Debug and Release, and
+  `routeWeatherAvailable` no longer depends on the backend. `ROUTE_WEATHER_ENABLED`
+  stays false until the App ID has the WeatherKit capability.
 
 ## Checks
 
-Docs only. No build or test run on this branch. The findings cite a Release Simulator build and backend test run of `81ef09b` made on 2026-10-31 (build succeeded; 9 planner fixture tests fail, matching CI).
+- Focused simulator tests `RouteWeatherTests`, `AppEnvironmentTests`,
+  `PrivacyReleaseContentTests`: 45 executed, 0 failures on the final source.
+- Release simulator build succeeded; `verify-release-artifact.sh simulator-app`
+  fails only the four expected unsigned-signature checks.
+- `ReleaseSurfaceTruthTests.testRouteSuggestionsExposeOneCompleteOuterAccessibilityAction`
+  fails, also on `main` (unrelated, recorded in the scope document).
+- Not run: live WeatherKit forecast (needs a paid-team signed build), full unit
+  and UI suites, backend tests.
 
 ## Remaining and next action
 
-Owner answers the three open decisions. Then: fix the red planner tests and the OSM refresh token, and plan the production backend (databases, App Attest, paid provider tiers).
+1. Integrate `claude/onboarding-v2`: hide the Apple sign-in step, resolve the
+   avatar step, update the location purpose string and privacy copy for near-me planning.
+2. Superwall: restore/manage subscription outside the paywall, offline behavior
+   of the route gate.
+3. Fix red CI planner tests, the accessibility test above and the OSM refresh token.
 
 ## Continuation
 

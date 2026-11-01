@@ -98,6 +98,12 @@ enum TrailMindAboutContent {
             symbol: "photo"
         ),
         TrailMindAboutItem(
+            id: "about.data.weather",
+            title: "Route weather",
+            detail: "When you check route weather, Wanderful asks Apple Weather for an hourly forecast at the start, halfway point and finish of the route for your planned trip window. Apple receives those coordinates; your request text and profile are not sent. Forecasts can change; check official warnings before setting off.",
+            symbol: "cloud.sun.fill"
+        ),
+        TrailMindAboutItem(
             id: "about.data.savedRoutes",
             title: "Saved routes",
             detail: "New saves accept only verified routed results and are stored as protected files on this device, excluded from device backups. Recovered legacy records remain labeled unverified. In Saved, use the trash button to delete all saved routes.",

@@ -154,23 +154,6 @@
         }
       }
     },
-    "Forecast interval: %d h": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prognoseintervall: %d Std."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Forecast interval: %d h"
-          }
-        }
-      }
-    },
     "Model updated %@ · retrieved %@": {
       "extractionState": "manual",
       "localizations": {
@@ -184,40 +167,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Model updated %@ · retrieved %@"
-          }
-        }
-      }
-    },
-    "Precipitation is the highest interval average, including rain or snow, not a peak intensity or a trip total. Wind is modelled near the ground, not gusts. Values are summarized across the trip window.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Niederschlag ist der höchste Intervallmittelwert für Regen oder Schnee, keine Spitzenintensität oder Gesamtmenge der Tour. Wind bezeichnet den bodennahen Modellwind, keine Böen. Die Werte fassen das gesamte Zeitfenster zusammen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Precipitation is the highest interval average, including rain or snow, not a peak intensity or a trip total. Wind is modelled near the ground, not gusts. Values are summarized across the trip window."
-          }
-        }
-      }
-    },
-    "Data license · CC BY 4.0": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datenlizenz · CC BY 4.0"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Data license · CC BY 4.0"
           }
         }
       }
@@ -528,40 +477,6 @@
         }
       }
     },
-    "Average precipitation up to %.1f millimetres per hour": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Average precipitation up to %.1f millimetres per hour"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mittlerer Niederschlag bis %.1f Millimeter pro Stunde"
-          }
-        }
-      }
-    },
-    "Weather data: MET Norway": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weather data: MET Norway"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wetterdaten: MET Norway"
-          }
-        }
-      }
-    },
     "Data updated %@": {
       "extractionState": "manual",
       "localizations": {
@@ -596,19 +511,53 @@
         }
       }
     },
-    "mm/h on average": {
+    "Precipitation is the highest hourly amount, including rain or snow, not a trip total. Wind is the sustained speed, not gusts. Values are summarized across the trip window.": {
       "extractionState": "manual",
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "mm/h on average"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "mm/h im Mittel"
+            "value": "Niederschlag ist die höchste stündliche Menge für Regen oder Schnee, keine Gesamtmenge der Tour. Wind bezeichnet die mittlere Windgeschwindigkeit, keine Böen. Die Werte fassen das gesamte Zeitfenster zusammen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precipitation is the highest hourly amount, including rain or snow, not a trip total. Wind is the sustained speed, not gusts. Values are summarized across the trip window."
+          }
+        }
+      }
+    },
+    "Precipitation up to %.1f millimetres per hour": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niederschlag bis %.1f Millimeter pro Stunde"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precipitation up to %.1f millimetres per hour"
+          }
+        }
+      }
+    },
+    "Other data sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Datenquellen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other data sources"
           }
         }
       }

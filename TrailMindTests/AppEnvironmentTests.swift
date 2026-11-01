@@ -369,13 +369,14 @@ final class AppEnvironmentTests: XCTestCase {
         }
     }
 
-    func testWeatherVisibilityRequiresExactOptInAndValidatedBackendInEachReleaseLane() throws {
+    func testWeatherVisibilityRequiresExactOptInInEachReleaseLane() throws {
         for lane in [WanderfulEnvironment.staging, .production] {
             let entries = configuredBackendEntries(for: lane)
             XCTAssertFalse(try resolve(entries, as: lane).routeWeatherAvailable)
             XCTAssertFalse(try resolve(entries.filter { $0.0 != "ROUTE_WEATHER_ENABLED" }, as: lane).routeWeatherAvailable)
             XCTAssertTrue(try resolve(replacing(entries, "ROUTE_WEATHER_ENABLED", "true"), as: lane).routeWeatherAvailable)
-            XCTAssertFalse(try resolve(replacing(validEntries(for: lane), "ROUTE_WEATHER_ENABLED", "true"), as: lane).routeWeatherAvailable)
+            // WeatherKit runs on the device; weather no longer depends on a configured backend.
+            XCTAssertTrue(try resolve(replacing(validEntries(for: lane), "ROUTE_WEATHER_ENABLED", "true"), as: lane).routeWeatherAvailable)
             for value: Any in ["TRUE", " true ", "1", "yes", true, 1, "$(ROUTE_WEATHER_ENABLED)"] {
                 let configuration = try resolve(replacing(entries, "ROUTE_WEATHER_ENABLED", value), as: lane)
                 XCTAssertFalse(configuration.routeWeatherAvailable)
