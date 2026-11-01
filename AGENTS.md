@@ -7,6 +7,10 @@
 - Before touching production by any other route, compare the live deployment with `main` and stop if they differ.
 - Keep work on GitHub: push branches and commit work in progress instead of leaving it only on one Mac.
 
+## Launch V1 scope — decided 2026-11-01
+
+V1 ships AI planning, subscriptions, background Route Guidance, route weather and voice input; accounts / Sign in with Apple come later. `docs/release/LAUNCH_V1_SCOPE_2026-11.md` lists the gates and open owner decisions for each feature. It supersedes the "What Not To Add" list and the earlier reduced-V1 release dispositions for these features.
+
 ## Automatic task checkpoints and device handoff — enabled 2026-10-12
 
 Use the repository skill `.agents/skills/device-handoff/SKILL.md` at the start
