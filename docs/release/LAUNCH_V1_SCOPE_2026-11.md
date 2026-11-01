@@ -14,7 +14,7 @@ reduced V1). Their evidence rules still apply.
 | Payments (subscription) | **In** | Off: `SUPERWALL_ENABLED`/`MONETIZATION_ENABLED` false, keys and product IDs empty |
 | Accounts / Sign in with Apple | **Later** | Off — keep `WANDERFUL_ACCOUNT_ENABLED`/`WANDERFUL_APPLE_SIGN_IN_ENABLED` false |
 | Route Guidance with background location | **In** | Compiled in; `location` background mode and When-In-Use string present; no physical acceptance |
-| Route weather | **In** | Off: `ROUTE_WEATHER_ENABLED` false; backend store blocked (see below) |
+| Route weather | **In** | Off: `ROUTE_WEATHER_ENABLED` false; moved to on-device WeatherKit, needs the App ID capability |
 | Voice input (Apple Speech) | **In** | Compiled in; microphone/Speech strings present; no physical acceptance |
 
 Today a Release build can build and launch but cannot plan a route: every
@@ -75,8 +75,8 @@ marked not integrated.
 
 Gates:
 
-- Owner picks the path (recommended: Superwall, matching the route gate and the
-  first-free-route onboarding on `claude/onboarding-v2`) and final prices/trial.
+- Decided: Superwall, with the prices recorded under Owner decisions; keep
+  `MONETIZATION_ENABLED` false (it conflicts with `SUPERWALL_ENABLED`).
 - Create the subscription group and products in App Store Connect; Paid Apps
   Agreement, tax and banking active.
 - Superwall path: add "Restore purchases" and "Manage subscription" outside the
@@ -109,16 +109,26 @@ required.
 
 ### Route weather
 
-The backend uses MET Norway (`backend/src/weather`) through a PostgreSQL cache
-that is not admissible as built (`docs/handoffs/route-weather-fleet-20260930.md`):
+Decided 2026-11-01: route weather uses **Apple WeatherKit on the device**
+(`RouteWeatherClient`, `RouteWeatherPlan`). The earlier backend MET Norway path
+(`backend/src/weather`) is no longer called by the app; its PostgreSQL cache was
+not admissible for public load (`docs/handoffs/route-weather-fleet-20260930.md`).
 
-- its grants fail the frozen App Attest runtime-privilege admission check;
-- the 128-entry cache is a closed-pilot limit (about 42 routes), not public capacity;
-- it needs its own reviewed migration and monitoring.
-
-Owner decision needed: rework that store for public load, or move route weather to
-Apple WeatherKit (on-device, included call quota with the developer membership,
-requires Apple Weather attribution), or ship weather in a follow-up release.
+- The card samples start, halfway and finish by route distance and summarizes the
+  hourly forecast over the trip window (up to 24 h, within about ten days).
+- Apple Weather mark and legal link are shown next to the data, as WeatherKit's
+  attribution rules require.
+- Only the three sampled coordinates and the trip window reach Apple; the About
+  data-flow list discloses this.
+- `routeWeatherAvailable` now depends only on `ROUTE_WEATHER_ENABLED`, not on the
+  backend. The flag stays `false` in tracked configuration until the paid team's
+  App ID has the WeatherKit capability and App Service enabled; the Debug and
+  Release entitlements already request `com.apple.developer.weatherkit`. The free
+  Personal Team lane cannot use WeatherKit.
+- Acceptance: live forecast on a signed device build, light and dark attribution
+  mark, offline/error state, App Privacy reconciliation (location sent to Apple
+  for the forecast). Decide later whether to remove the unused backend weather
+  endpoint and its `ROUTE_WEATHER_*` Vercel variables.
 
 ### Voice input
 
@@ -135,9 +145,20 @@ enabled features only, TestFlight acceptance, and paid hosting where provider
 terms require it (verify Vercel plan for commercial use, Supabase plan without
 auto-pause).
 
-## Open owner decisions
+## Owner decisions 2026-11-01
 
-1. Payment path (Superwall or native StoreKit), prices and trial.
-2. Route weather approach (rework MET store, WeatherKit, or later).
-3. Whether `claude/onboarding-v2` (first free route, near-me planning, avatars
-   without final artwork, optional Apple sign-in) becomes the V1 onboarding.
+1. Payments use **Superwall**; prices stay USD 39.99/year with a 7-day trial and
+   USD 3.99/week, and the same amounts in EUR (set per storefront in App Store
+   Connect).
+2. Route weather uses **Apple WeatherKit** (see above).
+3. `claude/onboarding-v2` becomes the V1 onboarding, with the Sign in with Apple
+   step hidden while accounts are deferred and the avatar step resolved before
+   release (final artwork or no avatar step).
+
+## Findings to fix outside this scope
+
+- `ReleaseSurfaceTruthTests.testRouteSuggestionsExposeOneCompleteOuterAccessibilityAction`
+  fails on `main`: `PlanningViews.swift` no longer contains the route comparison
+  accessibility summary it expects (changed with the Superwall route gate).
+- About data-flow items render through `Text(String)` and are not in the string
+  catalog, so the German interface shows them in English.
