@@ -17,17 +17,27 @@ actor WikimediaCommonsNearbyPhotoSearch {
         let distanceToRouteMeters: Double
         let seriesKey: String
         var appeal: Int = 0
+        /// Where the photo was taken; photos taken at nearly the same spot show the same subject.
+        var location: DynamicResearchCoordinate?
     }
 
     /// Short routes get four probes; longer ones up to six, so a summit at the far end is not missed.
     nonisolated static let minimumProbes = 4
     nonisolated static let maximumProbes = 6
+    nonisolated static let maximumConcurrentProbes = 2
     nonisolated static let probeRadiusMeters = 600
     nonisolated static let minimumProbeSpacingMeters = 500.0
     nonisolated static let maximumDistanceToRouteMeters = 250.0
     nonisolated static let minimumWidth = 1_200
     nonisolated static let minimumHeight = 700
     nonisolated static let landscapeAspectRange = 1.2...2.4
+    /// Two photos taken this close together almost always show the same subject.
+    nonisolated static let minimumPhotoSpacingMeters = 40.0
+    /// Commons community reviews; recognised photos lead the gallery.
+    nonisolated static let recognitionCategories = [
+        "Category:Quality images", "Category:Valued images sorted by promotion date",
+        "Category:Featured pictures on Wikimedia Commons"
+    ]
 
     /// Exact-identity photos keep the narrower list shared with the backend contract.
     /// Free 2.x Creative Commons licences are common for older Flickr imports.
@@ -55,7 +65,7 @@ actor WikimediaCommonsNearbyPhotoSearch {
     init(
         session: URLSession = .shared,
         capacity: Int = 24,
-        retryDelays: [Duration] = [.milliseconds(700), .milliseconds(1_600)]
+        retryDelays: [Duration] = [.seconds(1), .milliseconds(2_500)]
     ) {
         self.session = session
         self.capacity = max(1, capacity)
@@ -72,16 +82,23 @@ actor WikimediaCommonsNearbyPhotoSearch {
         guard !probes.isEmpty, limit > 0 else { return [] }
         if let cached = cache[probes] { return Array(cached.prefix(limit)) }
 
-        // Probes run in parallel; results keep probe order so selection stays deterministic.
+        // At most `maximumConcurrentProbes` run at once: Commons answers bursts of geosearch
+        // requests with "too busy". Results keep probe order so selection stays deterministic.
         let results = await withTaskGroup(of: (Int, [Candidate]?).self) { group in
-            for (index, probe) in probes.enumerated() {
+            var pending = probes.enumerated().makeIterator()
+            func addNext() {
+                guard let (index, probe) = pending.next() else { return }
                 group.addTask {
                     guard let data = try? await self.data(for: probe) else { return (index, nil) }
                     return (index, Self.candidates(from: data, path: path, probe: probe))
                 }
             }
+            for _ in 0..<Self.maximumConcurrentProbes { addNext() }
             var results: [Int: [Candidate]] = [:]
-            for await (index, candidates) in group { results[index] = candidates }
+            for await (index, candidates) in group {
+                results[index] = candidates
+                addNext()
+            }
             return results
         }
         guard !Task.isCancelled else { return [] }
@@ -140,24 +157,34 @@ actor WikimediaCommonsNearbyPhotoSearch {
         }
     }
 
-    /// Takes the nearest photo of each probe in turn, with at most one photo per series.
+    /// Takes the best photo of each probe in turn, with at most one photo per series
+    /// and per spot, so the same subject is not shown twice under different file names.
+    /// The chosen photos are then ordered by appeal, so the card opens on a view rather than
+    /// on whatever lies at the route's midpoint; equal appeal keeps the spread along the route.
     nonisolated static func select(_ perProbe: [[Candidate]], limit: Int) -> [CommonsRoutePhoto] {
         var queues = perProbe
         var usedSeries = Set<String>(), usedSources = Set<URL>()
-        var selected: [CommonsRoutePhoto] = []
+        var usedLocations: [DynamicResearchCoordinate] = []
+        var selected: [Candidate] = []
         while selected.count < limit, queues.contains(where: { !$0.isEmpty }) {
             for index in queues.indices where selected.count < limit {
                 while let next = queues[index].first {
                     queues[index].removeFirst()
                     guard !usedSeries.contains(next.seriesKey), !usedSources.contains(next.photo.sourceURL) else { continue }
+                    if let location = next.location, usedLocations.contains(where: {
+                        distanceMeters($0, location) < minimumPhotoSpacingMeters
+                    }) { continue }
                     usedSeries.insert(next.seriesKey)
                     usedSources.insert(next.photo.sourceURL)
-                    selected.append(next.photo)
+                    if let location = next.location { usedLocations.append(location) }
+                    selected.append(next)
                     break
                 }
             }
         }
-        return selected
+        return selected.enumerated()
+            .sorted { ($0.element.appeal, -$0.offset) > ($1.element.appeal, -$1.offset) }
+            .map(\.element.photo)
     }
 
     /// Photographers upload numbered series ("Ilsetal 2022-04-08 14", "… 15"); keep one per series.
@@ -222,16 +249,24 @@ actor WikimediaCommonsNearbyPhotoSearch {
             licence: licence, licenceURL: licenceURL, author: author, retrievedAt: .now
         )
         return Candidate(photo: photo, distanceToRouteMeters: distance, seriesKey: seriesKey(forTitle: title),
-                         appeal: appeal(forTitle: title))
+                         appeal: appeal(forTitle: title) + (isRecognised(page) ? 2 : 0), location: location)
     }
 
-    /// Titles are the only content signal available. Views and natural highlights lead the
-    /// gallery; street addresses and buildings (common for monument-register uploads) trail it.
+    /// The request only asks for the recognition categories, so any returned category counts.
+    nonisolated static func isRecognised(_ page: [String: Any]) -> Bool {
+        guard let categories = page["categories"] as? [[String: Any]] else { return false }
+        return categories.contains { recognitionCategories.contains($0["title"] as? String ?? "") }
+    }
+
+    /// Besides Commons recognition, titles are the only content signal available. Views and natural
+    /// highlights lead the gallery; addresses and buildings (common for monument-register uploads) trail it.
+    /// "Tal" counts only as a word of its own: valley names ("Ilsetal") say where, not what, a photo shows.
     nonisolated static func appeal(forTitle title: String) -> Int {
         let scenic = "\\b(view|views|from|panorama|vista|overlook|lookout|summit|peak|waterfall|falls|lake|cliff|cliffs|" +
-            "gorge|valley|sunset|sunrise)\\b|(blick|aussicht|gipfel|wasserfall|fälle|klippe|klippen|felsen|see|tal|schlucht|" +
+            "gorge|valley|sunset|sunrise|tal)\\b|(blick|aussicht|gipfel|wasserfall|fälle|klippe|klippen|felsen|see|schlucht|" +
             "panorama|sonnenuntergang|sonnenaufgang)\\b"
         let mundane = ",\\s*\\d+[a-z]?\\b|\\b\\d+[a-z]?\\s*,|(straße|strasse|str\\.|weg|gasse|platz)\\s*\\d|" +
+            "\\b\\p{L}+ \\d{1,3}[a-z]? (in|bei)\\b|" +
             "\\b(house|building|street|road|parking|denkmal|baudenkmal)\\b|(haus|gebäude|parkplatz)\\b"
         var score = 0
         if title.range(of: scenic, options: [.regularExpression, .caseInsensitive]) != nil { score += 1 }
@@ -282,7 +317,9 @@ actor WikimediaCommonsNearbyPhotoSearch {
             .init(name: "formatversion", value: "2"), .init(name: "generator", value: "geosearch"),
             .init(name: "ggscoord", value: "\(probe.coordinate.latitude)|\(probe.coordinate.longitude)"),
             .init(name: "ggsradius", value: String(probe.radiusMeters)), .init(name: "ggslimit", value: "30"),
-            .init(name: "ggsnamespace", value: "6"), .init(name: "prop", value: "imageinfo|coordinates"),
+            .init(name: "ggsnamespace", value: "6"), .init(name: "prop", value: "imageinfo|coordinates|categories"),
+            .init(name: "clcategories", value: Self.recognitionCategories.joined(separator: "|")),
+            .init(name: "cllimit", value: "max"),
             .init(name: "colimit", value: "max"), .init(name: "coprimary", value: "primary"),
             .init(name: "iiprop", value: "url|mime|size|extmetadata"), .init(name: "iiurlwidth", value: "960"),
             .init(name: "iiextmetadatafilter", value: "Artist|Attribution|LicenseShortName|LicenseUrl")

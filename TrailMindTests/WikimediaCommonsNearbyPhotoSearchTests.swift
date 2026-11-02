@@ -89,6 +89,10 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
         XCTAssertEqual(Search.appeal(forTitle: "File:Ilsefälle im Ilsetal.jpg"), 1)
         XCTAssertEqual(Search.appeal(forTitle: "File:Suenbach, 4, Ilsenburg, Landkreis Harz.jpg"), -1)
         XCTAssertEqual(Search.appeal(forTitle: "File:Track at Stumpfrücken Harz 2022-04-08 11.jpg"), 0)
+        XCTAssertEqual(Search.appeal(forTitle: "File:Ilsenburg Ilsetal Sept-2015 IMG 6479.JPG"), 0,
+                       "A valley name says where a photo was taken, not that it shows a view.")
+        XCTAssertEqual(Search.appeal(forTitle: "File:Blick ins Tal.jpg"), 1)
+        XCTAssertEqual(Search.appeal(forTitle: "File:Ilsetal 8 in Ilsenburg.jpg"), -1, "House numbers trail.")
         let pages: [[String: Any]] = [
             Self.page(file: "Suenbach, 4, Ilsenburg.jpg", latitude: 51.8, longitude: 10.63),
             Self.page(file: "Track at Stumpfrücken.jpg", latitude: 51.8, longitude: 10.63),
@@ -98,6 +102,40 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
         let data = try JSONSerialization.data(withJSONObject: ["query": ["pages": pages]])
         XCTAssertEqual(Search.candidates(from: data, path: path, probe: probe).map(\.photo.sourceURL.lastPathComponent),
                        ["File:View_from_Stumpfrücken.jpg", "File:Track_at_Stumpfrücken.jpg", "File:Suenbach,_4,_Ilsenburg.jpg"])
+    }
+
+    func testRecognisedCommonsPhotosLead() throws {
+        let pages: [[String: Any]] = [
+            Self.page(file: "View from Stumpfrücken.jpg", latitude: 51.8, longitude: 10.63),
+            Self.page(file: "Ilse river.jpg", latitude: 51.8, longitude: 10.64, categories: ["Category:Quality images"]),
+            Self.page(file: "Forest track.jpg", latitude: 51.8, longitude: 10.65, categories: ["Category:Some other category"])
+        ]
+        let data = try JSONSerialization.data(withJSONObject: ["query": ["pages": pages]])
+        XCTAssertEqual(Search.candidates(from: data, path: path, probe: probe).map(\.photo.sourceURL.lastPathComponent),
+                       ["File:Ilse_river.jpg", "File:View_from_Stumpfrücken.jpg", "File:Forest_track.jpg"])
+    }
+
+    func testSelectionOpensOnTheMostAppealingPhoto() {
+        let middle: [Search.Candidate] = [.init(photo: Self.photo("Puddle.jpg"), distanceToRouteMeters: 0, seriesKey: "a")]
+        let finish: [Search.Candidate] = [.init(photo: Self.photo("Summit view.jpg"), distanceToRouteMeters: 0, seriesKey: "b", appeal: 1)]
+        let start: [Search.Candidate] = [.init(photo: Self.photo("Track.jpg"), distanceToRouteMeters: 0, seriesKey: "c")]
+        XCTAssertEqual(Search.select([middle, finish, start], limit: 6).map(\.sourceURL.lastPathComponent),
+                       ["File:Summit_view.jpg", "File:Puddle.jpg", "File:Track.jpg"])
+    }
+
+    func testSelectionSkipsAnotherPhotoOfTheSameSpot() {
+        let spring = DynamicResearchCoordinate(latitude: 51.8, longitude: 10.63)
+        let first: [Search.Candidate] = [
+            .init(photo: Self.photo("Kleine Quelle 2015.jpg"), distanceToRouteMeters: 0, seriesKey: "a", location: spring),
+            .init(photo: Self.photo("Bode.jpg"), distanceToRouteMeters: 5, seriesKey: "b",
+                  location: .init(latitude: 51.801, longitude: 10.63))
+        ]
+        let second: [Search.Candidate] = [
+            .init(photo: Self.photo("Quelle am Weg 2016.jpg"), distanceToRouteMeters: 0, seriesKey: "c",
+                  location: .init(latitude: 51.80015, longitude: 10.6302)) // ~20 m away
+        ]
+        XCTAssertEqual(Search.select([first, second], limit: 6).map(\.sourceURL.lastPathComponent),
+                       ["File:Kleine_Quelle_2015.jpg", "File:Bode.jpg"])
     }
 
     func testSeriesKeyGroupsNumberedAndCroppedUploads() {
@@ -180,7 +218,7 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
         file: String, latitude: Double, longitude: Double, width: Int = 2_400, height: Int = 1_600,
         mime: String = "image/jpeg", licence: String = "CC BY-SA 4.0",
         licenceURL: String = "https://creativecommons.org/licenses/by-sa/4.0", author: String = "<a href='x'>Ada Hiker</a>",
-        thumbFile: String? = nil
+        thumbFile: String? = nil, categories: [String] = []
     ) -> [String: Any] {
         let name = file.replacingOccurrences(of: " ", with: "_")
         let thumb = (thumbFile ?? file).replacingOccurrences(of: " ", with: "_")
@@ -194,7 +232,8 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
         ]
         return [
             "title": "File:" + file, "imageinfo": [info],
-            "coordinates": [["lat": latitude, "lon": longitude, "primary": true, "globe": "earth"]]
+            "coordinates": [["lat": latitude, "lon": longitude, "primary": true, "globe": "earth"]],
+            "categories": categories.map { ["ns": 14, "title": $0] }
         ]
     }
 
