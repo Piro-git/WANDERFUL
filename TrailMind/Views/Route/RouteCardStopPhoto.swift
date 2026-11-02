@@ -255,7 +255,8 @@ struct RouteSuggestionCardRow: View {
                     Button { onOpen(suggestion) } label: { card }
                 } else {
                     NavigationLink {
-                        RouteDetailView(route: suggestion.route, researchPresentation: researchPresentation)
+                        RouteDetailView(route: suggestion.route, researchPresentation: researchPresentation,
+                                        photoService: photoService)
                     } label: { card }
                 }
             }

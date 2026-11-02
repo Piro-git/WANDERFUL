@@ -268,13 +268,16 @@ struct RouteDetailView: View {
     private let presentation: RouteDetailPresentation
     private let qualityPresentation: RouteQualityExplanationSet
     private let offersTerrainPreview: Bool
+    private let photoService: RouteCardStopPhotoService
 
     init(
         route: TrailRoute,
         researchPresentation: ResearchRoutePresentation? = nil,
-        gpxService: any GPXService = DefaultGPXService()
+        gpxService: any GPXService = DefaultGPXService(),
+        photoService: RouteCardStopPhotoService = .shared
     ) {
         self.route = route
+        self.photoService = photoService
         _recheckDate = State(initialValue: PlanningEvidenceDate.parse(route.localConditions?.visitTime) ?? .now)
         self.researchPresentation = researchPresentation
         self.gpxService = gpxService
@@ -286,6 +289,8 @@ struct RouteDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
+                RouteDetailPhotoPager(route: route, photoService: photoService)
+
                 MapPreviewView(route: route)
                     .frame(height: 310)
                     .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
