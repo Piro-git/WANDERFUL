@@ -2307,8 +2307,13 @@ private extension PlannerViewModel {
         try ensureActive(attempt.id)
         // A provider wrapper's label does not prove a successful remote parse.
         // Keep standard planning behavior, but never promote local fallback to AI research.
-        if researchGuidedPlanningIsAvailable(), parsedIntent.routeType == .loop,
-           (parsedIntent.parserSource != .remoteAI || parserDebugInfo?.remoteSucceeded == false) {
+        let remoteReadingFailed = parsedIntent.parserSource != .remoteAI || parserDebugInfo?.remoteSucceeded == false
+        if researchGuidedPlanningIsAvailable(), parsedIntent.routeType == .loop, remoteReadingFailed {
+            throw PlannerIssue.remoteIntentUnavailable
+        }
+        // AI research plans every route on this lane and rejects a rule-parser reading anyway;
+        // stop here rather than asking about places the rule parser misread.
+        if dynamicResearchClient != nil, remoteReadingFailed {
             throw PlannerIssue.remoteIntentUnavailable
         }
         let validationResult = intentValidationService.validateResult(parsedIntent)

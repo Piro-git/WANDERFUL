@@ -493,7 +493,7 @@ struct RemoteWithLocalFallbackIntentParsingProvider: IntentParsingProvider, Inte
             )
         )
         do {
-            let remoteIntent = try await remoteProvider.parseIntent(rawPrompt: rawPrompt)
+            let remoteIntent = try await remoteIntentRetryingOnce(rawPrompt: rawPrompt)
             let remoteValidation = validationService.validateResult(remoteIntent)
             let baseInfo = await remoteDebugInfo(
                 fallbackFailureReason: nil,
@@ -509,7 +509,7 @@ struct RemoteWithLocalFallbackIntentParsingProvider: IntentParsingProvider, Inte
                         remoteValidationError: Self.validationDebugReason(remoteValidation)
                     )
                 )
-                return try await locallyParsedIntentOrRemoteIntent(
+                return await remoteIntentFilledFromLocalParse(
                     rawPrompt: rawPrompt,
                     remoteIntent: remoteValidation.intentForRouting ?? remoteIntent
                 )
@@ -531,21 +531,54 @@ struct RemoteWithLocalFallbackIntentParsingProvider: IntentParsingProvider, Inte
         await debugRecorder.snapshot()
     }
 
-    private func locallyParsedIntentOrRemoteIntent(
+    /// One quick second attempt covers a dropped connection or a busy provider.
+    private func remoteIntentRetryingOnce(rawPrompt: String) async throws -> AdventureIntent {
+        do {
+            return try await remoteProvider.parseIntent(rawPrompt: rawPrompt)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try Task.checkCancellation()
+            return try await remoteProvider.parseIntent(rawPrompt: rawPrompt)
+        }
+    }
+
+    /// The AI's reading stays authoritative. The rule parser only fills a location the AI left
+    /// empty, and only with a value that reads as a place; everything else stays the AI's.
+    /// A still-missing field becomes a clarification question about exactly that field.
+    private func remoteIntentFilledFromLocalParse(
         rawPrompt: String,
         remoteIntent: AdventureIntent
-    ) async throws -> AdventureIntent {
-        do {
-            let localIntent = try await localProvider.parseIntent(rawPrompt: rawPrompt)
-            let localValidation = validationService.validateResult(localIntent)
-            if localValidation.validatedIntent != nil {
-                return localValidation.intentForRouting ?? localIntent
-            }
-        } catch {
-            return remoteIntent
+    ) async -> AdventureIntent {
+        guard let local = try? await localProvider.parseIntent(rawPrompt: rawPrompt) else { return remoteIntent }
+        func missing(_ value: String?) -> Bool { value?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true }
+        func usable(_ value: String?) -> String? { LocationQueryPlausibility.isPlausible(value) ? value : nil }
+        var start = remoteIntent.startLocationQuery
+        var end = remoteIntent.endLocationQuery
+        if missing(start) { start = usable(local.startLocationQuery) ?? start }
+        if missing(end), remoteIntent.routeType != .loop, local.routeType != .loop {
+            end = usable(local.endLocationQuery) ?? end
         }
-
-        return remoteIntent
+        guard start != remoteIntent.startLocationQuery || end != remoteIntent.endLocationQuery else { return remoteIntent }
+        return AdventureIntent(
+            rawPrompt: remoteIntent.rawPrompt,
+            parserSource: remoteIntent.parserSource,
+            confidence: remoteIntent.confidence,
+            activityType: remoteIntent.activityType,
+            routeType: remoteIntent.routeType,
+            startLocationQuery: start,
+            endLocationQuery: end,
+            regionQuery: remoteIntent.regionQuery,
+            targetDistanceKm: remoteIntent.targetDistanceKm,
+            targetDurationMinutes: remoteIntent.targetDurationMinutes,
+            difficulty: remoteIntent.difficulty,
+            desiredFeatures: remoteIntent.desiredFeatures,
+            avoidFeatures: remoteIntent.avoidFeatures,
+            mustHaveResearchExperiences: remoteIntent.mustHaveResearchExperiences,
+            transportMode: remoteIntent.transportMode,
+            preferenceExplicitness: remoteIntent.preferenceExplicitness,
+            understanding: remoteIntent.understanding
+        )
     }
 
     private func remoteDebugInfo(
@@ -943,15 +976,31 @@ struct IntentRepairService: Sendable {
         var repairedIntent = intent
         var reasons: [String] = []
 
-        if intent.routeType == .loop,
-           !hasText(intent.startLocationQuery),
-           hasText(intent.regionQuery) {
+        // A wish or sentence fragment in a location field is dropped before anything else,
+        // so the app asks where to go instead of searching the map for "Wasserfall sehen …".
+        let start = plausible(intent.startLocationQuery)
+        let end = plausible(intent.endLocationQuery)
+        let region = plausible(intent.regionQuery)
+        if start != intent.startLocationQuery || end != intent.endLocationQuery || region != intent.regionQuery {
             repairedIntent = copy(
                 intent,
+                routeType: intent.routeType,
+                startLocationQuery: start,
+                endLocationQuery: end,
+                regionQuery: region
+            )
+            reasons.append("Dropped a location query that reads as a wish or sentence, not a place.")
+        }
+
+        if repairedIntent.routeType == .loop,
+           !hasText(repairedIntent.startLocationQuery),
+           hasText(repairedIntent.regionQuery) {
+            repairedIntent = copy(
+                repairedIntent,
                 routeType: .loop,
-                startLocationQuery: intent.regionQuery,
+                startLocationQuery: repairedIntent.regionQuery,
                 endLocationQuery: nil,
-                regionQuery: intent.regionQuery
+                regionQuery: repairedIntent.regionQuery
             )
             reasons.append("Used regionQuery as startLocationQuery for loop routing.")
         }
@@ -978,6 +1027,11 @@ struct IntentRepairService: Sendable {
             repaired: !reasons.isEmpty,
             repairReason: reasons.isEmpty ? nil : reasons.joined(separator: " ")
         )
+    }
+
+    private func plausible(_ query: String?) -> String? {
+        guard hasText(query) else { return query }
+        return LocationQueryPlausibility.isPlausible(query) ? query : nil
     }
 
     private func copy(

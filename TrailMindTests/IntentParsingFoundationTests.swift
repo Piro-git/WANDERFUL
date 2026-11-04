@@ -531,7 +531,7 @@ final class IntentParsingFoundationTests: XCTestCase {
         XCTAssertEqual(debugInfo.backendBaseURL, "http://127.0.0.1:3000")
     }
 
-    func testRemoteNeedsClarificationFallsBackToLocalParserWhenLocalIntentIsValid() async throws {
+    func testRemoteNeedsClarificationKeepsTheAIReadingAndFillsOnlyTheMissingPlace() async throws {
         let prompt = """
         Ich will eine entspannte Runde bei Ilsenburg, ca. 3 Stunden
         Mach mir eine kurze Wanderung bei Lüneburg, eher easy
@@ -558,7 +558,7 @@ final class IntentParsingFoundationTests: XCTestCase {
         let intent = try await provider.parseIntent(rawPrompt: prompt)
         let validated = try IntentValidationService().validate(intent)
 
-        XCTAssertEqual(intent.parserSource, .localRuleBased)
+        XCTAssertEqual(intent.parserSource, .remoteAI, "The AI reading stays authoritative.")
         XCTAssertEqual(validated.routeType, .loop)
         XCTAssertEqual(validated.startLocationQuery, "Ilsenburg")
         XCTAssertNil(validated.endLocationQuery)
@@ -572,7 +572,7 @@ final class IntentParsingFoundationTests: XCTestCase {
         XCTAssertEqual(debugInfo.remoteValidationError, "missing fields: startLocationQuery, regionQuery")
     }
 
-    func testRemoteValidationFailureFallsBackToLocalParserAndRecordsValidationError() async throws {
+    func testRemoteValidationFailureFillsTheMissingDestinationAndRecordsValidationError() async throws {
         let prompt = "Lüneburg bis Bardowick"
         let remote = FixedIntentParsingProvider(
             intent: AdventureIntent(
@@ -595,7 +595,7 @@ final class IntentParsingFoundationTests: XCTestCase {
 
         let intent = try await provider.parseIntent(rawPrompt: prompt)
 
-        XCTAssertEqual(intent.parserSource, .localRuleBased)
+        XCTAssertEqual(intent.parserSource, .remoteAI, "The AI reading stays authoritative.")
         XCTAssertEqual(intent.routeType, .pointToPoint)
         XCTAssertEqual(intent.startLocationQuery, "Lüneburg")
         XCTAssertEqual(intent.endLocationQuery, "Bardowick")
