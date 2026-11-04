@@ -11,7 +11,7 @@ import {
   llmFirstPlanningEnabled
 } from "./llmPlanning/llmFirstPlanningPolicy.js";
 import { intentError, intentErrorResult } from "./parseIntent.js";
-import { safeIntentDiagnostic } from "./intentDiagnostics.js";
+import { withIntentDiagnostic } from "./intentDiagnostics.js";
 import { createOutdoorAdventurePlanningEndpoint } from "./outdoorAdventure/outdoorAdventureEndpoint.js";
 import {
   OutdoorAdventureOrchestrationError,
@@ -248,15 +248,8 @@ export function createIntentRequestHandler(options = {}) {
   };
 }
 
-// Only the owner's personal test lane sees the closed diagnostic projection
-// (stage, reason, provider status, HTTP status, sizes); never provider text.
 function intentErrorResponse(error, options) {
-  const result = intentErrorResult(error);
-  if (options.exposeIntentDiagnostics === true) {
-    const diagnostic = safeIntentDiagnostic(error?.privateIntentDiagnostic);
-    if (Object.keys(diagnostic).length) result.payload.error.diagnostic = diagnostic;
-  }
-  return result;
+  return withIntentDiagnostic(intentErrorResult(error), error, options.exposeIntentDiagnostics);
 }
 
 function lazyGraphHopperProvider(options) {

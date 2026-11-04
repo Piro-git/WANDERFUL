@@ -22,3 +22,12 @@ export function intentFailureFields(error){
  const d=safeIntentDiagnostic(error?.privateIntentDiagnostic);
  return {...(d.stage?{diagnosticStage:d.stage}:{}),...privateIntentLogFields({diagnosticIntentReason:d.reason,diagnosticIntentProviderStatus:d.providerStatus,diagnosticIntentHTTPStatus:d.httpStatus,diagnosticIntentResponseBytes:d.responseBytes,diagnosticIntentResponseLimitBytes:d.responseLimitBytes,diagnosticIntentDeadlineMs:d.deadlineMs})};
 }
+
+// Only the owner's personal test lane opts in: attaches the closed projection above
+// (stage, reason, statuses, sizes) to an intent error payload; never provider text.
+export function withIntentDiagnostic(result,error,expose){
+ if(expose!==true||!result?.payload?.error||typeof result.payload.error!=='object')return result;
+ const diagnostic=safeIntentDiagnostic(error?.privateIntentDiagnostic);
+ if(Object.keys(diagnostic).length)result.payload.error.diagnostic=diagnostic;
+ return result;
+}

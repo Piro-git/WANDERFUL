@@ -1,3 +1,4 @@
+import { withIntentDiagnostic } from "../intentDiagnostics.js";
 import { AppAttestError, appAttestErrorResult } from "./appAttestErrors.js";
 import {
   createIntentSessionAuthorizer,
@@ -46,7 +47,7 @@ export function createIntentSessionEndpoint(options = {}) {
     } catch (error) {
       result = error instanceof AppAttestError
         ? appAttestErrorResult(error)
-        : intentErrorResult(error);
+        : withIntentDiagnostic(intentErrorResult(error), error, options.exposeIntentDiagnostics);
     } finally {
       try {
         await access?.release?.();

@@ -125,3 +125,17 @@ test('only the personal test lane returns the closed intent diagnostic with the 
   const shown=await handleIntentHttpRequest(request,{intentEndpoint,exposeIntentDiagnostics:true});
   assert.deepEqual(shown.payload.error.diagnostic,{stage:'intent_http',reason:'http_status',httpStatus:400});
 });
+
+test('the session endpoint keeps the diagnostic only when the lane opts in',async()=>{
+  const {createIntentSessionEndpoint}=await import('../src/appAttest/intentSessionEndpoint.js');
+  const {IntentParseError}=await import('../src/parseIntent.js');
+  const parseIntent=async()=>{throw new IntentParseError('invalid_provider_response',{privateDiagnostic:{stage:'intent_response',reason:'unexpected_step',providerStatus:'completed'}});};
+  const env={INTENT_PROVIDER_ENABLED:'true'};
+  const intentAuthorizer={authorize:async()=>({release(){}})};
+  for(const expose of [undefined,true]){
+    const endpoint=createIntentSessionEndpoint({env,parseIntent,intentAuthorizer,exposeIntentDiagnostics:expose});
+    const result=await endpoint({prompt:'x'},{headers:{}});
+    assert.equal(result.payload.error.code,'invalid_provider_response');
+    assert.deepEqual(result.payload.error.diagnostic,expose?{stage:'intent_response',reason:'unexpected_step',providerStatus:'completed'}:undefined);
+  }
+});
