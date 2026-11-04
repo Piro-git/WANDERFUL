@@ -22,7 +22,7 @@ Core fields
   - "loop" when the user names one start or area, asks for a Runde/Rundweg/Rundtour/round trip, or names only a goal without a separate start ("auf den Brocken", "zum Wasserfall", "to the lake"); the goal then goes to mustVisitPlaces.
   - "pointToPoint" for a journey from one place to a different end point: "von A nach B", "von A zum/zur B", "von A auf den B", "A nach B", "A to B", "from A to B", "A → B", "bis nach B", one-way, Streckenwanderung, or a return by train/bus. A start plus a different goal is a journey unless the user asks for a Runde/Rundtour/loop or says hin und zurück.
   - null when nothing tells you where the outing happens.
-- startLocationQuery: the town, village, trailhead or station where the outing starts, written so a map search finds it (add the region or country the user mentioned, e.g. "Ilsenburg, Harz"). Never put adjectives, activities or wishes into a location field.
+- startLocationQuery: the town, village, trailhead or station where the outing starts, written so a map search finds it (add the region or country the user mentioned, e.g. "Ilsenburg, Harz"). Never put adjectives, activities or wishes into a location field. A goal is never the start: "zum Brocken wandern" without a named start means startLocationQuery null (the app asks) and the Brocken in mustVisitPlaces.
 - endLocationQuery: only for pointToPoint.
 - regionQuery: a broader area when no concrete start is given ("Harz", "Sächsische Schweiz", "Lake District").
 - Never invent a place. "Near me", "bei mir", "in meiner Nähe" without a known place means null locations.
