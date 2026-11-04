@@ -213,9 +213,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     func plan(prompt: String, request: RoutePlanningRequest, start: Coordinate,
               end: Coordinate?, context: ResearchLedPlanningContext, language: AppLanguage = .english) async throws -> DynamicResearchPlanningResult {
         try Task.checkCancellation()
-        guard (request.routeType == .loop && end == nil) || (request.routeType == .pointToPoint && end != nil) else {
+        guard (request.routeType == .loop && end == nil) || (request.routeType != .loop && end != nil) else {
             throw OutdoorAdventurePlanningClientFailure.rejected
         }
+        let prompt = Self.researchPrompt(prompt, for: request.routeType, language: language)
         // Encode once. Only an explicit pre-provider expiry can trigger one fresh session.
         let body = try Self.requestBody(prompt: prompt, request: request, start: start, end: end, context: context, language: language)
         for attempt in 0...1 {
@@ -321,6 +322,16 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         let error: Failure
     }
 
+    /// The research contract plans one A-to-B route. A picked multi-day tour travels as that
+    /// route, and its prompt names the tour so the planner also looks for places to stay.
+    static func researchPrompt(_ prompt: String, for routeType: TrailRouteType, language: AppLanguage) -> String {
+        let folded = prompt.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        guard routeType == .multiDay,
+              !["mehrtag", "ubernacht", "multi-day", "multi day", "multiday", "overnight"].contains(where: folded.contains)
+        else { return prompt }
+        return prompt + (language == .german ? " (mehrtägige Tour mit Übernachtung)" : " (multi-day trip with overnight stays)")
+    }
+
     static func requestBody(prompt: String, request: RoutePlanningRequest, start: Coordinate,
                             end: Coordinate?, context: ResearchLedPlanningContext, language: AppLanguage = .english) throws -> Data {
         let null = NSNull()
@@ -363,7 +374,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               result["plannerSource"] as? String == "gemini_tools",
               result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
-              (0...3).contains(places.count), (request.routeType == .pointToPoint || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+              (0...3).contains(places.count), (request.routeType != .loop || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
         guard Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let pathData = try JSONSerialization.data(withJSONObject: ["provider": "graphhopper", "paths": [path]])

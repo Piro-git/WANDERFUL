@@ -213,7 +213,7 @@ actor WikimediaCommonsNearbyPhotoSearch {
               (primary["globe"] as? String ?? "earth") == "earth",
               let latitude = primary["lat"] as? Double, let longitude = primary["lon"] as? Double else { return nil }
         let location = DynamicResearchCoordinate(latitude: latitude, longitude: longitude)
-        guard location.isValid else { return nil }
+        guard location.isValid, !isOffTopic(title: title) else { return nil }
         let distance = path.count >= 2
             ? RouteStays.distanceToPath(location, path: path)
             : distanceMeters(location, probe.coordinate)
@@ -272,6 +272,21 @@ actor WikimediaCommonsNearbyPhotoSearch {
         if title.range(of: scenic, options: [.regularExpression, .caseInsensitive]) != nil { score += 1 }
         if title.range(of: mundane, options: [.regularExpression, .caseInsensitive]) != nil { score -= 1 }
         return score
+    }
+
+    /// Photos that have nothing to do with being outdoors are left out entirely rather than ranked last:
+    /// company and industrial sites, infrastructure, church interiors and object details, signboards.
+    /// Like `appeal`, this can only read the file title.
+    nonisolated static func isOffTopic(title: String) -> Bool {
+        let offTopic = "\\b(gmbh|ag|kg|ltd|inc)\\b|" +
+            "industrie|industrial|gewerbe|fabrik|factory|warehouse|\\p{L}halle\\b|" +
+            "kraftwerk|umspannwerk|elektrizitätswerk|klärwerk|kläranlage|walzwerk|stahlwerk|deponie|" +
+            "tankstelle|supermarkt|baumarkt|baustelle|parkhaus|bahnsteig|" +
+            "\\b(power station|substation|sewage|landfill|gas station|petrol station|supermarket|" +
+            "construction site|platforms?|interior|crypt|nave)\\b|" +
+            "innenansicht|innenraum|altar|kapitell|kruzifix|krypta|epitaph|grabplatte|kirchenschiff|" +
+            "orgel\\b|kanzel\\b|taufstein|apotheke|tafel\\b"
+        return title.range(of: offTopic, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// The API reports overload ("cirrussearch-too-busy-error") with HTTP 200 and an `error` object.

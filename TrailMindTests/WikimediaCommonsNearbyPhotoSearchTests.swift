@@ -93,6 +93,16 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
                        "A valley name says where a photo was taken, not that it shows a view.")
         XCTAssertEqual(Search.appeal(forTitle: "File:Blick ins Tal.jpg"), 1)
         XCTAssertEqual(Search.appeal(forTitle: "File:Ilsetal 8 in Ilsenburg.jpg"), -1, "House numbers trail.")
+        for offTopic in ["File:Thyssenkrupp Dynamic Components Ilsenburg GmbH.jpg", "File:Lagerhalle am Bahnhof.jpg",
+                         "File:Elektrizitätswerk Bibliothek ilsenburg 2020-08-01 1.jpg", "File:Industriegebiet Nord.jpg",
+                         "File:Drübeck, Klosterkirche, Innenansicht.jpg", "File:Ilsenburg-Infotafel Untere Sägemühle.jpg",
+                         "File:Ilsenburg railway station platforms.jpg"] {
+            XCTAssertTrue(Search.isOffTopic(title: offTopic), offTopic)
+        }
+        for outdoor in ["File:Ilsefälle im Ilsetal.jpg", "File:Kloster Ilsenburg von WNW.jpg", "File:Brocken summit.jpg",
+                        "File:Halle (Saale) Ufer.jpg", "File:Wasserfall im Wald.jpg", "File:Bremer Hütte.jpg"] {
+            XCTAssertFalse(Search.isOffTopic(title: outdoor), outdoor)
+        }
         let pages: [[String: Any]] = [
             Self.page(file: "Suenbach, 4, Ilsenburg.jpg", latitude: 51.8, longitude: 10.63),
             Self.page(file: "Track at Stumpfrücken.jpg", latitude: 51.8, longitude: 10.63),

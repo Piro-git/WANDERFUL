@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {circuitFixture} from './helpers/circuitFixture.js';
 import {createDynamicItineraryRouter} from '../src/dynamicResearch/routing.js';
-import {createDynamicCircuitRouter,circuitShapingPlaces,buildCircuitCandidates} from '../src/dynamicResearch/circuitRouting.js';
+import {createDynamicCircuitRouter,circuitShapingPlaces,buildCircuitCandidates,measuredStreetShare} from '../src/dynamicResearch/circuitRouting.js';
 import {routeError} from '../src/routing/routeErrors.js';
 
 async function run(f,{required=[],maximum=3,providerFailure,abortAfter,missFirst=false}={}) {
@@ -80,4 +80,50 @@ test('candidate reservations and source order are preserved, including outside H
   }
   const f=circuitFixture({missed:true}),{result,used}=await run(f,{maximum:1});
   assert.equal(result.accepted,false);assert.equal(used,1);
+});
+
+test('street share is measured by length from complete road_class details, unknown stays unknown',()=>{
+  const coordinates=[[10,51],[10.001,51],[10.002,51],[10.004,51]];
+  assert.equal(measuredStreetShare({points:{coordinates},details:{road_class:[[0,3,'path']]}}),0);
+  const share=measuredStreetShare({points:{coordinates},details:{road_class:[[0,2,'RESIDENTIAL'],[2,3,'track']]}});
+  assert.ok(Math.abs(share-0.5)<0.01,String(share));
+  assert.equal(measuredStreetShare({points:{coordinates},details:{road_class:[[0,2,'path']]}}),null,'partial coverage');
+  assert.equal(measuredStreetShare({points:{coordinates},details:{}}),null);
+});
+
+async function runWithShares(shares,{maximum=3,activityType}={}) {
+  const f=circuitFixture();if(activityType)f.request.intent.activityType=activityType;
+  const coordinates=[[10,51],[10.001,51],[10.002,51]];let used=0,calls=0;
+  // Measured stand-in: every circuit is accepted with the given street share (null = no details).
+  const router=createDynamicCircuitRouter({route:async()=>{
+    const share=shares[calls++];
+    const road_class=share===null?[]:share===1?[[0,2,'residential']]:share===0.5?[[0,1,'residential'],[1,2,'path']]:[[0,2,'path']];
+    return {accepted:true,stopVisits:[],path:{points:{coordinates},details:{road_class}},call:calls};
+  }});
+  const result=await router({request:f.request,places:f.places,registeredPlaces:f.places},
+    {remainingCandidates:maximum,reserveCandidate:()=>{assert.ok(used<maximum);used++;return true;}});
+  return {result,used};
+}
+
+test('a loop along streets is kept as fallback while a distinct circuit on trails is tried',async()=>{
+  const trails=await runWithShares([1,0]);
+  assert.equal(trails.used,2);assert.equal(trails.result.call,2,'the trail circuit wins');
+  const lessStreet=await runWithShares([1,0.5,1]);
+  assert.equal(lessStreet.used,3);assert.equal(lessStreet.result.call,2,'the least street-bound accepted circuit wins');
+  const allStreets=await runWithShares([1,1,1]);
+  assert.equal(allStreets.result.accepted,true,'an accepted route is never lost');assert.equal(allStreets.result.call,1);
+  assert.equal((await runWithShares([0])).used,1,'no extra routing when the first circuit keeps to trails');
+  assert.equal((await runWithShares([null])).used,1,'unknown road classes are not treated as streets');
+  assert.equal((await runWithShares([1],{activityType:'biking'})).used,1,'bike routes may use quiet roads');
+});
+
+test('a street-bound loop from the real itinerary router still comes back when no other circuit is accepted',async()=>{
+  const f=circuitFixture();let calls=0;
+  const router=createDynamicCircuitRouter({route:createDynamicItineraryRouter({provider:{route:async request=>{
+    const response=f.response(request.points);
+    if(++calls===1)for(const path of response.paths)path.details.road_class=[[0,path.points.coordinates.length-1,'residential']];
+    return response;
+  }}})});
+  const result=await router({request:f.request,places:f.places,registeredPlaces:f.places},{remainingCandidates:3,reserveCandidate:()=>true});
+  assert.equal(result.accepted,true);assert.equal(measuredStreetShare(result.path),1);assert.equal(calls,3);
 });

@@ -2,6 +2,26 @@ import {distanceMeters,validCoordinate} from './places.js';
 import {routingTargetForPlace} from './routing.js';
 
 export const CIRCUIT_LIMITS=Object.freeze({candidates:3,targets:12,intermediatePoints:3});
+// A hiking circuit with more than this measured share on streets is kept only as a fallback
+// while a distinct sourced circuit can still be tried; the least street-bound accepted one wins.
+export const STREET_HEAVY_SHARE=0.4;
+const STREET_CLASSES=new Set(['motorway','trunk','primary','secondary','tertiary','unclassified','residential','living_street','service','pedestrian','road']);
+
+// Share of the measured length on streets, from GraphHopper's road_class details. Null when the
+// details do not cover the whole geometry: unknown is never counted as a trail.
+export function measuredStreetShare(path) {
+  const coordinates=path?.points?.coordinates,details=path?.details?.road_class;
+  if(!Array.isArray(coordinates)||coordinates.length<2||!Array.isArray(details)||!details.length)return null;
+  const segment=i=>distanceMeters({latitude:coordinates[i][1],longitude:coordinates[i][0]},{latitude:coordinates[i+1][1],longitude:coordinates[i+1][0]});
+  let covered=0,total=0,street=0;
+  for(const [from,to,roadClass] of details) {
+    if(from!==covered||!Number.isInteger(to)||to<=from||to>coordinates.length-1)return null;
+    let meters=0;for(let i=from;i<to;i++)meters+=segment(i);
+    total+=meters;if(STREET_CLASSES.has(String(roadClass).toLowerCase()))street+=meters;
+    covered=to;
+  }
+  return covered===coordinates.length-1&&total>0?street/total:null;
+}
 const samePoint=(a,b)=>a.latitude===b.latitude&&a.longitude===b.longitude;
 const keyOf=stops=>JSON.stringify(stops.map(p=>p.id));
 const cancelled=()=>Object.assign(new Error('request_cancelled'),{code:'request_cancelled'});
@@ -80,7 +100,14 @@ export function createDynamicCircuitRouter({route}) {
     const shaping=circuitShapingPlaces(registeredPlaces,request.intent.activityType);
     const failed=new Set(),attempts=[],required=new Set(requiredPlaceIds);
     const limit=Math.min(CIRCUIT_LIMITS.candidates,remainingCandidates);
-    let last={accepted:false,reasonCode:'loop_circuit_unavailable'};
+    let last={accepted:false,reasonCode:'loop_circuit_unavailable'},best=null;
+    const accept=(measured,candidate)=>({...measured,
+        stopVisits:measured.stopVisits.filter(v=>places.some(p=>p.id===v.placeId)),
+        selectedPlaceIds:candidate.stops.filter(p=>p.routingRole!=='shaping').map(p=>p.id),
+        circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,omittedPlaceIds:places.filter(p=>failed.has(p.id)).map(p=>p.id),
+          shapingTargets:candidate.stops.filter(p=>p.routingRole==='shaping').map(p=>({id:p.id,coordinate:p.coordinate,source:p.source,
+            pathSources:p.access.evidence.filter(e=>e.id!==p.id).map(({nodeIds,...source})=>source)}))}});
+    const prefersTrails=['hiking','trailRunning'].includes(request.intent.activityType);
     for(let index=0;index<limit;index++) {
       if(signal?.aborted)throw cancelled();
       const candidates=request.intent.routeType==='loop'&&shaping.length
@@ -101,12 +128,14 @@ export function createDynamicCircuitRouter({route}) {
       if(typeof measured?.accepted!=='boolean')throw new TypeError('invalid_route_evaluation');
       last=measured;
       attempts.push({placeIds:candidate.stops.map(p=>p.id),accepted:measured.accepted,reasonCode:measured.reasonCode??null});
-      if(measured.accepted)return {...measured,
-        stopVisits:measured.stopVisits.filter(v=>places.some(p=>p.id===v.placeId)),
-        selectedPlaceIds:candidate.stops.filter(p=>p.routingRole!=='shaping').map(p=>p.id),
-        circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,omittedPlaceIds:places.filter(p=>failed.has(p.id)).map(p=>p.id),
-          shapingTargets:candidate.stops.filter(p=>p.routingRole==='shaping').map(p=>({id:p.id,coordinate:p.coordinate,source:p.source,
-            pathSources:p.access.evidence.filter(e=>e.id!==p.id).map(({nodeIds,...source})=>source)}))}};
+      if(measured.accepted) {
+        const share=measuredStreetShare(measured.path);
+        const result=accept(measured,candidate);
+        if(!prefersTrails||share===null||share<=STREET_HEAVY_SHARE||request.intent.routeType!=='loop'||!shaping.length)return best&&best.share<(share??1)?best.result:result;
+        // Mostly streets: remember it and try a distinct circuit; an accepted route is never lost.
+        if(!best||share<best.share)best={result,share};
+        continue;
+      }
       for(const id of measured.unreachedPlaceIds??[])failed.add(id);
       // A different circuit cannot repair the same unresolved start/end snap.
       if((measured.waypointFailures??[]).some(f=>f.role==='start'||f.role==='end')||
@@ -117,6 +146,7 @@ export function createDynamicCircuitRouter({route}) {
       // Try a distinct sourced circuit, never silently delete a required stop.
       if(!shaping.length||!['waypoint_snap_exceeded','waypoint_not_reached','place_approach_too_far','waypoint_order_invalid','excessive_backtracking','soft_distance_deviation','hard_constraint_exceeded','route_connection_not_found'].includes(measured.reasonCode))break;
     }
+    if(best)return best.result;
     return {...last,circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,shapingTargets:[]}};
   };
 }

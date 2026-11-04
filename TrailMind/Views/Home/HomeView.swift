@@ -39,6 +39,7 @@ struct PlanFlowView: View {
                     HomeView(
                         initialPrompt: planner.prompt,
                         automaticallyPresentsComposer: planner.isEditing,
+                        routeTypeChoice: $planner.routeTypeChoice,
                         onPlan: startPlanning,
                         onDateChange: { planner.plannedStartAt = $0 },
                         initialPlannedStartAt: planner.plannedStartAt
@@ -176,6 +177,7 @@ struct HomeView: View {
     @Environment(AppLanguageController.self) private var languageController
     let initialPrompt: String
     let automaticallyPresentsComposer: Bool
+    @Binding var routeTypeChoice: TrailRouteType?
     let onPlan: (String) -> Void
     var onDateChange: (Date?) -> Void = { _ in }
     var initialPlannedStartAt: Date? = nil
@@ -261,7 +263,11 @@ struct HomeView: View {
             HomeExampleLocationView(
                 example: example,
                 displayTitle: example.displayTitle(for: languageController.language),
-                onSubmit: onPlan
+                onSubmit: { prompt in
+                    // The idea already says which kind of route it is.
+                    routeTypeChoice = example.routeType
+                    onPlan(prompt)
+                }
             )
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
@@ -410,6 +416,9 @@ struct HomeView: View {
                 }
             }
 
+            RouteShapeChoice(selection: $routeTypeChoice)
+                .padding(.top, 24)
+
             Button {
                 composerMode = ComposerMode(startsListening: false)
             } label: {
@@ -422,7 +431,7 @@ struct HomeView: View {
             }
             .buttonStyle(.plain)
             .trailGlass(cornerRadius: 16, interactive: true)
-            .padding(.top, 22)
+            .padding(.top, 16)
             .accessibilityIdentifier("home.typeInstead")
         }
         .padding(22)
@@ -532,6 +541,101 @@ struct VoiceInputOrb: View {
         .accessibilityLabel("Plan a route by voice")
         .accessibilityHint("Opens the route composer and starts microphone permission handling.")
         .accessibilityIdentifier("home.voice")
+    }
+}
+
+/// Loop, point to point or multi-day, picked before describing the route. Tapping the
+/// selected kind again clears it, so the prompt alone decides again.
+struct RouteShapeChoice: View {
+    @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
+    @Binding var selection: TrailRouteType?
+
+    private static let kinds: [TrailRouteType] = [.loop, .pointToPoint, .multiDay]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                ForEach(Self.kinds, id: \.self) { kind in
+                    let isSelected = selection == kind
+                    Button {
+                        selection = isSelected ? nil : kind
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: symbol(for: kind))
+                                .font(.body.weight(.semibold))
+                            Text(title(for: kind))
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .foregroundStyle(isSelected ? theme.brandFill : theme.onBrandPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white)
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .trailGlass(cornerRadius: 14, interactive: true)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityIdentifier("home.routeShape.\(kind.accessibilityKey)")
+                }
+            }
+            .sensoryFeedback(.selection, trigger: selection)
+            .animation(.snappy(duration: 0.2), value: selection)
+
+            Text(hint)
+                .font(.caption)
+                .foregroundStyle(theme.onBrandSecondary)
+                .contentTransition(.opacity)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(isGerman ? "Art der Tour" : "Kind of route")
+    }
+
+    private var isGerman: Bool { languageController.language == .german }
+
+    private func title(for kind: TrailRouteType) -> String {
+        switch kind {
+        case .loop: isGerman ? "Rundtour" : "Loop"
+        case .pointToPoint: isGerman ? "Strecke" : "A to B"
+        case .multiDay: isGerman ? "Mehrtägig" : "Multi-day"
+        }
+    }
+
+    private func symbol(for kind: TrailRouteType) -> String {
+        switch kind {
+        case .loop: "arrow.trianglehead.2.clockwise.rotate.90"
+        case .pointToPoint: "point.bottomleft.forward.to.point.topright.scurvepath"
+        case .multiDay: "calendar"
+        }
+    }
+
+    private var hint: String {
+        switch selection {
+        case nil:
+            isGerman ? "Ohne Auswahl erkennt Wanderful die Art aus deinem Text." : "Without a choice, Wanderful reads it from your words."
+        case .loop?:
+            isGerman ? "Start und Ziel am selben Ort." : "Start and finish at the same place."
+        case .pointToPoint?:
+            isGerman ? "Von einem Ort zum anderen. Nenne Start und Ziel." : "From one place to another. Name start and destination."
+        case .multiDay?:
+            isGerman ? "Von A nach B, dazu kartierte Übernachtungsorte, wo vorhanden." : "From A to B, plus mapped places to stay where available."
+        }
+    }
+}
+
+private extension TrailRouteType {
+    var accessibilityKey: String {
+        switch self {
+        case .loop: "loop"
+        case .pointToPoint: "pointToPoint"
+        case .multiDay: "multiDay"
+        }
     }
 }
 

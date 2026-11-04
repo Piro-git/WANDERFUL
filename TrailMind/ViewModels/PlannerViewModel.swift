@@ -450,6 +450,8 @@ final class PlannerViewModel {
     private let routingCoordinator: any RoutingCoordinating
     private let researchIntentAdapter: any AdventureResearchIntentAdaptingV1
     var plannedStartAt: Date? = nil
+    /// The route shape the user picked before planning. Nil lets the prompt decide.
+    var routeTypeChoice: TrailRouteType? = nil
     var interfaceLanguage: AppLanguage = .english
     private let dynamicResearchClient: (any DynamicResearchPlanning)?
     private let researchPlanningCoordinator:
@@ -1049,6 +1051,43 @@ private extension PlannerViewModel {
 }
 
 extension PlannerViewModel {
+    /// An explicit choice wins over what the prompt seemed to say: "Ilsenburg zum Brocken"
+    /// can read as a loop to the summit, but a picked "Strecke" must stay point to point.
+    /// A loop keeps no separate destination. A route with a destination reads a missing one
+    /// from the prompt's own "von … nach/zum …" wording; validation asks if that fails too.
+    static func applying(_ choice: TrailRouteType?, to intent: AdventureIntent) -> AdventureIntent {
+        guard let choice, choice != intent.routeType else { return intent }
+        var preferenceExplicitness = intent.preferenceExplicitness
+        var startLocationQuery = intent.startLocationQuery
+        var endLocationQuery = choice == .loop ? nil : intent.endLocationQuery
+        if choice != .loop, endLocationQuery?.isEmpty ?? true,
+           let local = try? RoutePromptParser().parse(intent.rawPrompt),
+           local.routeType != .loop, let localEnd = local.endLocationQuery, !localEnd.isEmpty {
+            endLocationQuery = localEnd
+            if startLocationQuery?.isEmpty ?? true { startLocationQuery = local.startLocationQuery }
+        }
+        preferenceExplicitness.routeShape = .specified
+        return AdventureIntent(
+            rawPrompt: intent.rawPrompt,
+            parserSource: intent.parserSource,
+            confidence: intent.confidence,
+            activityType: intent.activityType,
+            routeType: choice,
+            startLocationQuery: startLocationQuery,
+            endLocationQuery: endLocationQuery,
+            regionQuery: intent.regionQuery,
+            targetDistanceKm: intent.targetDistanceKm,
+            targetDurationMinutes: intent.targetDurationMinutes,
+            difficulty: intent.difficulty,
+            desiredFeatures: intent.desiredFeatures,
+            avoidFeatures: intent.avoidFeatures,
+            mustHaveResearchExperiences: intent.mustHaveResearchExperiences,
+            transportMode: intent.transportMode,
+            preferenceExplicitness: preferenceExplicitness,
+            understanding: intent.understanding
+        )
+    }
+
     /// Research mode stops here; only the pre-existing unsupported-adapter path
     /// may proceed to standard routing. Preserve the typed cause for recovery.
     static func researchStopReason(
@@ -2250,9 +2289,10 @@ private extension PlannerViewModel {
         try dynamicResearchClient?.validateConfiguration()
         // The first remote parse may include registration and session exchange.
         let parsingTimeout = dynamicResearchClient == nil ? operationTimeouts.parserSeconds : max(operationTimeouts.parserSeconds, 100)
-        let parsedIntent = try await withTimeout(seconds: parsingTimeout) {
+        let understoodIntent = try await withTimeout(seconds: parsingTimeout) {
             try await self.intentParsingProvider.parseIntent(rawPrompt: attempt.originalPrompt)
         }
+        let parsedIntent = Self.applying(routeTypeChoice, to: understoodIntent)
         try ensureActive(attempt.id)
         let parserDebugInfo: IntentParserDebugInfo?
         if let debugProvider = intentParsingProvider as? any IntentParsingDebugProviding {
