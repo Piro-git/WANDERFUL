@@ -15,7 +15,7 @@ import {checkAcceptancePhotos,routeAcceptanceEvidence} from '../src/ownerAccess/
 // Synthetic dependency responses reproduce the observed C10 counter shape.
 // Provider bodies and the real resolved identity were not present in its capture.
 const anchor={latitude:57.2,longitude:-4.7};
-const request={prompt:'A twelve kilometre loop with a source-backed stop.',anchor,
+const request={prompt:'A twelve kilometre loop from the offline fixture village with a source-backed stop.',anchor,
  researchMode:'web_and_map',locationName:'Offline fixture village',
  intent:{routeType:'loop',activityType:'hiking',targetDistanceKm:12},
  preferences:{desiredFeatures:['viewpoint']},constraints:{hardAvoidances:[]}};

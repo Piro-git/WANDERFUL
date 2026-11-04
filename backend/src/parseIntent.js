@@ -607,9 +607,11 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     confidence = Math.min(confidence, 0.35);
   }
 
-  const startLocationQuery = cleanStringOrNull(repairedIntent.startLocationQuery);
-  const endLocationQuery = cleanStringOrNull(repairedIntent.endLocationQuery);
-  const regionQuery = cleanStringOrNull(repairedIntent.regionQuery);
+  // A place the user never wrote is not theirs: "zum Brocken wandern" must not start in
+  // a "Harz" the model filled in. Missing places become a question in the app instead.
+  const startLocationQuery = groundedLocationOrNull(repairedIntent.startLocationQuery, rawPrompt);
+  const endLocationQuery = groundedLocationOrNull(repairedIntent.endLocationQuery, rawPrompt);
+  const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt);
   const understanding = sanitizeUnderstanding(repairedIntent.understanding, {
     startLocationQuery,
     endLocationQuery,
@@ -967,6 +969,39 @@ function cleanString(value) {
   return value
     .trim()
     .replace(/\s+/g, " ");
+}
+
+function foldedWords(value) {
+  return cleanString(value).toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/\p{M}/gu, "")
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+function editDistanceAtMost(a, b, limit) {
+  if (Math.abs(a.length - b.length) > limit) return false;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    if (Math.min(...current) > limit) return false;
+    previous = current;
+  }
+  return previous[b.length] <= limit;
+}
+
+/// Keeps a location only when a word of its name (the part before any added ", region")
+/// appears in the prompt, allowing small typos ("Ilseburg", "illsenburg" → "Ilsenburg").
+export function groundedLocationOrNull(value, rawPrompt) {
+  const location = cleanStringOrNull(value);
+  if (!location) return null;
+  const promptWords = foldedWords(rawPrompt);
+  const nameWords = foldedWords(location.split(",")[0]).filter((word) => word.length >= 3);
+  const grounded = nameWords.some((key) => {
+    const limit = key.length >= 7 ? 2 : key.length >= 4 ? 1 : 0;
+    return promptWords.some((word) => editDistanceAtMost(word, key, limit));
+  });
+  return grounded ? location : null;
 }
 
 function cleanStringOrNull(value) {

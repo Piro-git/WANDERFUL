@@ -36,12 +36,12 @@ test('unknown strings and out-of-range diagnostics are dropped, including at fin
  assert.deepEqual(safeIntentDiagnostic({httpStatus:599,responseBytes:262144,responseLimitBytes:262144,deadlineMs:30000}),{httpStatus:599,responseBytes:262144,responseLimitBytes:262144,deadlineMs:30000});
 });
 test('documented completed response with thought and ordered text blocks produces validated intent with one body reader',async()=>{
- const text=JSON.stringify({...intent,startLocationQuery:'Lüneburg'}),data=payload();data.steps.unshift({type:'thought',signature:SECRET});
+ const text=JSON.stringify({...intent,startLocationQuery:'Ilsenburg'}),data=payload();data.steps.unshift({type:'thought',signature:SECRET});
  data.steps[1].content=[{type:'text',text:text.slice(0,17)},{type:'text',text:text.slice(17)}];
  const bytes=new TextEncoder().encode(JSON.stringify(data));let readers=0,reads=0,calls=0,clears=0;
  const response={ok:true,status:200,headers:new Headers(),body:{getReader(){readers++;return {async read(){return reads++===0?{done:false,value:bytes}:{done:true};},releaseLock(){}};}},json(){assert.fail('second parser');},text(){assert.fail('unbounded read');}};
  const result=await parseIntentEndpoint(request,{env,fetchImpl:async(url,init)=>{calls++;assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/interactions');const body=JSON.parse(init.body);assert.equal(body.model,'gemini-3.8-flash');assert.deepEqual(body.generation_config,{thinking_level:'low'});assert.equal(body.max_output_tokens,undefined);assert.equal(body.response_format.type,'text');assert.equal(body.response_format.mime_type,'application/json');assert.ok(body.response_format.schema.properties);assert.equal(body.tools,undefined);return response;},setTimeoutImpl:()=>1,clearTimeoutImpl:()=>clears++});
- assert.equal(result.parserSource,'remoteAI');assert.equal(result.startLocationQuery,'Lüneburg');assert.equal(calls,1);assert.equal(readers,1);assert.equal(reads,2);assert.equal(clears,1);
+ assert.equal(result.parserSource,'remoteAI');assert.equal(result.startLocationQuery,'Ilsenburg');assert.equal(calls,1);assert.equal(readers,1);assert.equal(reads,2);assert.equal(clears,1);
 });
 test('non-completed or missing statuses cannot be rescued by otherwise valid text or SDK convenience aliases',async()=>{
  for(const status of ['in_progress','requires_action','failed','cancelled','incomplete','budget_exceeded','queued',undefined,SECRET]){

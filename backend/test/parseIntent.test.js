@@ -494,3 +494,17 @@ function jsonResponse(payload) {
     headers: { "Content-Type": "application/json" }
   });
 }
+
+it("model locations the user never wrote are dropped; typos and added regions stay", async () => {
+  const { groundedLocationOrNull, sanitizeIntent } = await import("../src/parseIntent.js");
+  assert.equal(groundedLocationOrNull("Harz", "Ich möchte zum Brocken wandern"), null);
+  assert.equal(groundedLocationOrNull("Ilsenburg, Harz", "von illsenburg zum Brocken"), "Ilsenburg, Harz");
+  assert.equal(groundedLocationOrNull("Bad Harzburg", "von Harzburg auf den Brocken"), "Bad Harzburg");
+  assert.equal(groundedLocationOrNull("Sächsische Schweiz", "Wanderung in der sächsischen Schweiz"), "Sächsische Schweiz");
+  const intent = sanitizeIntent({ activityType: "hiking", routeType: "loop", startLocationQuery: "Harz",
+    endLocationQuery: null, regionQuery: "Harz", desiredFeatures: [], avoidFeatures: [],
+    understanding: { mustVisitPlaces: ["Brocken"] } }, "Ich möchte zum Brocken wandern");
+  assert.equal(intent.startLocationQuery, null);
+  assert.equal(intent.regionQuery, null);
+  assert.deepEqual(intent.understanding.mustVisitPlaces, ["Brocken"]);
+});
