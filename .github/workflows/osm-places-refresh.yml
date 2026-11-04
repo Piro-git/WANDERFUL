@@ -1,16 +1,20 @@
 name: OSM places refresh
 
 # Reloads the planner's self-hosted OpenStreetMap places from the daily
-# Geofabrik extract. The planner rejects snapshots older than 7 days, so this
+# Geofabrik extracts. The planner rejects snapshots older than 7 days, so this
 # must keep running; a missed day is harmless.
+#
+# The default covers the Harz and Lüneburg Heath (Niedersachsen, Sachsen-Anhalt,
+# Thüringen). All of Germany is about 700,000 places, which does not fit the
+# Supabase Free database while a load sits next to the previous one.
 on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
-      region:
-        description: Geofabrik extract path without -latest.osm.pbf
-        default: europe/germany
+      regions:
+        description: Space-separated Geofabrik extract paths without -latest.osm.pbf
+        default: europe/germany/niedersachsen europe/germany/sachsen-anhalt europe/germany/thueringen
         required: true
 
 permissions:
@@ -25,19 +29,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      REGION: ${{ inputs.region || 'europe/germany' }}
+      REGIONS: ${{ inputs.regions || 'europe/germany/niedersachsen europe/germany/sachsen-anhalt europe/germany/thueringen' }}
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
-      - name: Download extract
-        run: curl -fsSL --retry 3 -o /tmp/extract.osm.pbf "https://download.geofabrik.de/${REGION}-latest.osm.pbf"
+      - name: Download extracts
+        run: |
+          mkdir -p /tmp/extracts
+          for region in $REGIONS; do
+            curl -fsSL --retry 3 -o "/tmp/extracts/$(echo "$region" | tr / _).osm.pbf" \
+              "https://download.geofabrik.de/${region}-latest.osm.pbf"
+          done
       - name: Extract places
-        run: scripts/osm-places/extract.sh /tmp/extract.osm.pbf /tmp/osm-places
+        run: scripts/osm-places/extract.sh /tmp/osm-places /tmp/extracts/*.osm.pbf
       - name: Upload to Supabase
         env:
           # The URL and publishable key are public; the load token is the secret.
           OSM_PLACES_SUPABASE_URL: https://mbvzwsrtqcrwhvykugcd.supabase.co
           OSM_PLACES_SUPABASE_KEY: sb_publishable_1HkilRfZ4UA1VFrFerZeaA_RzmJ5P2k
           OSM_PLACES_LOAD_TOKEN: ${{ secrets.OSM_PLACES_LOAD_TOKEN }}
-        run: python3 scripts/osm-places/upload.py /tmp/osm-places "$REGION"
+        run: python3 scripts/osm-places/upload.py /tmp/osm-places "$(echo $REGIONS | tr ' ' _)"
