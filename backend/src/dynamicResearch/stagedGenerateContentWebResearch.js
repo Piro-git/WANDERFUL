@@ -26,11 +26,11 @@ export function stagedGenerateContentBody(contents,{readOnly=false}={}){
  return {...body,systemInstruction:{parts:[{text:readOnly?STAGED_READ_INSTRUCTION:STAGED_SEARCH_INSTRUCTION}]},tools:readOnly?[{urlContext:{}}]:[{googleSearch:{}}]};
 }
 export function validateStagedGenerateContentRequest(body){
- if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join()!=='contents,systemInstruction,tools')fail();
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).sort().join()!=='contents,generationConfig,systemInstruction,tools')fail();
  const tools=JSON.stringify(body.tools),readOnly=tools===JSON.stringify([{urlContext:{}}]);
  if(!readOnly&&tools!==JSON.stringify([{googleSearch:{}}]))fail();
  const expected=stagedGenerateContentBody(body.contents,{readOnly});
- if(JSON.stringify(body.systemInstruction)!==JSON.stringify(expected.systemInstruction))fail();
+ if(JSON.stringify(body.systemInstruction)!==JSON.stringify(expected.systemInstruction)||JSON.stringify(body.generationConfig)!==JSON.stringify(expected.generationConfig))fail();
  if(body.contents.length!==1)fail();
  const user=body.contents[0];
  if(!user||Object.keys(user).sort().join()!=='parts,role'||user.role!=='user'||!Array.isArray(user.parts)||user.parts.length!==(readOnly?2:1))fail();

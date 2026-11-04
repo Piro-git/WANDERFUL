@@ -150,10 +150,15 @@ export function parseGenerateContentURLRead(searchPayload,payload,{requiredSourc
 function bounded(x,depth=0){return depth<=8&&(x===null||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x)||typeof x==='string'&&x.length<=65536||Array.isArray(x)&&x.length<=80&&x.every(v=>bounded(v,depth+1))||object(x)&&Object.keys(x).length<=80&&Object.values(x).every(v=>bounded(v,depth+1)));}
 export function generateContentResearchBody(contents,{readOnly=false}={}){
  if(!Array.isArray(contents)||contents.length<1||contents.length>3||!bounded(contents)||Buffer.byteLength(JSON.stringify(contents))>524288)fail('research_action_invalid');
- return {contents,systemInstruction:{parts:[{text:RESEARCH_SYSTEM_INSTRUCTION}]},tools:readOnly?[{urlContext:{}}]:[{googleSearch:{}},{urlContext:{}}]};
+ // Low thinking like the planner turns: the provider default spent ~35 s per grounded call,
+ // which used up the whole early-phase budget before any place was found.
+ return {contents,systemInstruction:{parts:[{text:RESEARCH_SYSTEM_INSTRUCTION}]},tools:readOnly?[{urlContext:{}}]:[{googleSearch:{}},{urlContext:{}}],
+  generationConfig:RESEARCH_GENERATION_CONFIG};
 }
+const RESEARCH_GENERATION_CONFIG=Object.freeze({thinkingConfig:Object.freeze({thinkingLevel:'low'})});
 export function validateGenerateContentResearchRequest(body){
- if(!object(body)||Object.keys(body).sort().join()!=='contents,systemInstruction,tools'||JSON.stringify(body.systemInstruction)!==JSON.stringify({parts:[{text:RESEARCH_SYSTEM_INSTRUCTION}]})||
+ if(!object(body)||Object.keys(body).sort().join()!=='contents,generationConfig,systemInstruction,tools'||JSON.stringify(body.systemInstruction)!==JSON.stringify({parts:[{text:RESEARCH_SYSTEM_INSTRUCTION}]})||
+  JSON.stringify(body.generationConfig)!==JSON.stringify(RESEARCH_GENERATION_CONFIG)||
   ![JSON.stringify([{urlContext:{}}]),JSON.stringify([{googleSearch:{}},{urlContext:{}}])].includes(JSON.stringify(body.tools)))fail('research_action_invalid');
  generateContentResearchBody(body.contents,{readOnly:body.tools.length===1});return body;
 }
