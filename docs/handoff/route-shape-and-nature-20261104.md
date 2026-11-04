@@ -42,3 +42,19 @@ along streets through town.
   failures, identical to the unchanged baseline (pre-existing).
 - iOS: RouteShapeChoiceTests, WikimediaCommonsNearbyPhotoSearchTests,
   DynamicResearchPlanningClientTests, IntentUnderstandingTests — 52/52.
+
+## Follow-up: OSM places refresh (same day)
+
+- The daily `OSM places refresh` action had failed since 2026-10-28: the repository
+  secret `OSM_PLACES_LOAD_TOKEN` was never set, so the snapshot stayed at 2026-10-24
+  and every researched plan ended in `invalid_place_evidence` after 7 days.
+- New load token generated locally (never displayed), stored as the GitHub secret;
+  only its sha256 went into `osm_places.loader.token_hash`.
+- Default region is now Niedersachsen + Sachsen-Anhalt + Thüringen (merged by
+  `extract.sh`, snapshot = oldest extract). All of Germany (~700k rows, ~300 MB per
+  copy) cannot sit next to the previous load inside Supabase Free. `upload.py` refuses
+  an empty token and more than 250k rows.
+- Run 41899897877: 107,417 rows published, places table 49 MB, database 72 MB.
+- Live plan "Ilsenburg → Brocken" (personal lane): routed in 80 s via Ilsefälle and
+  Bismarckklippe, 12.7 km, +907 m, 78 % track/path, 21 % streets (mostly leaving town).
+- Outside these three states researched plans still find no OSM places.
