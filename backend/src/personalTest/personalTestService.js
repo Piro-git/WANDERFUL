@@ -130,7 +130,8 @@ export function createPersonalTestHandler({ env = process.env, now, ...dependenc
       ...dependencies,
       env: configuration.providerEnv,
       authorizer: session,
-      intentAuthorizer: session
+      intentAuthorizer: session,
+      exposeIntentDiagnostics: true
     });
     state = { session, handler };
     return state;

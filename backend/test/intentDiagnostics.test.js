@@ -114,3 +114,14 @@ test('both providers reject every forbidden route-fact key before repair while O
   });
  }
 });
+
+test('only the personal test lane returns the closed intent diagnostic with the error',async()=>{
+  const {handleIntentHttpRequest}=await import('../src/server.js');
+  const {IntentParseError}=await import('../src/parseIntent.js');
+  const intentEndpoint=async()=>{throw new IntentParseError('invalid_provider_response',{privateDiagnostic:{stage:'intent_http',reason:'http_status',httpStatus:400,message:'provider text'}});};
+  const request={method:'POST',url:'/api/parse-intent',body:{},headers:{}};
+  const hidden=await handleIntentHttpRequest(request,{intentEndpoint});
+  assert.equal(hidden.payload.error.diagnostic,undefined);
+  const shown=await handleIntentHttpRequest(request,{intentEndpoint,exposeIntentDiagnostics:true});
+  assert.deepEqual(shown.payload.error.diagnostic,{stage:'intent_http',reason:'http_status',httpStatus:400});
+});

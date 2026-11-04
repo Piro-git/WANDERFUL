@@ -11,6 +11,7 @@ import {
   llmFirstPlanningEnabled
 } from "./llmPlanning/llmFirstPlanningPolicy.js";
 import { intentError, intentErrorResult } from "./parseIntent.js";
+import { safeIntentDiagnostic } from "./intentDiagnostics.js";
 import { createOutdoorAdventurePlanningEndpoint } from "./outdoorAdventure/outdoorAdventureEndpoint.js";
 import {
   OutdoorAdventureOrchestrationError,
@@ -235,7 +236,7 @@ export function createIntentRequestHandler(options = {}) {
         return sendJson(response, result.statusCode, result.payload);
       }
       if (request.url === "/api/parse-intent") {
-        const result = intentErrorResult(error);
+        const result = intentErrorResponse(error, options);
         return sendJson(response, result.statusCode, result.payload);
       }
       return sendJson(response, 500, { error: "Internal server error" });
@@ -245,6 +246,17 @@ export function createIntentRequestHandler(options = {}) {
       options.operationalState?.unregister?.(cancellation);
     }
   };
+}
+
+// Only the owner's personal test lane sees the closed diagnostic projection
+// (stage, reason, provider status, HTTP status, sizes); never provider text.
+function intentErrorResponse(error, options) {
+  const result = intentErrorResult(error);
+  if (options.exposeIntentDiagnostics === true) {
+    const diagnostic = safeIntentDiagnostic(error?.privateIntentDiagnostic);
+    if (Object.keys(diagnostic).length) result.payload.error.diagnostic = diagnostic;
+  }
+  return result;
 }
 
 function lazyGraphHopperProvider(options) {
@@ -356,7 +368,7 @@ export async function handleIntentHttpRequest(request, options = {}) {
       signal: request.signal
     });
   } catch (error) {
-    if (request.url === "/api/parse-intent") return intentErrorResult(error);
+    if (request.url === "/api/parse-intent") return intentErrorResponse(error, options);
     if (error instanceof AppAttestError) return appAttestErrorResult(error);
     if (error instanceof RouteError) return routeErrorResult(error);
     if (error instanceof OutdoorEvidenceError) return outdoorEvidenceErrorResult(error);
