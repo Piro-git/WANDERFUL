@@ -11,53 +11,178 @@ nonisolated struct RouteWeather: Sendable {
         let markLightURL: URL
         let markDarkURL: URL
     }
-    struct Sample: Sendable, Identifiable, Equatable {
+    enum PrecipitationKind: String, Sendable, Equatable {
+        case none, rain, snow, mixed
+    }
+    /// Forecast values for one hour at one route point.
+    struct Conditions: Sendable, Equatable {
+        let date: Date
+        let temperatureC: Double
+        /// 0...1, as reported by the forecast.
+        let precipitationChance: Double
+        let precipitationMm: Double
+        let precipitation: PrecipitationKind
+        let windKmh: Double
+        let gustKmh: Double
+        let uvIndex: Int
+        let symbolName: String
+
+        var isFinite: Bool {
+            temperatureC.isFinite && precipitationChance.isFinite && precipitationMm.isFinite
+                && windKmh.isFinite && gustKmh.isFinite
+        }
+    }
+    /// One hour of the trip, taken at the sampled point the mapped pace reaches in that hour.
+    struct TripHour: Sendable, Identifiable, Equatable {
+        var id: Date { conditions.date }
+        let pointFraction: Double
+        let conditions: Conditions
+    }
+    /// A sampled route point with the conditions forecast for the time you reach it.
+    struct Point: Sendable, Identifiable, Equatable {
         var id: Double { fraction }
         let fraction: Double
         let latitude: Double
         let longitude: Double
-        let temperatureMinC: Double
-        let temperatureMaxC: Double
-        let windMaxKmh: Double
-        let precipitationMaxMmPerHour: Double
-        let sourceUpdatedAt: Date
-        let retrievedAt: Date
-        let expiresAt: Date
+        let arrivalAt: Date
+        let conditions: Conditions
     }
+    struct Daylight: Sendable, Equatable {
+        let sunrise: Date?
+        let sunset: Date?
+    }
+
     let state: State
     let plannedStartAt: Date?
     let durationHours: Double
     let checkedAt: Date
     let windowEnd: Date?
     let source: Source?
-    let samples: [Sample]
+    let hours: [TripHour]
+    let points: [Point]
+    let daylight: Daylight?
+    let updatedAt: Date?
+    let expiresAt: Date?
 
     static func unavailable(_ state: State, start: Date?, durationHours: Double, now: Date) -> Self {
         Self(state: state, plannedStartAt: start, durationHours: durationHours, checkedAt: now,
-             windowEnd: nil, source: nil, samples: [])
+             windowEnd: nil, source: nil, hours: [], points: [], daylight: nil, updatedAt: nil, expiresAt: nil)
     }
 
     func isFresh(at now: Date) -> Bool {
-        !samples.isEmpty && samples.allSatisfy { sample in
-            sample.expiresAt > now && now.timeIntervalSince(sample.sourceUpdatedAt) < 24 * 3600
+        guard state == .available, !hours.isEmpty, let updatedAt, let expiresAt else { return false }
+        return expiresAt > now && now.timeIntervalSince(updatedAt) < 24 * 3600
+    }
+
+    var outlook: RouteWeatherOutlook? { RouteWeatherOutlook(hours: hours) }
+
+    var daylightNote: RouteDaylightNote? {
+        guard let plannedStartAt, let windowEnd else { return nil }
+        return RouteDaylightNote(start: plannedStartAt, end: windowEnd,
+                                 sunrise: daylight?.sunrise, sunset: daylight?.sunset)
+    }
+}
+
+/// The trip forecast condensed into the few facts a hiker acts on. Thresholds only describe
+/// forecast numbers; they make no safety judgement.
+nonisolated struct RouteWeatherOutlook: Sendable, Equatable {
+    enum Precipitation: Sendable, Equatable {
+        case dry
+        case possible(chancePercent: Int)
+        case likely(from: Date, chancePercent: Int, kind: RouteWeather.PrecipitationKind)
+    }
+    enum Wind: Sendable, Equatable {
+        case moderate
+        case gusty(gustKmh: Int)
+        case strongGusts(gustKmh: Int)
+    }
+    static let likelyChance = 0.5
+    static let possibleChance = 0.25
+    static let gustyKmh = 40.0
+    static let strongGustKmh = 60.0
+    static let highUV = 6
+
+    let precipitation: Precipitation
+    let temperatureMinC: Int
+    let temperatureMaxC: Int
+    let wind: Wind
+    let maxUVIndex: Int
+    let symbolName: String
+
+    init?(hours: [RouteWeather.TripHour]) {
+        let conditions = hours.map(\.conditions)
+        guard !conditions.isEmpty,
+              let minimum = conditions.map(\.temperatureC).min(),
+              let maximum = conditions.map(\.temperatureC).max(),
+              let chance = conditions.map(\.precipitationChance).max(),
+              let gust = conditions.map({ max($0.gustKmh, $0.windKmh) }).max()
+        else { return nil }
+        if let first = conditions.first(where: { $0.precipitationChance >= Self.likelyChance }) {
+            let wettest = conditions.max { $0.precipitationChance < $1.precipitationChance } ?? first
+            precipitation = .likely(from: first.date, chancePercent: Self.percent(wettest.precipitationChance),
+                                    kind: wettest.precipitation == .none ? .rain : wettest.precipitation)
+            symbolName = wettest.symbolName
+        } else if chance >= Self.possibleChance {
+            precipitation = .possible(chancePercent: Self.percent(chance))
+            symbolName = conditions.max { $0.precipitationChance < $1.precipitationChance }?.symbolName ?? "cloud"
+        } else {
+            precipitation = .dry
+            symbolName = conditions[conditions.count / 2].symbolName
+        }
+        temperatureMinC = Int(minimum.rounded())
+        temperatureMaxC = Int(maximum.rounded())
+        let gustValue = Int(gust.rounded())
+        wind = gust >= Self.strongGustKmh ? .strongGusts(gustKmh: gustValue)
+            : gust >= Self.gustyKmh ? .gusty(gustKmh: gustValue) : .moderate
+        maxUVIndex = conditions.map(\.uvIndex).max() ?? 0
+    }
+
+    var hasHighUV: Bool { maxUVIndex >= Self.highUV }
+
+    private static func percent(_ chance: Double) -> Int {
+        Int((min(max(chance, 0), 1) * 100 / 10).rounded() * 10)
+    }
+}
+
+/// Daylight compared with the planned trip window (mapped moving time, no breaks).
+nonisolated enum RouteDaylightNote: Sendable, Equatable {
+    case finishesAfterSunset(sunset: Date, minutesAfter: Int)
+    case startsBeforeSunrise(sunrise: Date, minutesBefore: Int)
+    case closeToSunset(sunset: Date, minutesLeft: Int)
+    case daylight(sunset: Date)
+
+    static let closeMinutes = 60
+
+    init?(start: Date, end: Date, sunrise: Date?, sunset: Date?) {
+        guard let sunset else { return nil }
+        let afterSunset = Int((end.timeIntervalSince(sunset) / 60).rounded())
+        if afterSunset > 0 {
+            self = .finishesAfterSunset(sunset: sunset, minutesAfter: afterSunset)
+        } else if let sunrise, start < sunrise {
+            self = .startsBeforeSunrise(sunrise: sunrise,
+                                        minutesBefore: Int((sunrise.timeIntervalSince(start) / 60).rounded()))
+        } else if -afterSunset < Self.closeMinutes {
+            self = .closeToSunset(sunset: sunset, minutesLeft: -afterSunset)
+        } else {
+            self = .daylight(sunset: sunset)
+        }
+    }
+
+    var needsAttention: Bool {
+        switch self {
+        case .finishesAfterSunset, .startsBeforeSunrise, .closeToSunset: true
+        case .daylight: false
         }
     }
 }
 
-/// Pure planning for a route forecast: where to sample, which hours the trip covers, and how
-/// hourly values are summarized. Kept free of WeatherKit so it can be tested without network.
+/// Pure planning for a route forecast: where to sample, which hours the trip covers, and which
+/// point each hour belongs to. Kept free of WeatherKit so it can be tested without network.
 nonisolated enum RouteWeatherPlan {
     static let maximumDurationHours = 24.0
     /// WeatherKit serves hourly forecasts for roughly the next ten days.
     static let forecastHorizon: TimeInterval = 240 * 3600
     static let sampleFractions = [0.0, 0.5, 1.0]
-
-    struct Hour: Sendable, Equatable {
-        let date: Date
-        let temperatureC: Double
-        let windKmh: Double
-        let precipitationMm: Double
-    }
 
     /// Returns a non-available state when no forecast should be requested for this window.
     static func precheck(start: Date, durationHours: Double, now: Date) -> RouteWeather.State? {
@@ -70,10 +195,10 @@ nonisolated enum RouteWeatherPlan {
         return nil
     }
 
-    /// Hour-aligned interval covering the whole trip window.
+    /// Hour-aligned interval from the hour containing the start to the hour containing the finish.
     static func hourWindow(start: Date, durationHours: Double) -> DateInterval {
         let first = floor(start.timeIntervalSince1970 / 3600) * 3600
-        let last = ceil(start.addingTimeInterval(durationHours * 3600).timeIntervalSince1970 / 3600) * 3600
+        let last = floor(start.addingTimeInterval(durationHours * 3600).timeIntervalSince1970 / 3600) * 3600 + 3600
         return DateInterval(start: Date(timeIntervalSince1970: first),
                             end: Date(timeIntervalSince1970: max(last, first + 3600)))
     }
@@ -93,24 +218,43 @@ nonisolated enum RouteWeatherPlan {
         }
     }
 
-    /// Summarizes the hours inside `window`; nil when the forecast does not cover every hour.
-    static func sample(fraction: Double, point: GeoPoint, hours: [Hour], window: DateInterval,
-                       updatedAt: Date, expiresAt: Date, retrievedAt: Date) -> RouteWeather.Sample? {
-        let covered = hours.filter { $0.date >= window.start && $0.date < window.end }
-        let expected = Int((window.duration / 3600).rounded())
-        guard expected > 0, Set(covered.map(\.date)).count >= expected,
-              covered.allSatisfy({ $0.temperatureC.isFinite && $0.windKmh.isFinite && $0.precipitationMm.isFinite }),
-              let minimum = covered.map(\.temperatureC).min(),
-              let maximum = covered.map(\.temperatureC).max(),
-              let wind = covered.map(\.windKmh).max(),
-              let precipitation = covered.map(\.precipitationMm).max()
-        else { return nil }
-        return RouteWeather.Sample(
-            fraction: fraction, latitude: point.latitude, longitude: point.longitude,
-            temperatureMinC: minimum, temperatureMaxC: maximum,
-            windMaxKmh: max(0, wind), precipitationMaxMmPerHour: max(0, precipitation),
-            sourceUpdatedAt: updatedAt, retrievedAt: retrievedAt, expiresAt: expiresAt
-        )
+    /// When the mapped pace reaches `fraction` of the route.
+    static func arrival(fraction: Double, start: Date, durationHours: Double) -> Date {
+        start.addingTimeInterval(fraction * durationHours * 3600)
+    }
+
+    /// The sampled point closest to where the mapped pace is in the middle of `hour`.
+    static func pointFraction(forHourStarting hour: Date, start: Date, durationHours: Double) -> Double {
+        let progress = hour.addingTimeInterval(1800).timeIntervalSince(start) / (durationHours * 3600)
+        let clamped = min(max(progress, 0), 1)
+        return sampleFractions.min { abs($0 - clamped) < abs($1 - clamped) } ?? 0
+    }
+
+    /// The trip hour by hour, or nil when any hour is missing or not finite at its point.
+    static func timeline(start: Date, durationHours: Double,
+                         forecasts: [Double: [RouteWeather.Conditions]]) -> [RouteWeather.TripHour]? {
+        let window = hourWindow(start: start, durationHours: durationHours)
+        var result: [RouteWeather.TripHour] = []
+        var hour = window.start
+        while hour < window.end {
+            let fraction = pointFraction(forHourStarting: hour, start: start, durationHours: durationHours)
+            guard let conditions = forecasts[fraction]?.first(where: { $0.date == hour }), conditions.isFinite else {
+                return nil
+            }
+            result.append(.init(pointFraction: fraction, conditions: conditions))
+            hour = hour.addingTimeInterval(3600)
+        }
+        return result.isEmpty ? nil : result
+    }
+
+    /// Conditions at a point for the hour the mapped pace reaches it.
+    static func point(fraction: Double, location: GeoPoint, start: Date, durationHours: Double,
+                      conditions: [RouteWeather.Conditions]) -> RouteWeather.Point? {
+        let arrival = arrival(fraction: fraction, start: start, durationHours: durationHours)
+        let hour = Date(timeIntervalSince1970: floor(arrival.timeIntervalSince1970 / 3600) * 3600)
+        guard let value = conditions.first(where: { $0.date == hour }), value.isFinite else { return nil }
+        return .init(fraction: fraction, latitude: location.latitude, longitude: location.longitude,
+                     arrivalAt: arrival, conditions: value)
     }
 
     private static func distanceMeters(_ a: GeoPoint, _ b: GeoPoint) -> Double {
@@ -119,5 +263,84 @@ nonisolated enum RouteWeatherPlan {
         let dLat = lat2 - lat1, dLon = (b.longitude - a.longitude) * .pi / 180
         let h = sin(dLat / 2) * sin(dLat / 2) + cos(lat1) * cos(lat2) * sin(dLon / 2) * sin(dLon / 2)
         return 2 * radius * asin(min(1, sqrt(h)))
+    }
+}
+
+/// Quick start times offered before the person picks one; all in the device calendar.
+nonisolated enum RouteTripStartOptions {
+    enum Kind: String, Sendable { case today, tomorrow, weekend }
+    struct Option: Sendable, Identifiable, Equatable {
+        var id: String { kind.rawValue }
+        let kind: Kind
+        let date: Date
+    }
+    static let morningHour = 9
+    static let latestTodayHour = 18
+
+    static func options(now: Date, calendar: Calendar = .current) -> [Option] {
+        var result: [Option] = []
+        let nextHour = calendar.nextDate(after: now.addingTimeInterval(30 * 60), matching: DateComponents(minute: 0),
+                                         matchingPolicy: .nextTime) ?? now
+        if calendar.isDate(nextHour, inSameDayAs: now), calendar.component(.hour, from: nextHour) <= latestTodayHour {
+            result.append(.init(kind: .today, date: nextHour))
+        }
+        let today = calendar.startOfDay(for: now)
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: today),
+           let morning = calendar.date(bySettingHour: morningHour, minute: 0, second: 0, of: tomorrow) {
+            result.append(.init(kind: .tomorrow, date: morning))
+        }
+        for offset in 2...7 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today), calendar.isDateInWeekend(day),
+                  let morning = calendar.date(bySettingHour: morningHour, minute: 0, second: 0, of: day) else { continue }
+            result.append(.init(kind: .weekend, date: morning))
+            break
+        }
+        return result
+    }
+}
+
+/// Packing hints derived from forecast numbers for the planned trip. They point at things to
+/// pack; they do not add list items or judge whether the trip is safe.
+nonisolated enum RouteWeatherPackingHint: Sendable, Equatable, Identifiable {
+    case rain(from: Date?, kind: RouteWeather.PrecipitationKind)
+    case cold(minimumC: Int)
+    case heat(maximumC: Int)
+    case wind(gustKmh: Int)
+    case dark
+    case sun(uvIndex: Int)
+
+    static let coldC = 5
+    static let heatC = 27
+
+    var id: String {
+        switch self {
+        case .rain: "rain"
+        case .cold: "cold"
+        case .heat: "heat"
+        case .wind: "wind"
+        case .dark: "dark"
+        case .sun: "sun"
+        }
+    }
+
+    static func hints(for weather: RouteWeather, now: Date) -> [Self] {
+        guard weather.isFresh(at: now), let outlook = weather.outlook else { return [] }
+        var result: [Self] = []
+        if case let .likely(from, _, kind) = outlook.precipitation {
+            let start = weather.hours.first?.conditions.date
+            result.append(.rain(from: start.map { from > $0 ? from : nil } ?? from, kind: kind))
+        }
+        if outlook.temperatureMinC <= coldC { result.append(.cold(minimumC: outlook.temperatureMinC)) }
+        if outlook.temperatureMaxC >= heatC { result.append(.heat(maximumC: outlook.temperatureMaxC)) }
+        switch outlook.wind {
+        case let .gusty(gust), let .strongGusts(gust): result.append(.wind(gustKmh: gust))
+        case .moderate: break
+        }
+        switch weather.daylightNote {
+        case .finishesAfterSunset, .startsBeforeSunrise: result.append(.dark)
+        default: break
+        }
+        if outlook.hasHighUV { result.append(.sun(uvIndex: outlook.maxUVIndex)) }
+        return result
     }
 }

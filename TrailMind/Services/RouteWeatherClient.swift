@@ -21,36 +21,34 @@ struct RouteWeatherClient: RouteWeatherProviding {
         if let state = RouteWeatherPlan.precheck(start: start, durationHours: duration, now: now) {
             return .unavailable(state, start: start, durationHours: duration, now: now)
         }
-        let points = RouteWeatherPlan.samplePoints(path: route.path)
-        guard points.count == RouteWeatherPlan.sampleFractions.count else {
+        let samples = RouteWeatherPlan.samplePoints(path: route.path)
+        guard samples.count == RouteWeatherPlan.sampleFractions.count else {
             return .unavailable(.unavailable, start: start, durationHours: duration, now: now)
         }
         let window = RouteWeatherPlan.hourWindow(start: start, durationHours: duration)
 
         let attribution = try await service.attribution
-        var samples: [RouteWeather.Sample] = []
-        for (fraction, point) in points {
+        var forecasts: [Double: [RouteWeather.Conditions]] = [:]
+        var points: [RouteWeather.Point] = []
+        var updated: [Date] = [], expires: [Date] = []
+        for (fraction, point) in samples {
             try Task.checkCancellation()
-            let location = CLLocation(latitude: point.latitude, longitude: point.longitude)
             let hourly = try await service.weather(
-                for: location,
+                for: CLLocation(latitude: point.latitude, longitude: point.longitude),
                 including: .hourly(startDate: window.start, endDate: window.end)
             )
-            let hours = hourly.forecast.map { hour in
-                RouteWeatherPlan.Hour(
-                    date: hour.date,
-                    temperatureC: hour.temperature.converted(to: .celsius).value,
-                    windKmh: hour.wind.speed.converted(to: .kilometersPerHour).value,
-                    precipitationMm: hour.precipitationAmount.converted(to: .millimeters).value
-                )
-            }
-            guard let sample = RouteWeatherPlan.sample(
-                fraction: fraction, point: point, hours: hours, window: window,
-                updatedAt: hourly.metadata.date, expiresAt: hourly.metadata.expirationDate, retrievedAt: now
-            ) else {
+            let conditions = hourly.forecast.map(Self.conditions)
+            guard let value = RouteWeatherPlan.point(fraction: fraction, location: point, start: start,
+                                                     durationHours: duration, conditions: conditions) else {
                 return .unavailable(.outsideHorizon, start: start, durationHours: duration, now: now)
             }
-            samples.append(sample)
+            forecasts[fraction] = conditions
+            points.append(value)
+            updated.append(hourly.metadata.date)
+            expires.append(hourly.metadata.expirationDate)
+        }
+        guard let hours = RouteWeatherPlan.timeline(start: start, durationHours: duration, forecasts: forecasts) else {
+            return .unavailable(.outsideHorizon, start: start, durationHours: duration, now: now)
         }
         return RouteWeather(
             state: .available,
@@ -64,7 +62,42 @@ struct RouteWeatherClient: RouteWeatherProviding {
                 markLightURL: attribution.combinedMarkLightURL,
                 markDarkURL: attribution.combinedMarkDarkURL
             ),
-            samples: samples
+            hours: hours,
+            points: points,
+            daylight: await daylight(at: samples[0].point, start: start),
+            updatedAt: updated.min(),
+            expiresAt: expires.min()
+        )
+    }
+
+    /// Sunrise and sunset for the start day at the start point. Optional: the trip forecast
+    /// stays usable when the daily forecast cannot be loaded.
+    private func daylight(at point: GeoPoint, start: Date) async -> RouteWeather.Daylight? {
+        guard let daily = try? await service.weather(
+            for: CLLocation(latitude: point.latitude, longitude: point.longitude),
+            including: .daily(startDate: start.addingTimeInterval(-86_400), endDate: start.addingTimeInterval(86_400))
+        ), let day = daily.forecast.last(where: { $0.date <= start }) else { return nil }
+        return .init(sunrise: day.sun.sunrise, sunset: day.sun.sunset)
+    }
+
+    private static func conditions(_ hour: HourWeather) -> RouteWeather.Conditions {
+        let kind: RouteWeather.PrecipitationKind = switch hour.precipitation {
+        case .none: .none
+        case .rain: .rain
+        case .snow: .snow
+        default: .mixed
+        }
+        let wind = hour.wind.speed.converted(to: .kilometersPerHour).value
+        return .init(
+            date: hour.date,
+            temperatureC: hour.temperature.converted(to: .celsius).value,
+            precipitationChance: hour.precipitationChance,
+            precipitationMm: hour.precipitationAmount.converted(to: .millimeters).value,
+            precipitation: kind,
+            windKmh: wind,
+            gustKmh: hour.wind.gust?.converted(to: .kilometersPerHour).value ?? wind,
+            uvIndex: hour.uvIndex.value,
+            symbolName: hour.symbolName
         )
     }
 }

@@ -9,6 +9,7 @@ private extension TrailRoute {
 
 struct HikePreparationCard: View {
     let route: TrailRoute
+    var weather: RouteWeather? = nil
     @Environment(TrailTheme.self) private var theme
     @Environment(\.locale) private var locale
     @State private var selected: TrailRoute?
@@ -34,7 +35,7 @@ struct HikePreparationCard: View {
         }
         .buttonStyle(.plain)
         .sheet(item: $selected, onDismiss: refresh) { selectedRoute in
-            HikePreparationView(route: selectedRoute)
+            HikePreparationView(route: selectedRoute, weather: weather)
         }
         .task(id: route) { refresh() }
         .accessibilityIdentifier("route.preparation")
@@ -52,6 +53,7 @@ struct HikePreparationCard: View {
 
 struct HikePreparationView: View {
     let route: TrailRoute
+    var weather: RouteWeather? = nil
     @Environment(TrailTheme.self) private var theme
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
@@ -66,8 +68,9 @@ struct HikePreparationView: View {
     @State private var draft = ""
     private let store = PreparationStore()
 
-    init(route: TrailRoute) {
+    init(route: TrailRoute, weather: RouteWeather? = nil) {
         self.route = route
+        self.weather = weather
         _state = State(initialValue: PreparationState(routeID: route.id))
     }
     private var items: [PreparationItem] { PreparationCatalogue.items(for: route.preparationInput, stay: state.stay) + (state.enrichment?.items ?? []) + state.customItems }
@@ -91,6 +94,9 @@ struct HikePreparationView: View {
                 }.listRowBackground(theme.mossSoft)
                 if let error {
                     Section { Text(LocalizedStringKey(error)).foregroundStyle(theme.warning) }
+                }
+                if let weather {
+                    RouteWeatherPackingSection(weather: weather)
                 }
                 if route.activity == .hiking {
                     Section {
@@ -281,3 +287,64 @@ private struct PreparationRow: View {
 
 }
 #endif
+
+/// Forecast-based reminders at the top of the packing list; hidden without a fresh forecast.
+struct RouteWeatherPackingSection: View {
+    let weather: RouteWeather
+    @Environment(TrailTheme.self) private var theme
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let hints = RouteWeatherPackingHint.hints(for: weather, now: .now)
+        if !hints.isEmpty, let start = weather.plannedStartAt {
+            Section {
+                ForEach(hints) { hint in
+                    Label {
+                        Text(message(hint)).font(.subheadline)
+                    } icon: {
+                        Image(systemName: symbol(hint)).foregroundStyle(theme.forest)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                Text(text("For your forecast"))
+            } footer: {
+                Text(String(format: text("From the Apple Weather forecast for %@. Forecasts can change; check again before you leave."),
+                            start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute().locale(locale))))
+            }
+            .accessibilityIdentifier("preparation.weather")
+        }
+    }
+
+    private func message(_ hint: RouteWeatherPackingHint) -> String {
+        switch hint {
+        case let .rain(from, kind):
+            if kind == .snow { return text("Snow likely – pack warm, waterproof layers.") }
+            guard let from else { return text("Rain likely from the start – pack a rain shell.") }
+            return String(format: text("Rain likely from about %@ – pack a rain shell."), RouteWeatherCopy.time(from, locale: locale))
+        case let .cold(minimum):
+            return String(format: text("Down to %d °C – pack a warm layer, hat and gloves."), locale: locale, minimum)
+        case let .heat(maximum):
+            return String(format: text("Up to %d °C – pack extra water."), locale: locale, maximum)
+        case let .wind(gust):
+            return String(format: text("Gusts up to %d km/h – pack a windproof layer."), locale: locale, gust)
+        case .dark:
+            return text("Part of the trip is in the dark – pack a headlamp.")
+        case let .sun(uv):
+            return String(format: text("UV index up to %d – pack sun protection."), locale: locale, uv)
+        }
+    }
+
+    private func symbol(_ hint: RouteWeatherPackingHint) -> String {
+        switch hint {
+        case .rain(_, let kind): kind == .snow ? "cloud.snow" : "cloud.rain"
+        case .cold: "thermometer.snowflake"
+        case .heat: "thermometer.sun"
+        case .wind: "wind"
+        case .dark: "flashlight.on.fill"
+        case .sun: "sun.max"
+        }
+    }
+
+    private func text(_ key: String) -> String { RouteWeatherCopy.text(key, locale: locale) }
+}

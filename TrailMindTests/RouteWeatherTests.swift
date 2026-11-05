@@ -4,7 +4,8 @@ import SwiftUI
 
 @MainActor
 final class RouteWeatherTests: XCTestCase {
-    private let now = Date(timeIntervalSince1970: 1_790_642_600) // fixed fixture clock, no network
+    /// 2026-10-01 08:00:00 UTC, on an hour boundary; fixed fixture clock, no network.
+    private let now = Date(timeIntervalSince1970: 1_790_841_600)
     private let source = RouteWeather.Source(
         serviceName: "Apple Weather",
         legalPageURL: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!,
@@ -12,26 +13,43 @@ final class RouteWeatherTests: XCTestCase {
         markDarkURL: URL(string: "https://weatherkit.apple.com/assets/branding/combined-mark-dark.png")!
     )
 
-    private func hours(from start: Date, count: Int) -> [RouteWeatherPlan.Hour] {
-        (0..<count).map { index -> RouteWeatherPlan.Hour in
-            let offset = Double(index)
-            let precipitation: Double = index == 2 ? 1.2 : 0
-            return RouteWeatherPlan.Hour(date: start.addingTimeInterval(offset * 3600),
-                                         temperatureC: 8 + offset, windKmh: 10 + offset * 3,
-                                         precipitationMm: precipitation)
+    private func conditions(_ date: Date, temperature: Double = 10, chance: Double = 0, gust: Double = 20,
+                            kind: RouteWeather.PrecipitationKind = .none, uv: Int = 2) -> RouteWeather.Conditions {
+        RouteWeather.Conditions(date: date, temperatureC: temperature, precipitationChance: chance,
+                                precipitationMm: chance > 0.5 ? 1 : 0, precipitation: kind,
+                                windKmh: 12, gustKmh: gust, uvIndex: uv, symbolName: chance > 0.5 ? "cloud.rain" : "cloud.sun")
+    }
+
+    private func hours(from start: Date, count: Int, temperature: Double = 10) -> [RouteWeather.Conditions] {
+        (0..<count).map { index -> RouteWeather.Conditions in
+            conditions(start.addingTimeInterval(Double(index) * 3600), temperature: temperature + Double(index))
         }
     }
 
+    private func tripHours(_ values: [RouteWeather.Conditions]) -> [RouteWeather.TripHour] {
+        values.map { RouteWeather.TripHour(pointFraction: 0, conditions: $0) }
+    }
+
     private func forecast(start: Date, checked: Date) -> RouteWeather {
-        let samples = RouteWeatherPlan.sampleFractions.map { fraction in
-            RouteWeather.Sample(fraction: fraction, latitude: 50, longitude: 10 + fraction / 10,
-                                temperatureMinC: 8, temperatureMaxC: 14, windMaxKmh: 22,
-                                precipitationMaxMmPerHour: 1.2,
-                                sourceUpdatedAt: checked.addingTimeInterval(-1800),
-                                retrievedAt: checked, expiresAt: checked.addingTimeInterval(3600))
+        let values = (0..<5).map { index -> RouteWeather.Conditions in
+            let hour = start.addingTimeInterval(Double(index) * 3600)
+            return conditions(hour, temperature: 8 + Double(index), chance: index == 3 ? 0.7 : 0.1,
+                              gust: index == 4 ? 48 : 20, kind: index == 3 ? .rain : .none)
         }
-        return RouteWeather(state: .available, plannedStartAt: start, durationHours: 4, checkedAt: checked,
-                            windowEnd: start.addingTimeInterval(4 * 3600), source: source, samples: samples)
+        let fractions = [0.0, 0.5, 0.5, 1.0, 1.0]
+        let points = RouteWeatherPlan.sampleFractions.map { fraction in
+            RouteWeather.Point(fraction: fraction, latitude: 50, longitude: 10,
+                               arrivalAt: start.addingTimeInterval(fraction * 4 * 3600),
+                               conditions: values[Int(fraction * 4)])
+        }
+        return RouteWeather(
+            state: .available, plannedStartAt: start, durationHours: 4, checkedAt: checked,
+            windowEnd: start.addingTimeInterval(4 * 3600), source: source,
+            hours: zip(fractions, values).map { RouteWeather.TripHour(pointFraction: $0, conditions: $1) },
+            points: points,
+            daylight: .init(sunrise: start.addingTimeInterval(-3 * 3600), sunset: start.addingTimeInterval(4.5 * 3600)),
+            updatedAt: checked.addingTimeInterval(-1800), expiresAt: checked.addingTimeInterval(3600)
+        )
     }
 
     func testPrecheckRejectsLongPastAndDistantWindows() {
@@ -43,13 +61,13 @@ final class RouteWeatherTests: XCTestCase {
         XCTAssertEqual(RouteWeatherPlan.precheck(start: now, durationHours: .nan, now: now), .unavailable)
     }
 
-    func testHourWindowCoversWholeTripOnHourBoundaries() {
-        let start = Date(timeIntervalSince1970: 1_790_643_000) // 10 minutes past an hour
+    func testHourWindowRunsFromStartHourThroughFinishHour() {
+        let start = now.addingTimeInterval(600) // 10 minutes past an hour
         let window = RouteWeatherPlan.hourWindow(start: start, durationHours: 2.5)
-        XCTAssertEqual(window.start.timeIntervalSince1970, 1_790_640_000)
-        XCTAssertLessThanOrEqual(window.start, start)
-        XCTAssertGreaterThanOrEqual(window.end, start.addingTimeInterval(2.5 * 3600))
-        XCTAssertEqual(window.duration.truncatingRemainder(dividingBy: 3600), 0)
+        XCTAssertEqual(window.start, now)
+        XCTAssertEqual(window.end, now.addingTimeInterval(3 * 3600))
+        // A finish exactly on the hour still includes the hour you arrive in.
+        XCTAssertEqual(RouteWeatherPlan.hourWindow(start: now, durationHours: 4).end, now.addingTimeInterval(5 * 3600))
     }
 
     func testSamplePointsFollowRouteDistance() throws {
@@ -63,29 +81,91 @@ final class RouteWeatherTests: XCTestCase {
         XCTAssertTrue(RouteWeatherPlan.samplePoints(path: [still, still]).isEmpty)
     }
 
-    func testSampleSummarizesOnlyHoursInsideWindow() throws {
-        let window = DateInterval(start: now, duration: 4 * 3600)
-        let all = hours(from: now.addingTimeInterval(-3600), count: 7)
-        let sample = try XCTUnwrap(RouteWeatherPlan.sample(
-            fraction: 0.5, point: GeoPoint(latitude: 50, longitude: 10), hours: all, window: window,
-            updatedAt: now, expiresAt: now.addingTimeInterval(3600), retrievedAt: now))
-        // Hours 1...4 of the fixture fall inside the window.
-        XCTAssertEqual(sample.temperatureMinC, 9)
-        XCTAssertEqual(sample.temperatureMaxC, 12)
-        XCTAssertEqual(sample.windMaxKmh, 22)
-        XCTAssertEqual(sample.precipitationMaxMmPerHour, 1.2)
+    func testTimelineTakesEachHourAtThePointYouReachThen() throws {
+        let forecasts = Dictionary(uniqueKeysWithValues: RouteWeatherPlan.sampleFractions.map { fraction in
+            (fraction, hours(from: now, count: 5, temperature: fraction * 100))
+        })
+        let timeline = try XCTUnwrap(RouteWeatherPlan.timeline(start: now, durationHours: 4, forecasts: forecasts))
+        XCTAssertEqual(timeline.map(\.pointFraction), [0, 0.5, 0.5, 1, 1])
+        XCTAssertEqual(timeline.map(\.conditions.temperatureC), [0, 51, 52, 103, 104])
+
+        let finish = try XCTUnwrap(RouteWeatherPlan.point(
+            fraction: 1, location: GeoPoint(latitude: 50, longitude: 10), start: now, durationHours: 4,
+            conditions: forecasts[1] ?? []))
+        XCTAssertEqual(finish.arrivalAt, now.addingTimeInterval(4 * 3600))
+        XCTAssertEqual(finish.conditions.date, now.addingTimeInterval(4 * 3600))
     }
 
-    func testPartialForecastIsNotPresentedAsCoverage() {
-        let window = DateInterval(start: now, duration: 4 * 3600)
-        XCTAssertNil(RouteWeatherPlan.sample(
-            fraction: 0, point: GeoPoint(latitude: 50, longitude: 10), hours: hours(from: now, count: 3),
-            window: window, updatedAt: now, expiresAt: now, retrievedAt: now))
-        var broken = hours(from: now, count: 4)
-        broken[1] = RouteWeatherPlan.Hour(date: broken[1].date, temperatureC: .nan, windKmh: 0, precipitationMm: 0)
-        XCTAssertNil(RouteWeatherPlan.sample(
-            fraction: 0, point: GeoPoint(latitude: 50, longitude: 10), hours: broken,
-            window: window, updatedAt: now, expiresAt: now, retrievedAt: now))
+    func testIncompleteForecastIsNotPresentedAsCoverage() {
+        var forecasts = Dictionary(uniqueKeysWithValues: RouteWeatherPlan.sampleFractions.map {
+            ($0, hours(from: now, count: 5))
+        })
+        forecasts[1] = hours(from: now, count: 4) // finish hour missing
+        XCTAssertNil(RouteWeatherPlan.timeline(start: now, durationHours: 4, forecasts: forecasts))
+        var broken = hours(from: now, count: 5)
+        broken[1] = conditions(broken[1].date, temperature: .nan)
+        forecasts[1] = hours(from: now, count: 5)
+        forecasts[0.5] = broken
+        XCTAssertNil(RouteWeatherPlan.timeline(start: now, durationHours: 4, forecasts: forecasts))
+        XCTAssertNil(RouteWeatherPlan.point(fraction: 0, location: GeoPoint(latitude: 50, longitude: 10),
+                                            start: now, durationHours: 4, conditions: []))
+    }
+
+    func testOutlookSaysWhenRainBecomesLikely() throws {
+        let dry = try XCTUnwrap(RouteWeatherOutlook(hours: tripHours(hours(from: now, count: 3))))
+        XCTAssertEqual(dry.precipitation, .dry)
+        XCTAssertEqual(dry.wind, .moderate)
+        XCTAssertEqual(dry.temperatureMinC, 10)
+        XCTAssertEqual(dry.temperatureMaxC, 12)
+
+        let showers = try XCTUnwrap(RouteWeatherOutlook(hours: tripHours([conditions(now, chance: 0.34)])))
+        XCTAssertEqual(showers.precipitation, .possible(chancePercent: 30))
+
+        let wet = tripHours([conditions(now, chance: 0.2), conditions(now.addingTimeInterval(3600), chance: 0.55, kind: .rain),
+                             conditions(now.addingTimeInterval(7200), chance: 0.81, kind: .snow)])
+        let likely = try XCTUnwrap(RouteWeatherOutlook(hours: wet))
+        XCTAssertEqual(likely.precipitation, .likely(from: now.addingTimeInterval(3600), chancePercent: 80, kind: .snow))
+        XCTAssertNil(RouteWeatherOutlook(hours: []))
+    }
+
+    func testOutlookFlagsGustsAndHighUVFromForecastNumbers() throws {
+        let gusty = try XCTUnwrap(RouteWeatherOutlook(hours: tripHours([conditions(now, gust: 44.6)])))
+        XCTAssertEqual(gusty.wind, .gusty(gustKmh: 45))
+        let strong = try XCTUnwrap(RouteWeatherOutlook(hours: tripHours([conditions(now, gust: 61)])))
+        XCTAssertEqual(strong.wind, .strongGusts(gustKmh: 61))
+        XCTAssertFalse(strong.hasHighUV)
+        XCTAssertTrue(try XCTUnwrap(RouteWeatherOutlook(hours: tripHours([conditions(now, uv: 7)]))).hasHighUV)
+    }
+
+    func testDaylightComparesPlannedFinishWithSunset() {
+        let sunrise = now.addingTimeInterval(-3600), sunset = now.addingTimeInterval(8 * 3600)
+        func note(start: TimeInterval, hours: TimeInterval) -> RouteDaylightNote? {
+            RouteDaylightNote(start: now.addingTimeInterval(start * 3600),
+                              end: now.addingTimeInterval((start + hours) * 3600), sunrise: sunrise, sunset: sunset)
+        }
+        XCTAssertEqual(note(start: 6, hours: 2.5), .finishesAfterSunset(sunset: sunset, minutesAfter: 30))
+        XCTAssertEqual(note(start: -2, hours: 3), .startsBeforeSunrise(sunrise: sunrise, minutesBefore: 60))
+        XCTAssertEqual(note(start: 4, hours: 3.5), .closeToSunset(sunset: sunset, minutesLeft: 30))
+        XCTAssertEqual(note(start: 1, hours: 3), .daylight(sunset: sunset))
+        XCTAssertTrue(note(start: 6, hours: 2.5)?.needsAttention == true)
+        XCTAssertFalse(note(start: 1, hours: 3)?.needsAttention == true)
+        XCTAssertNil(RouteDaylightNote(start: now, end: now, sunrise: nil, sunset: nil))
+    }
+
+    func testTripStartOptionsOfferTodayTomorrowAndTheNextWeekendDay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        func date(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute))!
+        }
+        // Wednesday morning.
+        let wednesday = RouteTripStartOptions.options(now: date(4, 10, 10), calendar: calendar)
+        XCTAssertEqual(wednesday.map(\.kind), [.today, .tomorrow, .weekend])
+        XCTAssertEqual(wednesday.map(\.date), [date(4, 11), date(5, 9), date(7, 9)])
+        // Friday evening: too late for today, and tomorrow is already Saturday.
+        let friday = RouteTripStartOptions.options(now: date(6, 20), calendar: calendar)
+        XCTAssertEqual(friday.map(\.kind), [.tomorrow, .weekend])
+        XCTAssertEqual(friday.map(\.date), [date(7, 9), date(8, 9)])
     }
 
     func testFreshnessFollowsExpiryAndModelAge() {
@@ -95,30 +175,64 @@ final class RouteWeatherTests: XCTestCase {
         let empty = RouteWeather.unavailable(.outsideHorizon, start: now, durationHours: 4, now: now)
         XCTAssertFalse(empty.isFresh(at: now))
         XCTAssertNil(empty.source)
+        XCTAssertEqual(value.daylightNote, .closeToSunset(sunset: now.addingTimeInterval(5.5 * 3600), minutesLeft: 30))
+    }
+
+    func testPackingHintsFollowTheForecast() {
+        // Fixture: rain likely from the fourth hour, gusts of 48 km/h, finish 30 minutes before sunset.
+        let value = forecast(start: now.addingTimeInterval(3600), checked: now)
+        XCTAssertEqual(RouteWeatherPackingHint.hints(for: value, now: now),
+                       [.rain(from: now.addingTimeInterval(4 * 3600), kind: .rain), .wind(gustKmh: 48)])
+        XCTAssertTrue(RouteWeatherPackingHint.hints(for: value, now: now.addingTimeInterval(7200)).isEmpty)
+
+        let cold = RouteWeather(
+            state: .available, plannedStartAt: now, durationHours: 2, checkedAt: now,
+            windowEnd: now.addingTimeInterval(7200), source: source,
+            hours: tripHours([conditions(now, temperature: 1, uv: 7), conditions(now.addingTimeInterval(3600), temperature: 3)]),
+            points: [], daylight: .init(sunrise: now.addingTimeInterval(1800), sunset: now.addingTimeInterval(9 * 3600)),
+            updatedAt: now, expiresAt: now.addingTimeInterval(3600))
+        XCTAssertEqual(RouteWeatherPackingHint.hints(for: cold, now: now), [.cold(minimumC: 1), .dark, .sun(uvIndex: 7)])
+    }
+
+    func testCardStringsHaveGermanTranslations() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "RouteWeather", withExtension: "strings",
+                                                subdirectory: nil, localization: "de"))
+        let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+        for key in ["Weather for your trip", "Mostly dry", "Rain likely from about %@ (%d %%)",
+                    "Sunset at %@ · planned finish around %@.", "Hour by hour along the route", "Other data sources",
+                    "For your forecast", "Part of the trip is in the dark – pack a headlamp."] {
+            let value = try XCTUnwrap(table[key], key)
+            XCTAssertNotEqual(value, key)
+        }
     }
 
     func testNativeCardSnapshotsInEnglishGermanAndLargeText() throws {
-        let snapshotNow = Date(timeIntervalSince1970: floor(Date.now.timeIntervalSince1970))
-        let forecast = forecast(start: snapshotNow.addingTimeInterval(3600), checked: snapshotNow)
-        XCTAssertTrue(forecast.isFresh(at: snapshotNow))
+        let snapshotNow = Date(timeIntervalSince1970: floor(Date.now.timeIntervalSince1970 / 3600) * 3600)
+        let start = snapshotNow.addingTimeInterval(3600)
+        let forecast = forecast(start: start, checked: Date.now)
+        XCTAssertTrue(forecast.isFresh(at: .now))
         for (language, size, available) in [("en", DynamicTypeSize.large, true), ("de", .large, true), ("de", .accessibility3, true), ("de", .large, false)] {
             let root = ScrollView {
-                RouteWeatherCard(route: TestRouteFixtures.luneburgLoop, initialForecast: available ? forecast : nil).padding()
-            }.environment(\.locale, Locale(identifier: language)).environment(\.dynamicTypeSize, size)
+                RouteWeatherCard(route: TestRouteFixtures.luneburgLoop, start: .constant(available ? start : nil),
+                                 initialForecast: available ? forecast : nil).padding()
+            }
+            .environment(TrailTheme())
+            .environment(\.locale, Locale(identifier: language))
+            .environment(\.dynamicTypeSize, size)
             let host = UIHostingController(rootView: root)
             let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
             let window = UIWindow(windowScene: scene)
             window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
             window.rootViewController = host; window.makeKeyAndVisible()
             host.view.frame = window.bounds; host.view.setNeedsLayout(); host.view.layoutIfNeeded()
-            RunLoop.main.run(until: Date.now.addingTimeInterval(0.1))
+            RunLoop.main.run(until: Date.now.addingTimeInterval(0.5))
             let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
                 XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true))
             }
             let pixels = try XCTUnwrap(image.cgImage?.dataProvider?.data) as Data
             XCTAssertGreaterThan(Set(pixels).count, 16)
             let attachment = XCTAttachment(image: image)
-            attachment.name = "Weather fixture \(language) \(size) \(available ? "forecast" : "no date")"
+            attachment.name = "Weather fixture \(language) \(size) \(available ? "forecast" : "no start")"
             attachment.lifetime = .keepAlways; add(attachment)
             window.isHidden = true
         }

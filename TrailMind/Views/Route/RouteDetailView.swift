@@ -254,7 +254,8 @@ struct RouteDetailView: View {
     @State private var checkedConditions: RouteLocalConditions?
     @State private var recheckTask: Task<Void, Never>?
     @State private var recheckError: String?
-    @State private var recheckDate = Date.now
+    @State private var tripStart: Date?
+    @State private var tripWeather: RouteWeather?
     @State private var exportFlow = GPXExportFlow()
     @State private var activeGuidance: ActiveRouteGuidance?
     @State private var showsTerrainPreview = false
@@ -272,10 +273,12 @@ struct RouteDetailView: View {
     init(
         route: TrailRoute,
         researchPresentation: ResearchRoutePresentation? = nil,
+        plannedStartAt: Date? = nil,
         gpxService: any GPXService = DefaultGPXService()
     ) {
         self.route = route
-        _recheckDate = State(initialValue: PlanningEvidenceDate.parse(route.localConditions?.visitTime) ?? .now)
+        _tripStart = State(initialValue: route.plannedStartAt ?? plannedStartAt
+            ?? PlanningEvidenceDate.parse(route.localConditions?.visitTime))
         self.researchPresentation = researchPresentation
         self.gpxService = gpxService
         presentation = RouteDetailPresentation(route: route)
@@ -313,6 +316,9 @@ struct RouteDetailView: View {
                     header
                     verificationNotice
                     RouteStatsRow(route: route)
+                    if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {
+                        RouteWeatherCard(route: route, start: $tripStart, onForecast: { tripWeather = $0 }).id(route.id)
+                    }
                     if route.dynamicRouteOutcome != nil {
                         let parts = [copy.summary] + copy.outcomeDetails
                         VStack(alignment: .leading, spacing: 10) {
@@ -328,10 +334,7 @@ struct RouteDetailView: View {
                             }
                         }
                     }
-                    if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {
-                        RouteWeatherCard(route: route).id(route.id)
-                    }
-                    HikePreparationCard(route: route).id(route.id)
+                    HikePreparationCard(route: route, weather: tripWeather).id(route.id)
                     if route.routeStays != nil || route.days.count > 1 {
                         RouteStaysView(evidence: route.routeStays)
                     }
@@ -348,18 +351,23 @@ struct RouteDetailView: View {
                     if !route.dynamicResearchStops.isEmpty || route.localConditions != nil {
                         VStack(alignment: .leading, spacing: 12) {
                             RouteLocalConditionsView(conditions: checkedConditions ?? route.localConditions)
-                            DatePicker("Check for", selection: $recheckDate, displayedComponents: [.date, .hourAndMinute])
-                                .accessibilityIdentifier("route.conditions.date")
+                            if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {
+                                Text("Uses the start time from the weather card.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            } else {
+                                RouteTripStartPicker(start: $tripStart, now: .now)
+                                    .accessibilityIdentifier("route.conditions.date")
+                            }
                             Button(recheckTask == nil ? "Check local reports again" : "Checking local reports…") {
                                 recheckTask = Task {
                                     defer { recheckTask = nil }
                                     do {
                                         guard let client = DynamicResearchPlanningClientFactory.makeDefault() else { throw OutdoorAdventurePlanningClientFailure.unavailable }
                                         try client.validateConfiguration()
-                                        let evidence = try await client.recheck(route: route, plannedStartAt: recheckDate)
+                                        let evidence = try await client.recheck(route: route, plannedStartAt: tripStart ?? .now)
                                         checkedConditions = evidence; recheckError = nil
                                         if appModel.savedRoutes.isSaved(route) {
-                                            var updated = route; updated.localConditions = evidence
+                                            var updated = routeWithTripStart; updated.localConditions = evidence
                                             await appModel.savedRoutes.save(updated)
                                         }
                                     } catch is CancellationError { }
@@ -407,7 +415,7 @@ struct RouteDetailView: View {
             if presentation.allowsProductionActions {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        Task { await appModel.savedRoutes.toggle(route) }
+                        Task { await appModel.savedRoutes.toggle(routeWithTripStart) }
                     } label: {
                         if appModel.savedRoutes.pendingRouteIDs.contains(route.id) {
                             ProgressView()
@@ -448,6 +456,12 @@ struct RouteDetailView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("route.gpxShareSheet")
         }
+        .task(id: tripStart) {
+            // Keep a saved route's planned start; the pause coalesces date picker changes.
+            guard tripStart != route.plannedStartAt, appModel.savedRoutes.isSaved(route) else { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            await appModel.savedRoutes.save(routeWithTripStart)
+        }
         .fullScreenCover(isPresented: $showsTerrainPreview) {
             RouteTerrainPreviewView(route: route)
         }
@@ -464,6 +478,12 @@ struct RouteDetailView: View {
             premiumAccess.recordVerifiedRouteViewed(route)
         }
         .accessibilityIdentifier("route.detail")
+    }
+
+    private var routeWithTripStart: TrailRoute {
+        var updated = route
+        updated.plannedStartAt = tripStart
+        return updated
     }
 
     private var guidanceEligibility: RouteGuidanceEligibility {

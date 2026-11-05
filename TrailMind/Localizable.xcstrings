@@ -1,6 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Uses the start time from the weather card." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Nutzt die Startzeit aus der Wetterkarte." } } } },
     "3D preview" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "3D-Vorschau" } } } },
     "Fly along the route" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Entlang der Route fliegen" } } } },
     "Flying along the route…" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Flug entlang der Route …" } } } },

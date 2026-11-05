@@ -1545,6 +1545,8 @@ struct TrailRoute: Identifiable, Hashable {
     var dynamicResearchStops: [DynamicResearchStop] = []
     var dynamicResearchExplanation: String? = nil
     var dynamicRouteOutcome: DynamicRouteOutcome? = nil
+    /// Start chosen for this trip; drives route weather and local report checks.
+    var plannedStartAt: Date? = nil
     let id: UUID
     let provenance: RouteProvenance
     let title: String
@@ -1672,6 +1674,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.dynamicRouteOutcome = dynamicRouteOutcome
+        result.plannedStartAt = plannedStartAt
         return result
     }
 
@@ -1707,6 +1710,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.dynamicRouteOutcome = dynamicRouteOutcome
+        result.plannedStartAt = plannedStartAt
         return result
     }
 
@@ -1748,6 +1752,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.dynamicRouteOutcome = dynamicRouteOutcome
+        result.plannedStartAt = plannedStartAt
         return result
     }
 

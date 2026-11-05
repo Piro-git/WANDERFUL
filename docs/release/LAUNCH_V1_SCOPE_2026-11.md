@@ -114,12 +114,22 @@ Decided 2026-11-01: route weather uses **Apple WeatherKit on the device**
 (`backend/src/weather`) is no longer called by the app; its PostgreSQL cache was
 not admissible for public load (`docs/handoffs/route-weather-fleet-20260930.md`).
 
-- The card samples start, halfway and finish by route distance and summarizes the
-  hourly forecast over the trip window (up to 24 h, within about ten days).
+- One start time per route: the Home "Plan for a date" choice is carried to the route
+  detail and saved with the route; without one, the card offers Today / Tomorrow /
+  next weekend day / Other time. Weather and local reports use the same start.
+- The forecast loads automatically for that start. WeatherKit samples start, halfway
+  and finish by route distance; each trip hour uses the point the mapped pace reaches
+  then. The card leads with one plain sentence (rain likely from about …, dry,
+  showers possible), temperature range, notable gusts and high UV, then an hourly
+  strip, sunset versus the planned finish, and per-point details. Thresholds describe
+  forecast numbers only (likely ≥ 50 %, possible ≥ 25 %, gusts ≥ 40/60 km/h, UV ≥ 6).
+- With a fresh forecast, the packing list shows forecast reminders (rain shell,
+  warm layer, extra water, windproof layer, headlamp after dark, sun protection);
+  it adds no list items.
 - Apple Weather mark and legal link are shown next to the data, as WeatherKit's
   attribution rules require.
-- Only the three sampled coordinates and the trip window reach Apple; the About
-  data-flow list discloses this.
+- Only the three sampled coordinates, the trip window and a sunrise/sunset request
+  for the start point reach Apple; the About data-flow list discloses this.
 - `routeWeatherAvailable` now depends only on `ROUTE_WEATHER_ENABLED`, not on the
   backend. The flag stays `false` in tracked configuration until the paid team's
   App ID has the WeatherKit capability and App Service enabled; the Debug and

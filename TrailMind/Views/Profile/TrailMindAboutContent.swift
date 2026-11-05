@@ -100,7 +100,7 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: "about.data.weather",
             title: "Route weather",
-            detail: "When you check route weather, Wanderful asks Apple Weather for an hourly forecast at the start, halfway point and finish of the route for your planned trip window. Apple receives those coordinates; your request text and profile are not sent. Forecasts can change; check official warnings before setting off.",
+            detail: "When you choose a start time on a route, Wanderful asks Apple Weather for an hourly forecast at the start, halfway point and finish of the route for your trip window, and for sunrise and sunset at the start. Apple receives those coordinates and times; your request text and profile are not sent. Forecasts can change; check official warnings before setting off.",
             symbol: "cloud.sun.fill"
         ),
         TrailMindAboutItem(
