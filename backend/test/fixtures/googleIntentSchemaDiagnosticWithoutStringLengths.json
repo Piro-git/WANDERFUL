@@ -182,6 +182,8 @@
         "mustVisitPlaces",
         "companions",
         "wishes",
+        "wishKinds",
+        "namedTrails",
         "maximumDistanceKm",
         "maximumDurationMinutes",
         "maximumElevationGainMeters"
@@ -227,6 +229,36 @@
           "items": {
             "type": "string",
             "maxLength": 60
+          }
+        },
+        "wishKinds": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "enum": [
+              "viewpoint",
+              "peak",
+              "waterfall",
+              "lake",
+              "hut",
+              "landmark",
+              "castle",
+              "cave",
+              "gorge",
+              "rock",
+              "food",
+              "swimming",
+              "spring"
+            ]
+          }
+        },
+        "namedTrails": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 80
           }
         },
         "maximumDistanceKm": {

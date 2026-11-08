@@ -39,6 +39,8 @@ function privateRouteFields(value){
  return out;
 }
 const TIMED_PHASES=new Set(['web','model','search','resolve','route','currentInformation','quality','access','evidence','media']);
+// Why a measured route was delivered with the application's own assessment.
+const QUALITY_FALLBACKS=new Set([...VALIDATION_REASONS].filter(r=>r.startsWith('quality_')).concat(['quality_revision_at_final_review','quality_review_failed','invalid_quality_review','research_timed_out','timed_out','rate_limited','provider_rejected','provider_unavailable','invalid_response','response_too_large','research_budget_exhausted']));
 export function safePrivateProgress(value) {
  const out={},attempts=value?.privatePlannerAttempts??value?.diagnosticRouteAttempts,phases=value?.privatePlannerPhaseDurations??value?.diagnosticPhaseDurations;
  if(Array.isArray(attempts)&&attempts.length<=5) {
@@ -68,6 +70,7 @@ export function safePrivateProgress(value) {
   const filtered={};for(const phase of TIMED_PHASES){const duration=phases[phase];if(Number.isFinite(duration)&&duration>=0&&duration<=150000)filtered[phase]=Math.round(duration);}
   if(Object.keys(filtered).length)out.diagnosticPhaseDurations=filtered;
  }
+ if(value?.privateQualityFallback!==undefined)out.diagnosticQualityFallback=QUALITY_FALLBACKS.has(value.privateQualityFallback)?value.privateQualityFallback:'unclassified';
  return out;
 }
 export function safePrivateFailure(error){

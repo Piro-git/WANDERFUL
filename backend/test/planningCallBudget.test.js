@@ -44,8 +44,20 @@ test('local cap survives real HTTP normalization; real HTTP 503 remains provider
 const req={prompt:'Keep my named destination',anchor:{latitude:1,longitude:1},end:null,intent:{routeType:'loop',activityType:'hiking',targetDistanceKm:10},preferences:{desiredFeatures:['viewpoint']}};
 const p={id:'osm:node:1',name:'Required',coordinate:{latitude:1.01,longitude:1},source:{provider:'openstreetmap'}};
 const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
-for(const state of ['ambiguous','no_match_in_region','unavailable'])test('required unresolved name cannot silently become optional: '+state,async()=>{
- const deps={search:async()=>[p],interact:async()=>({steps:[call('resolve','resolve_named_place',{name:'Important',radiusMeters:1000,required:true})]}),resolve:async()=>{if(state==='unavailable')throw Object.assign(new Error('outage'),{code:'provider_unavailable'});return {state};},route:()=>assert.fail('route')};
+for(const state of ['ambiguous','no_match_in_region','unavailable'])test('required unresolved name never silently becomes optional: '+state,async()=>{
+ let turn=0,history;
+ const deps={search:async()=>[p],resolve:async()=>{if(state==='unavailable')throw Object.assign(new Error('outage'),{code:'provider_unavailable'});return {state};},
+  interact:async h=>{history=h;return {steps:[turn++===0?call('resolve','resolve_named_place',{name:'Important',radiusMeters:1000,required:true}):call('r','route_itinerary',{placeIds:[p.id]})]};},
+  route:async()=>({accepted:true,statistics:{distanceMeters:10000}})};
+ const result=await planDynamicResearch(req,deps);
+ assert.match(JSON.stringify(history),/requiredDestinationUnconfirmed/);
+ const item=result.wishCoverage.items.find(i=>i.wish==='Important');
+ assert.deepEqual([item.type,item.status,item.reason],state==='unavailable'?['place','not_checked','source_unavailable']:['place','not_found',state==='ambiguous'?'ambiguous_match':'no_match']);
+});
+test('a required unresolved name with no route afterwards keeps its plain reason',async()=>{
+ let turn=0;
+ const deps={search:async()=>[p],resolve:async()=>({state:'ambiguous'}),route:()=>assert.fail('route'),
+  interact:async()=>({steps:turn++===0?[call('resolve','resolve_named_place',{name:'Important',radiusMeters:1000,required:true})]:[]})};
  await assert.rejects(()=>planDynamicResearch(req,deps),e=>e.code==='research_no_acceptable_route'&&e.privatePlannerReason==='required_place_unresolved');
 });
 test('required destination cannot be omitted or downgraded by a repeated optional lookup',async()=>{
