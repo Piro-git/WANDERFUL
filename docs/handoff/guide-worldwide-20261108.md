@@ -49,9 +49,11 @@
 
 ## Checks
 
-- Backend `npm test`: 2190 tests, 10 failing = the 9 pre-existing baseline
-  failures + `staging readiness V1 offline runner and receipt I/O`, which failed
-  once under load with `git_attestation_unavailable` and passes alone (15/15).
+- Backend `npm test` on the committed tree: 2190 tests, 9 failing — exactly the
+  9 pre-existing failures on `main` d118fd4 (baseline 2172 tests). One earlier
+  run on the uncommitted tree also failed `staging readiness V1 offline runner`
+  with `git_attestation_unavailable` under load; it passes alone and on the
+  committed tree.
   New `test/worldwidePlaces.test.js` 18/18 (recorded fixtures, no live calls).
   `scripts/check-javascript.js`: 542 files, no failures.
 - iOS (simulator, Xcode 26.5): DynamicResearchPlanningClientTests, RouteStaysTests,
