@@ -238,12 +238,12 @@ test('stays outside the copy are reported unavailable, not empty; caller cancell
   await assert.rejects(sources(f.fetchImpl).search({...area('stubai'),kinds:['unknown_kind']}),{code:'invalid_place_evidence'});
 });
 
-test('kinds the copy does not map yet are searched worldwide even inside it',async()=>{
-  const f=recordedFetch({geoapify:body=>Response.json({type:'FeatureCollection',features:body.categories.includes('tourism.sights.castle')?[]:[]})});
+test('inside the copy every kind it maps, castle included, is answered by the copy alone',async()=>{
+  const f=recordedFetch();
   await sources(f.fetchImpl,{selfHosted}).search({...area('ilsenburg'),kinds:['viewpoint','castle']});
   const supabase=f.calls.filter(c=>c.host==='fixture.supabase.co');
-  assert.equal(supabase.length,1);assert.deepEqual(JSON.parse(supabase[0].init.body).kinds,['viewpoint']);
-  assert.deepEqual(f.calls.filter(c=>c.host==='api.geoapify.com').map(c=>JSON.parse(c.init.body).categories),[['tourism.sights.castle','tourism.sights.ruines']]);
+  assert.equal(supabase.length,1);assert.deepEqual(JSON.parse(supabase[0].init.body).kinds,['viewpoint','castle']);
+  assert.equal(f.calls.filter(c=>c.host==='api.geoapify.com').length,0);
 });
 
 test('without a Geoapify key the existing sources answer everywhere',async()=>{
@@ -251,7 +251,7 @@ test('without a Geoapify key the existing sources answer everywhere',async()=>{
   const legacy=createPlaceSources({fetchImpl:f.fetchImpl,userAgent:'Offline fixture',now:()=>now,selfHosted});
   assert.deepEqual(await legacy.search({...area('yosemite'),kinds:['viewpoint']}),[]);
   assert.deepEqual(f.calls.map(c=>c.host),['fixture.supabase.co']);
-  await assert.rejects(legacy.search({...area('yosemite'),kinds:['castle']}),{code:'invalid_place_evidence'});
+  await assert.rejects(legacy.search({...area('yosemite'),kinds:['unknown_kind']}),{code:'invalid_place_evidence'});
   assert.equal(geoapifyPlaceSource({}),null);
   assert.deepEqual(geoapifyPlaceSource({GEOAPIFY_API_KEY:` ${key} `}),{apiKey:key});
   assert.throws(()=>geoapifyPlaceSource({GEOAPIFY_API_KEY:'short'}),{message:'research_configuration_missing'});

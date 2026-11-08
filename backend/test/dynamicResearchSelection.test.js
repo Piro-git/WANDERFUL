@@ -26,7 +26,9 @@ test('explicit structured categories only; mixed categories deduplicate and unkn
  const mixed={...request,preferences:{...request.preferences,desiredFeatures:['Viewpoint','water','lake','forest','viewpoint']}};
  assert.deepEqual(initialPlaceSearch(mixed),{radiusMeters:3000,kinds:['lake','viewpoint','waterfall']});
  assert.deepEqual(mixed.preferences.desiredFeatures,['Viewpoint','water','lake','forest','viewpoint']);
- for(const patch of [{preferences:undefined},{preferences:{desiredFeatures:['forest','quiet','sunset']}},{intent:{...request.intent,targetDistanceKm:null}}])assert.equal(initialPlaceSearch({...request,...patch}),null);
+ for(const patch of [{preferences:undefined},{preferences:{desiredFeatures:['forest','quiet','sunset']}},{preferences:{desiredFeatures:['Forest','Quiet route','Sunset']}}])assert.equal(initialPlaceSearch({...request,...patch}),null);
+ // Without a requested length a loop uses the activity default (hiking 10 km).
+ assert.deepEqual(initialPlaceSearch({...request,intent:{...request.intent,targetDistanceKm:null}}),{radiusMeters:5000,kinds:['viewpoint']});
  assert.equal(initialPlaceSearch({...request,intent:{...request.intent,targetDistanceKm:100}}).radiusMeters,20000);
  assert.equal(initialPlaceSearch({...request,intent:{...request.intent,routeType:'pointToPoint'}}).radiusMeters,3000);
 });

@@ -15,6 +15,24 @@ export const UNDERSTANDING_COMPANIONS = Object.freeze([
   "beginners"
 ]);
 
+// Kinds of mapped places a user can wish to see on the way. Shared with place
+// discovery and the wish check; overnight stays are handled separately.
+export const WISH_KINDS = Object.freeze([
+  "viewpoint",
+  "peak",
+  "waterfall",
+  "lake",
+  "hut",
+  "landmark",
+  "castle",
+  "cave",
+  "gorge",
+  "rock",
+  "food",
+  "swimming",
+  "spring"
+]);
+
 export const intentJsonSchema = {
   type: "object",
   additionalProperties: false,
@@ -102,6 +120,8 @@ export const intentJsonSchema = {
         "mustVisitPlaces",
         "companions",
         "wishes",
+        "wishKinds",
+        "namedTrails",
         "maximumDistanceKm",
         "maximumDurationMinutes",
         "maximumElevationGainMeters"
@@ -125,6 +145,16 @@ export const intentJsonSchema = {
           type: "array",
           maxItems: 6,
           items: { type: "string", maxLength: 60 }
+        },
+        wishKinds: {
+          type: "array",
+          maxItems: 8,
+          items: { type: "string", enum: WISH_KINDS }
+        },
+        namedTrails: {
+          type: "array",
+          maxItems: 3,
+          items: { type: "string", maxLength: 80 }
         },
         maximumDistanceKm: {
           anyOf: [{ type: "number", minimum: 0.5, maximum: 100 }, { type: "null" }]

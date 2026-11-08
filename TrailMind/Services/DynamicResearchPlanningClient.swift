@@ -367,8 +367,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             "intent": ["activityType": request.activityType == .trailRunning ? "trailRunning" : request.activityType == .biking ? "biking" : "hiking", "routeType": request.routeType == .loop ? "loop" : "pointToPoint",
                        "targetDistanceKm": request.targetDistanceKm as Any? ?? null,
                        "difficulty": request.difficulty.map { $0 == .challenging ? "hard" : $0.rawValue.lowercased() } as Any? ?? null],
-            "preferences": ["desiredFeatures": request.desiredFeatures.map(\.label),
-                            "avoidFeatures": request.avoidFeatures.map(\.label),
+            // Stable identifiers, never display labels ("viewpoint", not "Views").
+            "preferences": ["desiredFeatures": request.desiredFeatures.map(\.rawValue),
+                            "avoidFeatures": request.avoidFeatures.map(\.rawValue),
                             "targetDurationMinutes": request.targetDurationMinutes as Any? ?? null,
                             "distanceOrigin": context.distanceOrigin, "preferenceOrigin": context.preferenceOrigin],
             "constraints": ["maximumDistanceKm": context.maximumDistanceKm as Any? ?? null,
@@ -382,6 +383,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 "wishes": understanding.wishes
             ]
             if let summary = understanding.summary { restated["summary"] = summary }
+            // Present only when the intent step returned them, which proves the backend accepts them.
+            if !understanding.wishKinds.isEmpty { restated["wishKinds"] = understanding.wishKinds.map(\.rawValue) }
+            if !understanding.namedTrails.isEmpty { restated["namedTrails"] = understanding.namedTrails }
             body["understanding"] = restated
         }
         let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
@@ -419,8 +423,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
                   !stop.name.contains("<"), !stop.name.contains(">"),
-                  ["viewpoint", "peak", "waterfall", "lake", "hut", "landmark", "castle", "cave", "gorge",
-                   "rock", "food", "swimming", "spring", "named_place"].contains(stop.category),
+                  (WishKind(rawValue: stop.category) != nil || stop.category == "named_place"),
                   stop.hasValidSource(at: now, requireFresh: true) else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
@@ -484,6 +487,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             }
         }
         route.dynamicResearchStops = stops
+        if let raw = result["wishCoverage"] as? [String: Any],
+           let coverage = try? JSONDecoder().decode(RouteWishCoverage.self, from: JSONSerialization.data(withJSONObject: raw)),
+           coverage.validate(routeDistanceMeters: route.distanceKilometers * 1_000, stopIDs: Set(stops.map(\.id))) {
+            // Optional enrichment: a malformed check never makes a verified route unusable.
+            route.wishCoverage = coverage
+        }
         route.dynamicRouteOutcome = route.dynamicRouteOutcome ?? DynamicRouteOutcome(isPartial: false, hasUnresolvedWishes: false)
         // Compatibility copy for non-UI consumers; views render the typed state
         // using the current interface language instead of persisting a translation.

@@ -610,11 +610,85 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         let constraints = try XCTUnwrap(object["constraints"] as? [String: Any])
         XCTAssertEqual(constraints["maximumElevationGainMeters"] as? Double, 150)
         let preferences = try XCTUnwrap(object["preferences"] as? [String: Any])
-        XCTAssertEqual(preferences["desiredFeatures"] as? [String], request.desiredFeatures.map(\.label))
-        XCTAssertEqual(preferences["avoidFeatures"] as? [String], request.avoidFeatures.map(\.label))
+        // Stable identifiers, never the display labels ("Forest", "Avoid major roads").
+        XCTAssertEqual(preferences["desiredFeatures"] as? [String], ["forest"])
+        XCTAssertEqual(preferences["avoidFeatures"] as? [String], ["majorRoads"])
         XCTAssertEqual(preferences["preferenceOrigin"] as? String, "saved_profile")
         XCTAssertEqual(preferences["targetDurationMinutes"] as? Int, 110)
         XCTAssertNotNil(object["plannedStartAt"] as? String)
+    }
+
+    func testWishKindsAndNamedTrailsTravelOnlyWhenTheIntentStepReturnedThem() throws {
+        let start = Coordinate(latitude: 51.86, longitude: 10.68)
+        func understanding(of context: ResearchLedPlanningContext) throws -> [String: Any] {
+            let body = try BackendDynamicResearchPlanningClient.requestBody(prompt: "Über den Brocken mit Wasserfall",
+                request: request, start: start, end: nil, context: context)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            XCTAssertEqual((object["preferences"] as? [String: Any])?["desiredFeatures"] as? [String], ["viewpoint"])
+            return try XCTUnwrap(object["understanding"] as? [String: Any])
+        }
+        let full = IntentUnderstanding(mustVisitPlaces: ["Brocken"], wishKinds: [.waterfall, .food], namedTrails: ["Harzer Hexenstieg"])
+        let sent = try understanding(of: ResearchLedPlanningContext(intent: Self.intent(understanding: full), distanceFromProfile: false, preferencesFromProfile: false))
+        XCTAssertEqual(sent["wishKinds"] as? [String], ["waterfall", "food"])
+        XCTAssertEqual(sent["namedTrails"] as? [String], ["Harzer Hexenstieg"])
+        let plain = try understanding(of: ResearchLedPlanningContext(intent: Self.intent(understanding: IntentUnderstanding(mustVisitPlaces: ["Brocken"])),
+            distanceFromProfile: false, preferencesFromProfile: false))
+        XCTAssertNil(plain["wishKinds"])
+        XCTAssertNil(plain["namedTrails"])
+    }
+
+    private static func intent(understanding: IntentUnderstanding) -> ValidatedAdventureIntent {
+        ValidatedAdventureIntent(intent: AdventureIntent(rawPrompt: "Über den Brocken mit Wasserfall", parserSource: .remoteAI,
+            confidence: 0.9, activityType: .hiking, routeType: .loop, startLocationQuery: "Ilsenburg", endLocationQuery: nil, regionQuery: nil,
+            targetDistanceKm: 15, targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [.water], avoidFeatures: [],
+            understanding: understanding))
+    }
+
+    func testWishCoverageIsDecodedOnlyWhenItMatchesTheMeasuredRoute() throws {
+        let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-evidence-revised-offline.json")
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        var route = try XCTUnwrap(object["route"] as? [String: Any])
+        let now = ISO8601DateFormatter().date(from: "2026-09-07T01:00:00Z")!
+        let items: [[String: Any]] = [
+            ["id": "kind:viewpoint", "type": "kind", "wish": "viewpoint", "status": "on_route", "reason": NSNull(),
+             "place": ["id": "osm:node:1", "name": "Offline source fixture 1", "category": "viewpoint", "role": "stop",
+                       "alongRouteMeters": 1_234, "distanceFromRouteMeters": 0]],
+            ["id": "kind:food", "type": "kind", "wish": "food", "status": "not_found", "reason": "not_mapped_in_search_area", "place": NSNull()],
+            ["id": "place:0", "type": "place", "wish": "Wilseder Berg", "status": "not_found", "reason": "ambiguous_match", "place": NSNull()],
+            ["id": "trail:0", "type": "trail", "wish": "Heinrich-Heine-Weg", "status": "not_checked", "reason": "trail_not_checked", "place": NSNull()]]
+        func validated(_ coverage: Any) throws -> TrailRoute {
+            route["wishCoverage"] = coverage; object["route"] = route
+            return try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: object), request: request,
+                start: start, end: nil, context: .unspecified, now: now, requiresWebResearch: true).suggestion.route
+        }
+        let coverage = try XCTUnwrap(validated(["schemaVersion": 1, "language": "de", "items": items]).wishCoverage)
+        XCTAssertEqual(coverage.items.map(\.status), [.onRoute, .notFound, .notFound, .notChecked])
+        XCTAssertEqual(coverage.items.first?.kind, .viewpoint)
+        // A stop that is not on this route, a kilometre beyond its end or an unknown kind is dropped,
+        // while the verified route itself stays usable.
+        var foreignStop = items; foreignStop[0]["place"] = ["id": "osm:node:99", "name": "Elsewhere", "category": "viewpoint", "role": "stop", "alongRouteMeters": 10, "distanceFromRouteMeters": 0]
+        var beyondEnd = items; beyondEnd[0]["place"] = ["id": "osm:node:1", "name": "Offline source fixture 1", "category": "viewpoint", "role": "stop", "alongRouteMeters": 9_000, "distanceFromRouteMeters": 0]
+        var unknownKind = items; unknownKind[1]["wish"] = "scenic"
+        for invalid in [foreignStop, beyondEnd, unknownKind] {
+            XCTAssertNil(try validated(["schemaVersion": 1, "language": "de", "items": invalid]).wishCoverage)
+        }
+        XCTAssertNil(try validated("not an object").wishCoverage)
+    }
+
+    func testStopsOfTheNewSharedKindsAreAccepted() throws {
+        let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-evidence-revised-offline.json")
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        var route = try XCTUnwrap(object["route"] as? [String: Any])
+        var places = try XCTUnwrap(route["places"] as? [[String: Any]])
+        let now = ISO8601DateFormatter().date(from: "2026-09-07T01:00:00Z")!
+        for (category, accepted) in [("castle", true), ("food", true), ("spring", true), ("campsite", false), ("industrial", false)] {
+            places[0]["category"] = category; route["places"] = places; object["route"] = route
+            let attempt = { try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: object), request: self.request,
+                start: self.start, end: nil, context: .unspecified, now: now, requiresWebResearch: true) }
+            if accepted { XCTAssertNoThrow(try attempt(), category) } else { XCTAssertThrowsError(try attempt(), category) }
+        }
     }
 
     func testDynamicServiceErrorsStayServiceErrors() {

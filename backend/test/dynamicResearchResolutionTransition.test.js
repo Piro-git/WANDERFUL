@@ -71,16 +71,21 @@ test('C10 regression: one disclosed identity after three resolutions routes with
  assert.equal(f.seen.turns,2);assert.equal(f.seen.resolutions,3);assert.equal(f.seen.routes,1);assert.equal(f.seen.reviews,1);
  assert.equal(f.seen.google,9);assert.equal(result.counts.generations,8);assert.equal(result.counts.resolutions,3);
  assert.deepEqual(f.seen.selection.placeIds,[place.id]);assert.deepEqual(result.places[0].coordinate,place.coordinate);
- assert.equal(result.qualityReview.decision,'complete');assert.equal(result.places[0].photo,null);
+ // The requested viewpoint kind was searched and not mapped: an honest partial, never "complete".
+ assert.equal(result.qualityReview.decision,'partial');assert.equal(result.places[0].photo,null);
+ assert.deepEqual(result.wishCoverage.items.map(i=>[i.wish,i.status,i.reason]),[['viewpoint','not_found','not_mapped_in_search_area']]);
 });
 test('the sole known mandatory destination remains required on the existing route path',async()=>{
  const f=fixture({knownRequired:true});await planDynamicResearch(request,f.deps,f.options);
  assert.deepEqual(f.seen.selection.requiredPlaceIds,[place.id]);assert.equal(f.seen.google,9);
 });
-test('an unresolved mandatory destination still fails before routing or quality',async()=>{
+test('an unresolved mandatory destination is planned around and disclosed, never invented',async()=>{
  const f=fixture({missingRequired:true});
- await assert.rejects(planDynamicResearch(request,f.deps,f.options),e=>e.code==='research_no_acceptable_route'&&e.privatePlannerReason==='required_place_unresolved');
- assert.equal(f.seen.routes,0);assert.equal(f.seen.reviews,0);
+ const result=await planDynamicResearch(request,f.deps,f.options);
+ assert.equal(f.seen.routes,1);assert.equal(f.seen.reviews,1);assert.deepEqual(result.places.map(p=>p.id),[place.id]);
+ assert.deepEqual(result.wishCoverage.items.filter(i=>i.type==='place').map(i=>[i.wish,i.status,i.reason,i.place]),[['Missing optional A','not_found','no_match',null]]);
+ assert.equal(result.qualityReview.decision,'partial');
+ assert.ok(result.qualityReview.remainingWishes.includes('Missing optional A: not found in the map data'));
 });
 test('automatic selection cannot bypass geometry rejection',async()=>{
  const f=fixture({rejectRoute:true});await assert.rejects(planDynamicResearch(request,f.deps,f.options),{code:'research_no_acceptable_route'});
@@ -162,7 +167,7 @@ for(const validLicense of [true,false])test(`Owner campaign cap7 returns through
  const issued={activityType:'hiking',routeType:'loop',startLocationQuery:request.locationName,endLocationQuery:null,regionQuery:null,
   targetDistanceKm:12,targetDurationMinutes:null,difficulty:null,desiredFeatures:['viewpoint'],avoidFeatures:[],transportMode:'walking',
   rawPrompt:request.prompt,parserSource:'remoteAI',confidence:0.9,
-  understanding:{summary:null,mustVisitPlaces:[],companions:[],wishes:[],maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null}};
+  understanding:{summary:null,mustVisitPlaces:[],companions:[],wishes:[],wishKinds:[],namedTrails:[],maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null}};
  const repository={isDurable:true,
   async authorizeSession(input){events.push(['authorize',input]);return {leaseId:randomUUID(),installationId:'owner:offline_fixture',remainingCost:0,campaignStage:'http'};},
   async consumePlanningProviderAttempt(input){events.push(['reserve',input.provider]);counts[input.provider]++;
@@ -252,6 +257,7 @@ test('one-turn application choice never drops an unresolved required sibling',as
  f.deps.interact=async()=>{f.seen.google++;f.seen.turns++;return {steps:[
   call('known','resolve_named_place',{name:place.name,radiusMeters:6000,required:false}),
   call('missing','resolve_named_place',{name:'Missing required fixture stop',radiusMeters:6000,required:true})]};};
- await assert.rejects(planDynamicResearch(request,f.deps,f.options),e=>e.code==='research_no_acceptable_route'&&e.privatePlannerReason==='required_place_unresolved');
+ // No model turn remains to plan around the missing destination; nothing is routed silently.
+ await assert.rejects(planDynamicResearch(request,f.deps,f.options),e=>e.code==='research_no_acceptable_route');
  assert.equal(f.seen.turns,1);assert.equal(f.seen.routes,0);assert.equal(f.seen.reviews,0);
 });
