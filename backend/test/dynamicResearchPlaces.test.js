@@ -25,8 +25,9 @@ test('named lookup refuses ambiguous, saturated, missing, similar-name and wrong
  const r={...request(57.2,-4.7),name:'Fixture lookout'};
  for(const mode of ['ambiguous','saturated','missing','similar','wrong_region']) {
   const p=payload(r);
-  if(mode==='ambiguous')p.elements.push({...p.elements[0],id:456});
-  if(mode==='saturated')p.elements=Array.from({length:6},(_,i)=>({...p.elements[0],id:123+i}));
+  // Same name 2 km apart is a different place; same-spot duplicates merge (see placeDiscovery tests).
+  if(mode==='ambiguous')p.elements.push({...p.elements[0],id:456,lat:p.elements[0].lat+0.018});
+  if(mode==='saturated')p.elements=Array.from({length:12},(_,i)=>({...p.elements[0],id:123+i}));
   if(mode==='missing')p.elements=[];
   if(mode==='similar')p.elements[0].tags.name+=' annex';
   if(mode==='wrong_region')p.elements[0].lat=0;

@@ -12,7 +12,7 @@ import {unknownAccess} from './access.js';
 import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} from './localConditions.js';
 import {reconcileRouteEvidence} from './evidence.js';
 import {validateWebResearchEnvelope} from './webResearch.js';
-import {validCoordinate,distanceMeters,safeLabel} from './places.js';
+import {validCoordinate,distanceMeters,safeLabel,PLACE_SEARCH_KINDS} from './places.js';
 
 export const DYNAMIC_LIMITS=Object.freeze({currentInformationGenerations:3,currentInformationSources:6,sourceDocuments:3,qualityReviews:2,accessChecks:3,localSources:4,generations:16,searches:2,resolutions:3,enrichments:3,photos:3,routes:5,toolCalls:20,deadlineMs:PLANNING_TIME.plannerMaximumMs,historyBytes:524288});
 const fail=(code,reason)=>{throw Object.assign(new Error(code),{code,...(reason?{privatePlannerReason:reason}:{})});};
@@ -378,7 +378,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         const args=call.arguments;
         let result;
         if(call.name==='search_places') {
-          if(!exactKeys(args,['radiusMeters','kinds'])||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!Array.isArray(args.kinds)||args.kinds.length<1||args.kinds.length>6||new Set(args.kinds).size!==args.kinds.length||args.kinds.some(k=>!['viewpoint','peak','waterfall','lake','hut','landmark'].includes(k)))fail('invalid_tool_arguments','search_schema');
+          if(!exactKeys(args,['radiusMeters','kinds'])||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!Array.isArray(args.kinds)||args.kinds.length<1||args.kinds.length>6||new Set(args.kinds).size!==args.kinds.length||args.kinds.some(k=>!PLACE_SEARCH_KINDS.includes(k)))fail('invalid_tool_arguments','search_schema');
           const key=JSON.stringify([args.radiusMeters,Array.isArray(args.kinds)?[...args.kinds].sort():null]);
           if(sourceUnavailable)result=unavailable;
           else if(initialDiscovery&&key===JSON.stringify([initialDiscovery.radiusMeters,initialDiscovery.kinds])) {

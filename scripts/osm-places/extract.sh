@@ -26,7 +26,7 @@ for INPUT in "$@"; do
   osmium tags-filter -O -o "$OUT/filtered-$n.osm.pbf" "$INPUT" \
     nwr/tourism nwr/natural nwr/historic nwr/water nwr/mountain_pass \
     nwr/waterway=waterfall nwr/amenity=shelter,restaurant,cafe,biergarten \
-    nwr/leisure=park,nature_reserve nwr/boundary=protected_area,national_park \
+    nwr/leisure=park,nature_reserve,bathing_place,swimming_area nwr/boundary=protected_area,national_park \
     nwr/place=locality,hamlet,village,isolated_dwelling nwr/man_made=tower,cross
 done
 
