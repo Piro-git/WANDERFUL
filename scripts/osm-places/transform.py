@@ -12,18 +12,26 @@ import sys
 from datetime import datetime, timezone
 
 NAME_KEYS = ("name", "name:en", "name:de", "official_name", "short_name")
-# Same kind -> tag pairs as `categories` in places.js.
+# Same kinds as `categories` in places.js: each kind lists alternative tag sets,
+# and a row has the kind when every pair of one alternative matches.
 KINDS = {
-    "viewpoint": [("tourism", "viewpoint")],
-    "peak": [("natural", "peak")],
-    "waterfall": [("waterway", "waterfall")],
-    "lake": [("water", "lake")],
-    "hut": [("tourism", "alpine_hut")],
-    "landmark": [("historic", "monument")],
-    "alpine_hut": [("tourism", "alpine_hut")],
-    "wilderness_hut": [("tourism", "wilderness_hut")],
-    "campsite": [("tourism", "camp_site")],
-    "emergency_shelter": [("amenity", "shelter"), ("shelter_type", "basic_hut")],
+    "viewpoint": [[("tourism", "viewpoint")]],
+    "peak": [[("natural", "peak")]],
+    "waterfall": [[("waterway", "waterfall")]],
+    "lake": [[("water", "lake")]],
+    "hut": [[("tourism", "alpine_hut")]],
+    "landmark": [[("historic", "monument")]],
+    "castle": [[("historic", "castle")], [("historic", "ruins")]],
+    "cave": [[("natural", "cave_entrance")]],
+    "gorge": [[("natural", "gorge")]],
+    "rock": [[("natural", "rock")], [("natural", "cliff")], [("natural", "bare_rock")], [("natural", "stone")]],
+    "food": [[("amenity", "restaurant")], [("amenity", "cafe")], [("amenity", "biergarten")], [("tourism", "alpine_hut")]],
+    "swimming": [[("leisure", "bathing_place")], [("leisure", "swimming_area")]],
+    "spring": [[("natural", "spring")]],
+    "alpine_hut": [[("tourism", "alpine_hut")]],
+    "wilderness_hut": [[("tourism", "wilderness_hut")]],
+    "campsite": [[("tourism", "camp_site")]],
+    "emergency_shelter": [[("amenity", "shelter"), ("shelter_type", "basic_hut")]],
 }
 # Named features that are rarely hiking destinations and would only bloat the table.
 SKIPPED_NAMED = {("tourism", v) for v in ("information", "apartment", "hotel", "guest_house", "hostel",
@@ -33,7 +41,7 @@ STAY_KINDS = {"alpine_hut", "wilderness_hut", "campsite", "emergency_shelter"}
 KEPT_TAGS = set(NAME_KEYS) | {
     "tourism", "natural", "waterway", "water", "historic", "amenity", "shelter_type",
     "access", "disused", "abandoned", "impromptu", "informal", "tents",
-    "wikidata", "wikimedia_commons", "image", "operator", "website", "contact:website",
+    "wikidata", "wikipedia", "wikimedia_commons", "image", "operator", "website", "contact:website",
     "leisure", "boundary", "place", "man_made", "mountain_pass",
 }
 # Mirrors the osmium tags-filter in extract.sh. Exported member nodes of ways
@@ -41,7 +49,7 @@ KEPT_TAGS = set(NAME_KEYS) | {
 ANY_VALUE = {"tourism", "natural", "historic", "water", "mountain_pass"}
 SOME_VALUES = {
     "waterway": {"waterfall"}, "amenity": {"shelter", "restaurant", "cafe", "biergarten"},
-    "leisure": {"park", "nature_reserve"}, "boundary": {"protected_area", "national_park"},
+    "leisure": {"park", "nature_reserve", "bathing_place", "swimming_area"}, "boundary": {"protected_area", "national_park"},
     "place": {"locality", "hamlet", "village", "isolated_dwelling"}, "man_made": {"tower", "cross"},
 }
 
@@ -96,7 +104,8 @@ def main():
         tags = {k: v for k, v in props.items() if k in KEPT_TAGS and isinstance(v, str)}
         if not selected(tags):
             continue
-        kinds = [k for k, pairs in KINDS.items() if all(tags.get(a) == b for a, b in pairs)]
+        kinds = [k for k, alternatives in KINDS.items()
+                 if any(all(tags.get(a) == b for a, b in pairs) for pairs in alternatives)]
         names = sorted({tags[k] for k in NAME_KEYS if tags.get(k)})
         if not names and not any(k in STAY_KINDS for k in kinds):
             continue
