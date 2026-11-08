@@ -100,6 +100,54 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertThrowsError(try validateProvenanceFixture(envelope))
     }
 
+    func testGeoapifyDeliveredOSMRecordKeepsIdentityWithoutInventedVersionOrDates() throws {
+        func geoapify(_ change: (inout [String: Any]) -> Void = { _ in }) throws -> [String: Any] {
+            var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+            var result = envelope["route"] as! [String: Any], places = result["places"] as! [[String: Any]]
+            var source: [String: Any] = ["provider": "openstreetmap", "url": "https://www.openstreetmap.org/node/1", "license": "ODbL-1.0",
+                "attribution": "© OpenStreetMap contributors", "distributor": "geoapify",
+                "distributorAttribution": "Powered by Geoapify", "retrievedAt": "2026-09-07T00:00:00.000Z"]
+            change(&source)
+            places[0]["source"] = source; result["places"] = places; envelope["route"] = result
+            return envelope
+        }
+        let route = try validateProvenanceFixture(try geoapify())
+        let stop = try XCTUnwrap(route.dynamicResearchStops.first)
+        XCTAssertTrue(stop.source.isGeoapify)
+        XCTAssertNil(stop.source.version)
+        XCTAssertNil(stop.source.snapshotAt)
+        XCTAssertNil(stop.source.updatedAt)
+        let encoded = try JSONEncoder().encode(route.dynamicResearchStops)
+        XCTAssertEqual(try JSONDecoder().decode([DynamicResearchStop].self, from: encoded), route.dynamicResearchStops)
+        let saved = try XCTUnwrap((JSONSerialization.jsonObject(with: encoded) as? [[String: Any]])?.first?["source"] as? [String: Any])
+        XCTAssertEqual(saved["distributor"] as? String, "geoapify")
+        XCTAssertNil(saved["version"]); XCTAssertNil(saved["snapshotAt"]); XCTAssertNil(saved["updatedAt"])
+        let stored = ((try geoapify()["route"] as! [String: Any])["places"] as! [[String: Any]])[0]
+        XCTAssertTrue(try JSONDecoder().decode(DynamicResearchStop.self, from: JSONSerialization.data(withJSONObject: stored))
+            .hasValidSource(at: .now, requireFresh: false), "Saved Geoapify stops stay readable")
+        let mutations: [String: (inout [String: Any]) -> Void] = [
+            "unknown_distributor": { $0["distributor"] = "other" },
+            "invented_version": { $0["version"] = 1 },
+            "invented_snapshot": { $0["snapshotAt"] = "2026-09-07T00:00:00.000Z" },
+            "invented_edit": { $0["updatedAt"] = "2020-01-01T00:00:00.000Z" },
+            "mixed_revision": { $0["revision"] = 1 },
+            "attribution": { $0["attribution"] = "Geoapify" },
+            "stale_retrieval": { $0["retrievedAt"] = "2026-09-05T00:00:00.000Z" }]
+        for (name, mutation) in mutations {
+            XCTAssertThrowsError(try validateProvenanceFixture(try geoapify(mutation)), name)
+        }
+    }
+
+    func testWikidataAreaDiscoveryKeepsItsKindButNotOtherCategories() throws {
+        for category in ["waterfall", "lake", "castle", "cave", "gorge"] {
+            var envelope = try WikidataPlanningFixture.envelope()
+            var result = envelope["route"] as! [String: Any], places = result["places"] as! [[String: Any]]
+            places[0]["category"] = category; result["places"] = places; envelope["route"] = result
+            let stop = try XCTUnwrap(try validateProvenanceFixture(envelope).dynamicResearchStops.first)
+            XCTAssertEqual(stop.category, category)
+        }
+    }
+
     func testWikidataCannotClaimOSMAccessOrRelaxRouteGeometry() throws {
         for mutation in ["unknown", "documented", "excluded", "osm_reference", "target", "off_route"] {
             var envelope = try WikidataPlanningFixture.envelope()

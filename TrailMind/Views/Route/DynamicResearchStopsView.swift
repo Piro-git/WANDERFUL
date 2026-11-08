@@ -60,7 +60,12 @@ struct DynamicResearchStopsView: View {
                                 } else if let revision = stop.source.revision {
                                     Link("Wikidata source", destination: stop.source.url).font(.caption).frame(minHeight: 44)
                                     Text("Wikidata contributors · CC0").font(.caption2).foregroundStyle(.secondary)
-                                    Text("Entity revision: \(revision) · Modified: \(String(stop.source.updatedAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                    Text("Entity revision: \(revision) · Modified: \(String((stop.source.updatedAt ?? "").prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                    Text("Retrieved: \(String(stop.source.retrievedAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                } else if stop.source.isGeoapify {
+                                    Link("OpenStreetMap source", destination: stop.source.url).font(.caption).frame(minHeight: 44)
+                                    Text("© OpenStreetMap contributors · ODbL 1.0").font(.caption2).foregroundStyle(.secondary)
+                                    Link("Powered by Geoapify", destination: URL(string: "https://www.geoapify.com/")!).font(.caption2).frame(minHeight: 44)
                                     Text("Retrieved: \(String(stop.source.retrievedAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
                                 }
                             }

@@ -11,7 +11,7 @@ export function validateConditionRecheck(body) {
   if(body.routePlaces!==undefined&&(!Array.isArray(body.routePlaces)||body.routePlaces.length>3||body.routePlaces.some(p=>
     !p||Object.keys(p).sort().join(',')!=='coordinate,name,source'||!safeLabel(p.name,180)||!validCoordinate(p.coordinate)||
     Object.keys(p.coordinate).sort().join(',')!=='latitude,longitude'||!p.source||Object.keys(p.source).join(',')!=='url'||
-    typeof p.source.url!=='string'||!/^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/[1-9][0-9]*$/.test(p.source.url))))fail();
+    typeof p.source.url!=='string'||!/^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/[1-9][0-9]*$|^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9][0-9]{0,15}$/.test(p.source.url))))fail();
   let path;try{path=JSON.parse(body.geometryJSON);}catch{fail();}
   if(!Array.isArray(path)||path.length<2||path.length>20000||path.some(p=>!Array.isArray(p)||p.length!==2||!validCoordinate({longitude:p[0],latitude:p[1]})))fail();
   return {path,plannedStartAt:body.plannedStartAt,...(body.locationName?{locationName:body.locationName}:{}),...(body.routePlaces?{routePlaces:structuredClone(body.routePlaces)}:{}),geometryDigest:createHash('sha256').update(body.geometryJSON).digest('hex')};
