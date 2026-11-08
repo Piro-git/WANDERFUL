@@ -69,7 +69,9 @@ export function personalTestConfiguration(env) {
       ...(env.OSM_PLACES_SUPABASE_URL || env.OSM_PLACES_SUPABASE_KEY ? {
         OSM_PLACES_SUPABASE_URL: env.OSM_PLACES_SUPABASE_URL,
         OSM_PLACES_SUPABASE_KEY: env.OSM_PLACES_SUPABASE_KEY
-      } : {})
+      } : {}),
+      // Worldwide place discovery outside the Supabase copy (geoapifyPlaces.js).
+      ...(env.GEOAPIFY_API_KEY ? { GEOAPIFY_API_KEY: env.GEOAPIFY_API_KEY } : {})
     })
   });
 }
