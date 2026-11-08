@@ -15,12 +15,15 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
         enum Provenance: Hashable, Sendable {
             case openStreetMap(version: Int, snapshotAt: String)
             case wikidata(revision: Int)
+            /// An OSM record delivered by Geoapify, which publishes no OSM version,
+            /// edit time or data date. Those stay absent instead of being estimated.
+            case geoapify
         }
         let provider: String
         let url: URL
         let license: String
         let attribution: String
-        let updatedAt: String
+        let updatedAt: String?
         let retrievedAt: String
         let provenance: Provenance
 
@@ -36,6 +39,7 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
             if case let .wikidata(revision) = provenance { return revision }
             return nil
         }
+        var isGeoapify: Bool { provenance == .geoapify }
 
         // Preserve the existing OSM initializer and wire representation.
         init(provider: String, url: URL, license: String, attribution: String, version: Int,
@@ -46,7 +50,7 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
         }
 
         private enum CodingKeys: String, CodingKey {
-            case provider, url, license, attribution, version, revision, updatedAt, retrievedAt, snapshotAt
+            case provider, url, license, attribution, version, revision, updatedAt, retrievedAt, snapshotAt, distributor
         }
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -54,16 +58,25 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
             url = try values.decode(URL.self, forKey: .url)
             license = try values.decode(String.self, forKey: .license)
             attribution = try values.decode(String.self, forKey: .attribution)
-            updatedAt = try values.decode(String.self, forKey: .updatedAt)
             retrievedAt = try values.decode(String.self, forKey: .retrievedAt)
             switch provider {
+            case "openstreetmap" where values.contains(.distributor):
+                guard try values.decode(String.self, forKey: .distributor) == "geoapify",
+                      !values.contains(.revision), !values.contains(.version),
+                      !values.contains(.snapshotAt), !values.contains(.updatedAt) else {
+                    throw DecodingError.dataCorruptedError(forKey: .distributor, in: values, debugDescription: "Unsupported distributor provenance")
+                }
+                updatedAt = nil
+                provenance = .geoapify
             case "openstreetmap":
                 guard !values.contains(.revision) else {
                     throw DecodingError.dataCorruptedError(forKey: .revision, in: values, debugDescription: "Mixed source provenance")
                 }
+                updatedAt = try values.decode(String.self, forKey: .updatedAt)
                 provenance = .openStreetMap(version: try values.decode(Int.self, forKey: .version),
                                             snapshotAt: try values.decode(String.self, forKey: .snapshotAt))
             case "wikidata":
+                updatedAt = try values.decode(String.self, forKey: .updatedAt)
                 guard !values.contains(.version), !values.contains(.snapshotAt) else {
                     throw DecodingError.dataCorruptedError(forKey: .provider, in: values, debugDescription: "Wikidata has no OSM snapshot")
                 }
@@ -76,12 +89,14 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
             var values = encoder.container(keyedBy: CodingKeys.self)
             try values.encode(provider, forKey: .provider); try values.encode(url, forKey: .url)
             try values.encode(license, forKey: .license); try values.encode(attribution, forKey: .attribution)
-            try values.encode(updatedAt, forKey: .updatedAt); try values.encode(retrievedAt, forKey: .retrievedAt)
+            try values.encodeIfPresent(updatedAt, forKey: .updatedAt); try values.encode(retrievedAt, forKey: .retrievedAt)
             switch provenance {
             case let .openStreetMap(version, snapshotAt):
                 try values.encode(version, forKey: .version); try values.encode(snapshotAt, forKey: .snapshotAt)
             case let .wikidata(revision):
                 try values.encode(revision, forKey: .revision)
+            case .geoapify:
+                try values.encode("geoapify", forKey: .distributor)
             }
         }
     }
@@ -156,10 +171,18 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
                   let snapshot = dates.date(from: snapshotAt), let retrieved = dates.date(from: source.retrievedAt) else { return false }
             return snapshot <= now.addingTimeInterval(300) && now.timeIntervalSince(snapshot) <= 7 * 86_400 &&
                 retrieved <= now.addingTimeInterval(300) && now.timeIntervalSince(retrieved) <= 86_400
+        case .geoapify:
+            guard source.provider == "openstreetmap", source.license == "ODbL-1.0", id.hasPrefix("osm:"),
+                  source.attribution == "© OpenStreetMap contributors", source.updatedAt == nil,
+                  let retrieved = PlanningEvidenceDate.parse(source.retrievedAt),
+                  retrieved <= now.addingTimeInterval(300) else { return false }
+            return !requireFresh || now.timeIntervalSince(retrieved) <= 86_400
         case let .wikidata(revision):
+            // Named resolutions and Wikidata area discovery (waterfall, lake, castle, cave, gorge).
             guard source.provider == "wikidata", source.license == "CC0", source.attribution == "Wikidata contributors",
                   id.hasPrefix("wikidata:"), wikidataId == String(id.dropFirst(9)),
-                  category == "named_place", coordinateKind == "entity_coordinate", commonsFile == nil,
+                  ["named_place", "waterfall", "lake", "castle", "cave", "gorge"].contains(category),
+                  coordinateKind == "entity_coordinate", commonsFile == nil,
                   revision > 0, revision <= 9_007_199_254_740_991,
                   let degrees = coordinatePrecisionDegrees, degrees.isFinite, degrees > 0,
                   let meters = coordinatePrecisionMeters, (1...100).contains(meters),

@@ -7,6 +7,7 @@ import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
 import {selfHostedPlaceSource} from './places.js';
+import {geoapifyPlaceSource} from './geoapifyPlaces.js';
 import {unknownAccess} from './access.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
@@ -39,14 +40,16 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const route=createDynamicItineraryRouter({provider,onPrivateReplay});
-  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent});
+  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent});
   return {
     ...(callBudget?{callBudget}:{}),
     ...(webResearchEnabled ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse})} : {}),
     ...(webResearchEnabled ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl})} : {}),
     sourceDocuments:createSourceDocumentLookup({fetchImpl,userAgent,publicFetchImpl}),
     async access(input,options){
-      const mapped=input.places.filter(p=>p.source?.provider==='openstreetmap');
+      // Geoapify does not publish the OSM version that access evidence is
+      // pinned to, so its records keep access unknown.
+      const mapped=input.places.filter(p=>p.source?.provider==='openstreetmap'&&p.source.distributor===undefined);
       let checked=[];
       // Path access needs the full public Overpass graph. When that gateway is
       // refusing or overloaded, access stays explicitly unknown instead of
