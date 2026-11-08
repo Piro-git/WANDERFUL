@@ -208,11 +208,11 @@ function samePlace(a,b) {
   return meters<=PLACE_LIMITS.sameNameMeters;
 }
 const matchOrder={exact:0,spelling:1,typo:2};
-export function parseNamedPlace(payload,request,now=Date.now()) {
+export function parseNamedPlace(payload,request,now=Date.now(),saturatedAt=PLACE_LIMITS.maximumNamedPlaces) {
   buildNamedPlaceSearch(request);
   const records=parseRecords(payload,request,now,true);
   // Saturated output may hide other identities. Never pick the first ambiguous match.
-  if(payload.elements.length>=PLACE_LIMITS.maximumNamedPlaces)return {state:'ambiguous'};
+  if(payload.elements.length>=saturatedAt)return {state:'ambiguous'};
   // Spelling variants count with exact names: "Roßtrappe" elsewhere makes "Rosstrappe" ambiguous.
   const named=records.filter(r=>r.rank.match!=='typo'),candidates=named.length?named:records;
   if(!candidates.length)return {state:'no_match_in_region'};
@@ -230,9 +230,15 @@ export function parseNamedPlace(payload,request,now=Date.now()) {
 }
 // Our own Supabase copy of the same OSM records (see scripts/osm-places). It
 // answers in Overpass's response shape, so parsing and validation are shared.
-function selfHostedRequest(source,request,named,userAgent) {
-  const bounds=sourceBoundValues(request.anchor,request.radiusMeters),line=request.corridor;
-  const body=named?{...bounds,place_name:request.name,fuzzy:true}
+// Before supabase migration 20261107120000 the RPCs take only the previous
+// parameters and the first ten kinds. A rejected call is retried once in that
+// form: exact names only (at most 6, so 6 counts as saturated) and no corridor in
+// SQL; the parser still applies the corridor, ranking and same-place merge.
+const LEGACY_KINDS=new Set(['viewpoint','peak','waterfall','lake','hut','landmark','alpine_hut','wilderness_hut','campsite','emergency_shelter']);
+function selfHostedRequest(source,request,named,userAgent,legacy=false) {
+  if(legacy&&!named&&request.kinds.some(k=>!LEGACY_KINDS.has(k)))return null;
+  const bounds=sourceBoundValues(request.anchor,request.radiusMeters),line=legacy?null:request.corridor;
+  const body=named?{...bounds,place_name:request.name,...(legacy?{}:{fuzzy:true})}
     :{...bounds,kinds:request.kinds,per_kind:Math.floor(PLACE_LIMITS.maximumPlaces/request.kinds.length),
       ...(line?{line_from_lat:line.from.latitude,line_from_lon:line.from.longitude,line_to_lat:line.to.latitude,line_to_lon:line.to.longitude,corridor_meters:line.widthMeters}:{})};
   return {url:new URL(`rest/v1/rpc/${named?'osm_place_resolve':'osm_place_search'}`,source.url),
@@ -256,11 +262,18 @@ function createSourceLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,s
         :{url:new URL('https://overpass-api.de/api/interpreter'),
           init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()}};
       stage=named?'planner_resolve_http':'planner_search_http';
-      const payload=await fetchBoundedJson({url,fetchImpl,signal,init,
+      const read=(url,init)=>fetchBoundedJson({url,fetchImpl,signal,init,
         deadlineMs:PLACE_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:PLACE_LIMITS.maximumResponseBytes,
         maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
+      let payload,legacy=false;
+      try{payload=await read(url,init);}
+      catch(error){
+        const previous=selfHosted&&error?.code==='provider_rejected'&&!signal?.aborted?selfHostedRequest(selfHosted,request,named,userAgent,true):null;
+        if(!previous)throw error;
+        payload=await read(previous.url,previous.init);legacy=true;
+      }
       stage=named?'planner_resolve_response':'planner_search_response';
-      return named?parseNamedPlace(payload,request,now()):parsePlaces(payload,request,now());
+      return named?parseNamedPlace(payload,request,now(),legacy?6:PLACE_LIMITS.maximumNamedPlaces):parsePlaces(payload,request,now());
     } catch(error){if(error instanceof Error)error.privateResearchStage=stage;throw error;}
   };
 }

@@ -291,3 +291,27 @@ test('transform.py assigns the new kinds, keeps bathing places and the Wikipedia
  assert.deepEqual(parsed,[[1,'rock'],[2,'castle'],[3,'swimming'],[4,'food']]);
  assert.ok(rows[0].includes('""wikipedia"": ""de:Ilsestein""'));assert.ok(!rows[3].includes('cuisine'));
 });
+
+test('before the database migration a rejected call is retried once in the previous RPC form',async()=>{
+ const source={url:'https://fixture.supabase.co/',key:'sb_publishable_fixture_key_0000'};
+ // Previous RPCs: 6 search / 5 resolve parameters, ten kinds, exact names, at most 6 records.
+ const previousRpc=elements=>{const calls=[];return {calls,fetchImpl:async(url,init)=>{
+  const body=JSON.parse(init.body);calls.push(body);
+  const legacy=String(url).endsWith('osm_place_resolve')?Object.keys(body).length===5:Object.keys(body).length===6&&body.kinds.every(k=>!['castle','cave','gorge','rock','food','swimming','spring'].includes(k));
+  if(!legacy)return Response.json({code:'PGRST202',message:'Could not find the function'},{status:404});
+  return Response.json(payload(String(url).endsWith('osm_place_resolve')?elements.filter(e=>Object.values(e.tags).includes(body.place_name)):elements));}};};
+ const corridorSearch=previousRpc(Object.values(harz));
+ const found=await createDynamicPlaceSearch({...corridorSearch,userAgent:'Fixture/1.0',now:()=>now,selfHosted:source})(initialPlaceSearch(ilsenburgToBrocken));
+ assert.equal(corridorSearch.calls.length,2);assert.equal(corridorSearch.calls[1].corridor_meters,undefined);
+ assert.equal(found[0].name,'Ilsefälle');assert.ok(!found.some(p=>p.name==='Brockenblick'));
+ const resolver=previousRpc([heide.wilsederView,heide.wilsederPeak]);
+ const wilseder=await createNamedPlaceResolver({...resolver,userAgent:'Fixture/1.0',now:()=>now,selfHosted:source})(named(undeloh,'Wilseder Berg'));
+ assert.deepEqual(resolver.calls.map(c=>c.fuzzy),[true,undefined]);assert.equal(wilseder.state,'resolved');
+ // The previous resolve RPC stops at 6 records, so 6 may hide another identity.
+ const six=previousRpc(Array.from({length:6},(_,i)=>({...structuredClone(harz.ilsesteinView),id:100+i})));
+ assert.equal((await createNamedPlaceResolver({...six,userAgent:'Fixture/1.0',now:()=>now,selfHosted:source})(named(ilsenburg,'Ilsestein'))).state,'ambiguous');
+ // New kinds cannot be asked in the previous form: the rejection stands.
+ const castles=previousRpc([]);
+ await assert.rejects(createDynamicPlaceSearch({...castles,userAgent:'Fixture/1.0',now:()=>now,selfHosted:source})({anchor:ilsenburg,radiusMeters:5000,kinds:['castle']}),{code:'provider_rejected'});
+ assert.equal(castles.calls.length,1);
+});

@@ -1,7 +1,7 @@
 # Finding the right places (Agent 2) — 2026-11-07
 
 - Task / branch: `claude/guide-places` (from `main` d118fd4)
-- Status: ready for review
+- Status: ready for review; database migration not yet applied (tool declined)
 - Last writer: local; handed off to the coordinator thread
 - Goal: the planner gets the places a local would name — along the whole route,
   best-known first, under slightly different spellings, and more kinds of highlight.
@@ -42,13 +42,18 @@
   prominence functions, generated `name_keys` column + GIN index, `osm_place_search`
   with optional corridor parameters, `osm_place_resolve` with optional `fuzzy`.
   Old 6/5-parameter calls keep working and exact resolution is unchanged.
+- **Order-independent merge**: if the RPC rejects the new form (migration missing),
+  the backend retries once in the previous form — exact names (6 = saturated), no
+  SQL corridor; the parser still filters the corridor, ranks and merges same-place
+  records. New kinds cannot be asked that way and stay rejected (no invented empty).
 
 ## Checks
 
-- Backend `npm test`: baseline on main 2172 tests / 9 failing. Branch: 2187 tests,
-  same 9 failing; once a git-attestation test (`staging readiness V1`) failed under
-  full-suite load, it passes alone 3/3 and touches no place code. `npm run build` ok.
-- New `test/placeDiscovery.test.js` (15 tests) with real OSM records from the copy:
+- Backend `npm test`: baseline on main 2172 tests / 9 failing. Branch: 2188 tests,
+  same 9 failing; additionally `staging readiness V1` (git commands with 8 s timeout)
+  failed under full-suite load twice and passes alone 4/4; it touches no place code.
+  `npm run build` ok.
+- New `test/placeDiscovery.test.js` (16 tests) with real OSM records from the copy:
   Ilsenburg → Brocken corridor, Thale viewpoints ranking, Ilsestein ×5, Bismarckklippe,
   Brockenkinder, Wilseder Berg, Hexentanzplatz, Rosstrappe/Roßtrappe, Wilhelmsblick and
   Steinköpfe (stay ambiguous), new kinds, transform.py, SQL allow-list, planner flow.
@@ -58,13 +63,25 @@
   Ilsefälle, Bismarkklippe → Bismarckklippe, unknown name → empty; 0.1–0.6 s without
   the index. A dry run that included `DROP FUNCTION`/`ALTER TABLE` was declined by the
   tool, so that dry run used `pg_temp` copies.
+- Supabase `apply_migration` for `osm_places_ranking_v2` was **declined** by the tool
+  (as was the dry run with `DROP`/`ALTER`), so the database is unchanged. The OSM
+  refresh workflow was therefore not started either (it was planned after the
+  migration; without it the live RPC cannot query the new kinds).
+- Size: only 38 named bathing places/swimming areas exist in the three states
+  (Overpass count 2026-11-08); the other new kinds are already in the copy (castle/ruins
+  1517, cave 165, rock/cliff/stone ~1400, spring 1250, food ~18.7k rows). The
+  `name_keys` column + index add an estimated < 10 MB; DB today 103 MB of 500 MB.
 - Not run: live planning (coordinator does it after merge), iOS (no app change).
 
 ## Remaining and next action
 
-See the PR for the migration/refresh state. Order: migration → OSM refresh from this
-branch (new kinds, Wikipedia tag) → merge backend. The daily refresh from `main`
-reloads without the new kinds until this branch is merged. Open: `resolve_named_place`
+1. Owner applies `supabase/migrations/20261107120000_osm_places_ranking_v2.sql`
+   (Supabase SQL editor or an approved `apply_migration`). Safe with the live backend.
+   The `ALTER TABLE` rewrites the 107k-row table once (seconds, brief lock).
+2. `gh workflow run osm-places-refresh.yml -R Piro-git/WANDERFUL --ref claude/guide-places`
+   to load the new kinds and the Wikipedia tag; check rows and DB size.
+3. Merge (works before or after 1/2 thanks to the fallback; full benefit after both).
+   The daily refresh from `main` reloads without the new kinds until this is merged. Open: `resolve_named_place`
 still searches around the start only; one-way routes over ~30 km straight line are
 only partly covered by one 20 km circle; places outside the three states need Agent 3.
 
