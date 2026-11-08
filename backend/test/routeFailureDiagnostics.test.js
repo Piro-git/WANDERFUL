@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner.js';
-import {safePrivateFailure,createPrivatePlanningLogger} from '../src/ownerAccess/privatePlanningDiagnostics.js';
+import {safePrivateFailure,safePrivateProgress,createPrivatePlanningLogger} from '../src/ownerAccess/privatePlanningDiagnostics.js';
 const secret='PRIVATE_PROMPT_URL_COORDINATES_MODEL_PROSE';
 const request={prompt:secret,anchor:{latitude:57.2,longitude:-4.7},intent:{routeType:'loop',activityType:'hiking',targetDistanceKm:15}};
 const place={id:'osm:node:1',name:secret,coordinate:{latitude:57.21,longitude:-4.69},source:{provider:'openstreetmap',url:'https://www.openstreetmap.org/node/1'}};
@@ -36,13 +36,24 @@ test('single route cap preserves validated measurements and signed target deviat
 for(const [limits,blockedBy] of [[{routes:2,generations:3},'generations_exhausted'],[{routes:2,toolCalls:2},'tool_calls_exhausted'],[{routes:2,deadlineMs:1000},'deadline_insufficient']])test('terminal revision blocker: '+blockedBy,async()=>{
  const {d,routes}=await run({limits});assert.equal(d.diagnosticRevisionBlockedBy,blockedBy);assert.equal(routes,1);
 });
-for(const decision of ['reject','revise'])test('quality decision is separate from router rejection: '+decision,async()=>{
- const {d,routes,reviews}=await run({decision});assert.equal(d.diagnosticStage,'planner_quality');assert.equal(d.diagnosticRouteSource,'quality_review');
- assert.equal(d.diagnosticRouteReason,decision==='reject'?'quality_rejected':'quality_revision_requested');assert.equal(d.diagnosticRevisionBlockedBy,'routes_exhausted');assert.equal(routes,1);assert.equal(reviews,1);
+test('quality decision is separate from router rejection: reject',async()=>{
+ const {d,routes,reviews}=await run({decision:'reject'});assert.equal(d.diagnosticStage,'planner_quality');assert.equal(d.diagnosticRouteSource,'quality_review');
+ assert.equal(d.diagnosticRouteReason,'quality_rejected');assert.equal(d.diagnosticRevisionBlockedBy,'routes_exhausted');assert.equal(routes,1);assert.equal(reviews,1);
 });
-test('quality rejection can occur with revision available or quality allowance exhausted',async()=>{
+test('quality rejection can occur with revision available',async()=>{
  assert.equal((await run({decision:'reject',limits:{routes:2}})).d.diagnosticRevisionBlockedBy,'available');
- assert.equal((await run({decision:'revise',limits:{routes:2,qualityReviews:1}})).d.diagnosticRevisionBlockedBy,'quality_reviews_exhausted');
+});
+// A revise request that can no longer be served is not a usable final answer: the
+// measured route is delivered and only the closed fallback reason is logged.
+for(const limits of [{},{routes:2,qualityReviews:1}])test('a final revise keeps the measured route: '+JSON.stringify(limits),async()=>{
+ let progress,reviews=0,turns=0;
+ const deps={search:async()=>[place],interact:async()=>({steps:[++turns===1?
+  {type:'function_call',id:'s',name:'search_places',arguments:{radiusMeters:1000,kinds:['viewpoint']}}:
+  {type:'function_call',id:'r',name:'route_itinerary',arguments:{placeIds:[place.id]}}]}),
+  route:async()=>({accepted:true,statistics}),reviewPlan:async()=>{reviews++;return {decision:'revise',summary:secret,remainingWishes:[],evidenceIds:[]};}};
+ const result=await planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,routes:1,...limits},onPrivateDiagnostic:v=>{progress=safePrivateProgress(v);}});
+ assert.equal(result.qualityReview.reviewedBy,'application');assert.equal(reviews,1);
+ assert.equal(progress.diagnosticQualityFallback,'quality_revision_at_final_review');assert.ok(!JSON.stringify(result.qualityReview).includes(secret));
 });
 test('reservation failure carries no route rejection or fabricated measurement',async()=>{
  const {d,routes}=await run({limits:{generations:2}});assert.equal(d.diagnosticRouteSource,'review_reservation');assert.equal(d.diagnosticReason,'review_reservation');

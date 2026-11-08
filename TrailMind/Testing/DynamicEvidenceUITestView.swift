@@ -52,6 +52,18 @@ struct DynamicEvidenceUITestView: View {
         return route
     }()
 
+    /// Synthetic wish check covering every row state for layout verification.
+    private static let syntheticWishCoverage = RouteWishCoverage(schemaVersion: 1, language: "de", items: [
+        .init(id: "kind:waterfall", type: .kind, wish: "waterfall", status: .onRoute, reason: nil,
+              place: .init(id: "osm:node:1", name: "Offline source fixture 1", category: "waterfall", role: .stop, alongRouteMeters: 3_160, distanceFromRouteMeters: 0)),
+        .init(id: "kind:viewpoint", type: .kind, wish: "viewpoint", status: .onRoute, reason: nil,
+              place: .init(id: "osm:node:9", name: "Synthetic passed viewpoint", category: "viewpoint", role: .passed, alongRouteMeters: 5_400, distanceFromRouteMeters: 70)),
+        .init(id: "kind:food", type: .kind, wish: "food", status: .notFound, reason: .notMappedInSearchArea, place: nil),
+        .init(id: "kind:castle", type: .kind, wish: "castle", status: .notOnRoute, reason: .outsideDistance,
+              place: .init(id: "osm:node:8", name: "Synthetic ruin", category: "castle", role: .candidate, alongRouteMeters: nil, distanceFromRouteMeters: 4_200)),
+        .init(id: "place:0", type: .place, wish: "Synthetic summit", status: .notFound, reason: .ambiguousMatch, place: nil),
+        .init(id: "trail:0", type: .trail, wish: "Synthetic Trail Way", status: .notChecked, reason: .trailNotChecked, place: nil)])
+
     private var stayEvidence: RouteStays? {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("TrailMindTests/Fixtures/route-stays-offline.json")
@@ -100,7 +112,11 @@ struct DynamicEvidenceUITestView: View {
         } else {
             NavigationStack {
                 ScrollView {
-                    if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-stays") {
+                    if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-wishes") {
+                        RouteWishCoverageView(coverage: Self.syntheticWishCoverage,
+                            copy: RouteLocalizedCopy(route: route, language: ProcessInfo.processInfo.arguments.contains("--trailmind-ui-wishes-de") ? .german : .english))
+                            .padding(20)
+                    } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-stays") {
                         RouteStaysView(evidence: stayEvidence)
                             .environment(\.locale, Locale(identifier: ProcessInfo.processInfo.arguments.contains("--trailmind-ui-stays-de") ? "de_DE" : "en_US"))
                             .padding(20)

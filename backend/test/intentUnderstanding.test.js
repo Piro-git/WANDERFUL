@@ -88,9 +88,53 @@ describe("intent understanding", () => {
     assert.equal(understanding.maximumDurationMinutes, 180);
     assert.equal(understanding.maximumElevationGainMeters, null);
     assert.deepEqual(sanitizeUnderstanding("not an object"), {
-      summary: null, mustVisitPlaces: [], companions: [], wishes: [],
+      summary: null, mustVisitPlaces: [], companions: [], wishes: [], wishKinds: [], namedTrails: [],
       maximumDistanceKm: null, maximumDurationMinutes: null, maximumElevationGainMeters: null
     });
+  });
+
+  it("keeps only listed wish kinds and trail names the user actually wrote", () => {
+    const understanding = sanitizeUnderstanding(
+      {
+        mustVisitPlaces: ["Heinrich-Heine-Weg", "Brocken"],
+        wishKinds: ["waterfall", "castle", "waterfall", "forest", "scenic", 7],
+        namedTrails: ["Heinrich-Heine-Weg", "heinrich-heine-weg", "Harzer Hexenstieg", "Goetheweg"]
+      },
+      {},
+      "Über den Heinrich-Heine-Weg auf den Brocken, mit Wasserfall und Burgruine"
+    );
+    assert.deepEqual(understanding.wishKinds, ["waterfall", "castle"]);
+    // Invented trails are dropped; a named trail is never also a destination.
+    assert.deepEqual(understanding.namedTrails, ["Heinrich-Heine-Weg"]);
+    assert.deepEqual(understanding.mustVisitPlaces, ["Brocken"]);
+  });
+
+  it("derives wish kinds for realistic German and English requests", () => {
+    const kinds = (text, wishKinds = []) =>
+      sanitizeIntent(modelOutput({ rawPrompt: text, understanding: { ...modelOutput().understanding, mustVisitPlaces: [], wishKinds } }), text, {})
+        .understanding.wishKinds;
+    // The model's reading is primary; the deterministic net only adds unambiguous words.
+    assert.deepEqual(kinds("Ich möchte im Harz über den Brocken wandern und noch einen Wasserfall sehen"), ["waterfall"]);
+    assert.deepEqual(kinds("Rundtour ab Thale mit Aussicht, Burgruine und gern einer Einkehr am Ende"), ["viewpoint", "castle", "food"]);
+    assert.deepEqual(kinds("Wanderung zur Baumannshöhle und durch die Bodeschlucht"), ["cave", "gorge"]);
+    assert.deepEqual(kinds("A loop from Keswick with a waterfall, a summit and a pub for lunch"), ["waterfall", "peak", "food"]);
+    assert.deepEqual(kinds("Hike near Ambleside where we can swim in a lake", ["lake"]), ["lake", "swimming"]);
+    // Place names and verbs that only look like wishes stay untouched.
+    assert.deepEqual(kinds("Von Essen nach Baden-Baden durch Ilsenburg"), []);
+    assert.deepEqual(kinds("I want to see Wernigerode in spring"), []);
+  });
+
+  it("returns the Brocken-and-waterfall request as a destination plus a waterfall kind", () => {
+    const text = "Ich möchte im Harz über den Brocken wandern und noch einen Wasserfall sehen";
+    const intent = sanitizeIntent(modelOutput({
+      routeType: "loop", startLocationQuery: null, regionQuery: "Harz", targetDistanceKm: null, desiredFeatures: ["water"], rawPrompt: text,
+      understanding: { summary: "Wanderung im Harz über den Brocken mit einem Wasserfall unterwegs.", mustVisitPlaces: ["Brocken"], companions: [], wishes: [],
+        wishKinds: ["waterfall"], namedTrails: [], maximumDistanceKm: null, maximumDurationMinutes: null, maximumElevationGainMeters: null }
+    }), text, {});
+    assert.equal(intent.regionQuery, "Harz");
+    assert.deepEqual(intent.understanding.mustVisitPlaces, ["Brocken"]);
+    assert.deepEqual(intent.understanding.wishKinds, ["waterfall"]);
+    assert.deepEqual(intent.desiredFeatures, ["water"]);
   });
 
   it("keeps the target inside a stated maximum and defaults the activity to hiking", () => {
@@ -140,6 +184,18 @@ describe("research request understanding", () => {
   it("is optional and accepted only in its bounded shape", () => {
     assert.doesNotThrow(() => validateDynamicRequest(request));
     assert.deepEqual(validateDynamicRequest({ ...request, understanding }).understanding, understanding);
+    // wishKinds and namedTrails are optional, so older clients stay valid.
+    const extended = { ...understanding, wishKinds: ["food", "waterfall"], namedTrails: ["Heinrich-Heine-Weg"] };
+    assert.deepEqual(validateDynamicRequest({ ...request, understanding: extended }).understanding, extended);
+    for (const invalid of [
+      { ...understanding, wishKinds: ["scenic"] },
+      { ...understanding, wishKinds: ["food", "food"] },
+      { ...understanding, wishKinds: "food" },
+      { ...understanding, namedTrails: ["A", "B", "C", "D"] },
+      { ...understanding, namedTrails: ["<b>Weg</b>"] }
+    ]) {
+      assert.throws(() => validateDynamicRequest({ ...request, understanding: invalid }), { code: "invalid_request" });
+    }
     const { summary: _summary, ...withoutSummary } = understanding;
     assert.doesNotThrow(() => validateDynamicRequest({ ...request, understanding: withoutSummary }));
     for (const invalid of [

@@ -644,6 +644,8 @@ nonisolated private struct PersistedRoute: Codable {
     let routeStays: RouteStays?
     let dynamicResearchExplanation: String?
     let dynamicRouteOutcome: PersistedDynamicRouteOutcome?
+    /// Optional additive field: mapped names, closed states and measurements only.
+    let wishCoverage: RouteWishCoverage?
 
     @MainActor init(route: TrailRoute, createdAt: Date, savedAt: Date) {
         schemaVersion = LocalSavedRouteStore.currentSchemaVersion
@@ -678,6 +680,7 @@ nonisolated private struct PersistedRoute: Codable {
         dynamicResearchExplanation = nil
         // Store only the validated planning status, never localized or model prose.
         dynamicRouteOutcome = route.dynamicRouteOutcome.map(PersistedDynamicRouteOutcome.init)
+        wishCoverage = route.wishCoverage
     }
 
     @MainActor var snapshot: SavedRouteSnapshot {
@@ -735,6 +738,11 @@ nonisolated private struct PersistedRoute: Codable {
             route.dynamicResearchExplanation = dynamicResearchExplanation
             if schemaVersion == LocalSavedRouteStore.currentSchemaVersion {
                 route.dynamicRouteOutcome = try dynamicRouteOutcome?.value
+                // A stored check that no longer matches its route is dropped, not trusted.
+                route.wishCoverage = wishCoverage.flatMap {
+                    $0.validate(routeDistanceMeters: route.distanceKilometers * 1_000,
+                                stopIDs: Set((dynamicResearchStops ?? []).map(\.id))) ? $0 : nil
+                }
             }
             try BackendDynamicResearchPlanningClient.validateStoredEvidence(route.dynamicResearchStops)
             try PersistedRouteValidator.validate(route)
