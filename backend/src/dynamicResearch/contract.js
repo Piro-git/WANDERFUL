@@ -1,19 +1,23 @@
 import {validCoordinate} from './places.js';
-import {UNDERSTANDING_COMPANIONS} from '../intentSchema.js';
+import {UNDERSTANDING_COMPANIONS,WISH_KINDS} from '../intentSchema.js';
 const fail=()=>{throw Object.assign(new TypeError('invalid_request'),{code:'invalid_request'});};
 function fields(value,required,optional=[]) {
   if(!value||typeof value!=='object'||Array.isArray(value)||required.some(k=>!Object.hasOwn(value,k))||Object.keys(value).some(k=>![...required,...optional].includes(k)))fail();
 }
 function coordinate(value) {fields(value,['latitude','longitude']);if(!validCoordinate(value))fail();}
 // The intent step's restatement. Clients send it only when /api/parse-intent returned it.
+// wishKinds and namedTrails are optional so older clients stay valid.
 function understanding(value) {
-  fields(value,['mustVisitPlaces','companions','wishes'],['summary']);
+  fields(value,['mustVisitPlaces','companions','wishes'],['summary','wishKinds','namedTrails']);
   const text=(x,max)=>typeof x==='string'&&x.trim()&&x.length<=max&&!/[<>\u0000-\u001f]/.test(x);
   if(value.summary!==undefined&&value.summary!==null&&!text(value.summary,200))fail();
-  for(const [key,count,max] of [['mustVisitPlaces',3,80],['wishes',6,60]]) {
+  for(const [key,count,max] of [['mustVisitPlaces',3,80],['wishes',6,60],['namedTrails',3,80]]) {
     const list=value[key];
+    if(key==='namedTrails'&&list===undefined)continue;
     if(!Array.isArray(list)||list.length>count||list.some(x=>!text(x,max))||new Set(list).size!==list.length)fail();
   }
+  const kinds=value.wishKinds;
+  if(kinds!==undefined&&(!Array.isArray(kinds)||kinds.length>8||new Set(kinds).size!==kinds.length||kinds.some(x=>!WISH_KINDS.includes(x))))fail();
   const companions=value.companions;
   if(!Array.isArray(companions)||companions.length>UNDERSTANDING_COMPANIONS.length||new Set(companions).size!==companions.length||
     companions.some(x=>!UNDERSTANDING_COMPANIONS.includes(x)))fail();

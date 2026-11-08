@@ -78,6 +78,10 @@ final class SavedRouteStoreTests: XCTestCase {
         var review = try XCTUnwrap(payload["qualityReview"] as? [String: Any])
         review["decision"] = "partial"
         payload["qualityReview"] = review
+        payload["wishCoverage"] = ["schemaVersion": 1, "language": "de", "items": [
+            ["id": "kind:viewpoint", "type": "kind", "wish": "viewpoint", "status": "on_route", "reason": NSNull(),
+             "place": ["id": "osm:node:1", "name": "Offline source fixture 1", "category": "viewpoint", "role": "stop", "alongRouteMeters": 1_234, "distanceFromRouteMeters": 0]],
+            ["id": "kind:food", "type": "kind", "wish": "food", "status": "not_found", "reason": "not_mapped_in_search_area", "place": NSNull()]]]
         envelope["route"] = payload
         let request = RoutePlanningRequest(routeType: .loop, startQuery: "Offline village", endQuery: nil,
             activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6,
@@ -93,6 +97,8 @@ final class SavedRouteStoreTests: XCTestCase {
         let restored = try XCTUnwrap(result.snapshots.first?.route)
         XCTAssertEqual(result.skippedRecordCount, 0)
         XCTAssertEqual(restored.dynamicRouteOutcome, route.dynamicRouteOutcome)
+        XCTAssertNotNil(route.wishCoverage)
+        XCTAssertEqual(restored.wishCoverage, route.wishCoverage, "The wish check survives saving and loading.")
         XCTAssertEqual(restored.title, route.title)
         XCTAssertEqual(restored.path, route.path)
         XCTAssertEqual(restored.distanceKilometers, route.distanceKilometers)

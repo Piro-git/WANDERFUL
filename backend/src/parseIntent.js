@@ -1,6 +1,7 @@
 import {safeIntentDiagnostic} from './intentDiagnostics.js';
 import {
   UNDERSTANDING_COMPANIONS,
+  WISH_KINDS,
   DEFAULT_GOOGLE_MODEL,
   DEFAULT_OPENROUTER_MODEL,
   GOOGLE_INTERACTIONS_URL,
@@ -52,6 +53,13 @@ Character of the outing
 - understanding.companions: children, dog, seniors, stroller, wheelchair, beginners, only when mentioned or clearly implied ("mit meiner Tochter", "mit Oma", "mit Hund", "Kinderwagen").
 - understanding.mustVisitPlaces: up to 3 named places the user wants to pass or reach, other than the start and end ("über die Ilsefälle", "zum Brocken", "via Castle Rock"). Use the name as the user wrote it. Generic things ("ein Wasserfall", "Highlights", "a lake") are wishes, not places.
 - understanding.wishes: up to 6 short noun phrases, in the user's language, for other concrete wishes not covered above ("Einkehr", "Badestelle", "Burgruine", "Höhle", "Picknickplatz", "mit Öffis erreichbar", "Herbstwald").
+- understanding.wishKinds: the kinds of mapped places the user wants to see or stop at on the way, from this list only:
+  viewpoint (Aussicht, Aussichtspunkt, Panorama, Weitblick, view), peak (Gipfel, summit), waterfall (Wasserfall), lake (See, Bergsee, Weiher, lake),
+  hut (Hütte, Berghütte, Schutzhütte), landmark (Denkmal, monument), castle (Burg, Schloss, Ruine, Burgruine, castle, ruin), cave (Höhle, cave),
+  gorge (Schlucht, Klamm, gorge), rock (Felsen, Klippe, Felsformation, cliff), food (Einkehr, Restaurant, Café, Biergarten, Gasthaus, bewirtschaftete Hütte, somewhere to eat),
+  swimming (Badestelle, Badesee, baden, schwimmen, swim), spring (Quelle, spring).
+  Add a kind for generic wishes ("einen Wasserfall sehen" → waterfall, "mit Einkehr" → food) and also for the kind of a named place when the user says it ("Burgruine Regenstein" → castle). Never add a kind the user did not ask for. Forest, quiet, sunset and other non-place wishes have no kind.
+- understanding.namedTrails: up to 3 named hiking trails or long-distance paths the user wants to follow, as written ("Heinrich-Heine-Weg", "Harzer Hexenstieg", "West Highland Way"). Generic words like Rundweg, Wanderweg or Pfad are not names. A named trail is never a mustVisitPlace.
 
 Summary and confidence
 - understanding.summary: one short, friendly sentence (max 140 characters) in the user's language that restates what you understood: activity, shape, place, size, the most important wishes and companions. State only what the user asked for; never promise conditions, safety, views or availability. Null if the request is not about an outdoor outing.
@@ -60,9 +68,9 @@ Summary and confidence
 
 Examples (other fields null or empty):
 1. "Ich will mit den Kids (5 und 8) am Sonntag was Schönes rund um Ilsenburg machen, nicht zu lang, gern mit Wasserfall"
-→ hiking, loop, start "Ilsenburg", difficulty "easy", desiredFeatures ["water"], understanding: companions ["children"], wishes [], summary "Kinderfreundliche, kurze Rundwanderung ab Ilsenburg mit Wasserfall."
+→ hiking, loop, start "Ilsenburg", difficulty "easy", desiredFeatures ["water"], understanding: companions ["children"], wishes [], wishKinds ["waterfall"], summary "Kinderfreundliche, kurze Rundwanderung ab Ilsenburg mit Wasserfall."
 2. "Rundtour von Ilsenburg über die Ilsefälle auf den Brocken, max 20 km, gern mit Einkehr"
-→ hiking, loop, start "Ilsenburg", targetDistanceKm 20, understanding: maximumDistanceKm 20, mustVisitPlaces ["Ilsefälle", "Brocken"], wishes ["Einkehr"], summary "Rundwanderung ab Ilsenburg über die Ilsefälle zum Brocken, höchstens 20 km, mit Einkehr."
+→ hiking, loop, start "Ilsenburg", targetDistanceKm 20, understanding: maximumDistanceKm 20, mustVisitPlaces ["Ilsefälle", "Brocken"], wishes ["Einkehr"], wishKinds ["food"], summary "Rundwanderung ab Ilsenburg über die Ilsefälle zum Brocken, höchstens 20 km, mit Einkehr."
 3. "Feierabendrunde joggen im Stadtwald Eilenriede, flach"
 → trailRunning, loop, start "Eilenriede, Hannover", targetDurationMinutes 90, desiredFeatures ["forest"], avoidFeatures ["steepClimbs"], summary "Flache Feierabend-Laufrunde im Stadtwald Eilenriede, etwa 90 Minuten."
 4. "Gravel ride from Keswick to Ambleside, 40-50 km, quiet lanes please"
@@ -71,6 +79,10 @@ Examples (other fields null or empty):
 → hiking, loop, region "Sächsische Schweiz", targetDurationMinutes 210, understanding: companions ["dog"], maximumElevationGainMeters 500, summary "Halbtageswanderung mit Hund in der Sächsischen Schweiz, höchstens 500 Höhenmeter."
 6. "Was Schönes zum Abschalten am Wochenende"
 → hiking, routeType null, all locations null, desiredFeatures ["quiet"], confidence 0.3, summary "Ruhige Wanderung zum Abschalten am Wochenende – der Ort fehlt noch."
+7. "Ich möchte im Harz über den Brocken wandern und noch einen Wasserfall sehen"
+→ hiking, loop, region "Harz", desiredFeatures ["water"], understanding: mustVisitPlaces ["Brocken"], wishKinds ["waterfall"], summary "Wanderung im Harz über den Brocken mit einem Wasserfall unterwegs."
+8. "Hike a stretch of the West Highland Way from Kinlochleven to Fort William, with a waterfall and a pub at the end"
+→ hiking, pointToPoint, start "Kinlochleven", end "Fort William", desiredFeatures ["water"], understanding: namedTrails ["West Highland Way"], wishes ["pub"], wishKinds ["waterfall", "food"], summary "Hike on the West Highland Way from Kinlochleven to Fort William with a waterfall and a pub."
 `.trim();
 
 const ALLOWED_ACTIVITY_TYPES = new Set(["hiking", "trailRunning", "biking"]);
@@ -93,12 +105,15 @@ const ALLOWED_AVOID_FEATURES = new Set([
 ]);
 const ALLOWED_TRANSPORT_MODES = new Set(["walking", "cycling"]);
 const ALLOWED_COMPANIONS = new Set(UNDERSTANDING_COMPANIONS);
+const ALLOWED_WISH_KINDS = new Set(WISH_KINDS);
 const UNDERSTANDING_LIMITS = Object.freeze({
   summaryLength: 200,
   mustVisitPlaces: 3,
   placeLength: 80,
   wishes: 6,
-  wishLength: 60
+  wishLength: 60,
+  wishKinds: 8,
+  namedTrails: 3
 });
 const FORBIDDEN_OUTPUT_KEYS = new Set([
   "geometry",
@@ -616,7 +631,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     startLocationQuery,
     endLocationQuery,
     regionQuery
-  });
+  }, rawPrompt);
 
   return {
     // Hiking is Wanderful's default outing; the app still applies a saved profile
@@ -641,7 +656,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
 
 /// The model's restatement of the request. Every value stays a requested preference:
 /// it guides research and is shown back to the user, but is never treated as a fact.
-export function sanitizeUnderstanding(rawUnderstanding, locations = {}) {
+export function sanitizeUnderstanding(rawUnderstanding, locations = {}, rawPrompt = null) {
   const raw = rawUnderstanding && typeof rawUnderstanding === "object" && !Array.isArray(rawUnderstanding)
     ? rawUnderstanding
     : {};
@@ -651,8 +666,14 @@ export function sanitizeUnderstanding(rawUnderstanding, locations = {}) {
       .map((value) => comparableText(value))
       .filter(Boolean)
   );
+  // A trail name the user never wrote is not theirs (same grounding as locations).
+  const namedTrails = uniqueTexts(raw.namedTrails, UNDERSTANDING_LIMITS.placeLength)
+    .filter((trail) => rawPrompt === null || groundedLocationOrNull(trail, rawPrompt) !== null)
+    .filter((trail) => !locationKeys.has(comparableText(trail)))
+    .slice(0, UNDERSTANDING_LIMITS.namedTrails);
+  const trailKeys = new Set(namedTrails.map(comparableText));
   const mustVisitPlaces = uniqueTexts(raw.mustVisitPlaces, UNDERSTANDING_LIMITS.placeLength)
-    .filter((place) => !locationKeys.has(comparableText(place)))
+    .filter((place) => !locationKeys.has(comparableText(place)) && !trailKeys.has(comparableText(place)))
     .slice(0, UNDERSTANDING_LIMITS.mustVisitPlaces);
   const wishes = uniqueTexts(raw.wishes, UNDERSTANDING_LIMITS.wishLength)
     .slice(0, UNDERSTANDING_LIMITS.wishes);
@@ -662,6 +683,8 @@ export function sanitizeUnderstanding(rawUnderstanding, locations = {}) {
     mustVisitPlaces,
     companions: uniqueAllowed(raw.companions, ALLOWED_COMPANIONS),
     wishes,
+    wishKinds: uniqueAllowed(raw.wishKinds, ALLOWED_WISH_KINDS).slice(0, UNDERSTANDING_LIMITS.wishKinds),
+    namedTrails,
     maximumDistanceKm: saneNumberOrNull(raw.maximumDistanceKm, 0.5, 100),
     maximumDurationMinutes: saneNumberOrNull(raw.maximumDurationMinutes, 10, 1440),
     maximumElevationGainMeters: saneNumberOrNull(raw.maximumElevationGainMeters, 10, 5000)
@@ -777,6 +800,10 @@ export function repairIntent(rawIntent, rawPrompt) {
     companions: [
       ...(Array.isArray(understanding.companions) ? understanding.companions : []),
       ...companionsFromPrompt(normalized)
+    ],
+    wishKinds: [
+      ...(Array.isArray(understanding.wishKinds) ? understanding.wishKinds : []),
+      ...wishKindsFromPrompt(normalized)
     ]
   };
 
@@ -796,6 +823,26 @@ function companionsFromPrompt(normalized) {
     companions.push("seniors");
   }
   return companions;
+}
+
+/// A conservative net under the model for unambiguous place wishes. Words that are
+/// also place names or verbs ("Essen", "Baden", "see", "spring") are left to the model.
+const WISH_KIND_PATTERNS = Object.freeze([
+  ["waterfall", /\p{L}*wasserf(?:a|ä)ll\p{L}*|waterfalls?|cascades?/u],
+  ["viewpoint", /aussicht\p{L}*|\p{L}*aussichtspunkt\p{L}*|ausblick\p{L}*|panorama\p{L}*|weitblick|blick|viewpoints?|views?|lookouts?/u],
+  ["peak", /gipfel\p{L}*|summits?/u],
+  ["castle", /burg|burgen|burgruinen?|ruinen?|schloss|schlösser|castles?|ruins?/u],
+  ["cave", /\p{L}*höhlen?|caves?/u],
+  ["gorge", /\p{L}*schlucht\p{L}*|klamm|gorges?|canyons?/u],
+  ["food", /einkehr\p{L}*|einkehren|biergarten|gasthaus|gasthof|gaststätte|wirtshaus|restaurants?|cafés?|cafe|pubs?/u],
+  ["swimming", /badestellen?|badesee|badeplatz|schwimmen|swimming|swim/u],
+  ["spring", /\p{L}*quellen?/u]
+]);
+function wishKindsFromPrompt(normalized) {
+  const words = ` ${normalized} `;
+  return WISH_KIND_PATTERNS
+    .filter(([, pattern]) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern.source})(?![\\p{L}\\p{N}])`, "u").test(words))
+    .map(([kind]) => kind);
 }
 
 function userPrompt(request) {

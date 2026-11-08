@@ -737,6 +737,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
         let mustVisitPlaces: [String]?
         let companions: [String]?
         let wishes: [String]?
+        let wishKinds: [String]?
+        let namedTrails: [String]?
         let maximumDistanceKm: Double?
         let maximumDurationMinutes: Double?
         let maximumElevationGainMeters: Double?
@@ -747,6 +749,9 @@ private struct RemoteAdventureIntentResponse: Decodable {
                 mustVisitPlaces: Self.texts(mustVisitPlaces, count: 3, maximumLength: 80),
                 companions: Self.unique((companions ?? []).compactMap(IntentUnderstanding.Companion.init(rawValue:))),
                 wishes: Self.texts(wishes, count: 6, maximumLength: 60),
+                // Unknown kinds from a newer backend are skipped, never guessed.
+                wishKinds: Array(Self.unique((wishKinds ?? []).compactMap(WishKind.init(rawValue:))).prefix(8)),
+                namedTrails: Self.texts(namedTrails, count: 3, maximumLength: 80),
                 maximumDistanceKm: Self.bounded(maximumDistanceKm, 0.5...100),
                 maximumDurationMinutes: Self.bounded(maximumDurationMinutes, 10...1_440),
                 maximumElevationGainMeters: Self.bounded(maximumElevationGainMeters, 10...5_000)
