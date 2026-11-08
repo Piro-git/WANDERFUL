@@ -1,5 +1,5 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
-import {distanceMeters,safeLabel,validCoordinate} from './places.js';
+import {distanceMeters,safeLabel,validCoordinate,sameNameSpelling} from './places.js';
 import {mentionsName} from './sourceDocuments.js';
 import {validateWebResearchEnvelope} from './webResearch.js';
 
@@ -61,7 +61,8 @@ export function wikidataBestRankClaims(entity,property){
 }
 function entityPlace(entity,request,now){
  if(!entity||!QID.test(entity.id??'')||entity.type!=='item'||entity.missing!==undefined||entity.redirects!==undefined||!Number.isSafeInteger(entity.lastrevid)||entity.lastrevid<1)fail();
- if(!names(entity).some(name=>normalize(name)===normalize(request.name)))return null;
+ // Spelling variants (Roßtrappe/Rosstrappe) name the same entity; other labels do not.
+ if(!names(entity).some(name=>normalize(name)===normalize(request.name)||sameNameSpelling(name,request.name)))return null;
  const all=wikidataBestRankClaims(entity,'P625');
  // Best rank is preferred if present, otherwise normal. Never select the first
  // of several best-rank coordinates or fall back from an invalid preferred value.

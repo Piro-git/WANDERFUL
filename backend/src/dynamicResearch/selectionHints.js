@@ -1,17 +1,45 @@
-import {distanceMeters,validCoordinate} from './places.js';
+import {distanceMeters,validCoordinate,PLACE_LIMITS,PLACE_SEARCH_KINDS} from './places.js';
 
-const KINDS = new Set(['viewpoint','peak','lake','waterfall','hut','landmark']);
-// Only explicit structured categories, never a prompt regex or regional default.
+// Structured wishes only, never a prompt regex or regional default. Older apps send
+// display labels ("Views"), newer ones raw values ("viewpoint"); forest, quiet and
+// sunset name no mappable place and stay with the planner as preferences.
+const FEATURE_KINDS=Object.freeze({views:['viewpoint'],view:['viewpoint'],viewpoint:['viewpoint'],
+  water:['lake','waterfall'],alpine_hut:['hut']});
+const featureKinds=value=>{
+  const key=typeof value==='string'?value.trim().toLowerCase():'';
+  return FEATURE_KINDS[key]??(PLACE_SEARCH_KINDS.includes(key)?[key]:[]);
+};
+// Default outing length per activity when the request names none (AGENTS.md defaults).
+const DEFAULT_KM=Object.freeze({hiking:10,trailRunning:8,biking:25});
+const clamp=(value,low,high)=>Math.min(high,Math.max(low,value));
+function midpoint(a,b) {
+  const lon=a.longitude+(((b.longitude-a.longitude+540)%360)-180)/2;
+  return {latitude:(a.latitude+b.latitude)/2,longitude:((lon+540)%360)-180};
+}
 export function initialPlaceSearch(request) {
-  const features=request.preferences?.desiredFeatures;
-  const target=request.intent?.targetDistanceKm;
-  if(!Array.isArray(features)||features.length>16||!Number.isFinite(target)||target<1||target>100)return null;
-  const kinds=[...new Set(features.flatMap(f=>{
-    const value=typeof f==='string'?f.toLowerCase():'';
-    return KINDS.has(value)?[value]:value==='water'?['lake','waterfall']:[];
-  }))].sort();
+  const features=request.preferences?.desiredFeatures,wishes=request.understanding?.wishKinds;
+  if(features!==undefined&&(!Array.isArray(features)||features.length>16))return null;
+  // Explicit understanding first, then the app's feature chips; at most six kinds.
+  const ordered=[...(Array.isArray(wishes)?wishes.slice(0,16):[]),...(features??[])].flatMap(featureKinds);
+  const kinds=[...new Set(ordered)].slice(0,6).sort();
   if(!kinds.length)return null;
-  return {radiusMeters:Math.min(20000,Math.max(250,Math.round(target*500))),kinds};
+  const requested=[request.intent?.targetDistanceKm,request.constraints?.maximumDistanceKm].find(km=>Number.isFinite(km)&&km>=1&&km<=100)??null;
+  const end=request.intent?.routeType==='pointToPoint'&&validCoordinate(request.end)&&validCoordinate(request.anchor)?request.end:null;
+  const direct=end?distanceMeters(request.anchor,end):0;
+  // A loop stays around its start: no point of a loop of length L is farther than L/2.
+  if(!end||direct<500) {
+    const target=requested??DEFAULT_KM[request.intent?.activityType]??DEFAULT_KM.hiking;
+    return {radiusMeters:clamp(Math.round(target*500),250,PLACE_LIMITS.maximumRadiusMeters),kinds};
+  }
+  // A one-way route of length L stays inside the ellipse with foci start and end;
+  // a band of its half-width around the straight line contains that ellipse.
+  // A stated length above the line sets L (trails are never perfectly straight);
+  // otherwise assume a typical 1.4x trail detour. The circle around the midpoint
+  // covers the band up to the 20 km source radius; beyond that the ends fall outside.
+  const length=requested!==null&&requested*1000>direct?Math.max(requested*1000,direct*1.05):direct*1.4;
+  const widthMeters=Math.round(clamp(Math.sqrt((length/2)**2-(direct/2)**2),1000,5000));
+  return {anchor:midpoint(request.anchor,end),radiusMeters:Math.min(PLACE_LIMITS.maximumRadiusMeters,Math.ceil(direct/2+widthMeters)),kinds,
+    corridor:{from:{latitude:request.anchor.latitude,longitude:request.anchor.longitude},to:{latitude:end.latitude,longitude:end.longitude},widthMeters}};
 }
 function bearing(a,b) {
   if(distanceMeters(a,b)<1)return null;
