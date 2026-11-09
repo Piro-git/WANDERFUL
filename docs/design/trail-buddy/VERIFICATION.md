@@ -61,3 +61,7 @@ Merged `a07abda` before detail edits. All 83 dynamic-research / saved-route nati
 - `guidance-light.png` / `guidance-dark.png` are final simulator captures of explicit synthetic route/GPS fixtures. VoiceOver labels, grouping, controls and text-size layout were checked through UI tests/runtime trees; spoken VoiceOver, real GPS, live routing and physical-device behavior remain untested.
 
 The full suite is **not** claimed green: the earlier full baseline/branch counts remain the comparison record. Later focused suites above passed. No deployment or database operation was performed by this task.
+
+## Review handoff
+
+[Draft PR #9](https://github.com/Piro-git/WANDERFUL/pull/9) targets main from `claude/trailbuddy-redesign`. Main through `0b5614f` is merged; the final main update contains only an existing handoff note and changes no tested app/test source. Source and QA checkpoints were pushed normally, with no rebase or force-push. Review and physical/live acceptance remain separate from these fixture checks.
