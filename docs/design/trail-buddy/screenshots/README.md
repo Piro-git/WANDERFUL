@@ -12,3 +12,5 @@ See `../VERIFICATION.md` for failures, fixes and checks not performed.
 Final detail QA adds `light-*.png` and `dark-*.png` for home, results, detail and packing. `detail-photo-light.png` uses the labeled synthetic image fixture; `story-xxxl.png` shows the synthetic backend-story fixture without changing its text. These verify layout and interactions only. Narrative language follows the prompt; interface labels follow the selected app language.
 
 `guidance-light.png` and `guidance-dark.png` show the final heading-up map, mapped-turn banner and decorative mascot on measured progress. Their position/progress data are synthetic GPS fixtures; they do not establish physical-device navigation acceptance. No Ask your guide UI was added.
+
+PR #9 review round replaces all affected captures after the compact header/format/attribution fixes. `light-results-last.png` and `dark-results-last.png` show bottom clearance; `guidance-xxxl-dark.png` records the largest guidance layout. Normal result captures assert all first-card measurements above Plan and horizontal bounds before capture, with a settled push transition.

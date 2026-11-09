@@ -233,6 +233,7 @@ struct RouteSuggestionCardRow: View {
     let suggestion: RouteSuggestion
     let researchPresentation: ResearchRoutePresentation?
     private let photoService: RouteCardStopPhotoService
+    private let mediaHeight: CGFloat
     /// When set, the card asks the caller to open the route (through the paywall gate)
     /// instead of pushing the detail view itself.
     private let onOpen: ((RouteSuggestion) -> Void)?
@@ -242,11 +243,12 @@ struct RouteSuggestionCardRow: View {
 
     init(suggestion: RouteSuggestion, researchPresentation: ResearchRoutePresentation?,
          photoService: RouteCardStopPhotoService = .shared,
-         onOpen: ((RouteSuggestion) -> Void)? = nil) {
+         onOpen: ((RouteSuggestion) -> Void)? = nil, mediaHeight: CGFloat = 250) {
         self.suggestion = suggestion
         self.researchPresentation = researchPresentation
         self.photoService = photoService
         self.onOpen = onOpen
+        self.mediaHeight = mediaHeight
     }
 
     var body: some View {
@@ -255,7 +257,7 @@ struct RouteSuggestionCardRow: View {
                 route: suggestion.route, gallery: gallery, page: $galleryPage,
                 comparisonLabel: suggestion.explanation,
                 sourceIdentifier: "route.card.photoSource.\(suggestion.route.id.uuidString)",
-                onSource: { selectedSource = $0 }
+                onSource: { selectedSource = $0 }, height: mediaHeight
             )
             Group {
                 if let onOpen {

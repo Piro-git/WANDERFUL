@@ -73,6 +73,8 @@ final class RouteGuidanceModel {
         }
     }
 
+    var interfaceLanguage: AppLanguage = .english
+
     var isActivelyGuiding: Bool { phase == .guiding }
 
     /// A retained snapshot from before Pause/Retry must not confirm a new session.
@@ -95,17 +97,13 @@ final class RouteGuidanceModel {
     }
 
     var remainingDistanceLabel: String {
-        guard let metrics = snapshot?.metrics else { return route.distanceLabel }
-        return Self.conservativeDistanceLabel(
-            meters: metrics.remainingVerifiedDistanceMeters
-        )
+        let meters = snapshot?.metrics.remainingVerifiedDistanceMeters ?? route.distanceKilometers * 1_000
+        return Self.conservativeDistanceLabel(meters: meters, language: interfaceLanguage)
     }
 
     var remainingTimeLabel: String {
-        guard let metrics = snapshot?.metrics else { return route.durationLabel }
-        return Self.conservativeTimeLabel(
-            seconds: metrics.estimatedRemainingSeconds
-        )
+        let seconds = snapshot?.metrics.estimatedRemainingSeconds ?? route.durationHours * 3_600
+        return Self.conservativeTimeLabel(seconds: seconds, language: interfaceLanguage)
     }
 
     var progressLabel: String {
@@ -113,10 +111,24 @@ final class RouteGuidanceModel {
         return "\(min(max(percent, 0), 100))%"
     }
 
-    var nextInstructionDistanceLabel: String? {
-        snapshot?.distanceToNextInstructionMeters.map {
-            Self.conservativeDistanceLabel(meters: $0)
+    /// Uses only the validated instruction projections, never a text heuristic.
+    /// Continue/start instructions and already-reached turns cannot produce a zero-distance banner.
+    var nextManeuver: RouteGuidanceInstruction? {
+        guard let snapshot, let engine else { return nil }
+        return engine.plan.instructions.first { instruction in
+            guard instruction.distanceAlongRouteMeters - snapshot.metrics.distanceAlongRouteMeters > 0,
+                  let sign = route.routeInstructions.first(where: { $0.id == instruction.id })?.sign else { return false }
+            return [-8, -7, -3, -2, -1, 1, 2, 3, 4, 5, 6, -6, 7, 8, -98].contains(sign)
         }
+    }
+
+    var displayedInstruction: RouteGuidanceInstruction? { nextManeuver ?? snapshot?.nextInstruction }
+
+    var nextInstructionDistanceLabel: String? {
+        guard let nextManeuver, let snapshot else { return nil }
+        let distance = nextManeuver.distanceAlongRouteMeters - snapshot.metrics.distanceAlongRouteMeters
+        guard distance.isFinite, distance > 0 else { return nil }
+        return Self.conservativeDistanceLabel(meters: distance, language: interfaceLanguage)
     }
 
     var mapAccessibilitySummary: String {
@@ -127,7 +139,7 @@ final class RouteGuidanceModel {
         case .onRoute:
             return "Position is near the mapped route. Progress \(progressLabel). Remaining distance \(remainingDistanceLabel)."
         case let .offRoute(distanceMeters):
-            return "Position may be off route, approximately \(Self.conservativeDistanceLabel(meters: distanceMeters)) from the mapped line. Progress is paused."
+            return "Position may be off route, approximately \(Self.conservativeDistanceLabel(meters: distanceMeters, language: interfaceLanguage)) from the mapped line. Progress is paused."
         }
     }
 
@@ -356,27 +368,11 @@ final class RouteGuidanceModel {
         phase = .failed(message: message)
     }
 
-    static func conservativeDistanceLabel(meters: Double) -> String {
-        let safeMeters = max(0, meters.isFinite ? meters : 0)
-        if safeMeters >= 1_000 {
-            let kilometers = ceil(safeMeters / 100) / 10
-            return kilometers.formatted(
-                .number.precision(.fractionLength(1))
-            ) + " km"
-        }
-        let roundedMeters = Int(ceil(safeMeters / 10) * 10)
-        return "\(roundedMeters.formatted()) m"
+    static func conservativeDistanceLabel(meters: Double, language: AppLanguage = .english) -> String {
+        RouteDisplayFormat.guidanceDistance(meters: meters, language: language)
     }
 
-    static func conservativeTimeLabel(seconds: Double) -> String {
-        let safeSeconds = max(0, seconds.isFinite ? seconds : 0)
-        let roundedMinutes = max(0, Int(ceil(safeSeconds / 300) * 5))
-        if roundedMinutes == 0 { return "0 min" }
-        if roundedMinutes < 60 { return "\(roundedMinutes) min" }
-        let hours = roundedMinutes / 60
-        let minutes = roundedMinutes % 60
-        return minutes == 0
-            ? "\(hours) hr"
-            : "\(hours) hr \(minutes) min"
+    static func conservativeTimeLabel(seconds: Double, language: AppLanguage = .english) -> String {
+        RouteDisplayFormat.duration(seconds: ceil(seconds / 300) * 300, language: language)
     }
 }

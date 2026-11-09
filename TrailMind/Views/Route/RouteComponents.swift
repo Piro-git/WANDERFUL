@@ -106,12 +106,11 @@ struct RouteMeasuredStats: View {
             stat(compactDuration, label: copy.text("Time", "Zeit"), icon: .clock)
             stat(copy.climb, label: copy.text("Ascent", "Aufstieg"), icon: .ascent)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("route.measuredStats.\(route.id.uuidString)")
     }
 
-    private var compactDuration: String {
-        guard route.durationHours.isFinite, (0...8_760).contains(route.durationHours) else { return "—" }
-        return Duration.seconds(route.durationHours * 3_600).formatted(.time(pattern: .hourMinute)) + " h"
-    }
+    private var compactDuration: String { RouteLocalizedCopy(route: route, language: languageController.language).duration }
 
     private func stat(_ value: String, label: String, icon: WanderfulIcon) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -243,16 +242,6 @@ struct RouteCardPhotoPager: View {
             .overlay(alignment: .bottom) {
                 if !gallery.isEmpty { pageControl.padding(.bottom, 8) }
             }
-            .overlay(alignment: .bottomTrailing) {
-                if currentPhoto == nil, let legalURL = URL(string: "https://www.apple.com/legal/internet-services/maps/") {
-                    Link("© Apple Maps", destination: legalURL)
-                        .font(.caption2)
-                        .foregroundStyle(theme.ink)
-                        .padding(6)
-                        .background(theme.surface, in: Capsule())
-                        .padding(10)
-                }
-            }
             if let currentPhoto, dynamicTypeSize.isAccessibilitySize {
                 photoCredit(currentPhoto)
                     .foregroundStyle(theme.ink)
@@ -269,7 +258,7 @@ struct RouteCardPhotoPager: View {
 
     private func photoCredit(_ item: RouteCardGalleryPhoto) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(caption(item)).font(.subheadline.weight(.bold))
+            Text(item.placeName ?? (isGerman ? "Nahe der Route" : "Near the route")).font(.subheadline.weight(.bold))
             Text("© \(item.photo.author) · \(item.photo.licence)")
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
@@ -321,6 +310,7 @@ struct RouteCardPhotoPager: View {
 }
 
 struct RouteThumbnailView: View {
+    @Environment(AppLanguageController.self) private var languageController
     @Environment(TrailTheme.self) private var theme
     let route: TrailRoute
 
@@ -359,7 +349,7 @@ struct RouteThumbnailView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(route.routeType == .loop ? "Loop route preview" : "Point-to-point route preview")
-        .accessibilityValue("\(route.distanceLabel), \(route.durationLabel), \(route.elevationLabel) climb")
+        .accessibilityValue(RouteLocalizedCopy(route: route, language: languageController.language).accessibilitySummary)
     }
 
     private var thumbnailBackground: some View {
@@ -528,15 +518,17 @@ struct MapPreviewView: View {
 }
 
 struct ElevationProfileView: View {
+    @Environment(AppLanguageController.self) private var languageController
     @Environment(TrailTheme.self) private var theme
     let route: TrailRoute
+    private var copy: RouteLocalizedCopy { RouteLocalizedCopy(route: route, language: languageController.language) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline) {
                 SectionHeader(title: "Elevation")
                 Spacer()
-                Text("↑ \(route.elevationLabel)" + (route.elevationLossMeters.map { " · ↓ \($0.formatted()) m" } ?? ""))
+                Text("↑ \(copy.climb)" + (route.elevationLossMeters.map { " · ↓ \($0.formatted(.number.locale(languageController.language.locale))) m" } ?? ""))
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(theme.forest)
             }
@@ -561,7 +553,7 @@ struct ElevationProfileView: View {
             HStack {
                 Text("Start")
                 Spacer()
-                Text(route.distanceLabel)
+                Text(copy.distance)
             }
             .font(.caption)
             .foregroundStyle(theme.secondaryText)
@@ -576,7 +568,7 @@ struct ElevationProfileView: View {
         else {
             return "No elevation samples available"
         }
-        return "\(Int(minimum.rounded()).formatted()) to \(Int(maximum.rounded()).formatted()) meters over \(route.distanceLabel); total climb \(route.elevationLabel)"
+        return "\(copy.number(minimum.rounded())) to \(copy.number(maximum.rounded())) meters over \(copy.distance); total climb \(copy.climb)"
     }
 }
 
@@ -613,6 +605,7 @@ private struct ChartLine: Shape {
 }
 
 struct WaypointTimelineView: View {
+    @Environment(AppLanguageController.self) private var languageController
     @Environment(TrailTheme.self) private var theme
     let waypoints: [Waypoint]
 
@@ -645,7 +638,7 @@ struct WaypointTimelineView: View {
                             Text(waypoint.name)
                                 .font(.subheadline.weight(.semibold))
                             Spacer()
-                            Text(waypoint.distanceKilometers.formatted(.number.precision(.fractionLength(waypoint.distanceKilometers.rounded() == waypoint.distanceKilometers ? 0 : 1))) + " km")
+                            Text(RouteDisplayFormat.distance(kilometers: waypoint.distanceKilometers, language: languageController.language))
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(theme.secondaryText)
                         }

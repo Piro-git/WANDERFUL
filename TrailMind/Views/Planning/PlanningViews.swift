@@ -587,6 +587,7 @@ struct RouteSuggestionsView: View {
     let onStartOver: () -> Void
     /// Pushes a route; the parent owns the destination so it sits directly under the stack.
     var onOpenRoute: ((OpenedRouteSuggestion) -> Void)?
+    @State private var showsPlanningNotes = false
     private let researchPresentations: [
         UUID: ResearchRoutePresentation
     ]
@@ -616,25 +617,15 @@ struct RouteSuggestionsView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: TrailSpacing.section) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 resultsHeader
-
-                if let notice = localizedNotice {
-                    PlanningNoticeView(message: notice, symbol: "info.circle.fill")
-                }
-
-                if let requestedPreferenceDisclosure {
-                    PlanningNoticeView(
-                        message: requestedPreferenceDisclosure,
-                        symbol: "checklist.unchecked"
-                    )
-                }
 
                 ForEach(suggestions) { suggestion in
                     RouteSuggestionCardRow(
                         suggestion: suggestion,
                         researchPresentation: researchPresentations[suggestion.id],
-                        onOpen: openThroughGate
+                        onOpen: openThroughGate,
+                        mediaHeight: dynamicTypeSize.isAccessibilitySize ? 250 : 220
                     )
                 }
 
@@ -655,7 +646,9 @@ struct RouteSuggestionsView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20)
             }
-            .padding(TrailSpacing.page)
+            .padding(.horizontal, 18)
+            .padding(.top, 8)
+            .padding(.bottom, WanderfulTabBar.humpRise + 40)
         }
         .background {
             LinearGradient(colors: [theme.valleyTop, theme.valleyBottom], startPoint: .top, endPoint: .bottom)
@@ -678,40 +671,80 @@ struct RouteSuggestionsView: View {
     }
 
     private var resultsHeader: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
                     if let location = suggestions.first?.route.location, !location.isEmpty,
                        suggestions.allSatisfy({ $0.route.location == location }) {
-                        Text(location).font(.subheadline.weight(.semibold))
+                        Text(location).font(.caption.weight(.semibold))
                     }
-                    Text(LocalizedStringKey(routeCountTitle))
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    Text(routeCountTitle)
+                        .font(.system(.title2, design: .rounded, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                WanderfulMascot().frame(width: 72, height: 86)
+                ZStack(alignment: .bottomTrailing) {
+                    Image("wf.home.scene").resizable().scaledToFill()
+                        .frame(width: 108, height: 72).clipped()
+                    WanderfulMascot().frame(width: 40, height: 52).padding(.trailing, 8)
+                }
+                .accessibilityHidden(true)
             }
             .foregroundStyle(theme.ink)
-            .padding(18)
-            .frame(maxWidth: .infinity)
-            .background(theme.skyTop, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .padding(.leading, 14)
+            .background(theme.skyTop, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("Built around “\(prompt)”")
-                    .font(.body.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(theme.ink)
-                    .lineLimit(RouteSuggestionsHeaderLayoutPolicy.lineLimit(for: dynamicTypeSize))
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(PlanningAccessibilityID.requestSummary)
-                if let understanding, understanding.hasPlanningDetails {
-                    IntentUnderstandingView(understanding: understanding, style: .results)
+                requestChips
+                if localizedNotice != nil || requestedPreferenceDisclosure != nil || understanding?.hasPlanningDetails == true {
+                    DisclosureGroup(isGerman ? "Planungshinweise" : "Planning notes", isExpanded: $showsPlanningNotes) {
+                        if let understanding, understanding.hasPlanningDetails {
+                            IntentUnderstandingView(understanding: understanding, style: .results)
+                        }
+                        if let notice = localizedNotice { PlanningNoticeView(message: notice, symbol: "info.circle.fill") }
+                        if let requestedPreferenceDisclosure {
+                            PlanningNoticeView(message: requestedPreferenceDisclosure, symbol: "checklist.unchecked")
+                        }
+                    }
+                    .font(.footnote)
                 }
             }
-            .padding(18)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(SpeechCardShape(cornerRadius: 24).fill(theme.surface))
+            .background(SpeechCardShape(cornerRadius: 22).fill(theme.surface))
         }
+    }
+
+    @ViewBuilder
+    private var requestChips: some View {
+        if let metadata = suggestions.first?.route.planningMetadata, let route = suggestions.first?.route {
+            let copy = RouteLocalizedCopy(route: route, language: languageController.language)
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+            layout {
+                requestChip(copy.activity, icon: WanderfulIcon(activity: metadata.activityType))
+                requestChip(copy.routeType, icon: metadata.routeType == .loop ? .loop : .pointToPoint)
+                if let distance = metadata.targetDistanceKm {
+                    requestChip(RouteDisplayFormat.distance(kilometers: distance, language: languageController.language), icon: .pointToPoint)
+                }
+            }
+        }
+    }
+
+    private func requestChip(_ title: String, icon: WanderfulIcon) -> some View {
+        HStack(spacing: 4) {
+            WanderfulIconImage(icon, size: 16, relativeTo: .caption)
+            Text(title).font(.caption.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(theme.ink)
+        .padding(.horizontal, 8).padding(.vertical, 6)
+        .background(theme.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     private var isGerman: Bool { languageController.language == .german }
@@ -758,17 +791,11 @@ struct RouteSuggestionsView: View {
     }
 
     private var routeCountTitle: String {
-        switch suggestions.count {
-        case 1:
-            "1 route found"
-        case 2:
-            "2 routes to compare"
-        case 3:
-            "3 routes to compare"
-        default:
-            "Your routes"
-        }
+        let loops = !suggestions.isEmpty && suggestions.allSatisfy { $0.route.routeType == .loop }
+        if isGerman { return "\(suggestions.count) " + (loops ? "Rundtouren" : "Routen") }
+        return "\(suggestions.count) " + (loops ? "loops" : "routes")
     }
+
 }
 
 struct OpenedRouteSuggestion: Hashable, Identifiable {

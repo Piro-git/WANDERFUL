@@ -7,6 +7,7 @@ import UIKit
 /// (no live map per card) and leaves swipes to the photo pager. While the snapshot renders,
 /// or when it fails, the abstract route thumbnail stays in place.
 struct RouteMapSnapshotView: View {
+    @Environment(AppLanguageController.self) private var languageController
     @Environment(TrailTheme.self) private var theme
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
@@ -54,7 +55,7 @@ struct RouteMapSnapshotView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(route.routeType == .loop ? "Loop route on a map" : "Point-to-point route on a map")
-        .accessibilityValue("\(route.distanceLabel), \(route.durationLabel), \(route.elevationLabel) climb")
+        .accessibilityValue(RouteLocalizedCopy(route: route, language: languageController.language).accessibilitySummary)
     }
 }
 
@@ -164,7 +165,13 @@ final class RouteMapSnapshotRenderer {
             path.stroke()
             cg.restoreGState()
 
-            drawMarker(at: points[0], fill: request.startColor, diameter: request.isLoop ? 16 : 14)
+            let startPin = CGPoint(x: points[0].x, y: points[0].y + 12)
+            let tether = UIBezierPath()
+            tether.move(to: points[0]); tether.addLine(to: startPin)
+            UIColor.white.setStroke(); tether.lineWidth = 4; tether.stroke()
+            request.startColor.setStroke(); tether.lineWidth = 1.5; tether.stroke()
+            drawMarker(at: points[0], fill: request.startColor, diameter: 4)
+            drawMarker(at: startPin, fill: request.startColor, diameter: 10)
             if !request.isLoop, let finish = points.last {
                 drawMarker(at: finish, fill: request.finishColor, diameter: 14)
             }

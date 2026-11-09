@@ -102,7 +102,7 @@ final class RouteGuidanceGeometryTests: XCTestCase {
         )
         XCTAssertEqual(
             RouteGuidanceModel.conservativeTimeLabel(seconds: 3_601),
-            "1 hr 5 min"
+            "1:05 h"
         )
     }
 
@@ -677,6 +677,34 @@ final class RouteGuidanceModelTests: XCTestCase {
         harness.model.shutdown()
     }
 
+    func testBannerSkipsContinueAndUsesNextProjectedManeuver() async {
+        let route = verifiedRoute(path: [point(0, 0), point(0, 0.002)], instructions: [
+            instruction("Continue", longitude: 0),
+            instruction("Turn left", longitude: 0.001, sign: -2),
+            instruction("Finish", longitude: 0.002, sign: 4)
+        ])
+        for (longitude, expectedDistance) in [(0.0002, "90 m"), (0.0009, "20 m")] {
+            let harness = makeHarness(authorization: .authorized, route: route)
+            await harness.model.start()
+            await sendAndDrain(sample(point(0, longitude)), through: harness)
+            XCTAssertEqual(harness.model.displayedInstruction?.text, "Turn left")
+            XCTAssertEqual(harness.model.nextInstructionDistanceLabel, expectedDistance)
+            harness.model.shutdown()
+        }
+    }
+
+    func testContinueOrReachedManeuverDoesNotInventZeroDistance() async {
+        for instructions in [[instruction("Continue", longitude: 0)], [instruction("Turn left", longitude: 0, sign: -2)]] {
+            let route = verifiedRoute(path: [point(0, 0), point(0, 0.002)], instructions: instructions)
+            let harness = makeHarness(authorization: .authorized, route: route)
+            await harness.model.start()
+            await sendAndDrain(sample(point(0, 0)), through: harness)
+            XCTAssertNotNil(harness.model.displayedInstruction)
+            XCTAssertNil(harness.model.nextInstructionDistanceLabel)
+            harness.model.shutdown()
+        }
+    }
+
     func testStatusLosesConfirmationForInaccurateAndDelayedUpdates() async {
         let harness = makeHarness(authorization: .authorized)
         await harness.model.start()
@@ -939,13 +967,13 @@ private func drainTasks() async {
 }
 
 @MainActor
-private func instruction(_ text: String, longitude: Double) -> RouteInstruction {
+private func instruction(_ text: String, longitude: Double, sign: Int = 0) -> RouteInstruction {
     RouteInstruction(
         text: text,
         streetName: nil,
         distanceMeters: 50,
         durationSeconds: 30,
-        sign: 0,
+        sign: sign,
         coordinate: point(0, longitude)
     )
 }

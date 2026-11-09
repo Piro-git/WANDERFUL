@@ -717,13 +717,13 @@ struct RouteDetailView: View {
                 SectionHeader(title: copy.text("Your request", "Deine Anfrage"), subtitle: copy.text("What the mapped route matches", "Was die kartierte Route erfüllt"))
                 requestRow(title: copy.text("Activity & route type", "Aktivität & Routenart"), result: "\(copy.activity) · \(copy.routeType)",
                     matched: route.isVerifiedRoutedResult && metadata.activityType == route.activity && metadata.routeType == route.routeType)
-                if let distance = metadata.requestedDistanceSummary {
+                if let distance = metadata.targetDistanceKm {
                     Divider()
-                    requestRow(title: distance, result: copy.distance, matched: route.isVerifiedRoutedResult && metadata.distanceFit(actualDistanceKm: route.distanceKilometers) == .withinTolerance)
+                    requestRow(title: copy.text("About ", "Ca. ") + copy.distance(distance), result: copy.distance, matched: route.isVerifiedRoutedResult && metadata.distanceFit(actualDistanceKm: route.distanceKilometers) == .withinTolerance)
                 }
                 if let minutes = metadata.targetDurationMinutes, route.durationHours.isFinite, (0...8_760).contains(route.durationHours) {
                     Divider()
-                    requestRow(title: Self.durationHintLabel(minutes: minutes), result: copy.duration,
+                    requestRow(title: copy.text("About ", "Ca. ") + RouteDisplayFormat.duration(seconds: Double(minutes) * 60, language: languageController.language), result: copy.duration,
                         matched: route.isVerifiedRoutedResult && metadata.durationFit(actualDurationMinutes: Int((route.durationHours * 60).rounded())) == .withinTolerance)
                 }
                 if let difficulty = metadata.requestedDifficultySummary {
@@ -1016,15 +1016,6 @@ struct RouteDetailView: View {
         guard let context = exportFlow.beginCleanupRetry() else { return }
         let cleanupSucceeded = await gpxService.cleanup(context.export)
         _ = exportFlow.finishCleanup(context, succeeded: cleanupSucceeded)
-    }
-
-    private static func durationHintLabel(minutes: Int) -> String {
-        let hours = minutes / 60
-        let remainder = minutes % 60
-        if hours == 0 {
-            return "ca. \(remainder) min"
-        }
-        return remainder == 0 ? "ca. \(hours) hr" : "ca. \(hours) hr \(remainder) min"
     }
 }
 

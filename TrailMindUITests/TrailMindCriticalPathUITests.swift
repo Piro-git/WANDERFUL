@@ -375,7 +375,22 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             XCTAssertTrue(app.buttons["home.typeInstead"].waitForExistence(timeout: 5))
             captureScreen(named: "trailbuddy-" + name + "-home")
             tapHomeExample("home.example.loop", in: app, until: element("planning.suggestions", in: app))
+            let firstStats = element("route.measuredStats.22222222-2222-4222-8222-222222222221", in: app)
+            XCTAssertTrue(firstStats.waitForExistence(timeout: 5))
+            let planTop = app.buttons["tab.plan"].frame.minY
+            XCTAssertLessThanOrEqual(firstStats.frame.maxY, planTop - 8, "All first-card measurements must clear the raised Plan button without scrolling.")
+            XCTAssertGreaterThanOrEqual(firstStats.frame.minX, 0)
+            XCTAssertLessThanOrEqual(firstStats.frame.maxX, app.frame.width)
             captureScreen(named: "trailbuddy-" + name + "-results")
+            XCTAssertTrue(waitUntilHittable(app.buttons["planning.startOver"], in: app, maximumSwipes: 8))
+            let lastStats = element("route.measuredStats.22222222-2222-4222-8222-222222222223", in: app)
+            XCTAssertTrue(lastStats.exists)
+            XCTAssertLessThanOrEqual(lastStats.frame.maxY, planTop - 8, "The last card must scroll completely above the tab bar.")
+            captureScreen(named: "trailbuddy-" + name + "-results-last")
+            for _ in 0..<8 {
+                if firstStats.exists && firstStats.frame.minY > 100 && firstStats.frame.maxY < planTop { break }
+                app.swipeDown()
+            }
             openRoute(titled: "Ilsenburg North Loop", in: app)
             XCTAssertTrue(app.buttons["route.exportGPX"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.buttons["tab.plan"].exists, "Detail uses its own bottom actions.")
@@ -991,6 +1006,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             let app = launch(.guidanceDirect, extraArguments: arguments)
             XCTAssertTrue(element("guidance.progress", in: app).waitForExistence(timeout: 8))
             XCTAssertTrue(element("guidance.nextInstruction", in: app).exists)
+            XCTAssertFalse(app.staticTexts["0 m"].exists)
             XCTAssertTrue(app.buttons["guidance.pause"].exists)
             captureScreen(named: "trailbuddy-" + name + "-guidance")
             let keep = app.alerts.buttons["Keep Guiding"].firstMatch
@@ -1010,12 +1026,15 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         let pause = accessibleApp.buttons["guidance.pause"]
         XCTAssertTrue(pause.waitForExistence(timeout: 8))
+        captureScreen(named: "route-guidance-accessibility-xxxl-dark")
+        XCTAssertTrue(waitUntilHittable(pause, in: accessibleApp, maximumSwipes: 12))
         XCTAssertGreaterThanOrEqual(pause.frame.height, 44)
         XCTAssertTrue(element("guidance.mapSummary", in: accessibleApp).exists)
         XCTAssertTrue(
             element("guidance.safety", in: accessibleApp)
                 .waitForExistence(timeout: 5)
         )
+        captureScreen(named: "route-guidance-accessibility-controls-xxxl-dark")
     }
 
     @MainActor
@@ -1078,6 +1097,10 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
     @MainActor
     private func captureScreen(named name: String) {
+        let app = XCUIApplication()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        // Native navigation animations can outlive accessibility existence by a few frames.
+        Thread.sleep(forTimeInterval: 0.6)
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways

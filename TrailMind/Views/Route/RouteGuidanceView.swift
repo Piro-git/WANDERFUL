@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 
 struct RouteGuidanceView: View {
+    @Environment(AppLanguageController.self) private var languageController
     @Environment(AppModel.self) private var appModel
     @Environment(TrailTheme.self) private var theme
     @Environment(\.dismiss) private var dismiss
@@ -59,6 +60,9 @@ struct RouteGuidanceView: View {
         .task {
             connectivity.start()
             await model.start()
+        }
+        .onChange(of: languageController.language, initial: true) { _, language in
+            model.interfaceLanguage = language
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
@@ -157,13 +161,17 @@ struct RouteGuidanceView: View {
     }
 
     private var topStatusBar: some View {
-        HStack(spacing: 10) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             Label("Route Guidance", systemImage: "location.north.circle.fill")
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(theme.graphite)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("guidance.screen")
 
-            Spacer(minLength: 8)
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
 
             Label(statusLabel, systemImage: statusSymbol)
                 .font(.caption.weight(.bold))
@@ -341,7 +349,7 @@ struct RouteGuidanceView: View {
 
     private var nextInstruction: some View {
         HStack(alignment: .top, spacing: 16) {
-            if let instruction = model.snapshot?.nextInstruction {
+            if let instruction = model.displayedInstruction {
                 let sign = model.route.routeInstructions.first { $0.id == instruction.id }?.sign
                 Image(systemName: RouteGuidanceVisuals.symbol(for: sign))
                     .font(.system(.largeTitle, weight: .bold))
@@ -515,7 +523,7 @@ struct RouteGuidanceView: View {
     private func offRouteWarning(distanceMeters: Double) -> some View {
         infoBanner(
             title: "You may be off route",
-            message: "Your last reliable position is about \(RouteGuidanceModel.conservativeDistanceLabel(meters: distanceMeters)) from the mapped line. Progress is paused; check the map, local signs, and your surroundings.",
+            message: "Your last reliable position is about \(RouteGuidanceModel.conservativeDistanceLabel(meters: distanceMeters, language: languageController.language)) from the mapped line. Progress is paused; check the map, local signs, and your surroundings.",
             symbol: "exclamationmark.triangle.fill",
             color: theme.warning,
             identifier: "guidance.offRouteWarning"

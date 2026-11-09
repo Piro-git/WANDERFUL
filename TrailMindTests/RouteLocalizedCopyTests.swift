@@ -3,6 +3,19 @@ import XCTest
 
 @MainActor
 final class RouteLocalizedCopyTests: XCTestCase {
+    func testMeasurementsUseAppLanguageAndOneClockFormat() {
+        XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .english), "10.2 km")
+        XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .german), "10,2 km")
+        XCTAssertEqual(RouteDisplayFormat.guidanceDistance(meters: 10_200, language: .english), "10.2 km")
+        XCTAssertEqual(RouteDisplayFormat.guidanceDistance(meters: 10_200, language: .german), "10,2 km")
+        for language in AppLanguage.allCases {
+            XCTAssertEqual(RouteDisplayFormat.duration(seconds: 4.1 * 3_600, language: language), "4:06 h")
+            XCTAssertEqual(RouteDisplayFormat.duration(seconds: 185 * 60, language: language), "3:05 h")
+            XCTAssertEqual(RouteDisplayFormat.duration(seconds: 59 * 60, language: language), "0:59 h")
+            XCTAssertEqual(RouteDisplayFormat.duration(seconds: .nan, language: language), "—")
+        }
+    }
+
     func testLanguageChangesPresentationWithoutRewritingTheRoute() throws {
         let suite = "RouteLocalizedCopyTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

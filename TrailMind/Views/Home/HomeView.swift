@@ -711,7 +711,9 @@ struct HomeWeekSummary: Equatable {
 }
 
 private struct HomeRecentRouteRow: View {
+    @Environment(AppLanguageController.self) private var languageController
     let route: TrailRoute
+    private var copy: RouteLocalizedCopy { RouteLocalizedCopy(route: route, language: languageController.language) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -728,7 +730,7 @@ private struct HomeRecentRouteRow: View {
                 Text(route.title)
                     .font(.wanderfulRowTitle)
                     .lineLimit(1)
-                Text("\(route.distanceLabel) · \(route.durationLabel) · ↑ \(route.elevationLabel)")
+                Text("\(copy.distance) · \(copy.duration) · ↑ \(copy.climb)")
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
                     .opacity(0.92)
@@ -745,7 +747,7 @@ private struct HomeRecentRouteRow: View {
         .padding(.vertical, 10)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityValue("\(route.distanceLabel), \(route.durationLabel), \(route.elevationLabel) climb")
+        .accessibilityValue(copy.accessibilitySummary)
     }
 }
 
