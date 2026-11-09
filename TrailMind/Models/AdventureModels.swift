@@ -6,6 +6,75 @@ struct DynamicRouteOutcome: Hashable, Sendable {
     let hasUnresolvedWishes: Bool
 }
 
+/// A kind of mapped place someone can wish to see on the way. The raw values are the
+/// shared backend strings for intent, place search and the wish check.
+nonisolated enum WishKind: String, CaseIterable, Codable, Hashable, Sendable {
+    case viewpoint, peak, waterfall, lake, hut, landmark, castle, cave, gorge, rock, food, swimming, spring
+}
+
+/// The backend's deterministic check of explicit wishes against the measured route.
+/// Every field is a mapped name, a closed state or a measurement; the interface builds
+/// its own wording from these, so no provider prose is shown.
+nonisolated struct RouteWishCoverage: Codable, Hashable, Sendable {
+    enum ItemType: String, Codable, Hashable, Sendable { case kind, place, trail }
+    enum Status: String, Codable, Hashable, Sendable {
+        case onRoute = "on_route", notOnRoute = "not_on_route", notFound = "not_found", notChecked = "not_checked"
+    }
+    enum Reason: String, Codable, Hashable, Sendable {
+        case outsideDistance = "outside_distance", routingFailed = "routing_failed", accessExcluded = "access_excluded"
+        case notIncluded = "not_included", notMappedInSearchArea = "not_mapped_in_search_area", ambiguousMatch = "ambiguous_match"
+        case noMatch = "no_match", sourceUnavailable = "source_unavailable", notSearched = "not_searched", trailNotChecked = "trail_not_checked"
+    }
+    struct Place: Codable, Hashable, Sendable {
+        enum Role: String, Codable, Hashable, Sendable { case stop, passed, candidate }
+        let id: String
+        let name: String
+        let category: String?
+        let role: Role
+        let alongRouteMeters: Double?
+        let distanceFromRouteMeters: Double?
+    }
+    struct Item: Codable, Hashable, Identifiable, Sendable {
+        let id: String
+        let type: ItemType
+        let wish: String
+        let status: Status
+        let reason: Reason?
+        let place: Place?
+
+        var kind: WishKind? { type == .kind ? WishKind(rawValue: wish) : nil }
+        var isMet: Bool { status == .onRoute }
+    }
+    let schemaVersion: Int
+    let language: String
+    let items: [Item]
+
+    /// Bounded, internally consistent and matching the measured route; otherwise the
+    /// optional enrichment is dropped and the verified route stays usable.
+    func validate(routeDistanceMeters: Double, stopIDs: Set<String>) -> Bool {
+        guard schemaVersion == 1, ["de", "en"].contains(language), items.count <= 16,
+              Set(items.map(\.id)).count == items.count else { return false }
+        return items.allSatisfy { item in
+            guard PlanningEvidenceDate.validLabel(item.wish, maximum: 80), item.type != .kind || item.kind != nil else { return false }
+            switch item.status {
+            case .onRoute:
+                guard item.reason == nil, let place = item.place, place.role != .candidate else { return false }
+                if place.role == .stop, !stopIDs.contains(place.id) { return false }
+            case .notOnRoute:
+                guard item.reason != nil, item.place?.role == .candidate else { return false }
+            case .notFound, .notChecked:
+                guard item.reason != nil, item.place == nil else { return false }
+            }
+            guard let place = item.place else { return true }
+            let along = place.alongRouteMeters, offset = place.distanceFromRouteMeters
+            return PlanningEvidenceDate.validLabel(place.name, maximum: 180) && place.id.count <= 200 &&
+                (along.map { $0.isFinite && $0 >= 0 && $0 <= routeDistanceMeters + 250 } ?? true) &&
+                (offset.map { $0.isFinite && $0 >= 0 && $0 <= 50_000 } ?? true) &&
+                (place.role != .candidate || along == nil)
+        }
+    }
+}
+
 enum ActivityType: String, CaseIterable, Codable, Identifiable, Hashable, Sendable {
     case hiking = "Hiking"
     case biking = "Biking"
@@ -1545,6 +1614,7 @@ struct TrailRoute: Identifiable, Hashable {
     var dynamicResearchStops: [DynamicResearchStop] = []
     var dynamicResearchExplanation: String? = nil
     var dynamicRouteOutcome: DynamicRouteOutcome? = nil
+    var wishCoverage: RouteWishCoverage? = nil
     let id: UUID
     let provenance: RouteProvenance
     let title: String
@@ -1672,6 +1742,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.dynamicRouteOutcome = dynamicRouteOutcome
+        result.wishCoverage = wishCoverage
         return result
     }
 
@@ -1707,6 +1778,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.dynamicRouteOutcome = dynamicRouteOutcome
+        result.wishCoverage = wishCoverage
         return result
     }
 
@@ -1748,6 +1820,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.dynamicRouteOutcome = dynamicRouteOutcome
+        result.wishCoverage = wishCoverage
         return result
     }
 
@@ -1914,6 +1987,45 @@ struct AdventureIntentPreferenceExplicitnessV1: Hashable, Sendable {
     )
 }
 
+/// The AI intent step's restatement of the request. Everything here is a requested
+/// preference: it guides research and is shown back to the user, never a verified fact.
+struct IntentUnderstanding: Hashable, Sendable {
+    enum Companion: String, CaseIterable, Hashable, Sendable {
+        case children, dog, seniors, stroller, wheelchair, beginners
+    }
+
+    let summary: String?
+    let mustVisitPlaces: [String]
+    let companions: [Companion]
+    let wishes: [String]
+    /// Kinds of mapped places the user wants on the way, e.g. "einen Wasserfall sehen".
+    let wishKinds: [WishKind]
+    /// Named trails the user mentioned. Following one is not verified by the backend.
+    let namedTrails: [String]
+    let maximumDistanceKm: Double?
+    let maximumDurationMinutes: Double?
+    let maximumElevationGainMeters: Double?
+
+    init(summary: String? = nil, mustVisitPlaces: [String] = [], companions: [Companion] = [],
+         wishes: [String] = [], wishKinds: [WishKind] = [], namedTrails: [String] = [],
+         maximumDistanceKm: Double? = nil, maximumDurationMinutes: Double? = nil,
+         maximumElevationGainMeters: Double? = nil) {
+        self.summary = summary
+        self.mustVisitPlaces = mustVisitPlaces
+        self.companions = companions
+        self.wishes = wishes
+        self.wishKinds = wishKinds
+        self.namedTrails = namedTrails
+        self.maximumDistanceKm = maximumDistanceKm
+        self.maximumDurationMinutes = maximumDurationMinutes
+        self.maximumElevationGainMeters = maximumElevationGainMeters
+    }
+
+    var hasPlanningDetails: Bool {
+        !mustVisitPlaces.isEmpty || !companions.isEmpty || !wishes.isEmpty
+    }
+}
+
 struct AdventureIntent: Hashable, Sendable {
     let rawPrompt: String
     let parserSource: IntentParserSource
@@ -1932,6 +2044,8 @@ struct AdventureIntent: Hashable, Sendable {
         [MustHaveResearchExperienceConstraint]
     let transportMode: TransportMode?
     let preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1
+    /// Present only when the remote AI step returned it.
+    let understanding: IntentUnderstanding?
 
     init(
         rawPrompt: String,
@@ -1950,7 +2064,8 @@ struct AdventureIntent: Hashable, Sendable {
         mustHaveResearchExperiences:
             [MustHaveResearchExperienceConstraint] = [],
         transportMode: TransportMode? = nil,
-        preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1 = .allSpecified
+        preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1 = .allSpecified,
+        understanding: IntentUnderstanding? = nil
     ) {
         self.rawPrompt = rawPrompt
         self.parserSource = parserSource
@@ -1969,6 +2084,7 @@ struct AdventureIntent: Hashable, Sendable {
             mustHaveResearchExperiences
         self.transportMode = transportMode ?? TransportMode(activityType: activityType)
         self.preferenceExplicitness = preferenceExplicitness
+        self.understanding = understanding
     }
 
     init(
@@ -2026,6 +2142,7 @@ struct ValidatedAdventureIntent: Hashable, Sendable {
         [MustHaveResearchExperienceConstraint]
     let transportMode: TransportMode?
     let preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1
+    let understanding: IntentUnderstanding?
 
     init(intent: AdventureIntent) {
         rawPrompt = intent.rawPrompt
@@ -2045,6 +2162,7 @@ struct ValidatedAdventureIntent: Hashable, Sendable {
             intent.mustHaveResearchExperiences
         transportMode = intent.transportMode
         preferenceExplicitness = intent.preferenceExplicitness
+        understanding = intent.understanding
     }
 
     func applying(_ request: RoutePlanningRequest) -> ValidatedAdventureIntent {
@@ -2065,7 +2183,8 @@ struct ValidatedAdventureIntent: Hashable, Sendable {
                 avoidFeatures: request.avoidFeatures,
                 mustHaveResearchExperiences: mustHaveResearchExperiences,
                 transportMode: TransportMode(activityType: request.activityType),
-                preferenceExplicitness: preferenceExplicitness
+                preferenceExplicitness: preferenceExplicitness,
+                understanding: understanding
             )
         )
     }

@@ -1,4 +1,5 @@
 import {isDeepStrictEqual} from 'node:util';
+import {assertWikidataPlace} from './wikidataPlaces.js';
 import {validateWebResearchEnvelope} from './webResearch.js';
 import {matchSourcePassage} from './sourceDocuments.js';
 import {publicSourceURL} from './publicSources.js';
@@ -34,7 +35,8 @@ export function reconcileRouteEvidence(web,{routeId,selectedPlaces,inspectedPlac
   }
   const registry=new Map();
   for(const p of inspectedPlaces) {
-    if(registry.has(p.id)||p.source?.provider!=='openstreetmap'||p.source.url!==osmSourceURL(p.id)||
+    if(p.source?.provider==='wikidata')assertWikidataPlace(p);
+    if(registry.has(p.id)||!(p.source?.provider==='wikidata'||p.source?.provider==='openstreetmap'&&p.source.url===osmSourceURL(p.id))||
       typeof p.name!=='string'||!p.name.trim()||p.name.length>180||/[\u0000-\u001f<>]/.test(p.name))fail();
     registry.set(p.id,p);
   }
@@ -46,6 +48,8 @@ export function reconcileRouteEvidence(web,{routeId,selectedPlaces,inspectedPlac
   const places=[...selectedPlaces,...inspectedPlaces.filter(p=>!selected.has(p.id)).sort((a,b)=>a.id.localeCompare(b.id))]
     .map(p=>({placeId:p.id,name:p.name,sourceURL:p.source.url,selection:selected.has(p.id)?'selected':'excluded'}));
   const claims=web.blocks.flatMap((block,blockIndex)=>block.citations.map((citation,citationIndex)=>{
+    // A source reference has no attributed sentence or place identity claim.
+    if(citation.scope==='source')return {id:`b${blockIndex}-c${citationIndex}`,blockIndex,citationIndex,placeId:null,relationship:'unconfirmed'};
     const identity=web.retrievedSourceURLs.includes(citation.url)?places.find(p=>p.sourceURL===citation.url):null;
     if(identity)return {id:`b${blockIndex}-c${citationIndex}`,blockIndex,citationIndex,placeId:identity.placeId,relationship:'source_identity'};
     const documents=web.retrievedSourceURLs.includes(citation.url)?sourceDocuments.filter(d=>[d.url,d.requestedURL,d.canonicalURL].includes(citation.url)):[];

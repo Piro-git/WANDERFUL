@@ -257,6 +257,7 @@ struct RouteDetailView: View {
     @State private var recheckDate = Date.now
     @State private var exportFlow = GPXExportFlow()
     @State private var activeGuidance: ActiveRouteGuidance?
+    @State private var showsTerrainPreview = false
     #if DEBUG
     @State private var showIntentQA = false
     #endif
@@ -266,26 +267,51 @@ struct RouteDetailView: View {
     private let gpxService: any GPXService
     private let presentation: RouteDetailPresentation
     private let qualityPresentation: RouteQualityExplanationSet
+    private let offersTerrainPreview: Bool
+    private let photoService: RouteCardStopPhotoService
 
     init(
         route: TrailRoute,
         researchPresentation: ResearchRoutePresentation? = nil,
-        gpxService: any GPXService = DefaultGPXService()
+        gpxService: any GPXService = DefaultGPXService(),
+        photoService: RouteCardStopPhotoService = .shared
     ) {
         self.route = route
+        self.photoService = photoService
         _recheckDate = State(initialValue: PlanningEvidenceDate.parse(route.localConditions?.visitTime) ?? .now)
         self.researchPresentation = researchPresentation
         self.gpxService = gpxService
         presentation = RouteDetailPresentation(route: route)
         qualityPresentation = HikingRouteQualityEngine().presentation(for: route)
+        offersTerrainPreview = RouteFlyoverPlan(path: RouteThumbnailService.shared.geometry(for: route).mapPoints) != nil
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
+                RouteDetailPhotoPager(route: route, photoService: photoService)
+
                 MapPreviewView(route: route)
                     .frame(height: 310)
                     .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                    .overlay(alignment: .bottomTrailing) {
+                        if offersTerrainPreview {
+                            Button {
+                                showsTerrainPreview = true
+                            } label: {
+                                Label("3D preview", systemImage: "mountain.2.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 10)
+                                    .background(.regularMaterial, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(theme.forest)
+                            .padding(14)
+                            .accessibilityHint("Shows the route on satellite imagery with terrain")
+                            .accessibilityIdentifier("route.terrain.open")
+                        }
+                    }
                     .padding(.horizontal, 10)
 
                 VStack(alignment: .leading, spacing: TrailSpacing.section) {
@@ -306,6 +332,9 @@ struct RouteDetailView: View {
                                 }.font(.subheadline)
                             }
                         }
+                    }
+                    if let coverage = route.wishCoverage, !coverage.items.isEmpty {
+                        RouteWishCoverageView(coverage: coverage, copy: copy)
                     }
                     if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {
                         RouteWeatherCard(route: route).id(route.id)
@@ -426,6 +455,9 @@ struct RouteDetailView: View {
             )
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("route.gpxShareSheet")
+        }
+        .fullScreenCover(isPresented: $showsTerrainPreview) {
+            RouteTerrainPreviewView(route: route)
         }
         .fullScreenCover(item: $activeGuidance) { selection in
             RouteGuidanceView(

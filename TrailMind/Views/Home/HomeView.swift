@@ -6,6 +6,7 @@ struct PlanFlowView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TrailTheme.self) private var theme
     @State private var planner: PlannerViewModel
+    @State private var openedRoute: OpenedRouteSuggestion?
 
     #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
     private let ownerAcceptancePrompt: String?
@@ -38,6 +39,7 @@ struct PlanFlowView: View {
                     HomeView(
                         initialPrompt: planner.prompt,
                         automaticallyPresentsComposer: planner.isEditing,
+                        routeTypeChoice: $planner.routeTypeChoice,
                         onPlan: startPlanning,
                         onDateChange: { planner.plannedStartAt = $0 },
                         initialPlannedStartAt: planner.plannedStartAt
@@ -64,7 +66,9 @@ struct PlanFlowView: View {
                         suggestions: success.suggestions,
                         notice: success.notice,
                         researchContext: success.researchContext,
-                        onStartOver: planner.reset
+                        understanding: success.understanding,
+                        onStartOver: planner.reset,
+                        onOpenRoute: { openedRoute = $0 }
                     )
                     .transition(.opacity.combined(with: .move(edge: .trailing)))
 
@@ -97,6 +101,9 @@ struct PlanFlowView: View {
                 }
             }
             .animation(reduceMotion ? nil : .smooth, value: planner.phase)
+            .navigationDestination(item: $openedRoute) { opened in
+                RouteDetailView(route: opened.suggestion.route, researchPresentation: opened.researchPresentation)
+            }
         }
         .onChange(of: languageController.language, initial: true) { _, language in
             planner.interfaceLanguage = language
@@ -181,6 +188,7 @@ struct HomeView: View {
     @Environment(AppLanguageController.self) private var languageController
     let initialPrompt: String
     let automaticallyPresentsComposer: Bool
+    @Binding var routeTypeChoice: TrailRouteType?
     let onPlan: (String) -> Void
     var onDateChange: (Date?) -> Void = { _ in }
     var initialPlannedStartAt: Date? = nil
@@ -275,7 +283,11 @@ struct HomeView: View {
             HomeExampleLocationView(
                 example: example,
                 displayTitle: example.displayTitle(for: languageController.language),
-                onSubmit: onPlan
+                onSubmit: { prompt in
+                    // The idea already says which kind of route it is.
+                    routeTypeChoice = example.routeType
+                    onPlan(prompt)
+                }
             )
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
@@ -363,6 +375,9 @@ struct HomeView: View {
             .padding(.vertical, 4)
             .background(theme.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.top, 12)
+
+            RouteShapeChoice(selection: $routeTypeChoice)
+                .padding(.top, 12)
 
             scheduleRow
                 .padding(.top, 10)
@@ -641,6 +656,7 @@ struct HomeView: View {
         }
     }
 
+
     private func presentComposerForEditingIfNeeded() {
         guard automaticallyPresentsComposer, composerMode == nil else { return }
         composerMode = ComposerMode(startsListening: false)
@@ -788,6 +804,104 @@ private struct HomeExampleLocationView: View {
                         .accessibilityIdentifier("home.example.keyboardDone")
                 }
             }
+        }
+    }
+}
+
+/// Loop, point to point or multi-day, picked before describing the route. Tapping the
+/// selected kind again clears it, so the prompt alone decides again.
+struct RouteShapeChoice: View {
+    @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Binding var selection: TrailRouteType?
+
+    private static let kinds: [TrailRouteType] = [.loop, .pointToPoint, .multiDay]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                ForEach(Self.kinds, id: \.self) { kind in
+                    let isSelected = selection == kind
+                    Button {
+                        selection = isSelected ? nil : kind
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: symbol(for: kind))
+                                .font(.body.weight(.semibold))
+                            Text(title(for: kind))
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                        .foregroundStyle(isSelected ? theme.meadowText : theme.ink)
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.mint)
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .background(theme.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityIdentifier("home.routeShape.\(kind.accessibilityKey)")
+                }
+            }
+            .sensoryFeedback(.selection, trigger: selection)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: selection)
+
+            Text(hint)
+                .font(.caption)
+                .foregroundStyle(theme.inkSecondary)
+                .contentTransition(.opacity)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(isGerman ? "Art der Tour" : "Kind of route")
+    }
+
+    private var isGerman: Bool { languageController.language == .german }
+
+    private func title(for kind: TrailRouteType) -> String {
+        switch kind {
+        case .loop: isGerman ? "Rundtour" : "Loop"
+        case .pointToPoint: isGerman ? "Strecke" : "A to B"
+        case .multiDay: isGerman ? "Mehrtägig" : "Multi-day"
+        }
+    }
+
+    private func symbol(for kind: TrailRouteType) -> String {
+        switch kind {
+        case .loop: "arrow.trianglehead.2.clockwise.rotate.90"
+        case .pointToPoint: "point.bottomleft.forward.to.point.topright.scurvepath"
+        case .multiDay: "calendar"
+        }
+    }
+
+    private var hint: String {
+        switch selection {
+        case nil:
+            isGerman ? "Ohne Auswahl erkennt Wanderful die Art aus deinem Text." : "Without a choice, Wanderful reads it from your words."
+        case .loop?:
+            isGerman ? "Start und Ziel am selben Ort." : "Start and finish at the same place."
+        case .pointToPoint?:
+            isGerman ? "Von einem Ort zum anderen. Nenne Start und Ziel." : "From one place to another. Name start and destination."
+        case .multiDay?:
+            isGerman ? "Von A nach B, dazu kartierte Übernachtungsorte, wo vorhanden." : "From A to B, plus mapped places to stay where available."
+        }
+    }
+}
+
+private extension TrailRouteType {
+    var accessibilityKey: String {
+        switch self {
+        case .loop: "loop"
+        case .pointToPoint: "pointToPoint"
+        case .multiDay: "multiDay"
         }
     }
 }

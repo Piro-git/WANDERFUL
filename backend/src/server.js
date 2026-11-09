@@ -11,6 +11,7 @@ import {
   llmFirstPlanningEnabled
 } from "./llmPlanning/llmFirstPlanningPolicy.js";
 import { intentError, intentErrorResult } from "./parseIntent.js";
+import { withIntentDiagnostic } from "./intentDiagnostics.js";
 import { createOutdoorAdventurePlanningEndpoint } from "./outdoorAdventure/outdoorAdventureEndpoint.js";
 import {
   OutdoorAdventureOrchestrationError,
@@ -235,7 +236,7 @@ export function createIntentRequestHandler(options = {}) {
         return sendJson(response, result.statusCode, result.payload);
       }
       if (request.url === "/api/parse-intent") {
-        const result = intentErrorResult(error);
+        const result = intentErrorResponse(error, options);
         return sendJson(response, result.statusCode, result.payload);
       }
       return sendJson(response, 500, { error: "Internal server error" });
@@ -245,6 +246,10 @@ export function createIntentRequestHandler(options = {}) {
       options.operationalState?.unregister?.(cancellation);
     }
   };
+}
+
+function intentErrorResponse(error, options) {
+  return withIntentDiagnostic(intentErrorResult(error), error, options.exposeIntentDiagnostics);
 }
 
 function lazyGraphHopperProvider(options) {
@@ -356,7 +361,7 @@ export async function handleIntentHttpRequest(request, options = {}) {
       signal: request.signal
     });
   } catch (error) {
-    if (request.url === "/api/parse-intent") return intentErrorResult(error);
+    if (request.url === "/api/parse-intent") return intentErrorResponse(error, options);
     if (error instanceof AppAttestError) return appAttestErrorResult(error);
     if (error instanceof RouteError) return routeErrorResult(error);
     if (error instanceof OutdoorEvidenceError) return outdoorEvidenceErrorResult(error);

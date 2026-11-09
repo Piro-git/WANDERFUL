@@ -1,3 +1,4 @@
+import {PlanningCallLimitError} from '../dynamicResearch/callBudget.js';
 import { RouteError, routeError } from "./routeErrors.js";
 
 const DEFAULT_BASE_URL = "https://graphhopper.com/api/1";
@@ -46,6 +47,8 @@ export function createGraphHopperProvider(options = {}) {
       }
       const upstreamRequest = buildGraphHopperRequest(request, configuration, context);
 
+      if(options.onPrivateReplay)await options.onPrivateReplay({type:'provider_request',payload:JSON.parse(upstreamRequest.init.body)});
+
       if (context.signal?.aborted) throw routeError("request_cancelled");
       const circuitToken = circuit.acquire(configuration.circuit);
       if (!circuitToken) throw routeError("routing_unavailable");
@@ -83,6 +86,7 @@ export function createGraphHopperProvider(options = {}) {
           maximumErrorResponseBytes: configuration.maximumErrorResponseBytes
         });
         assertProviderRequestActive({ timedOut, clientSignal: context.signal });
+        if(options.onPrivateReplay)await options.onPrivateReplay({type:'provider_response',response:result});
         circuit.settle(circuitToken, "success");
         return result;
       } catch (error) {
@@ -90,6 +94,7 @@ export function createGraphHopperProvider(options = {}) {
           timedOut,
           clientSignal: context.signal
         });
+        if(options.onPrivateReplay)try{await options.onPrivateReplay({type:'provider_failure',code:normalized.code});}catch{ /* Terminal/unknown runs remain sealed; their earlier capture is explicitly partial. */ }
         circuit.settle(circuitToken, providerCircuitOutcome(normalized));
         throw normalized;
       } finally {
@@ -130,7 +135,9 @@ export function buildGraphHopperRequest(request, configuration, context = {}) {
 
   const customModel = buildCustomModel(request.preferences, request.algorithm);
   if (customModel) payload.custom_model = customModel;
-  if (request.algorithm || customModel) payload["ch.disable"] = true;
+  // GraphHopper's free packages reject flexible mode ("ch.disable") but serve
+  // round_trip and alternative_route on the default graph. Only custom models need it.
+  if (customModel) payload["ch.disable"] = true;
 
   return {
     url,
@@ -467,7 +474,7 @@ function assertProviderRequestActive({ timedOut, clientSignal }) {
 function normalizeProviderError(error, { timedOut, clientSignal }) {
   if (clientSignal?.aborted) return routeError("request_cancelled", { cause: error });
   if (timedOut) return routeError("route_timed_out", { cause: error });
-  if (error instanceof RouteError) return error;
+  if (error instanceof RouteError || error instanceof PlanningCallLimitError) return error;
   return routeError("routing_unavailable", { cause: error });
 }
 

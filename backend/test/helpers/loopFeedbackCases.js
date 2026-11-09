@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash,randomUUID} from 'node:crypto';
+import {prepareFullRouteCase} from './fullRouteCases.js';
+import {loopFeedbackActivationSQL} from '../../src/ownerAccess/loopFeedbackActivation.js';
+import {claimRouteAcceptance,reserveRouteAcceptanceProvider,finishRouteAcceptance} from '../../src/ownerAccess/routeAcceptanceBudget.js';
+const table='wanderful_owner_budget_v1.route_acceptance',phase='loop_feedback';
+const md5=s=>createHash('md5').update(s).digest('hex');
+const rows=async c=>(await c.query(`SELECT to_jsonb(a) AS a FROM ${table} a WHERE phase<>'loop_feedback' ORDER BY phase`)).rows;
+export async function prepareLoopFeedbackCase(f,grant){
+ const previous=await prepareFullRouteCase(f,grant);await previous.insert();const priorJob=await previous.claim();
+ for(let i=0;i<6;i++)await previous.reserve(priorJob);for(let i=0;i<3;i++)await previous.reserve(priorJob,'graphhopper');
+ const priorSHA=await previous.finish(priorJob,{state:'failed',diagnostics:[{diagnosticRouteReason:'excessive_backtracking',diagnosticRevisionBlockedBy:'routes_exhausted'}]},false);
+ const {admin,repository}=f,oldRows=await rows(admin),fixed=new Date(grant+3600000).toISOString();
+ const digests=(await admin.query(`SELECT (SELECT md5(jsonb_agg(to_jsonb(a) ORDER BY phase)::text) FROM ${table} a WHERE phase<>'full_route') AS fourteen,(SELECT md5(to_jsonb(a)::text) FROM ${table} a WHERE phase='full_route') AS last`)).rows[0];
+ const src=(await admin.query("SELECT prosrc FROM pg_proc WHERE oid='wanderful_owner_budget_v1.guard_route_acceptance_write()'::regprocedure")).rows[0].prosrc;
+ const sql=await readFile(new URL('../../../docs/operations/loop-feedback-20261014/loopFeedbackSetup.sql',import.meta.url),'utf8');
+ await assert.rejects(()=>admin.query(sql));await admin.query('ROLLBACK');
+ const branch=sql.split('$branch$')[1].replaceAll('1afdc96a475d0218b239e0d06a435fd60b2cb9db53269937b438c924b56a024c',priorSHA).replaceAll('2026-10-14T16:00:00.000Z',fixed);
+ const changed=src.replace(" IF TG_OP='INSERT' THEN\n"," IF TG_OP='INSERT' THEN\n"+branch).replace("'source_transition','full_route') AND OLD.job_id IS NULL","'source_transition','full_route','loop_feedback') AND OLD.job_id IS NULL");
+ const setup=sql.replaceAll('9fc570e29d5b589feb94ae05157a914d',md5(src)).replaceAll('bb258a74c1ec715c3b5c94bc1ef62aea',digests.fourteen).replaceAll('3063d38fca3cd1fa4e914ebe40fd8594',digests.last).replaceAll('1afdc96a475d0218b239e0d06a435fd60b2cb9db53269937b438c924b56a024c',priorSHA).replaceAll('2026-10-14T14:07:20.536Z',new Date(grant).toISOString()).replaceAll('2026-10-14T16:00:00.000Z',fixed).replaceAll('e23538423a070f85a8d7d89b0f5fc040',md5(changed));
+ for(const hash of [digests.fourteen,digests.last]){await assert.rejects(()=>admin.query(setup.replace(hash,'0'.repeat(32))));await admin.query('ROLLBACK');}
+ await admin.query(setup);assert.deepEqual(await rows(admin),oldRows);
+ const p={...f.p,approvalSHA256:'f1'.repeat(32),backendTree:'f1'.repeat(20)};
+ const activation=pp=>loopFeedbackActivationSQL(pp).replaceAll('2026-10-14T16:00:00.000Z',fixed);
+ const insert=async()=>{await admin.query(activation(p));p.expiresAt=Number((await admin.query(`SELECT extract(epoch FROM expires_at)*1000 AS ms FROM ${table} WHERE phase='loop_feedback'`)).rows[0].ms);};
+ const claim=async()=>{const j=randomUUID();await repository.transaction(c=>claimRouteAcceptance(c,p,j,{phase}));return j;};
+ const reserve=(job,provider='google')=>repository.transaction(c=>reserveRouteAcceptanceProvider(c,p,phase,provider,{jobId:job}));
+ const finish=(job,result,pass)=>repository.transaction(c=>finishRouteAcceptance(c,p,phase,job,result,pass));
+ return {...f,p,insert,claim,reserve,finish,activation,setup,checkOldRows:async()=>assert.deepEqual(await rows(admin),oldRows)};
+}
+
+export async function runLoopFeedbackCases(t,withCase,grant){
+ const one=(name,fn)=>t.test('loop feedback: '+name,()=>withCase(async f=>{const a=await prepareLoopFeedbackCase(f,grant);await fn(a);await a.checkOldRows();}));
+ await one('same fixed grant, no source/approval reuse or inherited-grant renewal',async({admin,p,activation,insert,setup})=>{
+  for(const patch of [{backendTree:'ef'.repeat(20)},{approvalSHA256:'ef'.repeat(32)},{backendTree:'c'.repeat(40)},{backendTree:'cd'.repeat(20)},{approvalSHA256:'ab'.repeat(32)},{keyId:'X'.repeat(43)}]){await assert.rejects(()=>admin.query(activation({...p,...patch})));await admin.query('ROLLBACK');}
+  for(const sql of [activation(p).replaceAll(new Date(grant+3600000).toISOString(),new Date(grant+3600001).toISOString()),activation(p).replace("interval '9 minutes'","interval '269 seconds'"),activation(p).replace("interval '9 minutes'","interval '10 minutes'")]){await assert.rejects(()=>admin.query(sql));await admin.query('ROLLBACK');}
+  await insert();await assert.rejects(insert);await admin.query('ROLLBACK');await assert.rejects(()=>admin.query(setup));await admin.query('ROLLBACK');
+  assert.equal((await admin.query(`SELECT grant_expires_at=(SELECT grant_expires_at FROM ${table} WHERE phase='full_route') AS fresh FROM ${table} WHERE phase='loop_feedback'`)).rows[0].fresh,true);
+ });
+ await one('exact source, input, expiry, key and concurrent one-shot claim',async({p,repository,insert,claim})=>{
+  await insert();for(const patch of [{backendTree:'0'.repeat(40)},{approvalSHA256:'0'.repeat(64)},{keyId:'X'.repeat(43)},{inputSHA256:'0'.repeat(64)},{expiresAt:p.expiresAt+1}])await assert.rejects(()=>repository.transaction(c=>claimRouteAcceptance(c,{...p,...patch},randomUUID(),{phase})));
+  assert.equal((await Promise.allSettled(Array.from({length:4},claim))).filter(x=>x.status==='fulfilled').length,1);
+ });
+ await one('12/3 caps, rollback, races and cumulative75/25 preserve phone slots',async({admin,p,repository,insert,claim,reserve,global})=>{
+  await insert();const job=await claim();await assert.rejects(()=>repository.transaction(async c=>{await reserveRouteAcceptanceProvider(c,p,phase,'google',{jobId:job});throw Error('rollback');}));
+  for(let n=0;n<11;n++)await reserve(job);for(let n=0;n<2;n++)await reserve(job,'graphhopper');
+  const v=await Promise.allSettled([...Array.from({length:3},()=>reserve(job)),...Array.from({length:3},()=>reserve(job,'graphhopper'))]);assert.equal(v.filter(x=>x.status==='fulfilled').length,2);
+  assert.deepEqual((await admin.query(`SELECT sum(google_used)::int AS g,sum(graphhopper_used)::int AS h FROM ${table}`)).rows[0],{g:75,h:25});assert.equal(await global(),16);
+ });
+ await one('fake PASS fails; complete evidence persists once but phone remains blocked',async({admin,insert,claim,reserve,finish,proof,phone})=>{
+  await insert();const job=await claim();for(let n=0;n<6;n++)await reserve(job);await reserve(job,'graphhopper');
+  await assert.rejects(()=>finish(job,{state:'verified'},true));await assert.rejects(()=>finish(job,{state:'routed',acceptance:{sourceAndGeometryValidated:true}},true));
+  await finish(job,proof,true);await assert.rejects(()=>finish(job,proof,true));await assert.rejects(()=>reserve(job));await assert.rejects(phone);await admin.query('ROLLBACK');
+ });
+ await one('insufficient start reserve and expiry stop without calls or renewal',async({admin,p,insert,claim,reserve})=>{
+  await insert();const original=p.expiresAt;
+  const time=async ms=>{await admin.query(`ALTER TABLE ${table} DISABLE TRIGGER route_acceptance_write`);await admin.query(`UPDATE ${table} SET expires_at=to_timestamp($1/1000.0) WHERE phase='loop_feedback'`,[ms]);await admin.query(`ALTER TABLE ${table} ENABLE TRIGGER route_acceptance_write`);p.expiresAt=ms;};
+  await time(Date.now()+269000);await assert.rejects(claim);await time(original);const job=await claim();await time(Date.now()+269000);await assert.rejects(()=>reserve(job));await time(Date.now()-1);await assert.rejects(()=>reserve(job));
+  await assert.rejects(()=>admin.query(`UPDATE ${table} SET expires_at=clock_timestamp()+interval '9 minutes' WHERE phase='loop_feedback'`));
+ });
+ await one('revoked predecessor stops reservations without modifying history',async({admin,insert,claim,reserve})=>{
+  await insert();const job=await claim();await admin.query(`UPDATE ${table} SET revoked_at=clock_timestamp() WHERE phase='full_route'`);await assert.rejects(()=>reserve(job));
+  await admin.query(`ALTER TABLE ${table} DISABLE TRIGGER route_acceptance_write`);await admin.query(`UPDATE ${table} SET revoked_at=NULL WHERE phase='full_route'`);await admin.query(`ALTER TABLE ${table} ENABLE TRIGGER route_acceptance_write`);
+ });
+ await one('revoked new phase cannot dispatch or finish',async({admin,insert,claim,reserve,finish})=>{
+  await insert();const job=await claim();await admin.query(`UPDATE ${table} SET revoked_at=clock_timestamp() WHERE phase='loop_feedback'`);await assert.rejects(()=>reserve(job));await assert.rejects(()=>finish(job,{state:'failed'},false));
+ });
+}

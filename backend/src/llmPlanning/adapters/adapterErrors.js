@@ -1,4 +1,5 @@
 const CODES = new Set([
+  "research_budget_exhausted",
   "configuration_missing",
   "cancelled",
   "timed_out",

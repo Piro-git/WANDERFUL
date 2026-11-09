@@ -369,6 +369,21 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testHomeKeepsMainRouteShapeSelectionAcrossTabs() {
+        let app = launch(.core)
+        let pointToPoint = app.buttons["home.routeShape.pointToPoint"]
+        XCTAssertTrue(pointToPoint.waitForExistence(timeout: 5))
+        pointToPoint.tap()
+        XCTAssertTrue(pointToPoint.isSelected)
+        app.buttons["tab.saved"].tap()
+        app.buttons["tab.plan"].tap()
+        XCTAssertTrue(pointToPoint.isSelected)
+        pointToPoint.tap()
+        XCTAssertFalse(pointToPoint.isSelected)
+        XCTAssertTrue(app.buttons["home.routeShape.multiDay"].exists)
+    }
+
+    @MainActor
     func testComposerExposesADescriptiveRouteRequestElement() {
         let app = launch(.core)
         let prompt = openComposer(in: app)

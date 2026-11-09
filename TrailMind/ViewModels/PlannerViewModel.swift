@@ -310,6 +310,7 @@ final class PlannerViewModel {
         let suggestions: [RouteSuggestion]
         let notice: String?
         let researchContext: ResearchPlanningContext?
+        var understanding: IntentUnderstanding? = nil
     }
 
     struct PlanningRecovery: Equatable, Sendable {
@@ -449,6 +450,8 @@ final class PlannerViewModel {
     private let routingCoordinator: any RoutingCoordinating
     private let researchIntentAdapter: any AdventureResearchIntentAdaptingV1
     var plannedStartAt: Date? = nil
+    /// The route shape the user picked before planning. Nil lets the prompt decide.
+    var routeTypeChoice: TrailRouteType? = nil
     var interfaceLanguage: AppLanguage = .english
     private let dynamicResearchClient: (any DynamicResearchPlanning)?
     private let researchPlanningCoordinator:
@@ -488,6 +491,20 @@ final class PlannerViewModel {
             .suggestions
         case .noRoutes, .recoverableError, .cancelled:
             .recovery
+        }
+    }
+
+    /// What the AI intent step understood, once a request has been parsed.
+    var understanding: IntentUnderstanding? {
+        switch state {
+        case let .resolvingLocations(prepared):
+            prepared.intent.understanding
+        case let .generatingRoutes(resolved), let .preparingSuggestions(resolved):
+            resolved.prepared.intent.understanding
+        case let .suggestionsReady(success):
+            success.understanding
+        default:
+            nil
         }
     }
 
@@ -771,6 +788,16 @@ final class PlannerViewModel {
 
     func consumeGeneratedRoute() -> TrailRoute? { nil }
 
+    #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+    /// A decoded private probe result still requires actual technical acceptance.
+    /// This only changes existing local presentation state, never starts work.
+    func rejectUnacceptedOwnerProbeSuggestions() {
+        guard case .suggestionsReady = state else { return }
+        transitionToFailure(PlannerIssue.unverifiedRoutes, requestID: nil,
+            originalPrompt: prompt, stage: .preparation, preparedAttempt: nil)
+    }
+    #endif
+
     /// Compatibility waiter used by deterministic tests; planning starts at submission.
     func generate() async {
         let task = planningTask
@@ -989,7 +1016,8 @@ private extension PlannerViewModel {
             mustHaveResearchExperiences:
                 intent.mustHaveResearchExperiences,
             transportMode: intent.transportMode,
-            preferenceExplicitness: preferenceExplicitness
+            preferenceExplicitness: preferenceExplicitness,
+            understanding: intent.understanding
         )
     }
 
@@ -1023,6 +1051,43 @@ private extension PlannerViewModel {
 }
 
 extension PlannerViewModel {
+    /// An explicit choice wins over what the prompt seemed to say: "Ilsenburg zum Brocken"
+    /// can read as a loop to the summit, but a picked "Strecke" must stay point to point.
+    /// A loop keeps no separate destination. A route with a destination reads a missing one
+    /// from the prompt's own "von … nach/zum …" wording; validation asks if that fails too.
+    static func applying(_ choice: TrailRouteType?, to intent: AdventureIntent) -> AdventureIntent {
+        guard let choice, choice != intent.routeType else { return intent }
+        var preferenceExplicitness = intent.preferenceExplicitness
+        var startLocationQuery = intent.startLocationQuery
+        var endLocationQuery = choice == .loop ? nil : intent.endLocationQuery
+        if choice != .loop, endLocationQuery?.isEmpty ?? true,
+           let local = try? RoutePromptParser().parse(intent.rawPrompt),
+           local.routeType != .loop, let localEnd = local.endLocationQuery, !localEnd.isEmpty {
+            endLocationQuery = localEnd
+            if startLocationQuery?.isEmpty ?? true { startLocationQuery = local.startLocationQuery }
+        }
+        preferenceExplicitness.routeShape = .specified
+        return AdventureIntent(
+            rawPrompt: intent.rawPrompt,
+            parserSource: intent.parserSource,
+            confidence: intent.confidence,
+            activityType: intent.activityType,
+            routeType: choice,
+            startLocationQuery: startLocationQuery,
+            endLocationQuery: endLocationQuery,
+            regionQuery: intent.regionQuery,
+            targetDistanceKm: intent.targetDistanceKm,
+            targetDurationMinutes: intent.targetDurationMinutes,
+            difficulty: intent.difficulty,
+            desiredFeatures: intent.desiredFeatures,
+            avoidFeatures: intent.avoidFeatures,
+            mustHaveResearchExperiences: intent.mustHaveResearchExperiences,
+            transportMode: intent.transportMode,
+            preferenceExplicitness: preferenceExplicitness,
+            understanding: intent.understanding
+        )
+    }
+
     /// Research mode stops here; only the pre-existing unsupported-adapter path
     /// may proceed to standard routing. Preserve the typed cause for recovery.
     static func researchStopReason(
@@ -1083,6 +1148,21 @@ extension PlannerViewModel {
             return stage == .understanding ? .intentUnavailable : .routing
         }
         return .unexpected
+    }
+
+    static let researchSourcesUnavailableNotice =
+        "Researched highlights are unavailable right now. These are standard loop routes based on real paths; requested features are preferences, not verified."
+
+    /// Personal iPhone test builds only: when research sources fail, plan standard
+    /// GraphHopper routes instead of stopping. Ordinary builds keep the strict stop.
+    static func personalTestFallsBackToStandardRouting(after error: Error) -> Bool {
+        #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
+        guard OwnerPhoneTestConfiguration.load() != nil,
+              let failure = error as? OutdoorAdventurePlanningClientFailure else { return false }
+        return [.unavailable, .noAcceptableRoute, .timedOut, .rejected, .invalidResponse].contains(failure)
+        #else
+        return false
+        #endif
     }
 
     static func userMessage(for error: Error) -> String {
@@ -2012,6 +2092,7 @@ private extension PlannerViewModel {
             if researchPlanningContext.requiresConstraintClarification {
                 throw PlannerIssue.invalidIntent("Please confirm your maximum distance or time, for example ‘15 km maximum’ or ‘at most 3 hours’.")
             }
+            var researchSourcesUnavailable = false
             if let dynamicResearchClient {
                 try dynamicResearchClient.validateConfiguration()
                 guard workingPrepared.intent.parserSource == .remoteAI,
@@ -2020,21 +2101,28 @@ private extension PlannerViewModel {
                 }
                 let originalPrompt = workingPrepared.originalPrompt
                 let instructionLanguage = interfaceLanguage
-                // Includes first-install App Attest exchanges plus the 160s planning transport.
-                let result = try await withTimeout(seconds: 260) {
-                    try await dynamicResearchClient.plan(prompt: originalPrompt,
-                        request: planningRequest, start: start, end: end, context: researchPlanningContext,
-                        language: instructionLanguage)
+                do {
+                    // Includes first-install App Attest exchanges plus the 160s planning transport.
+                    let result = try await withTimeout(seconds: 260) {
+                        try await dynamicResearchClient.plan(prompt: originalPrompt,
+                            request: planningRequest, start: start, end: end, context: researchPlanningContext,
+                            language: instructionLanguage)
+                    }
+                    try ensureActive(requestID)
+                    try RouteEligibilityPolicy.validate(result.suggestion.route, for: .productionSuccess)
+                    activeRequestID = nil
+                    state = .suggestionsReady(PlanningSuccess(originalPrompt: workingPrepared.originalPrompt,
+                        suggestions: [result.suggestion], notice: result.suggestion.route.dynamicResearchExplanation,
+                        researchContext: nil, understanding: workingPrepared.intent.understanding))
+                    return
+                } catch where Self.personalTestFallsBackToStandardRouting(after: error) {
+                    try ensureActive(requestID)
+                    researchSourcesUnavailable = true
                 }
-                try ensureActive(requestID)
-                try RouteEligibilityPolicy.validate(result.suggestion.route, for: .productionSuccess)
-                activeRequestID = nil
-                state = .suggestionsReady(PlanningSuccess(originalPrompt: workingPrepared.originalPrompt,
-                    suggestions: [result.suggestion], notice: result.suggestion.route.dynamicResearchExplanation,
-                    researchContext: nil))
-                return
             }
-            let researchDecision = try await researchPathDecision(
+            let researchDecision: ResearchPathDecision = researchSourcesUnavailable
+                ? .useLegacy(context: nil, notice: Self.researchSourcesUnavailableNotice)
+                : try await researchPathDecision(
                 requestID: requestID,
                 preparedAttempt: workingPrepared,
                 planningRequest: planningRequest,
@@ -2060,7 +2148,8 @@ private extension PlannerViewModel {
                                 actualDistanceKm: suggestions.first?.route.distanceKilometers
                             ), routingNotice: notice
                         ),
-                        researchContext: context
+                        researchContext: context,
+                        understanding: preparedAttempt.intent.understanding
                     )
                 )
                 launchOutdoorEvidenceFetch(for: suggestions)
@@ -2169,7 +2258,8 @@ private extension PlannerViewModel {
                         researchNotice: legacyResearchNotice,
                         routingNotice: routingResult.notice
                     ),
-                    researchContext: legacyResearchContext
+                    researchContext: legacyResearchContext,
+                    understanding: preparedAttempt.intent.understanding
                 )
             )
             launchOutdoorEvidenceFetch(for: preparedSuggestions)
@@ -2199,9 +2289,10 @@ private extension PlannerViewModel {
         try dynamicResearchClient?.validateConfiguration()
         // The first remote parse may include registration and session exchange.
         let parsingTimeout = dynamicResearchClient == nil ? operationTimeouts.parserSeconds : max(operationTimeouts.parserSeconds, 100)
-        let parsedIntent = try await withTimeout(seconds: parsingTimeout) {
+        let understoodIntent = try await withTimeout(seconds: parsingTimeout) {
             try await self.intentParsingProvider.parseIntent(rawPrompt: attempt.originalPrompt)
         }
+        let parsedIntent = Self.applying(routeTypeChoice, to: understoodIntent)
         try ensureActive(attempt.id)
         let parserDebugInfo: IntentParserDebugInfo?
         if let debugProvider = intentParsingProvider as? any IntentParsingDebugProviding {
@@ -2216,8 +2307,13 @@ private extension PlannerViewModel {
         try ensureActive(attempt.id)
         // A provider wrapper's label does not prove a successful remote parse.
         // Keep standard planning behavior, but never promote local fallback to AI research.
-        if researchGuidedPlanningIsAvailable(), parsedIntent.routeType == .loop,
-           (parsedIntent.parserSource != .remoteAI || parserDebugInfo?.remoteSucceeded == false) {
+        let remoteReadingFailed = parsedIntent.parserSource != .remoteAI || parserDebugInfo?.remoteSucceeded == false
+        if researchGuidedPlanningIsAvailable(), parsedIntent.routeType == .loop, remoteReadingFailed {
+            throw PlannerIssue.remoteIntentUnavailable
+        }
+        // AI research plans every route on this lane and rejects a rule-parser reading anyway;
+        // stop here rather than asking about places the rule parser misread.
+        if dynamicResearchClient != nil, remoteReadingFailed {
             throw PlannerIssue.remoteIntentUnavailable
         }
         let validationResult = intentValidationService.validateResult(parsedIntent)

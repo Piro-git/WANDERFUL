@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "3D preview" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "3D-Vorschau" } } } },
+    "Fly along the route" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Entlang der Route fliegen" } } } },
+    "Flying along the route…" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Flug entlang der Route …" } } } },
+    "Finish" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Ziel" } } } },
+    "Shows the route on satellite imagery with terrain" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Zeigt die Route auf Satellitenbildern mit Gelände" } } } },
+    "Satellite imagery and terrain from Apple Maps. Imagery may be out of date and does not show current trail conditions." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Satellitenbilder und Gelände von Apple Karten. Die Bilder können veraltet sein und zeigen nicht den aktuellen Zustand der Wege." } } } },
     "Distance" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Strecke"}}}},
     "Climb" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Aufstieg"}}}},
     "Time" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Zeit"}}}},
@@ -30,6 +36,7 @@
     "Web evidence unavailable in this view. It is not stored with saved routes." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Die Webrecherche ist hier nicht verfügbar. Sie wird nicht mit gespeicherten Routen abgelegt."}}}},
     "No web passage reliably linked to this stop." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Für diesen Stopp ist keine passende Textstelle aus der Webrecherche belegt."}}}},
     "Research links a source identity or named passage (%@). Read the original research for context; its statements are not confirmed route conditions." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Die Recherche verknüpft eine Quelle oder Textstelle (%@). Lies die Originalquelle für den Kontext; aktuelle Bedingungen sind damit nicht bestätigt."}}}},
+    "The research includes a source linked to this stop. Read it for context; current conditions are not confirmed." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Die Recherche enthält eine Quelle zu diesem Stopp. Lies sie für den Kontext; aktuelle Bedingungen sind nicht bestätigt."}}}},
     "Research and alternatives" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Recherche und Alternativen"}}}},
     "Prepare for this hike" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Für diese Wanderung packen"}}}},
     "Prepare for this trip" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Für diese Tour packen"}}}},
@@ -119,6 +126,9 @@
     "Check local access and conditions before you go." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Prüfe vor dem Start Zugänge und Bedingungen vor Ort."}}}},
     "Sources & details" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Quellen & Details"}}}},
     "Entrance details" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Details zum Eingang"}}}},
+    "Wikidata source" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wikidata-Quelle"}}}},
+    "Entity revision: %lld · Modified: %@" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Objektversion: %lld · Bearbeitet: %@"}}}},
+    "Retrieved: %@" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Abgerufen: %@"}}}},
     "Source date: %@" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Quellenstand: %@"}}}},
     "App language" : {
       "localizations" : {

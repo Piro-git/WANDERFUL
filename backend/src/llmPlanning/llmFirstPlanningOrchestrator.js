@@ -1,3 +1,5 @@
+import {safeWaypointFailure,safeWaypointFailures} from './waypointFailureEvidence.js';
+import {measureBacktracking,safeBacktrackingEvidence} from './backtrackingGeometry.js';
 import { createHash } from "node:crypto";
 import { outdoorAdventureOrchestrationError } from "../outdoorAdventure/orchestrationErrors.js";
 import { validateResearchGuidedRoutePathV1 } from "../routeResearch/routedAlternativesContract.js";
@@ -39,6 +41,7 @@ export const LLM_FIRST_REJECTION_CODES_V1 = Object.freeze([
   "waypoint_order_invalid",
   "excessive_detour",
   "excessive_backtracking",
+  "backtracking_evidence_unavailable",
   "loop_shape_invalid",
   "point_to_point_shape_invalid",
   "difficulty_evidence_conflict",
@@ -134,6 +137,7 @@ export async function planLLMFirstAdventureV1(
 }
 
 export function evaluateLLMRouteCandidateV1(input) {
+  let backtrackingEvidence, rejectedCandidateDistanceMeters, unreachedWaypointIndices, waypointFailures;
   try {
     const maximumWaypointApproachMeters = input.maximumWaypointApproachMeters ??
       POLICY.limits.maximumWaypointApproachMeters;
@@ -176,12 +180,58 @@ export function evaluateLLMRouteCandidateV1(input) {
       reject("invalid_statistics");
     }
 
+    // Candidate-only measurement after provenance, geometry and statistics checks.
+    // It is never an accepted route, visit, access or safety claim.
+    rejectedCandidateDistanceMeters = path.distance;
+    // Independent geometry feedback must survive an earlier waypoint rejection.
+    // Measure only after provenance and statistics validation; this is not route acceptance.
+    const measuredBacktracking = measureBacktracking(coordinates);
+    const maximumBacktracking = expectedRouteType === "loop"
+      ? POLICY.limits.maximumLoopBacktrackingRatio
+      : POLICY.limits.maximumPointToPointBacktrackingRatio;
+    backtrackingEvidence = measuredBacktracking.complete
+      ? safeBacktrackingEvidence({...measuredBacktracking,threshold:maximumBacktracking}) : null;
     const snaps = providerSnaps(input.providerResponse.paths[0], input.providerResponse);
     if (!snaps || snaps.length !== input.requestedWaypoints.length) {
       reject("waypoint_snap_unavailable");
     }
-    const waypointChecks = verifyWaypoints(input.requestedWaypoints, snaps, coordinates,
-      maximumWaypointApproachMeters);
+    let waypointChecks;
+    try {
+      waypointChecks = verifyWaypoints(input.requestedWaypoints, snaps, coordinates,
+        maximumWaypointApproachMeters);
+    } catch (error) {
+      // Keep the ordered validator and its primary rejection unchanged. A bounded
+      // negative-only audit also identifies later targets absent from this path.
+      // Global proximity cannot prove ordered visits, access or future reachability.
+      if (error instanceof CandidateRejected &&
+          ['waypoint_snap_exceeded', 'waypoint_not_reached'].includes(error.reasonCode) &&
+          input.requestedWaypoints.length <= 5) {
+        waypointFailures = input.requestedWaypoints.flatMap((target, index) => {
+          // Preserve the same short-circuit measurements; retain only the first
+          // violated contract for each target, not raw geometry or positive visits.
+          const checks = [
+            ['source_to_snap', () => haversine(target, snaps[index])],
+            ['snap_to_path', () => closestPathPoint(coordinates, snaps[index], 0, maximumWaypointApproachMeters).distanceMeters],
+            ['source_to_path', () => closestPathPoint(coordinates, target, 0, maximumWaypointApproachMeters).distanceMeters]
+          ];
+          for (const [measurement, measure] of checks) {
+            const distanceMeters = measure();
+            if (distanceMeters > maximumWaypointApproachMeters) return [{
+              reasonCode: measurement === 'source_to_snap' ? 'waypoint_snap_exceeded' : 'waypoint_not_reached',
+              index, count: input.requestedWaypoints.length,
+              role: index === 0 ? 'start' : index === input.requestedWaypoints.length - 1 ? 'end' : 'stop',
+              measurement, distanceMeters, thresholdMeters: maximumWaypointApproachMeters
+            }];
+          }
+          return [];
+        });
+        unreachedWaypointIndices = waypointFailures.map(row => row.index);
+      }
+      if (error instanceof CandidateRejected && error.reasonCode === 'waypoint_order_invalid') {
+        waypointFailures = [{reasonCode:error.reasonCode,...error.waypointEvidence}];
+      }
+      throw error;
+    }
 
     const target = input.intent.targetDistanceKm;
     const targetDeviationRatio = target === null
@@ -204,10 +254,8 @@ export function evaluateLLMRouteCandidateV1(input) {
       : POLICY.limits.maximumPointToPointDetourRatio;
     if (detourRatio > maximumDetour) reject("excessive_detour");
 
-    const backtrackingRatio = routeBacktrackingRatio(coordinates);
-    const maximumBacktracking = expectedRouteType === "loop"
-      ? POLICY.limits.maximumLoopBacktrackingRatio
-      : POLICY.limits.maximumPointToPointBacktrackingRatio;
+    if (!backtrackingEvidence) reject("backtracking_evidence_unavailable");
+    const backtrackingRatio = backtrackingEvidence.ratio;
     if (backtrackingRatio > maximumBacktracking) reject("excessive_backtracking");
 
     validateAvailableDifficultyAndAccessEvidence(path, input.intent);
@@ -225,7 +273,13 @@ export function evaluateLLMRouteCandidateV1(input) {
   } catch (error) {
     if (error instanceof CandidateRejected) {
       return { accepted: false, reasonCode: error.reasonCode,
-        ...(error.failedWaypointIndex === undefined ? {} : { failedWaypointIndex: error.failedWaypointIndex }) };
+        ...(unreachedWaypointIndices?.length ? {unreachedWaypointIndices} : {}),
+        ...(safeWaypointFailures(waypointFailures) ? {waypointFailures:safeWaypointFailures(waypointFailures)} : {}),
+        ...(backtrackingEvidence && backtrackingEvidence.ratio > backtrackingEvidence.threshold ? {backtrackingEvidence} : {}),
+        ...(error.failedWaypointIndex === undefined ? {} : { failedWaypointIndex: error.failedWaypointIndex }),
+        ...(safeWaypointFailure(error.waypointEvidence, error.reasonCode) ?
+          {waypointEvidence: safeWaypointFailure(error.waypointEvidence, error.reasonCode),
+            rejectedCandidateDistanceMeters} : {}) };
     }
     return { accepted: false, reasonCode: "malformed_geometry" };
   }
@@ -493,9 +547,14 @@ function verifyWaypoints(requested, snapped, path, maximumApproachMeters) {
   const checks = [];
   let minimumProgress = 0;
   for (let index = 0; index < requested.length; index += 1) {
+    const evidence = (measurement, distanceMeters, thresholdMeters) => ({
+      index, count: requested.length, role: index === 0 ? 'start' : index === requested.length - 1 ? 'end' : 'stop',
+      measurement, distanceMeters, thresholdMeters
+    });
     const snapDistanceMeters = haversine(requested[index], snapped[index]);
     if (snapDistanceMeters > POLICY.limits.maximumWaypointSnapMeters) {
-      reject("waypoint_snap_exceeded", index);
+      reject("waypoint_snap_exceeded", index,
+        evidence('source_to_snap', snapDistanceMeters, POLICY.limits.maximumWaypointSnapMeters));
     }
     const approach = closestPathPoint(path, snapped[index], minimumProgress, maximumApproachMeters);
     if (approach.distanceMeters > maximumApproachMeters) {
@@ -503,7 +562,8 @@ function verifyWaypoints(requested, snapped, path, maximumApproachMeters) {
       const outOfOrder = globalApproach.distanceMeters <= maximumApproachMeters &&
         globalApproach.progress < minimumProgress;
       reject(outOfOrder ? "waypoint_order_invalid" : "waypoint_not_reached",
-        outOfOrder ? undefined : index);
+        outOfOrder ? undefined : index,
+        evidence('snap_to_path', approach.distanceMeters, maximumApproachMeters));
     }
     // A tolerated source-to-snap gap plus a tolerated snap-to-line gap must not
     // double the actual source waypoint's approach allowance.
@@ -513,7 +573,8 @@ function verifyWaypoints(requested, snapped, path, maximumApproachMeters) {
       const outOfOrder = globalApproach.distanceMeters <= maximumApproachMeters &&
         globalApproach.progress < minimumProgress;
       reject(outOfOrder ? "waypoint_order_invalid" : "waypoint_not_reached",
-        outOfOrder ? undefined : index);
+        outOfOrder ? undefined : index,
+        evidence('source_to_path', sourceApproach.distanceMeters, maximumApproachMeters));
     }
     minimumProgress = Math.max(approach.progress, sourceApproach.progress);
     checks.push({
@@ -752,34 +813,6 @@ function boundedOperation(operation, milliseconds, parentSignal, deps) {
   });
 }
 
-function routeBacktrackingRatio(coordinates) {
-  const sampled = resample(coordinates, 160);
-  const segments = sampled.slice(1).map((finish, index) => ({
-    start: sampled[index],
-    finish,
-    midpoint: {
-      latitude: (sampled[index].latitude + finish.latitude) / 2,
-      longitude: (sampled[index].longitude + finish.longitude) / 2
-    },
-    bearing: bearing(sampled[index], finish)
-  }));
-  const matched = new Set();
-  const minimumSeparation = segments.length < 12
-    ? 1
-    : Math.max(4, Math.floor(segments.length / 18));
-  for (let left = 0; left < segments.length; left += 1) {
-    for (let right = left + minimumSeparation; right < segments.length; right += 1) {
-      if (haversine(segments[left].midpoint, segments[right].midpoint) > 45) continue;
-      const delta = angularDifference(segments[left].bearing, segments[right].bearing);
-      if (delta >= 135) {
-        matched.add(left);
-        matched.add(right);
-      }
-    }
-  }
-  return segments.length === 0 ? 1 : matched.size / segments.length;
-}
-
 function resample(coordinates, maximumCount) {
   if (coordinates.length <= maximumCount) return coordinates;
   const result = [];
@@ -859,20 +892,6 @@ function haversine(start, finish) {
   return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
 }
 
-function bearing(start, finish) {
-  const radians = Math.PI / 180;
-  const delta = (finish.longitude - start.longitude) * radians;
-  const y = Math.sin(delta) * Math.cos(finish.latitude * radians);
-  const x = Math.cos(start.latitude * radians) * Math.sin(finish.latitude * radians) -
-    Math.sin(start.latitude * radians) * Math.cos(finish.latitude * radians) * Math.cos(delta);
-  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-}
-
-function angularDifference(left, right) {
-  const difference = Math.abs(left - right) % 360;
-  return Math.min(difference, 360 - difference);
-}
-
 function profileFor(activity) {
   return activity === "biking" ? "bike" : "foot";
 }
@@ -933,8 +952,8 @@ function round(value, places) {
   return Math.round(value * scale) / scale;
 }
 
-function reject(reasonCode, failedWaypointIndex) {
-  throw new CandidateRejected(reasonCode, failedWaypointIndex);
+function reject(reasonCode, failedWaypointIndex, waypointEvidence) {
+  throw new CandidateRejected(reasonCode, failedWaypointIndex, waypointEvidence);
 }
 
 function cancelled() {
@@ -953,10 +972,11 @@ function deepFreeze(value) {
 }
 
 class CandidateRejected extends Error {
-  constructor(reasonCode, failedWaypointIndex) {
+  constructor(reasonCode, failedWaypointIndex, waypointEvidence) {
     super(reasonCode);
     this.reasonCode = reasonCode;
     this.failedWaypointIndex = failedWaypointIndex;
+    this.waypointEvidence = waypointEvidence;
   }
 }
 

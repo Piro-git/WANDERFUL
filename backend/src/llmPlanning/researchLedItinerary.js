@@ -1,3 +1,4 @@
+import {measureRepeatedPath} from './backtrackingGeometry.js';
 import { googleResponseText } from "../parseIntent.js";
 import { selectedPlanningConfiguration, buildSelectedPlanningRequest } from "./adapters/selectedIntentPlanningAdapter.js";
 import { fetchBoundedJson } from "./adapters/providerHttp.js";
@@ -156,7 +157,11 @@ export function enforceRoutedConstraints(plan, request, result, context) {
     }
     if (covered !== last) throw new Error("road coverage incomplete");
   }
-  if (context.hardAvoidances.includes("repeatedPath") && quality.accepted && quality.metrics.backtrackingRatio > 0.02) throw new Error("repeated path excluded");
+  if (context.hardAvoidances.includes("repeatedPath") && quality.accepted) {
+    const repeated = measureRepeatedPath(quality.path.points.coordinates.map(p => ({longitude:p[0],latitude:p[1]})));
+    if (!repeated.complete) throw new Error("repeated path evidence unavailable");
+    if (repeated.ratio > 0.02) throw new Error("repeated path excluded");
+  }
   if (!quality.accepted || quality.waypointChecks.some(check => check.snapDistanceMeters > 100 || check.routeApproachMeters > 100)) throw new Error("route quality not met");
 }
 

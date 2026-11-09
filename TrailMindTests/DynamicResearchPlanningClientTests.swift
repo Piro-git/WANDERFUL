@@ -12,6 +12,192 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
             targetDurationMinutes: nil, difficulty: .moderate, desiredFeatures: [.viewpoint])
     }
 
+    func testWikidataProvenanceAndWebIdentityRoundTripWithoutChangingMeasuredRoute() throws {
+        let original = try WikidataPlanningFixture.envelope(wikidata: false)
+        let mixed = try WikidataPlanningFixture.envelope()
+        let baseline = try validateProvenanceFixture(original)
+        let route = try validateProvenanceFixture(mixed)
+        XCTAssertEqual(route.path, baseline.path)
+        XCTAssertEqual(route.distanceKilometers, baseline.distanceKilometers)
+        XCTAssertEqual(route.durationHours, baseline.durationHours)
+        XCTAssertEqual(route.elevationGainMeters, baseline.elevationGainMeters)
+        XCTAssertEqual(route.dynamicRouteOutcome, baseline.dynamicRouteOutcome)
+        XCTAssertEqual(route.dynamicWebResearch?.routeEvidence?.places.first?.placeId, "wikidata:Q42")
+        let stop = try XCTUnwrap(route.dynamicResearchStops.first)
+        XCTAssertEqual(stop.source.revision, 123)
+        XCTAssertEqual(stop.source.updatedAt, "2010-01-01T00:00:00Z")
+        XCTAssertNil(stop.source.snapshotAt)
+        XCTAssertNil(stop.source.version)
+        let encoded = try JSONEncoder().encode(route.dynamicResearchStops)
+        XCTAssertEqual(try JSONDecoder().decode([DynamicResearchStop].self, from: encoded), route.dynamicResearchStops)
+        let sources = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [[String: Any]])
+        let wikiSource = try XCTUnwrap(sources[0]["source"] as? [String: Any])
+        XCTAssertNil(wikiSource["snapshotAt"])
+        XCTAssertNil(wikiSource["version"])
+        let osmSource = try XCTUnwrap(sources[1]["source"] as? [String: Any])
+        XCTAssertEqual(osmSource["version"] as? Int, 1)
+        XCTAssertNotNil(osmSource["snapshotAt"])
+        XCTAssertNil(osmSource["revision"])
+    }
+
+    func testWikidataRejectsMixedProvenanceIdentityAndInvalidCoordinatePrecision() throws {
+        for mutation in ["qid", "url", "revision_missing", "revision_zero", "revision_fractional", "revision_unsafe",
+                         "osm_version", "osm_snapshot", "category", "coordinate_kind", "commons_file",
+                         "precision_missing", "precision_negative", "precision_coarse", "precision_mismatch"] {
+            var envelope = try WikidataPlanningFixture.envelope()
+            var result = envelope["route"] as! [String: Any]
+            var places = result["places"] as! [[String: Any]]
+            var stop = places[0], source = stop["source"] as! [String: Any]
+            switch mutation {
+            case "qid": stop["wikidataId"] = "Q64"
+            case "url": source["url"] = "https://www.wikidata.org/wiki/Q64"
+            case "revision_missing": source.removeValue(forKey: "revision")
+            case "revision_zero": source["revision"] = 0
+            case "revision_fractional": source["revision"] = 1.5
+            case "revision_unsafe": source["revision"] = 9_007_199_254_740_992 as Int64
+            case "osm_version": source["version"] = NSNull()
+            case "osm_snapshot": source["snapshotAt"] = NSNull()
+            case "category": stop["category"] = "viewpoint"
+            case "coordinate_kind": stop["coordinateKind"] = "osm_node"
+            case "commons_file": stop["commonsFile"] = "Unbound.jpg"
+            case "precision_missing": stop.removeValue(forKey: "coordinatePrecisionDegrees")
+            case "precision_negative": stop["coordinatePrecisionDegrees"] = -0.00001
+            case "precision_coarse": stop["coordinatePrecisionMeters"] = 101
+            default: stop["coordinatePrecisionMeters"] = 99
+            }
+            stop["source"] = source; places[0] = stop; result["places"] = places; envelope["route"] = result
+            XCTAssertThrowsError(try validateProvenanceFixture(envelope), mutation)
+        }
+    }
+
+    func testFreshWikidataRetrievalDoesNotInventAnOSMSnapshotOrFreshModification() throws {
+        let now = WikidataPlanningFixture.now
+        for mutation in ["old_retrieval", "future_retrieval", "future_modification"] {
+            var envelope = try WikidataPlanningFixture.envelope()
+            var result = envelope["route"] as! [String: Any]
+            var places = result["places"] as! [[String: Any]]
+            var source = places[0]["source"] as! [String: Any]
+            if mutation == "old_retrieval" { source["retrievedAt"] = "2026-09-05T00:00:00Z" }
+            if mutation == "future_retrieval" { source["retrievedAt"] = "2026-09-07T01:06:00Z" }
+            if mutation == "future_modification" { source["updatedAt"] = "2026-09-07T00:06:00Z" }
+            places[0]["source"] = source; result["places"] = places; envelope["route"] = result
+            XCTAssertThrowsError(try validateProvenanceFixture(envelope), mutation)
+            if mutation == "old_retrieval" {
+                let stop = try JSONDecoder().decode(DynamicResearchStop.self, from: JSONSerialization.data(withJSONObject: places[0]))
+                XCTAssertTrue(stop.hasValidSource(at: now, requireFresh: false), "Saved source history remains readable")
+            }
+        }
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var result = envelope["route"] as! [String: Any]
+        var places = result["places"] as! [[String: Any]]
+        var source = places[0]["source"] as! [String: Any]
+        source["snapshotAt"] = "2026-08-30T00:00:00.000Z"
+        // A recent retrieval must not rejuvenate the actual OSM snapshot.
+        places[0]["source"] = source; result["places"] = places; envelope["route"] = result
+        XCTAssertThrowsError(try validateProvenanceFixture(envelope))
+        source.removeValue(forKey: "snapshotAt"); source["revision"] = 123
+        places[0]["source"] = source; result["places"] = places; envelope["route"] = result
+        XCTAssertThrowsError(try validateProvenanceFixture(envelope))
+    }
+
+    func testGeoapifyDeliveredOSMRecordKeepsIdentityWithoutInventedVersionOrDates() throws {
+        func geoapify(_ change: (inout [String: Any]) -> Void = { _ in }) throws -> [String: Any] {
+            var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+            var result = envelope["route"] as! [String: Any], places = result["places"] as! [[String: Any]]
+            var source: [String: Any] = ["provider": "openstreetmap", "url": "https://www.openstreetmap.org/node/1", "license": "ODbL-1.0",
+                "attribution": "© OpenStreetMap contributors", "distributor": "geoapify",
+                "distributorAttribution": "Powered by Geoapify", "retrievedAt": "2026-09-07T00:00:00.000Z"]
+            change(&source)
+            places[0]["source"] = source; result["places"] = places; envelope["route"] = result
+            return envelope
+        }
+        let route = try validateProvenanceFixture(try geoapify())
+        let stop = try XCTUnwrap(route.dynamicResearchStops.first)
+        XCTAssertTrue(stop.source.isGeoapify)
+        XCTAssertNil(stop.source.version)
+        XCTAssertNil(stop.source.snapshotAt)
+        XCTAssertNil(stop.source.updatedAt)
+        let encoded = try JSONEncoder().encode(route.dynamicResearchStops)
+        XCTAssertEqual(try JSONDecoder().decode([DynamicResearchStop].self, from: encoded), route.dynamicResearchStops)
+        let saved = try XCTUnwrap((JSONSerialization.jsonObject(with: encoded) as? [[String: Any]])?.first?["source"] as? [String: Any])
+        XCTAssertEqual(saved["distributor"] as? String, "geoapify")
+        XCTAssertNil(saved["version"]); XCTAssertNil(saved["snapshotAt"]); XCTAssertNil(saved["updatedAt"])
+        let stored = ((try geoapify()["route"] as! [String: Any])["places"] as! [[String: Any]])[0]
+        XCTAssertTrue(try JSONDecoder().decode(DynamicResearchStop.self, from: JSONSerialization.data(withJSONObject: stored))
+            .hasValidSource(at: .now, requireFresh: false), "Saved Geoapify stops stay readable")
+        let mutations: [String: (inout [String: Any]) -> Void] = [
+            "unknown_distributor": { $0["distributor"] = "other" },
+            "invented_version": { $0["version"] = 1 },
+            "invented_snapshot": { $0["snapshotAt"] = "2026-09-07T00:00:00.000Z" },
+            "invented_edit": { $0["updatedAt"] = "2020-01-01T00:00:00.000Z" },
+            "mixed_revision": { $0["revision"] = 1 },
+            "attribution": { $0["attribution"] = "Geoapify" },
+            "stale_retrieval": { $0["retrievedAt"] = "2026-09-05T00:00:00.000Z" }]
+        for (name, mutation) in mutations {
+            XCTAssertThrowsError(try validateProvenanceFixture(try geoapify(mutation)), name)
+        }
+    }
+
+    func testWikidataAreaDiscoveryKeepsItsKindButNotOtherCategories() throws {
+        for category in ["waterfall", "lake", "castle", "cave", "gorge"] {
+            var envelope = try WikidataPlanningFixture.envelope()
+            var result = envelope["route"] as! [String: Any], places = result["places"] as! [[String: Any]]
+            places[0]["category"] = category; result["places"] = places; envelope["route"] = result
+            let stop = try XCTUnwrap(try validateProvenanceFixture(envelope).dynamicResearchStops.first)
+            XCTAssertEqual(stop.category, category)
+        }
+    }
+
+    func testWikidataCannotClaimOSMAccessOrRelaxRouteGeometry() throws {
+        for mutation in ["unknown", "documented", "excluded", "osm_reference", "target", "off_route"] {
+            var envelope = try WikidataPlanningFixture.envelope()
+            var result = envelope["route"] as! [String: Any]
+            var places = result["places"] as! [[String: Any]]
+            var access: [String: Any] = ["schemaVersion": 1, "placeId": "wikidata:Q42", "state": "unknown",
+                "reason": "Current access is unverified.", "checkedAt": "2026-09-07T00:00:00Z", "evidence": [], "target": NSNull()]
+            switch mutation {
+            case "documented", "excluded": access["state"] = mutation
+            case "osm_reference": access["evidence"] = [["id": "osm:node:1", "url": "https://www.openstreetmap.org/node/1",
+                "version": 1, "updatedAt": "2026-09-07T00:00:00Z", "snapshotAt": "2026-09-07T00:00:00Z", "retrievedAt": "2026-09-07T00:00:00Z"]]
+            case "target": access["target"] = ["kind": "poi", "osmId": "osm:node:1", "coordinate": places[0]["coordinate"]!,
+                "relationship": "same_osm_node", "straightLineOffsetMeters": 0, "poiVisitConfirmed": false]
+            case "off_route": places[0]["coordinate"] = ["latitude": 58.0, "longitude": -4.68]
+            default: break
+            }
+            places[0]["access"] = access; result["places"] = places; envelope["route"] = result
+            if mutation == "unknown" { XCTAssertNoThrow(try validateProvenanceFixture(envelope)) }
+            else { XCTAssertThrowsError(try validateProvenanceFixture(envelope), mutation) }
+        }
+    }
+
+    func testGermanPortedPhotoLicenseKeepsExactURLAndWikidataIdentity() throws {
+        let envelope = try WikidataPlanningFixture.envelope(photo: true)
+        let route = try validateProvenanceFixture(envelope)
+        let stop = try XCTUnwrap(route.dynamicResearchStops.first)
+        let photo = try XCTUnwrap(stop.photo)
+        XCTAssertEqual(photo.license, "CC BY 3.0 de")
+        XCTAssertEqual(photo.licenseURL.absoluteString, "https://creativecommons.org/licenses/by/3.0/de/")
+        for mutation in ["generic_license_url", "other_port", "qid", "query", "filename"] {
+            var invalid = envelope, result = invalid["route"] as! [String: Any]
+            var places = result["places"] as! [[String: Any]], changed = places[0]["photo"] as! [String: Any]
+            switch mutation {
+            case "generic_license_url": changed["licenseURL"] = "https://creativecommons.org/licenses/by/3.0/"
+            case "other_port": changed["licenseURL"] = "https://creativecommons.org/licenses/by/3.0/at/"
+            case "qid": changed["placeSourceURL"] = "https://www.wikidata.org/wiki/Q64"
+            case "query": changed["url"] = (changed["url"] as! String) + "?unexpected=1"
+            default: changed["url"] = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Other.jpg/800px-Other.jpg"
+            }
+            places[0]["photo"] = changed; result["places"] = places; invalid["route"] = result
+            XCTAssertThrowsError(try validateProvenanceFixture(invalid), mutation)
+        }
+    }
+
+    private func validateProvenanceFixture(_ object: [String: Any]) throws -> TrailRoute {
+        try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: object),
+            request: request, start: start, end: nil, context: .unspecified,
+            now: WikidataPlanningFixture.now, requiresWebResearch: true).suggestion.route
+    }
+
     func testOriginalPromptsAndEnumsSurviveNativeContractEncoding() throws {
         for prompt in ["Find me a walk near our village with a hilltop stop, then return.",
                        "Eine Runde ab meinem Dorf, mit Wasserfall und einem ruhigen Rückweg."] {
@@ -201,6 +387,50 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(try validate(legacy).path.count, route.path.count)
     }
 
+    func testOptionalResearchMetadataSurvivesFullNativeRouteDecoderWithoutChangingGeometry() throws {
+        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures")
+        var response = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("dynamic-evidence-revised-offline.json"))) as? [String: Any])
+        var rawRoute = response["route"] as! [String: Any]
+        let baseline = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: response),
+            request: request, start: start, end: nil, context: .unspecified,
+            now: PlanningEvidenceDate.parse("2026-09-07T01:00:00Z")!, requiresWebResearch: true).suggestion.route
+        var research = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: directory.appendingPathComponent("dynamic-web-optional-metadata.json"))) as? [String: Any])
+        var evidence = (rawRoute["webResearch"] as! [String: Any])["routeEvidence"] as! [String: Any]
+        evidence["claims"] = [["id": "b0-c0", "blockIndex": 0, "citationIndex": 0, "placeId": NSNull(), "relationship": "unconfirmed"]]
+        research["routeEvidence"] = evidence; rawRoute["webResearch"] = research; response["route"] = rawRoute
+        func validate(_ value: [String: Any]) throws -> TrailRoute {
+            try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: value),
+                request: request, start: start, end: nil, context: .unspecified,
+                now: PlanningEvidenceDate.parse("2026-09-07T01:00:00Z")!, requiresWebResearch: true).suggestion.route
+        }
+        let route = try validate(response)
+        XCTAssertEqual(route.path, baseline.path)
+        XCTAssertEqual(route.distanceKilometers, baseline.distanceKilometers)
+        // Decoding assigns fresh presentation IDs. Compare every provider field,
+        // preserving instruction count and order without treating UUIDs as payload.
+        XCTAssertEqual(route.routeInstructions.count, baseline.routeInstructions.count)
+        for (actual, expected) in zip(route.routeInstructions, baseline.routeInstructions) {
+            XCTAssertEqual(actual.text, expected.text)
+            XCTAssertEqual(actual.streetName, expected.streetName)
+            XCTAssertEqual(actual.distanceMeters, expected.distanceMeters)
+            XCTAssertEqual(actual.durationSeconds, expected.durationSeconds)
+            XCTAssertEqual(actual.sign, expected.sign)
+            XCTAssertEqual(actual.coordinate, expected.coordinate)
+        }
+        XCTAssertEqual(route.dynamicResearchStops, baseline.dynamicResearchStops)
+        XCTAssertNil(route.dynamicWebResearch?.observedSearchQueries)
+        XCTAssertEqual(route.dynamicWebResearch?.routeEvidence?.claims.first?.relationship, "unconfirmed")
+        for relationship in ["source_identity", "source_passage"] {
+            var invalid = response
+            var mapping = evidence
+            mapping["claims"] = [["id": "b0-c0", "blockIndex": 0, "citationIndex": 0,
+                                  "placeId": "osm:node:1", "relationship": relationship]]
+            var web = research; web["routeEvidence"] = mapping
+            var result = rawRoute; result["webResearch"] = web; invalid["route"] = result
+            XCTAssertThrowsError(try validate(invalid), relationship)
+        }
+    }
+
     func testDocumentedEntranceKeepsPOIIdentityAndRejectsUnrelatedBoundaryNode() throws {
         let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("Fixtures/dynamic-research-offline.json")
@@ -380,11 +610,85 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         let constraints = try XCTUnwrap(object["constraints"] as? [String: Any])
         XCTAssertEqual(constraints["maximumElevationGainMeters"] as? Double, 150)
         let preferences = try XCTUnwrap(object["preferences"] as? [String: Any])
-        XCTAssertEqual(preferences["desiredFeatures"] as? [String], request.desiredFeatures.map(\.label))
-        XCTAssertEqual(preferences["avoidFeatures"] as? [String], request.avoidFeatures.map(\.label))
+        // Stable identifiers, never the display labels ("Forest", "Avoid major roads").
+        XCTAssertEqual(preferences["desiredFeatures"] as? [String], ["forest"])
+        XCTAssertEqual(preferences["avoidFeatures"] as? [String], ["majorRoads"])
         XCTAssertEqual(preferences["preferenceOrigin"] as? String, "saved_profile")
         XCTAssertEqual(preferences["targetDurationMinutes"] as? Int, 110)
         XCTAssertNotNil(object["plannedStartAt"] as? String)
+    }
+
+    func testWishKindsAndNamedTrailsTravelOnlyWhenTheIntentStepReturnedThem() throws {
+        let start = Coordinate(latitude: 51.86, longitude: 10.68)
+        func understanding(of context: ResearchLedPlanningContext) throws -> [String: Any] {
+            let body = try BackendDynamicResearchPlanningClient.requestBody(prompt: "Über den Brocken mit Wasserfall",
+                request: request, start: start, end: nil, context: context)
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            XCTAssertEqual((object["preferences"] as? [String: Any])?["desiredFeatures"] as? [String], ["viewpoint"])
+            return try XCTUnwrap(object["understanding"] as? [String: Any])
+        }
+        let full = IntentUnderstanding(mustVisitPlaces: ["Brocken"], wishKinds: [.waterfall, .food], namedTrails: ["Harzer Hexenstieg"])
+        let sent = try understanding(of: ResearchLedPlanningContext(intent: Self.intent(understanding: full), distanceFromProfile: false, preferencesFromProfile: false))
+        XCTAssertEqual(sent["wishKinds"] as? [String], ["waterfall", "food"])
+        XCTAssertEqual(sent["namedTrails"] as? [String], ["Harzer Hexenstieg"])
+        let plain = try understanding(of: ResearchLedPlanningContext(intent: Self.intent(understanding: IntentUnderstanding(mustVisitPlaces: ["Brocken"])),
+            distanceFromProfile: false, preferencesFromProfile: false))
+        XCTAssertNil(plain["wishKinds"])
+        XCTAssertNil(plain["namedTrails"])
+    }
+
+    private static func intent(understanding: IntentUnderstanding) -> ValidatedAdventureIntent {
+        ValidatedAdventureIntent(intent: AdventureIntent(rawPrompt: "Über den Brocken mit Wasserfall", parserSource: .remoteAI,
+            confidence: 0.9, activityType: .hiking, routeType: .loop, startLocationQuery: "Ilsenburg", endLocationQuery: nil, regionQuery: nil,
+            targetDistanceKm: 15, targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [.water], avoidFeatures: [],
+            understanding: understanding))
+    }
+
+    func testWishCoverageIsDecodedOnlyWhenItMatchesTheMeasuredRoute() throws {
+        let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-evidence-revised-offline.json")
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        var route = try XCTUnwrap(object["route"] as? [String: Any])
+        let now = ISO8601DateFormatter().date(from: "2026-09-07T01:00:00Z")!
+        let items: [[String: Any]] = [
+            ["id": "kind:viewpoint", "type": "kind", "wish": "viewpoint", "status": "on_route", "reason": NSNull(),
+             "place": ["id": "osm:node:1", "name": "Offline source fixture 1", "category": "viewpoint", "role": "stop",
+                       "alongRouteMeters": 1_234, "distanceFromRouteMeters": 0]],
+            ["id": "kind:food", "type": "kind", "wish": "food", "status": "not_found", "reason": "not_mapped_in_search_area", "place": NSNull()],
+            ["id": "place:0", "type": "place", "wish": "Wilseder Berg", "status": "not_found", "reason": "ambiguous_match", "place": NSNull()],
+            ["id": "trail:0", "type": "trail", "wish": "Heinrich-Heine-Weg", "status": "not_checked", "reason": "trail_not_checked", "place": NSNull()]]
+        func validated(_ coverage: Any) throws -> TrailRoute {
+            route["wishCoverage"] = coverage; object["route"] = route
+            return try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: object), request: request,
+                start: start, end: nil, context: .unspecified, now: now, requiresWebResearch: true).suggestion.route
+        }
+        let coverage = try XCTUnwrap(validated(["schemaVersion": 1, "language": "de", "items": items]).wishCoverage)
+        XCTAssertEqual(coverage.items.map(\.status), [.onRoute, .notFound, .notFound, .notChecked])
+        XCTAssertEqual(coverage.items.first?.kind, .viewpoint)
+        // A stop that is not on this route, a kilometre beyond its end or an unknown kind is dropped,
+        // while the verified route itself stays usable.
+        var foreignStop = items; foreignStop[0]["place"] = ["id": "osm:node:99", "name": "Elsewhere", "category": "viewpoint", "role": "stop", "alongRouteMeters": 10, "distanceFromRouteMeters": 0]
+        var beyondEnd = items; beyondEnd[0]["place"] = ["id": "osm:node:1", "name": "Offline source fixture 1", "category": "viewpoint", "role": "stop", "alongRouteMeters": 9_000, "distanceFromRouteMeters": 0]
+        var unknownKind = items; unknownKind[1]["wish"] = "scenic"
+        for invalid in [foreignStop, beyondEnd, unknownKind] {
+            XCTAssertNil(try validated(["schemaVersion": 1, "language": "de", "items": invalid]).wishCoverage)
+        }
+        XCTAssertNil(try validated("not an object").wishCoverage)
+    }
+
+    func testStopsOfTheNewSharedKindsAreAccepted() throws {
+        let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-evidence-revised-offline.json")
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        var route = try XCTUnwrap(object["route"] as? [String: Any])
+        var places = try XCTUnwrap(route["places"] as? [[String: Any]])
+        let now = ISO8601DateFormatter().date(from: "2026-09-07T01:00:00Z")!
+        for (category, accepted) in [("castle", true), ("food", true), ("spring", true), ("campsite", false), ("industrial", false)] {
+            places[0]["category"] = category; route["places"] = places; object["route"] = route
+            let attempt = { try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: object), request: self.request,
+                start: self.start, end: nil, context: .unspecified, now: now, requiresWebResearch: true) }
+            if accepted { XCTAssertNoThrow(try attempt(), category) } else { XCTAssertThrowsError(try attempt(), category) }
+        }
     }
 
     func testDynamicServiceErrorsStayServiceErrors() {
@@ -481,6 +785,21 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         }
     }
 
+    func testOptionalCurrentResearchAttributionIsDecodedValidatedAndNotPersisted() throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-web-optional-metadata.json")
+        let web = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as? [String: Any])
+        let conditions: [String: Any] = ["schemaVersion": 1, "checkedAt": "2026-09-07T01:00:00Z",
+            "expiresAt": "2026-09-07T02:00:00Z", "visitTime": NSNull(), "scope": "route_corridor", "coverage": "partial",
+            "sources": [], "notices": [], "blockingNoticeIds": [], "limitations": [], "researchEvidence": web]
+        let decoded = try JSONDecoder().decode(RouteLocalConditions.self, from: JSONSerialization.data(withJSONObject: conditions))
+        try decoded.validate()
+        XCTAssertNil(decoded.researchEvidence?.observedSearchQueries)
+        XCTAssertEqual(decoded.researchEvidence?.blocks.first?.citations.first?.scope, .source)
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? [String: Any])
+        XCTAssertNil(saved["researchEvidence"])
+    }
+
     func testCurrentResearchAttributionIsDecodedValidatedAndNotPersisted() throws {
         let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("Fixtures/dynamic-evidence-revised-offline.json")
@@ -498,4 +817,42 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertNotNil(saved["checkedAt"])
     }
 
+}
+
+// Shared synthetic route fixture: preserves the original measured geometry;
+// changes only one sourced identity, never claims a live Wikidata route.
+enum WikidataPlanningFixture {
+    static var now: Date { PlanningEvidenceDate.parse("2026-09-07T01:00:00Z")! }
+    static func envelope(wikidata: Bool = true, photo: Bool = false) throws -> [String: Any] {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-evidence-revised-offline.json")
+        let original = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+        func identities(_ value: Any) -> Any {
+            if let object = value as? [String: Any] { return object.mapValues(identities) }
+            if let array = value as? [Any] { return array.map(identities) }
+            if let string = value as? String {
+                if string == "osm:node:1" { return "wikidata:Q42" }
+                if string == "https://www.openstreetmap.org/node/1" { return "https://www.wikidata.org/wiki/Q42" }
+            }
+            return value
+        }
+        var envelope = (wikidata ? identities(original) : original) as! [String: Any]
+        guard wikidata else { return envelope }
+        var result = envelope["route"] as! [String: Any], places = result["places"] as! [[String: Any]]
+        places[0]["category"] = "named_place"; places[0]["wikidataId"] = "Q42"
+        places[0]["coordinateKind"] = "entity_coordinate"
+        places[0]["coordinatePrecisionDegrees"] = 0.00001
+        let coordinate = places[0]["coordinate"] as! [String: Double]
+        places[0]["coordinatePrecisionMeters"] = Int(ceil(0.00001 * 111320 * hypot(1, cos(coordinate["latitude"]! * .pi / 180))))
+        places[0]["source"] = ["provider": "wikidata", "url": "https://www.wikidata.org/wiki/Q42", "license": "CC0",
+            "attribution": "Wikidata contributors", "revision": 123, "updatedAt": "2010-01-01T00:00:00Z", "retrievedAt": "2026-09-07T00:00:00Z"]
+        if photo {
+            places[0]["photo"] = ["url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Example.jpg/800px-Example.jpg",
+                "sourceURL": "https://commons.wikimedia.org/wiki/File:Example.jpg", "license": "CC BY 3.0 de",
+                "licenseURL": "https://creativecommons.org/licenses/by/3.0/de/", "credit": "Offline photographer",
+                "placeSourceURL": "https://www.wikidata.org/wiki/Q42"]
+        }
+        result["places"] = places; envelope["route"] = result
+        return envelope
+    }
 }

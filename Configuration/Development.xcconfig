@@ -32,3 +32,10 @@ SUPABASE_ONBOARDING_SYNC_ENABLED = false
 SUPERWALL_ENABLED = false
 MONETIZATION_ENABLED = false
 WANDERFUL_ACCOUNT_ENABLED = false
+
+// Personal iPhone test lane. The ignored PersonalTest.xcconfig (see
+// PersonalTest.xcconfig.example) is included last on purpose: it enables the
+// research flags, the WANDERFUL_OWNER_PHONE_TEST lane and the owner's backend.
+WANDERFUL_PERSONAL_TEST_BACKEND_URL =
+WANDERFUL_PERSONAL_TEST_TOKEN =
+#include? "PersonalTest.xcconfig"

@@ -1,7 +1,7 @@
 # TrailMind release configuration
 
 Status: closed-beta configuration decision with external gates
-Evidence date: 2026-07-17
+Evidence date: 2026-07-17 (intent-parser and location rows corrected against a Release build on 2026-10-26)
 
 ## Declared beta surface
 
@@ -17,9 +17,9 @@ Evidence date: 2026-07-17
 | Appearance | Forced light appearance | Closed beta is light-only; dark appearance remains a public-release decision/gate |
 | Language/region | Verify interface language, prompt support, routing instruction locale, and place resolution against the candidate build | Product scope is any supported, resolved place; no Harz/Germany-first requirement or worldwide-coverage claim. Distribution territories and localization require separate confirmation |
 | Category | Navigation | Must be confirmed in App Store Connect against the planning-aid scope |
-| Release intent parser | Local rule-based parser selected by the Release factory | Remote providers and their client endpoint are Debug-only and excluded from Release compilation; metadata must not claim remote AI |
+| Release intent parser | Local rule-based parser while `REMOTE_INTENT_ENABLED` is `false` | `RemoteAIIntentParsingProvider` compiles into Release and is selected only when `REMOTE_INTENT_ENABLED` is `true`; `scripts/release-contract.json` pins it to `false`. Metadata must not claim remote AI |
 | Routing path | TrailMind backend → GraphHopper | Provider credential remains backend-only |
-| Device location | Not used | No location purpose key; people enter place names |
+| Device location | When In Use, only during active Route Guidance | `NSLocationWhenInUseUsageDescription` and `UIBackgroundModes = location`; background updates and the indicator are enabled only while guidance runs. Planning still uses entered place names. No Always authorization |
 | Voice | Optional Apple Speech | Requires microphone and Speech purpose strings and signed-device QA |
 | Saved routes | Local protected files, excluded from backup | No account or cloud-sync claim |
 | GPX | Verified routes only, protected temporary export | No navigation/import claim |
@@ -44,7 +44,7 @@ The shared Info plist currently declares:
 - Speech purpose: Apple may process audio; TrailMind does not retain raw audio or send it to its backend;
 - portrait-only iPhone orientation;
 - indirect input support;
-- no location usage string;
+- When In Use location purpose for active Route Guidance, plus the `location` background mode;
 - no local-networking exception;
 - backend base URL injected from the build configuration.
 
@@ -52,8 +52,8 @@ Permission copy must remain identical to the in-app About disclosure and focused
 
 ## Release-only behavior
 
-- `IntentParsingProviderFactory.makeDefaultProvider()` returns `LocalIntentParsingProvider` outside Debug.
-- Remote-intent providers, their request/response types, and the `/api/parse-intent` client path are enclosed by Debug compilation guards. Release binary verification must reject their symbols or endpoint marker.
+- `IntentParsingProviderFactory.makeDefaultProvider()` returns `LocalIntentParsingProvider` when remote intent is disabled and `RemoteAIIntentParsingProvider` when `REMOTE_INTENT_ENABLED` is `true`. The remote provider and its request type compile into Release; the runtime flag, not a compilation guard, keeps them inactive.
+- Only the Debug fallback parser (`RemoteWithLocalFallbackIntentParsingProvider`) and owner/test overrides are compile-gated; the release verifier rejects the fallback marker and checks `REMOTE_INTENT_ENABLED = false`.
 - Deterministic mocks, debug edit surfaces, debug parser selection, and UI-test composition are compile-gated.
 - The default `GraphHopperClient` uses `BackendRouteGateway`; it does not load a GraphHopper key into the shipping app.
 - Release backend authorization uses App Attest route sessions. The insecure loopback authorizer is development-only.
@@ -69,7 +69,7 @@ The deployed backend must have all required production values, including:
 - production `NODE_ENV`;
 - HTTPS endpoint matching the exact Release build.
 
-Remote AI provider variables are not required because remote parsing does not compile into Release. They must not be marketed as a shipping capability.
+Remote AI provider variables are not required while `REMOTE_INTENT_ENABLED` stays `false` in the Release contract. Enabling it is an owner decision that also requires updating the privacy policy, App Privacy answers and this document. Remote AI must not be marketed as a shipping capability until then.
 
 ## Unresolved configuration decisions
 
@@ -91,7 +91,7 @@ Do not upload a candidate unless all are true:
 1. The candidate is built from a clean, identified commit.
 2. The final Release endpoint is HTTPS and responds fail-closed when dependencies are absent.
 3. No provider credential or local configuration file exists in the app/archive.
-4. Release contains no test bundle, fixture route, debug mock, remote-intent provider symbol, or `/api/parse-intent` marker; its parser is local and observed traffic contains no remote-intent request.
+4. Release contains no test bundle, fixture route, debug mock or Debug fallback parser; `REMOTE_INTENT_ENABLED` is `false`, so the parser is local and observed traffic contains no remote-intent request.
 5. The built Info plist declares iPhone only and portrait only.
 6. Release has the production App Attest entitlement and correct application identifier.
 7. `PrivacyInfo.xcprivacy` is bundled and matches the reviewed decision.

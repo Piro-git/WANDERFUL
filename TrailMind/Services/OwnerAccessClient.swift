@@ -80,7 +80,7 @@ actor OwnerAccessClient: RouteSessionOpening {
     private let nonce: @Sendable () throws -> Data
 
     init(configuration: OwnerAccessConfiguration,
-         signer: any OwnerAccessSigning = OwnerAccessKeychainSigner(),
+         signer: any OwnerAccessSigning = OwnerAccessClient.defaultSigner(),
          session: URLSession = OwnerAccessClient.makeSession(),
          now: @escaping @Sendable () -> Date = { Date() },
          nonce: @escaping @Sendable () throws -> Data = { try OwnerAccessClient.randomNonce() }) {
@@ -96,8 +96,14 @@ actor OwnerAccessClient: RouteSessionOpening {
             throw AppAttestServiceError.configurationUnavailable
         }
         do {
+            #if WANDERFUL_PRIVATE_RESEARCH_OWNER
+            try await OwnerCampaignRuntime.shared.validateConfiguration()
+            #endif
             let key = try await signer.publicKey()
             let keyID = OwnerAccessProof.keyID(for: key)
+            #if WANDERFUL_PRIVATE_RESEARCH_OWNER
+            try await OwnerCampaignRuntime.shared.validateKey(keyID)
+            #endif
             let challenge: Challenge = try await post("/api/owner-access/challenge", body: ["keyId": keyID])
             let challengeBytes = try decode(challenge.challenge, count: 32)
             _ = try decode(challenge.challengeId, count: 24)
@@ -148,6 +154,9 @@ actor OwnerAccessClient: RouteSessionOpening {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.httpShouldHandleCookies = false
         request.httpBody = try JSONEncoder().encode(body)
+        #if WANDERFUL_PRIVATE_RESEARCH_OWNER
+        try await OwnerCampaignRuntime.shared.beforeSend(request)
+        #endif
         let (bytes, response) = try await session.bytes(for: request, delegate: OwnerAccessNoRedirect())
         guard let response = response as? HTTPURLResponse, response.url == url,
               response.expectedContentLength <= 8192 else { throw AppAttestServiceError.invalidResponse }
@@ -156,6 +165,9 @@ actor OwnerAccessClient: RouteSessionOpening {
             guard data.count < 8192 else { throw AppAttestServiceError.invalidResponse }
             data.append(byte)
         }
+        #if WANDERFUL_PRIVATE_RESEARCH_OWNER
+        try await OwnerCampaignRuntime.shared.afterResponse(request, response: response, data: data)
+        #endif
         guard response.statusCode == 200 else {
             // Status is enough to select safe copy. Never display remote exception text.
             switch response.statusCode {
@@ -181,6 +193,14 @@ actor OwnerAccessClient: RouteSessionOpening {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.date(from: value)
+    }
+
+    nonisolated static func defaultSigner() -> any OwnerAccessSigning {
+        #if WANDERFUL_PRIVATE_RESEARCH_OWNER
+        return OwnerAccessKeychainSigner(requiresExistingKey: OwnerCampaignRuntime.isConfigured())
+        #else
+        return OwnerAccessKeychainSigner()
+        #endif
     }
 
     nonisolated static func makeSession() -> URLSession {

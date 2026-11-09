@@ -18,13 +18,29 @@ nonisolated struct OwnerPhoneTestConfiguration: Decodable, Sendable {
         guard allowsIdentity(
                 environment: bundle.object(forInfoDictionaryKey: "TRAILMIND_APP_ENVIRONMENT") as? String,
                 bundleIdentifier: bundle.bundleIdentifier
-              ),
-              let url = bundle.url(forResource: "OwnerPhoneTest", withExtension: "json"),
+              ) else { return nil }
+        if let personal = personalTest(bundle: bundle, now: now) { return personal }
+        guard let url = bundle.url(forResource: "OwnerPhoneTest", withExtension: "json"),
               let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               size <= 4096,
               let data = try? Data(contentsOf: url) else { return nil }
         return decode(data, now: now)
     }
+
+    /// Long-lived personal test lane supplied by the ignored PersonalTest.xcconfig.
+    /// The token only admits requests to the owner's backend; provider keys stay server-side.
+    static func personalTest(bundle: Bundle, now: Date) -> Self? {
+        guard let rawURL = bundle.object(forInfoDictionaryKey: "WANDERFUL_PERSONAL_TEST_BACKEND_URL") as? String,
+              let token = bundle.object(forInfoDictionaryKey: "WANDERFUL_PERSONAL_TEST_TOKEN") as? String,
+              !rawURL.isEmpty, !token.isEmpty else { return nil }
+        let base = rawURL.hasSuffix("/") ? rawURL : rawURL + "/"
+        let object: [String: Any] = ["baseURL": base, "token": token,
+                                     "expiresAt": now.timeIntervalSince1970 + personalTestLifetime]
+        guard let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }
+        return decode(data, now: now, maximumLifetime: personalTestLifetime)
+    }
+
+    static let personalTestLifetime: TimeInterval = 2_592_000
 
     static func loadForResearch(
         bundle: Bundle,
@@ -36,7 +52,7 @@ nonisolated struct OwnerPhoneTestConfiguration: Decodable, Sendable {
         return load(bundle: bundle)
     }
 
-    static func decode(_ data: Data, now: Date) -> Self? {
+    static func decode(_ data: Data, now: Date, maximumLifetime: TimeInterval = 7200) -> Self? {
         guard data.count <= 4096,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               Set(object.keys) == Set(["baseURL", "token", "expiresAt"]),
@@ -50,7 +66,7 @@ nonisolated struct OwnerPhoneTestConfiguration: Decodable, Sendable {
               value.token.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil,
               value.expiresAt.isFinite,
               value.expiresAt > now.timeIntervalSince1970,
-              value.expiresAt <= now.timeIntervalSince1970 + 7200 else { return nil }
+              value.expiresAt <= now.timeIntervalSince1970 + maximumLifetime else { return nil }
         return value
     }
 }

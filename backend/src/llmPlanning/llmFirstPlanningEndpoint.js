@@ -1,4 +1,4 @@
-import {safePrivateFailure} from '../ownerAccess/privatePlanningDiagnostics.js';
+import {safePrivateFailure,safePrivateProgress} from '../ownerAccess/privatePlanningDiagnostics.js';
 import {validateConditionRecheck,recheckConditions} from '../dynamicResearch/recheck.js';
 import {createConditionLookup} from '../dynamicResearch/conditionSources.js';
 import {validateDynamicRequest} from '../dynamicResearch/contract.js';
@@ -146,7 +146,9 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         // explicit zero in the privacy-safe completion receipt as well.
         fallbackAttemptCount = 0;
         const route = await planDynamicResearch(request, dependencies, {
-          signal: context.signal, limits: dynamicResearchExecutionLimits(env)
+          signal: context.signal, limits: dynamicResearchExecutionLimits(env),
+          onPrivateReplay:options.onPrivateReplay,
+          onPrivateDiagnostic: value => {privateDiagnostic={...(privateDiagnostic??{}),...safePrivateProgress(value)};}
         });
         const payload = { schemaVersion: 3, state: "routed", route };
         if (Buffer.byteLength(JSON.stringify(payload), "utf8") > POLICY.limits.maximumResponseBytes) {
@@ -277,11 +279,13 @@ function resolveRateLimiter(options, env) {
 }
 
 function normalizeEndpointError(error) {
+  if (error?.code === "research_budget_exhausted") return outdoorAdventureOrchestrationError("research_budget_exhausted");
   if (error?.code === "research_no_acceptable_route") return outdoorAdventureOrchestrationError("research_no_acceptable_route");
   if (["research_timed_out", "timed_out", "route_timed_out"].includes(error?.code)) return outdoorAdventureOrchestrationError("timed_out");
   if (["request_cancelled", "cancelled"].includes(error?.code)) return outdoorAdventureOrchestrationError("cancelled");
-  if (["research_budget_exhausted", "web_research_unverified", "web_research_unavailable", "invalid_route_evidence", "quality_review_unavailable", "invalid_quality_review", "active_official_restriction"].includes(error?.code)) return outdoorAdventureOrchestrationError("research_unavailable");
+  if (["invalid_model_response", "model_did_not_finish_route", "invalid_tool_call", "invalid_tool_arguments", "invalid_place_evidence", "unknown_research_tool", "research_history_limit", "unread_or_unknown_place_id", "web_research_unverified", "web_research_unavailable", "invalid_route_evidence", "quality_review_unavailable", "invalid_quality_review", "active_official_restriction"].includes(error?.code)) return outdoorAdventureOrchestrationError("research_unavailable");
 
+  if (error instanceof RouteError && error.code === "routing_unavailable") return outdoorAdventureOrchestrationError("routing_unavailable");
   if (error instanceof RouteError && error.code === "unauthorized") {
     return outdoorAdventureOrchestrationError("authorization_failed", { cause: error });
   }

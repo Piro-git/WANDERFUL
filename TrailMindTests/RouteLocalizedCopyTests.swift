@@ -34,6 +34,33 @@ final class RouteLocalizedCopyTests: XCTestCase {
         XCTAssertEqual(route.withPlanningMetadata(route.planningMetadata).dynamicRouteOutcome, route.dynamicRouteOutcome)
     }
 
+    func testWishRowsAreWordedFromTypedFieldsInTheInterfaceLanguage() {
+        let route = TestRouteFixtures.luneburgLoop
+        let de = RouteLocalizedCopy(route: route, language: .german), en = RouteLocalizedCopy(route: route, language: .english)
+        func place(_ role: RouteWishCoverage.Place.Role, along: Double?, offset: Double?) -> RouteWishCoverage.Place {
+            .init(id: "osm:node:1", name: "Ilsefälle", category: "waterfall", role: role, alongRouteMeters: along, distanceFromRouteMeters: offset)
+        }
+        let met = RouteWishCoverage.Item(id: "kind:waterfall", type: .kind, wish: "waterfall", status: .onRoute, reason: nil,
+                                         place: place(.stop, along: 3_160, offset: 0))
+        XCTAssertEqual(de.wishTitle(met), "Wasserfall")
+        XCTAssertEqual(de.wishDetail(met), "Ilsefälle · bei km\u{00A0}3,2")
+        XCTAssertEqual(en.wishDetail(met), "Ilsefälle · at km\u{00A0}3.2")
+        XCTAssertEqual(de.wishAccessibilityLabel(met), "Erfüllt. Wasserfall. Ilsefälle · bei km\u{00A0}3,2")
+        let passed = RouteWishCoverage.Item(id: "kind:viewpoint", type: .kind, wish: "viewpoint", status: .onRoute, reason: nil,
+                                            place: place(.passed, along: 5_000, offset: 80))
+        XCTAssertEqual(de.wishDetail(passed), "Ilsefälle · bei km\u{00A0}5,0 · 80\u{00A0}m abseits")
+        let far = RouteWishCoverage.Item(id: "kind:lake", type: .kind, wish: "lake", status: .notOnRoute, reason: .outsideDistance,
+                                         place: place(.candidate, along: nil, offset: 4_000))
+        XCTAssertEqual(de.wishDetail(far), "Ilsefälle gefunden, aber zu weit für die Länge dieser Tour")
+        let destination = RouteWishCoverage.Item(id: "place:0", type: .place, wish: "Wilseder Berg", status: .notFound, reason: .ambiguousMatch, place: nil)
+        XCTAssertEqual(de.wishTitle(destination), "Wilseder Berg")
+        XCTAssertEqual(de.wishDetail(destination), "In den Kartendaten nicht eindeutig gefunden")
+        XCTAssertEqual(en.wishAccessibilityLabel(destination), "Open. Wilseder Berg. No unique match in the map data")
+        let trail = RouteWishCoverage.Item(id: "trail:0", type: .trail, wish: "Heinrich-Heine-Weg", status: .notChecked, reason: .trailNotChecked, place: nil)
+        XCTAssertEqual(de.wishDetail(trail), "Ob die Route diesem Weg folgt, wird nicht geprüft")
+        XCTAssertEqual(en.wishKind(.food), "Place to eat")
+    }
+
     func testExistingNamesRemainVerbatimWithoutFreshGeneratedOutcome() {
         let route = TestRouteFixtures.luneburgLoop
         for language in AppLanguage.allCases {

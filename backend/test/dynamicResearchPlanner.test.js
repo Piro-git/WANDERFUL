@@ -102,7 +102,7 @@ test('web-mode failure cannot silently downgrade to mapped-only success',async()
 });
 
 test('named resolution preserves mapped coordinates, requires inspection and bounds duplicate lookups',async()=>{
- const resolve=(id,name='Source place 1')=>call(id,'resolve_named_place',{name,radiusMeters:5000});
+ const resolve=(id,name='Source place 1')=>call(id,'resolve_named_place',{name,radiusMeters:5000,required:false});
  const deps=dependencies([[resolve('n1'),resolve('n2')],[route('r',['1'])]]);
  let lookups=0,routed=0;
  deps.resolve=async args=>{lookups++;assert.deepEqual(args.anchor,anchor);assert.equal(args.name,'Source place 1');return {state:'resolved',place:{...places[0],category:'named_place'}};};
@@ -116,7 +116,7 @@ test('named resolution preserves mapped coordinates, requires inspection and bou
 });
 test('ambiguous names, absent names and model coordinates cannot enter a route',async()=>{
  for(const state of ['ambiguous','no_match_in_region']) {
-  const deps=dependencies([[call('n','resolve_named_place',{name:'Source place 1',radiusMeters:5000})],[route('r',['1'])]]);
+  const deps=dependencies([[call('n','resolve_named_place',{name:'Source place 1',radiusMeters:5000,required:false})],[route('r',['1'])]]);
   let routed=0;deps.resolve=async()=>({state});deps.route=async()=>{routed++;};
   await assert.rejects(planDynamicResearch(request,deps),{code:'unread_or_unknown_place_id'});assert.equal(routed,0);
  }
@@ -128,7 +128,7 @@ test('ambiguous names, absent names and model coordinates cannot enter a route',
 
 test('optional source outage retains only inspected identities and opens a no-retry circuit',async()=>{
  for(const code of ['rate_limited','timed_out','provider_unavailable']) {
-  const resolve=id=>call(id,'resolve_named_place',{name:id,radiusMeters:5000});
+  const resolve=id=>call(id,'resolve_named_place',{name:id,radiusMeters:5000,required:false});
   const deps=dependencies([[search()],[resolve('missing')],[resolve('again'),call('s2','search_places',{radiusMeters:6000,kinds:['peak']})],[route('r',['1'])]]);
   let lookups=0,searches=0;
   deps.search=async()=>{searches++;return places;};
@@ -162,15 +162,16 @@ test('planning context exposes verified geography without granting model-coordin
 });
 
 
-test('failed stop feedback preserves reached IDs and the measured distance target for revision',async()=>{
+test('point-to-point failed stop feedback preserves reached IDs and measured distance target for revision',async()=>{
   const deps=dependencies([[search()],[route('r1',['1','2'])],[route('r2',['2'])]]);
   let attempts=0;
   deps.route=async()=>++attempts===1
-    ?{accepted:false,reasonCode:'place_approach_too_far',unreachedPlaceIds:['osm:node:1'],statistics:{distanceMeters:18000}}
+    ?{accepted:false,reasonCode:'place_approach_too_far',unreachedPlaceIds:['osm:node:1'],reachedPlaceIds:['osm:node:2'],statistics:{distanceMeters:18000}}
     :{accepted:true,statistics:{distanceMeters:12500},limitations:[]};
-  await planDynamicResearch(request,deps);
+  await planDynamicResearch({...request,prompt:'A walk to the destination with an optional viewpoint.',end:{latitude:57.25,longitude:-4.6},intent:{...request.intent,routeType:'pointToPoint'}},deps);
   const feedback=deps.seen[2].filter(x=>x.type==='function_result'&&x.name==='route_itinerary').map(x=>JSON.parse(x.result[0].text)).at(-1);
   assert.deepEqual(feedback.reachedPlaceIds,['osm:node:2']);
+  assert.equal(feedback.circuitSelection,undefined);assert.ok(!feedback.revisionInstruction.includes('circuitSelection'));
   assert.deepEqual(feedback.unreachedPlaceIds,['osm:node:1']);
   assert.deepEqual(feedback.acceptedDistanceRangeMeters,{minimum:9600,maximum:15600});
   assert.equal(feedback.remainingRouteAttempts,DYNAMIC_LIMITS.routes-1);

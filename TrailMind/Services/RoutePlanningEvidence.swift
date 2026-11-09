@@ -55,6 +55,10 @@ nonisolated struct RouteAccessEvidence: Codable, Hashable, Sendable {
               Set(evidence.map(\.id)).count == evidence.count,
               PlanningEvidenceDate.validLabel(reason),
               let checked = PlanningEvidenceDate.parse(checkedAt), checked <= now.addingTimeInterval(300) else { return try reject() }
+        if place.source.provider == "wikidata" {
+            guard state == .unknown, evidence.isEmpty, target == nil else { return try reject() }
+            return
+        }
         for reference in evidence {
             guard reference.version > 0,
                   reference.id.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil,
@@ -74,7 +78,8 @@ nonisolated struct RouteAccessEvidence: Codable, Hashable, Sendable {
         }
         guard let target, target.coordinate.isValid, !target.poiVisitConfirmed,
               target.remainingWalkMeters == nil, target.straightLineOffsetMeters >= 0,
-              let poi = evidence.first(where: { $0.id == placeId }), poi.version == place.source.version,
+              let placeVersion = place.source.version,
+              let poi = evidence.first(where: { $0.id == placeId }), poi.version == placeVersion,
               evidence.contains(where: { $0.id == target.osmId }) else { return try reject() }
         let offset = CLLocation(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)
             .distance(from: CLLocation(latitude: target.coordinate.latitude, longitude: target.coordinate.longitude))

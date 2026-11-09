@@ -56,6 +56,8 @@ struct RouteCard: View {
     let qualityExplanations: [RouteQualityExplanation]
     let researchPresentation: ResearchRoutePresentation?
     let stopPhoto: RouteCardStopPhoto?
+    let gallery: [RouteCardGalleryPhoto]
+    @Binding var galleryPage: Int?
     private let qualityPresentation: RouteQualityExplanationSet
 
     init(
@@ -63,51 +65,70 @@ struct RouteCard: View {
         comparisonLabel: String? = nil,
         qualityExplanations: [RouteQualityExplanation] = [],
         researchPresentation: ResearchRoutePresentation? = nil,
-        stopPhoto: RouteCardStopPhoto? = nil
+        stopPhoto: RouteCardStopPhoto? = nil,
+        gallery: [RouteCardGalleryPhoto] = [],
+        galleryPage: Binding<Int?> = .constant(nil)
     ) {
         self.route = route
         self.comparisonLabel = comparisonLabel
         self.qualityExplanations = qualityExplanations
         self.researchPresentation = researchPresentation
         self.stopPhoto = stopPhoto
+        self.gallery = gallery
+        _galleryPage = galleryPage
         qualityPresentation = HikingRouteQualityEngine().presentation(for: route)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ZStack(alignment: .topLeading) {
-                Group {
-                    if let stopPhoto {
-                        GeometryReader { proxy in
-                            HStack(spacing: 6) {
-                                routeThumbnail
-                                    .frame(width: proxy.size.width * 0.55)
-                                Image(uiImage: stopPhoto.image)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: proxy.size.width * 0.45 - 6, height: 154)
-                                    .clipped()
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                    } else {
-                        routeThumbnail
+            if usesPhotoPager {
+                ZStack(alignment: .topLeading) {
+                    RouteCardPhotoPager(route: route, gallery: gallery, page: $galleryPage)
+                    if badgeLabel != nil {
+                        comparisonBadge
+                            .padding(12)
                     }
                 }
-                .frame(height: 154)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-
-                if !usesExpandedLayout, badgeLabel != nil {
-                    comparisonBadge
-                        .padding(12)
-                }
-            }
-
-            if let stopPhoto {
-                Text(stopPhotoCaption(stopPhoto.stopName))
+                Text(pagerCaption)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(theme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+            } else {
+                ZStack(alignment: .topLeading) {
+                    Group {
+                        if let stopPhoto {
+                            GeometryReader { proxy in
+                                HStack(spacing: 6) {
+                                    routeThumbnail
+                                        .frame(width: proxy.size.width * 0.55)
+                                    Image(uiImage: stopPhoto.image)
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: proxy.size.width * 0.45 - 6, height: 154)
+                                        .clipped()
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                        } else {
+                            routeThumbnail
+                        }
+                    }
+                    .frame(height: 154)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                    if !usesExpandedLayout, badgeLabel != nil {
+                        comparisonBadge
+                            .padding(12)
+                    }
+                }
+
+                if let stopPhoto {
+                    Text(stopPhotoCaption(stopPhoto.stopName))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(theme.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             if usesExpandedLayout, badgeLabel != nil {
@@ -152,10 +173,27 @@ struct RouteCard: View {
     private var copy: RouteLocalizedCopy { RouteLocalizedCopy(route: route, language: languageController.language) }
 
     private var routeThumbnail: some View {
-        RouteThumbnailView(route: route)
+        RouteMapSnapshotView(route: route)
             .frame(maxWidth: .infinity)
             .frame(height: 154)
             .accessibilityHidden(true)
+    }
+
+    /// Large type keeps the stable map-plus-photo header; swiping pages there would hide most of the card.
+    private var usesPhotoPager: Bool { !usesExpandedLayout && !gallery.isEmpty }
+
+    private var pagerCaption: String {
+        let german = languageController.language == .german
+        guard let galleryPage, galleryPage < gallery.count else {
+            if galleryPage == gallery.count { return german ? "Routenkarte" : "Route map" }
+            return gallery.first.map(caption(for:)) ?? ""
+        }
+        return caption(for: gallery[galleryPage])
+    }
+
+    private func caption(for item: RouteCardGalleryPhoto) -> String {
+        if let placeName = item.placeName { return stopPhotoCaption(placeName) }
+        return languageController.language == .german ? "Foto aus der Nähe der Route" : "Photo near the route"
     }
 
     private func stopPhotoCaption(_ name: String) -> String {
@@ -304,6 +342,73 @@ struct RouteCard: View {
 enum RouteCardLayoutPolicy {
     static func usesExpandedLayout(for size: DynamicTypeSize) -> Bool {
         size.isAccessibilitySize
+    }
+}
+
+/// Swipeable photo header: Commons photos first, the route map as the last page.
+/// Pages are indexed so the caption and source button can follow the visible page.
+struct RouteCardPhotoPager: View {
+    @Environment(TrailTheme.self) private var theme
+    let route: TrailRoute
+    let gallery: [RouteCardGalleryPhoto]
+    @Binding var page: Int?
+
+    static let height: CGFloat = 214
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(Array(gallery.enumerated()), id: \.element.id) { index, item in
+                    Color.clear
+                        .overlay {
+                            Image(uiImage: item.image)
+                                .resizable()
+                                .scaledToFill()
+                        }
+                        .clipped()
+                        .containerRelativeFrame(.horizontal)
+                        .id(index)
+                }
+                RouteMapSnapshotView(route: route)
+                    .containerRelativeFrame(.horizontal)
+                    .id(gallery.count)
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition(id: $page)
+        .frame(height: Self.height)
+        .overlay(alignment: .bottom) { pageDots }
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    private var pageDots: some View {
+        HStack(spacing: 6) {
+            ForEach(0...gallery.count, id: \.self) { index in
+                pageDot(index)
+            }
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(Color.black.opacity(0.32), in: Capsule())
+        .padding(.bottom, 10)
+        .animation(.snappy, value: page)
+    }
+
+    @ViewBuilder
+    private func pageDot(_ index: Int) -> some View {
+        let opacity: Double = index == (page ?? 0) ? 1 : 0.5
+        if index == gallery.count {
+            Image(systemName: "map.fill")
+                .font(.system(size: 7, weight: .bold))
+                .foregroundStyle(Color.white.opacity(opacity))
+        } else {
+            Circle()
+                .fill(Color.white.opacity(opacity))
+                .frame(width: 6, height: 6)
+        }
     }
 }
 

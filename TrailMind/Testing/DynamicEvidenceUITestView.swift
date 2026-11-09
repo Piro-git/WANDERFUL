@@ -12,13 +12,31 @@ struct DynamicEvidenceUITestView: View {
         let fixtureDate = ISO8601DateFormatter().date(from: "2026-09-07T01:00:00Z")!
         var route = try! BackendDynamicResearchPlanningClient.validate(Data(contentsOf: file), request: request,
             start: Coordinate(latitude: 57.2, longitude: -4.7), end: nil, context: .unspecified, now: fixtureDate).suggestion.route
+        if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-evidence-source-only"), let web = route.dynamicWebResearch {
+            // Preserve route geometry/IDs while exercising documented optional metadata.
+            let blocks = web.blocks.map { block in
+                DynamicWebResearch.Block(text: block.text, citations: block.citations.map {
+                    .init(url: $0.url, title: $0.title, scope: .source)
+                })
+            }
+            let claims = web.routeEvidence?.claims.map {
+                DynamicRouteEvidence.Claim(id: $0.id, blockIndex: $0.blockIndex, citationIndex: $0.citationIndex,
+                    placeId: nil, relationship: "unconfirmed")
+            } ?? []
+            let mapping = web.routeEvidence.map {
+                DynamicRouteEvidence(schemaVersion: $0.schemaVersion, routeId: $0.routeId, places: $0.places, claims: claims)
+            }
+            route.dynamicWebResearch = DynamicWebResearch(provider: web.provider, retrievedAt: web.retrievedAt,
+                blocks: blocks, searchSuggestions: [], retrievedSourceURLs: web.retrievedSourceURLs,
+                observedSearchQueries: nil, observedSearchCalls: 1, routeEvidence: mapping)
+        }
         if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-evidence-missing") {
             route.dynamicWebResearch = nil
         } else if !ProcessInfo.processInfo.arguments.contains("--trailmind-ui-evidence-expired"), let web = route.dynamicWebResearch {
             route.dynamicWebResearch = DynamicWebResearch(provider: web.provider,
                 retrievedAt: ISO8601DateFormatter().string(from: .now), blocks: web.blocks,
                 searchSuggestions: web.searchSuggestions, retrievedSourceURLs: web.retrievedSourceURLs,
-                observedSearchQueries: web.observedSearchQueries, routeEvidence: web.routeEvidence)
+                observedSearchQueries: web.observedSearchQueries, observedSearchCalls: web.observedSearchCalls, routeEvidence: web.routeEvidence)
         }
         if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-preparation-persistence") {
             // Dedicated synthetic identity; exercise the real store without touching saved routes.
@@ -33,6 +51,18 @@ struct DynamicEvidenceUITestView: View {
         }
         return route
     }()
+
+    /// Synthetic wish check covering every row state for layout verification.
+    private static let syntheticWishCoverage = RouteWishCoverage(schemaVersion: 1, language: "de", items: [
+        .init(id: "kind:waterfall", type: .kind, wish: "waterfall", status: .onRoute, reason: nil,
+              place: .init(id: "osm:node:1", name: "Offline source fixture 1", category: "waterfall", role: .stop, alongRouteMeters: 3_160, distanceFromRouteMeters: 0)),
+        .init(id: "kind:viewpoint", type: .kind, wish: "viewpoint", status: .onRoute, reason: nil,
+              place: .init(id: "osm:node:9", name: "Synthetic passed viewpoint", category: "viewpoint", role: .passed, alongRouteMeters: 5_400, distanceFromRouteMeters: 70)),
+        .init(id: "kind:food", type: .kind, wish: "food", status: .notFound, reason: .notMappedInSearchArea, place: nil),
+        .init(id: "kind:castle", type: .kind, wish: "castle", status: .notOnRoute, reason: .outsideDistance,
+              place: .init(id: "osm:node:8", name: "Synthetic ruin", category: "castle", role: .candidate, alongRouteMeters: nil, distanceFromRouteMeters: 4_200)),
+        .init(id: "place:0", type: .place, wish: "Synthetic summit", status: .notFound, reason: .ambiguousMatch, place: nil),
+        .init(id: "trail:0", type: .trail, wish: "Synthetic Trail Way", status: .notChecked, reason: .trailNotChecked, place: nil)])
 
     private var stayEvidence: RouteStays? {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -63,7 +93,9 @@ struct DynamicEvidenceUITestView: View {
     }
 
     var body: some View {
-        if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-card-photo") {
+        if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-understanding") {
+            IntentUnderstandingPreview()
+        } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-card-photo") {
             RouteCardPhotoUITestView(route: route)
         } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-photo-source") {
             // Source sheet only: no image or metadata request, no real place/photo claim.
@@ -73,12 +105,18 @@ struct DynamicEvidenceUITestView: View {
                 licence: "CC BY-SA 4.0", licenceURL: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!,
                 author: String(repeating: "Synthetic attribution for layout verification. ", count: 8) + "Credit ends here.",
                 retrievedAt: .distantPast))
+        } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-terrain") {
+            RouteTerrainPreviewView(route: route)
         } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-preparation") {
             HikePreparationView(route: route)
         } else {
             NavigationStack {
                 ScrollView {
-                    if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-stays") {
+                    if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-wishes") {
+                        RouteWishCoverageView(coverage: Self.syntheticWishCoverage,
+                            copy: RouteLocalizedCopy(route: route, language: ProcessInfo.processInfo.arguments.contains("--trailmind-ui-wishes-de") ? .german : .english))
+                            .padding(20)
+                    } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-stays") {
                         RouteStaysView(evidence: stayEvidence)
                             .environment(\.locale, Locale(identifier: ProcessInfo.processInfo.arguments.contains("--trailmind-ui-stays-de") ? "de_DE" : "en_US"))
                             .padding(20)
@@ -91,6 +129,29 @@ struct DynamicEvidenceUITestView: View {
                 .navigationTitle("Offline evidence check")
             }
         }
+    }
+}
+/// Synthetic restatement for layout checks of the planning and results presentations.
+private struct IntentUnderstandingPreview: View {
+    @Environment(TrailTheme.self) private var theme
+    private let understanding = IntentUnderstanding(
+        summary: "Rundwanderung ab Ilsenburg über die Ilsefälle zum Brocken, höchstens 20 km, mit Hund und Einkehr.",
+        mustVisitPlaces: ["Ilsefälle", "Brocken"], companions: [.dog, .children],
+        wishes: ["Einkehr", "Badestelle"], maximumDistanceKm: 20)
+
+    var body: some View {
+        VStack(spacing: 40) {
+            IntentUnderstandingView(understanding: understanding)
+                .padding(.horizontal, 30)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("3 routes to compare").font(.trailTitle)
+                Text("Built around “Rundtour von Ilsenburg …”").font(.body).foregroundStyle(theme.secondaryText)
+                IntentUnderstandingView(understanding: understanding, style: .results)
+            }
+            .padding(TrailSpacing.page)
+        }
+        .frame(maxHeight: .infinity)
+        .background(TrailBackground())
     }
 }
 #endif

@@ -15,7 +15,8 @@
     "transportMode",
     "rawPrompt",
     "parserSource",
-    "confidence"
+    "confidence",
+    "understanding"
   ],
   "properties": {
     "activityType": {
@@ -172,6 +173,131 @@
       "type": "number",
       "minimum": 0,
       "maximum": 1
+    },
+    "understanding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "mustVisitPlaces",
+        "companions",
+        "wishes",
+        "wishKinds",
+        "namedTrails",
+        "maximumDistanceKm",
+        "maximumDurationMinutes",
+        "maximumElevationGainMeters"
+      ],
+      "properties": {
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mustVisitPlaces": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "companions": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "string",
+            "enum": [
+              "children",
+              "dog",
+              "seniors",
+              "stroller",
+              "wheelchair",
+              "beginners"
+            ]
+          }
+        },
+        "wishes": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "wishKinds": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "enum": [
+              "viewpoint",
+              "peak",
+              "waterfall",
+              "lake",
+              "hut",
+              "landmark",
+              "castle",
+              "cave",
+              "gorge",
+              "rock",
+              "food",
+              "swimming",
+              "spring"
+            ]
+          }
+        },
+        "namedTrails": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "maximumDistanceKm": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maximumDurationMinutes": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 1440
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maximumElevationGainMeters": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 5000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
     }
   }
 }

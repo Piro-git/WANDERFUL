@@ -1,10 +1,13 @@
+import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../llmPlanning/waypointFailureEvidence.js';
+import {safeBacktrackingFailure,measureRepeatedPath} from '../llmPlanning/backtrackingGeometry.js';
 import {validCoordinate,distanceMeters} from './places.js';
 import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
 import {validateRouteRequest} from '../routing/routeValidation.js';
 import {RouteError} from '../routing/routeErrors.js';
+import {assertWikidataPlace} from './wikidataPlaces.js';
 
 // All geometry/statistics originate in the central routing provider; model output contains IDs only.
-export function createDynamicItineraryRouter({provider}) {
+export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.now}) {
   return async({request,places},{signal}={})=>{
     const {intent}=request;
     // The bounded pilot supports five provider locations including both endpoints.
@@ -21,20 +24,19 @@ export function createDynamicItineraryRouter({provider}) {
       if(constraints[key]!=null&&(!Number.isFinite(constraints[key])||constraints[key]<=0))throw new TypeError('invalid_research_constraints');
     }
     if(places.some(p=>p.access?.state==='excluded'))return {accepted:false,reasonCode:'access_excluded'};
-    const targets=places.map(p=>{
-      const a=p.access;
-      if(a?.state!=='documented'||a.target?.kind!=='entrance')return p.coordinate;
-      const t=a.target,poi=a.evidence?.find(e=>e.id===p.id);
-      const nodeID=Number(t.osmId?.split(':').at(-1));
-      if(a.placeId!==p.id||t.relationship!=='entrance_node_on_poi_boundary'||!validCoordinate(t.coordinate)||
-        !p.id.startsWith('osm:way:')||!t.osmId?.startsWith('osm:node:')||!Number.isSafeInteger(nodeID)||nodeID<=0||
-        !a.evidence?.some(e=>e.id===t.osmId)||!Array.isArray(poi?.nodeIds)||poi.nodeIds.length<4||
-        poi.nodeIds[0]!==poi.nodeIds.at(-1)||!poi.nodeIds.includes(nodeID)||t.poiVisitConfirmed!==false||t.remainingWalkMeters!==null)throw new TypeError('invalid_access_evidence');
-      return t.coordinate;
-    });
+    for(const p of places)if(p.source?.provider==='wikidata'){assertWikidataPlace(p,{now:now()});if(p.access?.state==='documented'||p.access?.target||p.access?.evidence?.length||p.access?.routingTargets?.length)throw new TypeError('invalid_access_evidence');}
+    const targets=places.map(routingTargetForPlace);
     const points=[request.anchor,...targets,intent.routeType==='loop'?request.anchor:request.end];
+    const targetEvidence=index=>{
+      const place=places[index-1],target=targets[index-1];
+      if(!place)return safeWaypointTarget({kind:'endpoint',accessState:'not_applicable',sourceOffsetMeters:0,poiVisitConfirmed:false});
+      const entrance=place.access?.state==='documented'&&place.access?.target?.kind==='entrance';
+      return safeWaypointTarget({kind:entrance?'mapped_entrance':place.source?.provider==='wikidata'?'poi_entity_coordinate':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
+        accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.coordinate,target),poiVisitConfirmed:false});
+    };
     const routeRequest=validateRouteRequest({profile:intent.activityType==='biking'?'bike':'foot',routeType:intent.routeType,points,
       locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class','hike_rating']});
+    if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
     let providerResponse;
     try {
       providerResponse=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true});
@@ -55,8 +57,19 @@ export function createDynamicItineraryRouter({provider}) {
       const unreachedPlaceId=Number.isInteger(failed)&&failed>0&&failed<=places.length&&
         ['waypoint_snap_exceeded','waypoint_not_reached'].includes(quality.reasonCode)
         ? places[failed-1].id : null;
+      const unreachedPlaceIds=[...new Set([unreachedPlaceId,
+        ...(quality.unreachedWaypointIndices?.length&&!flatGeometryStatisticsConflict(path)?quality.unreachedWaypointIndices
+          .filter(i=>i>0&&i<=places.length).map(i=>places[i-1].id):[])].filter(Boolean))];
+      const backtrackingEvidence=quality.backtrackingEvidence&&!flatGeometryStatisticsConflict(path)?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
+      const waypointFailures=safeWaypointFailures(quality.waypointFailures);
       return {accepted:false,reasonCode:quality.reasonCode,
-        ...(unreachedPlaceId?{unreachedPlaceIds:[unreachedPlaceId]}:{})};
+        ...(waypointFailures&&!flatGeometryStatisticsConflict(path)?{waypointFailures}:{}),
+        ...(Number.isFinite(quality.rejectedCandidateDistanceMeters)&&!flatGeometryStatisticsConflict(path)
+          ?{rejectedCandidateDistanceMeters:quality.rejectedCandidateDistanceMeters}:{}),
+        ...(quality.waypointEvidence?{targetEvidence:targetEvidence(failed)}:{}),
+        ...(backtrackingEvidence?{backtrackingEvidence}:{}),
+        ...(safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)?{waypointEvidence:safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)}:{}),
+        ...(unreachedPlaceIds.length?{unreachedPlaceIds}:{})};
     }
     if (flatGeometryStatisticsConflict(quality.path)) {
       return {accepted:false,reasonCode:'invalid_statistics'};
@@ -64,7 +77,18 @@ export function createDynamicItineraryRouter({provider}) {
     const statistics={distanceMeters:path.distance,durationSeconds:path.time/1000,elevationGainMeters:path.ascend??null};
     const rejected=reasonCode=>({accepted:false,reasonCode,statistics});
     const unreached=quality.waypointChecks.filter(c=>c.snapDistanceMeters>100||c.routeApproachMeters>100);
-    if(unreached.length)return {...rejected('place_approach_too_far'),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean)};
+    if(unreached.length) {
+      const failed=unreached[0],index=failed.waypointIndex;
+      const waypointEvidence=safeWaypointFailure({index,count:points.length,
+        role:index===0?'start':index===points.length-1?'end':'stop',
+        measurement:failed.snapDistanceMeters>100?'source_to_snap':'source_to_path',
+        distanceMeters:failed.snapDistanceMeters>100?failed.snapDistanceMeters:failed.routeApproachMeters,thresholdMeters:100},'place_approach_too_far');
+      return {...rejected('place_approach_too_far'),waypointFailures:unreached.map(c=>({reasonCode:'place_approach_too_far',
+        index:c.waypointIndex,count:points.length,role:c.waypointIndex===0?'start':c.waypointIndex===points.length-1?'end':'stop',
+        measurement:c.snapDistanceMeters>100?'source_to_snap':'source_to_path',distanceMeters:c.snapDistanceMeters>100?c.snapDistanceMeters:c.routeApproachMeters,thresholdMeters:100})),targetEvidence:targetEvidence(index),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
+        reachedPlaceIds:quality.waypointChecks.filter(c=>c.snapDistanceMeters<=100&&c.routeApproachMeters<=100).map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
+        ...(waypointEvidence?{waypointEvidence}:{})};
+    }
     if((constraints.maximumDistanceKm!=null&&path.distance>constraints.maximumDistanceKm*1000)||
       (constraints.maximumDurationMinutes!=null&&path.time>constraints.maximumDurationMinutes*60000)||
       (constraints.maximumElevationGainMeters!=null&&(!Number.isFinite(path.ascend)||path.ascend>constraints.maximumElevationGainMeters)))return rejected('hard_constraint_exceeded');
@@ -78,7 +102,11 @@ export function createDynamicItineraryRouter({provider}) {
       }
       if(covered!==path.points.coordinates.length-1)return rejected('road_evidence_incomplete');
     }
-    if(hardAvoidances.includes('repeatedPath')&&quality.metrics.backtrackingRatio>0.02)return rejected('repeated_path_excluded');
+    if(hardAvoidances.includes('repeatedPath')) {
+      const repeated=measureRepeatedPath(quality.path.points.coordinates.map(p=>({longitude:p[0],latitude:p[1]})));
+      if(!repeated.complete)return rejected('hard_constraint_evidence_unavailable');
+      if(repeated.ratio>0.02)return rejected('repeated_path_excluded');
+    }
     if(target!=null&&(path.distance<target*1000*0.8||path.distance>target*1000*1.3))return rejected('soft_distance_deviation');
     return {accepted:true,stopVisits:places.map(p=>({placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false})),geometryProvider:'graphhopper',path:quality.path,statistics,waypointChecks:quality.waypointChecks,
       metrics:quality.metrics,limitations:['Routes are planning aids. Check weather, local rules, trail conditions and water availability.',
@@ -86,6 +114,20 @@ export function createDynamicItineraryRouter({provider}) {
       explanation:target==null?'Gemini selected and ordered sourced places. GraphHopper calculated the route.':
         `Gemini selected and ordered sourced places. GraphHopper measured ${(path.distance/1000).toFixed(1)} km against your requested ${target} km.`};
   };
+}
+
+// Shared by proposal preflight and final provider request construction. A POI
+// center must not accidentally become a hard-limit bound for a mapped entrance.
+export function routingTargetForPlace(p) {
+  const a=p.access;
+  if(a?.state!=='documented'||a.target?.kind!=='entrance')return p.coordinate;
+  const t=a.target,poi=a.evidence?.find(e=>e.id===p.id);
+  const nodeID=Number(t.osmId?.split(':').at(-1));
+  if(a.placeId!==p.id||t.relationship!=='entrance_node_on_poi_boundary'||!validCoordinate(t.coordinate)||
+    !p.id.startsWith('osm:way:')||!t.osmId?.startsWith('osm:node:')||!Number.isSafeInteger(nodeID)||nodeID<=0||
+    !a.evidence?.some(e=>e.id===t.osmId)||!Array.isArray(poi?.nodeIds)||poi.nodeIds.length<4||
+    poi.nodeIds[0]!==poi.nodeIds.at(-1)||!poi.nodeIds.includes(nodeID)||t.poiVisitConfirmed!==false||t.remainingWalkMeters!==null)throw new TypeError('invalid_access_evidence');
+  return t.coordinate;
 }
 
 function flatGeometryStatisticsConflict(path) {

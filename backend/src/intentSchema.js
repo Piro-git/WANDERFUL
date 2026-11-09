@@ -1,10 +1,37 @@
 export const DEFAULT_OPENROUTER_MODEL = "openai/gpt-4o-mini";
-export const DEFAULT_GOOGLE_MODEL = "gemini-3.5-flash";
+export const DEFAULT_GOOGLE_MODEL = "gemini-3.8-flash";
 
 export const OPENROUTER_CHAT_COMPLETIONS_URL =
   "https://openrouter.ai/api/v1/chat/completions";
 export const GOOGLE_INTERACTIONS_URL =
   "https://generativelanguage.googleapis.com/v1beta/interactions";
+
+export const UNDERSTANDING_COMPANIONS = Object.freeze([
+  "children",
+  "dog",
+  "seniors",
+  "stroller",
+  "wheelchair",
+  "beginners"
+]);
+
+// Kinds of mapped places a user can wish to see on the way. Shared with place
+// discovery and the wish check; overnight stays are handled separately.
+export const WISH_KINDS = Object.freeze([
+  "viewpoint",
+  "peak",
+  "waterfall",
+  "lake",
+  "hut",
+  "landmark",
+  "castle",
+  "cave",
+  "gorge",
+  "rock",
+  "food",
+  "swimming",
+  "spring"
+]);
 
 export const intentJsonSchema = {
   type: "object",
@@ -23,7 +50,8 @@ export const intentJsonSchema = {
     "transportMode",
     "rawPrompt",
     "parserSource",
-    "confidence"
+    "confidence",
+    "understanding"
   ],
   properties: {
     activityType: {
@@ -83,7 +111,62 @@ export const intentJsonSchema = {
     },
     rawPrompt: { type: "string", maxLength: 1000 },
     parserSource: { type: "string", enum: ["remoteAI"] },
-    confidence: { type: "number", minimum: 0, maximum: 1 }
+    confidence: { type: "number", minimum: 0, maximum: 1 },
+    understanding: {
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "summary",
+        "mustVisitPlaces",
+        "companions",
+        "wishes",
+        "wishKinds",
+        "namedTrails",
+        "maximumDistanceKm",
+        "maximumDurationMinutes",
+        "maximumElevationGainMeters"
+      ],
+      properties: {
+        summary: { anyOf: [{ type: "string", maxLength: 200 }, { type: "null" }] },
+        mustVisitPlaces: {
+          type: "array",
+          maxItems: 3,
+          items: { type: "string", maxLength: 80 }
+        },
+        companions: {
+          type: "array",
+          maxItems: 6,
+          items: {
+            type: "string",
+            enum: UNDERSTANDING_COMPANIONS
+          }
+        },
+        wishes: {
+          type: "array",
+          maxItems: 6,
+          items: { type: "string", maxLength: 60 }
+        },
+        wishKinds: {
+          type: "array",
+          maxItems: 8,
+          items: { type: "string", enum: WISH_KINDS }
+        },
+        namedTrails: {
+          type: "array",
+          maxItems: 3,
+          items: { type: "string", maxLength: 80 }
+        },
+        maximumDistanceKm: {
+          anyOf: [{ type: "number", minimum: 0.5, maximum: 100 }, { type: "null" }]
+        },
+        maximumDurationMinutes: {
+          anyOf: [{ type: "number", minimum: 10, maximum: 1440 }, { type: "null" }]
+        },
+        maximumElevationGainMeters: {
+          anyOf: [{ type: "number", minimum: 10, maximum: 5000 }, { type: "null" }]
+        }
+      }
+    }
   }
 };
 

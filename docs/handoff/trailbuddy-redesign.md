@@ -1,23 +1,25 @@
 # Handoff: Trail Buddy redesign
 
-Branch: `claude/trailbuddy-redesign` (based on `e72cd59`, **not yet merged with current `main`**)
-Design references: `docs/design/trail-buddy/` (see README there)
+Branch: `claude/trailbuddy-redesign`. Sole writer in this task. Continue here; do not rebase or force-push.
 
-## Done (WIP checkpoint 2026-11-09)
+## Checkpoint 1 — 2026-11-09
 
-- Vector assets: own icons, mascot and mountain scene, light and dark (`Assets.xcassets/Wanderful`).
-- Theme tokens: mint, moss, ink and valley green (`TrailTheme.swift`, `WanderfulDesign.swift`).
-- Curved tab bar with the raised Plan button (`WanderfulTabBar.swift`). The order is Saved | Plan | Profile, because there is no Explore screen and an empty tab would be a placeholder.
-- New `HomeView`. It builds and runs in the simulator in light and dark mode.
-- Four UI tests now find tabs by ID (`tab.saved`, `tab.profile`).
+- Merged `origin/main` (`b8e3f8f`) with a normal merge. The previous WIP started at `e72cd59`.
+- Kept main’s route-access gate, parent-owned route navigation, intent understanding and loop / point-to-point / multi-day choice. Applied the existing Trail Buddy home style to the route-shape selector, including accessibility-size stacking and Reduce Motion.
+- Removed the obsolete home hero from the conflict; main’s behavior remains in the new home card.
+- Simulator build-for-testing succeeded on the existing iPhone 17 Pro / iOS 26.5.
+- Clean main units: 1,023 pass / 10 fail / 3 skip. Merged branch: 1,024 pass / 9 fail / 3 skip. Every branch failure exists on main. See `docs/design/trail-buddy/VERIFICATION.md` for case names and limitations.
+- Added a UI regression test for shape selection surviving tabs; not executed yet. No live-provider, physical-device or spoken VoiceOver validation.
+- Build data, reports and logs are kept in the task’s `trailbuddy-build` user cache. No secrets copied to the baseline checkout.
 
-## Not verified
+## Existing design work
 
-- Unit test run on this base (2026-11-09 13:50): several failures. These include `PlannerViewModelResearchGuidedPlanningTests`, `OutdoorAdventurePlanningClientTests`, `StoreKitCatalogTests`, `ReleaseSurfaceTruthTests` and `OutdoorAdventurePlanningCoordinatorTests`. It is not yet known whether they existed before. Compare against the baseline.
-- The UI tests have not been run. Typing, voice, the example prompts and tab switching have not been tested by hand.
+Own vector icons/mascot/scene, adaptive theme tokens, curved Saved | Plan | Profile tab bar and home. Design references: `docs/design/trail-buddy/README.md`.
 
-## Next
+## Next (in order)
 
-1. Merge `origin/main`. Expect conflicts in `HomeView.swift` and `TrailMindApp.swift`, because main changed both. Keep main's new behaviour and apply the new design on top of it.
-2. Re-run the unit and UI tests and compare the results with main's baseline.
-3. Restyle the results screen (`04`), then the route detail screen (`05`), then navigation (`06`). The navigation guide chat is out of scope until a sourced-facts backend exists.
+2. Results: full cards, swipe verified Commons photos then Apple Maps route, measured label and distance/time/ascent. Preserve validation, attribution and map fallback.
+3. Detail: photo/map hero, real-data sections, weather behind the existing validated flag, preserve packing and production actions.
+4. Only after 1–3 are clean: guidance turn banner and mascot progress bar. Do not build Ask your guide: no sourced-facts chat backend.
+
+Run UI checks including Dynamic Type, dark mode, source sheets and routing fallbacks; capture simulator screenshots. Update this file and checkpoint each step, then open a draft PR against main. Do not merge the PR or deploy.

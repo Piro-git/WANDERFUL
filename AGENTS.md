@@ -1,5 +1,12 @@
 # AGENTS.md — TrailMind / EasyWander
 
+## Source of truth and deployments — updated 2026-10-27
+
+- GitHub `main` (Piro-git/WANDERFUL) is the single source of truth for the app and the backend. Start every task from an up-to-date `main` on a new branch, and bring finished work back to `main` by merge; never force-push and never rewrite `main`.
+- The production backend (Vercel project `backend`, `backend-zeta-amber-69.vercel.app`) deploys automatically from GitHub `main` with root directory `backend`. Do not run `vercel deploy --prod` or upload from a local folder: a local deploy can silently replace newer production code. Other branches are not deployed.
+- Before touching production by any other route, compare the live deployment with `main` and stop if they differ.
+- Keep work on GitHub: push branches and commit work in progress instead of leaving it only on one Mac.
+
 ## Automatic task checkpoints and device handoff — enabled 2026-10-12
 
 Use the repository skill `.agents/skills/device-handoff/SKILL.md` at the start
@@ -924,6 +931,8 @@ When working on this repo:
 
 1. Read this file before making changes.
 2. Always use the relevant `build-ios-apps` skill before doing iOS app work, especially build/run/test/debug tasks.
+   - Also use the `apple-design` skill (Apple HIG reviewer, installed in `~/.claude/skills/apple-design` and `~/.agents/skills/apple-design`) for any UI/UX work: designing or changing SwiftUI screens, components, layout, typography, color, motion, accessibility or dark mode, and review the result against it before finishing. Project style rules in this file take precedence.
+   - Also use the `swiftui-expert-skill` (SwiftUI best practices, installed in `~/.claude/skills/swiftui-expert-skill` and `~/.agents/skills/swiftui-expert-skill`) whenever writing, reviewing or refactoring SwiftUI code: state/`@Observable` data flow, view composition, layout, lists, navigation, animation, performance and API migration. This file's architecture and scope rules take precedence.
 3. Keep the scope narrow.
 4. Do not redesign the UI unless explicitly asked.
 5. Preserve the premium Apple-like style.

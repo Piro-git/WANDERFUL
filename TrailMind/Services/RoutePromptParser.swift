@@ -53,11 +53,16 @@ struct RoutePromptParser: Sendable {
             options: [.caseInsensitive]
         ),
         try! NSRegularExpression(
-            pattern: #"^\s*(?:.+?\s+)?(?:im|in der|in den)\s+(.+?)\s+.*(?:wandern|wanderung|hike|laufen|trailrun|trail\s*run|run)\b.*$"#,
+            pattern: #"^\s*(?:.+?\s+)?(?:im|in der|in den|in)\s+(.+?)\s+.*(?:wandern|wanderung|hike|laufen|trailrun|trail\s*run|run)\b.*$"#,
             options: [.caseInsensitive]
         ),
         try! NSRegularExpression(
             pattern: #"^\s*(?:.+?\s+)?(?:loop|round\s+trip)\s+(?:around|from)\s+(.+?)\s*$"#,
+            options: [.caseInsensitive]
+        ),
+        // "Mit dem Hund 10 km um Thale"
+        try! NSRegularExpression(
+            pattern: #"^\s*(?:.+?\s+)?\d+(?:[,.]\d+)?\s*(?:km|kilometer)\s+(?:rund\s+um|um|ab|bei|around|near)\s+(.+?)\s*$"#,
             options: [.caseInsensitive]
         )
     ]
@@ -82,7 +87,7 @@ struct RoutePromptParser: Sendable {
         // "nach Schierke von Ilsenburg"
         (
             try! NSRegularExpression(
-                pattern: #"^\s*(?:.+?\s+)?nach\s+(.+?)\s+von\s+(.+?)\s*$"#,
+                pattern: #"^\s*(?:.+?\s+)?(?:nach|zum|zur)\s+(.+?)\s+von\s+(.+?)\s*$"#,
                 options: [.caseInsensitive]
             ),
             .endStart
@@ -90,7 +95,7 @@ struct RoutePromptParser: Sendable {
         // "mach mir eine schöne Wanderung von Ilsenburg nach Schierke"
         (
             try! NSRegularExpression(
-                pattern: #"^\s*(?:.+?\s+)?von\s+(.+?)\s+(?:nach|zum|zur)\s+(.+?)\s*$"#,
+                pattern: #"^\s*(?:.+?\s+)?von\s+(.+?)\s+(?:nach|zum|zur|auf\s+den|auf\s+die|auf\s+das)\s+(.+?)\s*$"#,
                 options: [.caseInsensitive]
             ),
             .startEnd
@@ -128,7 +133,15 @@ struct RoutePromptParser: Sendable {
         #"\s+(?:,|;|-)?\s*(?:eher|rather)?\s*(?:easy|leicht|einfach|entspannt|relaxed|gentle)\b.*$"#,
         #"\s+(?:für|for)\s+\d+(?:[,.]\d+)?\s*(?:km|kilometer|h|std\.?|stunden?|hours?|hrs?)\b.*$"#,
         #"\s+(?:ca\.?|circa|ungefähr|ungefaehr|about|around)\s+\d+(?:[,.]\d+)?\s*(?:km|kilometer|h|std\.?|stunden?|hours?|hrs?|minutes?|minuten?|mins?)\b.*$"#,
-        #"\s+(?:heute|morgen|today|tomorrow)\b.*$"#
+        #"\s+(?:heute|morgen|today|tomorrow)\b.*$"#,
+        // A place name ends where the sentence goes on: "Brocken machen ich möchte …",
+        // "Ilsenburg über die Plessenburg", "the Brocken with waterfalls".
+        #"(?:\s+|,\s*)(?:und|machen|mache|wandern|gehen|laufen|fahren|sehen|ich|wir|mit|über|ueber|via|with|and|where|wo|gerne|gern|dabei|um\s+zu)\b.*$"#
+    ]
+
+    private static let leadingLocationPatterns = [
+        #"^(?:in\s+)?(?:der\s+)?(?:nähe|naehe)\s+(?:von\s+)?"#,
+        #"^(?:the)\s+"#
     ]
 
     func parse(_ prompt: String) throws -> ParsedRoutePrompt {
@@ -245,7 +258,10 @@ struct RoutePromptParser: Sendable {
     private func parseSingle(_ prompt: String) throws -> ParsedRoutePrompt {
         let fullRange = NSRange(prompt.startIndex..<prompt.endIndex, in: prompt)
 
-        if let loopPrompt = parseLoop(prompt, fullRange: fullRange) {
+        // "von A zum B … in Wasserfall sehen" names a journey; only explicit loop wording
+        // lets a loop pattern read past it.
+        let asksForLoop = containsAny(normalized(prompt), ["rundwanderung", "rundtour", "runde", "rundweg", "rund um", "loop", "round trip"])
+        if asksForLoop, let loopPrompt = parseLoop(prompt, fullRange: fullRange) {
             return loopPrompt
         }
 
@@ -276,7 +292,7 @@ struct RoutePromptParser: Sendable {
                 !end.isEmpty,
                 start.compare(end, options: [.caseInsensitive, .diacriticInsensitive]) != .orderedSame
             else {
-                throw RoutePromptParserError.invalidPrompt
+                continue
             }
 
             return ParsedRoutePrompt(
@@ -290,6 +306,10 @@ struct RoutePromptParser: Sendable {
                 desiredFeatures: desiredFeatures(in: prompt),
                 avoidFeatures: avoidFeatures(in: prompt)
             )
+        }
+
+        if !asksForLoop, let loopPrompt = parseLoop(prompt, fullRange: fullRange) {
+            return loopPrompt
         }
 
         throw RoutePromptParserError.invalidPrompt
@@ -342,7 +362,7 @@ struct RoutePromptParser: Sendable {
             )
         )
 
-        for pattern in Self.trailingLocationPatterns {
+        for pattern in Self.trailingLocationPatterns + Self.leadingLocationPatterns {
             cleaned = cleaned.replacingOccurrences(
                 of: pattern,
                 with: "",

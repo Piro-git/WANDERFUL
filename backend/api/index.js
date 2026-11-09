@@ -2,6 +2,7 @@ import pg from "pg";
 import {createVercelPrivateOwnerHandler,isPrivateOwnerPath} from '../src/ownerAccess/vercelOwnerRuntime.js';
 import { prepareVercelDatabaseCA } from "../src/operations/vercelDatabaseCA.js";
 import { createIntentRequestHandler } from "../src/server.js";
+import { createPersonalTestHandler, personalTestEnabled } from "../src/personalTest/personalTestService.js";
 import { createAppAttestRuntime } from "../src/appAttest/appAttestRuntime.js";
 import { PostgresAppAttestRepository } from "../src/appAttest/postgresAppAttestRepository.js";
 import {
@@ -100,9 +101,24 @@ export function createVercelHandler(options = {}) {
 }
 
 export function createVercelEntrypoint(options={}){
+  // Personal iPhone test lane replaces the public App Attest/database runtime
+  // entirely while enabled. It never falls through to another authenticator.
+  if(personalTestEnabled(options.env??process.env)){
+    const personalHandler=createPersonalTestHandler({env:options.env??process.env});
+    return (request,response)=>{
+      const path=typeof request.url==="string"?request.url.split("?",1)[0]:undefined;
+      if(request.method==="GET"&&isLivenessPath(path))return sendJson(response,200,{status:"live"});
+      return personalHandler(request,response);
+    };
+  }
   const publicHandler=createVercelHandler(options);
   const ownerHandler=createVercelPrivateOwnerHandler(options);
-  return (request,response)=>isPrivateOwnerPath(request.url)?ownerHandler(request,response):publicHandler(request,response);
+  const campaignEnabled=(options.env??process.env).OWNER_ACCESS_CAMPAIGN_ENABLED==='true';
+  return (request,response)=>{
+    if(isPrivateOwnerPath(request.url))return ownerHandler(request,response);
+    if(campaignEnabled)return sendJson(response,404,{error:{code:'not_found',message:'Not found.'}});
+    return publicHandler(request,response);
+  };
 }
 
 export default createVercelEntrypoint();

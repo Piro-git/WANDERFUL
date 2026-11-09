@@ -3,7 +3,7 @@ import Foundation
 /// Conservative ceilings for provider route responses. The byte limit is far
 /// above representative same-day routes while preventing an unbounded body;
 /// collection limits independently cap decoder memory and validation work.
-struct RouteTransportLimits: Sendable, Equatable {
+nonisolated struct RouteTransportLimits: Sendable, Equatable {
     static let standard = RouteTransportLimits(
         maximumSuccessBodyBytes: 16 * 1_024 * 1_024,
         maximumErrorBodyBytes: 64 * 1_024,
@@ -23,7 +23,7 @@ struct RouteTransportLimits: Sendable, Equatable {
     let maximumAbsoluteElevationMeters: Double
 }
 
-enum RouteTransportValidationError: Error, Sendable {
+nonisolated enum RouteTransportValidationError: Error, Sendable {
     case responseTooLarge
     case structuralLimitExceeded
     case invalidGeometry
@@ -38,7 +38,8 @@ extension CodingUserInfoKey {
     )!
 }
 
-struct BoundedRouteHTTPTransport: Sendable {
+/// Nonisolated so the byte loop never runs on the main actor.
+nonisolated struct BoundedRouteHTTPTransport: Sendable {
     private let session: URLSession
     private let limits: RouteTransportLimits
     private let rejectsRedirects: Bool
@@ -53,6 +54,9 @@ struct BoundedRouteHTTPTransport: Sendable {
     /// hint only; the received byte count is always enforced as the authority.
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         try Task.checkCancellation()
+        #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+        try await OwnerCampaignRuntime.shared.beforeSend(request)
+        #endif
         let (bytes, response) = try await session.bytes(for: request, delegate: rejectsRedirects ? BackendRedirectBlocker() : nil)
         try Task.checkCancellation()
 
@@ -85,6 +89,10 @@ struct BoundedRouteHTTPTransport: Sendable {
         }
 
         try Task.checkCancellation()
+        #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+        guard let httpResponse = response as? HTTPURLResponse else { throw OwnerCampaignBinding.Failure.invalidResponse }
+        try await OwnerCampaignRuntime.shared.afterResponse(request, response: httpResponse, data: data)
+        #endif
         return (data, response)
     }
 }

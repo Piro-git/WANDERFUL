@@ -12,14 +12,93 @@ nonisolated struct DynamicResearchCoordinate: Codable, Hashable, Sendable {
 
 nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendable {
     struct Source: Codable, Hashable, Sendable {
+        enum Provenance: Hashable, Sendable {
+            case openStreetMap(version: Int, snapshotAt: String)
+            case wikidata(revision: Int)
+            /// An OSM record delivered by Geoapify, which publishes no OSM version,
+            /// edit time or data date. Those stay absent instead of being estimated.
+            case geoapify
+        }
         let provider: String
         let url: URL
         let license: String
         let attribution: String
-        let version: Int
-        let updatedAt: String
+        let updatedAt: String?
         let retrievedAt: String
-        let snapshotAt: String
+        let provenance: Provenance
+
+        var version: Int? {
+            if case let .openStreetMap(version, _) = provenance { return version }
+            return nil
+        }
+        var snapshotAt: String? {
+            if case let .openStreetMap(_, snapshotAt) = provenance { return snapshotAt }
+            return nil
+        }
+        var revision: Int? {
+            if case let .wikidata(revision) = provenance { return revision }
+            return nil
+        }
+        var isGeoapify: Bool { provenance == .geoapify }
+
+        // Preserve the existing OSM initializer and wire representation.
+        init(provider: String, url: URL, license: String, attribution: String, version: Int,
+             updatedAt: String, retrievedAt: String, snapshotAt: String) {
+            self.provider = provider; self.url = url; self.license = license; self.attribution = attribution
+            self.updatedAt = updatedAt; self.retrievedAt = retrievedAt
+            provenance = .openStreetMap(version: version, snapshotAt: snapshotAt)
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case provider, url, license, attribution, version, revision, updatedAt, retrievedAt, snapshotAt, distributor
+        }
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            provider = try values.decode(String.self, forKey: .provider)
+            url = try values.decode(URL.self, forKey: .url)
+            license = try values.decode(String.self, forKey: .license)
+            attribution = try values.decode(String.self, forKey: .attribution)
+            retrievedAt = try values.decode(String.self, forKey: .retrievedAt)
+            switch provider {
+            case "openstreetmap" where values.contains(.distributor):
+                guard try values.decode(String.self, forKey: .distributor) == "geoapify",
+                      !values.contains(.revision), !values.contains(.version),
+                      !values.contains(.snapshotAt), !values.contains(.updatedAt) else {
+                    throw DecodingError.dataCorruptedError(forKey: .distributor, in: values, debugDescription: "Unsupported distributor provenance")
+                }
+                updatedAt = nil
+                provenance = .geoapify
+            case "openstreetmap":
+                guard !values.contains(.revision) else {
+                    throw DecodingError.dataCorruptedError(forKey: .revision, in: values, debugDescription: "Mixed source provenance")
+                }
+                updatedAt = try values.decode(String.self, forKey: .updatedAt)
+                provenance = .openStreetMap(version: try values.decode(Int.self, forKey: .version),
+                                            snapshotAt: try values.decode(String.self, forKey: .snapshotAt))
+            case "wikidata":
+                updatedAt = try values.decode(String.self, forKey: .updatedAt)
+                guard !values.contains(.version), !values.contains(.snapshotAt) else {
+                    throw DecodingError.dataCorruptedError(forKey: .provider, in: values, debugDescription: "Wikidata has no OSM snapshot")
+                }
+                provenance = .wikidata(revision: try values.decode(Int.self, forKey: .revision))
+            default:
+                throw DecodingError.dataCorruptedError(forKey: .provider, in: values, debugDescription: "Unsupported place source")
+            }
+        }
+        func encode(to encoder: Encoder) throws {
+            var values = encoder.container(keyedBy: CodingKeys.self)
+            try values.encode(provider, forKey: .provider); try values.encode(url, forKey: .url)
+            try values.encode(license, forKey: .license); try values.encode(attribution, forKey: .attribution)
+            try values.encodeIfPresent(updatedAt, forKey: .updatedAt); try values.encode(retrievedAt, forKey: .retrievedAt)
+            switch provenance {
+            case let .openStreetMap(version, snapshotAt):
+                try values.encode(version, forKey: .version); try values.encode(snapshotAt, forKey: .snapshotAt)
+            case let .wikidata(revision):
+                try values.encode(revision, forKey: .revision)
+            case .geoapify:
+                try values.encode("geoapify", forKey: .distributor)
+            }
+        }
     }
     struct Photo: Codable, Hashable, Sendable {
         let url: URL
@@ -35,6 +114,9 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
     let wikidataId: String?
     let commonsFile: String?
     let coordinate: DynamicResearchCoordinate
+    let coordinateKind: String?
+    let coordinatePrecisionDegrees: Double?
+    let coordinatePrecisionMeters: Int?
     let source: Source
     let photo: Photo?
     var access: RouteAccessEvidence? = nil
@@ -48,7 +130,10 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
         coordinate: DynamicResearchCoordinate,
         source: Source,
         photo: Photo?,
-        access: RouteAccessEvidence? = nil
+        access: RouteAccessEvidence? = nil,
+        coordinateKind: String? = nil,
+        coordinatePrecisionDegrees: Double? = nil,
+        coordinatePrecisionMeters: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -56,9 +141,58 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
         self.wikidataId = wikidataId
         self.commonsFile = commonsFile
         self.coordinate = coordinate
+        self.coordinateKind = coordinateKind
+        self.coordinatePrecisionDegrees = coordinatePrecisionDegrees
+        self.coordinatePrecisionMeters = coordinatePrecisionMeters
         self.source = source
         self.photo = photo
         self.access = access
+    }
+
+    static func canonicalSourceURL(for id: String) -> String? {
+        if id.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil {
+            return "https://www.openstreetmap.org/" + id.dropFirst(4).replacingOccurrences(of: ":", with: "/")
+        }
+        if id.range(of: "^wikidata:Q[1-9][0-9]{0,15}$", options: .regularExpression) != nil {
+            return "https://www.wikidata.org/wiki/" + id.dropFirst(9)
+        }
+        return nil
+    }
+
+    func hasValidSource(at now: Date, requireFresh: Bool) -> Bool {
+        guard let canonicalURL = Self.canonicalSourceURL(for: id), source.url.absoluteString == canonicalURL else { return false }
+        switch source.provenance {
+        case let .openStreetMap(version, snapshotAt):
+            guard source.provider == "openstreetmap", source.license == "ODbL-1.0", id.hasPrefix("osm:") else { return false }
+            // Stored OSM records retain their existing identity-only validation.
+            guard requireFresh else { return true }
+            let dates = ISO8601DateFormatter(); dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard version > 0, source.attribution == "© OpenStreetMap contributors",
+                  let snapshot = dates.date(from: snapshotAt), let retrieved = dates.date(from: source.retrievedAt) else { return false }
+            return snapshot <= now.addingTimeInterval(300) && now.timeIntervalSince(snapshot) <= 7 * 86_400 &&
+                retrieved <= now.addingTimeInterval(300) && now.timeIntervalSince(retrieved) <= 86_400
+        case .geoapify:
+            guard source.provider == "openstreetmap", source.license == "ODbL-1.0", id.hasPrefix("osm:"),
+                  source.attribution == "© OpenStreetMap contributors", source.updatedAt == nil,
+                  let retrieved = PlanningEvidenceDate.parse(source.retrievedAt),
+                  retrieved <= now.addingTimeInterval(300) else { return false }
+            return !requireFresh || now.timeIntervalSince(retrieved) <= 86_400
+        case let .wikidata(revision):
+            // Named resolutions and Wikidata area discovery (waterfall, lake, castle, cave, gorge).
+            guard source.provider == "wikidata", source.license == "CC0", source.attribution == "Wikidata contributors",
+                  id.hasPrefix("wikidata:"), wikidataId == String(id.dropFirst(9)),
+                  ["named_place", "waterfall", "lake", "castle", "cave", "gorge"].contains(category),
+                  coordinateKind == "entity_coordinate", commonsFile == nil,
+                  revision > 0, revision <= 9_007_199_254_740_991,
+                  let degrees = coordinatePrecisionDegrees, degrees.isFinite, degrees > 0,
+                  let meters = coordinatePrecisionMeters, (1...100).contains(meters),
+                  ceil(degrees * 111320 * hypot(1, cos(coordinate.latitude * .pi / 180))) == Double(meters),
+                  let modified = PlanningEvidenceDate.parse(source.updatedAt),
+                  let retrieved = PlanningEvidenceDate.parse(source.retrievedAt),
+                  modified <= retrieved.addingTimeInterval(300), retrieved <= now.addingTimeInterval(300),
+                  !requireFresh || now.timeIntervalSince(retrieved) <= 86_400 else { return false }
+            return true
+        }
     }
 }
 
@@ -102,9 +236,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     func plan(prompt: String, request: RoutePlanningRequest, start: Coordinate,
               end: Coordinate?, context: ResearchLedPlanningContext, language: AppLanguage = .english) async throws -> DynamicResearchPlanningResult {
         try Task.checkCancellation()
-        guard (request.routeType == .loop && end == nil) || (request.routeType == .pointToPoint && end != nil) else {
+        guard (request.routeType == .loop && end == nil) || (request.routeType != .loop && end != nil) else {
             throw OutdoorAdventurePlanningClientFailure.rejected
         }
+        let prompt = Self.researchPrompt(prompt, for: request.routeType, language: language)
         // Encode once. Only an explicit pre-provider expiry can trigger one fresh session.
         let body = try Self.requestBody(prompt: prompt, request: request, start: start, end: end, context: context, language: language)
         for attempt in 0...1 {
@@ -112,6 +247,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             try Task.checkCancellation()
             var http = URLRequest(url: planningEndpointURL)
             http.httpMethod = "POST"
+            http.httpShouldHandleCookies = false
             http.timeoutInterval = 160
             http.setValue("application/json", forHTTPHeaderField: "Content-Type")
             http.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -209,10 +345,20 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         let error: Failure
     }
 
+    /// The research contract plans one A-to-B route. A picked multi-day tour travels as that
+    /// route, and its prompt names the tour so the planner also looks for places to stay.
+    static func researchPrompt(_ prompt: String, for routeType: TrailRouteType, language: AppLanguage) -> String {
+        let folded = prompt.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        guard routeType == .multiDay,
+              !["mehrtag", "ubernacht", "multi-day", "multi day", "multiday", "overnight"].contains(where: folded.contains)
+        else { return prompt }
+        return prompt + (language == .german ? " (mehrtägige Tour mit Übernachtung)" : " (multi-day trip with overnight stays)")
+    }
+
     static func requestBody(prompt: String, request: RoutePlanningRequest, start: Coordinate,
                             end: Coordinate?, context: ResearchLedPlanningContext, language: AppLanguage = .english) throws -> Data {
         let null = NSNull()
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "schemaVersion": 3, "parserSource": "remoteAI", "prompt": prompt, "locale": language.rawValue,
             "plannedStartAt": request.plannedStartAt.map { ISO8601DateFormatter().string(from: $0) } as Any? ?? null,
             "researchMode": "web_and_map", "locationName": request.startQuery,
@@ -221,14 +367,27 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             "intent": ["activityType": request.activityType == .trailRunning ? "trailRunning" : request.activityType == .biking ? "biking" : "hiking", "routeType": request.routeType == .loop ? "loop" : "pointToPoint",
                        "targetDistanceKm": request.targetDistanceKm as Any? ?? null,
                        "difficulty": request.difficulty.map { $0 == .challenging ? "hard" : $0.rawValue.lowercased() } as Any? ?? null],
-            "preferences": ["desiredFeatures": request.desiredFeatures.map(\.label),
-                            "avoidFeatures": request.avoidFeatures.map(\.label),
+            // Stable identifiers, never display labels ("viewpoint", not "Views").
+            "preferences": ["desiredFeatures": request.desiredFeatures.map(\.rawValue),
+                            "avoidFeatures": request.avoidFeatures.map(\.rawValue),
                             "targetDurationMinutes": request.targetDurationMinutes as Any? ?? null,
                             "distanceOrigin": context.distanceOrigin, "preferenceOrigin": context.preferenceOrigin],
             "constraints": ["maximumDistanceKm": context.maximumDistanceKm as Any? ?? null,
                             "maximumDurationMinutes": context.maximumDurationMinutes as Any? ?? null,
                             "maximumElevationGainMeters": (context.maximumElevationGainMeters ?? ResearchPromptConstraints(prompt: prompt).maximumElevationGainMeters) as Any? ?? null, "hardAvoidances": context.hardAvoidances]
         ]
+        if let understanding = context.understanding {
+            var restated: [String: Any] = [
+                "mustVisitPlaces": understanding.mustVisitPlaces,
+                "companions": understanding.companions.map(\.rawValue),
+                "wishes": understanding.wishes
+            ]
+            if let summary = understanding.summary { restated["summary"] = summary }
+            // Present only when the intent step returned them, which proves the backend accepts them.
+            if !understanding.wishKinds.isEmpty { restated["wishKinds"] = understanding.wishKinds.map(\.rawValue) }
+            if !understanding.namedTrails.isEmpty { restated["namedTrails"] = understanding.namedTrails }
+            body["understanding"] = restated
+        }
         let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard data.count <= 16_384 else { throw OutdoorAdventurePlanningClientFailure.requestTooLarge }
         return data
@@ -242,7 +401,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               result["plannerSource"] as? String == "gemini_tools",
               result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
-              (0...3).contains(places.count), (request.routeType == .pointToPoint || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+              (0...3).contains(places.count), (request.routeType != .loop || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
         guard Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let pathData = try JSONSerialization.data(withJSONObject: ["provider": "graphhopper", "paths": [path]])
@@ -260,20 +419,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
         }
-        let dates = ISO8601DateFormatter()
-        dates.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var minimumPosition = 0.0
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
                   !stop.name.contains("<"), !stop.name.contains(">"),
-                  ["viewpoint", "peak", "waterfall", "lake", "hut", "landmark", "named_place"].contains(stop.category),
-                  stop.source.provider == "openstreetmap", stop.source.license == "ODbL-1.0", stop.source.version > 0,
-                  stop.source.attribution == "© OpenStreetMap contributors",
-                  stop.id.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil,
-                  stop.source.url.absoluteString == "https://www.openstreetmap.org/" + stop.id.dropFirst(4).replacingOccurrences(of: ":", with: "/"),
-                  let snapshot = dates.date(from: stop.source.snapshotAt), let retrieved = dates.date(from: stop.source.retrievedAt),
-                  snapshot <= now.addingTimeInterval(300), now.timeIntervalSince(snapshot) <= 7 * 86_400,
-                  retrieved <= now.addingTimeInterval(300), now.timeIntervalSince(retrieved) <= 86_400 else {
+                  (WishKind(rawValue: stop.category) != nil || stop.category == "named_place"),
+                  stop.hasValidSource(at: now, requireFresh: true) else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
             try stop.access?.validate(place: stop, now: now, requireFresh: true)
@@ -284,7 +435,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
             minimumPosition = position
-            if let photo = stop.photo { try validatePhoto(photo, stop: stop) }
+            if let photo = stop.photo {
+                // Fresh DTOs carry the canonical file URL. Historical stored
+                // photo records keep their previous validation contract.
+                guard photo.url.query == nil else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+                try validatePhoto(photo, stop: stop)
+            }
         }
         if let web = result["webResearch"] as? [String: Any] {
             let evidence = try JSONDecoder().decode(DynamicWebResearch.self, from: JSONSerialization.data(withJSONObject: web))
@@ -331,6 +487,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             }
         }
         route.dynamicResearchStops = stops
+        if let raw = result["wishCoverage"] as? [String: Any],
+           let coverage = try? JSONDecoder().decode(RouteWishCoverage.self, from: JSONSerialization.data(withJSONObject: raw)),
+           coverage.validate(routeDistanceMeters: route.distanceKilometers * 1_000, stopIDs: Set(stops.map(\.id))) {
+            // Optional enrichment: a malformed check never makes a verified route unusable.
+            route.wishCoverage = coverage
+        }
         route.dynamicRouteOutcome = route.dynamicRouteOutcome ?? DynamicRouteOutcome(isPartial: false, hasUnresolvedWishes: false)
         // Compatibility copy for non-UI consumers; views render the typed state
         // using the current interface language instead of persisting a translation.
@@ -342,9 +504,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         guard stops.count <= 3, Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
-                  stop.id.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil,
-                  stop.source.provider == "openstreetmap", stop.source.license == "ODbL-1.0",
-                  stop.source.url.absoluteString == "https://www.openstreetmap.org/" + stop.id.dropFirst(4).replacingOccurrences(of: ":", with: "/") else {
+                  stop.hasValidSource(at: .now, requireFresh: false) else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
             try stop.access?.validate(place: stop)
@@ -355,7 +515,8 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     static func validatePhoto(_ photo: DynamicResearchStop.Photo, stop: DynamicResearchStop) throws {
         let licenses = ["CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
             "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/", "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
-            "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/"]
+            "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/", "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+            "CC BY 3.0 de": "https://creativecommons.org/licenses/by/3.0/de/"]
         let identityURLs: [URL] = [photo.sourceURL, photo.licenseURL, photo.placeSourceURL]
         for url in identityURLs {
             guard url.user == nil, url.password == nil, url.query == nil, url.fragment == nil, url.port == nil else {

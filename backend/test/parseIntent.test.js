@@ -6,6 +6,8 @@ import {
   OPENROUTER_CHAT_COMPLETIONS_URL
 } from "../src/intentSchema.js";
 
+const googlePayload = text => ({status:"completed",steps:[{type:"model_output",content:[{type:"text",text}]}]});
+
 describe("parseIntentEndpoint", () => {
   it("parses a German loop prompt with an explicit deterministic fixture", async () => {
     const intent = await parseIntentEndpoint(
@@ -349,8 +351,7 @@ describe("parseIntentEndpoint", () => {
     const fetchCalls = [];
     const fetchImpl = async (url, init) => {
       fetchCalls.push({ url, init });
-      return jsonResponse({
-        output_text: JSON.stringify({
+      return jsonResponse(googlePayload(JSON.stringify({
           activityType: "hiking",
           routeType: "loop",
           startLocationQuery: "Schierke",
@@ -366,8 +367,7 @@ describe("parseIntentEndpoint", () => {
             "Ich will eine entspannte 15 km Rundwanderung um Schierke mit wenig gleicher Strecke zurück",
           parserSource: "remoteAI",
           confidence: 0.87
-        })
-      });
+        })));
     };
 
     const intent = await parseIntentEndpoint(
@@ -401,6 +401,7 @@ describe("parseIntentEndpoint", () => {
 
   it("parses Google Gemini Interactions API model_output steps", async () => {
     const fetchImpl = async () => jsonResponse({
+      status: "completed",
       steps: [
         { type: "thought", signature: "redacted" },
         {
@@ -468,7 +469,7 @@ describe("parseIntentEndpoint", () => {
   });
 
   it("gracefully handles malformed Google Gemini JSON", async () => {
-    const fetchImpl = async () => jsonResponse({ output_text: "{not-json" });
+    const fetchImpl = async () => jsonResponse(googlePayload("{not-json"));
 
     await assert.rejects(
       () =>
@@ -493,3 +494,17 @@ function jsonResponse(payload) {
     headers: { "Content-Type": "application/json" }
   });
 }
+
+it("model locations the user never wrote are dropped; typos and added regions stay", async () => {
+  const { groundedLocationOrNull, sanitizeIntent } = await import("../src/parseIntent.js");
+  assert.equal(groundedLocationOrNull("Harz", "Ich möchte zum Brocken wandern"), null);
+  assert.equal(groundedLocationOrNull("Ilsenburg, Harz", "von illsenburg zum Brocken"), "Ilsenburg, Harz");
+  assert.equal(groundedLocationOrNull("Bad Harzburg", "von Harzburg auf den Brocken"), "Bad Harzburg");
+  assert.equal(groundedLocationOrNull("Sächsische Schweiz", "Wanderung in der sächsischen Schweiz"), "Sächsische Schweiz");
+  const intent = sanitizeIntent({ activityType: "hiking", routeType: "loop", startLocationQuery: "Harz",
+    endLocationQuery: null, regionQuery: "Harz", desiredFeatures: [], avoidFeatures: [],
+    understanding: { mustVisitPlaces: ["Brocken"] } }, "Ich möchte zum Brocken wandern");
+  assert.equal(intent.startLocationQuery, null);
+  assert.equal(intent.regionQuery, null);
+  assert.deepEqual(intent.understanding.mustVisitPlaces, ["Brocken"]);
+});

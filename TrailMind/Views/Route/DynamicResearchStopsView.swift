@@ -53,9 +53,21 @@ struct DynamicResearchStopsView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 webStatus(for: stop).font(.caption).foregroundStyle(.secondary)
                                     .accessibilityIdentifier("route.evidence.\(stop.id)")
-                                Link("OpenStreetMap source", destination: stop.source.url).font(.caption).frame(minHeight: 44)
-                                Text("© OpenStreetMap contributors · ODbL 1.0").font(.caption2).foregroundStyle(.secondary)
-                                Text("Source date: \(String(stop.source.snapshotAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                if let snapshotAt = stop.source.snapshotAt {
+                                    Link("OpenStreetMap source", destination: stop.source.url).font(.caption).frame(minHeight: 44)
+                                    Text("© OpenStreetMap contributors · ODbL 1.0").font(.caption2).foregroundStyle(.secondary)
+                                    Text("Source date: \(String(snapshotAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                } else if let revision = stop.source.revision {
+                                    Link("Wikidata source", destination: stop.source.url).font(.caption).frame(minHeight: 44)
+                                    Text("Wikidata contributors · CC0").font(.caption2).foregroundStyle(.secondary)
+                                    Text("Entity revision: \(revision) · Modified: \(String((stop.source.updatedAt ?? "").prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                    Text("Retrieved: \(String(stop.source.retrievedAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                } else if stop.source.isGeoapify {
+                                    Link("OpenStreetMap source", destination: stop.source.url).font(.caption).frame(minHeight: 44)
+                                    Text("© OpenStreetMap contributors · ODbL 1.0").font(.caption2).foregroundStyle(.secondary)
+                                    Link("Powered by Geoapify", destination: URL(string: "https://www.geoapify.com/")!).font(.caption2).frame(minHeight: 44)
+                                    Text("Retrieved: \(String(stop.source.retrievedAt.prefix(10)))").font(.caption2).foregroundStyle(.secondary)
+                                }
                             }
                         } label: {
                             Text("Sources & details").frame(minHeight: 44)
@@ -76,8 +88,7 @@ struct DynamicResearchStopsView: View {
         }
         let claims = research.routeEvidence?.claims.filter { $0.placeId == stop.id && ["source_identity", "source_passage"].contains($0.relationship) } ?? []
         guard !claims.isEmpty else { return Text("No web passage reliably linked to this stop.") }
-        let references = claims.map { "\($0.blockIndex + 1).\($0.citationIndex + 1)" }.joined(separator: ", ")
-        return Text("Research links a source identity or named passage (\(references)). Read the original research for context; its statements are not confirmed route conditions.")
+        return Text("The research includes a source linked to this stop. Read it for context; current conditions are not confirmed.")
     }
 }
 
@@ -98,10 +109,12 @@ struct DynamicRouteEvidenceView: View {
         VStack(alignment: .leading, spacing: 18) {
             DynamicResearchStopsView(stops: stops, explanation: explanation, research: available)
             if let available {
-                DisclosureGroup("Research and alternatives", isExpanded: $isResearchExpanded) {
+                DisclosureGroup(isExpanded: $isResearchExpanded) {
                     DynamicWebResearchView(research: available)
+                } label: {
+                    Text("Research and alternatives")
+                        .accessibilityIdentifier("route.evidence.originalResearch")
                 }
-                .accessibilityIdentifier("route.evidence.originalResearch")
             }
         }
         .task(id: research?.retrievedAt) {

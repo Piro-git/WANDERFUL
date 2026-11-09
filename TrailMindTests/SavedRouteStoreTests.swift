@@ -12,6 +12,54 @@ final class SavedRouteStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testMixedWikidataAndLegacyOSMStopsPhotoAndPackingSurviveStoreReopen() async throws {
+        let envelope = try WikidataPlanningFixture.envelope(photo: true)
+        let request = RoutePlanningRequest(routeType: .loop, startQuery: "Offline village", endQuery: nil,
+            activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6,
+            targetDurationMinutes: nil, difficulty: .moderate, desiredFeatures: [.viewpoint])
+        let route = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: Coordinate(latitude: 57.2, longitude: -4.7), end: nil,
+            context: .unspecified, now: WikidataPlanningFixture.now).suggestion.route
+        let directory = makeDirectoryURL()
+        let suite = "WikidataPacking." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let input = PreparationInput(routeID: route.id, isHiking: true,
+            distanceKM: route.distanceKilometers, durationHours: route.durationHours)
+        let packingStore = PreparationStore(defaults: defaults)
+        var packing = try packingStore.load(input)
+        packing.statuses["water"] = .packed
+        packing.add("My camera")
+        let cameraID = try XCTUnwrap(packing.customItems.first?.id)
+        packing.statuses[cameraID] = .packed
+        try packingStore.save(packing)
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: WikidataPlanningFixture.now)
+        let loaded = try await LocalSavedRouteStore(directoryURL: directory).load()
+        let restored = try XCTUnwrap(loaded.snapshots.first?.route)
+        XCTAssertEqual(loaded.skippedRecordCount, 0)
+        XCTAssertEqual(restored.id, route.id)
+        XCTAssertEqual(restored.path, route.path)
+        XCTAssertEqual(restored.dynamicResearchStops, route.dynamicResearchStops)
+        let wiki = try XCTUnwrap(restored.dynamicResearchStops.first)
+        XCTAssertEqual(wiki.source.revision, 123)
+        XCTAssertNil(wiki.source.snapshotAt)
+        XCTAssertEqual(wiki.source.retrievedAt, "2026-09-07T00:00:00Z")
+        XCTAssertEqual(wiki.photo?.license, "CC BY 3.0 de")
+        XCTAssertEqual(wiki.photo?.licenseURL.absoluteString, "https://creativecommons.org/licenses/by/3.0/de/")
+        XCTAssertNotNil(CommonsRoutePhotoGalleryModel.storedPhoto(for: wiki))
+        XCTAssertEqual(restored.dynamicResearchStops[1].source.version, 1)
+        XCTAssertNotNil(restored.dynamicResearchStops[1].source.snapshotAt)
+        // Old source retrievals remain historical evidence after save; they do
+        // not become fresh backend responses or make the saved route disappear.
+        XCTAssertFalse(wiki.hasValidSource(at: WikidataPlanningFixture.now.addingTimeInterval(3 * 86_400), requireFresh: true))
+        XCTAssertNoThrow(try BackendDynamicResearchPlanningClient.validateStoredEvidence(restored.dynamicResearchStops))
+        let reopenedPacking = try PreparationStore(defaults: defaults).load(input)
+        XCTAssertEqual(reopenedPacking.status("water"), .packed)
+        XCTAssertEqual(reopenedPacking.status(cameraID), .packed)
+        XCTAssertEqual(reopenedPacking.customItems.first?.label, "My camera")
+    }
+
+    @MainActor
     func testFreshStoreIsEmptyAndDoesNotSeedMocks() async throws {
         let store = makeStore()
         let result = try await store.load()
@@ -30,6 +78,10 @@ final class SavedRouteStoreTests: XCTestCase {
         var review = try XCTUnwrap(payload["qualityReview"] as? [String: Any])
         review["decision"] = "partial"
         payload["qualityReview"] = review
+        payload["wishCoverage"] = ["schemaVersion": 1, "language": "de", "items": [
+            ["id": "kind:viewpoint", "type": "kind", "wish": "viewpoint", "status": "on_route", "reason": NSNull(),
+             "place": ["id": "osm:node:1", "name": "Offline source fixture 1", "category": "viewpoint", "role": "stop", "alongRouteMeters": 1_234, "distanceFromRouteMeters": 0]],
+            ["id": "kind:food", "type": "kind", "wish": "food", "status": "not_found", "reason": "not_mapped_in_search_area", "place": NSNull()]]]
         envelope["route"] = payload
         let request = RoutePlanningRequest(routeType: .loop, startQuery: "Offline village", endQuery: nil,
             activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6,
@@ -45,6 +97,8 @@ final class SavedRouteStoreTests: XCTestCase {
         let restored = try XCTUnwrap(result.snapshots.first?.route)
         XCTAssertEqual(result.skippedRecordCount, 0)
         XCTAssertEqual(restored.dynamicRouteOutcome, route.dynamicRouteOutcome)
+        XCTAssertNotNil(route.wishCoverage)
+        XCTAssertEqual(restored.wishCoverage, route.wishCoverage, "The wish check survives saving and loading.")
         XCTAssertEqual(restored.title, route.title)
         XCTAssertEqual(restored.path, route.path)
         XCTAssertEqual(restored.distanceKilometers, route.distanceKilometers)
@@ -178,6 +232,47 @@ final class SavedRouteStoreTests: XCTestCase {
         _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: .now)
         let expired = try await LocalSavedRouteStore(directoryURL: directory).load()
         XCTAssertNil(expired.snapshots.first?.route.dynamicResearchExplanation)
+    }
+
+    @MainActor
+    func testSourceOnlyResearchSavePreservesRouteAndSeparatePackingState() async throws {
+        let directory = makeDirectoryURL()
+        var route = makeCompleteRoute()
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-web-optional-metadata.json")
+        route.dynamicWebResearch = try JSONDecoder().decode(DynamicWebResearch.self, from: Data(contentsOf: fixture))
+        try route.dynamicWebResearch?.validate()
+        let suite = "ResearchContractPacking." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let input = PreparationInput(routeID: route.id, isHiking: true,
+            distanceKM: route.distanceKilometers, durationHours: route.durationHours)
+        let packingStore = PreparationStore(defaults: defaults)
+        var packing = try packingStore.load(input)
+        packing.statuses["water"] = .packed
+        packing.add("My camera")
+        let customID = try XCTUnwrap(packing.customItems.first?.id)
+        packing.statuses[customID] = .packed
+        try packingStore.save(packing)
+        let originalPackingData = defaults.data(forKey: packingStore.key(route.id))
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: .now)
+        let loaded = try await LocalSavedRouteStore(directoryURL: directory).load()
+        let restored = try XCTUnwrap(loaded.snapshots.first?.route)
+        XCTAssertEqual(restored.id, route.id)
+        XCTAssertEqual(restored.path, route.path)
+        XCTAssertEqual(restored.days, route.days)
+        XCTAssertNil(restored.dynamicWebResearch)
+        XCTAssertEqual(defaults.data(forKey: packingStore.key(restored.id)), originalPackingData)
+        let restoredPacking = try PreparationStore(defaults: defaults).load(input)
+        XCTAssertEqual(restoredPacking.status("water"), .packed)
+        XCTAssertEqual(restoredPacking.status(customID), .packed)
+        XCTAssertEqual(restoredPacking.customItems.first?.label, "My camera")
+        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            where file.pathExtension == "json" {
+            let stored = try String(contentsOf: file, encoding: .utf8)
+            XCTAssertFalse(stored.contains("synthetic source context"))
+            XCTAssertFalse(stored.contains("observedSearchCalls"))
+        }
     }
 
     @MainActor

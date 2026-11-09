@@ -28,6 +28,12 @@ final class RouteCardPhotoUITests: XCTestCase {
             for _ in 0..<5 where !route.isHittable { app.swipeDown() }
             route.tap()
             XCTAssertTrue(app.scrollViews["route.detail"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["route.detail.photoSource"].waitForExistence(timeout: 5),
+                          "The card photos stay browsable in route detail, with their source.")
+            capture(app, "Detail photos · " + language)
+            app.buttons["route.detail.photoSource"].tap()
+            XCTAssertTrue(app.navigationBars[sourceTitle].waitForExistence(timeout: 5))
+            app.buttons[language == "de" ? "Fertig" : "Done"].tap()
             app.terminate()
         }
     }

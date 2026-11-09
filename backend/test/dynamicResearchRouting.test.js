@@ -82,6 +82,7 @@ test('a place beyond the strict approach threshold is identified for model revis
  const selected=structuredClone(input.places);selected[0].coordinate.latitude+=0.0011;
  const result=await route({...input,places:selected});
  assert.equal(result.accepted,false);assert.equal(result.reasonCode,'place_approach_too_far');
+ assert.equal(result.waypointEvidence.role,'stop');assert.equal(result.waypointEvidence.index,1);assert.equal(result.waypointEvidence.thresholdMeters,100);assert.equal(result.waypointEvidence.measurement,'source_to_snap');
  assert.deepEqual(result.unreachedPlaceIds,['osm:node:1']);
  assert.equal(result.statistics.distanceMeters,response().paths[0].distance);
 });

@@ -46,6 +46,7 @@ export function assertDynamicResearchBudget(env) {
 export function dynamicResearchExecutionLimits(env) {
   return Object.freeze({
     ...DYNAMIC_LIMITS,
+    routes: boundedInteger(env.DYNAMIC_RESEARCH_MAX_ROUTES ?? DYNAMIC_LIMITS.routes, 1, DYNAMIC_LIMITS.routes),
     generations: boundedInteger(env.DYNAMIC_RESEARCH_MAX_GENERATIONS ?? DYNAMIC_LIMITS.generations,
       1, DYNAMIC_LIMITS.generations),
     currentInformationGenerations: boundedInteger(

@@ -87,20 +87,27 @@ function closingFixture(decision,limits={}) {
  reviewPlan:async context=>{contexts.push(context);reviews++;return {decision:reviews===1?'revise':decision,summary:'This measured route still misses some of the distance wish.',remainingWishes:['The requested distance remains a partial match.'],evidenceIds:[]};}};
  return {run:()=>planDynamicResearch({...request,researchMode:'mapped_places'},deps,{limits:{...DYNAMIC_LIMITS,...limits}}),deps,contexts,counts:()=>({routes,reviews})};
 }
-test('two revise decisions terminate honestly before a third unreviewable route',async()=>{
- const f=closingFixture('revise');await assert.rejects(f.run(),{code:'research_no_acceptable_route'});
+test('a revise request at the final review never discards the measured route',async()=>{
+ const f=closingFixture('revise');let diagnostic;
+ const result=await planDynamicResearch({...request,researchMode:'mapped_places'},f.deps,{onPrivateDiagnostic:value=>{diagnostic=value;}});
  assert.deepEqual(f.counts(),{routes:2,reviews:2});
  assert.equal(f.contexts[0].canRevise,true);assert.equal(f.contexts[1].canRevise,false);assert.equal(f.contexts[1].finalReview,true);
+ assert.equal(result.statistics.distanceMeters,13000);assert.equal(result.qualityReview.reviewedBy,'application');
+ assert.equal(result.qualityReview.decision,'partial');assert.deepEqual(result.qualityReview.remainingWishes,['Ohne Kartenprüfung: Wald']);
+ assert.equal(diagnostic.privateQualityFallback,'quality_revision_at_final_review');
 });
 test('the final reviewer may explicitly offer a checked partial match with remaining wishes',async()=>{
  const f=closingFixture('partial');const result=await f.run();
  assert.deepEqual(f.counts(),{routes:2,reviews:2});assert.equal(result.statistics.distanceMeters,13000);
  assert.equal(result.qualityReview.decision,'partial');assert.equal(result.qualityReview.remainingWishes.length,1);
 });
-test('unsupported safety and drinking-water assurances cannot become a reviewed route',async()=>{
+test('unsupported safety and drinking-water assurances never reach the user; the measured route is kept',async()=>{
  const f=closingFixture('complete');
  f.deps.reviewPlan=async()=>({decision:'complete',summary:'This route is guaranteed safe and has drinking water.',remainingWishes:[],evidenceIds:[]});
- await assert.rejects(f.run(),{code:'invalid_quality_review'});
+ const result=await f.run();
+ assert.equal(result.accepted,true);assert.equal(result.qualityReview.reviewedBy,'application');
+ assert.doesNotMatch(JSON.stringify(result.qualityReview),/guaranteed|drinking water/i);
+ assert.match(result.qualityReview.summary,/^Rundtour mit 12,0 km \(gemessen\)\./);
  for(const summary of ['Die Route ist garantiert sicher.','Die Route hat Trinkwasser.']) {
    assert.throws(()=>validateQualityReview({decision:'complete',summary,remainingWishes:[],evidenceIds:[]},{selectedPlaces:[]}),{code:'invalid_quality_review'});
  }
@@ -110,14 +117,20 @@ test('final review copy uses measured data even when model prose makes an unknow
  f.deps.reviewPlan=async()=>({decision:'complete',summary:'Questa escursione è sicura e offre acqua potabile.',
    remainingWishes:['Acqua disponibile.'],evidenceIds:[]});
  const result=await f.run();
- assert.equal(result.qualityReview.summary,'GraphHopper measured 12.0 km. Review the mapped stops and current conditions before starting.');
- assert.deepEqual(result.qualityReview.remainingWishes,['Some requested preferences remain unverified.']);
+ assert.equal(result.qualityReview.summary,'Rundtour mit 12,0 km (gemessen). Kartierte Orte sind keine Garantie für Aussicht, Zugang oder Sicherheit; prüfe vor dem Start Wetter und Wegzustand.');
+ assert.deepEqual(result.qualityReview.remainingWishes,['Ohne Kartenprüfung: Wald']);
+ assert.equal(result.qualityReview.reviewedBy,'quality_model');assert.deepEqual(result.wishCoverage,{schemaVersion:1,language:'de',items:[]});
  assert.doesNotMatch(JSON.stringify(result.qualityReview),/acqua|sicura/i);
 });
 test('review capacity is held before a route, even at generation and route boundaries',async()=>{
  for(const limits of [{generations:2},{generations:3},{routes:1},{qualityReviews:1}]) {
-  const f=closingFixture('complete',limits);await assert.rejects(f.run(),{code:'research_no_acceptable_route'});
-  assert.equal(f.counts().routes,limits.generations===2?0:1);
+  const f=closingFixture('complete',limits);
+  if(limits.generations===2){await assert.rejects(f.run(),{code:'research_no_acceptable_route'});assert.equal(f.counts().routes,0);}
+  else {
+   // The only possible review asks for a revision that cannot happen: the measured
+   // route is delivered with the application's own assessment instead of lost.
+   const result=await f.run();assert.equal(result.qualityReview.reviewedBy,'application');assert.equal(f.counts().routes,1);
+  }
   assert.equal(f.counts().reviews,f.counts().routes);
  }
 });
@@ -180,4 +193,13 @@ test('a revised final corridor cannot inherit full current-source coverage from 
  const result=await f.run();assert.equal(lookups,1);assert.equal(result.localConditions.sources.find(s=>s.id==='generic-local-research').reason,'final_itinerary_changed');
  assert.equal(f.contexts[1].localConditions.sources.find(s=>s.id==='generic-local-research').state,'not_checked');
  assert.ok(result.localConditions.limitations.some(s=>s.includes('earlier route option')));
+});
+
+test('omitted empty review lists and multi-line prose are normalized, content checks stay strict',()=>{
+ const review=validateQualityReview({decision:'complete',summary:'Rundweg über die Rabenklippen.\n\nAussicht nicht geprüft.'},{selectedPlaces:[]});
+ assert.equal(review.summary,'Rundweg über die Rabenklippen. Aussicht nicht geprüft.');
+ assert.deepEqual([review.remainingWishes,review.evidenceIds],[[],[]]);
+ assert.throws(()=>validateQualityReview({decision:'partial',summary:'Teilweise.'},{selectedPlaces:[]}),{code:'invalid_quality_review'});
+ assert.throws(()=>validateQualityReview({decision:'complete',summary:'Die Route\nist garantiert sicher.'},{selectedPlaces:[]}),{code:'invalid_quality_review'});
+ assert.throws(()=>validateQualityReview({decision:'complete',summary:'Fine.',evidenceIds:['osm:node:9']},{selectedPlaces:[]}),{code:'invalid_quality_review'});
 });

@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import {createPlaceSources} from '../dynamicResearch/placeSources.js';
 import { canonicalOwnerOrigin, createOwnerAccessEndpoint, OWNER_CHALLENGE_PATH, OWNER_SESSION_PATH } from "./ownerAccessEndpoint.js";
 import { createOwnerSessionAuthorizer } from "./ownerSessionAuthorizer.js";
 import { createRouteEndpoint } from "../routing/routeEndpoint.js";
@@ -7,9 +8,9 @@ import { GOOGLE_INTERACTIONS_URL } from "../intentSchema.js";
 import { appAttestErrorResult } from "../appAttest/appAttestErrors.js";
 import {ownerDynamicPlanningConfiguration,createOwnerDynamicPlanningEndpoints} from './ownerDynamicPlanning.js';
 
-export function ownerServiceConfiguration(env) {
+export function ownerServiceConfiguration(env,dynamicOptions) {
   if(env.OWNER_ACCESS_DYNAMIC_RESEARCH_ENABLED==='true'){
-    const dynamic=ownerDynamicPlanningConfiguration(env);
+    const dynamic=ownerDynamicPlanningConfiguration(env,dynamicOptions);
     return Object.freeze({origin:dynamic.origin,dynamic});
   }
   if (env.NODE_ENV !== "production" || env.OWNER_ACCESS_ENABLED !== "true" || env.AI_PROVIDER !== "google" ||
@@ -38,30 +39,40 @@ export function ownerServiceConfiguration(env) {
 
 export function createOwnerService(options) {return createServer(createOwnerRequestHandler(options));}
 
-export function createOwnerRequestHandler({ repository, configuration, fetchImpl=globalThis.fetch,privatePrefix=false,logger }) {
+export function createOwnerRequestHandler({ repository, configuration, fetchImpl=globalThis.fetch,publicFetchImpl,privatePrefix=false,logger }) {
   if (!repository?.isDurable) throw new Error("Durable owner repository required");
   const ownerRepository=configuration.dynamic?Object.assign(Object.create(repository),{
     async findActiveOwnerKey(input){return input.keyId===configuration.dynamic.keyId && Date.now()<configuration.dynamic.expiresAt
       ? repository.findActiveOwnerKey(input):undefined;}
   }):repository;
-  const authEndpoint=createOwnerAccessEndpoint({ repository:ownerRepository,enabled:true,origin:configuration.origin,environment:"production" });
-  const dynamic=configuration.dynamic?createOwnerDynamicPlanningEndpoints({repository,configuration:configuration.dynamic,fetchImpl,logger}):undefined;
+  const authEndpoint=createOwnerAccessEndpoint({ repository:ownerRepository,enabled:true,origin:configuration.origin,environment:"production",
+    ...(configuration.dynamic?.campaign?{notAfter:configuration.dynamic.expiresAt}:{}) });
+  const dynamic=configuration.dynamic?createOwnerDynamicPlanningEndpoints({repository,configuration:configuration.dynamic,fetchImpl,publicFetchImpl,logger}):undefined;
   return async (req,res) => {
     const path=privatePrefix?privateOwnerPath(req.url):req.url;
     const controller=new AbortController();
     const abort=()=>controller.abort();
     req.once("aborted",abort);
     res.once("close",()=>{ if(!res.writableEnded) abort(); });
-    const deadline=setTimeout(()=>{ abort(); if(!res.headersSent) send(res,504,{error:{code:"route_timed_out",message:"The request timed out."}}); },dynamic?120_000:40_000);
+    const workMs=Math.max(1,Math.min(dynamic?120_000:40_000,configuration.dynamic?.campaign?configuration.dynamic.expiresAt-Date.now():Infinity));
+    const deadline=setTimeout(()=>{ abort(); if(!res.headersSent) send(res,504,{error:{code:"route_timed_out",message:"The request timed out."}}); },workMs);
     deadline.unref();
     try {
       // Host is only a rejection bound; it never supplies signing origin or
       // owner identity. Ignore forwarded host/identity entirely.
       if(dynamic && req.headers.host!==new URL(configuration.origin).host)return send(res,404,{error:{code:'not_found',message:'Not found.'}});
+      if(configuration.dynamic?.campaign){
+        const ready=await repository.campaignReadiness(configuration.dynamic.campaign);
+        res.setHeader('X-Wanderful-Campaign-Binding',ready.manifestSHA256);
+        res.setHeader('X-Wanderful-Campaign-Stage',ready.stage);
+        res.setHeader('X-Wanderful-Source-Commit',configuration.dynamic.campaign.source.commit);
+        res.setHeader('X-Wanderful-Backend-Tree',configuration.dynamic.campaign.source.backendTree);
+      }
       if (req.method==="GET" && path==="/healthz") return send(res,200,{status:"live"});
       if (req.method==="GET" && path==="/readyz") {
         if(configuration.dynamic && Date.now()>=configuration.dynamic.expiresAt)throw Error('owner_access_expired');
         await repository.readiness();
+        if(configuration.dynamic?.campaign)await createPlaceSources({fetchImpl,userAgent:configuration.dynamic.providerEnv.DYNAMIC_RESEARCH_USER_AGENT}).readiness({signal:controller.signal,onPrivateHealth:value=>logger?.info(value)});
         return send(res,200,{status:"ready"});
       }
       const paths=[OWNER_CHALLENGE_PATH,OWNER_SESSION_PATH,"/api/parse-intent",dynamic?"/api/llm-plan-route":"/api/route"];

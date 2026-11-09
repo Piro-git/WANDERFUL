@@ -27,3 +27,42 @@ test('HTTP success with invalid grounded shape is a distinct validation stage, u
  let calls=0;const fn=createGeminiWebResearch({apiKey:'offline-only',model:'gemini-3.8-flash',fetchImpl:async()=>{calls++;return Response.json({steps:[],sensitive:SECRET});}});
  await assert.rejects(fn({prompt:'Public test walk',locationName:'Public town'}),e=>e.code==='web_research_unverified'&&e.privateResearchStage==='web_search_validation'&&!JSON.stringify(safePrivateFailure(e)).includes(SECRET));assert.equal(calls,1);
 });
+
+test('closed validation subreason is preserved while arbitrary provider shape values remain private',()=>{
+ const rows=[],logger=createPrivatePlanningLogger({info:x=>rows.push(x)});
+ const summary=safePrivateFailure({code:'web_research_unverified',privateResearchStage:'web_search_validation',privateResearchValidationReason:'citation_range_missing',message:SECRET,body:SECRET});
+ assert.deepEqual(summary,{diagnosticCode:'web_research_unverified',diagnosticStage:'web_search_validation',diagnosticValidationReason:'citation_range_missing'});
+ logger.info({event:'llm_first_planning_completed',...summary,providerShape:SECRET});
+ assert.equal(rows[0].diagnosticValidationReason,'citation_range_missing');
+ const unknown=safePrivateFailure({code:'web_research_unverified',privateResearchStage:'web_search_validation',privateResearchValidationReason:SECRET});
+ assert.equal(unknown.diagnosticValidationReason,undefined);
+ logger.info({event:'llm_first_planning_completed',diagnosticValidationReason:SECRET});
+ assert.deepEqual(rows[1],{event:'llm_first_planning_completed'});
+ assert.ok(!JSON.stringify(rows).includes(SECRET));
+});
+
+test('non-completed provider lifecycle emits only documented closed states and never raw provider status/body',async()=>{
+ const states=['in_progress','requires_action','failed','cancelled','incomplete','budget_exceeded','queued'];
+ for(const status of [...states,SECRET,null,42,{private:SECRET}]){
+  let calls=0;const research=createGeminiWebResearch({apiKey:'offline-only',model:'gemini-3.8-flash',fetchImpl:async()=>{calls++;return Response.json({status,steps:[],private:SECRET});}});
+  await assert.rejects(research({prompt:'Public test walk',locationName:'Public town'}),error=>{
+   const summary=safePrivateFailure(error),rows=[];
+   assert.equal(summary.diagnosticValidationReason,'provider_not_completed');
+   assert.equal(summary.diagnosticStage,'web_search_validation');
+   assert.equal(summary.diagnosticProviderStatus,states.includes(status)?status:'unrecognized');
+   createPrivatePlanningLogger({info:x=>rows.push(x)}).info({event:'llm_first_planning_completed',...summary,body:SECRET});
+   assert.equal(rows[0].diagnosticProviderStatus,summary.diagnosticProviderStatus);
+   assert.ok(!JSON.stringify(rows).includes(SECRET));return true;
+  });assert.equal(calls,1);
+ }
+ const summary=safePrivateFailure({code:'web_research_unverified',privateResearchProviderStatus:SECRET});assert.equal(summary.diagnosticProviderStatus,undefined);
+ const rows=[];createPrivatePlanningLogger({info:x=>rows.push(x)}).info({event:'llm_first_planning_completed',diagnosticProviderStatus:SECRET});assert.equal(rows[0].diagnosticProviderStatus,undefined);
+});
+
+test('closed pending counts require observed pending state, bounded integers and ignore arbitrary names/arguments',()=>{
+ const base={code:'web_research_unverified',privateResearchStage:'web_search_validation',privateResearchProviderStatus:'requires_action',privateResearchPendingCounts:{builtin:1,planning:2,other:3,name:SECRET,args:SECRET}};
+ const summary=safePrivateFailure(base);assert.equal(summary.diagnosticPendingBuiltinCalls,1);assert.equal(summary.diagnosticPendingPlanningCalls,2);assert.equal(summary.diagnosticPendingOtherCalls,3);
+ const rows=[];createPrivatePlanningLogger({info:x=>rows.push(x)}).info({event:'llm_first_planning_completed',...summary,name:SECRET,args:SECRET});assert.ok(!JSON.stringify(rows).includes(SECRET));
+ for(const status of [undefined,'completed','failed'])assert.equal(safePrivateFailure({...base,privateResearchProviderStatus:status}).diagnosticPendingOtherCalls,undefined);
+ for(const value of [-1,61,1.5,SECRET,null])assert.equal(safePrivateFailure({...base,privateResearchPendingCounts:{other:value}}).diagnosticPendingOtherCalls,undefined);
+});

@@ -31,6 +31,16 @@ final class OwnerPhoneTestConfigurationTests: XCTestCase {
         XCTAssertNotNil(OwnerPhoneTestConfiguration.decode(try data(), now: Date(timeIntervalSince1970: 1000)))
     }
 
+    func testPersonalLaneAllowsLongLifetimeOnlyWhenRequested() throws {
+        let now = Date(timeIntervalSince1970: 1000)
+        let longLived = try data(["expiresAt": 1000 + OwnerPhoneTestConfiguration.personalTestLifetime])
+        XCTAssertNil(OwnerPhoneTestConfiguration.decode(longLived, now: now))
+        XCTAssertNotNil(OwnerPhoneTestConfiguration.decode(longLived, now: now,
+            maximumLifetime: OwnerPhoneTestConfiguration.personalTestLifetime))
+        XCTAssertNil(OwnerPhoneTestConfiguration.decode(try data(["baseURL": "http://owner.example.com/",
+            "expiresAt": 2000]), now: now, maximumLifetime: OwnerPhoneTestConfiguration.personalTestLifetime))
+    }
+
     func testRejectsUnsafeURLAndExtraFields() throws {
         for url in ["http://owner.example.com/", "https://user@owner.example.com/", "https://owner.example.com/?key=x", "https://owner.example.com/#x", "https://owner.example.com:443/", "https://owner.example.com/api/"] {
             XCTAssertNil(OwnerPhoneTestConfiguration.decode(try data(["baseURL": url]), now: Date(timeIntervalSince1970: 1000)))

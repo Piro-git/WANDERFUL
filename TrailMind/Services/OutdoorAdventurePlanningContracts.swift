@@ -548,6 +548,9 @@ struct ResearchLedPlanningContext: Encodable, Equatable, Sendable {
     let preferenceOrigin: String
     let hardAvoidances: [String]
     let requiresConstraintClarification: Bool
+    /// Forwarded to research only when the AI intent step produced it, which also proves
+    /// the backend accepts the field.
+    let understanding: IntentUnderstanding?
 
     static let unspecified = Self(maximumDistanceKm: nil, maximumDurationMinutes: nil,
         distanceOrigin: "planner_suggestion", preferenceOrigin: "planner_suggestion")
@@ -561,15 +564,23 @@ struct ResearchLedPlanningContext: Encodable, Equatable, Sendable {
         self.preferenceOrigin = preferenceOrigin
         self.hardAvoidances = hardAvoidances
         self.requiresConstraintClarification = false
+        self.understanding = nil
     }
 
     init(intent: ValidatedAdventureIntent, distanceFromProfile: Bool, preferencesFromProfile: Bool) {
         let constraints = ResearchPromptConstraints(prompt: intent.rawPrompt)
+        let understanding = intent.understanding
         hardAvoidances = constraints.hardAvoidances
-        maximumElevationGainMeters = constraints.maximumElevationGainMeters
-        maximumDistanceKm = constraints.maximumDistanceKm
-        maximumDurationMinutes = constraints.maximumDurationMinutes
-        requiresConstraintClarification = constraints.requiresClarification
+        // Numbers matched in the prompt stay authoritative; the AI reading fills limits the
+        // patterns cannot see ("höchstens einen halben Tag", "no more than two to three hours").
+        maximumElevationGainMeters = constraints.maximumElevationGainMeters ?? understanding?.maximumElevationGainMeters
+        maximumDistanceKm = constraints.maximumDistanceKm ?? understanding?.maximumDistanceKm
+        maximumDurationMinutes = constraints.maximumDurationMinutes ?? understanding?.maximumDurationMinutes
+        let aiResolvedLimit = understanding.map {
+            $0.maximumDistanceKm != nil || $0.maximumDurationMinutes != nil || $0.maximumElevationGainMeters != nil
+        } ?? false
+        requiresConstraintClarification = constraints.requiresClarification && !aiResolvedLimit
+        self.understanding = understanding
         distanceOrigin = intent.preferenceExplicitness.comfortableOuting == .specified
             ? "prompt" : distanceFromProfile ? "saved_profile" : "planner_suggestion"
         preferenceOrigin = intent.preferenceExplicitness.requestedExperiences == .specified

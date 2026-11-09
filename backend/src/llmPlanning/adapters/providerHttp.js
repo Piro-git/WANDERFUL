@@ -1,3 +1,5 @@
+import {classifyProviderRejection} from './providerRejectionDiagnostics.js';
+import {validDiagnosticURLContext} from './sourceReadDiagnostics.js';
 import {
   LLMPlanningAdapterError,
   llmPlanningAdapterError
@@ -48,13 +50,14 @@ async function parseResponse(response, settings, signal) {
     throw llmPlanningAdapterError("redirect_rejected");
   }
   if (!response.ok) {
-    await discardBoundedBody(response, settings.maximumErrorResponseBytes, signal);
-    if (response.status === 401 || response.status === 403) {
-      throw llmPlanningAdapterError("configuration_missing");
-    }
-    if (response.status === 429) throw llmPlanningAdapterError("rate_limited");
-    if (response.status >= 500) throw llmPlanningAdapterError("provider_unavailable");
-    throw llmPlanningAdapterError("provider_rejected");
+    const diagnostic = settings.errorDiagnostics === 'google_rpc'
+      ? await readRejectionDiagnostic(response, settings.maximumErrorResponseBytes, signal, settings.errorDiagnosticURLs)
+      : await discardBoundedBody(response, settings.maximumErrorResponseBytes, signal);
+    const code = response.status === 401 || response.status === 403 ? 'configuration_missing'
+      : response.status === 429 ? 'rate_limited' : response.status >= 500 ? 'provider_unavailable' : 'provider_rejected';
+    const error = llmPlanningAdapterError(code);
+    if (diagnostic) error.privateProviderRejection = diagnostic;
+    throw error;
   }
   const contentType = response.headers?.get?.("content-type");
   if (typeof contentType !== "string" || !JSON_MEDIA_TYPE.test(contentType)) {
@@ -72,6 +75,25 @@ async function parseResponse(response, settings, signal) {
     return JSON.parse(text);
   } catch {
     throw llmPlanningAdapterError("invalid_response");
+  }
+}
+
+async function readRejectionDiagnostic(response, maximumBytes, signal, requestURLs) {
+  const httpStatus = response.status;
+  let bytes;
+  try { bytes = await readBoundedBody(response, maximumBytes, signal); }
+  catch (error) {
+    await cancelResponseBody(response);
+    if (error?.code === 'cancelled' || error?.code === 'timed_out') throw error;
+    return classifyProviderRejection(null, {httpStatus, bodyState:error?.code === 'response_too_large' ? 'too_large' : 'unreadable'});
+  }
+  if (!JSON_MEDIA_TYPE.test(response.headers?.get?.('content-type') ?? ''))
+    return classifyProviderRejection(null, {httpStatus, bodyState:'non_json'});
+  try {
+    const payload = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
+    return classifyProviderRejection(payload, {httpStatus,requestURLs});
+  } catch {
+    return classifyProviderRejection(null, {httpStatus, bodyState:'invalid_json'});
   }
 }
 
@@ -139,6 +161,8 @@ function validateOptions(input) {
       !Number.isInteger(input.maximumErrorResponseBytes) || input.maximumErrorResponseBytes < 256 ||
       input.maximumErrorResponseBytes >= input.maximumResponseBytes ||
       input.maximumAttempts !== 1 ||
+      input.errorDiagnostics !== undefined && input.errorDiagnostics !== 'google_rpc' ||
+      input.errorDiagnosticURLs !== undefined && (input.errorDiagnostics !== 'google_rpc' || !validDiagnosticURLContext(input.errorDiagnosticURLs)) ||
       typeof input.setTimeoutImpl !== "function" || typeof input.clearTimeoutImpl !== "function") {
     throw llmPlanningAdapterError("configuration_missing");
   }

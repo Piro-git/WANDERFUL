@@ -16,7 +16,7 @@ export function buildAccessQuery(places) {
   const ids={node:[],way:[],relation:[]};
   for(const p of places){const [,type,id]=p.id.match(osmID);ids[type].push(id);}
   const select=Object.entries(ids).filter(([,v])=>v.length).map(([t,v])=>`${t}(id:${v.join(',')});`).join('');
-  return `[out:json][timeout:7][maxsize:16777216];(${select})->.pois;(.pois;node(w.pois);)->.targets;way(bn.targets)[highway]->.paths;node(w.paths)->.junctions;way(bn.junctions)[highway]->.connections;(.pois;.targets;.paths;.junctions;.connections;);out meta geom ${ACCESS_LIMITS.elements};`;
+  return `[out:json][timeout:7][maxsize:16777216];(${select})->.pois;(.pois;node(w.pois);)->.targets;way(bn.targets)[highway]->.paths;node(w.paths)->.junctions;way(bn.junctions)[highway]->.connections;node(w.connections)->.continuations;way(bn.continuations)[highway]->.extensions;node(w.extensions)->.routingnodes;(.pois;.targets;.paths;.junctions;.connections;.continuations;.extensions;.routingnodes;);out meta geom ${ACCESS_LIMITS.elements};`;
 }
 function permission(tags={},activity) {
   const key=activity==='biking'?'bicycle':'foot';
@@ -42,8 +42,28 @@ export function assessAccess(places,payload,{activityType='hiking',now=Date.now(
   const evidence=e=>({id:idOf(e),url:`https://www.openstreetmap.org/${e.type}/${e.id}`,version:e.version,
     updatedAt:e.timestamp,snapshotAt:new Date(snapshot).toISOString(),retrievedAt:new Date(now).toISOString(),
     nodeIds:e.type==='way'&&Array.isArray(e.nodes)&&e.nodes.length<=500?e.nodes:null,access:e.tags?.access??null,activityAccess:e.tags?.[activityType==='biking'?'bicycle':'foot']??null});
+  // Reuse the already fetched topology. A shaping target is an actual shared
+  // node on two explicitly permitted ways, never an interpolated coordinate.
+  // These are routing evidence, not additional attractions or legal guarantees.
+  const permitted=ways.filter(w=>w.nodes.length<=500&&permission(w.tags,activityType)==='documented'&&
+    !w.nodes.some(id=>{const n=records.get(`osm:node:${id}`);return n&&
+      (permission(n.tags,activityType)==='excluded'||(n.tags?.barrier&&permission(n.tags,activityType)!=='documented'));}));
+  const shared=new Map();
+  for(const w of permitted)for(const id of new Set(w.nodes)){
+    const adjacent=shared.get(id)??[];adjacent.push(w);shared.set(id,adjacent);
+  }
+  const junctions=[...shared].flatMap(([id,adjacent])=>{
+    const n=records.get(`osm:node:${id}`),coordinate={latitude:n?.lat,longitude:n?.lon};
+    if(adjacent.length<2||!validCoordinate(coordinate)||permission(n.tags,activityType)==='excluded'||
+      n.tags?.['access:conditional']||n.tags?.[`${activityType==='biking'?'bicycle':'foot'}:conditional`]||
+      (n.tags?.barrier&&permission(n.tags,activityType)!=='documented'))return [];
+    return [{osmId:idOf(n),coordinate,activityType,relationship:'shared_node_on_documented_paths',
+      evidence:[{...evidence(n),coordinate},...adjacent.slice(0,2).map(evidence)]}];
+  });
   return places.map(place=>{
-    const result=unknownAccess(place,undefined,now),poi=records.get(place.id);
+    const result={...unknownAccess(place,undefined,now),routingTargets:junctions
+      .sort((a,b)=>distanceMeters(place.coordinate,a.coordinate)-distanceMeters(place.coordinate,b.coordinate)||a.osmId.localeCompare(b.osmId))
+      .slice(0,12)},poi=records.get(place.id);
     if(!poi)return result;
     result.evidence=[evidence(poi)];
     if(place.source?.version&&poi.version!==place.source.version)return {...result,reason:'source_identity_changed'};

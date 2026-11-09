@@ -1,0 +1,212 @@
+import {runReviewedRouteAcceptance} from '../scripts/runReviewedRouteAcceptance.js';
+import {claimRouteAcceptance,reserveRouteAcceptanceProvider,finishRouteAcceptance} from '../src/ownerAccess/routeAcceptanceBudget.js';
+import {routeAcceptanceActivationSQL,routeAcceptancePhoneActivationSQL,routeAcceptanceContinuationSQL,routeAcceptanceCompletionSQL} from '../src/ownerAccess/routeAcceptanceActivation.js';
+import {ROUTE_ACCEPTANCE_INPUT_SHA256} from '../src/ownerAccess/routeAcceptanceRequest.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {randomBytes,randomUUID,generateKeyPairSync} from 'node:crypto';
+import pg from 'pg';
+import {PostgresOwnerRepository} from '../src/ownerAccess/postgresOwnerRepository.js';
+import {ownerKeyId} from '../src/ownerAccess/ownerAccessEndpoint.js';
+import {reserveFollowupDiagnostic} from '../src/ownerAccess/planningFollowupEntitlement.js';
+import {claimGenerateVerification,reserveGenerateGoogle,authorizeGenerateReadback,finishGenerateVerification,FIRST_COLUMNS,summaryValues} from '../src/ownerAccess/generateContentVerificationBudget.js';
+import {GENERATE_INPUT_SHA256} from '../src/ownerAccess/generateContentVerificationRequest.js';
+import {PROTOCOL_INPUT_SHA256 as OLD_INPUT_SHA256} from '../src/ownerAccess/protocolVerificationRequest.js';
+import {claimProtocolVerification as oldClaim,reserveProtocolGoogle as oldReserve,finishProtocolVerification as oldFinish} from '../src/ownerAccess/protocolVerificationBudget.js';
+import {runReviewedGenerateContentVerification} from '../scripts/runReviewedGenerateContentVerification.js';
+const url=process.env.ROUTE_COMPLETION_TEST_POSTGRES_URL;
+const origin='https://backend-zeta-amber-69.vercel.app',inputSHA256=GENERATE_INPUT_SHA256;
+const first={finishReason:'STOP',queryCount:1,readCount:0,sourceCount:1,supportCount:1,functionCalls:0,attributionBytes:0,totalTokens:null};
+const failureResult=()=>Object.fromEntries([...FIRST_COLUMNS.map(x=>[x,null]),['last_finish_reason',null],['last_http_status',null],['last_query_count',null],['last_source_count',null],['last_read_count',null],['last_total_tokens',null],['full_research_valid',false],['result_failure','verification_unavailable'],['result_stage','unclassified'],['validation_reason',null],['validated_search_calls',null],['validated_query_count',null],['validated_read_count',null],['validated_citation_count',null]]);
+test('completion preserves both consumed jobs and enforces new10/2 and cumulative19/4',{skip:!url},async t=>{
+ const base=new URL(url);assert.equal(base.hostname,'127.0.0.1');assert.equal(base.pathname,'/route_completion_test');assert.equal(GENERATE_INPUT_SHA256,'f16d9a0588480c8392e2f565f3524e91cdaf91866efc50968ab4dc993fa261df');
+ let op=new pg.Pool({connectionString:url,max:2}),runtime;
+ const controlURL=new URL(url);controlURL.pathname='/postgres';const control=new pg.Pool({connectionString:controlURL.href,max:1});
+ const der=generateKeyPairSync('ec',{namedCurve:'prime256v1'}).publicKey.export({format:'der',type:'spki'}),keyId=ownerKeyId(der),owner='owner:'+keyId;
+ try{
+  await op.query('CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role');
+  await op.query(await readFile(new URL('../src/ownerAccess/003_private_owner_bootstrap_20261005.sql',import.meta.url),'utf8'));
+  await op.query(await readFile(new URL('../../docs/operations/owner-supplement-20261012/planningSupplementSetup.sql',import.meta.url),'utf8'));
+  const hash=(await op.query("SELECT md5(pg_get_functiondef('wanderful_owner_v1.guard_planning_wave()'::regprocedure)) AS hash")).rows[0].hash;assert.equal(hash,'d8b7ecca4776f5ae4346f9b16298da6d');
+  await op.query('INSERT INTO wanderful_owner_v1.owners(installation_id) VALUES($1)',[owner]);await op.query('INSERT INTO wanderful_owner_v1.keys(key_id,installation_id,public_key_spki) VALUES($1,$2,$3)',[keyId,owner,der]);
+  await op.query("INSERT INTO wanderful_owner_v1.windows(scope,identity_hash,cost,reset_at) VALUES('wanderful-live-wave-20261003:requests','global',2,'infinity'),('wanderful-live-wave-20261003:google','global',4,'infinity')");
+  const runtimeURL=new URL(url);runtimeURL.username='wanderful_owner_runtime';runtime=new pg.Pool({connectionString:runtimeURL.href,max:3});const repo=new PostgresOwnerRepository({pool:runtime});
+  const oldExpiry=Date.now()+25*60000,old={approvalSHA256:'a'.repeat(64),backendTree:'b'.repeat(40),keyId,origin,expiresAt:oldExpiry};
+  await op.query("INSERT INTO wanderful_owner_budget_v1.supplement(parent_wave,approval_sha256,key_id,origin,backend_tree,expires_at) VALUES('wanderful-live-wave-20261003',$1,$2,$3,$4,to_timestamp($5/1000.0))",[old.approvalSHA256,keyId,origin,old.backendTree,oldExpiry]);
+  async function auth(cost,field,p){const tokenHash=randomBytes(32).toString('hex');await op.query("INSERT INTO wanderful_owner_v1.sessions(token_hash,key_id,installation_id,expires_at,remaining_cost) VALUES($1,$2,$3,clock_timestamp()+interval '120 seconds',12)",[tokenHash,keyId,owner]);return {...await repo.authorizeSession({tokenHash,requestId:randomUUID(),cost,scope:'intent',maximumConcurrency:1,planning:{keyId,expiresAt:p.expiresAt,admitRequest:cost===12,[field]:p}}),tokenHash};}
+  for(const cost of [3,12]){const a=await auth(cost,'supplement',old);assert.equal(await repo.consumePlanningProviderAttempt({...a,keyId,expiresAt:oldExpiry,supplement:old,provider:'google'}),true);await repo.releaseLease(a.leaseId);}
+  await op.query(await readFile(new URL('../../docs/operations/research-followup-20261013/followupEntitlementSetup.sql',import.meta.url),'utf8'));
+  const diag={approvalSHA256:'c'.repeat(64),backendTree:'d'.repeat(40),keyId,origin};await op.query("INSERT INTO wanderful_owner_budget_v1.entitlements(sequence,approval_sha256,key_id,origin,diagnostic_backend_tree,diagnostic_expires_at) VALUES(2,$1,$2,$3,$4,clock_timestamp()+interval '5 minutes')",[diag.approvalSHA256,keyId,origin,diag.backendTree]);
+  await repo.transaction(c=>reserveFollowupDiagnostic(c,diag,randomUUID()));await runtime.query("UPDATE wanderful_owner_budget_v1.entitlements SET result_status='requires_action',result_failure='none',result_finished_at=clock_timestamp() WHERE sequence=2");
+  const expiry=Date.now()+1800,follow={...diag,backendTree:'e'.repeat(40),phoneApprovalSHA256:'f'.repeat(64),expiresAt:expiry};await op.query('UPDATE wanderful_owner_budget_v1.entitlements SET phone_backend_tree=$1,phone_approval_sha256=$2,phone_activated_at=clock_timestamp(),phone_expires_at=to_timestamp($3/1000.0) WHERE sequence=2',[follow.backendTree,follow.phoneApprovalSHA256,expiry]);
+  for(const cost of [3,12]){const a=await auth(cost,'followup',follow);for(let n=0;n<(cost===3?1:2);n++)assert.equal(await repo.consumePlanningProviderAttempt({...a,keyId,expiresAt:expiry,followup:follow,provider:'google'}),true);await repo.releaseLease(a.leaseId);}
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,expiry-Date.now()+30)));
+  await op.query(await readFile(new URL('../../docs/operations/research-protocol-verification-20261013/protocolVerificationSetup.sql',import.meta.url),'utf8'));
+  const priorP={approvalSHA256:'8'.repeat(64),backendTree:'9'.repeat(40),inputSHA256:OLD_INPUT_SHA256,keyId,origin,expiresAt:Date.now()+5*60000};
+  await op.query('INSERT INTO wanderful_owner_budget_v1.protocol_verification(approval_sha256,backend_tree,input_sha256,key_id,origin,expires_at) VALUES($1,$2,$3,$4,$5,to_timestamp($6/1000.0))',[priorP.approvalSHA256,priorP.backendTree,priorP.inputSHA256,keyId,origin,priorP.expiresAt]);
+  const priorJob=randomUUID();await repo.transaction(c=>oldClaim(c,priorP,priorJob));await repo.transaction(c=>oldReserve(c,priorP,priorJob));await repo.transaction(c=>oldFinish(c,priorP,priorJob,{first_status:'requires_action',first_http_status:200,last_status:'requires_action',last_http_status:200,full_research_valid:false,result_failure:'web_research_unverified',result_stage:'web_search_validation',validation_reason:'provider_not_completed'}));
+  await op.query(await readFile(new URL('../../docs/operations/research-generate-content-20261013/generateContentVerificationSetup.sql',import.meta.url),'utf8'));
+  const consumed={approvalSHA256:'5'.repeat(64),backendTree:'6'.repeat(40),inputSHA256:GENERATE_INPUT_SHA256,keyId,origin,expiresAt:Date.now()+5*60000};
+  await op.query('INSERT INTO wanderful_owner_budget_v1.generate_content_verification(approval_sha256,backend_tree,input_sha256,key_id,origin,expires_at) VALUES($1,$2,$3,$4,$5,to_timestamp($6/1000.0))',[consumed.approvalSHA256,consumed.backendTree,consumed.inputSHA256,keyId,origin,consumed.expiresAt]);
+  const consumedJob=randomUUID();await repo.transaction(c=>claimGenerateVerification(c,consumed,consumedJob));await repo.transaction(c=>reserveGenerateGoogle(c,consumed,consumedJob));await repo.transaction(c=>finishGenerateVerification(c,consumed,consumedJob,failureResult()));
+  const historic=['supplement','entitlements','protocol_verification','generate_content_verification'];
+  const snapshot=await Promise.all(historic.map(async table=>(await op.query('SELECT row_to_json(s) AS s FROM wanderful_owner_budget_v1.'+table+' s')).rows));
+  await op.query(await readFile(new URL('../../docs/operations/route-acceptance-20261013/routeAcceptanceSetup.sql',import.meta.url),'utf8'));
+  const original={approvalSHA256:'1'.repeat(64),backendTree:'2'.repeat(40),inputSHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,keyId,origin,expiresAt:Date.now()+5*60000,grantExpiresAt:Date.now()+3600000};
+  await op.query(routeAcceptanceActivationSQL(original));const originalJob=randomUUID();await repo.transaction(c=>claimRouteAcceptance(c,original,originalJob));for(let i=0;i<2;i++)await repo.transaction(c=>reserveRouteAcceptanceProvider(c,original,'operator','google',{jobId:originalJob}));await repo.transaction(c=>reserveRouteAcceptanceProvider(c,original,'operator','graphhopper',{jobId:originalJob}));
+  const originalSHA=await repo.transaction(c=>finishRouteAcceptance(c,original,'operator',originalJob,{state:'failed',diagnostics:[{diagnosticValidationReason:'web_limits_exceeded'}]},false));
+  const beforeSchema=(await op.query('SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a ORDER BY phase')).rows;
+  const sourceSQL=await readFile(new URL('../../docs/operations/route-continuation-20261013/routeContinuationSetup.sql',import.meta.url),'utf8');
+  const liveSHA='b627ac2321403a3747b3f8222261890859acab7a7df3de37dce5ba7fa32532b4';assert.equal(sourceSQL.split(liveSHA).length-1,2);
+  // Production migration rejects an unreviewed parent result. The disposable
+  // fixture substitutes ONLY that public expected digest to its synthetic result.
+  await assert.rejects(()=>op.query(sourceSQL));await op.query('ROLLBACK');
+  const setup=sourceSQL.replaceAll(liveSHA,originalSHA);await op.query(setup);assert.deepEqual((await op.query('SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a ORDER BY phase')).rows,beforeSchema);
+  const prior={...original,approvalSHA256:'8'.repeat(64),backendTree:'9'.repeat(40),expiresAt:Date.now()+5*60000};
+  await op.query(routeAcceptanceContinuationSQL(prior));const priorJob2=randomUUID();await repo.transaction(c=>claimRouteAcceptance(c,prior,priorJob2,{phase:'continuation'}));
+  for(let i=0;i<7;i++)await repo.transaction(c=>reserveRouteAcceptanceProvider(c,prior,'continuation','google',{jobId:priorJob2}));
+  await repo.transaction(c=>reserveRouteAcceptanceProvider(c,prior,'continuation','graphhopper',{jobId:priorJob2}));
+  const priorSHA=await repo.transaction(c=>finishRouteAcceptance(c,prior,'continuation',priorJob2,{state:'failed',planningResponse:{error:{code:'internal_failure'}}},false));
+  const allBefore=(await op.query('SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a ORDER BY phase')).rows;
+  const nextSQL=await readFile(new URL('../../docs/operations/route-completion-20261013/routeCompletionSetup.sql',import.meta.url),'utf8');
+  await assert.rejects(()=>op.query(nextSQL));await op.query('ROLLBACK');
+  const livePriorSHA='c40c9e82ce621cb0773e16cb7c4b25be68481edd7e03c8e013d52a3f86b52a7d';assert.equal(nextSQL.split(livePriorSHA).length-1,2);assert.equal(nextSQL.split(liveSHA).length-1,1);
+  const writeMD5=(await op.query("SELECT md5(prosrc) AS hash FROM pg_proc WHERE oid='wanderful_owner_budget_v1.guard_route_acceptance_write()'::regprocedure")).rows[0].hash;
+  // Fixture-only substitution: exact synthetic parent result digests and the
+  // resulting first guard digest; no SQL behavior is otherwise changed.
+  const completionSetup=nextSQL.replaceAll(liveSHA,originalSHA).replaceAll(livePriorSHA,priorSHA).replace('c01f8ddadeb9368decec5ff9f2e01e07',writeMD5);
+  await op.query(completionSetup);assert.deepEqual((await op.query('SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a ORDER BY phase')).rows,allBefore);
+  const parents=(await op.query("SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a WHERE phase IN ('operator','continuation') ORDER BY phase")).rows;
+  const phoneSnapshot=(await op.query("SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a WHERE phase='phone'")).rows[0].a;
+  await runtime.end();runtime=null;await op.end();op=null;
+  let index=0;
+  async function withCase(fn){
+   const db='completion_case_'+(++index);await control.query('CREATE DATABASE '+db+' TEMPLATE route_completion_test');const u=new URL(url);u.pathname='/'+db;const admin=new pg.Pool({connectionString:u.href,max:2});u.username='wanderful_owner_runtime';const pool=new pg.Pool({connectionString:u.href,max:4}),repository=new PostgresOwnerRepository({pool});
+   const p={...original,approvalSHA256:'a'.repeat(64),backendTree:'c'.repeat(40),expiresAt:Date.now()+5*60000};
+   const insert=()=>admin.query(routeAcceptanceCompletionSQL(p));
+   const claim=async()=>{const job=randomUUID();await repository.transaction(c=>claimRouteAcceptance(c,p,job,{phase:'completion'}));return job;};
+   const reserve=(job,provider='google')=>repository.transaction(c=>reserveRouteAcceptanceProvider(c,p,'completion',provider,{jobId:job}));
+   const finish=(job,result,pass)=>repository.transaction(c=>finishRouteAcceptance(c,p,'completion',job,result,pass));
+   const proof={state:'routed',acceptance:{sourceAndGeometryValidated:true,hasLicensedPlacePhoto:true,remoteIntent:true,planWithinNativeDeadline:true,photoReachabilityVerified:true}};
+   const phone=async()=>{const q={...p,phoneApprovalSHA256:'7'.repeat(64),expiresAt:Date.now()+15*60000};await admin.query(routeAcceptancePhoneActivationSQL(q));return q;};
+   const admit=async(q,cost)=>{const tokenHash=randomBytes(32).toString('hex');await admin.query("INSERT INTO wanderful_owner_v1.sessions(token_hash,key_id,installation_id,expires_at,remaining_cost) VALUES($1,$2,$3,clock_timestamp()+interval '120 seconds',12)",[tokenHash,keyId,owner]);return {...await repository.authorizeSession({tokenHash,requestId:randomUUID(),cost,scope:'intent',maximumConcurrency:1,planning:{keyId,expiresAt:q.expiresAt,admitRequest:cost===12,acceptance:q}}),tokenHash};};
+   const global=async()=>Number((await admin.query("SELECT cost FROM wanderful_owner_v1.windows WHERE scope='wanderful-live-wave-20261003:google' AND identity_hash='global'")).rows[0].cost);
+   try{await fn({admin,pool,repository,p,insert,claim,reserve,finish,proof,phone,admit,global,runtimeURL:u.href});assert.deepEqual((await admin.query("SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a WHERE phase IN ('operator','continuation') ORDER BY phase")).rows,parents);assert.deepEqual(await Promise.all(historic.map(async table=>(await admin.query('SELECT row_to_json(s) AS s FROM wanderful_owner_budget_v1.'+table+' s')).rows)),snapshot);assert.equal((await admin.query("SELECT md5(pg_get_functiondef('wanderful_owner_v1.guard_planning_wave()'::regprocedure)) AS hash")).rows[0].hash,hash);}
+   finally{await pool.end();await admin.end();await control.query('DROP DATABASE '+db);}
+  }
+  await t.test('one append preserves all rows and original deadline; migration and activation cannot replay',()=>withCase(async({admin,p,insert})=>{
+   await insert();assert.deepEqual((await admin.query("SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a WHERE phase='phone'")).rows[0].a,phoneSnapshot);
+   assert.equal((await admin.query("SELECT grant_expires_at=(SELECT grant_expires_at FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='operator') AS same FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='completion'")).rows[0].same,true);
+   await assert.rejects(insert);await admin.query('ROLLBACK');await assert.rejects(()=>admin.query(completionSetup));await admin.query('ROLLBACK');
+   await assert.rejects(()=>admin.query("UPDATE wanderful_owner_budget_v1.route_acceptance SET grant_expires_at=grant_expires_at+interval '1 hour' WHERE phase='completion'"));
+  }));
+  await t.test('activation rejects reused source or approval, unknown key and any renewed grant',()=>withCase(async({admin,p})=>{
+   for(const patch of [{backendTree:prior.backendTree},{backendTree:original.backendTree},{approvalSHA256:prior.approvalSHA256},{keyId:'X'.repeat(43)}]){await assert.rejects(()=>admin.query(routeAcceptanceCompletionSQL({...p,...patch})));await admin.query('ROLLBACK');}
+   const renewal=routeAcceptanceCompletionSQL(p).replace('grant_expires_at,clock_timestamp()',"grant_expires_at+interval '1 hour',clock_timestamp()");await assert.rejects(()=>admin.query(renewal));await admin.query('ROLLBACK');
+   assert.equal((await admin.query("SELECT count(*)::int AS n FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='completion'")).rows[0].n,0);
+  }));
+  await t.test('wrong identity/source and concurrent or historical replay cannot claim',()=>withCase(async({repository,p,insert,claim})=>{
+   await insert();for(const patch of [{backendTree:prior.backendTree},{approvalSHA256:prior.approvalSHA256},{inputSHA256:'0'.repeat(64)},{expiresAt:p.expiresAt+1}])await assert.rejects(()=>repository.transaction(c=>claimRouteAcceptance(c,{...p,...patch},randomUUID(),{phase:'completion'})));
+   await assert.rejects(()=>repository.transaction(c=>claimRouteAcceptance(c,prior,randomUUID(),{phase:'continuation'})));
+   assert.equal((await Promise.allSettled(Array.from({length:4},claim))).filter(x=>x.status==='fulfilled').length,1);
+  }));
+  await t.test('new10/2 and whole19/4 caps preserve originalGoogle16 with no phone borrowing',()=>withCase(async({admin,pool,insert,claim,reserve,global})=>{
+   await insert();const job=await claim();for(let i=0;i<10;i++){await reserve(job);assert.equal(await global(),16);}await assert.rejects(()=>reserve(job));for(let i=0;i<2;i++)await reserve(job,'graphhopper');await assert.rejects(()=>reserve(job,'graphhopper'));
+   assert.deepEqual((await admin.query("SELECT sum(google_used)::int AS g,sum(graphhopper_used)::int AS h FROM wanderful_owner_budget_v1.route_acceptance WHERE phase<>'phone'")).rows[0],{g:19,h:4});
+   for(const sql of ["UPDATE wanderful_owner_budget_v1.route_acceptance SET google_used=0 WHERE phase='completion'","UPDATE wanderful_owner_budget_v1.route_acceptance SET google_used=1 WHERE phase='phone'","UPDATE wanderful_owner_v1.windows SET cost=cost+1 WHERE scope='wanderful-live-wave-20261003:google'"])await assert.rejects(()=>pool.query(sql));
+   assert.deepEqual((await admin.query("SELECT row_to_json(a) AS a FROM wanderful_owner_budget_v1.route_acceptance a WHERE phase='phone'")).rows[0].a,phoneSnapshot);
+  }));
+  await t.test('security checks reject disabled triggers, new privileges and unpaired GraphHopper/wrong-job charges',()=>withCase(async({admin,pool,insert,claim,reserve})=>{
+   await insert();for(const name of ['route_acceptance_write','route_acceptance_totals','route_acceptance_no_truncate']){await admin.query('ALTER TABLE wanderful_owner_budget_v1.route_acceptance DISABLE TRIGGER '+name);await assert.rejects(claim);await admin.query('ALTER TABLE wanderful_owner_budget_v1.route_acceptance ENABLE TRIGGER '+name);}
+   await admin.query('GRANT UPDATE(backend_tree) ON wanderful_owner_budget_v1.route_acceptance TO wanderful_owner_runtime');await assert.rejects(claim);await admin.query('REVOKE UPDATE(backend_tree) ON wanderful_owner_budget_v1.route_acceptance FROM wanderful_owner_runtime');await claim();await assert.rejects(()=>reserve(randomUUID()));await assert.rejects(()=>pool.query("UPDATE wanderful_owner_budget_v1.route_acceptance SET graphhopper_used=1 WHERE phase='completion'"));
+  }));
+  await t.test('completed FAIL cannot restart; fake success/hash rejected and phone stays dormant',()=>withCase(async({admin,pool,insert,claim,reserve,finish,phone})=>{
+   await insert();const job=await claim();await reserve(job);await assert.rejects(()=>finish(job,{state:'routed'},true));await assert.rejects(()=>pool.query("UPDATE wanderful_owner_budget_v1.route_acceptance SET result_payload='{}',result_sha256='"+'0'.repeat(64)+"',acceptance_pass=false,result_finished_at=clock_timestamp() WHERE phase='completion'"));
+   await finish(job,{state:'failed'},false);await assert.rejects(()=>reserve(job));await assert.rejects(()=>finish(job,{state:'routed'},true));await assert.rejects(phone);await admin.query('ROLLBACK');
+  }));
+  await t.test('PASS-only phone uses newest source, keeps grant columns and total31/7 ceilings',()=>withCase(async({admin,repository,p,insert,claim,reserve,finish,proof,phone,admit})=>{
+   await insert();await assert.rejects(phone);await admin.query('ROLLBACK');const job=await claim();for(let i=0;i<10;i++)await reserve(job);for(let i=0;i<2;i++)await reserve(job,'graphhopper');await finish(job,proof,true);const q=await phone();
+   for(const patch of [{backendTree:prior.backendTree},{approvalSHA256:prior.approvalSHA256},{backendTree:original.backendTree},{phoneApprovalSHA256:'0'.repeat(64)}])await assert.rejects(()=>repository.planningAcceptanceReadiness({...q,...patch}));await repository.planningAcceptanceReadiness(q);
+   const charge=(a,provider='google')=>repository.consumePlanningProviderAttempt({...a,keyId,expiresAt:q.expiresAt,acceptance:q,provider});const a=await admit(q,3);await charge(a);await repository.releaseLease(a.leaseId);const b=await admit(q,12);for(let i=0;i<11;i++)await charge(b);await assert.rejects(()=>charge(b));for(let i=0;i<3;i++)await charge(b,'graphhopper');await assert.rejects(()=>charge(b,'graphhopper'));await repository.releaseLease(b.leaseId);
+   assert.deepEqual((await admin.query('SELECT sum(google_used)::int AS g,sum(graphhopper_used)::int AS h FROM wanderful_owner_budget_v1.route_acceptance')).rows[0],{g:31,h:7});
+   assert.deepEqual((await admin.query("SELECT approval_sha256,backend_tree FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='phone'")).rows[0],{approval_sha256:original.approvalSHA256,backend_tree:original.backendTree});
+  }));
+  await t.test('expired completion and revoked completion stop additional provider attempts',()=>withCase(async({admin,p,insert,claim,reserve,phone})=>{
+   p.expiresAt=Date.now()+250;await admin.query("INSERT INTO wanderful_owner_budget_v1.route_acceptance(phase,approval_sha256,backend_tree,input_sha256,key_id,origin,grant_expires_at,activated_at,expires_at) SELECT 'completion',$1,$2,$3,$4,$5,grant_expires_at,clock_timestamp(),to_timestamp($6/1000.0) FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='continuation'",[p.approvalSHA256,p.backendTree,p.inputSHA256,p.keyId,p.origin,p.expiresAt]);const job=await claim();await new Promise(r=>setTimeout(r,Math.max(0,p.expiresAt-Date.now()+30)));await assert.rejects(()=>reserve(job));await admin.query("UPDATE wanderful_owner_budget_v1.route_acceptance SET revoked_at=clock_timestamp() WHERE phase='completion'");await assert.rejects(()=>reserve(job));await assert.rejects(phone);await admin.query('ROLLBACK');
+  }));
+  await t.test('complete worker and missing-evidence failures use real composition with synthetic HTTP',async()=>{  const failures={unexpected_exception:['planner_unexpected_failure','planner_search_result',undefined],null_step:['invalid_model_response','planner_interaction_response','step_shape'],missing_id:['invalid_tool_call','planner_tool_validation','missing_or_invalid_id'],duplicate_ids:['invalid_tool_call','planner_tool_validation','duplicate_id'],terminal_siblings:['invalid_tool_call','planner_tool_validation','terminal_siblings'],unknown_tool:['unknown_research_tool','planner_tool_validation','unknown_tool'],bad_arguments:['invalid_tool_arguments','planner_tool_arguments','search_schema'],bad_resolution:['invalid_tool_arguments','planner_tool_arguments','resolve_schema'],undisclosed_id:['unread_or_unknown_place_id','planner_tool_arguments','route_ids'],bad_lifecycle:['invalid_model_response','planner_interaction_response','interaction_status'],bad_source:['invalid_place_evidence','planner_search_response',undefined],observed_four_turn_failure:['model_did_not_finish_route','planner_interaction_response','no_function_call']};
+  for(const scenario of ['complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo','url_only_no_reads','url_only_dangling','missing_query','missing_photo','text_limit',...Object.keys(failures)])await withCase(async({admin,p,insert,runtimeURL})=>{
+   await insert();class LocalPool{constructor(){return new pg.Pool({connectionString:runtimeURL,max:2});}}
+   const fixture=JSON.parse(await readFile(new URL('../../TrailMindTests/Fixtures/dynamic-research-offline.json',import.meta.url),'utf8'));
+   const scale=c=>[-4.7+(c[0]+4.7)*2.2,57.2+(c[1]-57.2)*2.2];
+   fixture.route.path.points.coordinates=fixture.route.path.points.coordinates.map(scale);fixture.route.path.distance*=2.2;fixture.route.path.time=Math.round(fixture.route.path.time*2.2);fixture.route.path.instructions.forEach(i=>{i.distance*=2.2;i.time=Math.round(i.time*2.2);});
+   fixture.route.places.forEach(p=>{const c=scale([p.coordinate.longitude,p.coordinate.latitude]);p.coordinate={longitude:c[0],latitude:c[1]};});
+   const env={WANDERFUL_ROUTE_ACCEPTANCE:'approved_completion_once',VERCEL_ENV:'production',OWNER_ACCESS_ENABLED:'false',OWNER_ACCESS_SUPPLEMENT_ENABLED:'false',OWNER_ACCESS_FOLLOWUP_ENABLED:'false',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'SYNTHETIC_PRIVATE_KEY',GRAPHHOPPER_API_KEY:'SYNTHETIC_GH_KEY',DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline acceptance test',WANDERFUL_ACCEPTANCE_APPROVAL_SHA256:p.approvalSHA256,WANDERFUL_ACCEPTANCE_BACKEND_TREE:p.backendTree,WANDERFUL_ACCEPTANCE_INPUT_SHA256:ROUTE_ACCEPTANCE_INPUT_SHA256,WANDERFUL_ACCEPTANCE_EXPIRES_AT:new Date(p.expiresAt).toISOString(),OWNER_ACCESS_KEY_ID:keyId,OWNER_ACCESS_ORIGIN:origin,OWNER_ACCESS_DATABASE_URL:'postgresql://wanderful_owner_runtime.mbvzwsrtqcrwhvykugcd:synthetic-password@aws-0-eu-central-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=/tmp/wanderful-app-attest-ca.pem',APP_ATTEST_DATABASE_CA_PEM:await readFile(new URL('./fixtures/supabase-public-ca-20261005.pem',import.meta.url),'utf8'),APP_ATTEST_DATABASE_CA_SHA256:'807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa'};
+   let turns=0,search=0,reads=0,quality=0,conditions=0,images=0,photoMetadata=0;const source='https://park.example.org/ridge',text='General source description.';
+   const call=(name,args)=>({type:'function_call',id:randomUUID(),name,arguments:args});
+   const photoURL='https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Fixture.jpg/800px-Fixture.jpg';
+   const fetchImpl=async(url,init)=>{const u=new URL(url);assert.equal(init.redirect,'error');
+    if(u.hostname==='generativelanguage.googleapis.com'){
+     const body=JSON.parse(init.body);
+     if(u.pathname.endsWith(':generateContent')&&scenario.startsWith('url_only')){
+      const read=!!body.tools[0].urlContext;read?reads++:search++;
+      const urls=[source,source+'-1',source+'-2',source+'-3'],parts=Array.from({length:7},(_,i)=>'Grounded source passage '+i+'.');let offset=0;
+      const supports=parts.map((text,i)=>{const startIndex=offset;offset+=text.length;return {segment:{partIndex:0,startIndex,endIndex:offset,text},groundingChunkIndices:[i%4]};});
+      return Response.json({usageMetadata:{totalTokenCount:read?13535:2977},candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:read?'UNVERIFIED_READBACK_CONTENT':parts.join(''),thoughtSignature:'SYNTHETIC_SIGNATURE'}]},...(read?{...(scenario==='url_only_dangling'?{groundingMetadata:{groundingSupports:[{groundingChunkIndices:[0]}]}}:{}),urlContextMetadata:{urlMetadata:urls.slice(0,3).map((retrievedUrl,i)=>({retrievedUrl,urlRetrievalStatus:scenario==='url_only_no_reads'||i===2?'URL_RETRIEVAL_STATUS_ERROR':'URL_RETRIEVAL_STATUS_SUCCESS'}))}}:{groundingMetadata:{webSearchQueries:['Synthetic query','Second query'],groundingChunks:urls.map(uri=>({web:{uri,title:'Public source'}})),groundingSupports:supports,searchEntryPoint:{renderedContent:'<div>'+'.'.repeat(4760)+'</div>'}}})}]});
+     }
+     if(u.pathname.endsWith(':generateContent')){const read=!!body.tools[0].urlContext;read?reads++:search++;return Response.json({usageMetadata:{totalTokenCount:read?11982:1990},candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:scenario==='text_limit'?'x'.repeat(12001):text,thoughtSignature:'SYNTHETIC_SIGNATURE'}]},groundingMetadata:{...(read?{}:{...(scenario==='missing_query'?{}:{webSearchQueries:['Synthetic public query','Second public query']})}),groundingChunks:read?[{web:{uri:source,title:'Public source'}},{web:{uri:source+'-1',title:'Public source'}}]:Array.from({length:7},(_,i)=>({web:{uri:i?source+'-'+i:source,title:'Public source'}})),groundingSupports:Array.from({length:7},(_,i)=>({segment:{partIndex:0,startIndex:0,endIndex:scenario==='text_limit'?12001:text.length,text:scenario==='text_limit'?'x'.repeat(12001):text},groundingChunkIndices:[read?i%2:i]})),...(read?{}:{searchEntryPoint:{renderedContent:'<div>'+'.'.repeat(4736)+'</div>'}})},...(read?{urlContextMetadata:{urlMetadata:[source,source+'-1',source+'-2'].map(retrievedUrl=>({retrievedUrl,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}))}}:{})}]});}
+     if(!body.tools?.length)return Response.json({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:JSON.stringify({activityType:'hiking',routeType:'loop',startLocationQuery:'Ilsenburg',endLocationQuery:null,regionQuery:null,targetDistanceKm:15,targetDurationMinutes:null,difficulty:null,desiredFeatures:['viewpoint'],avoidFeatures:[],transportMode:'walking',confidence:0.9})}]}]});
+     if(body.tools.some(t=>t.name==='review_route_quality')){quality++;return Response.json({steps:[call('review_route_quality',{decision:'partial',summary:'Measured synthetic route.',remainingWishes:['Access remains unverified.'],evidenceIds:fixture.route.places.map(p=>p.id)})]});}
+     if(body.tools.some(t=>t.name==='extract_local_conditions')){conditions++;return Response.json({steps:[call('extract_local_conditions',{notices:[]})]});}
+     const discovery=call('search_places',{radiusMeters:10000,kinds:['viewpoint']}),routing=call('route_itinerary',{placeIds:fixture.route.places.map(p=>p.id)});
+     const signature={type:'thought',signature:'SYNTHETIC_SIGNATURE'};
+     if(turns>0)assert.ok(body.input.some(v=>v.type==='thought'&&v.signature===signature.signature));
+     let steps=turns++===0?[signature,discovery]:[routing];
+     if(scenario==='null_step')steps=[null];
+     if(scenario==='missing_id')steps=[{...discovery,id:null}];
+     if(scenario==='duplicate_ids')steps=[discovery,discovery];
+     if(scenario==='terminal_siblings')steps=[discovery,routing];
+     if(scenario==='unknown_tool')steps=[{...discovery,name:'PRIVATE_UNKNOWN_TOOL'}];
+     if(scenario==='bad_arguments')steps=[{...discovery,arguments:{radiusMeters:1,kinds:['viewpoint']}}];
+     if(scenario==='bad_resolution')steps=[call('resolve_named_place',{name:' Source place',radiusMeters:1000})];
+     if(scenario==='undisclosed_id')steps=[routing];
+     if(['multistep_complete','observed_four_turn_failure'].includes(scenario)&&turns===2)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000})];
+     if(scenario==='observed_four_turn_failure'&&turns===3)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000})];
+     if(scenario==='observed_four_turn_failure'&&turns===4)steps=[{type:'model_output',content:[{type:'text',text:'PRIVATE_UNVERIFIED_ROUTE'}]}];
+     return Response.json({status:scenario==='bad_lifecycle'?'incomplete':'requires_action',steps});
+    }
+    if(u.hostname==='graphhopper.com')return Response.json(u.pathname.endsWith('geocode')?{hits:[{name:'Ilsenburg',point:{lat:57.2,lng:-4.7},osm_value:'town'}]}:{paths:[fixture.route.path],snapped_waypoints:fixture.route.path.points});
+    if(u.hostname==='overpass-api.de'&&scenario==='bad_source')return Response.json({remark:'PRIVATE_SOURCE_FAILURE'});
+    if(u.hostname==='overpass-api.de')return Response.json({osm3s:{timestamp_osm_base:new Date().toISOString()},elements:fixture.route.places.map((p,i)=>({type:'node',id:i+1,version:1,timestamp:'2020-01-01T00:00:00Z',lat:p.coordinate.latitude,lon:p.coordinate.longitude,tags:{name:p.name,tourism:'viewpoint',wikimedia_commons:'File:Fixture.jpg'}}))});
+    if(u.hostname==='commons.wikimedia.org'&&(scenario==='missing_photo'||['partial_photo','url_only_partial_photo'].includes(scenario)&&photoMetadata++>0))return Response.json({query:{pages:[]}});
+    if(u.hostname==='commons.wikimedia.org')return Response.json({query:{pages:[{title:'File:Fixture.jpg',imageinfo:[{thumburl:photoURL,mime:'image/jpeg',extmetadata:{LicenseShortName:{value:'CC BY 4.0'},LicenseUrl:{value:'https://creativecommons.org/licenses/by/4.0/'},Artist:{value:'Synthetic photographer'}}}]}]}});
+    if(u.hostname==='upload.wikimedia.org'){images++;assert.equal(init.method,'HEAD');return new Response(null,{status:200,headers:{'content-type':'image/jpeg'}});}
+    assert.fail('Unexpected fixture upstream '+u.hostname);
+   };
+   const originalClone=globalThis.structuredClone;
+   if(scenario==='unexpected_exception')globalThis.structuredClone=value=>{if(value?.id==='osm:node:1')throw new TypeError('PRIVATE_UNEXPECTED_EXCEPTION');return originalClone(value);};
+   let result;try{result=await runReviewedRouteAcceptance({env,Pool:LocalPool,fetchImpl,publicFetchImpl:async()=>new Response('<html><head><title>Public source</title></head><body><p>Public source description with sufficient text for a factual document. This source contains no verified notice about current outdoor conditions, access or closures.</p></body></html>',{headers:{'content-type':'text/html'}})});}finally{globalThis.structuredClone=originalClone;}
+   const stored=(await admin.query("SELECT result_payload FROM wanderful_owner_budget_v1.route_acceptance WHERE phase='completion'")).rows[0].result_payload;
+   const saved=JSON.parse(stored),pass=['complete','multistep_complete','partial_photo','url_only_complete','url_only_partial_photo'].includes(scenario);assert.equal(result.acceptancePass,pass,stored);
+   assert.ok(!JSON.stringify(saved.diagnostics).includes('PRIVATE_'));assert.ok(!JSON.stringify(saved.diagnostics).includes('SYNTHETIC_SIGNATURE'));
+   if(failures[scenario]){
+    const [code,stage,reason]=failures[scenario],diagnostic=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');
+    assert.equal(saved.planningResponse.error.code,scenario==='unexpected_exception'?'internal_failure':'research_unavailable');
+    assert.equal(diagnostic.diagnosticCode,code,stored);assert.equal(diagnostic.diagnosticStage,stage,stored);assert.equal(diagnostic.diagnosticReason,reason,stored);
+    assert.equal(diagnostic.diagnosticCount_routes,0);assert.equal(result.graphhopper,1);assert.equal(result.google,scenario==='observed_four_turn_failure'?7:4);assert.equal(quality,0);assert.equal(images,0);
+    assert.equal(saved.researchMetadata[0].queryCount,2);assert.equal(saved.researchMetadata[0].sourceCount,7);assert.equal(saved.researchMetadata[0].supportCount,7);assert.equal(saved.researchMetadata[0].attributionBytes,4747);assert.equal(saved.researchMetadata[1].readCount,3);assert.equal(saved.researchMetadata[1].sourceCount,2);assert.equal(saved.researchMetadata[1].totalTokens,11982);
+   }else if(['url_only_no_reads','url_only_dangling'].includes(scenario)){
+    assert.equal(result.google,3);assert.equal(result.graphhopper,1);assert.equal(turns,0);assert.equal(quality,0);assert.equal(images,0);assert.ok(saved.diagnostics.some(d=>d.diagnosticStage==='web_generate_read_validation'));
+   }else if(['missing_query','text_limit'].includes(scenario)){
+    assert.equal(result.google,2);assert.equal(result.graphhopper,1);assert.equal(reads,0);assert.equal(quality,0);
+    if(scenario==='missing_query')assert.equal(saved.researchMetadata[0].queryMetadataState,'absent');else assert.ok(saved.diagnostics.some(d=>d.diagnosticLimit==='text_characters'));
+   }else{
+    assert.equal(result.google,scenario==='multistep_complete'?10:9);assert.equal(result.graphhopper,2);assert.equal(search,2);assert.equal(reads,2);assert.equal(quality,1);assert.equal(conditions,1);assert.equal(images,['partial_photo','url_only_partial_photo'].includes(scenario)?1:pass?3:0);if(['partial_photo','url_only_partial_photo'].includes(scenario)){assert.equal(saved.acceptance.licensedPlacePhotoCount,1);assert.equal(saved.acceptance.placesWithoutPhoto,2);}assert.equal(saved.researchMetadata.length,4);
+   }
+   if(scenario.startsWith('url_only')&&pass){assert.equal(saved.researchMetadata[0].sourceCount,4);assert.equal(saved.researchMetadata[0].supportCount,7);assert.equal(saved.researchMetadata[1].sourceCount,null);assert.equal(saved.researchMetadata[1].readCount,2);assert.equal(saved.planningResponse.route.webResearch.provenance.answerStage,'initial_search_with_verified_reads');assert.ok(!JSON.stringify(saved.planningResponse).includes('UNVERIFIED_READBACK_CONTENT'));}
+   assert.ok(!JSON.stringify(result).includes('SYNTHETIC'));
+   await assert.rejects(()=>runReviewedRouteAcceptance({env,Pool:LocalPool,fetchImpl:()=>assert.fail('replay paid IO')}));
+  });});
+ }finally{await runtime?.end();await op?.end();await control.end();}
+});

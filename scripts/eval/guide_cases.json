@@ -1,0 +1,243 @@
+[
+ {
+  "id": "harz-brocken-p2p",
+  "note": "Owner's original phone test",
+  "expectKinds": [
+   "waterfall",
+   "viewpoint"
+  ],
+  "expectNames": [
+   "Ilsefälle"
+  ],
+  "body": {
+   "prompt": "Ich möchte mit meinem Freund ne Wanderung von illsenburg zum Brocken machen ich möchte in Wasserfall sehen und ne schöne Aussicht haben und so viele Highlights haben wie es geht",
+   "locale": "de",
+   "locationName": "Ilsenburg",
+   "anchor": {
+    "latitude": 51.8668,
+    "longitude": 10.6827
+   },
+   "end": {
+    "latitude": 51.7991,
+    "longitude": 10.6156
+   },
+   "intent": {
+    "activityType": "hiking",
+    "routeType": "pointToPoint",
+    "targetDistanceKm": null,
+    "difficulty": null
+   },
+   "preferences": {
+    "desiredFeatures": [
+     "Water",
+     "Views"
+    ]
+   },
+   "understanding": {
+    "summary": "Wanderung von Ilsenburg zum Brocken mit Wasserfall, schöner Aussicht und vielen Highlights.",
+    "mustVisitPlaces": [],
+    "companions": [],
+    "wishes": [
+     "viele Highlights"
+    ]
+   }
+  }
+ },
+ {
+  "id": "harz-radau-loop",
+  "expectKinds": [
+   "waterfall"
+  ],
+  "expectNames": [
+   "Radau-Wasserfall",
+   "Radauwasserfall"
+  ],
+  "body": {
+   "prompt": "Rundwanderung ab Bad Harzburg, ca. 12 km, ich will unbedingt einen Wasserfall sehen",
+   "locale": "de",
+   "locationName": "Bad Harzburg",
+   "anchor": {
+    "latitude": 51.879,
+    "longitude": 10.56
+   },
+   "end": null,
+   "intent": {
+    "activityType": "hiking",
+    "routeType": "loop",
+    "targetDistanceKm": 12,
+    "difficulty": null
+   },
+   "preferences": {
+    "desiredFeatures": [
+     "Water"
+    ]
+   },
+   "understanding": {
+    "summary": "Rundwanderung ab Bad Harzburg, etwa 12 km, mit Wasserfall.",
+    "mustVisitPlaces": [],
+    "companions": [],
+    "wishes": [
+     "Wasserfall"
+    ]
+   }
+  }
+ },
+ {
+  "id": "thale-bodetal-p2p",
+  "expectKinds": [
+   "viewpoint"
+  ],
+  "expectNames": [
+   "Roßtrappe",
+   "Rosstrappe",
+   "Hexentanzplatz"
+  ],
+  "body": {
+   "prompt": "Wanderung von Thale nach Treseburg durchs Bodetal mit schönen Aussichtspunkten",
+   "locale": "de",
+   "locationName": "Thale",
+   "anchor": {
+    "latitude": 51.7505,
+    "longitude": 11.0426
+   },
+   "end": {
+    "latitude": 51.7108,
+    "longitude": 10.9714
+   },
+   "intent": {
+    "activityType": "hiking",
+    "routeType": "pointToPoint",
+    "targetDistanceKm": null,
+    "difficulty": null
+   },
+   "preferences": {
+    "desiredFeatures": [
+     "Views"
+    ]
+   },
+   "understanding": {
+    "summary": "Wanderung von Thale nach Treseburg durchs Bodetal mit Aussichtspunkten.",
+    "mustVisitPlaces": [],
+    "companions": [],
+    "wishes": [
+     "Aussichtspunkte"
+    ]
+   }
+  }
+ },
+ {
+  "id": "heide-wilsede-loop",
+  "expectKinds": [],
+  "expectNames": [
+   "Wilseder Berg"
+  ],
+  "body": {
+   "prompt": "Rundwanderung ab Undeloh, 12 km, durch die Heide mit Aussicht vom Wilseder Berg",
+   "locale": "de",
+   "locationName": "Undeloh",
+   "anchor": {
+    "latitude": 53.1965,
+    "longitude": 9.9769
+   },
+   "end": null,
+   "intent": {
+    "activityType": "hiking",
+    "routeType": "loop",
+    "targetDistanceKm": 12,
+    "difficulty": null
+   },
+   "preferences": {
+    "desiredFeatures": [
+     "Views"
+    ]
+   },
+   "understanding": {
+    "summary": "Rundwanderung ab Undeloh, 12 km, durch die Heide zum Wilseder Berg.",
+    "mustVisitPlaces": [
+     "Wilseder Berg"
+    ],
+    "companions": [],
+    "wishes": [
+     "Heide"
+    ]
+   }
+  }
+ },
+ {
+  "id": "stubai-waterfall-loop",
+  "note": "Outside OSM copy coverage",
+  "expectKinds": [
+   "waterfall"
+  ],
+  "expectNames": [],
+  "body": {
+   "prompt": "10 km Rundwanderung ab Neustift im Stubaital mit Wasserfall",
+   "locale": "de",
+   "locationName": "Neustift im Stubaital",
+   "anchor": {
+    "latitude": 47.1094,
+    "longitude": 11.3073
+   },
+   "end": null,
+   "intent": {
+    "activityType": "hiking",
+    "routeType": "loop",
+    "targetDistanceKm": 10,
+    "difficulty": null
+   },
+   "preferences": {
+    "desiredFeatures": [
+     "Water"
+    ]
+   },
+   "understanding": {
+    "summary": "Rundwanderung ab Neustift im Stubaital, 10 km, mit Wasserfall.",
+    "mustVisitPlaces": [],
+    "companions": [],
+    "wishes": [
+     "Wasserfall"
+    ]
+   }
+  }
+ },
+ {
+  "id": "yosemite-waterfall-loop",
+  "note": "Outside OSM copy coverage, English",
+  "expectKinds": [
+   "waterfall"
+  ],
+  "expectNames": [
+   "Vernal Fall",
+   "Nevada Fall"
+  ],
+  "body": {
+   "prompt": "About 10 km loop hike from Curry Village in Yosemite to see waterfalls",
+   "locale": "en",
+   "locationName": "Curry Village, Yosemite",
+   "anchor": {
+    "latitude": 37.7376,
+    "longitude": -119.5717
+   },
+   "end": null,
+   "intent": {
+    "activityType": "hiking",
+    "routeType": "loop",
+    "targetDistanceKm": 10,
+    "difficulty": null
+   },
+   "preferences": {
+    "desiredFeatures": [
+     "Water"
+    ]
+   },
+   "understanding": {
+    "summary": "About 10 km loop hike from Curry Village to see waterfalls.",
+    "mustVisitPlaces": [],
+    "companions": [],
+    "wishes": [
+     "waterfalls"
+    ]
+   }
+  }
+ }
+]
