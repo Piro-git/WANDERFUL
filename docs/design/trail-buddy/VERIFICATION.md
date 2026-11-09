@@ -60,7 +60,7 @@ Merged `a07abda` before detail edits. All 83 dynamic-research / saved-route nati
 - Turn banner is shown only with fresh on-route guidance; existing off-route/stale/permission/completion states remain. Progress and remaining estimates come from the existing model. The map follows the route-segment bearing, not an invented device heading. No arrival time, remaining ascent, POI facts or guide-chat UI is fabricated.
 - `guidance-light.png` / `guidance-dark.png` are final simulator captures of explicit synthetic route/GPS fixtures. VoiceOver labels, grouping, controls and text-size layout were checked through UI tests/runtime trees; spoken VoiceOver, real GPS, live routing and physical-device behavior remain untested.
 
-The full suite is **not** claimed green: the earlier full baseline/branch counts remain the comparison record. Later focused suites above passed. No deployment or database operation was performed by this task.
+The full suite is **not** claimed green: the earlier full baseline/branch counts remain the comparison record. Later focused suites above passed. No manual deployment or database operation was performed by this task. GitHub also reports the existing repository-managed Vercel preview check; no deploy tool was invoked.
 
 ## Review handoff
 
