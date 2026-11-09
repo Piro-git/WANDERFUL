@@ -253,6 +253,7 @@ struct AppShellView: View {
     /// Tabs are built on first visit and then kept alive, so each keeps its
     /// navigation and scroll state like a system tab view.
     @State private var visitedTabs: Set<AppTab> = [.plan]
+    @State private var hidesTabBar = false
     private let planner: PlannerViewModel
 
     init(planner: PlannerViewModel = PlannerViewModel()) {
@@ -266,8 +267,9 @@ struct AppShellView: View {
             tabContent(.profile) { ProfilePreferencesView() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            WanderfulTabBar(selection: tabSelection)
+            if !hidesTabBar { WanderfulTabBar(selection: tabSelection) }
         }
+        .onPreferenceChange(WanderfulTabBarHiddenKey.self) { hidesTabBar = $0 }
     }
 
     private var tabSelection: Binding<AppTab> {
@@ -288,6 +290,7 @@ struct AppShellView: View {
                 .opacity(isSelected ? 1 : 0)
                 .allowsHitTesting(isSelected)
                 .accessibilityHidden(!isSelected)
+                .transformPreference(WanderfulTabBarHiddenKey.self) { if !isSelected { $0 = false } }
         }
     }
 }

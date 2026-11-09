@@ -1,38 +1,30 @@
 # Handoff: Trail Buddy redesign
 
-Branch: `claude/trailbuddy-redesign`. Sole writer in this task. Continue here; do not rebase or force-push.
+Branch: `claude/trailbuddy-redesign`; sole writer. Continue here, no rebase / force-push / deploy / merge to main.
 
-## Checkpoint 1 — 2026-11-09
+## Completed checkpoints
 
-- Merged `origin/main` (`b8e3f8f`) with a normal merge. The previous WIP started at `e72cd59`.
-- Kept main’s route-access gate, parent-owned route navigation, intent understanding and loop / point-to-point / multi-day choice. Applied the existing Trail Buddy home style to the route-shape selector, including accessibility-size stacking and Reduce Motion.
-- Removed the obsolete home hero from the conflict; main’s behavior remains in the new home card.
-- Simulator build-for-testing succeeded on the existing iPhone 17 Pro / iOS 26.5.
-- Clean main units: 1,023 pass / 10 fail / 3 skip. Merged branch: 1,024 pass / 9 fail / 3 skip. Every branch failure exists on main. See `docs/design/trail-buddy/VERIFICATION.md` for case names and limitations.
-- Added a UI regression test for shape selection surviving tabs; not executed yet. No live-provider, physical-device or spoken VoiceOver validation.
-- Build data, reports and logs are kept in the task’s `trailbuddy-build` user cache. No secrets copied to the baseline checkout.
+1. Merged `origin/main` at `b8e3f8f` into the WIP. Kept main’s access gate, parent-owned navigation, understanding and route-shape choices; styled those choices on the Trail Buddy home. Simulator build passed. Clean-main unit baseline: 1,023 pass / 10 fail / 3 skip; merged branch: 1,024 pass / 9 fail / 3 skip, no new failing case.
+2. Full results cards with native photo-first pager, final static Apple Maps route, attribution separate from route navigation, and compact distance/time/ascent. All image-failure modes, swipe, localization and largest German text passed. 69 focused units and core composer / tab / loop / point-to-point UI checks passed.
+3. Merged main’s `a07abda` / PR #7 **before detail edits**. All 83 dynamic-research / saved-route native tests and 7 backend story tests passed.
+4. Restyled detail with the shared photo/map hero, real measured stats and finite elevation samples, optional named-stop photos, request comparisons and Before you go. Weather retains the existing validated `ROUTE_WEATHER_ENABLED` gate. Packing, restrictions/recheck, save, GPX and terrain preview remain available. Start/share stay in the bottom safe area; tab bar hides only on the selected detail stack.
 
-## Existing design work
+## Narrative / photo decision (coordinator request)
 
-Own vector icons/mascot/scene, adaptive theme tokens, curved Saved | Plan | Profile tab bar and home. Design references: `docs/design/trail-buddy/README.md`.
+- “Unterwegs” / “Along the way” is reserved for `RouteGuideStoryView`.
+- Named images use “Fotos der Stopps” / “Stop photos”; the old waypoint timeline uses “Routenpunkte” / “Route points”. The duplicate older photo gallery is suppressed only in the new detail.
+- Reason: a sourced narrative, place images and route points are different kinds of evidence. Distinct headings keep them understandable without duplicate Along the way sections. The narrative uses the same `section.text`, ordering, provider footnote and spoken prefixes as main. Only surface, type and marker contrast changed; backend composition/copy are untouched.
 
-## Checkpoint 2 — results
+## Detail verification
 
-- Full route cards: native swipe pager with verified Commons photos first and a static Apple Maps snapshot last; no-photo and image failure paths remain navigable. Attribution/source actions are outside the route-opening button.
-- Quiet title/subtitle and distance, compact estimated time, ascent. Validation, photo caches and route-access gate are retained. Requested chips use the dashed sand treatment with an explicit unverified label.
-- 69 focused units passed. Core composer / tab state / loop / point-to-point UI tests passed. Results photo fallback, swipe, localization and largest German text passed.
-- One unresolved UI failure is in the old German **detail** source-sheet action; resolve in step 3. Dark-mode verification is also pending. Details and screenshots: `docs/design/trail-buddy/VERIFICATION.md`.
-- Coordinator update: before detail edits, merge current main including `a07abda` / PR #7. Preserve backend narrative text. Reserve “Unterwegs” / “Along the way” for the narrative; name photos “Fotos der Stopps” / “Stop photos”, and rename the legacy waypoint heading “Routenpunkte” / “Route points”. This separates narrative, images and ordered route points without duplicate headings or inventing facts.
+- 28 preparation/release units and 55 GPX units passed.
+- Photo source sheets pass in English and German; the earlier detail source failure is resolved. Story labels and full text at accessibility XXXL pass. The story UI test now explicitly selects its language instead of inheriting a previous test’s preference.
+- End-to-end light **and** dark: home → loops → detail → map → packing; toggling a real list item and restoring it passed. Repeated after the final map-attribution layout fix. GPX system handoff passed.
+- Initial UI findings (gallery page mismatch, large-type overlays, hit region and inherited accessibility IDs) were corrected and retested. Apple Maps attribution is not covered by the detail panel.
+- Actual simulator screenshots and exact baseline failures: `docs/design/trail-buddy/VERIFICATION.md` and `screenshots/` beside it. Routes/photos there are explicit synthetic test fixtures, not live-route evidence.
 
-## Main follow-up merge
+## Next
 
-- Merged main including `a07abda` / PR #7 before changing detail. No conflicts.
-- 83 focused native tests (dynamic research payloads and saved-route persistence) and all 7 backend story tests passed. Backend story composition and wording are unchanged by this task.
+Step 4 is now eligible: style guidance turn banner and bottom progress bar with the decorative mascot, retaining permission, pause/resume/end, stale/off-route and completion states. Use existing measured progress and estimates only. Do **not** build Ask your guide or its teaser: no sourced-facts chat backend exists.
 
-## Next (in order)
-
-2. Results: full cards, swipe verified Commons photos then Apple Maps route, measured label and distance/time/ascent. Preserve validation, attribution and map fallback.
-3. Detail: photo/map hero, real-data sections, weather behind the existing validated flag, preserve packing and production actions.
-4. Only after 1–3 are clean: guidance turn banner and mascot progress bar. Do not build Ask your guide: no sourced-facts chat backend.
-
-Run UI checks including Dynamic Type, dark mode, source sheets and routing fallbacks; capture simulator screenshots. Update this file and checkpoint each step, then open a draft PR against main. Do not merge the PR or deploy.
+After guidance checks, review, update this handoff, commit/push and verify remote; open a draft PR against main. No physical-device, live-provider or spoken VoiceOver validation has been performed. Build data/logs stay in the task user cache, and the existing iPhone 17 Pro is reused. Stop new large builds below 5 GB free.

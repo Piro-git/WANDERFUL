@@ -164,3 +164,17 @@ extension View {
     .environment(TrailTheme())
 }
 #endif
+
+/// Quiet, adaptive content cards for route facts and preparation.
+struct WanderfulCardModifier: ViewModifier {
+    @Environment(TrailTheme.self) private var theme
+    func body(content: Content) -> some View {
+        content.padding(20)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .shadow(color: theme.cardShadow, radius: 14, y: 5)
+    }
+}
+
+extension View {
+    func wanderfulCard() -> some View { modifier(WanderfulCardModifier()) }
+}

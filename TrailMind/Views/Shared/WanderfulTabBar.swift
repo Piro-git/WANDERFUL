@@ -5,6 +5,8 @@ import SwiftUI
 struct WanderfulTabBar: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption2) private var scaledBarHeight: CGFloat = 58
     @Binding var selection: AppTab
 
     static let barHeight: CGFloat = 58
@@ -13,11 +15,11 @@ struct WanderfulTabBar: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
             sideTab(.saved, title: "Saved", icon: .saved)
-            planTab
+            if dynamicTypeSize.isAccessibilitySize { sideTab(.plan, title: "Plan", icon: .plan) } else { planTab }
             sideTab(.profile, title: "Profile", icon: .profile)
         }
         .padding(.horizontal, 20)
-        .frame(height: Self.barHeight)
+        .frame(height: scaledBarHeight)
         .background {
             TabBarHumpShape(rise: Self.humpRise)
                 .fill(theme.mint)
@@ -114,4 +116,9 @@ struct TabBarHumpShape: Shape {
         path.closeSubpath()
         return path
     }
+}
+
+struct WanderfulTabBarHiddenKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }

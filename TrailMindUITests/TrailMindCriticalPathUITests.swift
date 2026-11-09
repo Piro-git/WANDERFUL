@@ -369,6 +369,37 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testTrailBuddyScreensInLightAndDark() {
+        for (name, arguments) in [("light", [String]()), ("dark", ["--trailmind-ui-dark-mode"])] {
+            let app = launch(.core, extraArguments: arguments)
+            XCTAssertTrue(app.buttons["home.typeInstead"].waitForExistence(timeout: 5))
+            captureScreen(named: "trailbuddy-" + name + "-home")
+            tapHomeExample("home.example.loop", in: app, until: element("planning.suggestions", in: app))
+            captureScreen(named: "trailbuddy-" + name + "-results")
+            openRoute(titled: "Ilsenburg North Loop", in: app)
+            XCTAssertTrue(app.buttons["route.exportGPX"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["tab.plan"].exists, "Detail uses its own bottom actions.")
+            captureScreen(named: "trailbuddy-" + name + "-detail")
+            app.buttons["route.map.open"].tap()
+            XCTAssertTrue(app.navigationBars["Route map"].waitForExistence(timeout: 5))
+            app.buttons["Done"].tap()
+            let preparation = app.buttons["route.preparation"]
+            XCTAssertTrue(waitUntilHittable(preparation, in: app, maximumSwipes: 14))
+            preparation.tap()
+            XCTAssertTrue(app.navigationBars["Pack & prepare"].waitForExistence(timeout: 5))
+            let item = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "preparation.item.")).firstMatch
+            XCTAssertTrue(waitUntilHittable(item, in: app, maximumSwipes: 10))
+            let previous = item.value as? String
+            item.tap()
+            XCTAssertNotEqual(item.value as? String, previous)
+            captureScreen(named: "trailbuddy-" + name + "-packing")
+            item.tap()
+            XCTAssertEqual(item.value as? String, previous)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testHomeKeepsMainRouteShapeSelectionAcrossTabs() {
         let app = launch(.core)
         let pointToPoint = app.buttons["home.routeShape.pointToPoint"]

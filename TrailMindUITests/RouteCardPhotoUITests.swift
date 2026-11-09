@@ -41,8 +41,8 @@ final class RouteCardPhotoUITests: XCTestCase {
     @MainActor
     func testRouteCopyAndStatisticsUseSelectedLanguage() {
         for (language, distance, climb, duration, limitation) in [
-            ("de", "Strecke", "Aufstieg", "Dauer", "Technische Wegschwierigkeit unbekannt"),
-            ("en", "distance", "climb", "Duration", "Technical trail difficulty data unavailable")
+            ("de", "Strecke", "Aufstieg", "Zeit", "Technische Wegschwierigkeit unbekannt"),
+            ("en", "distance", "climb", "Time", "Technical trail difficulty data unavailable")
         ] {
             let app = launch(language: language)
             let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch

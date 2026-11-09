@@ -42,3 +42,12 @@ Screenshots in `screenshots/` are real simulator captures with explicit offline 
 ## PR #7 merge baseline
 
 Merged `a07abda` before detail edits. All 83 dynamic-research / saved-route native tests and all 7 backend story tests passed. No narrative or backend behavior changed.
+
+## Detail checkpoint — final results
+
+- Build and 28 preparation/release units passed; all 55 GPX exporter/lifecycle units passed.
+- Source-sheet flow passed in both languages. The old-detail source-action failure is resolved. Measured-copy UI and the largest route-comparison layout passed.
+- Narrative step labels and full accessibility XXXL text passed. The test language is now explicit so an earlier German run cannot relocalize its English section title.
+- End-to-end light and dark flow passed, including map presentation, hidden detail tab bar, packing-list access, changing a packed state and restoring it. The final visual run was repeated after removing the overlap that covered map attribution. GPX system handoff passed.
+- The backend narrative strings, order, providers and spoken prefixes are unchanged. “Stop photos” and “Route points” distinguish the adjacent photo/waypoint content from “Along the way”. Weather remains behind the existing validated flag; finite elevation and actual decoded stop images gate optional cards.
+- QA snapshots are committed under `screenshots/`: normal light/dark home, results, detail and packing, a synthetic photo detail, and the largest story layout. VoiceOver structure/labels were checked through runtime accessibility trees and UI tests; spoken VoiceOver and physical-device guidance were not tested.

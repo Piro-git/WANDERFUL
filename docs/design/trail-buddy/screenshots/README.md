@@ -8,3 +8,5 @@ Real captures on the existing iPhone 17 Pro / iOS 26.5. Home uses the determinis
 - `results-map-light.png`: last pager page, Apple Maps snapshot of the synthetic fixture path.
 
 See `../VERIFICATION.md` for failures, fixes and checks not performed.
+
+Final detail QA adds `light-*.png` and `dark-*.png` for home, results, detail and packing. `detail-photo-light.png` uses the labeled synthetic image fixture; `story-xxxl.png` shows the synthetic backend-story fixture without changing its text. These verify layout and interactions only. Narrative language follows the prompt; interface labels follow the selected app language.

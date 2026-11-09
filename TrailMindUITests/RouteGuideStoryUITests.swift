@@ -28,7 +28,7 @@ final class RouteGuideStoryUITests: XCTestCase {
     @MainActor
     private func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailmind-ui-evidence", "--trailmind-ui-guide"] + extra
+        app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailmind-ui-evidence", "--trailmind-ui-guide", "-wanderful.interfaceLanguage", extra.contains("--trailmind-ui-guide-de") ? "de" : "en"] + extra
         app.launch()
         return app
     }

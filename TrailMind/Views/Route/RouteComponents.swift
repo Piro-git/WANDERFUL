@@ -103,9 +103,14 @@ struct RouteMeasuredStats: View {
         let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
         layout {
             stat(copy.distance, label: copy.text("Distance", "Strecke"), icon: .pointToPoint)
-            stat(Duration.seconds(route.durationHours * 3_600).formatted(.time(pattern: .hourMinute)) + " h", label: copy.text("Time", "Zeit"), icon: .clock)
+            stat(compactDuration, label: copy.text("Time", "Zeit"), icon: .clock)
             stat(copy.climb, label: copy.text("Ascent", "Aufstieg"), icon: .ascent)
         }
+    }
+
+    private var compactDuration: String {
+        guard route.durationHours.isFinite, (0...8_760).contains(route.durationHours) else { return "—" }
+        return Duration.seconds(route.durationHours * 3_600).formatted(.time(pattern: .hourMinute)) + " h"
     }
 
     private func stat(_ value: String, label: String, icon: WanderfulIcon) -> some View {
@@ -175,6 +180,11 @@ struct RouteCardPhotoPager: View {
                     .padding(16)
             }
             ZStack(alignment: .bottom) {
+                if gallery.isEmpty {
+                    RouteMapSnapshotView(route: route)
+                        .frame(height: height)
+                        .accessibilityHidden(true)
+                } else {
                 TabView(selection: Binding(get: { page ?? 0 }, set: { page = $0 })) {
                     ForEach(Array(gallery.enumerated()), id: \.element.id) { index, item in
                         Color.clear
@@ -192,6 +202,7 @@ struct RouteCardPhotoPager: View {
                 .clipped()
                 .accessibilityHidden(true)
                 .accessibilityIdentifier("route.media.pages")
+                }
 
                 if let currentPhoto, !dynamicTypeSize.isAccessibilitySize {
                     photoCredit(currentPhoto)
@@ -525,7 +536,7 @@ struct ElevationProfileView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionHeader(title: "Elevation")
                 Spacer()
-                Text("+\(route.elevationLabel)")
+                Text("↑ \(route.elevationLabel)" + (route.elevationLossMeters.map { " · ↓ \($0.formatted()) m" } ?? ""))
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(theme.forest)
             }
@@ -555,7 +566,7 @@ struct ElevationProfileView: View {
             .font(.caption)
             .foregroundStyle(theme.secondaryText)
         }
-        .trailCard()
+        .wanderfulCard()
     }
 
     private var elevationAccessibilityValue: String {
