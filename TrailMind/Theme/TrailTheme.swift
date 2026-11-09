@@ -128,6 +128,105 @@ final class TrailTheme {
         increasedContrastDark: UIColor(white: 0, alpha: 0.42)
     )
 
+    // MARK: Wanderful design language
+    // Trail Buddy palette: ink outlines, a mint sky, a moss valley, and moss
+    // for the one primary action per screen. White text on the valley colors
+    // stays at or above 4.5:1 below the scene ground.
+    let ink = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x1F2B25),
+        dark: TrailTheme.hex(0xE3EEE7),
+        increasedContrastLight: TrailTheme.hex(0x0E1712),
+        increasedContrastDark: .white
+    )
+    let inkSecondary = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x56645C),
+        dark: TrailTheme.hex(0xAEBDB4),
+        increasedContrastLight: TrailTheme.hex(0x3A463F),
+        increasedContrastDark: TrailTheme.hex(0xD3DED7)
+    )
+    let meadow = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x4F9A5B),
+        dark: TrailTheme.hex(0x4F9A5B),
+        increasedContrastLight: TrailTheme.hex(0x37783F),
+        increasedContrastDark: TrailTheme.hex(0x37783F)
+    )
+    let meadowText = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x2F6E4C),
+        dark: TrailTheme.hex(0x9FDCB2),
+        increasedContrastLight: TrailTheme.hex(0x1D5236),
+        increasedContrastDark: TrailTheme.hex(0xC2F0CF)
+    )
+    let mint = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xE2F3EA),
+        dark: TrailTheme.hex(0x17241E),
+        increasedContrastLight: TrailTheme.hex(0xF0FAF4),
+        increasedContrastDark: TrailTheme.hex(0x0F1914)
+    )
+    let mintSelected = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xCDE9D8),
+        dark: TrailTheme.hex(0x2A4437),
+        increasedContrastLight: TrailTheme.hex(0xB9DEC8),
+        increasedContrastDark: TrailTheme.hex(0x335244)
+    )
+    let skyTop = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xC4E8DB),
+        dark: TrailTheme.hex(0x13271F),
+        increasedContrastLight: TrailTheme.hex(0xC4E8DB),
+        increasedContrastDark: TrailTheme.hex(0x0E1E18)
+    )
+    let skyBottom = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xE2F3EA),
+        dark: TrailTheme.hex(0x1E3A30),
+        increasedContrastLight: TrailTheme.hex(0xEAF7F0),
+        increasedContrastDark: TrailTheme.hex(0x18302A)
+    )
+    /// Matches the ground of the home scene so the illustration flows into the page.
+    let valleyTop = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x5C9E7B),
+        dark: TrailTheme.hex(0x2F5C47),
+        increasedContrastLight: TrailTheme.hex(0x5C9E7B),
+        increasedContrastDark: TrailTheme.hex(0x2F5C47)
+    )
+    let valleyBottom = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x2C6849),
+        dark: TrailTheme.hex(0x16302A),
+        increasedContrastLight: TrailTheme.hex(0x1F5238),
+        increasedContrastDark: TrailTheme.hex(0x0F2219)
+    )
+    let onValleyGlass = TrailTheme.adaptive(
+        light: UIColor(white: 1, alpha: 0.13),
+        dark: UIColor(white: 1, alpha: 0.08),
+        increasedContrastLight: UIColor(white: 0, alpha: 0.22),
+        increasedContrastDark: UIColor(white: 0, alpha: 0.3)
+    )
+    let cream = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xF4F1E6),
+        dark: TrailTheme.hex(0x2C3A33),
+        increasedContrastLight: TrailTheme.hex(0xFFFDF5),
+        increasedContrastDark: TrailTheme.hex(0x22302A)
+    )
+    let field = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xF0F5F1),
+        dark: TrailTheme.hex(0x22302A),
+        increasedContrastLight: TrailTheme.hex(0xE6EEE8),
+        increasedContrastDark: TrailTheme.hex(0x2A3A33)
+    )
+    let outline = TrailTheme.adaptive(
+        light: UIColor(red: 0.12, green: 0.17, blue: 0.145, alpha: 0.82),
+        dark: UIColor(white: 1, alpha: 0.16),
+        increasedContrastLight: TrailTheme.hex(0x0E1712),
+        increasedContrastDark: UIColor(white: 1, alpha: 0.5)
+    )
+
+    private nonisolated static func hex(_ value: UInt32) -> UIColor {
+        UIColor(
+            red: CGFloat((value >> 16) & 0xFF) / 255,
+            green: CGFloat((value >> 8) & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+
     private nonisolated static func adaptive(
         light: UIColor,
         dark: UIColor,
@@ -159,6 +258,10 @@ extension Font {
     static let trailHero = Font.system(.largeTitle, design: .rounded, weight: .bold)
     static let trailTitle = Font.system(.title, design: .rounded, weight: .bold)
     static let trailSection = Font.system(.title3, design: .rounded, weight: .bold)
+    static let wanderfulPrompt = Font.system(.title3, design: .rounded, weight: .heavy)
+    static let wanderfulSection = Font.system(.headline, design: .rounded, weight: .heavy)
+    static let wanderfulRowTitle = Font.system(.body, design: .rounded, weight: .bold)
+    static let wanderfulTabLabel = Font.system(.caption2, design: .rounded, weight: .bold)
 }
 
 struct TrailCardModifier: ViewModifier {

@@ -284,7 +284,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         app.swipeUp()
         XCTAssertFalse(app.buttons["premium.entry"].exists)
 
-        let profile = app.tabBars.buttons["Profile"]
+        let profile = app.buttons["tab.profile"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
         XCTAssertFalse(element("premium.profile.status", in: app).exists)
@@ -462,7 +462,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         // This test asserts English labels. Override the launch argument domain,
         // without changing the user's persisted interface-language preference.
         let app = launch(.core, extraArguments: ["-wanderful.interfaceLanguage", "en"])
-        let profile = app.tabBars.buttons["Profile"]
+        let profile = app.buttons["tab.profile"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
 
@@ -797,7 +797,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(saveButton.waitForExistence(timeout: 5))
         XCTAssertTrue(tap(saveButton, untilLabel: "Remove from saved routes"))
 
-        let savedTab = app.tabBars.buttons["Saved"]
+        let savedTab = app.buttons["tab.saved"]
         XCTAssertTrue(savedTab.waitForExistence(timeout: 5))
         XCTAssertTrue(
             tap(savedTab, until: element("saved.populatedState", in: app), timeout: 8)
@@ -995,7 +995,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         openRoute(titled: "Ilsenburg North Loop", in: app)
         captureScreen(named: "\(label)-route-detail")
 
-        let profile = app.tabBars.buttons["Profile"]
+        let profile = app.buttons["tab.profile"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
         captureScreen(named: "\(label)-profile")

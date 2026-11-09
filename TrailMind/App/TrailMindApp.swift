@@ -236,6 +236,9 @@ enum AppTab: Hashable, CaseIterable {
 
 struct AppShellView: View {
     @State private var selectedTab: AppTab = .plan
+    /// Tabs are built on first visit and then kept alive, so each keeps its
+    /// navigation and scroll state like a system tab view.
+    @State private var visitedTabs: Set<AppTab> = [.plan]
     private let planner: PlannerViewModel
 
     init(planner: PlannerViewModel = PlannerViewModel()) {
@@ -243,18 +246,34 @@ struct AppShellView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            Tab("Plan", systemImage: "sparkles", value: .plan) {
-                PlanFlowView(planner: planner)
-            }
+        ZStack {
+            tabContent(.plan) { PlanFlowView(planner: planner) }
+            tabContent(.saved) { SavedRoutesView() }
+            tabContent(.profile) { ProfilePreferencesView() }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            WanderfulTabBar(selection: tabSelection)
+        }
+    }
 
-            Tab("Saved", systemImage: "bookmark.fill", value: .saved) {
-                SavedRoutesView()
+    private var tabSelection: Binding<AppTab> {
+        Binding(
+            get: { selectedTab },
+            set: { tab in
+                visitedTabs.insert(tab)
+                selectedTab = tab
             }
+        )
+    }
 
-            Tab("Profile", systemImage: "person.crop.circle.fill", value: .profile) {
-                ProfilePreferencesView()
-            }
+    @ViewBuilder
+    private func tabContent(_ tab: AppTab, @ViewBuilder content: () -> some View) -> some View {
+        if visitedTabs.contains(tab) {
+            let isSelected = selectedTab == tab
+            content()
+                .opacity(isSelected ? 1 : 0)
+                .allowsHitTesting(isSelected)
+                .accessibilityHidden(!isSelected)
         }
     }
 }

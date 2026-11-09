@@ -125,6 +125,17 @@ struct HomeRouteExample: Identifiable, Equatable, Sendable {
     let symbol: String
 
     var routeType: TrailRouteType = .loop
+    var activity: ActivityType? = nil
+
+    var icon: WanderfulIcon {
+        if let activity { return WanderfulIcon(activity: activity) }
+        return switch id {
+        case "pointToPoint": .pointToPoint
+        case "trailRun": .run
+        case "bike": .bike
+        default: .loop
+        }
+    }
 
     func displayTitle(for language: AppLanguage) -> String {
         guard language == .german else { return title }
@@ -210,46 +221,55 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: TrailSpacing.section) {
-                hero
-                VStack(alignment: .leading, spacing: 10) {
-                    Toggle("Plan for a date", isOn: $schedulesStart)
-                        .accessibilityIdentifier("planning.schedule.enabled")
-                    if schedulesStart {
-                        DatePicker("Start", selection: $selectedStart, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
-                            .accessibilityIdentifier("planning.schedule.date")
-                        Text(scheduleDateNote)
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+            VStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    header
+                    HomeScene()
                 }
-                .onChange(of: schedulesStart) { _, enabled in onDateChange(enabled ? selectedStart : nil) }
-                .onChange(of: selectedStart) { _, date in if schedulesStart { onDateChange(date) } }
-
-                VStack(alignment: .leading, spacing: 14) {
-                    SectionHeader(title: routeIdeasTitle, subtitle: routeIdeasSubtitle)
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(displayedRouteExamples) { example in
-                                PromptChip(
-                                    title: example.displayTitle(for: languageController.language),
-                                    symbol: example.symbol,
-                                    accessibilityID: "home.example.\(example.id)"
-                                ) {
-                                    selectedExample = example
-                                }
-                            }
-                        }
-                    }
-                    .contentMargins(.horizontal, TrailSpacing.page, for: .scrollContent)
-                    .contentMargins(.horizontal, -TrailSpacing.page)
+                .background(alignment: .bottom) {
+                    LinearGradient(colors: [theme.skyTop, theme.skyBottom], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -600)
                 }
 
+                VStack(alignment: .leading, spacing: 0) {
+                    promptCard
+                        .padding(.top, -HomeScene.cardOverlap)
+                    trustLine
+                        .padding(.top, 12)
+
+                    if let week = weekSummary {
+                        sectionTitle(weekTitle)
+                        weekStats(week)
+                    }
+
+                    if !recentSnapshots.isEmpty {
+                        sectionTitle(recentTitle)
+                        recentRoutes
+                    }
+
+                    sectionTitle(routeIdeasTitle)
+                    routeIdeas
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 36)
+                .background(alignment: .top) {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [theme.valleyTop, theme.valleyBottom], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 260)
+                        theme.valleyBottom
+                            .padding(.bottom, -600)
+                    }
+                }
             }
-            .padding(.horizontal, TrailSpacing.page)
-            .padding(.bottom, 30)
         }
         .scrollIndicators(.hidden)
+        .background {
+            VStack(spacing: 0) {
+                theme.skyTop
+                theme.valleyBottom
+            }
+            .ignoresSafeArea()
+        }
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $selectedExample) { example in
             HomeExampleLocationView(
@@ -271,10 +291,234 @@ struct HomeView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(theme.warmWhite)
         }
+        .onChange(of: schedulesStart) { _, enabled in onDateChange(enabled ? selectedStart : nil) }
+        .onChange(of: selectedStart) { _, date in if schedulesStart { onDateChange(date) } }
         .onAppear {
             if let initialPlannedStartAt { selectedStart = initialPlannedStartAt; schedulesStart = true }
             presentComposerForEditingIfNeeded()
         }
+    }
+
+    // MARK: Header and prompt
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            WanderfulIconImage(.plan, size: 24, relativeTo: .headline)
+            Text("WANDERFUL")
+                .font(.system(.headline, design: .rounded, weight: .heavy))
+                .tracking(1.3)
+                .foregroundStyle(theme.ink)
+            Spacer()
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Wanderful")
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var promptCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(promptTitle)
+                .font(.wanderfulPrompt)
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(promptSubtitle)
+                .font(.subheadline)
+                .foregroundStyle(theme.inkSecondary)
+                .padding(.top, 3)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                Button {
+                    composerMode = ComposerMode(startsListening: false)
+                } label: {
+                    Text(promptPlaceholder)
+                        .font(.body)
+                        .foregroundStyle(theme.inkSecondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Type your route")
+                .accessibilityHint("Opens the route composer with the keyboard.")
+                .accessibilityIdentifier("home.typeInstead")
+
+                Button {
+                    composerMode = ComposerMode(startsListening: true)
+                } label: {
+                    WanderfulIconImage(.mic, size: 22)
+                        .frame(width: 42, height: 42)
+                        .background(theme.meadow, in: Circle())
+                        .shadow(color: theme.cardShadow, radius: 4, y: 2)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Plan a route by voice")
+                .accessibilityHint("Opens the route composer and starts microphone permission handling.")
+                .accessibilityIdentifier("home.voice")
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 5)
+            .padding(.vertical, 4)
+            .background(theme.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.top, 12)
+
+            scheduleRow
+                .padding(.top, 10)
+        }
+        .padding(16)
+        .background {
+            SpeechCardShape(cornerRadius: 26, tailOffset: HomeScene.mascotCenterOffset)
+                .fill(theme.surface)
+                .shadow(color: theme.cardShadow.opacity(2), radius: 14, y: 8)
+        }
+        .overlay {
+            SpeechCardShape(cornerRadius: 26, tailOffset: HomeScene.mascotCenterOffset)
+                .stroke(theme.outline, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+        }
+    }
+
+    private var scheduleRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: $schedulesStart) {
+                Label {
+                    Text(scheduleToggleTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(theme.ink)
+                } icon: {
+                    WanderfulIconImage(.calendar, size: 20, relativeTo: .subheadline)
+                }
+            }
+            .tint(theme.meadow)
+            .accessibilityIdentifier("planning.schedule.enabled")
+
+            if schedulesStart {
+                DatePicker("Start", selection: $selectedStart, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+                    .font(.subheadline)
+                    .accessibilityIdentifier("planning.schedule.date")
+                Text(scheduleDateNote)
+                    .font(.caption)
+                    .foregroundStyle(theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var trustLine: some View {
+        Label {
+            Text(trustText)
+        } icon: {
+            WanderfulIconImage(.shield, size: 17, relativeTo: .footnote)
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 6)
+    }
+
+    // MARK: Valley sections
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.wanderfulSection)
+            .foregroundStyle(.white)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 6)
+            .padding(.top, 22)
+            .padding(.bottom, 8)
+    }
+
+    private func weekStats(_ week: HomeWeekSummary) -> some View {
+        HStack(spacing: 8) {
+            weekStat(icon: .hike, value: week.distanceLabel, label: weekDistanceLabel)
+            weekStat(icon: .ascent, value: week.ascentLabel, label: weekAscentLabel)
+            weekStat(icon: .map, value: week.routeCount.formatted(), label: weekRoutesLabel)
+        }
+    }
+
+    private func weekStat(icon: WanderfulIcon, value: String, label: String) -> some View {
+        VStack(spacing: 4) {
+            WanderfulIconDisc(icon: icon, diameter: 34, iconSize: 21)
+            Text(value)
+                .font(.system(.title3, design: .rounded, weight: .heavy))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .opacity(0.92)
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .valleyGroup()
+        .accessibilityElement(children: .combine)
+    }
+
+    private var recentRoutes: some View {
+        VStack(spacing: 0) {
+            ForEach(recentSnapshots) { snapshot in
+                NavigationLink {
+                    RouteDetailView(route: snapshot.route)
+                } label: {
+                    HomeRecentRouteRow(route: snapshot.route)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.recent.\(snapshot.id.uuidString.lowercased())")
+
+                if snapshot.id != recentSnapshots.last?.id {
+                    Divider().overlay(.white.opacity(0.16)).padding(.leading, 70)
+                }
+            }
+        }
+        .valleyGroup()
+    }
+
+    private var routeIdeas: some View {
+        VStack(spacing: 0) {
+            ForEach(displayedRouteExamples) { example in
+                Button {
+                    selectedExample = example
+                } label: {
+                    HStack(spacing: 12) {
+                        WanderfulIconDisc(icon: example.icon, diameter: 34, iconSize: 20)
+                        Text(example.displayTitle(for: languageController.language))
+                            .font(.wanderfulRowTitle)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.75))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 54)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.example.\(example.id)")
+
+                if example.id != displayedRouteExamples.last?.id {
+                    Divider().overlay(.white.opacity(0.16)).padding(.leading, 58)
+                }
+            }
+        }
+        .valleyGroup()
+    }
+
+    // MARK: Data
+
+    private var recentSnapshots: [SavedRouteSnapshot] {
+        appModel.savedRoutes.recentSnapshots
+    }
+
+    private var isFirstLaunch: Bool {
+        appModel.savedRoutes.snapshots.isEmpty
+    }
+
+    /// Real totals of routes saved in the last seven days; hidden when there are none.
+    private var weekSummary: HomeWeekSummary? {
+        HomeWeekSummary(snapshots: appModel.savedRoutes.snapshots, now: .now)
     }
 
     private var displayedRouteExamples: [HomeRouteExample] {
@@ -284,22 +528,56 @@ struct HomeView: View {
         return Self.routeExamples
     }
 
+    // MARK: Copy
+
+    private var isGerman: Bool { languageController.language == .german }
+
+    private var promptTitle: String {
+        switch (isFirstLaunch, isGerman) {
+        case (true, true): "Hi! Wohin soll’s gehen?"
+        case (true, false): "Hi! Where should we go?"
+        case (false, true): "Wohin geht’s heute?"
+        case (false, false): "Where to today?"
+        }
+    }
+
+    private var promptSubtitle: String {
+        switch (isFirstLaunch, isGerman) {
+        case (true, true): "Sag es einfach, wie du es einer Freundin erzählen würdest."
+        case (true, false): "Just say it like you’d tell a friend."
+        case (false, true): "Beschreib es mit deinen Worten. Ich plane echte Routen."
+        case (false, false): "Describe it in your own words. I’ll plan real routes."
+        }
+    }
+
+    private var promptPlaceholder: String {
+        isGerman ? "z. B. 15 km Runde um Ilsenburg" : "e.g. 15 km loop around Ilsenburg"
+    }
+
+    private var scheduleToggleTitle: String {
+        isGerman ? "Für ein Datum planen" : "Plan for a date"
+    }
+
+    private var trustText: String {
+        isGerman
+            ? "Echte Routen auf kartierten Wegen · vor dem Start prüfen"
+            : "Real routes on mapped paths · review before you go"
+    }
+
+    private var weekTitle: String { isGerman ? "Diese Woche gespeichert" : "Saved this week" }
+    private var weekDistanceLabel: String { isGerman ? "Distanz" : "Distance" }
+    private var weekAscentLabel: String { isGerman ? "Anstieg" : "Ascent" }
+    private var weekRoutesLabel: String { isGerman ? "Routen" : "Routes" }
+    private var recentTitle: String { isGerman ? "Zuletzt" : "Recent" }
+
     private var scheduleDateNote: String {
-        languageController.language == .german
+        isGerman
             ? "Lokale Hinweise werden mit diesem Datum abgeglichen. Prüfe sie vor dem Start noch einmal."
             : "Local reports will be compared with this date. Check again before starting."
     }
 
     private var routeIdeasTitle: String {
-        languageController.language == .german
-            ? "Ideen für deine Tour"
-            : "Start with a thought"
-    }
-
-    private var routeIdeasSubtitle: String {
-        languageController.language == .german
-            ? "Wähle eine Idee, dann deine Orte."
-            : "Pick an idea, then choose your places."
+        isGerman ? "Probier mal" : "Try asking"
     }
 
     private var personalizedRouteExample: HomeRouteExample? {
@@ -345,7 +623,8 @@ struct HomeView: View {
             id: "personalized",
             title: title,
             prompt: prompt,
-            symbol: activity.activityType.symbol
+            symbol: activity.activityType.symbol,
+            activity: activity.activityType
         )
     }
 
@@ -362,86 +641,96 @@ struct HomeView: View {
         }
     }
 
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                HStack(spacing: 8) {
-                    Image(systemName: "point.bottomleft.forward.to.point.topright.scurvepath")
-                    Text("Wanderful")
-                        .fontWeight(.bold)
-                }
-                .font(.subheadline)
-                .foregroundStyle(theme.onBrandSecondary)
-            }
-
-            Spacer(minLength: 36)
-
-            Text("Where should\nwe go next?")
-                .font(.trailHero)
-                .foregroundStyle(theme.onBrandPrimary)
-                .tracking(-1.1)
-
-            Text("Describe a route. Wanderful calculates it on mapped paths.")
-                .font(.body)
-                .foregroundStyle(theme.onBrandSecondary)
-                .padding(.top, 12)
-                .frame(maxWidth: 270, alignment: .leading)
-
-            Spacer(minLength: 28)
-
-            HStack(alignment: .center, spacing: 18) {
-                VoiceInputOrb {
-                    composerMode = ComposerMode(startsListening: true)
-                }
-
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Tell me the route")
-                        .font(.headline)
-                        .foregroundStyle(theme.onBrandPrimary)
-                    Text("Start, destination or loop, plus distance or time.")
-                        .font(.caption)
-                        .foregroundStyle(theme.onBrandSecondary)
-                }
-            }
-
-            Button {
-                composerMode = ComposerMode(startsListening: false)
-            } label: {
-                Label("Type instead", systemImage: "keyboard")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.onBrandPrimary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
-                    .frame(minHeight: 48)
-            }
-            .buttonStyle(.plain)
-            .trailGlass(cornerRadius: 16, interactive: true)
-            .padding(.top, 22)
-            .accessibilityIdentifier("home.typeInstead")
-        }
-        .padding(22)
-        .frame(minHeight: 505)
-        .background {
-            LinearGradient(
-                colors: [theme.brandFill, theme.brandFillBright],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .overlay {
-                ContourLines()
-                    .stroke(.white.opacity(0.075), lineWidth: 1)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-        .shadow(color: theme.cardShadow, radius: 30, y: 15)
-        .padding(.top, 10)
-    }
-
     private func presentComposerForEditingIfNeeded() {
         guard automaticallyPresentsComposer, composerMode == nil else { return }
         composerMode = ComposerMode(startsListening: false)
     }
+}
 
+/// The mountain scene with Trail Buddy standing on the ground line. The
+/// prompt card overlaps the lower part of the scene and points at the mascot.
+private struct HomeScene: View {
+    static let aspectRatio: CGFloat = 390 / 244
+    /// How far the prompt card reaches up into the scene ground.
+    static let cardOverlap: CGFloat = 40
+    /// Mascot center relative to the screen center, also used for the card's speech tail.
+    static let mascotCenterOffset: CGFloat = 10
+
+    var body: some View {
+        Image("wf.home.scene")
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(Self.aspectRatio, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottom) {
+                WanderfulMascot()
+                    .containerRelativeFrame(.horizontal) { width, _ in width * 0.33 }
+                    .offset(x: Self.mascotCenterOffset, y: -Self.cardOverlap + 10)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+struct HomeWeekSummary: Equatable {
+    let distanceKilometers: Double
+    let ascentMeters: Int
+    let routeCount: Int
+
+    init?(snapshots: [SavedRouteSnapshot], now: Date, calendar: Calendar = .current) {
+        guard let start = calendar.date(byAdding: .day, value: -7, to: now) else { return nil }
+        let recent = snapshots.filter { $0.savedAt >= start && $0.savedAt <= now }
+        guard !recent.isEmpty else { return nil }
+        distanceKilometers = recent.reduce(0) { $0 + $1.route.distanceKilometers }
+        ascentMeters = recent.reduce(0) { $0 + $1.route.elevationGainMeters }
+        routeCount = recent.count
+    }
+
+    var distanceLabel: String {
+        distanceKilometers.formatted(.number.precision(.fractionLength(distanceKilometers >= 100 ? 0 : 1))) + " km"
+    }
+
+    var ascentLabel: String {
+        ascentMeters.formatted() + " m"
+    }
+}
+
+private struct HomeRecentRouteRow: View {
+    let route: TrailRoute
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RouteThumbnailView(route: route)
+                .frame(width: 46, height: 46)
+                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 13, style: .continuous)
+                        .stroke(.white.opacity(0.5), lineWidth: 1)
+                }
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(route.title)
+                    .font(.wanderfulRowTitle)
+                    .lineLimit(1)
+                Text("\(route.distanceLabel) · \(route.durationLabel) · ↑ \(route.elevationLabel)")
+                    .font(.footnote.weight(.semibold))
+                    .monospacedDigit()
+                    .opacity(0.92)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.bold))
+                .opacity(0.75)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue("\(route.distanceLabel), \(route.durationLabel), \(route.elevationLabel) climb")
+    }
 }
 
 private struct HomeExampleLocationView: View {
@@ -500,57 +789,6 @@ private struct HomeExampleLocationView: View {
                 }
             }
         }
-    }
-}
-
-struct VoiceInputOrb: View {
-    @Environment(TrailTheme.self) private var theme
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle()
-                    .fill(theme.onBrandAccent.opacity(0.18))
-                    .frame(width: 92, height: 92)
-                Circle()
-                    .fill(theme.onBrandAccent)
-                    .frame(width: 72, height: 72)
-                Image(systemName: "waveform")
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(theme.onBrandAccentForeground)
-            }
-        }
-        .buttonStyle(.plain)
-        .trailGlass(cornerRadius: 46, interactive: true)
-        .accessibilityLabel("Plan a route by voice")
-        .accessibilityHint("Opens the route composer and starts microphone permission handling.")
-        .accessibilityIdentifier("home.voice")
-    }
-}
-
-struct PromptChip: View {
-    @Environment(TrailTheme.self) private var theme
-    let title: String
-    let symbol: String
-    let accessibilityID: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(theme.graphite)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .frame(minHeight: 44)
-                .background(theme.surface, in: Capsule())
-                .overlay {
-                    Capsule().stroke(theme.forest.opacity(0.08), lineWidth: 1)
-                }
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(accessibilityID)
     }
 }
 
