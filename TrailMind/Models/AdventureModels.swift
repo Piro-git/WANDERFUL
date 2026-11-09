@@ -75,6 +75,45 @@ nonisolated struct RouteWishCoverage: Codable, Hashable, Sendable {
     }
 }
 
+/// The backend's guide story: the measured route told stop by stop in the prompt's
+/// language. It is built from a closed fact pack (GraphHopper measurements, mapped
+/// names and categories, Wikidata descriptions); a model may only reword it after a
+/// deterministic check. Malformed stories are dropped; the route stays usable.
+nonisolated struct RouteGuideStory: Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Hashable, Sendable { case start, stop, finish, food, open, hints }
+    struct Section: Codable, Hashable, Sendable {
+        let kind: Kind
+        let placeId: String?
+        let text: String
+    }
+    let schemaVersion: Int
+    let language: String
+    let narratedBy: String
+    let sections: [Section]
+    let providers: [String]
+
+    static let knownProviders: Set<String> = ["graphhopper", "openstreetmap", "wikidata", "geoapify"]
+
+    func validate(stopIDs: Set<String>) -> Bool {
+        guard schemaVersion == 1, ["de", "en"].contains(language), ["application", "model"].contains(narratedBy),
+              (2...10).contains(sections.count), sections.first?.kind == .start,
+              sections.filter({ $0.kind == .finish }).count == 1,
+              providers.count <= 6, providers.allSatisfy(Self.knownProviders.contains) else { return false }
+        let stops = sections.compactMap { $0.kind == .stop ? $0.placeId : nil }
+        guard stops.count == sections.filter({ $0.kind == .stop }).count, stops.count <= 3,
+              Set(stops).count == stops.count, Set(stops).isSubset(of: stopIDs) else { return false }
+        return sections.allSatisfy { section in
+            PlanningEvidenceDate.validLabel(section.text, maximum: 480) && (section.kind == .stop || section.placeId == nil)
+        }
+    }
+
+    /// Stop number (1-based) of a stop section, in visit order.
+    func stopNumber(of section: Section) -> Int? {
+        guard section.kind == .stop else { return nil }
+        return sections.filter { $0.kind == .stop }.firstIndex(of: section).map { $0 + 1 }
+    }
+}
+
 enum ActivityType: String, CaseIterable, Codable, Identifiable, Hashable, Sendable {
     case hiking = "Hiking"
     case biking = "Biking"
@@ -1615,6 +1654,7 @@ struct TrailRoute: Identifiable, Hashable {
     var dynamicResearchExplanation: String? = nil
     var dynamicRouteOutcome: DynamicRouteOutcome? = nil
     var wishCoverage: RouteWishCoverage? = nil
+    var guideStory: RouteGuideStory? = nil
     let id: UUID
     let provenance: RouteProvenance
     let title: String
@@ -1743,6 +1783,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.dynamicRouteOutcome = dynamicRouteOutcome
         result.wishCoverage = wishCoverage
+        result.guideStory = guideStory
         return result
     }
 
@@ -1779,6 +1820,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.dynamicRouteOutcome = dynamicRouteOutcome
         result.wishCoverage = wishCoverage
+        result.guideStory = guideStory
         return result
     }
 
@@ -1821,6 +1863,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.dynamicRouteOutcome = dynamicRouteOutcome
         result.wishCoverage = wishCoverage
+        result.guideStory = guideStory
         return result
     }
 

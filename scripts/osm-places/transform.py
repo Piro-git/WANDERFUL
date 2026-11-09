@@ -41,7 +41,7 @@ STAY_KINDS = {"alpine_hut", "wilderness_hut", "campsite", "emergency_shelter"}
 KEPT_TAGS = set(NAME_KEYS) | {
     "tourism", "natural", "waterway", "water", "historic", "amenity", "shelter_type",
     "access", "disused", "abandoned", "impromptu", "informal", "tents",
-    "wikidata", "wikipedia", "wikimedia_commons", "image", "operator", "website", "contact:website",
+    "wikidata", "wikipedia", "wikimedia_commons", "image", "operator", "website", "contact:website", "ele",
     "leisure", "boundary", "place", "man_made", "mountain_pass",
 }
 # Mirrors the osmium tags-filter in extract.sh. Exported member nodes of ways

@@ -493,6 +493,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             // Optional enrichment: a malformed check never makes a verified route unusable.
             route.wishCoverage = coverage
         }
+        if let raw = result["guide"] as? [String: Any],
+           let story = try? JSONDecoder().decode(RouteGuideStory.self, from: JSONSerialization.data(withJSONObject: raw)),
+           story.validate(stopIDs: Set(stops.map(\.id))) {
+            // Optional enrichment: a malformed story never makes a verified route unusable.
+            route.guideStory = story
+        }
         route.dynamicRouteOutcome = route.dynamicRouteOutcome ?? DynamicRouteOutcome(isPartial: false, hasUnresolvedWishes: false)
         // Compatibility copy for non-UI consumers; views render the typed state
         // using the current interface language instead of persisting a translation.

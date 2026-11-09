@@ -336,6 +336,9 @@ struct RouteDetailView: View {
                     if let coverage = route.wishCoverage, !coverage.items.isEmpty {
                         RouteWishCoverageView(coverage: coverage, copy: copy)
                     }
+                    if let story = route.guideStory {
+                        RouteGuideStoryView(story: story, copy: copy)
+                    }
                     if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {
                         RouteWeatherCard(route: route).id(route.id)
                     }
