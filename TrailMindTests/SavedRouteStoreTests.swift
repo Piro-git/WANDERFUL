@@ -82,6 +82,10 @@ final class SavedRouteStoreTests: XCTestCase {
             ["id": "kind:viewpoint", "type": "kind", "wish": "viewpoint", "status": "on_route", "reason": NSNull(),
              "place": ["id": "osm:node:1", "name": "Offline source fixture 1", "category": "viewpoint", "role": "stop", "alongRouteMeters": 1_234, "distanceFromRouteMeters": 0]],
             ["id": "kind:food", "type": "kind", "wish": "food", "status": "not_found", "reason": "not_mapped_in_search_area", "place": NSNull()]]]
+        payload["guide"] = ["schemaVersion": 1, "language": "de", "narratedBy": "application", "providers": ["graphhopper", "openstreetmap"], "sections": [
+            ["kind": "start", "text": "Du startest in Offline village auf 242 m."],
+            ["kind": "stop", "placeId": "osm:node:1", "text": "Bei km 1,2 erreichst du den Aussichtspunkt Offline source fixture 1."],
+            ["kind": "finish", "text": "Nach 6,0 km bist du zurück am Start."]]]
         envelope["route"] = payload
         let request = RoutePlanningRequest(routeType: .loop, startQuery: "Offline village", endQuery: nil,
             activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6,
@@ -99,6 +103,8 @@ final class SavedRouteStoreTests: XCTestCase {
         XCTAssertEqual(restored.dynamicRouteOutcome, route.dynamicRouteOutcome)
         XCTAssertNotNil(route.wishCoverage)
         XCTAssertEqual(restored.wishCoverage, route.wishCoverage, "The wish check survives saving and loading.")
+        XCTAssertNotNil(route.guideStory)
+        XCTAssertEqual(restored.guideStory, route.guideStory, "The guide story survives saving and loading.")
         XCTAssertEqual(restored.title, route.title)
         XCTAssertEqual(restored.path, route.path)
         XCTAssertEqual(restored.distanceKilometers, route.distanceKilometers)

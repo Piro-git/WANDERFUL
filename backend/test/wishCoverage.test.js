@@ -136,9 +136,12 @@ test('a discovered waterfall missing from the first measured route is added befo
   assert.deepEqual(rows,[['kind','waterfall','on_route','Ilsefälle'],['place','Brocken','on_route','Brocken']]);
   assert.ok(result.wishCoverage.items.every(i=>Number.isFinite(i.place.alongRouteMeters)));
   assert.equal(result.qualityReview.decision,'complete');assert.equal(result.qualityReview.reviewedBy,'quality_model');
-  assert.match(result.qualityReview.summary,/^Rundtour mit 14,1 km und 880 Höhenmetern \(gemessen\)\. Auf der Route: /);
-  assert.match(result.qualityReview.summary,/Ilsefälle \(Wasserfall\) bei km \d+,\d/);
-  assert.match(result.qualityReview.summary,/Brocken \(Gipfel\) bei km \d+,\d/);
+  // The summary is the short guide story: every stop in order with its km, then the totals.
+  assert.match(result.qualityReview.summary,/Bei km \d+,\d erreichst du den Wasserfall Ilsefälle\./);
+  assert.match(result.qualityReview.summary,/Bei km \d+,\d erreichst du den Gipfel Brocken\./);
+  assert.match(result.qualityReview.summary,/Nach 14,1 km und insgesamt 880 m bergauf bist du zurück am Start\./);
+  assert.deepEqual(result.guide.sections.map(s=>s.kind),['start','stop','stop','finish','hints']);
+  assert.equal(result.guide.narratedBy,'application');
 });
 
 test('a failed repair never loses the accepted route and says why the wish is missing',async()=>{
@@ -186,4 +189,28 @@ test('cancellation still stops planning during the review',async()=>{
   const controller=new AbortController();
   const f=brockenFixture({review:async()=>{controller.abort();throw Object.assign(new Error('cancelled'),{code:'cancelled'});}});
   await assert.rejects(planDynamicResearch(brockenRequest,f.deps,{signal:controller.signal}),{code:'request_cancelled'});
+});
+
+test('the guide story never costs the route: a narrator that fails, times out or invents keeps the application text',async()=>{
+  const narrated=[];
+  const told=async input=>{narrated.push(input);return {sections:input.draft.map(t=>t.replace(/^Die Tour beginnt am Startpunkt\./,'Los geht es am Startpunkt.'))};};
+  const good=brockenFixture();good.deps.narrateGuide=told;
+  const result=await planDynamicResearch(brockenRequest,good.deps);
+  assert.equal(result.guide.narratedBy,'model');assert.match(result.guide.sections[0].text,/^Los geht es am Startpunkt\./);
+  assert.equal(narrated.length,1);assert.equal(Object.hasOwn(narrated[0].facts,'open'),false);
+  for(const narrate of [async()=>{throw new Error('provider_unavailable');},async()=>({sections:['Der Weg ist sicher.']}),
+    async input=>({sections:input.draft.map(t=>t.replace('14,1 km','15 km'))}),async()=>new Promise(()=>{})]) {
+    const f=brockenFixture();f.deps.narrateGuide=narrate;
+    const started=Date.now();
+    const fallback=await planDynamicResearch(brockenRequest,f.deps);
+    assert.ok(Date.now()-started<9000);
+    assert.equal(fallback.accepted,true);assert.equal(fallback.guide.narratedBy,'application');
+    assert.match(fallback.guide.sections[0].text,/^Die Tour beginnt am Startpunkt\./);
+    assert.equal(fallback.qualityReview.decision,'complete');
+  }
+  // Lanes with a fixed provider call budget never spend a turn on narration.
+  const budgeted=brockenFixture();let calls=0;budgeted.deps.narrateGuide=async()=>{calls++;return null;};
+  budgeted.deps.callBudget={run:(stage,work)=>work(),canCorrect:()=>true,selectionContext:()=>null,assertLookupAllowed:()=>{},snapshot:()=>({used:{},limits:{}})};
+  const plain=await planDynamicResearch(brockenRequest,budgeted.deps);
+  assert.equal(calls,0);assert.equal(plain.guide.narratedBy,'application');
 });

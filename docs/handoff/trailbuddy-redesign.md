@@ -24,6 +24,11 @@ Own vector icons/mascot/scene, adaptive theme tokens, curved Saved | Plan | Prof
 - One unresolved UI failure is in the old German **detail** source-sheet action; resolve in step 3. Dark-mode verification is also pending. Details and screenshots: `docs/design/trail-buddy/VERIFICATION.md`.
 - Coordinator update: before detail edits, merge current main including `a07abda` / PR #7. Preserve backend narrative text. Reserve “Unterwegs” / “Along the way” for the narrative; name photos “Fotos der Stopps” / “Stop photos”, and rename the legacy waypoint heading “Routenpunkte” / “Route points”. This separates narrative, images and ordered route points without duplicate headings or inventing facts.
 
+## Main follow-up merge
+
+- Merged main including `a07abda` / PR #7 before changing detail. No conflicts.
+- 83 focused native tests (dynamic research payloads and saved-route persistence) and all 7 backend story tests passed. Backend story composition and wording are unchanged by this task.
+
 ## Next (in order)
 
 2. Results: full cards, swipe verified Commons photos then Apple Maps route, measured label and distance/time/ascent. Preserve validation, attribution and map fallback.

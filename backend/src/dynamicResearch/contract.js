@@ -24,12 +24,14 @@ function understanding(value) {
 }
 export function validateDynamicRequest(body) {
   if(Buffer.byteLength(JSON.stringify(body)??'')>16384)fail();
-  fields(body,['schemaVersion','prompt','anchor','end','intent','constraints','parserSource'],['researchMode','locationName','plannedStartAt','preferences','locale','understanding']);
+  fields(body,['schemaVersion','prompt','anchor','end','intent','constraints','parserSource'],['researchMode','locationName','endLocationName','plannedStartAt','preferences','locale','understanding']);
   // Explicit UI language only; omitted by older clients means English instructions.
   if(body.locale!==undefined&&!['en','de'].includes(body.locale))fail();
   if(body.schemaVersion!==3||body.parserSource!=='remoteAI'||typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>4000||body.prompt.includes('\u0000'))fail();
   if(body.researchMode!==undefined&&!['mapped_places','web_and_map'].includes(body.researchMode))fail();
   if(body.researchMode==='web_and_map'&&(typeof body.locationName!=='string'||!body.locationName.trim()||body.locationName.length>200))fail();
+  // Optional display name of the destination (point-to-point), used only to name it in the guide story.
+  if(body.endLocationName!==undefined&&(typeof body.endLocationName!=='string'||!body.endLocationName.trim()||body.endLocationName.length>200||/[<>\u0000-\u001f]/.test(body.endLocationName)))fail();
   if(body.plannedStartAt!=null&&(typeof body.plannedStartAt!=='string'||body.plannedStartAt.length>40||!/T.*(Z|[+-]\d\d:\d\d)$/.test(body.plannedStartAt)||!Number.isFinite(Date.parse(body.plannedStartAt))))fail();
   if(body.preferences!==undefined) {
     fields(body.preferences,['desiredFeatures','avoidFeatures','targetDurationMinutes','distanceOrigin','preferenceOrigin']);

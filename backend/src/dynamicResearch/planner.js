@@ -9,6 +9,7 @@ import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
 import {computeWishCoverage,publicWishCoverage,wishRevision} from './wishCoverage.js';
+import {buildGuideFacts,routeGuide,narrationInput,GUIDE_LIMITS} from './guideStory.js';
 import {unknownAccess} from './access.js';
 import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} from './localConditions.js';
 import {reconcileRouteEvidence} from './evidence.js';
@@ -194,6 +195,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   };
   let initialDiscovery=null;
   let hintedPlaceCount=-1;
+  // Wikidata facts (description, elevation) bound to a final stop by the media step.
+  const placeEvidence=new Map();
   const finalPlaces=async selected=>{
     const result=selected.map(place=>{
       // Internal proposal topology stays in this request's backend registry.
@@ -236,6 +239,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         reserve('enrichments');
         try {
           const evidence=await mediaCall(()=>deps.enrich(structuredClone(place),{signal:mediaController.signal}));
+          if(evidence?.guideFacts)placeEvidence.set(place.id,structuredClone(evidence.guideFacts));
           if(!mediaUnavailable&&evidence?.imageFile&&typeof deps.photo==='function'&&counts.photos<limits.photos) {
             reserve('photos');
             result[index].photo=await mediaCall(()=>deps.photo(evidence,{signal:mediaController.signal}));
@@ -675,8 +679,31 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               active();
               const refreshed=measured.path?.points?.coordinates?conditionsForRoute(measured.path.points.coordinates,selected):localConditions;
               if(refreshed.blockingNoticeIds.length)fail('active_official_restriction');
+              // The guide story from the closed fact pack. An optional model may only
+              // reword it; any failure, timeout or doubt keeps the application text.
+              const guideFacts=buildGuideFacts({request,coverage,path:measured.path,statistics:measured.statistics,selectedPlaces:sourcedPlaces,
+                places:[...places.values()],localConditions:refreshed,placeEvidence});
+              let narration=null;
+              if(guideFacts&&typeof deps.narrateGuide==='function'&&!deps.callBudget&&deadlineAt-now()>GUIDE_LIMITS.narrationReserveMs) {
+                at('planner_guide_story',call.name);
+                // Bounded even when the narrator ignores cancellation.
+                const narrationController=new AbortController(),stopNarration=()=>narrationController.abort();
+                controller.signal.addEventListener('abort',stopNarration,{once:true});
+                let narrationTimer;
+                try {
+                  narration=await Promise.race([deps.narrateGuide(narrationInput(guideFacts),{signal:narrationController.signal}),
+                    new Promise((_,reject)=>{
+                      narrationController.signal.addEventListener('abort',()=>reject(new Error('guide_narration_stopped')),{once:true});
+                      narrationTimer=setTimeout(stopNarration,Math.min(GUIDE_LIMITS.narrationMs,deadlineAt-now()-PLANNING_TIME.responseReserveMs));
+                    })]);
+                } catch{narration=null;}
+                finally{clearTimeout(narrationTimer);controller.signal.removeEventListener('abort',stopNarration);stopNarration();}
+                active();
+              }
+              const told=guideFacts?routeGuide(guideFacts,narration):null;
               return {...measured,routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),
-                ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request})}:{}),
+                ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,guide:told?.guide??null})}:{}),
+                ...(told?{guide:told.guide}:{}),
                 wishCoverage:publicWishCoverage(coverage),
                 ...(finalWeb?{webResearch:finalWeb}:{}),plannerSource:'gemini_tools',counts:{...counts}};
             } else {

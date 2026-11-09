@@ -35,7 +35,21 @@ export function linkedWikidataEvidence(payload,place) {
   const images=claims(entity,'P18');
   const file=images.length===1?fileName(images[0]):null;
   return {id:entity.id,sourceURL:`https://www.wikidata.org/wiki/${entity.id}`,license:'CC0',
-    imageFile:file};
+    imageFile:file,...guideEvidence(entity)};
+}
+// Short descriptions and one best-rank elevation (metres or feet) for the guide
+// story, bound to the same coordinate-checked entity as the photo.
+const ELEVATION_UNITS=new Map([['http://www.wikidata.org/entity/Q11573',1],['http://www.wikidata.org/entity/Q3710',0.3048]]);
+function guideEvidence(entity) {
+  const descriptions={};
+  for(const language of ['de','en']) {
+    const text=entity.descriptions?.[language]?.value;
+    if(entity.descriptions?.[language]?.language===language&&safeLabel(text,160)&&!/[<>\u0000-\u001f]/.test(text))descriptions[language]=text;
+  }
+  const heights=claims(entity,'P2044');
+  const factor=heights.length===1?ELEVATION_UNITS.get(heights[0]?.unit):undefined;
+  const amount=factor?Number(heights[0].amount)*factor:NaN;
+  return {...(Object.keys(descriptions).length?{descriptions}:{}),...(Number.isFinite(amount)&&amount>=-450&&amount<=8900?{elevationMeters:Math.round(amount)}:{})};
 }
 export function directOsmCommonsEvidence(place) {
   const file=fileName(place?.commonsFile);
@@ -94,7 +108,11 @@ export function createLinkedPlaceReader({fetchImpl=globalThis.fetch,userAgent}) 
       if(!QID.test(place?.wikidataId??''))return null;
       const payload=await fetchJSON(new URL(`https://www.wikidata.org/wiki/Special:EntityData/${place.wikidataId}.json`),signal);
       const linked=linkedWikidataEvidence(payload,place);
-      return linked?.imageFile ? linked : null;
+      if(!linked)return null;
+      // The same coordinate-checked entity also carries the guide story's facts.
+      const {descriptions,elevationMeters,...photo}=linked;
+      const guideFacts={...(descriptions?{descriptions}:{}),...(elevationMeters!==undefined?{elevationMeters}:{})};
+      return linked.imageFile||Object.keys(guideFacts).length?{...photo,...(Object.keys(guideFacts).length?{guideFacts:{...guideFacts,sourceURL:linked.sourceURL}}:{})}:null;
     },
     async photo(evidence,{signal}={}) {
       if(!evidence?.imageFile)return null;

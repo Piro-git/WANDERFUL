@@ -1,5 +1,5 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
-import {distanceMeters,safeLabel,validCoordinate} from './places.js';
+import {distanceMeters,mappedElevationFact,safeLabel,validCoordinate} from './places.js';
 
 // Geoapify Places serves OpenStreetMap records worldwide. Each feature carries
 // the OSM element type, ID and tags in datasource.raw, so a record keeps the
@@ -62,7 +62,7 @@ function featureRecord(feature,request,now,kind) {
     source:{provider:'openstreetmap',url:`https://www.openstreetmap.org/${type}/${osmId}`,license:'ODbL-1.0',
       attribution:'© OpenStreetMap contributors',distributor:'geoapify',distributorAttribution:GEOAPIFY_ATTRIBUTION,
       retrievedAt:new Date(now).toISOString()},
-    facts:[category==='named_place'?{code:'mapped_name',value:name}:{code:'mapped_category',value:category}],
+    facts:[category==='named_place'?{code:'mapped_name',value:name}:{code:'mapped_category',value:category},...mappedElevationFact(raw)],
     limitations:['Mapped identity and location delivered by Geoapify; its OSM version and data date are not published. Current access, visibility and safety are not verified.']};
 }
 

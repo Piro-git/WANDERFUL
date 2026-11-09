@@ -646,6 +646,8 @@ nonisolated private struct PersistedRoute: Codable {
     let dynamicRouteOutcome: PersistedDynamicRouteOutcome?
     /// Optional additive field: mapped names, closed states and measurements only.
     let wishCoverage: RouteWishCoverage?
+    /// Optional additive field: the validated guide story text from the backend.
+    let guideStory: RouteGuideStory?
 
     @MainActor init(route: TrailRoute, createdAt: Date, savedAt: Date) {
         schemaVersion = LocalSavedRouteStore.currentSchemaVersion
@@ -681,6 +683,7 @@ nonisolated private struct PersistedRoute: Codable {
         // Store only the validated planning status, never localized or model prose.
         dynamicRouteOutcome = route.dynamicRouteOutcome.map(PersistedDynamicRouteOutcome.init)
         wishCoverage = route.wishCoverage
+        guideStory = route.guideStory
     }
 
     @MainActor var snapshot: SavedRouteSnapshot {
@@ -743,6 +746,7 @@ nonisolated private struct PersistedRoute: Codable {
                     $0.validate(routeDistanceMeters: route.distanceKilometers * 1_000,
                                 stopIDs: Set((dynamicResearchStops ?? []).map(\.id))) ? $0 : nil
                 }
+                route.guideStory = guideStory.flatMap { $0.validate(stopIDs: Set((dynamicResearchStops ?? []).map(\.id))) ? $0 : nil }
             }
             try BackendDynamicResearchPlanningClient.validateStoredEvidence(route.dynamicResearchStops)
             try PersistedRouteValidator.validate(route)

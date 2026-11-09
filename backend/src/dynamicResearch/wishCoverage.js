@@ -41,7 +41,7 @@ export function promptLanguage(request) {
 
 // Cumulative distance along the measured path, with point-to-segment projection
 // so sparse vertices cannot hide a place next to a long straight segment.
-function pathProfile(coordinates) {
+export function pathProfile(coordinates) {
   if(!Array.isArray(coordinates)||coordinates.length<2)return null;
   const points=coordinates.map(p=>({longitude:p?.[0],latitude:p?.[1]}));
   if(points.some(p=>!validCoordinate(p)))return null;
@@ -71,6 +71,23 @@ function approach(profile,target,fromAlong=0) {
   return window??best;
 }
 const visitTarget=p=>p.access?.state==='documented'&&p.access?.target?.kind==='entrance'&&validCoordinate(p.access.target.coordinate)?p.access.target.coordinate:p.coordinate;
+// Measured position of each selected stop in visit order (km along the path and
+// distance from it), with the same projection the wish check uses.
+export function routeStopPositions(coordinates,selectedPlaces) {
+  const profile=pathProfile(coordinates);
+  if(!profile)return null;
+  let from=0;
+  return selectedPlaces.map(place=>{
+    const a=validCoordinate(visitTarget(place))?approach(profile,visitTarget(place),from):null;
+    if(a&&a.distance<=WISH_COVERAGE_LIMITS.onRouteMeters)from=a.along;
+    return {place,along:a?.along??null,distance:a?.distance??null};
+  });
+}
+// Same position for any mapped place (passed places such as a mapped café).
+export function routeApproach(coordinates,coordinate) {
+  const profile=pathProfile(coordinates);
+  return profile&&validCoordinate(coordinate)?approach(profile,coordinate):null;
+}
 const placeView=(p,a,role)=>({id:p.id,name:p.name,category:p.category??null,role,
   alongRouteMeters:role==='candidate'||!a?null:Math.round(a.along),distanceFromRouteMeters:a?Math.round(a.distance):null});
 
@@ -203,8 +220,8 @@ const LABELS=Object.freeze({
     alpine_hut:'Hütte',wilderness_hut:'Hütte',campsite:'Zeltplatz',emergency_shelter:'Schutzhütte'},
   en:{viewpoint:'viewpoint',peak:'summit',waterfall:'waterfall',lake:'lake',hut:'hut',landmark:'monument',castle:'castle',cave:'cave',gorge:'gorge',rock:'rock formation',food:'place to eat',swimming:'swimming spot',spring:'spring',
     alpine_hut:'hut',wilderness_hut:'hut',campsite:'campsite',emergency_shelter:'shelter'}});
-const kindLabel=(language,kind)=>LABELS[language][kind]??null;
-const km=(language,meters)=>(meters/1000).toLocaleString(language==='de'?'de-DE':'en-GB',{minimumFractionDigits:1,maximumFractionDigits:1});
+export const kindLabel=(language,kind)=>LABELS[language][kind]??null;
+export const km=(language,meters)=>(meters/1000).toLocaleString(language==='de'?'de-DE':'en-GB',{minimumFractionDigits:1,maximumFractionDigits:1});
 const clip=(text,max)=>text.length<=max?text:text.slice(0,max-1).trimEnd()+'…';
 const wishName=(language,item)=>item.type==='kind'?kindLabel(language,item.wish)??item.wish:item.wish;
 function placePhrase(language,item) {
@@ -224,7 +241,7 @@ const REASONS=Object.freeze({
     not_mapped_in_search_area:'not mapped in the searched area',ambiguous_match:'no unique match in the map data',no_match:'not found in the map data',
     source_unavailable:'map data was unavailable',not_searched:'not checked',trail_not_checked:'following the trail is not checked'}});
 // Name and reason for each wish that is not on the route, from item fields only.
-function openWishParts(coverage) {
+export function openWishParts(coverage) {
   const language=coverage.language==='de'?'de':'en';
   return coverage.items.filter(i=>i.status!=='on_route').map(i=>{
     const reason=REASONS[language][i.reason]??REASONS[language].not_searched;

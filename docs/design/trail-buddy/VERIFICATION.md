@@ -38,3 +38,7 @@ Added a focused UI test for the route-shape selection surviving tab switches; ex
 - Dark appearance and full detail/packing verification follow in step 3. Spoken VoiceOver and live provider calls have not been tested.
 
 Screenshots in `screenshots/` are real simulator captures with explicit offline test fixtures. The cyan/yellow image says SYNTHETIC UI FIXTURE; it is not a place photograph. The route geometry/stats shown there are test data, not proof of a real supported route.
+
+## PR #7 merge baseline
+
+Merged `a07abda` before detail edits. All 83 dynamic-research / saved-route native tests and all 7 backend story tests passed. No narrative or backend behavior changed.
