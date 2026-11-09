@@ -64,6 +64,16 @@ struct DynamicEvidenceUITestView: View {
         .init(id: "place:0", type: .place, wish: "Synthetic summit", status: .notFound, reason: .ambiguousMatch, place: nil),
         .init(id: "trail:0", type: .trail, wish: "Synthetic Trail Way", status: .notChecked, reason: .trailNotChecked, place: nil)])
 
+    /// Synthetic guide story covering every section kind for layout verification.
+    private static let syntheticGuideStory = RouteGuideStory(schemaVersion: 1, language: "de", narratedBy: "application", sections: [
+        .init(kind: .start, placeId: nil, text: "Du startest in Synthetic Start auf 242 m. Bis zum ersten Stopp sind es 4,4 km mit 285 m bergauf, vor allem über Synthetic Way."),
+        .init(kind: .stop, placeId: "osm:node:1", text: "Bei km 4,4 erreichst du den Wasserfall Offline source fixture 1 auf 519 m. Wikidata beschreibt den Ort als „Synthetic description“."),
+        .init(kind: .stop, placeId: "osm:node:2", text: "Weiter geht es 4,0 km mit 137 m bergauf und 155 m bergab. Bei km 8,4 erreichst du den Aussichtspunkt Offline source fixture 2 auf 501 m."),
+        .init(kind: .finish, placeId: nil, text: "Nach 15,3 km und insgesamt 1.064 m bergauf erreichst du dein Ziel Synthetic Summit auf 1.141 m. GraphHopper rechnet mit etwa 5 Std. 5 Min. reiner Gehzeit, ohne Pausen."),
+        .init(kind: .open, placeId: nil, text: "Mit Kartendaten nicht prüfbar: viele Highlights."),
+        .init(kind: .hints, placeId: nil, text: "Kartierte Orte sind keine Garantie für Aussicht, Zugang oder Sicherheit; prüfe vor dem Start Wetter und Wegzustand.")],
+        providers: ["graphhopper", "openstreetmap", "wikidata"])
+
     private var stayEvidence: RouteStays? {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("TrailMindTests/Fixtures/route-stays-offline.json")
@@ -112,7 +122,11 @@ struct DynamicEvidenceUITestView: View {
         } else {
             NavigationStack {
                 ScrollView {
-                    if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-wishes") {
+                    if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-guide") {
+                        RouteGuideStoryView(story: Self.syntheticGuideStory,
+                            copy: RouteLocalizedCopy(route: route, language: ProcessInfo.processInfo.arguments.contains("--trailmind-ui-guide-de") ? .german : .english))
+                            .padding(20)
+                    } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-wishes") {
                         RouteWishCoverageView(coverage: Self.syntheticWishCoverage,
                             copy: RouteLocalizedCopy(route: route, language: ProcessInfo.processInfo.arguments.contains("--trailmind-ui-wishes-de") ? .german : .english))
                             .padding(20)

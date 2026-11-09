@@ -2,6 +2,7 @@ import {createStagedGenerateContentWebResearch} from './stagedGenerateContentWeb
 import {createGenericConditionLookup,createGeminiConditionExtraction} from './genericConditions.js';
 import {createSourceDocumentLookup} from './sourceDocuments.js';
 import {createGeminiQualityReview} from './quality.js';
+import {createGeminiGuideNarrator} from './guideStory.js';
 import {createAccessLookup} from './access.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
@@ -60,6 +61,9 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
     },
     conditions:createConditionLookup({fetchImpl,userAgent}),
     reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl}),
+    // Optional rewording of the guide story; off unless explicitly enabled. Every
+    // narration is checked against the fact pack, and the application text stays the fallback.
+    ...(env.GUIDE_STORY_NARRATION==='gemini'?{narrateGuide:createGeminiGuideNarrator({apiKey:config.apiKey,model:config.model,fetchImpl})}:{}),
     interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl}),
     search:sources.search,
     resolve:sources.resolve,

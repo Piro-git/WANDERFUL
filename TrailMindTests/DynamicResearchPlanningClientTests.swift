@@ -676,6 +676,43 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertNil(try validated("not an object").wishCoverage)
     }
 
+    func testGuideStoryIsKeptOnlyWhenWellFormedAndTheRouteSurvivesEitherWay() throws {
+        let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-evidence-revised-offline.json")
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        var route = try XCTUnwrap(object["route"] as? [String: Any])
+        let now = ISO8601DateFormatter().date(from: "2026-09-07T01:00:00Z")!
+        let sections: [[String: Any]] = [
+            ["kind": "start", "text": "Du startest in Offline village auf 242 m. Bis zum ersten Stopp sind es 1,2 km."],
+            ["kind": "stop", "placeId": "osm:node:1", "text": "Bei km 1,2 erreichst du den Aussichtspunkt Offline source fixture 1."],
+            ["kind": "finish", "text": "Nach 6,0 km bist du zurück am Start."],
+            ["kind": "hints", "text": "Kartierte Orte sind keine Garantie für Aussicht, Zugang oder Sicherheit."]]
+        func story(_ sections: [[String: Any]], providers: [String] = ["graphhopper", "openstreetmap"], narratedBy: String = "model") -> [String: Any] {
+            ["schemaVersion": 1, "language": "de", "narratedBy": narratedBy, "providers": providers, "sections": sections]
+        }
+        func validated(_ guide: Any) throws -> TrailRoute {
+            route["guide"] = guide; object["route"] = route
+            return try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: object), request: request,
+                start: start, end: nil, context: .unspecified, now: now, requiresWebResearch: true).suggestion.route
+        }
+        let kept = try XCTUnwrap(validated(story(sections)).guideStory)
+        XCTAssertEqual(kept.sections.map(\.kind), [.start, .stop, .finish, .hints])
+        XCTAssertEqual(kept.stopNumber(of: kept.sections[1]), 1)
+        // A foreign stop, markup, a missing finish, an unknown provider or narrator: dropped, route kept.
+        var foreign = sections; foreign[1]["placeId"] = "osm:node:99"
+        var markup = sections; markup[0]["text"] = "<b>Du</b> startest."
+        let noFinish = sections.filter { ($0["kind"] as? String) != "finish" }
+        var stopWithoutPlace = sections; stopWithoutPlace[1]["placeId"] = nil
+        var tooLong = sections; tooLong[0]["text"] = String(repeating: "a", count: 481)
+        for invalid in [story(foreign), story(markup), story(noFinish), story(stopWithoutPlace), story(tooLong),
+                        story(sections, providers: ["somewhere"]), story(sections, narratedBy: "chatbot")] {
+            let checked = try validated(invalid)
+            XCTAssertNil(checked.guideStory)
+            XCTAssertFalse(checked.path.isEmpty)
+        }
+        XCTAssertNil(try validated("not an object").guideStory)
+    }
+
     func testStopsOfTheNewSharedKindsAreAccepted() throws {
         let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("Fixtures/dynamic-evidence-revised-offline.json")

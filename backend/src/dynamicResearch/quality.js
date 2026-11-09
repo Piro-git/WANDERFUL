@@ -2,6 +2,7 @@ import {qualityModelContext} from './modelAccessView.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {safeLabel} from './places.js';
 import {guideText,openWishLines} from './wishCoverage.js';
+import {guideSummary,uncheckedWishes} from './guideStory.js';
 
 const object=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 // Free-form model prose is never proof of a field condition. Reject explicit
@@ -40,22 +41,14 @@ export function validateQualityReview(raw,{selectedPlaces,consideredPlaces,webRe
   return {schemaVersion:1,...value};
 }
 
-// Wishes the app cannot check against map data (forest, quiet paths, free text).
-const UNCHECKED_FEATURES=Object.freeze({forest:['Wald','forest'],quiet:['ruhige Wege','quiet paths'],sunset:['Sonnenuntergang','sunset']});
-function uncheckedWishes(request,language) {
-  const index=language==='de'?0:1;
-  const features=(request?.preferences?.desiredFeatures??[]).map(f=>typeof f==='string'?f.trim().toLowerCase():'')
-    .map(f=>f==='quiet route'?'quiet':f).filter(f=>Object.hasOwn(UNCHECKED_FEATURES,f)).map(f=>UNCHECKED_FEATURES[f][index]);
-  const wishes=(request?.understanding?.wishes??[]).map(w=>safeLabel(w,60)).filter(Boolean);
-  return [...new Set([...features,...wishes])].slice(0,6);
-}
 /**
  * The user-facing assessment is built only from measured statistics and the
  * deterministic wish check, in the prompt's language. Model prose never passes.
+ * The summary is the short form of the guide story when one was built.
  * `review` is the validated reviewer decision, or null when the reviewer gave
  * no usable answer: the measured route is then still delivered, never lost.
  */
-export function publicQualityReview(review,{statistics,coverage,request}) {
+export function publicQualityReview(review,{statistics,coverage,request,guide=null}) {
   const distance=statistics?.distanceMeters;
   if(!Number.isFinite(distance)||distance<=0)throw Object.assign(new TypeError('invalid_quality_review'),{code:'invalid_quality_review'});
   const language=coverage.language==='de'?'de':'en';
@@ -71,7 +64,7 @@ export function publicQualityReview(review,{statistics,coverage,request}) {
   const decision=review===null?(remainingWishes.length?'partial':'complete'):unmet&&review.decision==='complete'?'partial':review.decision;
   if(decision==='partial'&&!remainingWishes.length)
     remainingWishes.push(language==='de'?'Die automatische Prüfung deiner Anfrage war nicht vollständig.':'The automatic check of your request was incomplete.');
-  return {schemaVersion:1,decision,summary:guideText(coverage,{statistics,routeType:request?.intent?.routeType}),
+  return {schemaVersion:1,decision,summary:guide?guideSummary(guide.sections):guideText(coverage,{statistics,routeType:request?.intent?.routeType}),
     remainingWishes:remainingWishes.slice(0,12),evidenceIds:review?.evidenceIds??[],reviewedBy:review===null?'application':'quality_model'};
 }
 export function createGeminiQualityReview({apiKey,model,fetchImpl=globalThis.fetch}) {

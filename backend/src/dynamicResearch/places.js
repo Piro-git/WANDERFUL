@@ -184,10 +184,16 @@ function parseRecords(payload,request,now,named=false) {
       source:{provider:'openstreetmap',url:`https://www.openstreetmap.org/${element.type}/${element.id}`,
         license:'ODbL-1.0',attribution:'© OpenStreetMap contributors',version:element.version,
         updatedAt:new Date(edited).toISOString(),retrievedAt:new Date(now).toISOString(),snapshotAt:new Date(snapshot).toISOString()},
-      facts:[kind==='named_place'?{code:'mapped_name',value:label}:{code:'mapped_category',value:kind}],
+      facts:[kind==='named_place'?{code:'mapped_name',value:label}:{code:'mapped_category',value:kind},...mappedElevationFact(element.tags)],
       limitations:['Mapped identity and location; current access, visibility and safety are not verified.']}});
   }
   return result;
+}
+// The OSM `ele` tag as a mapped fact in metres ("1141", "1141 m"); anything else is omitted.
+export function mappedElevationFact(tags) {
+  const match=/^\s*(-?\d{1,4}(?:\.\d{1,2})?)\s*(?:m)?\s*$/.exec(typeof tags?.ele==='string'?tags.ele:typeof tags?.ele==='number'?String(tags.ele):'');
+  const value=match?Number(match[1]):NaN;
+  return Number.isFinite(value)&&value>=-450&&value<=8900?[{code:'mapped_elevation',value}]:[];
 }
 const byIdentity=(a,b)=>a.rank.type.localeCompare(b.rank.type)||a.rank.id-b.rank.id;
 // Better-known places first, then those nearest the corridor (or the start) — the
