@@ -292,15 +292,15 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
             .deletingLastPathComponent()
         let source = try String(
             contentsOf: repositoryURL.appendingPathComponent(
-                "TrailMind/Views/Planning/PlanningViews.swift"
+                "TrailMind/Views/Route/RouteCardStopPhoto.swift"
             ),
             encoding: .utf8
         )
 
         XCTAssertTrue(source.contains("RouteComparisonAccessibilitySummary("))
         XCTAssertTrue(source.contains(".accessibilityElement(children: .ignore)"))
-        XCTAssertTrue(source.contains(".accessibilityLabel(accessibilitySummary.label)"))
-        XCTAssertTrue(source.contains(".accessibilityHint(accessibilitySummary.hint)"))
+        XCTAssertTrue(source.contains(".accessibilityLabel(accessibilitySummary)"))
+        XCTAssertTrue(source.contains(".accessibilityHint(isGerman ?"))
         XCTAssertFalse(source.contains(".accessibilityLabel(\"Open "))
     }
 

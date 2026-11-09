@@ -80,6 +80,33 @@ final class RouteCardPhotoUITests: XCTestCase {
     }
 
     @MainActor
+    func testPhotosSwipeToTheLastMapPageWithoutOpeningTheRoute() {
+        let app = launch()
+        let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        let page = app.descendants(matching: .any)["route.media.pageControl"]
+        XCTAssertTrue(page.exists)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let y = source.frame.midY + 100
+        origin.withOffset(CGVector(dx: source.frame.midX, dy: y))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
+        XCTAssertTrue(NSPredicate(format: "value CONTAINS %@", "Route map").evaluate(with: page)
+                      || waitForMap(page))
+        XCTAssertFalse(source.exists, "The map must not claim attribution for a photo that is not showing.")
+        XCTAssertFalse(app.scrollViews["route.detail"].exists)
+        capture(app, "Last page · Apple Maps route")
+        let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+        route.tap()
+        XCTAssertTrue(app.scrollViews["route.detail"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    private func waitForMap(_ page: XCUIElement) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "Route map"), object: page)
+        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+    }
+
+    @MainActor
     func testLargestGermanTextKeepsSourceReachable() {
         let app = launch(language: "de", extra: ["--trailmind-ui-accessibility-xxxl", "-UIAccessibilityReduceMotionEnabled", "YES"])
         let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch

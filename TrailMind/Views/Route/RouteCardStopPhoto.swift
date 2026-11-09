@@ -227,6 +227,7 @@ actor RouteCardStopPhotoService {
 }
 
 struct RouteSuggestionCardRow: View {
+    @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let suggestion: RouteSuggestion
@@ -249,7 +250,13 @@ struct RouteSuggestionCardRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
+            RouteCardPhotoPager(
+                route: suggestion.route, gallery: gallery, page: $galleryPage,
+                comparisonLabel: suggestion.explanation,
+                sourceIdentifier: "route.card.photoSource.\(suggestion.route.id.uuidString)",
+                onSource: { selectedSource = $0 }
+            )
             Group {
                 if let onOpen {
                     Button { onOpen(suggestion) } label: { card }
@@ -262,20 +269,10 @@ struct RouteSuggestionCardRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("route.open.\(suggestion.route.id.uuidString)")
-
-            if let sourcePhoto {
-                Button {
-                    selectedSource = sourcePhoto
-                } label: {
-                    Label(isGerman ? "Fotoquelle & Lizenz" : "Photo source & license", systemImage: "info.circle")
-                        .font(.caption)
-                        .frame(minHeight: 44, alignment: .leading)
-                }
-                .accessibilityLabel(sourceAccessibilityLabel(for: sourcePhoto))
-                .accessibilityIdentifier("route.card.photoSource.\(suggestion.route.id.uuidString)")
-            }
         }
-        .trailCard()
+        .background(theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .shadow(color: theme.cardShadow, radius: 16, y: 6)
         .task(id: suggestion.route) {
             gallery = []
             galleryPage = nil
@@ -284,7 +281,7 @@ struct RouteSuggestionCardRow: View {
                 stops: RouteCardPhotoEligibility.stops(on: route),
                 path: route.path
             )
-            if !Task.isCancelled { gallery = loaded }
+            if !Task.isCancelled { gallery = loaded; galleryPage = loaded.isEmpty ? nil : 0 }
         }
         .sheet(item: $selectedSource) { item in
             CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
@@ -293,38 +290,18 @@ struct RouteSuggestionCardRow: View {
     }
 
     private var card: some View {
-        RouteCard(
-            route: suggestion.route,
-            comparisonLabel: suggestion.explanation,
-            qualityExplanations: RouteQualityExplanationGenerator.explanations(
-                for: suggestion.route,
-                debugMetadata: suggestion.debugMetadata,
-                maximumCount: 3
-            ),
-            researchPresentation: researchPresentation,
-            stopPhoto: firstStopPhoto,
-            gallery: gallery,
-            galleryPage: $galleryPage
-        )
+        RouteCardSummary(route: suggestion.route)
+            .padding(18)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
         .accessibilityHint(isGerman ? "Öffnet die Routendetails." : "Opens this route’s details.")
     }
 
-    /// Used by the accessibility-size layout, which keeps the map beside one stop photo.
+    /// Includes the first named stop photo in the route-opening accessibility summary.
     private var firstStopPhoto: RouteCardStopPhoto? {
         gallery.lazy.compactMap { item in
             item.placeName.map { RouteCardStopPhoto(stopName: $0, photo: item.photo, image: item.image) }
         }.first
-    }
-
-    /// The photo the source button describes: the visible page, or the first photo while the map page shows.
-    private var sourcePhoto: RouteCardGalleryPhoto? {
-        if dynamicTypeSize.isAccessibilitySize {
-            return gallery.first { $0.placeName != nil }
-        }
-        if let galleryPage, gallery.indices.contains(galleryPage) { return gallery[galleryPage] }
-        return gallery.first
     }
 
     private var accessibilitySummary: String {
@@ -342,14 +319,6 @@ struct RouteSuggestionCardRow: View {
             parts.append(isGerman ? "\(gallery.count) Fotos zum Durchblättern" : "\(gallery.count) photos to browse")
         }
         return parts.joined(separator: ". ")
-    }
-
-    private func sourceAccessibilityLabel(for item: RouteCardGalleryPhoto) -> String {
-        let place = item.placeName ?? (isGerman ? "ein Foto aus der Nähe der Route" : "a photo near the route")
-        if isGerman {
-            return "Fotoquelle für \(place). \(item.photo.author). Lizenz \(item.photo.licence). Quelle öffnen."
-        }
-        return "Photo source for \(place). \(item.photo.author). License \(item.photo.licence). Open source details."
     }
 
     private var isGerman: Bool { languageController.language == .german }

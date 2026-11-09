@@ -16,6 +16,14 @@ Branch: `claude/trailbuddy-redesign`. Sole writer in this task. Continue here; d
 
 Own vector icons/mascot/scene, adaptive theme tokens, curved Saved | Plan | Profile tab bar and home. Design references: `docs/design/trail-buddy/README.md`.
 
+## Checkpoint 2 — results
+
+- Full route cards: native swipe pager with verified Commons photos first and a static Apple Maps snapshot last; no-photo and image failure paths remain navigable. Attribution/source actions are outside the route-opening button.
+- Quiet title/subtitle and distance, compact estimated time, ascent. Validation, photo caches and route-access gate are retained. Requested chips use the dashed sand treatment with an explicit unverified label.
+- 69 focused units passed. Core composer / tab state / loop / point-to-point UI tests passed. Results photo fallback, swipe, localization and largest German text passed.
+- One unresolved UI failure is in the old German **detail** source-sheet action; resolve in step 3. Dark-mode verification is also pending. Details and screenshots: `docs/design/trail-buddy/VERIFICATION.md`.
+- Coordinator update: before detail edits, merge current main including `a07abda` / PR #7. Preserve backend narrative text. Reserve “Unterwegs” / “Along the way” for the narrative; name photos “Fotos der Stopps” / “Stop photos”, and rename the legacy waypoint heading “Routenpunkte” / “Route points”. This separates narrative, images and ordered route points without duplicate headings or inventing facts.
+
 ## Next (in order)
 
 2. Results: full cards, swipe verified Commons photos then Apple Maps route, measured label and distance/time/ascent. Preserve validation, attribution and map fallback.

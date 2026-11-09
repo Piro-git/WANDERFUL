@@ -617,25 +617,7 @@ struct RouteSuggestionsView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: TrailSpacing.section) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(LocalizedStringKey(routeCountTitle))
-                        .font(.trailTitle)
-                    Text("Built around “\(prompt)”")
-                        .font(.body)
-                        .foregroundStyle(theme.secondaryText)
-                        .lineLimit(
-                            RouteSuggestionsHeaderLayoutPolicy.lineLimit(
-                                for: dynamicTypeSize
-                            )
-                        )
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier(
-                            PlanningAccessibilityID.requestSummary
-                        )
-                    if let understanding, understanding.hasPlanningDetails {
-                        IntentUnderstandingView(understanding: understanding, style: .results)
-                    }
-                }
+                resultsHeader
 
                 if let notice = localizedNotice {
                     PlanningNoticeView(message: notice, symbol: "info.circle.fill")
@@ -659,7 +641,7 @@ struct RouteSuggestionsView: View {
                 Button(action: onStartOver) {
                     Label("Plan something different", systemImage: "arrow.counterclockwise")
                         .font(.headline)
-                        .foregroundStyle(theme.forest)
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                 }
@@ -668,12 +650,16 @@ struct RouteSuggestionsView: View {
 
                 Text("Always check local rules, weather, trail conditions and water availability before starting.")
                     .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20)
             }
             .padding(TrailSpacing.page)
+        }
+        .background {
+            LinearGradient(colors: [theme.valleyTop, theme.valleyBottom], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
         }
         .accessibilityIdentifier(PlanningAccessibilityID.suggestions)
         .alert(
@@ -689,6 +675,43 @@ struct RouteSuggestionsView: View {
         }
         .navigationTitle("Your routes")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var resultsHeader: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let location = suggestions.first?.route.location, !location.isEmpty,
+                       suggestions.allSatisfy({ $0.route.location == location }) {
+                        Text(location).font(.subheadline.weight(.semibold))
+                    }
+                    Text(LocalizedStringKey(routeCountTitle))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                WanderfulMascot().frame(width: 72, height: 86)
+            }
+            .foregroundStyle(theme.ink)
+            .padding(18)
+            .frame(maxWidth: .infinity)
+            .background(theme.skyTop, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Built around “\(prompt)”")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(theme.ink)
+                    .lineLimit(RouteSuggestionsHeaderLayoutPolicy.lineLimit(for: dynamicTypeSize))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(PlanningAccessibilityID.requestSummary)
+                if let understanding, understanding.hasPlanningDetails {
+                    IntentUnderstandingView(understanding: understanding, style: .results)
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(SpeechCardShape(cornerRadius: 24).fill(theme.surface))
+        }
     }
 
     private var isGerman: Bool { languageController.language == .german }

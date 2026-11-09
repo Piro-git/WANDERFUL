@@ -28,3 +28,13 @@ Simulator builds and fixture checks do not prove live routing, physical-device a
 Simulator build-for-testing succeeded. Branch units: 1024 passed, 9 failed, 3 skipped. All failures are in the baseline set; the baseline-only cancellation timing failure passed on the branch. This establishes no new failing unit-test case, not a fully green suite.
 
 Added a focused UI test for the route-shape selection surviving tab switches; execution follows with the screen checks.
+
+## Results checkpoint
+
+- 69 focused unit tests passed (photo eligibility/resolver/nearby search, map thumbnails, route accessibility and release surfaces). The pre-existing accessibility source assertion now targets the actual card component instead of its former file.
+- Core UI: composer, route-shape selection across tabs, three loop options and point-to-point production actions passed.
+- Final results UI: all five photo-failure modes, largest German text, photo-to-map swipe and localized route copy/statistics passed. The source-flow test passed for English, then failed opening the source sheet in the **old German detail** (not the result card). This remains a step-3 check; the suite is not reported as fully green.
+- Screenshot QA found and corrected a loaded-gallery page mismatch and oversized overlay labels. The media header now uses the native page-style TabView, resets when gallery identities change and has a bounded hit region. Accessibility text moves below media; comparison labels move above it at large sizes.
+- Dark appearance and full detail/packing verification follow in step 3. Spoken VoiceOver and live provider calls have not been tested.
+
+Screenshots in `screenshots/` are real simulator captures with explicit offline test fixtures. The cyan/yellow image says SYNTHETIC UI FIXTURE; it is not a place photograph. The route geometry/stats shown there are test data, not proof of a real supported route.
