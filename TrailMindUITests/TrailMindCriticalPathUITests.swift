@@ -986,6 +986,22 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testTrailBuddyGuidanceInLightAndDark() {
+        for (name, arguments) in [("light", [String]()), ("dark", ["--trailmind-ui-dark-mode"])] {
+            let app = launch(.guidanceDirect, extraArguments: arguments)
+            XCTAssertTrue(element("guidance.progress", in: app).waitForExistence(timeout: 8))
+            XCTAssertTrue(element("guidance.nextInstruction", in: app).exists)
+            XCTAssertTrue(app.buttons["guidance.pause"].exists)
+            captureScreen(named: "trailbuddy-" + name + "-guidance")
+            let keep = app.alerts.buttons["Keep Guiding"].firstMatch
+            XCTAssertTrue(tap(app.buttons["guidance.end"], until: keep, timeout: 8))
+            keep.tap()
+            XCTAssertTrue(app.buttons["guidance.pause"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testRouteGuidanceAccessibilitySurfacesRemainUsable() {
         let accessibleApp = launch(
             .guidanceDirect,

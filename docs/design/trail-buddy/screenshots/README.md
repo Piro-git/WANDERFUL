@@ -10,3 +10,5 @@ Real captures on the existing iPhone 17 Pro / iOS 26.5. Home uses the determinis
 See `../VERIFICATION.md` for failures, fixes and checks not performed.
 
 Final detail QA adds `light-*.png` and `dark-*.png` for home, results, detail and packing. `detail-photo-light.png` uses the labeled synthetic image fixture; `story-xxxl.png` shows the synthetic backend-story fixture without changing its text. These verify layout and interactions only. Narrative language follows the prompt; interface labels follow the selected app language.
+
+`guidance-light.png` and `guidance-dark.png` show the final heading-up map, mapped-turn banner and decorative mascot on measured progress. Their position/progress data are synthetic GPS fixtures; they do not establish physical-device navigation acceptance. No Ask your guide UI was added.

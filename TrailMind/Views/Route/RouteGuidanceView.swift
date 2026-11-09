@@ -12,6 +12,7 @@ struct RouteGuidanceView: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    @Namespace private var mapScope
     @State private var model: RouteGuidanceModel
     @State private var cameraPosition: MapCameraPosition
     @State private var showEndConfirmation = false
@@ -34,10 +35,18 @@ struct RouteGuidanceView: View {
     var body: some View {
         ZStack {
             guidanceMap
+                .overlay(alignment: .trailing) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        MapCompass(scope: mapScope).frame(width: 44, height: 44).contentShape(.circle).padding(.trailing, 14)
+                    }
+                }
                 .ignoresSafeArea()
 
-            VStack(spacing: 0) {
+            VStack(spacing: 10) {
                 topStatusBar
+                if showsReliableInstruction, !dynamicTypeSize.isAccessibilitySize {
+                    nextInstruction
+                }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 14)
@@ -83,8 +92,11 @@ struct RouteGuidanceView: View {
     private var guidanceMap: some View {
         Map(
             position: $cameraPosition,
-            interactionModes: [.pan, .zoom, .rotate]
+            interactionModes: [.pan, .zoom, .rotate],
+            scope: mapScope
         ) {
+            MapPolyline(coordinates: routeCoordinates)
+                .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
             MapPolyline(coordinates: routeCoordinates)
                 .stroke(
                     theme.forest,
@@ -135,7 +147,6 @@ struct RouteGuidanceView: View {
             )
         )
         .mapControls {
-            MapCompass()
             MapScaleView()
         }
         .accessibilityElement(children: .ignore)
@@ -306,7 +317,9 @@ struct RouteGuidanceView: View {
                     .font(.footnote.weight(.semibold))
             }
             .accessibilityIdentifier("guidance.offline.prepare")
-            nextInstruction
+            if dynamicTypeSize.isAccessibilitySize, showsReliableInstruction { nextInstruction }
+            if model.snapshot == nil { locatingInstruction }
+            if let progress = model.snapshot?.metrics.progressFraction { buddyProgress(progress) }
             metrics
         }
     }
@@ -318,47 +331,80 @@ struct RouteGuidanceView: View {
         return model.isLocationDelayed || connectivity.status == .unavailable
     }
 
-    private var nextInstruction: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text("WHAT’S NEXT")
-                .font(.caption.weight(.bold))
-                .tracking(0.8)
-                .foregroundStyle(theme.moss)
+    /// Never promote an old turn above a stale-location or off-route warning.
+    private var showsReliableInstruction: Bool {
+        guard model.phase == .guiding, !model.isLocationDelayed,
+              let snapshot = model.snapshot else { return false }
+        if case .onRoute = snapshot.adherence { return true }
+        return false
+    }
 
+    private var nextInstruction: some View {
+        HStack(alignment: .top, spacing: 16) {
             if let instruction = model.snapshot?.nextInstruction {
-                Text(instruction.text)
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(theme.graphite)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let streetName = instruction.streetName {
-                    Text(streetName)
-                        .font(.subheadline)
-                        .foregroundStyle(theme.secondaryText)
+                let sign = model.route.routeInstructions.first { $0.id == instruction.id }?.sign
+                Image(systemName: RouteGuidanceVisuals.symbol(for: sign))
+                    .font(.system(.largeTitle, weight: .bold))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    if let distance = model.nextInstructionDistanceLabel {
+                        Text(distance)
+                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                            .monospacedDigit()
+                    }
+                    Text(instruction.text).font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let street = instruction.streetName, !instruction.text.localizedCaseInsensitiveContains(street) {
+                        Text(street).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                if let distance = model.nextInstructionDistanceLabel {
-                    Label(distance, systemImage: "signpost.right.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(theme.forest)
-                }
-            } else if model.snapshot == nil {
-                Text("Finding your position")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(theme.graphite)
-                Text("Start here with a precise reading. Active guidance continues during app changes and screen lock.")
-                    .font(.subheadline)
-                    .foregroundStyle(theme.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text("Follow the mapped route")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(theme.graphite)
-                Text("No mapped routing instruction is available here. Check the map and local signs.")
-                    .font(.subheadline)
-                    .foregroundStyle(theme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Follow the mapped route").font(.headline)
+                    Text("No mapped routing instruction is available here. Check the map and local signs.")
+                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
+        .foregroundStyle(.white)
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.brandFillBright, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: theme.cardShadow, radius: 14, y: 6)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("guidance.nextInstruction")
+    }
+
+    private var locatingInstruction: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Finding your position").font(.headline)
+            Text("Waiting for a fresh, precise location before showing progress and mapped turns.")
+                .font(.subheadline).foregroundStyle(theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func buddyProgress(_ fraction: Double) -> some View {
+        let progress = fraction.isFinite ? min(max(fraction, 0), 1) : 0
+        return GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(theme.field).frame(height: 8)
+                Capsule().fill(theme.meadow)
+                    .frame(width: proxy.size.width * progress, height: 8)
+                WanderfulMascot()
+                    .frame(width: 32, height: 38)
+                    .padding(4)
+                    .background(theme.surface, in: Circle())
+                    .offset(x: min(max(proxy.size.width * progress - 20, 0), max(proxy.size.width - 40, 0)))
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 46)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Route progress")
+        .accessibilityValue(model.progressLabel)
+        .accessibilityIdentifier("guidance.progress")
     }
 
     @ViewBuilder
@@ -385,12 +431,7 @@ struct RouteGuidanceView: View {
                 .font(.caption)
                 .foregroundStyle(theme.secondaryText)
         }
-        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            theme.warmWhite.opacity(0.82),
-            in: RoundedRectangle(cornerRadius: 15, style: .continuous)
-        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(label): \(value)")
     }
@@ -466,7 +507,7 @@ struct RouteGuidanceView: View {
             Label("End", systemImage: "stop.fill")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(GuidanceSecondaryButtonStyle(theme: theme))
+        .buttonStyle(GuidanceSecondaryButtonStyle(theme: theme, isDestructive: true))
         .accessibilityLabel("End Route Guidance")
         .accessibilityIdentifier("guidance.end")
     }
@@ -703,19 +744,19 @@ struct RouteGuidanceView: View {
     }
 
     private func recenter(on coordinate: Coordinate) {
-        let latitudeSpan = 0.012
-        let position = MapCameraPosition.region(
-            MKCoordinateRegion(
-                center: CLLocationCoordinate2D(
-                    latitude: coordinate.latitude - latitudeSpan * 0.28,
-                    longitude: coordinate.longitude
-                ),
-                span: MKCoordinateSpan(
-                    latitudeDelta: latitudeSpan,
-                    longitudeDelta: latitudeSpan
-                )
-            )
-        )
+        let path = model.route.path
+        let index = model.snapshot?.projection.segmentIndex
+        let heading: Double
+        if let index, path.indices.contains(index), path.indices.contains(index + 1) {
+            heading = RouteGuidanceVisuals.heading(from: path[index], to: path[index + 1]) ?? 0
+        } else {
+            heading = 0
+        }
+        // Orientation follows the mapped route segment, not an invented device compass reading.
+        let position = MapCameraPosition.camera(MapCamera(
+            centerCoordinate: mapCoordinate(coordinate), distance: 900, heading: heading, pitch: 0
+        ))
+
         if reduceMotion {
             cameraPosition = position
         } else {
@@ -745,17 +786,50 @@ private struct GuidancePrimaryButtonStyle: ButtonStyle {
 
 private struct GuidanceSecondaryButtonStyle: ButtonStyle {
     let theme: TrailTheme
+    var isDestructive = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .foregroundStyle(theme.forest)
+            .foregroundStyle(isDestructive ? Color.red : theme.forest)
             .padding(.horizontal, 12)
             .frame(minHeight: 52)
             .background(
-                theme.mossSoft.opacity(configuration.isPressed ? 0.5 : 0.72),
+                (isDestructive ? Color.red.opacity(configuration.isPressed ? 0.2 : 0.12) : theme.mossSoft.opacity(configuration.isPressed ? 0.5 : 0.72)),
                 in: RoundedRectangle(cornerRadius: 16, style: .continuous)
             )
             .contentShape(Rectangle())
+    }
+}
+
+/// GraphHopper sign constants: https://github.com/graphhopper/graphhopper/blob/master/web-api/src/main/java/com/graphhopper/util/Instruction.java
+/// Unknown codes carry no invented left/right instruction.
+enum RouteGuidanceVisuals {
+    static func symbol(for sign: Int?) -> String {
+        switch sign {
+        case -3, -2: "arrow.turn.up.left"
+        case -1, -7: "arrow.up.left"
+        case 0: "arrow.up"
+        case 1, 7: "arrow.up.right"
+        case 2, 3: "arrow.turn.up.right"
+        case -8, 8, -98: "arrow.uturn.backward"
+        case 4: "flag.checkered"
+        case 5: "mappin"
+        case -6, 6: "arrow.trianglehead.2.clockwise.rotate.90"
+        default: "location"
+        }
+    }
+
+    static func heading(from start: Coordinate, to end: Coordinate) -> Double? {
+        guard [start.latitude, start.longitude, end.latitude, end.longitude].allSatisfy(\.isFinite),
+              abs(start.latitude) <= 90, abs(end.latitude) <= 90,
+              abs(start.longitude) <= 180, abs(end.longitude) <= 180 else { return nil }
+        let radians = Double.pi / 180
+        let first = start.latitude * radians, second = end.latitude * radians
+        let delta = (end.longitude - start.longitude) * radians
+        let y = sin(delta) * cos(second)
+        let x = cos(first) * sin(second) - sin(first) * cos(second) * cos(delta)
+        guard abs(x) + abs(y) > 1e-12 else { return nil }
+        return (atan2(y, x) / radians + 360).truncatingRemainder(dividingBy: 360)
     }
 }

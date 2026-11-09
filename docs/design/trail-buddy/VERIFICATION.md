@@ -51,3 +51,13 @@ Merged `a07abda` before detail edits. All 83 dynamic-research / saved-route nati
 - End-to-end light and dark flow passed, including map presentation, hidden detail tab bar, packing-list access, changing a packed state and restoring it. The final visual run was repeated after removing the overlap that covered map attribution. GPX system handoff passed.
 - The backend narrative strings, order, providers and spoken prefixes are unchanged. “Stop photos” and “Route points” distinguish the adjacent photo/waypoint content from “Along the way”. Weather remains behind the existing validated flag; finite elevation and actual decoded stop images gate optional cards.
 - QA snapshots are committed under `screenshots/`: normal light/dark home, results, detail and packing, a synthetic photo detail, and the largest story layout. VoiceOver structure/labels were checked through runtime accessibility trees and UI tests; spoken VoiceOver and physical-device guidance were not tested.
+
+## Guidance checkpoint — final results
+
+- 41 focused native tests passed: guidance geometry/model/temporal/location stream behavior, plus presentation tests for unknown signs and bearings including the date line. Routing and location-service behavior remain unchanged.
+- All 7 existing guidance UI flows passed. A new light/dark visual test passed, including keeping guidance after End confirmation. After relocating/bounding the scoped native compass, the large-type dark/increased-contrast/reduced-motion test, pause/resume/end flow and light/dark visual test passed again.
+- Screenshot review caught the compass near the status area and corrected its placement. A direct one-shot cancellation tap was transiently missed in a dark visual run; the final test uses the suite’s existing bounded tap-until-navigation helper and passed. No unresolved final focused UI failure remains.
+- Turn banner is shown only with fresh on-route guidance; existing off-route/stale/permission/completion states remain. Progress and remaining estimates come from the existing model. The map follows the route-segment bearing, not an invented device heading. No arrival time, remaining ascent, POI facts or guide-chat UI is fabricated.
+- `guidance-light.png` / `guidance-dark.png` are final simulator captures of explicit synthetic route/GPS fixtures. VoiceOver labels, grouping, controls and text-size layout were checked through UI tests/runtime trees; spoken VoiceOver, real GPS, live routing and physical-device behavior remain untested.
+
+The full suite is **not** claimed green: the earlier full baseline/branch counts remain the comparison record. Later focused suites above passed. No deployment or database operation was performed by this task.

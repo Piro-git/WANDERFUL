@@ -1110,3 +1110,24 @@ final class RouteLocationStreamSourceTests: XCTestCase {
         XCTAssertEqual(stopCount, stopsBeforeCancellation + 1)
     }
 }
+
+@MainActor
+final class RouteGuidanceVisualsTests: XCTestCase {
+    func testUnknownTurnNeverBecomesADirectionalArrow() {
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: nil), "location")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: -99), "location")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: 999), "location")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: -2), "arrow.turn.up.left")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: 2), "arrow.turn.up.right")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: 4), "flag.checkered")
+    }
+
+    func testMappedHeadingHandlesCardinalDirectionsAndTheDateLine() throws {
+        let origin = Coordinate(latitude: 0, longitude: 0)
+        XCTAssertEqual(try XCTUnwrap(RouteGuidanceVisuals.heading(from: origin, to: Coordinate(latitude: 1, longitude: 0))), 0, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(RouteGuidanceVisuals.heading(from: origin, to: Coordinate(latitude: 0, longitude: 1))), 90, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(RouteGuidanceVisuals.heading(from: Coordinate(latitude: 0, longitude: 179.9), to: Coordinate(latitude: 0, longitude: -179.9))), 90, accuracy: 0.001)
+        XCTAssertNil(RouteGuidanceVisuals.heading(from: origin, to: origin))
+        XCTAssertNil(RouteGuidanceVisuals.heading(from: origin, to: Coordinate(latitude: .nan, longitude: 0)))
+    }
+}

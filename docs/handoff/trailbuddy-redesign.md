@@ -23,8 +23,16 @@ Branch: `claude/trailbuddy-redesign`; sole writer. Continue here, no rebase / fo
 - Initial UI findings (gallery page mismatch, large-type overlays, hit region and inherited accessibility IDs) were corrected and retested. Apple Maps attribution is not covered by the detail panel.
 - Actual simulator screenshots and exact baseline failures: `docs/design/trail-buddy/VERIFICATION.md` and `screenshots/` beside it. Routes/photos there are explicit synthetic test fixtures, not live-route evidence.
 
-## Next
+## Guidance checkpoint — complete
 
-Step 4 is now eligible: style guidance turn banner and bottom progress bar with the decorative mascot, retaining permission, pause/resume/end, stale/off-route and completion states. Use existing measured progress and estimates only. Do **not** build Ask your guide or its teaser: no sourced-facts chat backend exists.
+- Turn banner uses existing mapped instructions and verified sign codes, with a neutral icon for unknown codes. It is suppressed for stale/off-route/paused states. Accessibility sizes keep the instruction in the scrollable bottom summary.
+- Heading-up orientation follows the mapped segment at the current projection. It is **not** a new device-compass/heading measurement; the GPS position dot remains a position marker. Native compass controls are scoped to this map, bounded to 44 points and placed away from the status bar.
+- Decorative Trail Buddy sits on the existing measured-progress bar. Remaining distance, estimated remaining time and progress use existing model data. No invented arrival time, remaining climb, POI facts, guide teaser or Ask your guide chat.
+- 41 navigation units passed, including unknown instruction signs, invalid/degenerate bearings and date-line direction. All 7 existing guidance UI flows passed: permissions, reduced accuracy, restrictions, off-route, completion, accessibility and pause/resume/end. Final rechecks after compass placement passed for accessibility, the full control flow and light/dark guidance (including cancelling End).
+- Final screenshots: `guidance-light.png` and `guidance-dark.png` in the QA folder. Earlier UI findings/failing runs are recorded in the verification report; final focused checks pass.
 
-After guidance checks, review, update this handoff, commit/push and verify remote; open a draft PR against main. No physical-device, live-provider or spoken VoiceOver validation has been performed. Build data/logs stay in the task user cache, and the existing iPhone 17 Pro is reused. Stop new large builds below 5 GB free.
+## Publication / limitations
+
+All requested implementation steps are complete; open the requested draft PR against main after this reviewed checkpoint is pushed. Main advanced from `a07abda` to `0b5614f` with one handoff document only; incorporate that documentation merge without changing the tested app source.
+
+The last full unit run is the merge-baseline comparison above, not a claim that the entire suite is green. Later scoped checks pass; original baseline failures remain documented. No physical-device, live-provider or spoken VoiceOver validation. No deployment, database change or merge to main. Build data/logs stay in the task cache; the existing iPhone 17 Pro was reused, no simulator created, final free space was above 9 GB.
