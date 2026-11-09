@@ -56,15 +56,24 @@
 
 ## Checks
 
-- Backend `node scripts/run-tests.js`: see PR body for the final run (baseline on
-  main: 2221 tests / 9 failing; branch adds 8 tests, same 9 failing).
-  New `test/guideStory.test.js` with `test/fixtures/guideStory20261109.json`:
-  recorded production answer Ilsenburg → Brocken (2026-11-09, coordinator run),
-  recorded Wikidata entities, and a **synthetic** Yosemite path (live Yosemite
-  still returns `research_no_acceptable_route`; its km/Hm are test values).
-- iOS: dedicated simulator `guide-story-sim` (deleted afterwards); see PR body.
+- Backend `node scripts/run-tests.js`: 2229 tests, 9 failing — the same 9 test
+  names as unchanged `main` b8e3f8f (2221 tests / 9 failing, measured first).
+  `scripts/check-javascript.js`: 547 files, no failures.
+  New `test/guideStory.test.js` (7) and one planner test in `wishCoverage.test.js`
+  (narrator valid / throws / invents a number / unsafe claim / never answers →
+  route kept, application text; budgeted lane never calls it). Fixture
+  `test/fixtures/guideStory20261109.json`: recorded production answer Ilsenburg →
+  Brocken (2026-11-09, coordinator run), recorded Wikidata entities, and a
+  **synthetic** Yosemite path (live Yosemite still returns
+  `research_no_acceptable_route`; its km/Hm/way names are test values).
+- iOS (own simulator iPhone 16 Pro / iOS 26.5, deleted afterwards, serial runs):
+  DynamicResearchPlanningClientTests, SavedRouteStoreTests, RouteLocalizedCopyTests,
+  RoutePlanningEvidenceTests — 93/93; RouteWishCoverageUITests 2/2;
+  RouteGuideStoryUITests 2/2, re-run after the accessibility-size layout fix (marker
+  above the text at accessibility sizes; screenshot checked at XXXL). Full iOS suite
+  not run. An earlier run failed only because the Mac disk was full.
 - Not run: live planning (daily limit belongs to the coordinator), live Gemini
-  narration, physical device.
+  narration (off by default), physical device.
 
 ## Remaining and next action
 
