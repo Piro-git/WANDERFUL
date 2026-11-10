@@ -14,3 +14,5 @@ Final detail QA adds `light-*.png` and `dark-*.png` for home, results, detail an
 `guidance-light.png` and `guidance-dark.png` show the final heading-up map, mapped-turn banner and decorative mascot on measured progress. Their position/progress data are synthetic GPS fixtures; they do not establish physical-device navigation acceptance. No Ask your guide UI was added.
 
 PR #9 review round replaces all affected captures after the compact header/format/attribution fixes. `light-results-last.png` and `dark-results-last.png` show bottom clearance; `guidance-xxxl-dark.png` records the largest guidance layout. Normal result captures assert all first-card measurements above Plan and horizontal bounds before capture, with a settled push transition.
+
+Loading follow-up: `loading-light.png`, `loading-dark.png`, `loading-xxxl-reduced-motion.png` (German), and `loading-xxxl-stages.png` verify the actual held offline planning state and reachable cancel/stages. `loading-motion.mp4` is a 4.8-second crop of the decorative mascot scene from a real simulator recording. The sketch is an illustration, not route geometry or provider progress.

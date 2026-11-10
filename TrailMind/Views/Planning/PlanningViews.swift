@@ -19,127 +19,218 @@ enum PlanningAccessibilityID {
 }
 
 struct GeneratingRouteView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let planner: PlannerViewModel
+    @ScaledMetric(relativeTo: .subheadline) private var stageIconSize: CGFloat = 22
 
     var body: some View {
-        VStack(spacing: 30) {
-            Spacer()
-
-            ZStack {
-                Circle()
-                    .stroke(theme.moss.opacity(0.72), lineWidth: 20)
-                    .frame(width: 170, height: 170)
-
-                Circle()
-                    .trim(from: 0, to: progressFraction)
-                    .stroke(
-                        AngularGradient(colors: [theme.moss, theme.forestBright, theme.moss], center: .center),
-                        style: StrokeStyle(lineWidth: 20, lineCap: .round)
-                    )
-                    .frame(width: 170, height: 170)
-                    .rotationEffect(.degrees(-90))
-                    .animation(
-                        reduceMotion ? nil : .smooth(duration: 0.6),
-                        value: planner.completedGenerationStageCount
-                    )
-
-                Image(systemName: "point.bottomleft.forward.to.point.topright.scurvepath")
-                    .font(.system(size: 46, weight: .medium))
-                    .foregroundStyle(theme.forest)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-
-            VStack(spacing: 10) {
-                Text(currentTitle)
-                    .font(.trailSection)
-                    .contentTransition(.numericText())
-                    .id(currentTitle)
-                    .transition(.blurReplace)
-
-                if let understanding = planner.understanding, understanding.summary != nil {
-                    IntentUnderstandingView(understanding: understanding)
-                        .padding(.horizontal, 30)
-                        .transition(.opacity)
-                } else {
-                    Text("“\(planner.prompt)”")
-                        .font(.subheadline)
-                        .foregroundStyle(theme.secondaryText)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                        .padding(.horizontal, 30)
-                }
-            }
-
-            VStack(spacing: 12) {
-                ForEach(planner.generationStages) { stage in
-                    HStack {
-                        stageIndicator(for: stage.status)
-                            .frame(width: 20, height: 20)
-                        Text(stage.title)
-                            .font(.subheadline)
-                            .foregroundStyle(textColor(for: stage.status))
-                        Spacer()
-                    }
-                }
-            }
-            .trailCard()
-            .padding(.horizontal, TrailSpacing.page)
-
-            Spacer()
-
-            VStack(spacing: 12) {
-                Text(planner.generationFooter)
-                    .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
-
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
                 Button("Cancel", role: .cancel, action: planner.cancelGeneration)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.forest)
+                    .font(.headline)
+                    .foregroundStyle(theme.ink)
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 48)
+                    .background(theme.surface, in: Capsule())
                     .accessibilityIdentifier(PlanningAccessibilityID.cancel)
             }
-            .padding(.bottom, 20)
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 10)
+
+            ScrollView {
+                VStack(spacing: 18) {
+                    TrailBuddyPlanningScene()
+                        .frame(height: dynamicTypeSize.isAccessibilitySize ? 150 : 180)
+
+                    VStack(spacing: 10) {
+                        Text(isGerman ? "Deine Route entsteht" : "Planning your route")
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(theme.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(currentTitle)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.inkSecondary)
+                            .accessibilityIdentifier("planning.currentStage")
+                        Text("“\(planner.prompt)”")
+                            .font(.subheadline)
+                            .foregroundStyle(theme.inkSecondary)
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(16)
+                    .frame(maxWidth: .infinity)
+                    .background(SpeechCardShape(cornerRadius: 22).fill(theme.surface))
+
+                    if let understanding = planner.understanding, understanding.summary != nil {
+                        DisclosureGroup(isGerman ? "Deine Anfrage" : "Your request") {
+                            IntentUnderstandingView(understanding: understanding, style: .results)
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(theme.ink)
+                        .padding(16)
+                        .background(theme.surface, in: RoundedRectangle(cornerRadius: 20))
+                    }
+
+                    VStack(spacing: 0) {
+                        ForEach(planner.generationStages) { stage in
+                            HStack(alignment: .top, spacing: 12) {
+                                stageIndicator(for: stage.status)
+                                    .font(.system(size: stageIconSize, weight: .semibold))
+                                    .frame(width: stageIconSize, height: stageIconSize)
+                                    .accessibilityHidden(true)
+                                Text(stageTitle(stage))
+                                    .font(.subheadline.weight(stage.status == .active ? .bold : .medium))
+                                    .foregroundStyle(stage.status == .pending ? theme.inkSecondary : theme.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 13)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityValue(statusLabel(stage.status))
+                            .accessibilityIdentifier("planning.stage.\(stage.stage.rawValue)")
+                            if stage.id != planner.generationStages.last?.id { Divider() }
+                        }
+                        Divider().padding(.vertical, 8)
+                        Text(isGerman ? "Start und Ziel suchen · Route auf kartierten Wegen berechnen" : planner.generationFooter)
+                            .font(.caption)
+                            .foregroundStyle(theme.inkSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .wanderfulCard()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, WanderfulTabBar.barHeight + WanderfulTabBar.humpRise + 28)
+            }
         }
+        .background {
+            LinearGradient(colors: [theme.valleyTop, theme.valleyBottom], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(PlanningAccessibilityID.loading)
     }
 
+    private var isGerman: Bool { languageController.language == .german }
     private var currentTitle: String {
-        planner.generationStages.first { $0.status == .active }?.title
-            ?? "Preparing your route"
+        planner.generationStages.first { $0.status == .active }.map(stageTitle)
+            ?? (isGerman ? "Route wird vorbereitet" : "Preparing your route")
     }
 
-    private var progressFraction: CGFloat {
-        guard !planner.generationStages.isEmpty else { return 0 }
-        return CGFloat(planner.completedGenerationStageCount) / CGFloat(planner.generationStages.count)
+    private func stageTitle(_ stage: PlannerViewModel.GenerationStageState) -> String {
+        guard isGerman else { return stage.title }
+        switch stage.stage {
+        case .understanding: return "Deine Anfrage verstehen"
+        case .locations: return "Start und Ziel finden"
+        case .routing: return "Die Route berechnen"
+        case .preparation: return "Karte und Routendetails vorbereiten"
+        }
     }
 
     @ViewBuilder
     private func stageIndicator(for status: PlannerViewModel.GenerationStageStatus) -> some View {
         switch status {
         case .completed:
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(theme.moss)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.meadowText)
         case .active:
-            ProgressView()
-                .controlSize(.small)
-                .tint(theme.moss)
+            WanderfulIconImage(.spark, size: 22, relativeTo: .subheadline).foregroundStyle(theme.meadowText)
         case .pending:
-            Image(systemName: "circle")
-                .foregroundStyle(theme.secondaryText.opacity(0.3))
+            Image(systemName: "circle").foregroundStyle(theme.inkSecondary.opacity(0.6))
         case .failed:
-            Image(systemName: "exclamationmark.circle.fill")
-                .foregroundStyle(theme.warning)
+            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(theme.warning)
         }
     }
 
-    private func textColor(for status: PlannerViewModel.GenerationStageStatus) -> Color {
+    private func statusLabel(_ status: PlannerViewModel.GenerationStageStatus) -> String {
         switch status {
-        case .active, .completed, .failed:
-            theme.graphite
-        case .pending:
-            theme.secondaryText.opacity(0.55)
+        case .completed: isGerman ? "Abgeschlossen" : "Completed"
+        case .active: isGerman ? "In Bearbeitung" : "In progress"
+        case .pending: isGerman ? "Ausstehend" : "Pending"
+        case .failed: isGerman ? "Fehlgeschlagen" : "Failed"
         }
+    }
+}
+
+/// A decorative planning doodle, never a map or a claim about the route being built.
+/// Native phases stop with the view; Reduce Motion/background removes the animator entirely.
+private struct TrailBuddyPlanningScene: View {
+    @Environment(TrailTheme.self) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 30).fill(theme.skyTop)
+            Ellipse().fill(theme.meadow.opacity(0.18))
+                .frame(width: 230, height: 30).offset(y: 77)
+
+            planningSketch
+                .frame(width: 125, height: 90)
+                .rotationEffect(.degrees(-12))
+                .offset(x: -63, y: 44)
+
+            Group {
+                if reduceMotion || scenePhase != .active {
+                    buddy
+                } else {
+                    buddy.phaseAnimator(PlanningPose.allCases) { content, pose in
+                        content
+                            .scaleEffect(x: pose == .crouch ? 1.04 : 1, y: pose == .crouch ? 0.94 : 1, anchor: .bottom)
+                            .rotationEffect(.degrees(pose.tilt), anchor: .bottom)
+                            .offset(x: pose == .ponder ? -4 : 0, y: pose.lift)
+                    } animation: { pose in
+                        switch pose {
+                        case .ponder: .easeInOut(duration: 1.1)
+                        case .look: .easeInOut(duration: 0.85)
+                        case .crouch: .easeInOut(duration: 0.22)
+                        case .hop: .easeOut(duration: 0.3)
+                        case .rest: .spring(duration: 0.5, bounce: 0.2)
+                        }
+                    }
+                }
+            }
+            .offset(x: 38, y: 0)
+
+            HStack(alignment: .bottom, spacing: 4) {
+                ForEach(0..<3) { index in
+                    Circle().fill(theme.inkSecondary.opacity(0.65))
+                        .frame(width: CGFloat(5 + index * 2), height: CGFloat(5 + index * 2))
+                }
+            }
+            .padding(12)
+            .background(theme.surface, in: Capsule())
+            .offset(x: -38, y: -70)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var buddy: some View { WanderfulMascot().frame(width: 128, height: 156) }
+
+    private var planningSketch: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 14).fill(theme.surface)
+                .overlay { RoundedRectangle(cornerRadius: 14).stroke(theme.outline.opacity(0.5), lineWidth: 1) }
+            Image(systemName: "map")
+                .font(.system(size: 44, weight: .light))
+                .foregroundStyle(theme.meadowText.opacity(0.7))
+            Image(systemName: "pencil.tip")
+                .font(.system(size: 26, weight: .medium))
+                .foregroundStyle(theme.ink)
+                .offset(x: 37, y: 17)
+        }
+    }
+
+    private enum PlanningPose: CaseIterable, Equatable {
+        case ponder, look, crouch, hop, rest
+        var tilt: Double {
+            switch self { case .ponder: -5; case .look: 4; case .crouch: -2; case .hop: 2; case .rest: 0 }
+        }
+        var lift: CGFloat { self == .hop ? -15 : self == .crouch ? 3 : 0 }
     }
 }
 

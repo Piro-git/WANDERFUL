@@ -369,6 +369,34 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testTrailBuddyLoadingAndCancellationAcrossAppearances() {
+        let variants: [(String, [String])] = [
+            ("light", []),
+            ("dark", ["--trailmind-ui-dark-mode"]),
+            ("xxxl-reduced-motion", accessibilityStressArguments + ["-wanderful.interfaceLanguage", "de"])
+        ]
+        for (name, arguments) in variants {
+            let app = launch(.core, extraArguments: arguments + ["--trailmind-ui-hold-generation"])
+            tapHomeExample("home.example.loop", in: app, until: element("planning.loading", in: app))
+            XCTAssertTrue(element("planning.stage.2", in: app).waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts[name.contains("xxxl") ? "Deine Route entsteht" : "Planning your route"].exists)
+            captureScreen(named: "trailbuddy-loading-" + name)
+            if name == "light" { Thread.sleep(forTimeInterval: 6) } // Visual recording of a complete motion cycle.
+            let cancel = app.buttons["generation.cancel"]
+            XCTAssertTrue(cancel.isHittable)
+            XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
+            if name.contains("xxxl") {
+                XCTAssertTrue(waitUntilHittable(element("planning.stage.3", in: app), in: app, maximumSwipes: 10))
+                captureScreen(named: "trailbuddy-loading-xxxl-stages")
+            }
+            cancel.tap()
+            XCTAssertTrue(element("planning.cancelled", in: app).waitForExistence(timeout: 5))
+            XCTAssertFalse(element("planning.loading", in: app).exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testTrailBuddyScreensInLightAndDark() {
         for (name, arguments) in [("light", [String]()), ("dark", ["--trailmind-ui-dark-mode"])] {
             let app = launch(.core, extraArguments: arguments)
