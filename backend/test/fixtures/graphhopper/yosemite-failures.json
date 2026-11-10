@@ -1,0 +1,58 @@
+{
+  "fixtureKind": "synthetic failure simulation; not a live provider recording or verified route",
+  "points": [
+    [
+      -119.577,
+      37.745
+    ],
+    [
+      -119.571,
+      37.75
+    ]
+  ],
+  "unavailableProfile": {
+    "message": "The requested profile 'hike' does not exist.",
+    "hints": [
+      {
+        "message": "Available profiles: [foot, bike]",
+        "details": "java.lang.IllegalArgumentException"
+      }
+    ]
+  },
+  "missingStart": {
+    "message": "Cannot find point 0: fixture start",
+    "hints": [
+      {
+        "message": "Cannot find point 0",
+        "details": "com.graphhopper.util.exceptions.PointNotFoundException",
+        "point_index": 0
+      }
+    ]
+  },
+  "missingEnd": {
+    "message": "Cannot find point 1: fixture destination",
+    "hints": [
+      {
+        "message": "Cannot find point 1",
+        "details": "com.graphhopper.util.exceptions.PointNotFoundException",
+        "point_index": 1
+      }
+    ]
+  },
+  "outsideCoverage": {
+    "message": "Point 0 is out of bounds",
+    "hints": [
+      {
+        "details": "com.graphhopper.util.exceptions.PointOutOfBoundsException"
+      }
+    ]
+  },
+  "disconnected": {
+    "message": "Connection between locations not found",
+    "hints": [
+      {
+        "details": "com.graphhopper.util.exceptions.ConnectionNotFoundException"
+      }
+    ]
+  }
+}

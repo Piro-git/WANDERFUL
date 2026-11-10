@@ -285,6 +285,9 @@ function normalizeEndpointError(error) {
   if (["request_cancelled", "cancelled"].includes(error?.code)) return outdoorAdventureOrchestrationError("cancelled");
   if (["invalid_model_response", "model_did_not_finish_route", "invalid_tool_call", "invalid_tool_arguments", "invalid_place_evidence", "unknown_research_tool", "research_history_limit", "unread_or_unknown_place_id", "web_research_unverified", "web_research_unavailable", "invalid_route_evidence", "quality_review_unavailable", "invalid_quality_review", "active_official_restriction"].includes(error?.code)) return outdoorAdventureOrchestrationError("research_unavailable");
 
+  if (error instanceof RouteError && error.code === "route_not_found") return outdoorAdventureOrchestrationError("research_no_acceptable_route");
+  if (error instanceof RouteError && error.code === "configuration_missing") return outdoorAdventureOrchestrationError("feature_unavailable");
+  if (error instanceof RouteError && error.code === "routing_rate_limited") return outdoorAdventureOrchestrationError("rate_limited");
   if (error instanceof RouteError && error.code === "routing_unavailable") return outdoorAdventureOrchestrationError("routing_unavailable");
   if (error instanceof RouteError && error.code === "unauthorized") {
     return outdoorAdventureOrchestrationError("authorization_failed", { cause: error });

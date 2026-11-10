@@ -29,10 +29,10 @@ test('existing source records are disclosed once; repeated search and resolution
   assert.deepEqual(h.filter(v=>v.type==='thought'||v.type==='function_call').map(JSON.stringify),steps.map(JSON.stringify));
   const current=h.filter(v=>v.type==='function_result');for(let i=0;i<results.length;i++)assert.equal(JSON.stringify(current[i]),results[i]);results.splice(0,results.length,...current.map(JSON.stringify));
   if(turns===2){const reused=values.find(v=>v.reusedDiscovery);assert.ok(reused.recordsAlreadyDisclosed);assert.deepEqual(reused.places,records.map(p=>({id:p.id})));bytes.push({compact:Buffer.byteLength(JSON.stringify(reused)),duplicated:Buffer.byteLength(JSON.stringify({...reused,places:records}))});}
-  if(turns===3){const resolved=values.find(v=>v.state==='resolved');assert.equal(resolved.place.id,records[1].id);assert.ok(resolved.recordsAlreadyDisclosed);assert.equal(resolved.place.source,undefined);}
+  if(turns===3){const resolved=values.find(v=>v.state==='resolved');assert.equal(resolved.place.id,records[1].id);assert.ok(resolved.recordsAlreadyDisclosed);assert.equal(resolved.reusedIdentity,true);assert.equal(resolved.place.source,undefined);}
   const next=[{type:'thought',signature:'opaque-'+turns,content:[{type:'text',text:'provider-state-preserved'}]},turns===1?call('s','search_places',{radiusMeters:7500,kinds:['viewpoint']}):turns===2?call('n','resolve_named_place',{name:records[1].name,radiusMeters:10000,required:true}):call('r','route_itinerary',{placeIds:[records[1].id,records[3].id]})];steps.push(...structuredClone(next));return {steps:next};
  }});
- assert.equal(out.accepted,true);assert.equal(resolutions,1,'bounded category discovery does not establish global unique-name identity');assert.ok(bytes[0].duplicated-bytes[0].compact>8000);t.diagnostic(JSON.stringify({kind:'offline_duplicate_payload_bytes_not_latency',bytes}));
+ assert.equal(out.accepted,true);assert.equal(resolutions,0,'an exact unique name reuses the inspected identity within this request');assert.ok(bytes[0].duplicated-bytes[0].compact>8000);t.diagnostic(JSON.stringify({kind:'offline_duplicate_payload_bytes_not_latency',bytes}));
 });
 
 

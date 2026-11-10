@@ -6,6 +6,7 @@ import {parsePlaces} from '../src/dynamicResearch/places.js';
 import {planDynamicResearch} from '../src/dynamicResearch/planner.js';
 import {createDynamicItineraryRouter} from '../src/dynamicResearch/routing.js';
 import {directOsmCommonsEvidence,licensedCommonsPhoto} from '../src/dynamicResearch/placeMedia.js';
+import {validateQualityReview} from '../src/dynamicResearch/quality.js';
 import {routeError} from '../src/routing/routeErrors.js';
 
 const observedAt=Date.parse('2026-09-30T12:00:00Z');
@@ -175,6 +176,14 @@ test('a final reviewer cannot promote an unsupported safety and water guarantee 
     route:createDynamicItineraryRouter({provider:{route:async()=>graphHopperFixture(path,path)}}),
     reviewPlan:async()=>({decision:'complete',summary:'This route is guaranteed safe and has drinking water.',
       remainingWishes:[],evidenceIds:[]})};
-  await assert.rejects(planDynamicResearch(request(region,'Synthetic walk with a viewpoint'),deps),
-    {code:'invalid_quality_review'});
+  // The reviewer assurance is rejected, while the measured route survives with
+  // application-owned copy (the final-review fallback introduced in 76604a4).
+  assert.throws(()=>validateQualityReview({decision:'complete',summary:'This route is guaranteed safe and has drinking water.',
+    remainingWishes:[],evidenceIds:[]},{selectedPlaces:places}),{code:'invalid_quality_review'});
+  const result=await planDynamicResearch(request(region,'Synthetic walk with a viewpoint'),deps);
+  assert.equal(result.accepted,true);
+  assert.equal(result.qualityReview.reviewedBy,'application');
+  assert.deepEqual(result.path.points.coordinates,line(path).coordinates);
+  assert.equal(result.statistics.distanceMeters,length(path));
+  assert.doesNotMatch(JSON.stringify(result),/guaranteed safe|has drinking water/i);
 });

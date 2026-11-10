@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner.js';
+import {reservedTimeForPhase} from '../src/dynamicResearch/planningTime.js';
 import {createDynamicItineraryRouter} from '../src/dynamicResearch/routing.js';
 import {safePrivateFailure,safePrivateProgress,createPrivatePlanningLogger} from '../src/ownerAccess/privatePlanningDiagnostics.js';
 const degree=180/Math.PI/6371000,p=(x,y)=>({latitude:y*degree,longitude:x*degree});
@@ -17,10 +18,10 @@ async function correctedRun({terminal=false,late=false,corrupt=null}={}) {
  const deps={search:async()=>{time+=20;return places;},interact:async history=>{
   time+=10;seen.push(structuredClone(history));turns++;
   return {steps:[turns===1?fc('s','search_places',{radiusMeters:5000,kinds:['viewpoint']}):fc('r'+turns,'route_itinerary',{placeIds:turns===2?[places[0].id]:places.map(p=>p.id)})]};
- },route:async input=>{routes++;time+=100;const result=await actualRouter(input);if(late)time=119500;return corrupt&&routes===1?{...result,backtrackingEvidence:corrupt}:result;},
+ },route:async input=>{routes++;time+=100;const result=await actualRouter(input);if(late)time=DYNAMIC_LIMITS.deadlineMs-reservedTimeForPhase('route',DYNAMIC_LIMITS.deadlineMs,{reviewPending:true,currentInformationPending:false})-500;return corrupt&&routes===1?{...result,backtrackingEvidence:corrupt}:result;},
  reviewPlan:async()=>{time+=40;return {decision:'complete',summary:'The measured circuit uses sourced places.',remainingWishes:[],evidenceIds:[]};}};
  let result,error;
- try{result=await planDynamicResearch(request,deps,{now:()=>time,limits:{...DYNAMIC_LIMITS,routes:terminal?1:2,deadlineMs:120000},onPrivateDiagnostic:value=>diagnostics.push(safePrivateProgress(value))});}catch(e){error=e;}
+ try{result=await planDynamicResearch(request,deps,{now:()=>time,limits:{...DYNAMIC_LIMITS,routes:terminal?1:2,deadlineMs:DYNAMIC_LIMITS.deadlineMs},onPrivateDiagnostic:value=>diagnostics.push(safePrivateProgress(value))});}catch(e){error=e;}
  return {result,error,routes,turns,seen,diagnostics};
 }
 test('actual validator/router feedback supports a meaningful two-attempt correction within unchanged budgets',async()=>{
