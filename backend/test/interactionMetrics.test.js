@@ -51,11 +51,11 @@ test('successful planner keeps metrics private and snapshots remaining time befo
  const interact=createGeminiResearchInteraction({apiKey:'offline',model:'gemini-3.8-flash',fetchImpl:async(_,init)=>{body=init.body;return new Promise(resolve=>setTimeout(()=>resolve(Response.json({...answer,usage})),1000));}});
  const p=planDynamicResearch(request,{search:async()=>[place],interact,route},{onPrivateDiagnostic:x=>{diagnostic=safePrivateProgress(x);}});
  await tick();t.mock.timers.tick(1000);const result=await p;
- assert.deepEqual(diagnostic.diagnosticModelTurns,[{turn:1,durationMs:1000,requestBytes:Buffer.byteLength(body),callDeadlineMs:30000,remainingPlannerMs:150000,effectiveDeadlineMs:30000,inputTokens:321,outputTokens:42,thoughtTokens:0,thinkingMode:'low'}]);
+ assert.deepEqual(diagnostic.diagnosticModelTurns,[{turn:1,durationMs:1000,requestBytes:Buffer.byteLength(body),callDeadlineMs:30000,remainingPlannerMs:DYNAMIC_LIMITS.deadlineMs,effectiveDeadlineMs:30000,inputTokens:321,outputTokens:42,thoughtTokens:0,thinkingMode:'low'}]);
  for(const field of ['requestBytes','thinkingMode','inputTokens','diagnosticModelTurns','privatePlannerTurns'])assert.ok(!JSON.stringify(result).includes(field));
 });
 
-for(const deadlineMs of [150000,20000])test(`timeout preserves exact pre-request metrics, no usage, once charged; parent bound ${deadlineMs}`,async t=>{
+for(const deadlineMs of [DYNAMIC_LIMITS.deadlineMs,20000])test(`timeout preserves exact pre-request metrics, no usage, once charged; parent bound ${deadlineMs}`,async t=>{
  t.mock.timers.enable({apis:['setTimeout','Date']});let body,calls=0,routed=0,diagnostic;
  const budget=createPlanningCallBudget({google:11,graphhopper:3,selection:4});
  const interact=createGeminiResearchInteraction({apiKey:'offline',model:'gemini-3.8-flash',fetchImpl:async(_,init)=>{body=init.body;calls++;budget.reserveAttempt('google','itinerary');return new Promise(resolve=>setTimeout(()=>resolve(Response.json({...answer,usage})),31000));}});

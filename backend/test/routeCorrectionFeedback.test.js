@@ -75,6 +75,7 @@ test('malformed, conflicting or unproven provider data cannot supply a correctio
 
 for(const omitRequired of [false,true])test(`optional omission preserves required identity; missing required blocks routing (${omitRequired})`,async()=>{
  const f=fixture(57.2,-4.7);let routes=0,turn=0;
+ f.places.push({...f.places[1],id:'osm:node:4',name:'Synthetic return-side point',coordinate:f.d});
  const router=createDynamicItineraryRouter({provider:{route:async input=>{routes++;return f.response(input.points);}}});
  const pending=planDynamicResearch(f.request,{search:async()=>f.places,route:router,resolve:async()=>({state:'resolved',place:f.places[1]}),interact:async history=>{
   if(++turn===1)return {steps:[call('required','resolve_named_place',{name:f.places[1].name,radiusMeters:5000,required:true})]};
@@ -82,10 +83,11 @@ for(const omitRequired of [false,true])test(`optional omission preserves require
   const feedback=JSON.parse(history.filter(s=>s.type==='function_result'&&s.name==='route_itinerary').at(-1).result[0].text);
   assert.deepEqual(feedback.requiredPlaceIds,[f.places[1].id]);
   assert.deepEqual(feedback.unverifiedPlaceIds,[f.places[1].id]);
-  return {steps:[call('omit','route_itinerary',{placeIds:[f.places[omitRequired?2:1].id]})]};
+  // Preserve a sourced return-side shaping point instead of a deletion-only A-B-A loop.
+  return {steps:[call('omit','route_itinerary',{placeIds:omitRequired?[f.places[2].id]:[f.places[1].id,f.places[3].id]})]};
  }},{limits:{...DYNAMIC_LIMITS,routes:2}});
  if(omitRequired){await assert.rejects(pending,e=>e.privatePlannerReason==='required_place_omitted');assert.equal(routes,1);}
- else {const result=await pending;assert.equal(result.accepted,true);assert.deepEqual(result.places.map(p=>p.id),[f.places[1].id]);assert.equal(routes,2);}
+ else {const result=await pending;assert.equal(result.accepted,true);assert.deepEqual(result.places.map(p=>p.id),[f.places[1].id,f.places[3].id]);assert.equal(routes,2);}
 });
 
 test('point-to-point correction keeps endpoints and uses only registered source coordinates',async()=>{

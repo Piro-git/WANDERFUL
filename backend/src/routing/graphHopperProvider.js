@@ -1,6 +1,7 @@
 import {PlanningCallLimitError} from '../dynamicResearch/callBudget.js';
 import { RouteError, routeError } from "./routeErrors.js";
 
+const MAX_SNAP_DISTANCE_METERS = 100;
 const DEFAULT_BASE_URL = "https://graphhopper.com/api/1";
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 60_000;
@@ -45,9 +46,6 @@ export function createGraphHopperProvider(options = {}) {
         }
         throw error;
       }
-      const upstreamRequest = buildGraphHopperRequest(request, configuration, context);
-
-      if(options.onPrivateReplay)await options.onPrivateReplay({type:'provider_request',payload:JSON.parse(upstreamRequest.init.body)});
 
       if (context.signal?.aborted) throw routeError("request_cancelled");
       const circuitToken = circuit.acquire(configuration.circuit);
@@ -75,17 +73,53 @@ export function createGraphHopperProvider(options = {}) {
           circuit.settle(circuitToken, "neutral");
           throw routeError("routing_unavailable", { cause: error });
         }
-        const response = await fetchImpl(upstreamRequest.url, {
-          ...upstreamRequest.init,
-          signal: controller.signal
-        });
-        assertProviderRequestActive({ timedOut, clientSignal: context.signal });
-        const result = await normalizeGraphHopperResponse(response, {
-          signal: controller.signal,
-          maximumResponseBytes: configuration.maximumResponseBytes,
-          maximumErrorResponseBytes: configuration.maximumErrorResponseBytes
-        });
-        assertProviderRequestActive({ timedOut, clientSignal: context.signal });
+        // One profile fallback and one snap recovery at most, sharing the original
+        // timeout/cancellation and the injected fetch's per-dispatch call budget.
+        let currentRequest = request;
+        let snapRecovery = false;
+        let result;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          assertProviderRequestActive({ timedOut, clientSignal: context.signal });
+          const upstreamRequest = buildGraphHopperRequest(currentRequest, configuration, context);
+          if (snapRecovery) {
+            const payload = JSON.parse(upstreamRequest.init.body);
+            // GraphHopper normally snaps to the closest profile-accessible edge.
+            // Its default bridge/tunnel/ferry exclusions can prevent a nearby snap.
+            // This only relaxes snapping; profile access rules still apply.
+            payload.snap_preventions = [];
+            upstreamRequest.init.body = JSON.stringify(payload);
+          }
+          if(options.onPrivateReplay)await options.onPrivateReplay({type:'provider_request',payload:JSON.parse(upstreamRequest.init.body)});
+          assertProviderRequestActive({ timedOut, clientSignal: context.signal });
+          try {
+            const response = await fetchImpl(upstreamRequest.url, {
+              ...upstreamRequest.init,
+              signal: controller.signal
+            });
+            assertProviderRequestActive({ timedOut, clientSignal: context.signal });
+            result = await normalizeGraphHopperResponse(response, {
+              signal: controller.signal,
+              maximumResponseBytes: configuration.maximumResponseBytes,
+              maximumErrorResponseBytes: configuration.maximumErrorResponseBytes
+            });
+          } catch (error) {
+            assertProviderRequestActive({ timedOut, clientSignal: context.signal });
+            const fallback = fallbackProfile(currentRequest);
+            if (error instanceof RouteError && error.providerReason === "profile_unavailable" &&
+                currentRequest.profile !== fallback) {
+              currentRequest = { ...currentRequest, profile: fallback };
+              continue;
+            }
+            if (error instanceof RouteError && error.providerReason === "point_not_found" && !snapRecovery) {
+              snapRecovery = true;
+              continue;
+            }
+            throw error;
+          }
+          assertProviderRequestActive({ timedOut, clientSignal: context.signal });
+          if (snapRecovery) validateRecoveredSnaps(result, request.points);
+          break;
+        }
         if(options.onPrivateReplay)await options.onPrivateReplay({type:'provider_response',response:result});
         circuit.settle(circuitToken, "success");
         return result;
@@ -251,6 +285,24 @@ async function normalizeGraphHopperResponse(response, options) {
       throw routeError("configuration_missing");
     }
     if (response.status >= 500) throw routeError("routing_unavailable");
+    if (isUnavailableProfilePayload(providerPayload)) {
+      throw routeError("configuration_missing", {
+        message: "The routing provider has no compatible profile available for this activity.",
+        providerReason: "profile_unavailable"
+      });
+    }
+    if (isOutsideCoveragePayload(providerPayload)) {
+      throw routeError("route_not_found", {
+        message: "The requested area is outside the routing provider's coverage. Choose another start or destination.",
+        providerReason: "outside_coverage"
+      });
+    }
+    if (isMissingPointPayload(providerPayload)) {
+      throw routeError("route_not_found", {
+        message: "No routable path was found near a requested point. Choose a nearby mapped path or trail entrance; coverage may be unavailable.",
+        providerReason: "point_not_found"
+      });
+    }
     if (isFlexibleModePayload(providerPayload)) {
       throw routeError("flexible_mode_unavailable");
     }
@@ -561,9 +613,60 @@ function createProviderCircuit(options) {
   });
 }
 
+function fallbackProfile(request) {
+  return request.preferences?.activityType === "biking" ||
+    ["bike", "mtb", "racingbike", "cycling"].includes(request.profile) ? "bike" : "foot";
+}
+
+function validateRecoveredSnaps(result, requestedPoints) {
+  // A recovery must prove nearby snaps, never silently relocate the route.
+  // Normal responses keep the adapters' existing waypoint validation/feedback.
+  for (const path of result.paths) {
+    const geometry = path.snapped_waypoints ?? result.snapped_waypoints;
+    if (!geometry) {
+      throw routeError("route_not_found", {
+        message: "The routing provider could not verify a nearby routable access point. Choose a mapped path or trail entrance."
+      });
+    }
+    if (geometry.coordinates.length !== requestedPoints.length) throw routeError("routing_unavailable");
+    if (geometry.coordinates.some((point, index) => snapDistance(requestedPoints[index], point) > MAX_SNAP_DISTANCE_METERS)) {
+      throw routeError("route_not_found", {
+        message: "The nearest routable path is too far from a requested point. Choose a nearby mapped path or trail entrance."
+      });
+    }
+  }
+}
+
+function snapDistance(point, coordinate) {
+  const radians = Math.PI / 180;
+  const dLat = (coordinate[1] - point.latitude) * radians;
+  const dLon = (coordinate[0] - point.longitude) * radians;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(point.latitude * radians) *
+    Math.cos(coordinate[1] * radians) * Math.sin(dLon / 2) ** 2;
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
+function isUnavailableProfilePayload(payload) {
+  return providerMessages(payload).some(message =>
+    /(?:unknown|unsupported|unavailable) (?:vehicle |routing )?profile|(?:cannot|could not) find (?:vehicle |routing )?profile|profile.*(?:not (?:found|supported|available|exist)|does not exist|is unavailable)|(?:vehicle|profile) .*(?:not supported|not available)/i.test(message)
+  );
+}
+
+function isMissingPointPayload(payload) {
+  return providerMessages(payload).some(message =>
+    /PointNotFoundException|cannot find point|could not find point|point.*(?:not (?:found|routable)|cannot be snapped)|cannot snap|no routable (?:point|path|edge)/i.test(message)
+  );
+}
+
+function isOutsideCoveragePayload(payload) {
+  return providerMessages(payload).some(message =>
+    /PointOutOfBoundsException|out(?:side| of).*(?:bounds|coverage)|no (?:routing |map )?coverage/i.test(message)
+  );
+}
+
 function isNoRoutePayload(payload) {
   return providerMessages(payload).some((message) =>
-    /cannot find|could not find|connection not found|no route|route not found|point.*not found/i.test(message)
+    /cannot find|could not find|ConnectionNotFoundException|connection.*not found|no route|route not found|point.*not found/i.test(message)
   );
 }
 

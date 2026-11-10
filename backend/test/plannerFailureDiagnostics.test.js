@@ -52,7 +52,7 @@ test('exact held/used budget and history cap are distinguished before further mo
 });
 test('review reservation cannot be stolen by extra planning turns',async()=>{
  const {d}=await failure([response([call()]),response([route()])],{deps:{currentInformation:async()=>{},reviewPlan:async()=>{}},limits:{...DYNAMIC_LIMITS,generations:5}});
- assert.equal(d.diagnosticStage,'planner_route_budget');assert.equal(d.diagnosticReason,'review_reservation');assert.equal(d.diagnosticBudget_used,2);assert.equal(d.diagnosticBudget_held,3);assert.equal(d.diagnosticBudget_limit,5);
+ assert.equal(d.diagnosticCode,'research_no_acceptable_route');assert.equal(d.diagnosticStage,'planner_turn_budget');assert.equal(d.diagnosticReason,'selection_route_reserve');assert.equal(d.diagnosticBudget_used,1);assert.equal(d.diagnosticBudget_held,4);assert.equal(d.diagnosticBudget_limit,5);assert.equal(d.diagnosticCount_routes,0);assert.equal(d.diagnosticCount_generations,1);
 });
 test('places adapters label malformed source responses without arbitrary error text',async()=>{
  for(const [name,make,args] of [['search',createDynamicPlaceSearch,{radiusMeters:1000,kinds:['viewpoint']}],['resolve',createNamedPlaceResolver,{radiusMeters:1000,name:'Source place'}]]){

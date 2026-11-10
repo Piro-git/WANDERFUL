@@ -55,8 +55,8 @@ for(const limits of [{},{routes:2,qualityReviews:1}])test('a final revise keeps 
  assert.equal(result.qualityReview.reviewedBy,'application');assert.equal(reviews,1);
  assert.equal(progress.diagnosticQualityFallback,'quality_revision_at_final_review');assert.ok(!JSON.stringify(result.qualityReview).includes(secret));
 });
-test('reservation failure carries no route rejection or fabricated measurement',async()=>{
- const {d,routes}=await run({limits:{generations:2}});assert.equal(d.diagnosticRouteSource,'review_reservation');assert.equal(d.diagnosticReason,'review_reservation');
+test('selection reservation fails before another model turn without fabricated route measurements',async()=>{
+ const {d,routes}=await run({limits:{generations:2}});assert.equal(d.diagnosticStage,'planner_turn_budget');assert.equal(d.diagnosticReason,'selection_route_reserve');assert.equal(d.diagnosticBudget_used,1);assert.equal(d.diagnosticBudget_held,1);assert.equal(d.diagnosticBudget_limit,2);assert.equal(d.diagnosticCount_generations,1);assert.equal(d.diagnosticRouteSource,undefined);
  assert.equal(d.diagnosticRouteReason,undefined);assert.equal(d.diagnosticRouteDistanceMeters,undefined);assert.equal(d.diagnosticCount_routes,0);assert.equal(routes,0);
 });
 test('official restriction remains a separate closed source',async()=>{
