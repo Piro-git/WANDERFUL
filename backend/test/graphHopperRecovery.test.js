@@ -7,7 +7,7 @@ import {createLLMFirstPlanningEndpoint} from '../src/llmPlanning/llmFirstPlannin
 import {validateRouteRequest} from '../src/routing/routeValidation.js';
 import {routeError} from '../src/routing/routeErrors.js';
 import {PlanningCallLimitError} from '../src/dynamicResearch/callBudget.js';
-import {graphHopperResponse, pointToPointRequest, routePath} from './routeTestSupport.js';
+import {graphHopperResponse, pointToPointRequest, loopRequest, routePath} from './routeTestSupport.js';
 
 const env={GRAPHHOPPER_API_KEY:'offline-fixture-only',NODE_ENV:'test',ROUTE_PROVIDER_ENABLED:'true'};
 const geometry=coordinates=>({type:'LineString',coordinates:coordinates.map(point=>[...point])});
@@ -95,7 +95,7 @@ for(const region of ['yosemite','stubaital']) {
     if(invalid==='missing_snap')delete response.paths[0].snapped_waypoints;
     if(invalid==='wrong_count')response.paths[0].snapped_waypoints.coordinates.pop();
     const {provider,calls}=providerSequence([{body:fixture.missingStart},{status:200,body:response}]);
-    await assert.rejects(provider.route(request),{code:invalid==='wrong_count'?'routing_unavailable':'route_not_found'});
+    await assert.rejects(provider.route(request),{code:'route_not_found',statusCode:422});
     assert.equal(calls.length,2);
   });
 }
@@ -149,9 +149,11 @@ for(const mode of ['loop','alternative_route','bike'])test(`${mode} retains rout
   if(mode==='alternative_route')Object.assign(base,{algorithm:'alternative_route',alternativeRoute:{maxPaths:2,maxWeightFactor:1.4,maxShareFactor:0.65}});
   if(mode==='bike')base.profile='bike';
   const points=base.points.map(p=>[p.longitude,p.latitude]);
-  const pathPoints=points.length===1?[points[0],[points[0][0]+0.001,points[0][1]],points[0]]:points;
+  // Generated round-trip snaps can be far from the sole requested start.
+  const pathPoints=mode==='loop'?[points[0],[points[0][0]+0.02,points[0][1]],[points[0][0]+0.02,points[0][1]+0.02],points[0]]:points;
+  const snaps=mode==='loop'?pathPoints:points;
   const {provider,calls}=providerSequence([{body:{hints:[{details:'com.graphhopper.util.exceptions.PointNotFoundException'}]}},
-    {status:200,body:success(pathPoints,points)}]);
+    {status:200,body:success(pathPoints,snaps)}]);
   const result=await provider.route(validateRouteRequest(base));
   assert.deepEqual(calls[1].body,{...calls[0].body,snap_preventions:[]});
   assert.equal(result.provider,'graphhopper');assert.deepEqual(result.paths[0].points.coordinates,pathPoints);
@@ -173,4 +175,36 @@ test('normal provider snapping remains unchanged for the adapters to validate an
   const expected=success(points,snapped);
   const {provider,calls}=providerSequence([{status:200,body:expected}]);
   assert.deepEqual((await provider.route(request)).paths[0],expected.paths[0]);assert.equal(calls.length,1);
+});
+
+for(const endpoint of ['first','last'])test(`round-trip recovery rejects a ${endpoint} snap more than 100 m from the start`,async()=>{
+  const request=validateRouteRequest(loopRequest());
+  const start=request.points.map(p=>[p.longitude,p.latitude])[0];
+  const snaps=[start,[start[0]+0.02,start[1]],[start[0]+0.02,start[1]+0.02],start].map(p=>[...p]);
+  snaps[endpoint==='first'?0:3][0]+=0.01;
+  const {provider,calls}=providerSequence([{body:{message:'Cannot find point 0'}},{status:200,body:success([start,[start[0]+0.02,start[1]],start],snaps)}]);
+  await assert.rejects(provider.route(request),error=>{
+    assert.equal(error.code,'route_not_found');assert.equal(error.statusCode,422);
+    assert.match(error.message,/nearby mapped path or trail entrance/);return true;
+  });
+  assert.equal(calls.length,2);
+});
+
+test('round-trip recovery also accepts a provider response with only its start snap',async()=>{
+  const request=validateRouteRequest(loopRequest());
+  const start=request.points.map(p=>[p.longitude,p.latitude])[0];
+  const response=success([start,[start[0]+0.02,start[1]],start],[start]);
+  const {provider,calls}=providerSequence([{body:{message:'Cannot find point 0'}},{status:200,body:response}]);
+  assert.deepEqual((await provider.route(request)).paths[0],response.paths[0]);assert.equal(calls.length,2);
+});
+
+for(const mode of ['pointToPoint','round_trip'])test(`${mode}: empty recovery snaps are route_not_found with access-point guidance`,async()=>{
+  const request=validateRouteRequest(mode==='round_trip'?loopRequest():pointToPointRequest());
+  const points=request.points.map(p=>[p.longitude,p.latitude]);
+  const response=success(points.length===1?[points[0],[points[0][0]+0.02,points[0][1]],points[0]]:points,[]);
+  const {provider,calls}=providerSequence([{body:{message:'Cannot find point 0'}},{status:200,body:response}]);
+  await assert.rejects(provider.route(request),error=>{
+    assert.equal(error.code,'route_not_found');assert.equal(error.statusCode,422);
+    assert.match(error.message,/nearby routable access point/);return true;
+  });assert.equal(calls.length,2);
 });

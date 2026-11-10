@@ -79,3 +79,21 @@ test('early geometry failures never acquire provider measurements',async()=>{
  const {d}=await run({reasonCode:'invalid_statistics'});assert.equal(d.diagnosticRouteReason,'invalid_statistics');
  assert.equal(d.diagnosticRouteDistanceMeters,undefined);assert.equal(d.diagnosticRouteDistanceDeviationMeters,undefined);
 });
+
+test('the last review cannot request another route and exhaust the later review reservation guard',async()=>{
+ let turns=0,routes=0,reviews=0,progress;
+ const limits=Object.freeze({...DYNAMIC_LIMITS,qualityReviews:1,routes:2});
+ const deps=Object.freeze({search:async()=>[place],interact:async()=>{
+  turns++;assert.equal(turns,1,'initial source discovery permits an immediate routing turn');
+  return {steps:[{type:'function_call',id:'route','name':'route_itinerary',arguments:{placeIds:[place.id]}}]};
+ },route:async()=>{routes++;return {accepted:true,statistics:{distanceMeters:15000}};},
+ reviewPlan:async context=>{
+  reviews++;assert.equal(context.remainingQualityReviews,0);assert.equal(context.canRevise,false);assert.equal(context.finalReview,true);
+  return {decision:'revise',summary:'Another route requested at the review ceiling.',remainingWishes:[],evidenceIds:[]};
+ }});
+ const result=await planDynamicResearch({...request,preferences:{desiredFeatures:['viewpoint']}},deps,{limits,onPrivateDiagnostic:v=>{progress=safePrivateProgress(v);}});
+ assert.equal(result.accepted,true);assert.equal(result.qualityReview.reviewedBy,'application');
+ assert.equal(result.counts.qualityReviews,1);assert.equal(result.counts.generations,2);
+ assert.equal(turns,1);assert.equal(routes,1);assert.equal(reviews,1);
+ assert.equal(progress.diagnosticQualityFallback,'quality_revision_at_final_review');
+});

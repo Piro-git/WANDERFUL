@@ -119,3 +119,26 @@ test('early validator exit cannot claim the next stop was reached',async()=>{
  }},{limits:{...DYNAMIC_LIMITS,routes:2}});
  assert.equal(result.accepted,true);assert.equal(result.counts.routes,2);
 });
+
+test('deletion-only loop correction is rejected before provider IO; a sourced return-side point repairs it',async()=>{
+ const f=fixture(57.2,-4.7);let routes=0,turns=0;
+ f.places.push({...f.places[1],id:'osm:node:4',name:'Synthetic return-side point',coordinate:f.d});
+ const router=createDynamicItineraryRouter({provider:{route:async input=>{routes++;return f.response(input.points);}}});
+ const result=await planDynamicResearch(f.request,{search:async()=>f.places,route:router,interact:async history=>{
+  turns++;
+  if(turns===1)return {steps:[call('initial','route_itinerary',{placeIds:[f.places[0].id,f.places[1].id]})]};
+  const feedback=JSON.parse(history.filter(s=>s.type==='function_result'&&s.name==='route_itinerary').at(-1).result[0].text);
+  assert.equal(routes,1,'deletion-only correction must not spend the remaining provider call');
+  if(turns===2){
+   assert.equal(feedback.reasonCode,'waypoint_not_reached');
+   return {steps:[call('delete-only','route_itinerary',{placeIds:[f.places[1].id]})]};
+  }
+  assert.equal(turns,3);assert.equal(feedback.accepted,false);
+  assert.equal(feedback.reasonCode,'loop_circuit_underspecified');assert.equal(feedback.remainingRouteAttempts,1);
+  assert.ok(feedback.circuitSelection.sourcedAlternatives.some(p=>p.placeId===f.places[3].id));
+  return {steps:[call('shaped-repair','route_itinerary',{placeIds:[f.places[1].id,f.places[3].id]})]};
+ }},{limits:{...DYNAMIC_LIMITS,routes:2}});
+ assert.equal(result.accepted,true);assert.equal(turns,3);assert.equal(routes,2);
+ assert.equal(result.counts.avoidedRouteCalls,1);
+ assert.deepEqual(result.places.map(p=>p.id),[f.places[1].id,f.places[3].id]);
+});

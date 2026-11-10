@@ -99,6 +99,7 @@ export function createGraphHopperProvider(options = {}) {
             assertProviderRequestActive({ timedOut, clientSignal: context.signal });
             result = await normalizeGraphHopperResponse(response, {
               signal: controller.signal,
+              snapRecovery,
               maximumResponseBytes: configuration.maximumResponseBytes,
               maximumErrorResponseBytes: configuration.maximumErrorResponseBytes
             });
@@ -117,7 +118,7 @@ export function createGraphHopperProvider(options = {}) {
             throw error;
           }
           assertProviderRequestActive({ timedOut, clientSignal: context.signal });
-          if (snapRecovery) validateRecoveredSnaps(result, request.points);
+          if (snapRecovery) validateRecoveredSnaps(result, request);
           break;
         }
         if(options.onPrivateReplay)await options.onPrivateReplay({type:'provider_response',response:result});
@@ -328,10 +329,13 @@ async function normalizeGraphHopperResponse(response, options) {
   }
   if (!payload || !Array.isArray(payload.paths)) throw routeError("routing_unavailable");
   if (payload.paths.length === 0) throw routeError("route_not_found");
-  if (payload.paths.some((path) => !isValidPath(path))) {
+  // During recovery an empty, otherwise well-formed snap list is a missing
+  // access point, diagnosed below as route_not_found rather than a service outage.
+  const minimumSnaps = options.snapRecovery ? 0 : 1;
+  if (payload.paths.some((path) => !isValidPath(path, minimumSnaps))) {
     throw routeError("routing_unavailable");
   }
-  if (payload.snapped_waypoints !== undefined && !isValidGeometry(payload.snapped_waypoints, 1)) {
+  if (payload.snapped_waypoints !== undefined && !isValidGeometry(payload.snapped_waypoints, minimumSnaps)) {
     throw routeError("routing_unavailable");
   }
 
@@ -368,7 +372,7 @@ function sanitizePath(path) {
   return result;
 }
 
-function isValidPath(path) {
+function isValidPath(path, minimumSnaps = 1) {
   return Boolean(
     path && typeof path === "object" && !Array.isArray(path) &&
     Number.isFinite(path.distance) && path.distance >= 0 &&
@@ -378,7 +382,7 @@ function isValidPath(path) {
     isValidGeometry(path.points, 2) &&
     Array.isArray(path.instructions) && path.instructions.every(isValidInstruction) &&
     (path.details === undefined || isValidDetails(path.details)) &&
-    (path.snapped_waypoints === undefined || isValidGeometry(path.snapped_waypoints, 1))
+    (path.snapped_waypoints === undefined || isValidGeometry(path.snapped_waypoints, minimumSnaps))
   );
 }
 
@@ -618,18 +622,24 @@ function fallbackProfile(request) {
     ["bike", "mtb", "racingbike", "cycling"].includes(request.profile) ? "bike" : "foot";
 }
 
-function validateRecoveredSnaps(result, requestedPoints) {
+function validateRecoveredSnaps(result, request) {
   // A recovery must prove nearby snaps, never silently relocate the route.
   // Normal responses keep the adapters' existing waypoint validation/feedback.
+  const unavailable = () => routeError("route_not_found", {
+    message: "The routing provider could not verify a nearby routable access point. Choose a mapped path or trail entrance."
+  });
   for (const path of result.paths) {
-    const geometry = path.snapped_waypoints ?? result.snapped_waypoints;
-    if (!geometry) {
-      throw routeError("route_not_found", {
-        message: "The routing provider could not verify a nearby routable access point. Choose a mapped path or trail entrance."
-      });
-    }
-    if (geometry.coordinates.length !== requestedPoints.length) throw routeError("routing_unavailable");
-    if (geometry.coordinates.some((point, index) => snapDistance(requestedPoints[index], point) > MAX_SNAP_DISTANCE_METERS)) {
+    const coordinates = (path.snapped_waypoints ?? result.snapped_waypoints)?.coordinates;
+    if (!coordinates?.length) throw unavailable();
+    // round_trip has a single requested start, but the provider may also return
+    // generated intermediate snaps and a closing start. Only its endpoints must
+    // stay near the requested start; generated stops are not user waypoints.
+    const roundTrip = request.algorithm === "round_trip";
+    if (!roundTrip && coordinates.length !== request.points.length) throw unavailable();
+    const checks = roundTrip
+      ? [coordinates[0], ...(coordinates.length > 1 ? [coordinates.at(-1)] : [])]
+      : coordinates;
+    if (checks.some((point, index) => snapDistance(request.points[roundTrip ? 0 : index], point) > MAX_SNAP_DISTANCE_METERS)) {
       throw routeError("route_not_found", {
         message: "The nearest routable path is too far from a requested point. Choose a nearby mapped path or trail entrance."
       });
