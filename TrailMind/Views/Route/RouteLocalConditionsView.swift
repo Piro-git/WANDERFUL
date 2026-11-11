@@ -35,8 +35,8 @@ struct RouteLocalConditionsView: View {
                                 noticeRow(notice, stale: stale).padding(.top, 10)
                             }
                         } label: {
-                    Text("More local reports (\(conditions.notices.count - 3))").frame(minHeight: 44, alignment: .leading)
-                }.font(.subheadline)
+                            Text("More local reports (\(conditions.notices.count - 3))").frame(minHeight: 44, alignment: .leading)
+                        }.font(.subheadline)
                     }
                     DisclosureGroup {
                         VStack(alignment: .leading, spacing: 10) {
@@ -54,8 +54,8 @@ struct RouteLocalConditionsView: View {
                                 .foregroundStyle(theme.inkSecondary)
                         }.font(.caption).padding(.top, 8)
                     } label: {
-                    Text("Sources and coverage").frame(minHeight: 44, alignment: .leading)
-                }.font(.subheadline)
+                        Text("Sources and coverage").frame(minHeight: 44, alignment: .leading)
+                    }.font(.subheadline)
                     if let research = conditions.researchEvidence, research.isAvailable(at: context.date) {
                         DynamicRouteEvidenceView(stops: [], explanation: nil, research: research)
                     }

@@ -92,8 +92,8 @@ struct RouteStaysView: View {
                 }.font(.caption).foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             } label: {
-                    Text(copy("Details und Quellen", "Details and sources")).frame(minHeight: 44, alignment: .leading)
-                }.font(.subheadline)
+                Text(copy("Details und Quellen", "Details and sources")).frame(minHeight: 44, alignment: .leading)
+            }.font(.subheadline)
         }
         .padding(14)
         .background(theme.field, in: RoundedRectangle(cornerRadius: 18))

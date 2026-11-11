@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ProfilePreferencesView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
     @Environment(PremiumAccessStore.self) private var premiumAccess
@@ -290,12 +291,15 @@ struct ProfilePreferencesView: View {
     }
 
     private var profileHeader: some View {
-        HStack(spacing: 16) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
             WanderfulMascot().frame(width: 64, height: 78)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Wanderful")
-                    .font(.trailTitle)
+                    .font(dynamicTypeSize.isAccessibilitySize ? .trailSection : .trailTitle)
                 Text("A focused planner for routed outdoor options.")
                     .font(.subheadline)
                     .foregroundStyle(theme.inkSecondary)

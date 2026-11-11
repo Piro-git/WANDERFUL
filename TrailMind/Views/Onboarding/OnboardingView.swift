@@ -675,11 +675,13 @@ struct OnboardingView: View {
     private var primaryAction: some View {
         Button(action: moveForward) {
             HStack(spacing: 12) {
-                Text(primaryActionTitle)
+                Text(dynamicTypeSize.isAccessibilitySize ? compactPrimaryActionTitle : primaryActionTitle)
                     .multilineTextAlignment(.leading)
-                Spacer(minLength: 12)
-                Image(systemName: currentPage.step == .ready ? "sparkles" : "arrow.right")
-                    .accessibilityHidden(true)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 12)
+                    Image(systemName: currentPage.step == .ready ? "sparkles" : "arrow.right")
+                        .accessibilityHidden(true)
+                }
             }
             .font(.wanderfulRowTitle)
             .foregroundStyle(theme.onBrandPrimary)
@@ -692,8 +694,17 @@ struct OnboardingView: View {
         .padding(.horizontal, 22)
         .padding(.top, 10)
         .padding(.bottom, 14)
+        .accessibilityLabel(primaryActionTitle)
         .accessibilityHint(primaryActionHint)
         .accessibilityIdentifier("onboarding.continue")
+    }
+
+    private var compactPrimaryActionTitle: String {
+        switch currentPage.step {
+        case .welcome: "Make it mine"
+        case .ready: "Plan route"
+        default: "Continue"
+        }
     }
 
     private var primaryActionTitle: String {

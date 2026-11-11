@@ -11,16 +11,40 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             "-UIAccessibilityDarkerSystemColorsEnabled", "YES", "-UIAccessibilityReduceMotionEnabled", "YES"])
     }
 
-    @MainActor private func captureScreens(variant: String, arguments: [String]) {
+    @MainActor func testPolishedLargestLayouts() {
+        let screens = ["profile", "about", "privacy", "help", "copilot", "trail-profile", "research-fit", "research-highlights",
+            "research-limitations", "research-summary", "research-clarification"]
+            + ["welcome", "activity", "distance", "route-shape", "effort", "interests", "trust", "ready"].map { "onboarding-" + $0 }
+        captureScreens(variant: "xxxl", arguments: ["--trailmind-ui-dark-mode", "--trailmind-ui-accessibility-xxxl",
+            "-UIAccessibilityDarkerSystemColorsEnabled", "YES", "-UIAccessibilityReduceMotionEnabled", "YES"], screens: screens)
+    }
+
+    @MainActor func testResearchSnippetAppearances() {
+        for (variant, arguments) in [("light", ["--trailmind-ui-light-mode"]), ("dark", ["--trailmind-ui-dark-mode"]),
+            ("xxxl", ["--trailmind-ui-dark-mode", "--trailmind-ui-accessibility-xxxl", "-UIAccessibilityReduceMotionEnabled", "YES"])] {
+            captureScreens(variant: variant, arguments: arguments, screens: ["research-web"])
+        }
+    }
+
+    @MainActor func testSupplementaryDetails() {
+        let screens = ["photo-source", "weather-loaded", "stays-details", "research-web"]
+        for (variant, arguments) in [("light", ["--trailmind-ui-light-mode"]), ("dark", ["--trailmind-ui-dark-mode"]),
+            ("xxxl", ["--trailmind-ui-dark-mode", "--trailmind-ui-accessibility-xxxl", "-UIAccessibilityReduceMotionEnabled", "YES"])] {
+            captureScreens(variant: variant, arguments: arguments, screens: screens)
+        }
+    }
+
+    @MainActor private func captureScreens(variant: String, arguments: [String], screens requestedScreens: [String]? = nil) {
         let screens = ["saved-empty", "saved", "profile", "about", "privacy", "help", "trail-profile", "account", "language", "preparation", "copilot",
             "weather", "stays", "conditions", "offline", "wishes", "research-fit", "research-highlights",
             "research-limitations", "research-summary", "research-clarification", "research-stops", "terrain-entry", "paywall", "onboarding-loading", "onboarding-recovery"]
             + ["welcome", "activity", "distance", "route-shape", "effort", "interests", "trust", "ready"].map { "onboarding-" + $0 }
-        for screen in screens {
+        for screen in requestedScreens ?? screens {
             let app = XCUIApplication()
             var extra: [String] = []
-            if screen == "stays" { extra = ["--trailmind-ui-stays"] }
+            if screen == "stays" || screen == "stays-details" { extra = ["--trailmind-ui-stays"] }
             if screen == "wishes" { extra = ["--trailmind-ui-wishes"] }
+            if screen == "photo-source" { extra = ["--trailmind-ui-photo-source"] }
             app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
                 "--trailbuddy-review-screen", screen, "-wanderful.interfaceLanguage", "en"] + arguments + extra
             app.launch()
@@ -70,8 +94,42 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
                 XCTAssertEqual(item.value as? String, previous)
                 for _ in 0..<8 { app.swipeDown() }
             }
+            if screen == "stays-details" {
+                let places = app.buttons["View places (1)"]
+                XCTAssertTrue(places.waitForExistence(timeout: 5))
+                places.tap()
+                let details = app.buttons["Details and sources"]
+                for _ in 0..<12 {
+                    if details.isHittable { break }
+                    app.swipeUp()
+                }
+                XCTAssertTrue(details.isHittable)
+                details.tap()
+            }
+            if screen == "research-web" {
+                let research = app.buttons["route.evidence.originalResearch"]
+                for _ in 0..<15 {
+                    if research.isHittable { break }
+                    app.swipeUp()
+                }
+                XCTAssertTrue(research.isHittable)
+                research.tap()
+                let title = app.staticTexts["Web research with Google"]
+                for _ in 0..<12 {
+                    if title.isHittable { break }
+                    app.swipeUp()
+                }
+                XCTAssertTrue(title.isHittable)
+                let snippet = app.webViews.firstMatch
+                XCTAssertTrue(snippet.waitForExistence(timeout: 5))
+                for _ in 0..<25 {
+                    if snippet.isHittable && snippet.frame.minY >= 120 && snippet.frame.maxY < app.frame.height - 20 { break }
+                    if snippet.frame.minY < 120 { app.swipeDown() } else { app.swipeUp() }
+                }
+                XCTAssertTrue(snippet.isHittable)
+            }
             capture("round2-\(screen)-\(variant)")
-            if ["profile", "about", "privacy", "help", "trail-profile", "preparation", "offline", "onboarding-interests", "onboarding-trust", "onboarding-ready", "research-stops", "paywall"].contains(screen) {
+            if ["profile", "about", "privacy", "help", "trail-profile", "preparation", "offline", "onboarding-interests", "onboarding-trust", "onboarding-ready", "research-stops", "paywall", "stays-details", "research-web", "weather-loaded"].contains(screen) {
                 app.swipeUp()
                 capture("round2-\(screen)-scrolled-\(variant)")
             }

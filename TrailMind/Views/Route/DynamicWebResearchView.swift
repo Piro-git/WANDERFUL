@@ -28,6 +28,8 @@ struct DynamicWebResearchView: View {
             ForEach(Array(research.searchSuggestions.enumerated()), id: \.offset) { _, html in
                 GroundedSearchSuggestions(html: html, openLink: { openURL($0) })
                     .frame(height: 180)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 18))
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
                     .accessibilityLabel(isGerman ? "Suchvorschläge von Google" : "Google Search suggestions")
             }
             // Separate from the complete provider result: preserve every citation,
@@ -75,6 +77,7 @@ struct DynamicWebResearchView: View {
 }
 
 private struct GroundedSearchSuggestions: UIViewRepresentable {
+    @ScaledMetric(relativeTo: .body) private var fontSize: CGFloat = 16
     let html: String
     let openLink: (URL) -> Void
 
@@ -86,17 +89,21 @@ private struct GroundedSearchSuggestions: UIViewRepresentable {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.isOpaque = false
-        view.backgroundColor = .clear
+        // Provider snippets are authored for a light document. Keep their
+        // complete markup and a legible document backdrop in both appearances.
+        view.overrideUserInterfaceStyle = .light
+        view.backgroundColor = .white
         view.navigationDelegate = context.coordinator
         return view
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
-        guard context.coordinator.loadedHTML != html else { return }
-        context.coordinator.loadedHTML = html
         // The snippet is unchanged. The container prevents scripts, forms and arbitrary subresource requests.
         let policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data: https://www.gstatic.com https://www.google.com; base-uri 'none'; form-action 'none'"
-        view.loadHTMLString("<html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"\(policy)\"></head><body>\(html)</body></html>", baseURL: nil)
+        let document = "<html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"\(policy)\"></head><body style=\"color:black;background:white;margin:12px;font-family:-apple-system,sans-serif;font-size:\(fontSize)px\">\(html)</body></html>"
+        guard context.coordinator.loadedHTML != document else { return }
+        context.coordinator.loadedHTML = document
+        view.loadHTMLString(document, baseURL: nil)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {

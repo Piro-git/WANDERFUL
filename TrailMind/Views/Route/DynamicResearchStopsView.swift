@@ -45,8 +45,8 @@ struct DynamicResearchStopsView: View {
                                         Link(destination: reference.url) { Text("Mapped entrance").frame(minHeight: 44, alignment: .leading) }.font(.caption).frame(minHeight: 44)
                                     }
                                 } label: {
-                    Text("Entrance details").frame(minHeight: 44, alignment: .leading)
-                }.font(.caption).frame(minHeight: 44)
+                                    Text("Entrance details").frame(minHeight: 44, alignment: .leading)
+                                }.font(.caption).frame(minHeight: 44)
                             }
                         } else {
                             Text("Access connection is unconfirmed. Check local signs and rules.")
@@ -64,8 +64,8 @@ struct DynamicResearchStopsView: View {
                                     }
                                 }
                             } label: {
-                    Text("Source passages").frame(minHeight: 44, alignment: .leading)
-                }.font(.caption)
+                                Text("Source passages").frame(minHeight: 44, alignment: .leading)
+                            }.font(.caption)
                         }
                         DisclosureGroup {
                             VStack(alignment: .leading, spacing: 8) {

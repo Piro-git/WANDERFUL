@@ -50,7 +50,7 @@ struct TrailBuddyReviewView: View {
         case "copilot": NavigationStack { RouteEditAIView(route: route) }
         case "offline": RouteOfflinePreparationView(route: route, savedRoutes: appModel.savedRoutes)
         case "paywall": PremiumPaywallView()
-        case "stays", "wishes", "research-stops": DynamicEvidenceUITestView()
+        case "stays", "stays-details", "wishes", "research-stops", "research-web", "photo-source": DynamicEvidenceUITestView()
         case "terrain-entry": NavigationStack { RouteDetailView(route: route) }
         default:
             NavigationStack {
@@ -70,6 +70,9 @@ struct TrailBuddyReviewView: View {
         let fixture = ResearchPresentationPreviewFixtures.complete
         switch screen {
         case "weather": RouteWeatherCard(route: route)
+        case "weather-loaded":
+            Text("Synthetic offline forecast fixture").font(.caption)
+            RouteWeatherCard(route: route, initialForecast: Self.weatherFixture)
         case "conditions": RouteLocalConditionsView(conditions: nil)
         case "research-fit": WhyThisRouteFitsView(reasons: fixture.fitReasons)
         case "research-highlights": VerifiedResearchHighlightsView(highlights: fixture.highlights)
@@ -81,6 +84,20 @@ struct TrailBuddyReviewView: View {
         default: Text("Synthetic offline fixture")
         }
     }
+    private static var weatherFixture: RouteWeather {
+        let now = Date.now
+        func stamp(_ seconds: Double) -> String { ISO8601DateFormatter().string(from: now.addingTimeInterval(seconds)) }
+        return RouteWeather(version: 1, state: .available, geometryDigest: "synthetic-offline-fixture",
+            plannedStartAt: stamp(3600), durationHours: 4, checkedAt: stamp(0), windowEnd: stamp(18000),
+            source: .init(name: "MET Norway", url: URL(string: "https://api.met.no/")!,
+                licenseURL: URL(string: "https://creativecommons.org/licenses/by/4.0/")!),
+            samples: [0, 0.5, 1].map { fraction in
+                .init(fraction: fraction, latitude: 50, longitude: 10, temperatureMinC: 8,
+                    temperatureMaxC: 14, windMaxKmh: 22, precipitationMaxMmPerHour: 1.2, intervalHours: 6,
+                    sourceUpdatedAt: stamp(-1800), retrievedAt: stamp(-600), expiresAt: stamp(3600))
+            })
+    }
+
 }
 
 private nonisolated final class ReviewOfflineProtocol: URLProtocol {

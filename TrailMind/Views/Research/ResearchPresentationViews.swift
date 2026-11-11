@@ -34,6 +34,7 @@ struct ResearchRouteCardSummaryView: View {
         ForEach(presentation.cardFacts) { fact in
           HStack(alignment: .top, spacing: 9) {
             Image(systemName: fact.symbol)
+                .dynamicTypeSize(.large)
               .font(.caption.weight(.bold))
               .foregroundStyle(theme.meadowText)
               .frame(width: 18, height: 18)
@@ -85,6 +86,7 @@ struct WhyThisRouteFitsView: View {
         ForEach(reasons) { reason in
           HStack(alignment: .top, spacing: 12) {
             Image(systemName: reason.symbol)
+                .dynamicTypeSize(.large)
               .font(.footnote.weight(.bold))
               .foregroundStyle(theme.meadowText)
               .frame(width: 30, height: 30)
@@ -147,6 +149,7 @@ struct WhyThisRouteFitsView: View {
 }
 
 struct VerifiedResearchHighlightsView: View {
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(TrailTheme.self) private var theme
 
   let highlights: [ResearchHighlightPresentation]
@@ -164,6 +167,7 @@ struct VerifiedResearchHighlightsView: View {
         ForEach(highlights) { highlight in
           HStack(alignment: .top, spacing: 12) {
             Image(systemName: highlight.symbol)
+                .dynamicTypeSize(.large)
               .font(.subheadline.weight(.bold))
               .foregroundStyle(theme.meadowText)
               .frame(width: 38, height: 38)
@@ -177,7 +181,10 @@ struct VerifiedResearchHighlightsView: View {
               .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-              HStack(alignment: .firstTextBaseline, spacing: 8) {
+              let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+              layout {
                 Text(highlight.title)
                   .font(.subheadline.weight(.bold))
                   .foregroundStyle(theme.ink)
@@ -253,6 +260,7 @@ struct RouteResearchLimitationsView: View {
         ForEach(visibleLimitations) { limitation in
           HStack(alignment: .top, spacing: 11) {
             Image(systemName: limitation.symbol)
+                .dynamicTypeSize(.large)
               .font(.footnote.weight(.bold))
               .foregroundStyle(theme.warning)
               .frame(width: 28, height: 28)
@@ -343,6 +351,7 @@ struct RouteResearchEvidenceSummaryView: View {
   var body: some View {
     HStack(alignment: .top, spacing: 12) {
       Image(systemName: summary.symbol)
+                .dynamicTypeSize(.large)
         .font(.subheadline.weight(.bold))
         .foregroundStyle(theme.meadowText)
         .frame(width: 36, height: 36)

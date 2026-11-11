@@ -93,6 +93,7 @@ struct RouteEditAIView: View {
                 Task { await model.send(model.draft) }
             } label: {
                 Image(systemName: "arrow.up")
+                    .dynamicTypeSize(.large)
                     .font(.headline.weight(.bold))
                     .foregroundStyle(theme.onBrandPrimary)
                     .frame(width: 48, height: 48)
@@ -110,11 +111,15 @@ struct RouteEditAIView: View {
 }
 
 private struct CurrentRouteSummary: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(TrailTheme.self) private var theme
     let route: TrailRoute
 
     var body: some View {
-        HStack(spacing: 14) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
             MiniRouteGlyph(route: route)
                 .frame(width: 88, height: 82)
                 .background(theme.mintSelected.opacity(0.5), in: RoundedRectangle(cornerRadius: 18, style: .continuous))

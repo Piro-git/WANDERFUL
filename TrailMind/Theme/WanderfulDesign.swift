@@ -224,6 +224,6 @@ struct WanderfulSymbol: View {
     }
     var body: some View {
         if let icon { WanderfulIconImage(icon, size: size).dynamicTypeSize(.large) }
-        else { Image(systemName: symbol).accessibilityHidden(true) }
+        else { Image(systemName: symbol).dynamicTypeSize(.large).accessibilityHidden(true) }
     }
 }

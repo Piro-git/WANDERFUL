@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct OnboardingPageContainer<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(TrailTheme.self) private var theme
     let page: OnboardingView.Page
     let title: String
@@ -27,10 +28,12 @@ struct OnboardingPageContainer<Content: View>: View {
                     Spacer(minLength: 12)
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(page.eyebrow)
-                            .font(.caption.weight(.bold))
-                            .tracking(1.5)
-                            .foregroundStyle(theme.inkSecondary)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Text(page.eyebrow)
+                                .font(.caption.weight(.bold))
+                                .tracking(1.5)
+                                .foregroundStyle(theme.inkSecondary)
+                        }
 
                         Text(title)
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
@@ -115,6 +118,7 @@ struct OnboardingProgressRoute: View {
 
                             if index < currentIndex {
                                 Image(systemName: "checkmark")
+                .dynamicTypeSize(.large)
                                     .font(.system(size: 7, weight: .black))
                                     .foregroundStyle(theme.surface)
                             }
@@ -150,6 +154,7 @@ struct OnboardingJourneyIllustration: View {
 }
 
 struct OnboardingWelcomePage: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(TrailTheme.self) private var theme
     let page: OnboardingView.Page
     @AccessibilityFocusState private var isHeadingFocused: Bool
@@ -169,10 +174,12 @@ struct OnboardingWelcomePage: View {
                     )
 
                     VStack(spacing: 10) {
-                        Text(page.eyebrow)
-                            .font(.caption.weight(.bold))
-                            .tracking(1.5)
-                            .foregroundStyle(theme.inkSecondary)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Text(page.eyebrow)
+                                .font(.caption.weight(.bold))
+                                .tracking(1.5)
+                                .foregroundStyle(theme.inkSecondary)
+                        }
 
                         Text(page.title)
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
@@ -263,6 +270,7 @@ struct OnboardingChoiceRow: View {
                 Spacer(minLength: 8)
 
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .dynamicTypeSize(.large)
                     .font(.title2)
                     .foregroundStyle(isSelected ? theme.meadowText : theme.inkSecondary)
                     .accessibilityHidden(true)
@@ -303,6 +311,7 @@ struct OnboardingExperienceCard: View {
                         .foregroundStyle(theme.meadowText)
                     Spacer(minLength: 6)
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "plus.circle")
+                .dynamicTypeSize(.large)
                         .font(.wanderfulRowTitle)
                         .foregroundStyle(isSelected ? theme.meadowText : theme.inkSecondary)
                 }
@@ -381,6 +390,7 @@ struct OnboardingUnknownNote: View {
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "leaf")
+                .dynamicTypeSize(.large)
                 .foregroundStyle(theme.meadowText)
         }
         .font(.subheadline.weight(.medium))
@@ -396,6 +406,7 @@ struct OnboardingSoFarCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: "sparkles")
+                .dynamicTypeSize(.large)
                 .font(.headline.weight(.semibold))
                 .foregroundStyle(theme.ink)
                 .frame(width: 44, height: 44)
@@ -437,6 +448,7 @@ struct OnboardingTrustCard: View {
                     .fill(theme.mintSelected.opacity(0.55))
                     .frame(width: 92, height: 92)
                 Image(systemName: "shield.lefthalf.filled.badge.checkmark")
+                .dynamicTypeSize(.large)
                     .font(.system(size: 40, weight: .semibold))
                     .dynamicTypeSize(.large)
                     .foregroundStyle(theme.meadowText)
@@ -447,6 +459,7 @@ struct OnboardingTrustCard: View {
             ForEach(items, id: \.1) { item in
                 HStack(alignment: .top, spacing: 13) {
                     Image(systemName: item.0)
+                .dynamicTypeSize(.large)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(theme.meadowText)
                         .frame(width: 24)
@@ -588,6 +601,7 @@ private struct OnboardingProfileRow: View {
                 Spacer(minLength: 8)
 
                 Image(systemName: "chevron.right")
+                .dynamicTypeSize(.large)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(theme.inkSecondary)
                     .accessibilityHidden(true)

@@ -152,14 +152,21 @@ struct HikingProfileEditorView: View {
         }
     }
 
-    private var optionalActivityPicker: some View {
+    @ViewBuilder private var optionalActivityPicker: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Menu { activityPicker.pickerStyle(.inline) } label: {
+                pickerLabel("Activity", value: draft.defaultActivity?.displayName ?? "I don’t know yet")
+            }.accessibilityIdentifier("profile.editor.activity")
+        } else { activityPicker.accessibilityIdentifier("profile.editor.activity") }
+    }
+
+    private var activityPicker: some View {
         Picker("Activity", selection: $draft.defaultActivity) {
             Text("I don’t know yet").tag(nil as HikingProfileActivityV1?)
             ForEach(HikingProfileActivityV1.allCases, id: \.self) { activity in
                 Text(activity.displayName).tag(Optional(activity))
             }
         }
-        .accessibilityIdentifier("profile.editor.activity")
     }
 
     private var comfortChoices: some View {
@@ -198,14 +205,35 @@ struct HikingProfileEditorView: View {
         .accessibilityIdentifier("profile.editor.comfort")
     }
 
-    private var optionalRouteShapePicker: some View {
+    @ViewBuilder private var optionalRouteShapePicker: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Menu { routeShapePicker.pickerStyle(.inline) } label: {
+                pickerLabel("Route shape", value: draft.preferredRouteShape?.displayName ?? "I don’t know yet")
+            }.accessibilityIdentifier("profile.editor.routeShape")
+        } else { routeShapePicker.accessibilityIdentifier("profile.editor.routeShape") }
+    }
+
+    private var routeShapePicker: some View {
         Picker("Route shape", selection: $draft.preferredRouteShape) {
             Text("I don’t know yet").tag(nil as HikingPreferredRouteShapeV1?)
             ForEach(HikingPreferredRouteShapeV1.allCases, id: \.self) { shape in
                 Text(shape.displayName).tag(Optional(shape))
             }
         }
-        .accessibilityIdentifier("profile.editor.routeShape")
+    }
+
+    private func pickerLabel(_ title: String, value: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).foregroundStyle(theme.inkSecondary)
+                Text(value).font(.wanderfulRowTitle).foregroundStyle(theme.meadowText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.up.chevron.down")
+                .dynamicTypeSize(.large)
+                .foregroundStyle(theme.meadowText)
+                .accessibilityHidden(true)
+        }.frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
     }
 
     @ViewBuilder

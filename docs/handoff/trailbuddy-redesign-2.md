@@ -1,23 +1,26 @@
 # Handoff: Trail Buddy redesign, round 2
 
-Branch: `codex/trailbuddy-redesign-2`, based on freshly fetched `origin/main` / PR #9 merge `0cf33fc`. Sole writer; no merge, force-push, deployment or backend changes.
+Branch: `codex/trailbuddy-redesign-2`, based on freshly fetched `origin/main` / PR #9 merge `0cf33fc`. Sole writer. [Draft PR #12](https://github.com/Piro-git/WANDERFUL/pull/12), linked to this task thread. No main merge, force-push, deployment, backend/database change or live planning.
 
-## Scope and decisions
+## Completed
 
-- Extend round 1's existing Trail Buddy tokens, mascot, icons and card components to Saved, Profile/account/preferences/about, native onboarding/language, preparation, debug AI editor, secondary detail/research cards and the disabled paywall.
-- Preserve onboarding order/state, routing, trust wording, unknown preferences and all product gates. No live planning. UI QA uses simulator-only offline fixtures, never product feature switches or owner data.
-- Fix exact stop photos: require a JPEG/PNG/WebP **thumbnail**, allow other original formats; accept exact known Public domain/PD short names without a licence URL, linking the exact Commons file page. Author, identity, host and distance checks remain mandatory.
+- Extended the existing mint/ink tokens, rounded type, mascot, own icons and card components to Saved, Profile/account/preferences/about, onboarding/language/loading/recovery, preparation, the debug AI editor, secondary detail/research cards, photo sources and the disabled paywall. Native controls, onboarding order/state, stored models and product gates remain. No prices were added or Premium enabled.
+- Added a contrasting berry token for numbered static-map stops, explicit trait resolution and an increased-contrast cache key. Static maps remain hidden from VoiceOver to avoid duplicate route actions; rendered pins are checked through screenshots.
+- Fixed exact Commons photos: JPEG/PNG/WebP **thumbnail** required; TIFF/PDF/SVG originals allowed. Exact known Public domain/PD short names without a licence URL use the Commons file page. Author, P18/exact OSM identity, coordinates/distance, file identity and trusted hosts remain mandatory. New positive/negative fixture tests cover the reported archive shape.
+- Largest-type review fixed overlapping decorative icons, narrow profile/copilot headers, truncated preference values and oversized onboarding actions. Full spoken action labels remain; visible accessibility-size actions are compact. Provider snippets retain their complete original HTML inside a light, scalable reading surface. Safety/source wording remains unchanged; unresolved wishes retain dashed sand treatment.
 
-## Completed checkpoint
+## Verification
 
-Photo resolver change reviewed. New synthetic fixture tests cover TIFF/PDF/SVG originals with PNG thumbnails, Public domain/PD without URL, non-raster/missing thumbnail MIME, unknown licence, missing author and an untrusted licence URL. Existing exact-identity and distance tests remain. The complete focused native rerun passed **151 tests**, including all 22 resolver cases and the new Trail Buddy contrast test.
+- Final focused native run: **160 passed**, including all 22 photo resolver tests. Seven additional DynamicWebResearch tests passed in the final snippet check. The historical full-suite baseline limitations remain; no fully green full-suite claim.
+- Main visual matrix passed in light, dark and accessibility5/Reduce Motion/Increase Contrast. Additional loaded-weather, expanded stays/research, photo-source and numbered-map captures cover all three variants. The final largest-type corrections and critical save/reopen, disabled-Premium and normal/largest onboarding rechecks passed.
+- **165 simulator PNGs** are under `docs/design/trail-buddy/screenshots/round2-*`; `ROUND2_SCREENSHOTS.json` records dimensions and SHA-256. These are synthetic offline fixtures, never live outdoor evidence. Detailed accepted checks and earlier candidate failures: `docs/design/trail-buddy/VERIFICATION.md`.
+- Early weather snapshot host crash (missing theme), pre-acceptance compile errors, a transient map tap and an incorrect accessibility query for a hidden map were corrected. Two old UI tests expected tabs inside detail; they now return to results before changing tabs. Screenshot review, not existence assertions alone, found the final large-type layout fixes.
+- Spoken VoiceOver, real GPS and the owner's Yosemite route/photo are not validated by simulator fixtures.
 
-An initial native run crashed in the weather snapshot test because its host lacked the newly required theme. The host was corrected and the 151-test rerun passed. An initial SwiftUI return-type compile error was also corrected. Historical full-suite baseline failures remain in `docs/design/trail-buddy/VERIFICATION.md`; this checkpoint does not claim a green full suite.
+## Personal-phone update and next action
 
-## Work in progress / next action
+The final signed personal-test build/update follows this source/docs checkpoint. Its exact installed commit, actual install/normal-launch outcome and cleanup receipt are recorded in **PR #12's description**, so the phone can be built from the final branch commit without a later documentation-only commit. Keep the same `com.piroscheibe.wanderful.local` identity and saved-data container; never uninstall. Copy the ignored personal configuration only for this build, keep monetization disabled, verify the signature/identity and remove the copied configuration and dedicated round-2 cache afterward.
 
-The design changes and simulator-only screen capture harness are implemented. The native build passes; light/dark/largest-type capture and interaction QA is in progress. Review actual captures, fix findings, run final native/interaction regressions and publish the QA checkpoint. A first light run stopped at a single map-toolbar tap that did not present its sheet; the final test uses bounded retries. Largest profile selections use stacked controls, weather/source targets are at least 44 points, and map snapshots separate increased-contrast cache entries. No final UI pass is claimed yet. Update the verification report and this handoff with final evidence.
+The paired phone was reachable at the pre-build check. If it becomes unreachable, ask the owner to connect it by cable and unlock it. Owner acceptance: Saved and an existing route, Profile/preferences, packing state, distinct numbered map pins, and especially the **El Capitan Bridge photo in the existing saved Yosemite route**, including author/licence/source. No new live plan is needed for that review.
 
-Check free disk space before every build; stop below 4 GiB. Current task build data stays in the dedicated round-2 cache and must be deleted at the end. Old round-1 generated DerivedData was removed after a low-space pause; existing receipts and source were preserved. Only one simulator is used.
-
-After the final reviewed commit is pushed: copy the ignored personal-test configuration only for a signed build, install as an update on Piro without uninstalling, launch normally and remove task build data/configuration. Never print or publish configuration/signing contents. If unreachable, ask the owner to connect/unlock the phone. Owner acceptance includes the bridge photo in their saved Yosemite route; no agent live planning.
+Disk space was checked before each build; an under-4-GiB pause was resolved by removing generated round-1 build/test packages while preserving source, published captures, summaries and handoff receipts. Only one simulator was used. No private configuration, signing material or runtime receipts belong in Git.

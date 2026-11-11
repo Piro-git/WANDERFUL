@@ -86,7 +86,7 @@ struct RouteMapSnapshotRequest {
     let lineColor: UIColor
     let startColor: UIColor
     let finishColor: UIColor
-    var stopColor: UIColor = UIColor(TrailTheme().mapStop)
+    let stopColor: UIColor
     var stops: [RouteMapStop] = []
 
     var isHighContrast = false
