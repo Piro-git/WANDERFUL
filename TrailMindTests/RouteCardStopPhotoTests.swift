@@ -353,6 +353,30 @@ final class RouteCardStopPhotoTests: XCTestCase {
         XCTAssertEqual(RouteCardImageURLProtocol.requestCount, 1)
     }
 
+    func testSharedSlowImageDoesNotBlockAnotherCard() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RouteCardImageURLProtocol.self]
+        RouteCardImageURLProtocol.responseData = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { _ in }
+        RouteCardImageURLProtocol.delay = { $0.url?.path.contains("Example.jpg") == true ? 1.5 : 0.05 }
+        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config))
+        let shared = stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)
+        let otherPhoto = DynamicResearchStop.Photo(
+            url: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Other.jpg/480px-Other.jpg")!,
+            sourceURL: URL(string: "https://commons.wikimedia.org/wiki/File:Other.jpg")!,
+            license: "CC BY 4.0", licenseURL: URL(string: "https://creativecommons.org/licenses/by/4.0/")!,
+            credit: "Synthetic fixture author", placeSourceURL: URL(string: "https://www.wikidata.org/wiki/Q42")!)
+        let other = stop(id: "osm:node:8", latitude: 53.2, longitude: 10.4, photo: otherPhoto)
+        let tasks = (0..<4).map { _ in Task { await service.loadGallery(stops: [shared], path: [], includesNearby: false) } }
+        try? await Task.sleep(for: .milliseconds(200))
+        let start = Date()
+        let result = await service.loadGallery(stops: [other], path: [], includesNearby: false)
+        let elapsed = Date().timeIntervalSince(start)
+        print("PHOTO_TTFI_SHARED_FIXTURE: \(elapsed)")
+        XCTAssertEqual(result.count, 1)
+        XCTAssertLessThan(elapsed, 0.8)
+        for task in tasks { _ = await task.value }
+    }
+
     func testHangingImageCancelsWithoutPublishing() async {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RouteCardImageURLProtocol.self]
