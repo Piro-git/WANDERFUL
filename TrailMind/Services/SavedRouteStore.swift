@@ -643,6 +643,9 @@ nonisolated private struct PersistedRoute: Codable {
     let dynamicResearchStops: [DynamicResearchStop]?
     let routeStays: RouteStays?
     let dynamicResearchExplanation: String?
+    // Additive optional fields: existing schema records decode without migration.
+    let researchComparisonLabels: [ResearchRouteVariant.Label]?
+    let researchVariant: ResearchRouteVariant?
     let dynamicRouteOutcome: PersistedDynamicRouteOutcome?
     /// Optional additive field: mapped names, closed states and measurements only.
     let wishCoverage: RouteWishCoverage?
@@ -681,6 +684,8 @@ nonisolated private struct PersistedRoute: Codable {
         // Source-bound model synthesis is response-scoped like its Google grounding.
         dynamicResearchExplanation = nil
         // Store only the validated planning status, never localized or model prose.
+        researchComparisonLabels = route.researchComparisonLabels.isEmpty ? nil : route.researchComparisonLabels
+        researchVariant = route.researchVariant
         dynamicRouteOutcome = route.dynamicRouteOutcome.map(PersistedDynamicRouteOutcome.init)
         wishCoverage = route.wishCoverage
         guideStory = route.guideStory
@@ -740,13 +745,15 @@ nonisolated private struct PersistedRoute: Codable {
             route.dynamicResearchStops = dynamicResearchStops ?? []
             route.dynamicResearchExplanation = dynamicResearchExplanation
             if schemaVersion == LocalSavedRouteStore.currentSchemaVersion {
-                route.dynamicRouteOutcome = try dynamicRouteOutcome?.value
+                route.researchComparisonLabels = researchComparisonLabels ?? []
+                route.researchVariant = researchVariant
+                route.dynamicRouteOutcome = researchVariant == nil ? try dynamicRouteOutcome?.value : nil
                 // A stored check that no longer matches its route is dropped, not trusted.
                 route.wishCoverage = wishCoverage.flatMap {
                     $0.validate(routeDistanceMeters: route.distanceKilometers * 1_000,
                                 stopIDs: Set((dynamicResearchStops ?? []).map(\.id))) ? $0 : nil
                 }
-                route.guideStory = guideStory.flatMap { $0.validate(stopIDs: Set((dynamicResearchStops ?? []).map(\.id))) ? $0 : nil }
+                route.guideStory = researchVariant == nil ? guideStory.flatMap { $0.validate(stopIDs: Set((dynamicResearchStops ?? []).map(\.id))) ? $0 : nil } : nil
             }
             try BackendDynamicResearchPlanningClient.validateStoredEvidence(route.dynamicResearchStops)
             try PersistedRouteValidator.validate(route)
