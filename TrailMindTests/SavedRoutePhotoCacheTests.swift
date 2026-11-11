@@ -18,8 +18,10 @@ final class SavedRoutePhotoCacheTests: XCTestCase {
         }
         let item = RouteCardGalleryPhoto(placeName: stop.name, photo: photo, image: image)
         let cache = SavedRoutePhotoCache(directory: directory)
-        await cache.store([item], for: first)
-        await cache.store([item], for: second)
+        let token1102 = await cache.beginRequest(routeID: first.id)
+        await cache.store([item], for: first, request: try XCTUnwrap(token1102))
+        let token1217 = await cache.beginRequest(routeID: second.id)
+        await cache.store([item], for: second, request: try XCTUnwrap(token1217))
         let reopened = SavedRoutePhotoCache(directory: directory)
         let original = await reopened.gallery(for: first)
         XCTAssertEqual(original.first?.placeName, stop.name)
@@ -48,7 +50,8 @@ final class SavedRoutePhotoCacheTests: XCTestCase {
         let cache = SavedRoutePhotoCache(directory: directory, byteLimit: 0, entryLimit: 0)
         let corrupt = await cache.gallery(for: route)
         XCTAssertTrue(corrupt.isEmpty)
-        await cache.store([item], for: route)
+        let token3092 = await cache.beginRequest(routeID: route.id)
+        await cache.store([item], for: route, request: try XCTUnwrap(token3092))
         let evicted = await SavedRoutePhotoCache(directory: directory).gallery(for: route)
         XCTAssertTrue(evicted.isEmpty)
     }
@@ -70,7 +73,10 @@ final class SavedRoutePhotoCacheTests: XCTestCase {
         let storeDirectory = root.appendingPathComponent("routes")
         let cacheDirectory = root.appendingPathComponent("previews")
         _ = try await LocalSavedRouteStore(directoryURL: storeDirectory).save(route, at: WikidataPlanningFixture.now)
-        await SavedRoutePhotoCache(directory: cacheDirectory).store([item], for: route)
+        let cache = SavedRoutePhotoCache(directory: cacheDirectory)
+        let pendingToken = await cache.beginRequest(routeID: route.id)
+        let requestToken = try XCTUnwrap(pendingToken)
+        await cache.store([item], for: route, request: requestToken)
         let saved = try await LocalSavedRouteStore(directoryURL: storeDirectory).load()
         let reopened = try XCTUnwrap(saved.snapshots.first?.route)
         let gallery = await SavedRoutePhotoCache(directory: cacheDirectory).gallery(for: reopened)
@@ -92,10 +98,13 @@ final class SavedRoutePhotoCacheTests: XCTestCase {
         let image = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { _ in }
         let item = RouteCardGalleryPhoto(placeName: stop.name, photo: photo, image: image)
         let cache = SavedRoutePhotoCache(directory: directory, entryLimit: 2)
-        await cache.store([item], for: first)
-        await cache.store([item], for: second)
+        let token6458 = await cache.beginRequest(routeID: first.id)
+        await cache.store([item], for: first, request: try XCTUnwrap(token6458))
+        let token6573 = await cache.beginRequest(routeID: second.id)
+        await cache.store([item], for: second, request: try XCTUnwrap(token6573))
         _ = await cache.gallery(for: first)
-        await cache.store([item], for: third)
+        let token6734 = await cache.beginRequest(routeID: third.id)
+        await cache.store([item], for: third, request: try XCTUnwrap(token6734))
         let reopened = SavedRoutePhotoCache(directory: directory, entryLimit: 2)
         let firstGallery = await reopened.gallery(for: first)
         let secondGallery = await reopened.gallery(for: second)
@@ -115,9 +124,103 @@ final class SavedRoutePhotoCacheTests: XCTestCase {
         let nearby = RouteCardGalleryPhoto(placeName: nil, photo: photo, image: image)
         let named = RouteCardGalleryPhoto(placeName: stop.name, photo: photo, image: image)
         let cache = SavedRoutePhotoCache(directory: directory)
-        await cache.store([nearby, named], for: route)
+        let token8052 = await cache.beginRequest(routeID: route.id)
+        await cache.store([nearby, named], for: route, request: try XCTUnwrap(token8052))
         let result = await SavedRoutePhotoCache(directory: directory).gallery(for: route)
         XCTAssertTrue(result.isEmpty)
+    }
+
+    func testResolverAndNearbyAndArchiveSurviveFreshCache() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let original = stop()
+        let resolvedStop = DynamicResearchStop(id: original.id, name: original.name, category: original.category,
+            wikidataId: original.wikidataId, coordinate: original.coordinate, source: original.source, photo: nil)
+        var route = TestRouteFixtures.luneburgLoop
+        route.dynamicResearchStops = [resolvedStop]
+        let saved = try XCTUnwrap(CommonsRoutePhotoGalleryModel.storedPhoto(for: original))
+        let resolved = CommonsRoutePhoto(stopID: resolvedStop.id, wikidataID: resolvedStop.wikidataId,
+            imageURL: saved.imageURL, sourceURL: saved.sourceURL, licence: saved.licence,
+            licenceURL: saved.licenceURL, author: saved.author, retrievedAt: Date(), originalMedia: .archivePreview)
+        let nearby = CommonsRoutePhoto(stopID: "nearby", wikidataID: nil,
+            imageURL: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Nearby.jpg/480px-Nearby.jpg")!,
+            sourceURL: URL(string: "https://commons.wikimedia.org/wiki/File:Nearby.jpg")!, licence: saved.licence,
+            licenceURL: saved.licenceURL, author: saved.author, retrievedAt: Date(), originalMedia: .raster)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { _ in }
+        let pages = [RouteCardGalleryPhoto(placeName: nil, photo: nearby, image: image),
+                     RouteCardGalleryPhoto(placeName: resolvedStop.name, photo: resolved, image: image)]
+        let cache = SavedRoutePhotoCache(directory: directory)
+        let token = await cache.beginRequest(routeID: route.id)
+        await cache.store(pages, for: route, request: try XCTUnwrap(token))
+        let reopened = await SavedRoutePhotoCache(directory: directory).gallery(for: route)
+        XCTAssertEqual(reopened.count, 2)
+        XCTAssertNil(reopened.first?.placeName)
+        XCTAssertEqual(reopened.last?.placeName, resolvedStop.name)
+        XCTAssertEqual(reopened.last?.photo.originalMedia, .archivePreview)
+        XCTAssertEqual(reopened.first?.photo.licenceURL, saved.licenceURL)
+        XCTAssertEqual(reopened.last?.photo.author, saved.author)
+        var different = TestRouteFixtures.sunsetRidge
+        different.dynamicResearchStops = [resolvedStop]
+        let other = await SavedRoutePhotoCache(directory: directory).gallery(for: different)
+        XCTAssertTrue(other.isEmpty)
+    }
+
+    func testPrimaryAndVariantUseIndependentRouteEntries() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-research-variants-offline.json")
+        let request = RoutePlanningRequest(routeType: .loop, startQuery: "Offline village", endQuery: nil,
+            activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6,
+            targetDurationMinutes: nil, difficulty: .moderate, desiredFeatures: [])
+        let planned = try BackendDynamicResearchPlanningClient.validate(Data(contentsOf: fixture), request: request,
+            start: Coordinate(latitude: 57.2, longitude: -4.7), end: nil, context: .unspecified,
+            now: WikidataPlanningFixture.now, requiresWebResearch: true)
+        var primary = planned.suggestion.route
+        var variant = try XCTUnwrap(planned.alternatives.first?.route)
+        XCTAssertNotEqual(primary.id, variant.id)
+        XCTAssertNotNil(variant.researchVariant)
+        let stop = stop()
+        primary.dynamicResearchStops = [stop]; variant.dynamicResearchStops = [stop]
+        let photo = try XCTUnwrap(CommonsRoutePhotoGalleryModel.storedPhoto(for: stop))
+        let item = RouteCardGalleryPhoto(placeName: stop.name, photo: photo,
+            image: UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { _ in })
+        let cache = SavedRoutePhotoCache(directory: directory)
+        let primaryToken = await cache.beginRequest(routeID: primary.id)
+        await cache.store([item], for: primary, request: try XCTUnwrap(primaryToken))
+        let variantBefore = await cache.gallery(for: variant)
+        XCTAssertTrue(variantBefore.isEmpty)
+        let variantToken = await cache.beginRequest(routeID: variant.id)
+        await cache.store([item], for: variant, request: try XCTUnwrap(variantToken))
+        await cache.remove(routeID: primary.id)
+        let surviving = await SavedRoutePhotoCache(directory: directory).gallery(for: variant)
+        XCTAssertEqual(surviving.first?.photo.sourceURL, photo.sourceURL)
+    }
+
+    func testDeleteResaveAndRemoveAllRejectOldRequest() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var route = TestRouteFixtures.luneburgLoop
+        route.dynamicResearchStops = [stop()]
+        let stop = route.dynamicResearchStops[0]
+        let photo = try XCTUnwrap(CommonsRoutePhotoGalleryModel.storedPhoto(for: stop))
+        let item = RouteCardGalleryPhoto(placeName: stop.name, photo: photo,
+            image: UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { _ in })
+        let cache = SavedRoutePhotoCache(directory: directory)
+        let previousValue = await cache.beginRequest(routeID: route.id)
+        let previous = try XCTUnwrap(previousValue)
+        await cache.remove(routeID: route.id)
+        await cache.activate(routeID: route.id)
+        await cache.store([item], for: route, request: previous)
+        var gallery = await cache.gallery(for: route)
+        XCTAssertTrue(gallery.isEmpty)
+        let currentValue = await cache.beginRequest(routeID: route.id)
+        let current = try XCTUnwrap(currentValue)
+        await cache.removeAll(routeIDs: [route.id])
+        await cache.activate(routeID: route.id)
+        await cache.store([item], for: route, request: current)
+        gallery = await SavedRoutePhotoCache(directory: directory).gallery(for: route)
+        XCTAssertTrue(gallery.isEmpty)
     }
 
     private func stop() -> DynamicResearchStop {

@@ -101,7 +101,15 @@ struct UITestLaunchComposition {
              .guidanceRestricted, .guidanceDirect:
             false
         }
-        let savedRoutes = SavedRoutesModel(store: InMemorySavedRouteStore())
+        let savedSnapshots: [SavedRouteSnapshot]
+        if arguments.contains(SavedRoutePhotoUITestFixture.argument) {
+            let request = RoutePlanningRequest(routeType: .loop, startQuery: "Offline village", endQuery: nil,
+                activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6,
+                targetDurationMinutes: nil, difficulty: .moderate, desiredFeatures: [])
+            let route = SavedRoutePhotoUITestFixture.route(from: UITestRouteFactory.routes(request: request)[0])
+            savedSnapshots = [SavedRouteSnapshot(route: route, savedAt: .now, createdAt: .now)]
+        } else { savedSnapshots = [] }
+        let savedRoutes = SavedRoutesModel(store: InMemorySavedRouteStore(snapshots: savedSnapshots))
         let appModel = AppModel(savedRoutes: savedRoutes)
         let planner = PlannerViewModel(
             intentParsingProvider: UITestIntentParsingProvider(),

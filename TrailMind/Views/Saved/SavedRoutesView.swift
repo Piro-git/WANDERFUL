@@ -360,7 +360,11 @@ private struct SavedRouteRow: View {
             }
             .wanderfulCard()
             .task(id: snapshot.route) {
-                let cached = await SavedRoutePhotoCache.shared.gallery(for: snapshot.route)
+                #if DEBUG && targetEnvironment(simulator)
+                await SavedRoutePhotoUITestFixture.seed(snapshot.route)
+                #endif
+                guard let request = await SavedRoutePhotoCache.shared.beginRequest(routeID: snapshot.id) else { return }
+                let cached = await SavedRoutePhotoCache.shared.gallery(for: snapshot.route, request: request)
                 guard !Task.isCancelled else { return }
                 gallery = cached
                 page = cached.isEmpty ? nil : 0
@@ -372,7 +376,7 @@ private struct SavedRouteRow: View {
                 if !loaded.isEmpty {
                     gallery = loaded
                     page = 0
-                    await SavedRoutePhotoCache.shared.store(loaded, for: snapshot.route)
+                    await SavedRoutePhotoCache.shared.store(loaded, for: snapshot.route, request: request)
                 }
             }
             .sheet(item: $selectedSource) { item in
