@@ -46,7 +46,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
         XCTAssertEqual(RouteCardImageURLProtocol.requestCount, 3)
     }
 
-    func testOnlyValidatedStopsOnAcceptedGeometryCanSupplyCardPhoto() throws {
+    func testAcceptedListedStopPhotoIdentityDoesNotDependOnCentreProximity() throws {
         var route = TestRouteFixtures.luneburgLoop
         let point = try XCTUnwrap(route.path.first)
         let accepted = stop(id: "osm:node:7", latitude: point.latitude, longitude: point.longitude)
@@ -59,9 +59,55 @@ final class RouteCardStopPhotoTests: XCTestCase {
         let corrupt = stop(id: "osm:node:9", latitude: point.latitude, longitude: point.longitude, photo: badPhoto)
         route.dynamicResearchStops = [distant, corrupt, accepted]
 
-        XCTAssertEqual(RouteCardPhotoEligibility.stops(on: route).map(\.id), [accepted.id])
+        XCTAssertEqual(RouteCardPhotoEligibility.stops(on: route).map(\.id), [distant.id, accepted.id])
         route.dynamicResearchStops = []
         XCTAssertTrue(RouteCardPhotoEligibility.stops(on: route).isEmpty)
+    }
+
+    func testMapStopsUseSourcedCoordinatesAndPreserveListNumbersAcrossMissingCoordinates() {
+        var route = TestRouteFixtures.luneburgLoop
+        let first = stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)
+        let missing = stop(id: "osm:node:8", latitude: .nan, longitude: .nan)
+        let third = stop(id: "osm:node:9", latitude: 53.3, longitude: 10.5)
+        route.dynamicResearchStops = [first, missing, third]
+        let markers = RouteMapStop.stops(on: route)
+        XCTAssertEqual(markers.map(\.number), [1, 3])
+        XCTAssertEqual(markers.map(\.coordinate), [first.coordinate, third.coordinate])
+        XCTAssertEqual(RouteCardPhotoEligibility.stops(on: route).map(\.id), [first.id, third.id])
+    }
+
+    func testVerifiedListedPhotoBeyondOldProximityGateIsLoadedAndNamed() async throws {
+        var route = TestRouteFixtures.luneburgLoop
+        let point = try XCTUnwrap(route.path.first)
+        let northOfRoute = try XCTUnwrap(route.path.map(\.latitude).max()) + 0.002
+        let accepted = stop(id: "osm:node:7", latitude: northOfRoute, longitude: point.longitude)
+        XCTAssertFalse(RouteCardPhotoEligibility.isOnRoute(accepted.coordinate, path: route.path))
+        route.dynamicResearchStops = [accepted]
+        RouteCardImageURLProtocol.responseData = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { _ in }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RouteCardImageURLProtocol.self]
+        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config))
+        let gallery = await service.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path, includesNearby: false)
+        XCTAssertEqual(gallery.map(\.placeName), [accepted.name])
+        XCTAssertEqual(gallery.first?.photo.sourceURL, accepted.photo?.sourceURL)
+        XCTAssertEqual(gallery.first?.photo.author, accepted.photo?.credit)
+    }
+
+    func testStopWithoutIdentityReferenceOrPhotoDoesNotInventAnImage() async {
+        let original = stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)
+        let noPhoto = DynamicResearchStop(id: original.id, name: original.name, category: original.category,
+            wikidataId: nil, coordinate: original.coordinate, source: original.source, photo: nil)
+        let service = RouteCardStopPhotoService(nearbySearch: nil)
+        let gallery = await service.loadGallery(stops: [noPhoto], path: [], includesNearby: false)
+        XCTAssertTrue(gallery.isEmpty)
+    }
+
+    func testSnapshotKeyChangesWhenStopEvidenceChanges() {
+        let id = UUID()
+        let marker = RouteMapStop(id: "osm:node:7", number: 1, name: "Fixture", coordinate: .init(latitude: 53.2, longitude: 10.4))
+        let before = RouteMapSnapshotRequest.Key(routeID: id, width: 400, height: 250, isDark: false)
+        let after = RouteMapSnapshotRequest.Key(routeID: id, width: 400, height: 250, isDark: false, stops: [marker])
+        XCTAssertNotEqual(before, after)
     }
 
     func testSparseSegmentMidpointIsAcceptedButAnOffRouteStopIsNot() {

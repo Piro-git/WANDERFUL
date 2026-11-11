@@ -25,8 +25,20 @@ struct RouteCardPhotoUITestView: View {
             return
         }
         var route = route
+        if args.contains("--card-photo-map-stops") {
+            let loop = !args.contains("--card-photo-point-to-point")
+            let path = [(51.8668,10.6795),(51.858,10.675),(51.85,10.69),(51.86,10.70)]
+                .map { GeoPoint(latitude: $0.0, longitude: $0.1) }
+            let originalStops = route.dynamicResearchStops
+            route = TrailRoute(id: route.id, provenance: route.provenance, title: "Synthetic stop map fixture", location: route.location,
+                activity: route.activity, distanceKilometers: route.distanceKilometers, elevationGainMeters: route.elevationGainMeters,
+                durationHours: route.durationHours, difficulty: route.difficulty, routeType: loop ? .loop : .pointToPoint,
+                summary: route.summary, whyItMatches: route.whyItMatches, highlights: [], waypoints: [], days: [], safetyNotes: [],
+                elevationProfile: [], path: loop ? path + [path[0]] : path)
+            route.dynamicResearchStops = originalStops
+        }
         let original = route.dynamicResearchStops[0]
-        let point = route.path[0]
+        let point = route.path[args.contains("--card-photo-map-stops") ? 1 : 0]
         let name = "Synthetic stop · offline image fixture"
         route.dynamicWebResearch = nil
         route.dynamicResearchStops = [DynamicResearchStop(id: original.id, name: name,
@@ -37,6 +49,19 @@ struct RouteCardPhotoUITestView: View {
                 license: "CC BY 4.0", licenseURL: URL(string: "https://creativecommons.org/licenses/by/4.0/")!,
                 credit: args.contains("--card-photo-invalid") ? "" : "Synthetic fixture author — no real photograph",
                 placeSourceURL: original.source.url))]
+        if args.contains("--card-photo-map-stops") {
+            let first = route.dynamicResearchStops[0]
+            func fixture(id: String, name: String, coordinate: DynamicResearchCoordinate) -> DynamicResearchStop {
+                DynamicResearchStop(id: id, name: name, category: "named_place", wikidataId: nil,
+                    coordinate: coordinate,
+                    source: .init(provider: "openstreetmap", url: URL(string: "https://www.openstreetmap.org/node/" + id.split(separator: ":").last!)!,
+                        license: "ODbL-1.0", attribution: "© OpenStreetMap contributors", version: 1,
+                        updatedAt: "2026-11-10T00:00:00Z", retrievedAt: "2026-11-10T00:00:00Z", snapshotAt: "2026-11-10T00:00:00Z"), photo: nil)
+            }
+            route.dynamicResearchStops = [first,
+                fixture(id: "osm:node:987002", name: "Synthetic stop · no coordinate", coordinate: .init(latitude: 91, longitude: 0)),
+                fixture(id: "osm:node:987003", name: "Synthetic stop · no photo", coordinate: .init(latitude: route.path[2].latitude, longitude: route.path[2].longitude))]
+        }
         if args.contains("--card-photo-none") { route.dynamicResearchStops = [] }
         suggestion = RouteSuggestion(route: route, explanation: "Closest Match")
         CardPhotoFixtureProtocol.imageData = UIGraphicsImageRenderer(size: CGSize(width: 480, height: 320)).pngData { context in

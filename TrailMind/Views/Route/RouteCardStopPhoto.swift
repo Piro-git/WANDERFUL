@@ -22,14 +22,12 @@ nonisolated struct RouteCardGalleryPhoto: @unchecked Sendable, Identifiable {
 
 enum RouteCardPhotoEligibility {
     static func stops(on route: TrailRoute) -> [DynamicResearchStop] {
-        guard route.path.count >= 2 else { return [] }
-        return route.dynamicResearchStops.filter { stop in
-            guard (try? BackendDynamicResearchPlanningClient.validateStoredEvidence([stop])) != nil,
-                  stop.access?.state != .excluded else { return false }
-            let target = stop.access?.state == .documented
-                ? stop.access?.target?.coordinate ?? stop.coordinate
-                : stop.coordinate
-            return isOnRoute(target, path: route.path)
+        // These are the accepted, sourced stops displayed in the detail list.
+        // A place's centre/photo identity is independent of its routed entrance;
+        // do not discard an exact Commons photo because of that offset.
+        route.dynamicResearchStops.filter { stop in
+            (try? BackendDynamicResearchPlanningClient.validateStoredEvidence([stop])) != nil &&
+                stop.access?.state != .excluded
         }
     }
 
@@ -119,7 +117,7 @@ actor RouteCardStopPhotoService {
     /// Stop photos first, then photos geotagged near the route, up to `limit` pages.
     /// Callers pass `RouteCardPhotoEligibility.stops(on:)` and the accepted route path.
     /// Metadata is resolved serially; the selected images then download in parallel.
-    func loadGallery(stops: [DynamicResearchStop], path: [GeoPoint], limit: Int = 6) async -> [RouteCardGalleryPhoto] {
+    func loadGallery(stops: [DynamicResearchStop], path: [GeoPoint], limit: Int = 6, includesNearby: Bool = true) async -> [RouteCardGalleryPhoto] {
         var selected: [(placeName: String?, photo: CommonsRoutePhoto)] = []
         do {
             while busy {
@@ -143,7 +141,7 @@ actor RouteCardStopPhotoService {
             }
 
             // A few spares replace images that fail to download or decode.
-            if selected.count < limit + 2, let nearbySearch {
+            if includesNearby, selected.count < limit + 2, let nearbySearch {
                 try Task.checkCancellation()
                 let nearby = await nearbySearch.photos(
                     along: path,
@@ -227,11 +225,13 @@ actor RouteCardStopPhotoService {
 }
 
 struct RouteSuggestionCardRow: View {
+    @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let suggestion: RouteSuggestion
     let researchPresentation: ResearchRoutePresentation?
     private let photoService: RouteCardStopPhotoService
+    private let mediaHeight: CGFloat
     /// When set, the card asks the caller to open the route (through the paywall gate)
     /// instead of pushing the detail view itself.
     private let onOpen: ((RouteSuggestion) -> Void)?
@@ -241,15 +241,22 @@ struct RouteSuggestionCardRow: View {
 
     init(suggestion: RouteSuggestion, researchPresentation: ResearchRoutePresentation?,
          photoService: RouteCardStopPhotoService = .shared,
-         onOpen: ((RouteSuggestion) -> Void)? = nil) {
+         onOpen: ((RouteSuggestion) -> Void)? = nil, mediaHeight: CGFloat = 250) {
         self.suggestion = suggestion
         self.researchPresentation = researchPresentation
         self.photoService = photoService
         self.onOpen = onOpen
+        self.mediaHeight = mediaHeight
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
+            RouteCardPhotoPager(
+                route: suggestion.route, gallery: gallery, page: $galleryPage,
+                comparisonLabel: suggestion.explanation,
+                sourceIdentifier: "route.card.photoSource.\(suggestion.route.id.uuidString)",
+                onSource: { selectedSource = $0 }, height: mediaHeight
+            )
             Group {
                 if let onOpen {
                     Button { onOpen(suggestion) } label: { card }
@@ -262,20 +269,10 @@ struct RouteSuggestionCardRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("route.open.\(suggestion.route.id.uuidString)")
-
-            if let sourcePhoto {
-                Button {
-                    selectedSource = sourcePhoto
-                } label: {
-                    Label(isGerman ? "Fotoquelle & Lizenz" : "Photo source & license", systemImage: "info.circle")
-                        .font(.caption)
-                        .frame(minHeight: 44, alignment: .leading)
-                }
-                .accessibilityLabel(sourceAccessibilityLabel(for: sourcePhoto))
-                .accessibilityIdentifier("route.card.photoSource.\(suggestion.route.id.uuidString)")
-            }
         }
-        .trailCard()
+        .background(theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .shadow(color: theme.cardShadow, radius: 16, y: 6)
         .task(id: suggestion.route) {
             gallery = []
             galleryPage = nil
@@ -284,7 +281,7 @@ struct RouteSuggestionCardRow: View {
                 stops: RouteCardPhotoEligibility.stops(on: route),
                 path: route.path
             )
-            if !Task.isCancelled { gallery = loaded }
+            if !Task.isCancelled { gallery = loaded; galleryPage = loaded.isEmpty ? nil : 0 }
         }
         .sheet(item: $selectedSource) { item in
             CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
@@ -293,38 +290,18 @@ struct RouteSuggestionCardRow: View {
     }
 
     private var card: some View {
-        RouteCard(
-            route: suggestion.route,
-            comparisonLabel: suggestion.explanation,
-            qualityExplanations: RouteQualityExplanationGenerator.explanations(
-                for: suggestion.route,
-                debugMetadata: suggestion.debugMetadata,
-                maximumCount: 3
-            ),
-            researchPresentation: researchPresentation,
-            stopPhoto: firstStopPhoto,
-            gallery: gallery,
-            galleryPage: $galleryPage
-        )
+        RouteCardSummary(route: suggestion.route)
+            .padding(18)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilitySummary)
         .accessibilityHint(isGerman ? "Öffnet die Routendetails." : "Opens this route’s details.")
     }
 
-    /// Used by the accessibility-size layout, which keeps the map beside one stop photo.
+    /// Includes the first named stop photo in the route-opening accessibility summary.
     private var firstStopPhoto: RouteCardStopPhoto? {
         gallery.lazy.compactMap { item in
             item.placeName.map { RouteCardStopPhoto(stopName: $0, photo: item.photo, image: item.image) }
         }.first
-    }
-
-    /// The photo the source button describes: the visible page, or the first photo while the map page shows.
-    private var sourcePhoto: RouteCardGalleryPhoto? {
-        if dynamicTypeSize.isAccessibilitySize {
-            return gallery.first { $0.placeName != nil }
-        }
-        if let galleryPage, gallery.indices.contains(galleryPage) { return gallery[galleryPage] }
-        return gallery.first
     }
 
     private var accessibilitySummary: String {
@@ -342,14 +319,6 @@ struct RouteSuggestionCardRow: View {
             parts.append(isGerman ? "\(gallery.count) Fotos zum Durchblättern" : "\(gallery.count) photos to browse")
         }
         return parts.joined(separator: ". ")
-    }
-
-    private func sourceAccessibilityLabel(for item: RouteCardGalleryPhoto) -> String {
-        let place = item.placeName ?? (isGerman ? "ein Foto aus der Nähe der Route" : "a photo near the route")
-        if isGerman {
-            return "Fotoquelle für \(place). \(item.photo.author). Lizenz \(item.photo.licence). Quelle öffnen."
-        }
-        return "Photo source for \(place). \(item.photo.author). License \(item.photo.licence). Open source details."
     }
 
     private var isGerman: Bool { languageController.language == .german }

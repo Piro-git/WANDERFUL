@@ -30,6 +30,11 @@ struct IntentUnderstandingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            if style == .results, !visibleChips.isEmpty {
+                Text(isGerman ? "Angefragt · nicht bestätigt" : "Requested · not verified")
+                    .font(.caption)
+                    .foregroundStyle(theme.inkSecondary)
+            }
             if !visibleChips.isEmpty {
                 WrappingChipLayout(spacing: 6, alignment: style == .planning ? .center : .leading) {
                     ForEach(visibleChips) { chip in
@@ -39,7 +44,12 @@ struct IntentUnderstandingView: View {
                             .lineLimit(1)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(theme.mossSoft.opacity(0.62), in: Capsule())
+                            .background(style == .results ? theme.sand.opacity(0.4) : theme.mossSoft.opacity(0.62), in: Capsule())
+                            .overlay {
+                                if style == .results {
+                                    Capsule().stroke(theme.warning.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                                }
+                            }
                     }
                 }
             }
@@ -73,6 +83,7 @@ struct IntentUnderstandingView: View {
         parts += understanding.mustVisitPlaces.isEmpty ? [] : [(isGerman ? "Über: " : "Via: ") + understanding.mustVisitPlaces.joined(separator: ", ")]
         parts += understanding.companions.map(title(for:))
         parts += understanding.wishes
+        if style == .results { parts.append(isGerman ? "Angefragt, nicht bestätigt" : "Requested, not verified") }
         return parts.joined(separator: ". ")
     }
 

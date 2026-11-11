@@ -248,6 +248,7 @@ private struct ActiveRouteGuidance: Identifiable {
 struct RouteDetailView: View {
     @Environment(AppLanguageController.self) private var languageController
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppModel.self) private var appModel
     @Environment(\.routeGuidanceDependencies) private var guidanceDependencies
     @Environment(PremiumAccessStore.self) private var premiumAccess
@@ -258,6 +259,8 @@ struct RouteDetailView: View {
     @State private var exportFlow = GPXExportFlow()
     @State private var activeGuidance: ActiveRouteGuidance?
     @State private var showsTerrainPreview = false
+    @State private var routeMapSelection: RouteMapSelection?
+    @State private var opensTerrainAfterMap = false
     #if DEBUG
     @State private var showIntentQA = false
     #endif
@@ -291,33 +294,18 @@ struct RouteDetailView: View {
             VStack(spacing: 0) {
                 RouteDetailPhotoPager(route: route, photoService: photoService)
 
-                MapPreviewView(route: route)
-                    .frame(height: 310)
-                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                    .overlay(alignment: .bottomTrailing) {
-                        if offersTerrainPreview {
-                            Button {
-                                showsTerrainPreview = true
-                            } label: {
-                                Label("3D preview", systemImage: "mountain.2.fill")
-                                    .font(.subheadline.weight(.semibold))
-                                    .padding(.horizontal, 14)
-                                    .padding(.vertical, 10)
-                                    .background(.regularMaterial, in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(theme.forest)
-                            .padding(14)
-                            .accessibilityHint("Shows the route on satellite imagery with terrain")
-                            .accessibilityIdentifier("route.terrain.open")
-                        }
-                    }
-                    .padding(.horizontal, 10)
-
                 VStack(alignment: .leading, spacing: TrailSpacing.section) {
                     header
                     verificationNotice
-                    RouteStatsRow(route: route)
+                    RouteMeasuredStats(route: route).wanderfulCard()
+                    if route.elevationProfile.count > 1, route.elevationProfile.allSatisfy(\.isFinite) {
+                        ElevationProfileView(route: route)
+                    }
+                    RouteStopPhotoStrip(route: route, photoService: photoService)
+                    if let story = route.guideStory {
+                        RouteGuideStoryView(story: story, copy: copy)
+                    }
+                    planningContext
                     if route.dynamicRouteOutcome != nil {
                         let parts = [copy.summary] + copy.outcomeDetails
                         VStack(alignment: .leading, spacing: 10) {
@@ -336,9 +324,6 @@ struct RouteDetailView: View {
                     if let coverage = route.wishCoverage, !coverage.items.isEmpty {
                         RouteWishCoverageView(coverage: coverage, copy: copy)
                     }
-                    if let story = route.guideStory {
-                        RouteGuideStoryView(story: story, copy: copy)
-                    }
                     if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {
                         RouteWeatherCard(route: route).id(route.id)
                     }
@@ -346,16 +331,13 @@ struct RouteDetailView: View {
                     if route.routeStays != nil || route.days.count > 1 {
                         RouteStaysView(evidence: route.routeStays)
                     }
-                    if guidanceEligibility.isEligible {
-                        guidanceStart
-                            .disabled((checkedConditions ?? route.localConditions)?.blockingNoticeIds.isEmpty == false)
-                    }
                     researchEvidenceSummary
-                    planningContext
                     researchFit
                     researchHighlights
                     DynamicRouteEvidenceView(stops: route.dynamicResearchStops, explanation: nil,
-                                             research: route.dynamicWebResearch)
+                                             research: route.dynamicWebResearch, showsPhotos: false, onSelectStop: { stop in
+                                                 routeMapSelection = RouteMapSelection(focusedStopID: stop.id)
+                                             })
                     if !route.dynamicResearchStops.isEmpty || route.localConditions != nil {
                         VStack(alignment: .leading, spacing: 12) {
                             RouteLocalConditionsView(conditions: checkedConditions ?? route.localConditions)
@@ -388,12 +370,8 @@ struct RouteDetailView: View {
                     }
                     routeEvidence
                     verifiedRouteCharacteristics
-                    #if DEBUG
-                    intentQA
-                    #endif
-                    ElevationProfileView(route: route)
-                    highlights
-                    waypoints
+                    if !route.highlights.isEmpty { highlights }
+                    if !route.waypoints.isEmpty { waypoints }
 
                     if !route.days.isEmpty {
                         dayBreakdown
@@ -401,20 +379,27 @@ struct RouteDetailView: View {
 
                     researchLimitations
                     safety
-                    if presentation.allowsProductionActions {
-                        export
-                    }
+                    exportCleanupNotice
                     if premiumAccess.canOfferPremium(after: route) {
                         PremiumInvitationView(route: route)
                     }
                 }
                 .padding(TrailSpacing.page)
+                .background(theme.field, in: UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30))
             }
         }
-        .background(TrailBackground())
+        .accessibilityIdentifier("route.detail")
+        .safeAreaInset(edge: .bottom, spacing: 0) { detailActions }
+        .background(theme.field.ignoresSafeArea())
+        .preference(key: WanderfulTabBarHiddenKey.self, value: true)
         .scrollIndicators(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { routeMapSelection = RouteMapSelection(focusedStopID: nil) } label: { Image(systemName: "map") }
+                    .accessibilityLabel(copy.text("Open route map", "Routenkarte öffnen"))
+                    .accessibilityIdentifier("route.map.open")
+            }
             if presentation.allowsProductionActions {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -459,6 +444,36 @@ struct RouteDetailView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("route.gpxShareSheet")
         }
+        .sheet(item: $routeMapSelection, onDismiss: {
+            if opensTerrainAfterMap { opensTerrainAfterMap = false; showsTerrainPreview = true }
+        }) { selection in
+            NavigationStack {
+                MapPreviewView(route: route, focusedStopID: selection.focusedStopID)
+                    .ignoresSafeArea(edges: .bottom)
+                    .overlay(alignment: .bottomTrailing) {
+                        if offersTerrainPreview {
+                            Button { opensTerrainAfterMap = true; routeMapSelection = nil } label: {
+                                if dynamicTypeSize.isAccessibilitySize {
+                                    Image(systemName: "mountain.2.fill")
+                                        .font(.system(size: 22, weight: .semibold))
+                                        .frame(width: 56, height: 56)
+                                        .background(theme.surface, in: Circle())
+                                } else {
+                                    Label("3D preview", systemImage: "mountain.2.fill")
+                                        .padding(14).background(theme.surface, in: Capsule())
+                                }
+                            }
+                            .padding(20)
+                            .accessibilityLabel(copy.text("3D preview", "3D-Vorschau"))
+                            .accessibilityIdentifier("route.terrain.open")
+                        }
+                    }
+                    .navigationTitle(copy.text("Route map", "Routenkarte"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { routeMapSelection = nil } } }
+            }
+            .environment(\.dynamicTypeSize, dynamicTypeSize)
+        }
         .fullScreenCover(isPresented: $showsTerrainPreview) {
             RouteTerrainPreviewView(route: route)
         }
@@ -474,57 +489,36 @@ struct RouteDetailView: View {
         .task(id: route.id) {
             premiumAccess.recordVerifiedRouteViewed(route)
         }
-        .accessibilityIdentifier("route.detail")
     }
 
     private var guidanceEligibility: RouteGuidanceEligibility {
         RouteGuidanceEligibility(route: route)
     }
 
-    private var guidanceStart: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(
-                title: "Route Guidance",
-                subtitle: "Follow your verified mapped route while Wanderful is open."
-            )
-
-            Label(
-                "Uses your precise location only while the guidance screen is open. Your position and track aren’t stored or sent.",
-                systemImage: "location.fill"
-            )
-            .font(.footnote)
-            .foregroundStyle(theme.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("route.guidancePermissionPurpose")
-
-            Label(
-                "Guidance is a planning aid, not a safety guarantee. Check signs, weather, trail conditions, and local rules.",
-                systemImage: "exclamationmark.shield.fill"
-            )
-            .font(.footnote)
-            .foregroundStyle(theme.secondaryText)
-            .fixedSize(horizontal: false, vertical: true)
-
-            Button {
-                activeGuidance = ActiveRouteGuidance(route: route)
-            } label: {
-                Label("Start Route", systemImage: "location.north.fill")
-                    .font(.headline)
-                    .foregroundStyle(theme.onBrandPrimary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-                    .frame(minHeight: 54)
-                    .background(
-                        theme.brandFill,
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    )
+    @ViewBuilder
+    private var detailActions: some View {
+        if presentation.allowsProductionActions {
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            layout {
+                export.frame(maxWidth: guidanceEligibility.isEligible && !dynamicTypeSize.isAccessibilitySize ? 64 : .infinity)
+                if guidanceEligibility.isEligible {
+                    Button { activeGuidance = ActiveRouteGuidance(route: route) } label: {
+                        Label("Start Route", systemImage: "location.north.fill")
+                            .font(.headline)
+                            .foregroundStyle(theme.onBrandPrimary)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(theme.meadow, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled((checkedConditions ?? route.localConditions)?.blockingNoticeIds.isEmpty == false)
+                    .accessibilityLabel("Start Route Guidance")
+                    .accessibilityHint("Requests When In Use location permission if needed, then opens foreground guidance.")
+                    .accessibilityIdentifier("route.startGuidance")
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Start Route Guidance")
-            .accessibilityHint("Requests When In Use location permission if needed, then opens foreground guidance.")
-            .accessibilityIdentifier("route.startGuidance")
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .background(theme.field)
         }
-        .trailCard()
     }
 
     private var premiumPaywallBinding: Binding<PremiumPaywallPresentation?> {
@@ -646,34 +640,15 @@ struct RouteDetailView: View {
     private var copy: RouteLocalizedCopy { RouteLocalizedCopy(route: route, language: languageController.language) }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                if let locationLabel {
-                    Label(locationLabel, systemImage: "location.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(theme.moss)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("ESTIMATED EFFORT")
-                        .font(.caption2.weight(.semibold))
-                        .tracking(0.45)
-                        .foregroundStyle(theme.secondaryText)
-                    DifficultyBadge(difficulty: route.difficulty)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(copy.text("Physical effort estimate: ", "Geschätzte Anstrengung: ") + copy.difficulty)
-            }
-
+        VStack(alignment: .leading, spacing: 8) {
+            RouteComparisonBadge(route: route, candidate: RouteAlternativeQuality.detailDisplayLabel(for: route))
             Text(copy.title)
-                .font(.trailTitle)
-                .foregroundStyle(theme.graphite)
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-
-            Text(copy.summary)
-                .font(.body)
-                .foregroundStyle(theme.secondaryText)
-                .lineSpacing(4)
+            Text([route.location, copy.routeType, copy.activity].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.subheadline).foregroundStyle(theme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -750,84 +725,63 @@ struct RouteDetailView: View {
     private var planningContext: some View {
         if let metadata = route.planningMetadata, !metadata.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Planned for you", subtitle: "Intent hints from your prompt, kept separate from verified map data.")
-
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        PlanningChip(label: metadata.activityType.rawValue, symbol: metadata.activityType.symbol)
-
-                        if metadata.routeType == .loop {
-                            PlanningChip(label: "Loop route", symbol: "arrow.trianglehead.2.clockwise.rotate.90")
-                        }
-
-                        if let variantLabel = RouteAlternativeQuality.detailDisplayLabel(for: route) {
-                            PlanningChip(label: variantLabel, symbol: "slider.horizontal.3")
-                        }
-
-                        if let requestedDistanceSummary = metadata.requestedDistanceSummary {
-                            PlanningChip(
-                                label: requestedDistanceSummary,
-                                symbol: "ruler"
-                            )
-                        }
-
-                        if let targetDurationMinutes = metadata.targetDurationMinutes {
-                            PlanningChip(label: Self.durationHintLabel(minutes: targetDurationMinutes), symbol: "clock")
-                        }
-
-                        if let requestedDifficultyLabel = presentation.requestedDifficultyLabel,
-                           let difficulty = metadata.difficulty
-                        {
-                            PlanningChip(label: requestedDifficultyLabel, symbol: difficulty.symbol)
-                        }
-
-                        ForEach(metadata.desiredFeatures, id: \.self) { feature in
-                            PlanningChip(label: feature.label, symbol: feature.symbol)
-                        }
-                    }
-                    .padding(.vertical, 1)
+                SectionHeader(title: copy.text("Your request", "Deine Anfrage"), subtitle: copy.text("What the mapped route matches", "Was die kartierte Route erfüllt"))
+                requestRow(title: copy.text("Activity & route type", "Aktivität & Routenart"), result: "\(copy.activity) · \(copy.routeType)",
+                    matched: route.isVerifiedRoutedResult && metadata.activityType == route.activity && metadata.routeType == route.routeType)
+                if let distance = metadata.targetDistanceKm {
+                    Divider()
+                    requestRow(title: copy.text("About ", "Ca. ") + copy.distance(distance), result: copy.distance, matched: route.isVerifiedRoutedResult && metadata.distanceFit(actualDistanceKm: route.distanceKilometers) == .withinTolerance)
                 }
-                .scrollIndicators(.hidden)
-
-                if let requestedFeatureSummary = metadata.requestedFeatureSummary {
-                    Text(requestedFeatureSummary)
-                        .font(.caption)
-                        .foregroundStyle(theme.secondaryText)
+                if let minutes = metadata.targetDurationMinutes, route.durationHours.isFinite, (0...8_760).contains(route.durationHours) {
+                    Divider()
+                    requestRow(title: copy.text("About ", "Ca. ") + RouteDisplayFormat.duration(seconds: Double(minutes) * 60, language: languageController.language), result: copy.duration,
+                        matched: route.isVerifiedRoutedResult && metadata.durationFit(actualDurationMinutes: Int((route.durationHours * 60).rounded())) == .withinTolerance)
                 }
-
-                if let routeShapingSummary = metadata.routeShapingSummary,
-                   !routeShapingSummary.isEmpty
-                {
-                    RouteShapingSummaryView(summary: routeShapingSummary)
+                if let difficulty = metadata.requestedDifficultySummary {
+                    requestedWish(difficulty)
                 }
-
-                if let distanceNote = metadata.distanceNote(actualDistanceKm: route.distanceKilometers) {
-                    Text(distanceNote)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(theme.moss)
-                }
-
+                ForEach(metadata.desiredFeatures, id: \.self) { feature in requestedWish(feature.label) }
+                if let shaping = metadata.routeShapingSummary, !shaping.isEmpty { RouteShapingSummaryView(summary: shaping) }
                 if case .singleRoute = metadata.loopSearchOutcome {
-                    HStack(alignment: .top, spacing: 9) {
-                        Image(systemName: "info.circle.fill")
-                            .foregroundStyle(theme.moss)
-                        Text("Wanderful found one distinct loop for this start and distance. A nearby trailhead or different distance may yield alternatives.")
-                            .font(.caption)
-                            .foregroundStyle(theme.graphite)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(12)
-                    .background(theme.sand.opacity(0.62), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    Text("Wanderful found one distinct loop for this start and distance. A nearby trailhead or different distance may yield alternatives.")
+                        .font(.caption).foregroundStyle(theme.inkSecondary)
                 }
-
             }
-            .trailCard()
+            .wanderfulCard()
         }
+    }
+
+    private func requestRow(title: String, result: String, matched: Bool) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
+            Image(systemName: matched ? "checkmark.circle.fill" : "circle.dashed")
+                .foregroundStyle(matched ? theme.meadowText : theme.warning)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(result).font(.subheadline).foregroundStyle(theme.inkSecondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(matched ? copy.text("Matched", "Passend") : copy.text("Review the measured result", "Gemessenes Ergebnis prüfen"))
+    }
+
+    private func requestedWish(_ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline.weight(.semibold))
+            Text(copy.text("Requested · not verified", "Angefragt · nicht bestätigt"))
+                .font(.caption).foregroundStyle(theme.inkSecondary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.sand.opacity(0.3), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(theme.warning.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 4])) }
+        .accessibilityElement(children: .combine)
     }
 
     private var waypoints: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Along the way", subtitle: "\(route.waypoints.count) useful moments, in order")
+            SectionHeader(title: copy.text("Route points", "Routenpunkte"))
             WaypointTimelineView(waypoints: route.waypoints)
         }
     }
@@ -860,26 +814,35 @@ struct RouteDetailView: View {
     }
 
     private var safety: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Safety & planning", subtitle: "Useful context, never a substitute for current local information.")
-            ForEach(route.safetyNotes) { note in
-                SafetyNoteCard(note: note)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                WanderfulMascot().frame(width: 44, height: 55)
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionHeader(title: copy.text("Before you go", "Bevor du losgehst"))
+                    Text(copy.text("Routes are planning aids. Check weather, local rules, trail conditions and water availability.", "Routen sind Planungshilfen. Prüfe Wetter, lokale Regeln, Wegzustand und Wasserversorgung."))
+                        .font(.subheadline).foregroundStyle(theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            if guidanceEligibility.isEligible {
+                Label("Uses your precise location only while the guidance screen is open. Your position and track aren’t stored or sent.", systemImage: "location.fill")
+                    .font(.footnote).foregroundStyle(theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("route.guidancePermissionPurpose")
+            }
+            ForEach(route.safetyNotes) { note in SafetyNoteCard(note: note) }
         }
+        .wanderfulCard()
     }
 
     private var export: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Take it with you")
             Button(action: beginExport) {
                 Group {
                     if exportFlow.isPreparing {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            Text("Preparing GPX")
-                        }
+                        ProgressView()
                     } else {
-                        Label("Export GPX", systemImage: "square.and.arrow.up")
+                        Image(systemName: "square.and.arrow.up")
                     }
                 }
                     .font(.headline)
@@ -903,6 +866,35 @@ struct RouteDetailView: View {
             )
             .accessibilityIdentifier("route.exportGPX")
 
+
+        }
+        .task(id: exportFlow.isPreparing) {
+            await prepareExportIfNeeded()
+        }
+        .alert(
+            "Couldn’t Export GPX",
+            isPresented: Binding(
+                get: { exportFlow.errorMessage != nil },
+                set: { if !$0 { exportFlow.dismissError() } }
+            )
+        ) {
+            if exportFlow.hasPendingCleanup {
+                Button("Retry Cleanup") { requestCleanupRetry() }
+                    .accessibilityIdentifier("route.exportCleanup.alertRetry")
+                Button("Later", role: .cancel) { exportFlow.dismissError() }
+                    .accessibilityIdentifier("route.exportError.dismiss")
+            } else {
+                Button("Dismiss", role: .cancel) { exportFlow.dismissError() }
+                    .accessibilityIdentifier("route.exportError.dismiss")
+            }
+        } message: {
+            Text(exportFlow.errorMessage ?? "Please try again.")
+                .accessibilityIdentifier("route.exportError")
+        }
+    }
+
+    @ViewBuilder
+    private var exportCleanupNotice: some View {
             if let cleanupMessage = exportFlow.cleanupPendingMessage {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "exclamationmark.shield.fill")
@@ -931,31 +923,6 @@ struct RouteDetailView: View {
                 .background(theme.sand.opacity(0.68), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .accessibilityIdentifier("route.exportCleanup.pending")
             }
-        }
-        .padding(.bottom, 18)
-        .task(id: exportFlow.isPreparing) {
-            await prepareExportIfNeeded()
-        }
-        .alert(
-            "Couldn’t Export GPX",
-            isPresented: Binding(
-                get: { exportFlow.errorMessage != nil },
-                set: { if !$0 { exportFlow.dismissError() } }
-            )
-        ) {
-            if exportFlow.hasPendingCleanup {
-                Button("Retry Cleanup") { requestCleanupRetry() }
-                    .accessibilityIdentifier("route.exportCleanup.alertRetry")
-                Button("Later", role: .cancel) { exportFlow.dismissError() }
-                    .accessibilityIdentifier("route.exportError.dismiss")
-            } else {
-                Button("Dismiss", role: .cancel) { exportFlow.dismissError() }
-                    .accessibilityIdentifier("route.exportError.dismiss")
-            }
-        } message: {
-            Text(exportFlow.errorMessage ?? "Please try again.")
-                .accessibilityIdentifier("route.exportError")
-        }
     }
 
     private var presentedExportBinding: Binding<PreparedGPXExport?> {
@@ -1060,15 +1027,6 @@ struct RouteDetailView: View {
         guard let context = exportFlow.beginCleanupRetry() else { return }
         let cleanupSucceeded = await gpxService.cleanup(context.export)
         _ = exportFlow.finishCleanup(context, succeeded: cleanupSucceeded)
-    }
-
-    private static func durationHintLabel(minutes: Int) -> String {
-        let hours = minutes / 60
-        let remainder = minutes % 60
-        if hours == 0 {
-            return "ca. \(remainder) min"
-        }
-        return remainder == 0 ? "ca. \(hours) hr" : "ca. \(hours) hr \(remainder) min"
     }
 }
 
@@ -1532,4 +1490,9 @@ struct RouteStatsRow: View {
         }
         .trailCard()
     }
+}
+
+private struct RouteMapSelection: Identifiable {
+    let id = UUID()
+    let focusedStopID: String?
 }

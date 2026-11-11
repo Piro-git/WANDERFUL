@@ -1,5 +1,24 @@
 import Foundation
 
+/// Shared route measurements follow the selected app language, not the device locale.
+enum RouteDisplayFormat {
+    static func distance(kilometers: Double, language: AppLanguage) -> String {
+        kilometers.formatted(.number.precision(.fractionLength(kilometers.rounded() == kilometers ? 0 : 1)).locale(language.locale)) + " km"
+    }
+    static func duration(seconds: Double, language: AppLanguage) -> String {
+        guard seconds.isFinite, (0...31_536_000).contains(seconds) else { return "—" }
+        let totalMinutes = Int((seconds / 60).rounded())
+        let hours = (totalMinutes / 60).formatted(.number.grouping(.never).locale(language.locale))
+        let minutes = (totalMinutes % 60).formatted(.number.precision(.integerLength(2)).locale(language.locale))
+        return "\(hours):\(minutes) h"
+    }
+    static func guidanceDistance(meters: Double, language: AppLanguage) -> String {
+        guard meters.isFinite, meters >= 0 else { return "—" }
+        if meters >= 1_000 { return distance(kilometers: ceil(meters / 100) / 10, language: language) }
+        return (ceil(meters / 10) * 10).formatted(.number.precision(.fractionLength(0)).locale(language.locale)) + " m"
+    }
+}
+
 /// Ephemeral presentation: switching interface language never rewrites route data.
 struct RouteLocalizedCopy {
     let route: TrailRoute
@@ -10,18 +29,12 @@ struct RouteLocalizedCopy {
     func number(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(language.locale))
     }
-    func distance(_ value: Double) -> String { number(value) + " km" }
+    func distance(_ value: Double) -> String { RouteDisplayFormat.distance(kilometers: value, language: language) }
     var distance: String { distance(route.distanceKilometers) }
     var climb: String { route.elevationGainMeters.formatted(.number.locale(language.locale)) + " m" }
-    var duration: String {
-        if route.durationHours >= 12, !route.days.isEmpty {
-            return "\(route.days.count) " + text("days", "Tage")
-        }
-        return time(minutes: route.durationMinutes)
-    }
-    private func time(minutes: Int) -> String {
-        let hours = minutes / 60, remainder = minutes % 60
-        return "\(hours) " + text("hr", "Std.") + (remainder == 0 ? "" : " \(remainder) min")
+    var duration: String { RouteDisplayFormat.duration(seconds: route.durationHours * 3_600, language: language) }
+    var accessibilitySummary: String {
+        text("\(distance), \(duration), \(climb) climb", "\(distance), \(duration), \(climb) Aufstieg")
     }
     var activity: String {
         switch route.activity {
@@ -128,7 +141,7 @@ struct RouteLocalizedCopy {
             if let target = route.planningMetadata?.targetDurationMinutes {
                 let difference = route.durationMinutes - target
                 title = difference == 0 ? "Entspricht deiner Wunschdauer" : "\(abs(difference)) min \(difference < 0 ? "unter" : "über") deiner Wunschdauer"
-                detail = "Berechnet: \(duration). Gewünscht: \(time(minutes: target))."
+                detail = "Berechnet: \(duration). Gewünscht: \(RouteDisplayFormat.duration(seconds: Double(target) * 60, language: language))."
             } else { title = "Berechnete Dauer: \(duration)"; detail = "Keine Wunschdauer hinterlegt." }
         case .physicalEffortEstimate:
             title = "Geschätzte Anstrengung: \(difficulty)"

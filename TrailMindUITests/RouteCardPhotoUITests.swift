@@ -41,8 +41,8 @@ final class RouteCardPhotoUITests: XCTestCase {
     @MainActor
     func testRouteCopyAndStatisticsUseSelectedLanguage() {
         for (language, distance, climb, duration, limitation) in [
-            ("de", "Strecke", "Aufstieg", "Dauer", "Technische Wegschwierigkeit unbekannt"),
-            ("en", "distance", "climb", "Duration", "Technical trail difficulty data unavailable")
+            ("de", "Strecke", "Aufstieg", "Zeit", "Technische Wegschwierigkeit unbekannt"),
+            ("en", "distance", "climb", "Time", "Technical trail difficulty data unavailable")
         ] {
             let app = launch(language: language)
             let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
@@ -80,6 +80,33 @@ final class RouteCardPhotoUITests: XCTestCase {
     }
 
     @MainActor
+    func testPhotosSwipeToTheLastMapPageWithoutOpeningTheRoute() {
+        let app = launch()
+        let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        let page = app.descendants(matching: .any)["route.media.pageControl"]
+        XCTAssertTrue(page.exists)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let y = source.frame.midY + 100
+        origin.withOffset(CGVector(dx: source.frame.midX, dy: y))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
+        XCTAssertTrue(NSPredicate(format: "value CONTAINS %@", "Route map").evaluate(with: page)
+                      || waitForMap(page))
+        XCTAssertFalse(source.exists, "The map must not claim attribution for a photo that is not showing.")
+        XCTAssertFalse(app.scrollViews["route.detail"].exists)
+        capture(app, "Last page · Apple Maps route")
+        let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+        route.tap()
+        XCTAssertTrue(app.scrollViews["route.detail"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    private func waitForMap(_ page: XCUIElement) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "Route map"), object: page)
+        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+    }
+
+    @MainActor
     func testLargestGermanTextKeepsSourceReachable() {
         let app = launch(language: "de", extra: ["--trailmind-ui-accessibility-xxxl", "-UIAccessibilityReduceMotionEnabled", "YES"])
         let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch
@@ -94,6 +121,75 @@ final class RouteCardPhotoUITests: XCTestCase {
         XCTAssertTrue(credit.isHittable)
         XCTAssertGreaterThan(credit.frame.height, 100, "The sheet must retain the requested accessibility text size.")
         capture(app, "Card source · de largest type")
+    }
+
+    @MainActor
+    func testStopListOpensSourcedMapMarkersForLoopAndPointToPoint() {
+        for (mode, language) in [("loop", "en"), ("point", "de"), ("largest", "de")] {
+            let app = launch(language: language, extra: ["--card-photo-map-stops"] + (mode == "point" ? ["--card-photo-point-to-point", "--trailmind-ui-dark-mode"] : mode == "largest" ? ["--trailmind-ui-accessibility-xxxl", "-UIAccessibilityReduceMotionEnabled", "YES"] : []))
+            let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 10)); card.tap()
+            let stop = app.buttons["route.stop.open.3"]
+            for _ in 0..<45 where !stop.isHittable { app.swipeUp() }
+            XCTAssertTrue(stop.isHittable)
+            XCTAssertFalse(app.buttons["route.stop.open.2"].exists, "Missing coordinates must not open an invented map position.")
+            capture(app, "Stop list · " + mode)
+            stop.tap()
+            let marker = app.buttons["route.stop.marker.3"]
+            XCTAssertTrue(marker.waitForExistence(timeout: 8))
+            XCTAssertTrue(marker.label.contains("Synthetic stop · no photo"))
+            XCTAssertTrue(app.descendants(matching: .any)["route.stop.selected"].firstMatch.label.contains("3."))
+            XCTAssertFalse(app.buttons["route.stop.marker.2"].exists)
+            capture(app, "Selected stop map · " + mode)
+            app.buttons[language == "de" ? "Fertig" : "Done"].tap()
+            app.buttons["route.map.open"].tap()
+            let first = app.buttons["route.stop.marker.1"]
+            XCTAssertTrue(first.waitForExistence(timeout: 8))
+            Thread.sleep(forTimeInterval: 1) // Allow MapKit camera/annotation layout to settle.
+            XCTAssertTrue(first.isHittable)
+            capture(app, "Stop map overview · " + mode)
+            first.tap()
+            capture(app, "Stop marker tapped · " + mode)
+            XCTAssertTrue(app.descendants(matching: .any)["route.stop.selected"].firstMatch.label.contains("1."))
+            capture(app, "Stop marker tapped · " + mode)
+            if mode == "largest" {
+                XCTAssertGreaterThan(app.descendants(matching: .any)["route.stop.selected"].firstMatch.frame.height, 80,
+                    "The map sheet must retain the requested largest Dynamic Type size.")
+                XCTAssertTrue(app.buttons["route.stop.marker.3"].isHittable)
+                XCTAssertLessThanOrEqual(app.buttons["route.terrain.open"].frame.width, 70,
+                    "Terrain preview must not cover the stops at the largest text size.")
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testDetailPagerMapHasInteractiveStopMarkers() {
+        let app = launch(extra: ["--card-photo-map-stops"])
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        let cardSource = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch
+        XCTAssertTrue(cardSource.waitForExistence(timeout: 10))
+        let cardOrigin = app.coordinate(withNormalizedOffset: .zero)
+        let cardY = cardSource.frame.midY + 100
+        cardOrigin.withOffset(CGVector(dx: 350, dy: cardY)).press(forDuration: 0.1,
+            thenDragTo: cardOrigin.withOffset(CGVector(dx: 35, dy: cardY)))
+        let page = app.descendants(matching: .any)["route.media.pageControl"]
+        XCTAssertTrue(waitForMap(page))
+        XCTAssertFalse(app.buttons["route.stop.marker.1"].exists, "Result cards use a static snapshot.")
+        capture(app, "Result card · numbered stop snapshot")
+        card.tap()
+        let source = app.buttons["route.detail.photoSource"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let y = source.frame.midY + 100
+        origin.withOffset(CGVector(dx: 350, dy: y)).press(forDuration: 0.1,
+            thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
+        let marker = app.buttons["route.stop.marker.1"]
+        XCTAssertTrue(marker.waitForExistence(timeout: 8)); marker.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["route.stop.selected"].firstMatch.label.contains("1."))
+        capture(app, "Detail pager · interactive stop map")
+        app.terminate()
     }
 
     @MainActor

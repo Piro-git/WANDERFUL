@@ -22,7 +22,7 @@ struct RouteGuideStoryView: View {
                 .foregroundStyle(theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .trailCard()
+        .wanderfulCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("route.guide")
     }
@@ -48,7 +48,7 @@ private struct GuideStep: View {
                 .frame(width: markerSize, height: markerSize)
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
             Text(section.text)
-                .font(isRouteStep ? .subheadline : .caption)
+                .font(isRouteStep ? .body : .footnote)
                 .foregroundStyle(isRouteStep ? theme.graphite : theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,9 +62,9 @@ private struct GuideStep: View {
         case .stop:
             Text(stopNumber.map(String.init) ?? "·")
                 .font(.caption.weight(.bold).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(theme.meadowText)
                 .frame(width: markerSize, height: markerSize)
-                .background(theme.forest, in: Circle())
+                .background(theme.mintSelected, in: Circle())
         default:
             Image(systemName: symbol)
                 .font(.subheadline.weight(.semibold))

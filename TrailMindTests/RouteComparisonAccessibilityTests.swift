@@ -25,7 +25,7 @@ final class RouteComparisonAccessibilityTests: XCTestCase {
         )
         XCTAssertTrue(summary.label.contains("\(route.distanceLabel) distance"))
         XCTAssertTrue(summary.label.contains("\(route.elevationLabel) climb"))
-        XCTAssertTrue(summary.label.contains("\(route.durationLabel) time"))
+        XCTAssertTrue(summary.label.contains("\(RouteLocalizedCopy(route: route, language: .english).duration) time"))
         XCTAssertTrue(summary.label.contains(firstLimitation.title))
         XCTAssertFalse(summary.label.contains(route.summary))
         XCTAssertLessThanOrEqual(

@@ -4,6 +4,8 @@ struct DynamicResearchStopsView: View {
     let stops: [DynamicResearchStop]
     let explanation: String?
     var research: DynamicWebResearch? = nil
+    var showsPhotos = true
+    var onSelectStop: ((DynamicResearchStop) -> Void)? = nil
 
     var body: some View {
         if !stops.isEmpty {
@@ -14,10 +16,21 @@ struct DynamicResearchStopsView: View {
                 }
                 Text("Check local access and conditions before you go.")
                     .font(.subheadline).foregroundStyle(.secondary)
-                CommonsRoutePhotoGallery(stops: stops)
+                if showsPhotos { CommonsRoutePhotoGallery(stops: stops) }
                 ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("\(index + 1). \(stop.name)").font(.headline)
+                        if let onSelectStop, stop.coordinate.isValid, stop.hasValidSource(at: .now, requireFresh: false), stop.access?.state != .excluded {
+                            Button { onSelectStop(stop) } label: {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text("\(index + 1). \(stop.name)").font(.headline)
+                                    Spacer()
+                                    Image(systemName: "map").accessibilityHidden(true)
+                                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            }
+                            .accessibilityIdentifier("route.stop.open.\(index + 1)")
+                        } else {
+                            Text("\(index + 1). \(stop.name)").font(.headline)
+                        }
                         if let access = stop.access, access.state == .documented {
                             Text(LocalizedStringKey(access.target?.kind == "entrance"
                                  ? "Route to a mapped entrance. Visiting the place itself is not confirmed."
@@ -101,13 +114,15 @@ struct DynamicRouteEvidenceView: View {
     let stops: [DynamicResearchStop]
     let explanation: String?
     let research: DynamicWebResearch?
+    var showsPhotos = true
+    var onSelectStop: ((DynamicResearchStop) -> Void)? = nil
     @State private var isResearchExpanded = false
     @State private var now = Date.now
 
     var body: some View {
         let available = research.flatMap { $0.isAvailable(at: now) ? $0 : nil }
         VStack(alignment: .leading, spacing: 18) {
-            DynamicResearchStopsView(stops: stops, explanation: explanation, research: available)
+            DynamicResearchStopsView(stops: stops, explanation: explanation, research: available, showsPhotos: showsPhotos, onSelectStop: onSelectStop)
             if let available {
                 DisclosureGroup(isExpanded: $isResearchExpanded) {
                     DynamicWebResearchView(research: available)

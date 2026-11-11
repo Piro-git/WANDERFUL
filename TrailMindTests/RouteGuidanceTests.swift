@@ -102,7 +102,7 @@ final class RouteGuidanceGeometryTests: XCTestCase {
         )
         XCTAssertEqual(
             RouteGuidanceModel.conservativeTimeLabel(seconds: 3_601),
-            "1 hr 5 min"
+            "1:05 h"
         )
     }
 
@@ -677,6 +677,34 @@ final class RouteGuidanceModelTests: XCTestCase {
         harness.model.shutdown()
     }
 
+    func testBannerSkipsContinueAndUsesNextProjectedManeuver() async {
+        let route = verifiedRoute(path: [point(0, 0), point(0, 0.002)], instructions: [
+            instruction("Continue", longitude: 0),
+            instruction("Turn left", longitude: 0.001, sign: -2),
+            instruction("Finish", longitude: 0.002, sign: 4)
+        ])
+        for (longitude, expectedDistance) in [(0.0002, "90 m"), (0.0009, "20 m")] {
+            let harness = makeHarness(authorization: .authorized, route: route)
+            await harness.model.start()
+            await sendAndDrain(sample(point(0, longitude)), through: harness)
+            XCTAssertEqual(harness.model.displayedInstruction?.text, "Turn left")
+            XCTAssertEqual(harness.model.nextInstructionDistanceLabel, expectedDistance)
+            harness.model.shutdown()
+        }
+    }
+
+    func testContinueOrReachedManeuverDoesNotInventZeroDistance() async {
+        for instructions in [[instruction("Continue", longitude: 0)], [instruction("Turn left", longitude: 0, sign: -2)]] {
+            let route = verifiedRoute(path: [point(0, 0), point(0, 0.002)], instructions: instructions)
+            let harness = makeHarness(authorization: .authorized, route: route)
+            await harness.model.start()
+            await sendAndDrain(sample(point(0, 0)), through: harness)
+            XCTAssertNotNil(harness.model.displayedInstruction)
+            XCTAssertNil(harness.model.nextInstructionDistanceLabel)
+            harness.model.shutdown()
+        }
+    }
+
     func testStatusLosesConfirmationForInaccurateAndDelayedUpdates() async {
         let harness = makeHarness(authorization: .authorized)
         await harness.model.start()
@@ -939,13 +967,13 @@ private func drainTasks() async {
 }
 
 @MainActor
-private func instruction(_ text: String, longitude: Double) -> RouteInstruction {
+private func instruction(_ text: String, longitude: Double, sign: Int = 0) -> RouteInstruction {
     RouteInstruction(
         text: text,
         streetName: nil,
         distanceMeters: 50,
         durationSeconds: 30,
-        sign: 0,
+        sign: sign,
         coordinate: point(0, longitude)
     )
 }
@@ -1108,5 +1136,26 @@ final class RouteLocationStreamSourceTests: XCTestCase {
         await drainTasks()
         XCTAssertFalse(source.isActive)
         XCTAssertEqual(stopCount, stopsBeforeCancellation + 1)
+    }
+}
+
+@MainActor
+final class RouteGuidanceVisualsTests: XCTestCase {
+    func testUnknownTurnNeverBecomesADirectionalArrow() {
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: nil), "location")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: -99), "location")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: 999), "location")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: -2), "arrow.turn.up.left")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: 2), "arrow.turn.up.right")
+        XCTAssertEqual(RouteGuidanceVisuals.symbol(for: 4), "flag.checkered")
+    }
+
+    func testMappedHeadingHandlesCardinalDirectionsAndTheDateLine() throws {
+        let origin = Coordinate(latitude: 0, longitude: 0)
+        XCTAssertEqual(try XCTUnwrap(RouteGuidanceVisuals.heading(from: origin, to: Coordinate(latitude: 1, longitude: 0))), 0, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(RouteGuidanceVisuals.heading(from: origin, to: Coordinate(latitude: 0, longitude: 1))), 90, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(RouteGuidanceVisuals.heading(from: Coordinate(latitude: 0, longitude: 179.9), to: Coordinate(latitude: 0, longitude: -179.9))), 90, accuracy: 0.001)
+        XCTAssertNil(RouteGuidanceVisuals.heading(from: origin, to: origin))
+        XCTAssertNil(RouteGuidanceVisuals.heading(from: origin, to: Coordinate(latitude: .nan, longitude: 0)))
     }
 }

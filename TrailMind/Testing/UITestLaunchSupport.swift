@@ -112,7 +112,7 @@ struct UITestLaunchComposition {
                     behavior: researchBehavior
                 ),
             researchFeatureAvailable: { researchEnabled },
-            operationTimeouts: .init(parserSeconds: 2, geocodingSeconds: 2, routingSeconds: 2)
+            operationTimeouts: .init(parserSeconds: 2, geocodingSeconds: 2, routingSeconds: arguments.contains("--trailmind-ui-hold-generation") ? 3_600 : 2)
         )
 
         let startDestination: StartDestination = switch scenario {
@@ -307,6 +307,9 @@ private final class UITestRoutingCoordinator: RoutingCoordinating {
 
     func routeSuggestions(for intent: RouteIntent) async throws -> RoutingResult {
         invocationCount += 1
+        if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-hold-generation") {
+            try await Task.sleep(for: .seconds(3_600))
+        }
         if behavior == .failOnce, invocationCount == 1 {
             throw GraphHopperError.network(message: "Deterministic UI-test routing failure")
         }
