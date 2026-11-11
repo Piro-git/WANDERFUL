@@ -5,6 +5,12 @@ import CoreLocation
 /// Wikidata P18 or direct OSM Commons file reference. A missing result is
 /// deliberate: never substitute stock or generated imagery for a route stop.
 nonisolated struct CommonsRoutePhoto: Hashable, Sendable, Identifiable {
+    enum OriginalMedia: Hashable, Sendable {
+        case raster
+        case archivePreview
+        /// Older stored metadata has no original MIME; do not infer it from pixels or filenames.
+        case unspecified
+    }
     let stopID: String
     let wikidataID: String?
     let imageURL: URL
@@ -13,6 +19,9 @@ nonisolated struct CommonsRoutePhoto: Hashable, Sendable, Identifiable {
     let licenceURL: URL
     let author: String
     let retrievedAt: Date
+    var originalMedia: OriginalMedia = .unspecified
+
+    var isArchivePreview: Bool { originalMedia == .archivePreview }
 
     var id: String { stopID + ":" + sourceURL.absoluteString }
 }
@@ -153,7 +162,9 @@ actor WikimediaCommonsPhotoResolver {
             throw WikimediaCommonsPhotoFailure.noEligiblePhoto
         }
         return CommonsRoutePhoto(stopID: stopID, wikidataID: wikidataID, imageURL: thumbURL,
-            sourceURL: originalURL, licence: licence, licenceURL: licenceURL, author: author, retrievedAt: .now)
+            sourceURL: originalURL, licence: licence, licenceURL: licenceURL, author: author, retrievedAt: .now,
+            originalMedia: ["image/jpeg", "image/png", "image/webp"].contains(info["mime"] as? String ?? "")
+                ? .raster : .archivePreview)
     }
 
     private func data(from url: URL) async throws -> Data {

@@ -44,6 +44,7 @@ enum RouteCardPhotoEligibility {
 /// Serial work keeps a long list of alternatives from starting parallel metadata
 /// requests and image decodes. The gallery's resolver cache is shared with this view.
 actor RouteCardStopPhotoService {
+    enum GalleryOrder { case routeCover, stopOrder }
     static let shared = RouteCardStopPhotoService(nearbySearch: usesNearbySearch ? .shared : nil)
 
     /// UI automation must not depend on live Commons results; the manual live preview opts back in.
@@ -94,6 +95,7 @@ actor RouteCardStopPhotoService {
             busy = true
             defer { busy = false }
 
+            var archiveFallback: RouteCardStopPhoto?
             for stop in stops {
                 try Task.checkCancellation()
                 let stored = await MainActor.run { CommonsRoutePhotoGalleryModel.storedPhoto(for: stop) }
@@ -105,20 +107,28 @@ actor RouteCardStopPhotoService {
                 }
                 guard let photo else { continue }
                 if let image = try? await image(for: photo.imageURL) {
-                    return RouteCardStopPhoto(stopName: stop.name, photo: photo, image: image)
+                    let item = RouteCardStopPhoto(stopName: stop.name, photo: photo, image: image)
+                    if !photo.isArchivePreview { return item }
+                    if archiveFallback == nil { archiveFallback = item }
                 }
             }
+            return archiveFallback
         } catch {
             // Photos are optional; keep the route map when the network fails or a view disappears.
         }
         return nil
     }
 
-    /// Stop photos first, then photos geotagged near the route, up to `limit` pages.
+    /// Stop photos first, then photos geotagged near the route, with archive
+    /// previews last. The stop strip explicitly retains its original stop order.
     /// Callers pass `RouteCardPhotoEligibility.stops(on:)` and the accepted route path.
     /// Metadata is resolved serially; the selected images then download in parallel.
-    func loadGallery(stops: [DynamicResearchStop], path: [GeoPoint], limit: Int = 6, includesNearby: Bool = true) async -> [RouteCardGalleryPhoto] {
+    func loadGallery(stops: [DynamicResearchStop], path: [GeoPoint], limit: Int = 6, includesNearby: Bool = true,
+                     order: GalleryOrder = .routeCover) async -> [RouteCardGalleryPhoto] {
+        guard limit > 0 else { return [] }
         var selected: [(placeName: String?, photo: CommonsRoutePhoto)] = []
+        var archiveCount = 0
+        var coverCount = 0
         do {
             while busy {
                 try Task.checkCancellation()
@@ -127,7 +137,8 @@ actor RouteCardStopPhotoService {
             busy = true
             defer { busy = false }
 
-            for stop in stops where selected.count < limit {
+            for stop in stops {
+                if order == .stopOrder ? selected.count >= limit : coverCount >= limit { break }
                 try Task.checkCancellation()
                 let stored = await MainActor.run { CommonsRoutePhotoGalleryModel.storedPhoto(for: stop) }
                 let photo: CommonsRoutePhoto?
@@ -137,16 +148,23 @@ actor RouteCardStopPhotoService {
                     photo = try? await resolvedPhoto(for: stop)
                 }
                 guard let photo, !selected.contains(where: { $0.photo.sourceURL == photo.sourceURL }) else { continue }
+                if photo.isArchivePreview {
+                    // Archives must not fill the candidate budget before a later
+                    // stop with an ordinary photo can be considered.
+                    guard archiveCount < limit else { continue }
+                    archiveCount += 1
+                } else { coverCount += 1 }
                 selected.append((stop.name, photo))
             }
 
             // A few spares replace images that fail to download or decode.
-            if includesNearby, selected.count < limit + 2, let nearbySearch {
+            let candidateCount = order == .routeCover ? coverCount : selected.count
+            if includesNearby, candidateCount < limit + 2, let nearbySearch {
                 try Task.checkCancellation()
                 let nearby = await nearbySearch.photos(
                     along: path,
                     anchors: stops.map(\.coordinate),
-                    limit: limit + 2 - selected.count
+                    limit: limit + 2 - candidateCount
                 )
                 for photo in nearby where !selected.contains(where: { $0.photo.sourceURL == photo.sourceURL }) {
                     selected.append((nil, photo))
@@ -167,9 +185,19 @@ actor RouteCardStopPhotoService {
             return images
         }
         guard !Task.isCancelled else { return [] }
-        return selected.indices.compactMap { index in
+        let decoded = selected.indices.compactMap { index in
             images[index].map { RouteCardGalleryPhoto(placeName: selected[index].placeName, photo: selected[index].photo, image: $0) }
-        }.prefix(limit).map { $0 }
+        }
+        // Partition after decoding, so a surviving archive remains a valid
+        // first photo if every ordinary image failed. Stable within each group.
+        guard order == .routeCover else { return Array(decoded.prefix(limit)) }
+        let ordinary = decoded.filter { !$0.photo.isArchivePreview }
+        let archives = decoded.filter { $0.photo.isArchivePreview }
+        guard !ordinary.isEmpty else { return Array(archives.prefix(limit)) }
+        // Keep selected archives at the end of the page budget rather than
+        // letting extra nearby photos crowd them out. Always reserve a cover.
+        let trailing = Array(archives.prefix(limit - 1))
+        return Array(ordinary.prefix(limit - trailing.count)) + trailing
     }
 
     private static let galleryPixelSize = 1_100

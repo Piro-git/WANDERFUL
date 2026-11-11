@@ -10,6 +10,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
         RouteCardImageURLProtocol.headers = ["Content-Type": "image/png"]
         RouteCardImageURLProtocol.status = 200
         RouteCardImageURLProtocol.failure = nil
+        RouteCardImageURLProtocol.handler = nil
     }
 
     func testOversizedAndWrongTypeResponsesKeepMapFallback() async {
@@ -168,6 +169,98 @@ final class RouteCardStopPhotoTests: XCTestCase {
         XCTAssertNil(result)
     }
 
+    func testArchivePreviewsFollowRasterPhotosStablyButStripKeepsStopOrder() async throws {
+        let (service, stops) = galleryFixture([
+            ("ArchiveA.tif", "image/tiff"), ("PhotoB.jpg", "image/jpeg"),
+            ("ArchiveC.svg", "image/svg+xml"), ("PhotoD.webp", "image/webp")
+        ])
+        let gallery = await service.loadGallery(stops: stops, path: [], includesNearby: false)
+        XCTAssertEqual(gallery.map(\.placeName), ["PhotoB.jpg", "PhotoD.webp", "ArchiveA.tif", "ArchiveC.svg"])
+        XCTAssertEqual(gallery.map(\.photo.isArchivePreview), [false, false, true, true])
+        let strip = await service.loadGallery(stops: stops, path: [], includesNearby: false, order: .stopOrder)
+        XCTAssertEqual(strip.map(\.placeName), stops.map(\.name))
+        let cover = await service.load(stops: stops)
+        XCTAssertEqual(cover?.stopName, "PhotoB.jpg")
+    }
+
+    func testArchiveDoesNotFillCoverLimitBeforeLaterRasterStop() async {
+        let (service, stops) = galleryFixture([("Archive.tif", "image/tiff"), ("Photo.jpg", "image/jpeg")])
+        let gallery = await service.loadGallery(stops: stops, path: [], limit: 1, includesNearby: false)
+        XCTAssertEqual(gallery.map(\.placeName), ["Photo.jpg"])
+    }
+
+    func testArchiveRemainsTheLastPageWhenOrdinaryCandidatesFillTheLimit() async {
+        let (service, stops) = galleryFixture([
+            ("Archive.tif", "image/tiff"), ("PhotoB.jpg", "image/jpeg"), ("PhotoD.jpg", "image/jpeg")
+        ])
+        let gallery = await service.loadGallery(stops: stops, path: [], limit: 2, includesNearby: false)
+        XCTAssertEqual(gallery.map(\.placeName), ["PhotoB.jpg", "Archive.tif"])
+    }
+
+    func testArchiveOnlyAndFailedRasterStillProvideAnImage() async {
+        let (service, stops) = galleryFixture([("Archive.pdf", "application/pdf"), ("Photo.jpg", "image/jpeg")],
+                                             corruptImages: ["Photo.jpg"])
+        let gallery = await service.loadGallery(stops: stops, path: [], includesNearby: false)
+        XCTAssertEqual(gallery.map(\.placeName), ["Archive.pdf"])
+        let cover = await service.load(stops: stops)
+        XCTAssertEqual(cover?.stopName, "Archive.pdf")
+        let onlyArchive = await service.loadGallery(stops: [stops[0]], path: [], includesNearby: false)
+        XCTAssertEqual(onlyArchive.map(\.placeName), ["Archive.pdf"])
+    }
+
+    func testNearbyRasterLeadsAnArchiveWithoutClaimingTheStopName() async {
+        let (service, stops) = galleryFixture([("Archive.tif", "image/tiff")], includesNearby: true)
+        let gallery = await service.loadGallery(stops: stops, path: [], limit: 2)
+        XCTAssertEqual(gallery.count, 2)
+        XCTAssertNil(gallery.first?.placeName)
+        XCTAssertEqual(gallery.first?.photo.originalMedia, .raster)
+        XCTAssertEqual(gallery.last?.placeName, "Archive.tif")
+    }
+
+    /// Synthetic exact Commons metadata and decoded image bytes, never a live search.
+    private func galleryFixture(_ media: [(String, String)], corruptImages: Set<String> = [],
+                                includesNearby: Bool = false) -> (RouteCardStopPhotoService, [DynamicResearchStop]) {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { _ in }
+        RouteCardImageURLProtocol.handler = { request in
+            guard request.url?.host == "commons.wikimedia.org" else {
+                return corruptImages.contains(where: { request.url!.pathComponents.contains($0) }) ? Data("invalid".utf8) : image
+            }
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+            let file = query.first { $0.name == "titles" }?.value?.replacingOccurrences(of: "File:", with: "")
+            let name = file ?? "Nearby.jpg"
+            let mime = media.first { $0.0 == name }?.1 ?? "image/jpeg"
+            let info: [String: Any] = [
+                "mime": mime, "thumbmime": "image/png", "width": 2400, "height": 1600,
+                "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/\(name)/1280px-\(name).png",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:\(name)",
+                "extmetadata": ["LicenseShortName": ["value": "CC BY 4.0"],
+                    "LicenseUrl": ["value": "https://creativecommons.org/licenses/by/4.0/"],
+                    "Artist": ["value": "Synthetic fixture author"]]
+            ]
+            var page: [String: Any] = ["title": "File:" + name, "imageinfo": [info]]
+            // Nearby only accepts JPEG/WebP previews; no archive policy change there.
+            if file == nil {
+                var nearbyInfo = info; nearbyInfo["thumbmime"] = "image/jpeg"
+                page["imageinfo"] = [nearbyInfo]
+                page["coordinates"] = [["lat": 53.2, "lon": 10.4, "primary": true, "globe": "earth"]]
+            }
+            let pages: Any = file == nil ? [page] : ["7": page]
+            return try! JSONSerialization.data(withJSONObject: ["query": ["pages": pages]])
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RouteCardImageURLProtocol.self]
+        let session = URLSession(configuration: config)
+        let service = RouteCardStopPhotoService(resolver: WikimediaCommonsPhotoResolver(session: session),
+            nearbySearch: includesNearby ? WikimediaCommonsNearbyPhotoSearch(session: session, retryDelays: []) : nil,
+            session: session)
+        let stops = media.enumerated().map { index, item in
+            let base = stop(id: "osm:node:\(index + 7)", latitude: 53.2, longitude: 10.4)
+            return DynamicResearchStop(id: base.id, name: item.0, category: "viewpoint", wikidataId: nil,
+                commonsFile: item.0, coordinate: base.coordinate, source: base.source, photo: nil)
+        }
+        return (service, stops)
+    }
+
     private func stop(id: String, latitude: Double, longitude: Double, photo: DynamicResearchStop.Photo? = nil) -> DynamicResearchStop {
         let sourceURL = URL(string: "https://www.openstreetmap.org/" + id.dropFirst(4).replacingOccurrences(of: ":", with: "/"))!
         return DynamicResearchStop(
@@ -195,6 +288,7 @@ private final class RouteCardImageURLProtocol: URLProtocol {
     nonisolated(unsafe) static var headers = ["Content-Type": "image/png"]
     nonisolated(unsafe) static var status = 200
     nonisolated(unsafe) static var failure: URLError?
+    nonisolated(unsafe) static var handler: (@Sendable (URLRequest) -> Data)?
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -203,7 +297,7 @@ private final class RouteCardImageURLProtocol: URLProtocol {
         let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil,
             headerFields: Self.headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.responseData)
+        client?.urlProtocol(self, didLoad: Self.handler?(request) ?? Self.responseData)
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}

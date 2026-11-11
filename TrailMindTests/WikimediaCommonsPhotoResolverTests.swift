@@ -86,6 +86,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
         }
         let photo = try await resolver.photo(for: fixtureStop(wikidataID: "Q42"))
         XCTAssertEqual(photo?.wikidataID, "Q42")
+        XCTAssertEqual(photo?.originalMedia, .raster)
         XCTAssertEqual(photo?.author, "Ada Hiker")
         XCTAssertEqual(photo?.licence, "CC BY 4.0")
         let cachedCount = await resolver.cachedCount()
@@ -110,6 +111,38 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
         let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
         let photo = try await resolver.photo(for: fixtureStop(wikidataID: nil))
         XCTAssertNil(photo)
+    }
+
+    func testHorsetailViewpointWithoutStructuredIdentityDoesNotSearchForWaterfall() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/osm-horsetail-viewpoint-photo-identity.json")
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let node = try XCTUnwrap(payload["node"] as? [String: Any])
+        let tags = try XCTUnwrap(node["tags"] as? [String: String])
+        XCTAssertEqual(tags, ["name": "Horsetail Fall viewing position", "tourism": "viewpoint"])
+        let latitude = try XCTUnwrap(node["lat"] as? Double), longitude = try XCTUnwrap(node["lon"] as? Double)
+        CommonsURLProtocol.handler = { _ in
+            XCTFail("No structured media identity: no name search or waterfall substitution is allowed")
+            return Self.response([:])
+        }
+        let absent = try await WikimediaCommonsPhotoResolver(session: fixtureSession()).photo(for:
+            fixtureStop(id: "osm:node:6297791485", name: tags["name"]!, wikidataID: nil,
+                        latitude: latitude, longitude: longitude))
+        XCTAssertNil(absent)
+
+        // Positive control is synthetic: an explicit exact file mapping would
+        // permit a photo. The real OSM record above has no such mapping.
+        CommonsURLProtocol.handler = { request in
+            XCTAssertEqual(request.url?.host, "commons.wikimedia.org")
+            return Self.response(Self.commonsFixture(licence: "CC BY 4.0",
+                licenceURL: "https://creativecommons.org/licenses/by/4.0/", author: "Synthetic fixture author",
+                title: "File:Viewpoint.jpg", fileName: "Viewpoint.jpg"))
+        }
+        let linked = try await WikimediaCommonsPhotoResolver(session: fixtureSession()).photo(for:
+            fixtureStop(id: "osm:node:6297791485", name: tags["name"]!, wikidataID: nil,
+                        commonsFile: "Viewpoint.jpg", latitude: latitude, longitude: longitude))
+        XCTAssertEqual(linked?.sourceURL.lastPathComponent, "File:Viewpoint.jpg")
+        XCTAssertEqual(linked?.originalMedia, .raster)
     }
 
     func testRejectsACommonsPageWhoseFileNameDoesNotMatchWikidataP18() async throws {
@@ -309,6 +342,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
             XCTAssertEqual(photo?.sourceURL.lastPathComponent, "File:" + file)
             XCTAssertEqual(photo?.imageURL.lastPathComponent, "1280px-" + file + ".png")
             XCTAssertEqual(photo?.author, "Grogan, Brian C., creator")
+            XCTAssertEqual(photo?.originalMedia, .archivePreview)
         }
     }
 
