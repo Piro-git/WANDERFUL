@@ -171,6 +171,7 @@ struct RouteCardPhotoPager: View {
     var onSource: ((RouteCardGalleryPhoto) -> Void)? = nil
     var height: CGFloat = 250
     var showsComparison = true
+    var interactiveMap = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -180,9 +181,9 @@ struct RouteCardPhotoPager: View {
             }
             ZStack(alignment: .bottom) {
                 if gallery.isEmpty {
-                    RouteMapSnapshotView(route: route)
+                    mapPage
                         .frame(height: height)
-                        .accessibilityHidden(true)
+                        .accessibilityHidden(!interactiveMap)
                 } else {
                 TabView(selection: Binding(get: { page ?? 0 }, set: { page = $0 })) {
                     ForEach(Array(gallery.enumerated()), id: \.element.id) { index, item in
@@ -191,7 +192,7 @@ struct RouteCardPhotoPager: View {
                             .clipped()
                             .tag(index)
                     }
-                    RouteMapSnapshotView(route: route)
+                    mapPage
                         .tag(gallery.count)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
@@ -199,7 +200,7 @@ struct RouteCardPhotoPager: View {
                 .frame(height: height)
                 .contentShape(.rect)
                 .clipped()
-                .accessibilityHidden(true)
+                .accessibilityHidden(!interactiveMap)
                 .accessibilityIdentifier("route.media.pages")
                 }
 
@@ -249,6 +250,16 @@ struct RouteCardPhotoPager: View {
             }
         }
         .background(theme.surface)
+    }
+
+    @ViewBuilder
+    private var mapPage: some View {
+        if interactiveMap {
+            MapPreviewView(route: route, interactionModes: [.zoom])
+                .padding(.bottom, gallery.isEmpty ? 0 : 52)
+        } else {
+            RouteMapSnapshotView(route: route)
+        }
     }
 
     private var currentPhoto: RouteCardGalleryPhoto? {
@@ -442,78 +453,108 @@ struct MiniRouteGlyph: View {
     }
 }
 
+/// The list, map and snapshots share the backend-validated visit order. Missing
+/// or invalid evidence never gets a guessed route-projected coordinate.
+struct RouteMapStop: Identifiable, Hashable {
+    let id: String
+    let number: Int
+    let name: String
+    let coordinate: DynamicResearchCoordinate
+
+    static func stops(on route: TrailRoute) -> [Self] {
+        route.dynamicResearchStops.enumerated().compactMap { index, stop in
+            guard stop.coordinate.isValid, stop.hasValidSource(at: .now, requireFresh: false),
+                  stop.access?.state != .excluded else { return nil }
+            return Self(id: stop.id, number: index + 1, name: stop.name, coordinate: stop.coordinate)
+        }
+    }
+}
+
 struct MapPreviewView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
     let route: TrailRoute
+    var focusedStopID: String? = nil
+    var interactionModes: MapInteractionModes = [.pan, .zoom]
+    @State private var position: MapCameraPosition = .automatic
+    @State private var selectedStopID: String?
+    @State private var mapSelectionID: String?
 
-    @ViewBuilder
+    private var stops: [RouteMapStop] { RouteMapStop.stops(on: route) }
+    private var isGerman: Bool { languageController.language == .german }
+
     var body: some View {
-        let displayGeometry = RouteThumbnailService.shared.geometry(for: route)
-        let coordinates = displayGeometry.mapPoints.map {
-            CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
-        }
-
+        let geometry = RouteThumbnailService.shared.geometry(for: route)
+        let coordinates = geometry.mapPoints.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
         if coordinates.count >= 2 {
-            Map(
-                initialPosition: .region(DefaultMapService.region(for: displayGeometry.bounds)),
-                interactionModes: [.pan, .zoom]
-            ) {
+            Map(position: $position, interactionModes: interactionModes, selection: $mapSelectionID) {
                 MapPolyline(coordinates: coordinates)
                     .stroke(theme.forest, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
-
                 if let start = coordinates.first {
-                    Marker("Start", systemImage: "figure.hiking", coordinate: start)
-                        .tint(theme.brandFill)
+                    Marker(geometry.isLoop ? (isGerman ? "Start/Ziel" : "Start/Finish") : "Start",
+                           systemImage: "figure.hiking", coordinate: start).tint(theme.brandFill)
                 }
-
-                if let end = coordinates.last {
-                    Marker("Finish", systemImage: "flag.checkered", coordinate: end)
-                        .tint(theme.warning)
+                if !geometry.isLoop, let end = coordinates.last {
+                    Marker(isGerman ? "Ziel" : "Finish", systemImage: "flag.checkered", coordinate: end).tint(theme.warning)
                 }
-
+                ForEach(stops) { stop in
+                    Annotation("\(stop.number). \(stop.name)",
+                               coordinate: CLLocationCoordinate2D(latitude: stop.coordinate.latitude, longitude: stop.coordinate.longitude),
+                               anchor: .center) {
+                            Button { selectedStopID = stop.id } label: {
+                                Text(stop.number.formatted(.number.locale(languageController.language.locale)))
+                                    // A map glyph stays compact; the selected name scales above the map.
+                                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                                    .foregroundStyle(theme.onBrandPrimary)
+                                    .frame(width: 44, height: 44)
+                                    .background(theme.brandFill, in: Circle())
+                                    .overlay { Circle().strokeBorder(theme.onBrandPrimary, lineWidth: selectedStopID == stop.id ? 4 : 2) }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel((isGerman ? "Stopp " : "Stop ") + "\(stop.number), \(stop.name)")
+                            .accessibilityAddTraits(selectedStopID == stop.id ? [.isSelected] : [])
+                            .accessibilityIdentifier("route.stop.marker.\(stop.number)")
+                    }.annotationTitles(.hidden).tag(stop.id)
+                }
                 ForEach(route.waypoints.filter { $0.kind == .viewpoint || $0.kind == .stay }) { waypoint in
-                    Annotation(waypoint.name, coordinate: coordinate(for: waypoint), anchor: .bottom) {
-                        Image(systemName: waypoint.kind.symbol)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(theme.onBrandPrimary)
-                            .padding(8)
-                            .background(theme.brandFillBright, in: Circle())
-                            .shadow(radius: 5, y: 3)
-                    }
+                    Marker(waypoint.name, systemImage: waypoint.kind.symbol,
+                           coordinate: CLLocationCoordinate2D(latitude: waypoint.coordinate.latitude, longitude: waypoint.coordinate.longitude))
+                        .tint(theme.brandFillBright)
                 }
             }
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
-            .overlay(alignment: .topTrailing) {
-                Text("PREVIEW")
-                    .font(.caption2.weight(.bold))
-                    .tracking(1)
-                    .foregroundStyle(theme.forest)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(14)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let stop = stops.first(where: { $0.id == selectedStopID }) {
+                    Text("\(stop.number). \(stop.name)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
+                        .padding(12)
+                        .accessibilityIdentifier("route.stop.selected")
+                }
+            }
+            .onChange(of: mapSelectionID) { _, stopID in
+                if let stopID { selectedStopID = stopID }
+            }
+            .task(id: focusedStopID) {
+                selectedStopID = focusedStopID
+                mapSelectionID = focusedStopID
+                if let stop = stops.first(where: { $0.id == focusedStopID }) {
+                    position = .region(MKCoordinateRegion(center: .init(latitude: stop.coordinate.latitude, longitude: stop.coordinate.longitude),
+                        span: .init(latitudeDelta: 0.012, longitudeDelta: 0.012)))
+                } else {
+                    let locations = geometry.mapPoints + stops.map {
+                        Coordinate(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)
+                    }
+                    position = .region(DefaultMapService.region(for: RouteThumbnailService.coordinateBounds(for: locations)))
+                }
             }
         } else {
-            ZStack {
-                LinearGradient(
-                    colors: [theme.sand.opacity(0.76), theme.mossSoft.opacity(0.58)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                ContourLines()
-                    .stroke(theme.forest.opacity(0.1), lineWidth: 1)
-                Label("Route preview unavailable", systemImage: "map")
-                    .font(.headline)
-                    .foregroundStyle(theme.forest)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .background(.regularMaterial, in: Capsule())
-            }
+            ContentUnavailableView(isGerman ? "Keine Routenvorschau verfügbar" : "Route preview unavailable", systemImage: "map")
         }
-    }
-
-    private func coordinate(for waypoint: Waypoint) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: waypoint.coordinate.latitude, longitude: waypoint.coordinate.longitude)
     }
 }
 

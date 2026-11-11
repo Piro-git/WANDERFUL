@@ -16,3 +16,7 @@ Final detail QA adds `light-*.png` and `dark-*.png` for home, results, detail an
 PR #9 review round replaces all affected captures after the compact header/format/attribution fixes. `light-results-last.png` and `dark-results-last.png` show bottom clearance; `guidance-xxxl-dark.png` records the largest guidance layout. Normal result captures assert all first-card measurements above Plan and horizontal bounds before capture, with a settled push transition.
 
 Loading follow-up: `loading-light.png`, `loading-dark.png`, `loading-xxxl-reduced-motion.png` (German), and `loading-xxxl-stages.png` verify the actual held offline planning state and reachable cancel/stages. `loading-motion.mp4` is a 4.8-second crop of the decorative mascot scene from a real simulator recording. The sketch is an illustration, not route geometry or provider progress.
+
+### Stop-map follow-up (2026-11-11)
+
+`stops-results-snapshot.png`, `stops-detail-map.png`, `stops-loop-light.png`, `stops-point-dark.png`, `stops-largest.png`, `stops-focused-light.png`, `stops-list-light.png` and `stops-list-largest.png` show the simulator-only stop fixture. One stop has a labelled synthetic image, one lacks a usable coordinate (no pin 2), and one has no photo. Names, route geometry and measured values are test data, not verified place facts; the original provenance fingerprint intentionally fails for the changed test geometry. See VERIFICATION.md for the precise test status and photo diagnosis. The map tiles are Apple Maps, not a live route-planning result.

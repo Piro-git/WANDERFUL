@@ -22,14 +22,12 @@ nonisolated struct RouteCardGalleryPhoto: @unchecked Sendable, Identifiable {
 
 enum RouteCardPhotoEligibility {
     static func stops(on route: TrailRoute) -> [DynamicResearchStop] {
-        guard route.path.count >= 2 else { return [] }
-        return route.dynamicResearchStops.filter { stop in
-            guard (try? BackendDynamicResearchPlanningClient.validateStoredEvidence([stop])) != nil,
-                  stop.access?.state != .excluded else { return false }
-            let target = stop.access?.state == .documented
-                ? stop.access?.target?.coordinate ?? stop.coordinate
-                : stop.coordinate
-            return isOnRoute(target, path: route.path)
+        // These are the accepted, sourced stops displayed in the detail list.
+        // A place's centre/photo identity is independent of its routed entrance;
+        // do not discard an exact Commons photo because of that offset.
+        route.dynamicResearchStops.filter { stop in
+            (try? BackendDynamicResearchPlanningClient.validateStoredEvidence([stop])) != nil &&
+                stop.access?.state != .excluded
         }
     }
 
@@ -119,7 +117,7 @@ actor RouteCardStopPhotoService {
     /// Stop photos first, then photos geotagged near the route, up to `limit` pages.
     /// Callers pass `RouteCardPhotoEligibility.stops(on:)` and the accepted route path.
     /// Metadata is resolved serially; the selected images then download in parallel.
-    func loadGallery(stops: [DynamicResearchStop], path: [GeoPoint], limit: Int = 6) async -> [RouteCardGalleryPhoto] {
+    func loadGallery(stops: [DynamicResearchStop], path: [GeoPoint], limit: Int = 6, includesNearby: Bool = true) async -> [RouteCardGalleryPhoto] {
         var selected: [(placeName: String?, photo: CommonsRoutePhoto)] = []
         do {
             while busy {
@@ -143,7 +141,7 @@ actor RouteCardStopPhotoService {
             }
 
             // A few spares replace images that fail to download or decode.
-            if selected.count < limit + 2, let nearbySearch {
+            if includesNearby, selected.count < limit + 2, let nearbySearch {
                 try Task.checkCancellation()
                 let nearby = await nearbySearch.photos(
                     along: path,

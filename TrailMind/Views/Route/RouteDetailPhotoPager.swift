@@ -13,7 +13,7 @@ struct RouteDetailPhotoPager: View {
     var body: some View {
         RouteCardPhotoPager(route: route, gallery: gallery, page: $page,
             sourceIdentifier: "route.detail.photoSource", onSource: { selectedSource = $0 },
-            height: 310, showsComparison: false)
+            height: 310, showsComparison: false, interactiveMap: true)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("route.detail.photos")
             .task(id: route) {
@@ -73,7 +73,7 @@ struct RouteStopPhotoStrip: View {
             }
         }
         .task(id: route) {
-            let loaded = await photoService.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path)
+            let loaded = await photoService.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path, includesNearby: false)
             if !Task.isCancelled { photos = loaded.filter { $0.placeName != nil } }
         }
         .sheet(item: $selectedSource) { item in

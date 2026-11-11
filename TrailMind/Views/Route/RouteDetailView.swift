@@ -259,7 +259,7 @@ struct RouteDetailView: View {
     @State private var exportFlow = GPXExportFlow()
     @State private var activeGuidance: ActiveRouteGuidance?
     @State private var showsTerrainPreview = false
-    @State private var showsRouteMap = false
+    @State private var routeMapSelection: RouteMapSelection?
     @State private var opensTerrainAfterMap = false
     #if DEBUG
     @State private var showIntentQA = false
@@ -335,7 +335,9 @@ struct RouteDetailView: View {
                     researchFit
                     researchHighlights
                     DynamicRouteEvidenceView(stops: route.dynamicResearchStops, explanation: nil,
-                                             research: route.dynamicWebResearch, showsPhotos: false)
+                                             research: route.dynamicWebResearch, showsPhotos: false, onSelectStop: { stop in
+                                                 routeMapSelection = RouteMapSelection(focusedStopID: stop.id)
+                                             })
                     if !route.dynamicResearchStops.isEmpty || route.localConditions != nil {
                         VStack(alignment: .leading, spacing: 12) {
                             RouteLocalConditionsView(conditions: checkedConditions ?? route.localConditions)
@@ -394,7 +396,7 @@ struct RouteDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showsRouteMap = true } label: { Image(systemName: "map") }
+                Button { routeMapSelection = RouteMapSelection(focusedStopID: nil) } label: { Image(systemName: "map") }
                     .accessibilityLabel(copy.text("Open route map", "Routenkarte öffnen"))
                     .accessibilityIdentifier("route.map.open")
             }
@@ -442,26 +444,35 @@ struct RouteDetailView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("route.gpxShareSheet")
         }
-        .sheet(isPresented: $showsRouteMap, onDismiss: {
+        .sheet(item: $routeMapSelection, onDismiss: {
             if opensTerrainAfterMap { opensTerrainAfterMap = false; showsTerrainPreview = true }
-        }) {
+        }) { selection in
             NavigationStack {
-                MapPreviewView(route: route)
+                MapPreviewView(route: route, focusedStopID: selection.focusedStopID)
                     .ignoresSafeArea(edges: .bottom)
                     .overlay(alignment: .bottomTrailing) {
                         if offersTerrainPreview {
-                            Button { opensTerrainAfterMap = true; showsRouteMap = false } label: {
-                                Label("3D preview", systemImage: "mountain.2.fill")
-                                    .padding(14).background(theme.surface, in: Capsule())
+                            Button { opensTerrainAfterMap = true; routeMapSelection = nil } label: {
+                                if dynamicTypeSize.isAccessibilitySize {
+                                    Image(systemName: "mountain.2.fill")
+                                        .font(.system(size: 22, weight: .semibold))
+                                        .frame(width: 56, height: 56)
+                                        .background(theme.surface, in: Circle())
+                                } else {
+                                    Label("3D preview", systemImage: "mountain.2.fill")
+                                        .padding(14).background(theme.surface, in: Capsule())
+                                }
                             }
                             .padding(20)
+                            .accessibilityLabel(copy.text("3D preview", "3D-Vorschau"))
                             .accessibilityIdentifier("route.terrain.open")
                         }
                     }
                     .navigationTitle(copy.text("Route map", "Routenkarte"))
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showsRouteMap = false } } }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { routeMapSelection = nil } } }
             }
+            .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
         .fullScreenCover(isPresented: $showsTerrainPreview) {
             RouteTerrainPreviewView(route: route)
@@ -1479,4 +1490,9 @@ struct RouteStatsRow: View {
         }
         .trailCard()
     }
+}
+
+private struct RouteMapSelection: Identifiable {
+    let id = UUID()
+    let focusedStopID: String?
 }
