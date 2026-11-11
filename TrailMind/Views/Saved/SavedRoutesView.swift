@@ -369,15 +369,21 @@ private struct SavedRouteRow: View {
                 gallery = cached
                 page = cached.isEmpty ? nil : 0
                 guard cached.isEmpty else { return }
-                let loaded = await RouteCardStopPhotoService.shared.loadGallery(
+                #if DEBUG && targetEnvironment(simulator)
+                // This fixture verifies the disk preview without any network fallback.
+                if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-saved-photo-reopen") { return }
+                #endif
+                await RouteCardStopPhotoService.shared.loadGalleryUpdates(
                     stops: RouteCardPhotoEligibility.stops(on: snapshot.route), path: snapshot.route.path
-                )
-                guard !Task.isCancelled else { return }
-                if !loaded.isEmpty {
-                    gallery = loaded
-                    page = 0
-                    await SavedRoutePhotoCache.shared.store(loaded, for: snapshot.route, request: request)
+                ) { incoming in
+                    guard !Task.isCancelled else { return }
+                    let selectedID = page.flatMap { gallery.indices.contains($0) ? gallery[$0].id : nil }
+                    let merged = RouteCardGalleryPhoto.mergingVisible(gallery, with: incoming, selectedID: selectedID)
+                    page = RouteCardGalleryPhoto.remappedPage(page, from: gallery, to: merged)
+                    gallery = merged
                 }
+                guard !Task.isCancelled, !gallery.isEmpty else { return }
+                await SavedRoutePhotoCache.shared.store(gallery, for: snapshot.route, request: request)
             }
             .sheet(item: $selectedSource) { item in
                 CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)

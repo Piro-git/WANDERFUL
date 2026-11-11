@@ -27,6 +27,7 @@ enum SavedRoutePhotoUITestFixture {
 
     static func seed(_ route: TrailRoute) async {
         guard ProcessInfo.processInfo.arguments.contains(argument),
+              !ProcessInfo.processInfo.arguments.contains("--trailmind-ui-saved-photo-reopen"),
               let stop = route.dynamicResearchStops.first,
               let photo = CommonsRoutePhotoGalleryModel.storedPhoto(for: stop) else { return }
         let image = UIGraphicsImageRenderer(size: CGSize(width: 480, height: 320)).image { context in

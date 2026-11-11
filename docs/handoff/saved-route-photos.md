@@ -23,3 +23,7 @@ The cache now retains source, licence, author and original-media class for resol
 ## Native verification and UI follow-up
 
 On the shared serial build lane, the native build succeeded and all eight `SavedRoutePhotoCacheTests` then present passed on the existing iPhone 17 Pro simulator. A Saved-tab UI test successfully exercised the normal-size photo source, map page and route opening; it failed on the largest-text pass because the test scrolled past the source control. Its recording confirmed the overscroll; the test's targeted scrolling was adjusted but the correction and newly added offline transport fixture have not yet been rerun. Task 1 is using the shared lane for its map continuity fix; await its final commit and lock release before integrating and running combined checks.
+
+## Progressive integration
+
+Merged reviewed Task 1 head `66577b283136b41917142774f413245a8d26f55c` into this task branch without changing its shared pager. Saved now consumes `loadGalleryUpdates`, merges visible pages by source identity, and remaps a selected photo or map as updates arrive; the completed visible gallery is persisted with its original request generation. The Saved UI fixture also restarts the app with its network fallback disabled to check a genuinely reopened disk preview. Combined tests and the corrected large-text UI run remain pending. Task 1 verified its map marker survives a photo-to-map round trip, but camera continuity during an actually delayed photo update was not independently measured.

@@ -39,6 +39,15 @@ final class SavedRoutePhotoUITests: XCTestCase {
             route.tap()
             XCTAssertTrue(app.scrollViews["route.detail"].waitForExistence(timeout: 8))
             app.terminate()
+            app.launchArguments.append("--trailmind-ui-saved-photo-reopen")
+            app.launch()
+            XCTAssertTrue(app.buttons["tab.saved"].waitForExistence(timeout: 10))
+            app.buttons["tab.saved"].tap()
+            let reopened = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved.photoSource.")).firstMatch
+            XCTAssertTrue(reopened.waitForExistence(timeout: 10), "The persisted preview must reopen offline.")
+            XCTAssertTrue(reveal(reopened, in: app))
+            capture(app, name: extra.isEmpty ? "saved-reopened-light" : "saved-reopened-dark-large")
+            app.terminate()
         }
     }
     @MainActor
