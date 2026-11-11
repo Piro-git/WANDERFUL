@@ -325,6 +325,10 @@ private struct SavedRoutesUnavailableView: View {
 
 private struct SavedRouteRow: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var gallery: [RouteCardGalleryPhoto] = []
+    @State private var page: Int?
+    @State private var selectedSource: RouteCardGalleryPhoto?
 
     let snapshot: SavedRouteSnapshot
     let isPending: Bool
@@ -339,14 +343,42 @@ private struct SavedRouteRow: View {
                     .accessibilityIdentifier(SavedRoutesViewContent.stateAccessibilityIdentifiers[5])
             }
 
-            NavigationLink {
-                RouteDetailView(route: snapshot.route)
-            } label: {
-                RouteCard(route: snapshot.route)
-                    .wanderfulCard()
+            VStack(alignment: .leading, spacing: 0) {
+                RouteCardPhotoPager(
+                    route: snapshot.route, gallery: gallery, page: $page,
+                    sourceIdentifier: "saved.photoSource.\(snapshot.id.uuidString.lowercased())",
+                    onSource: { selectedSource = $0 }, height: 230, showsComparison: false
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                NavigationLink {
+                    RouteDetailView(route: snapshot.route)
+                } label: {
+                    RouteCardSummary(route: snapshot.route).padding(.top, 16)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("saved.route.\(snapshot.id.uuidString.lowercased())")
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("saved.route.\(snapshot.id.uuidString.lowercased())")
+            .wanderfulCard()
+            .task(id: snapshot.route) {
+                let cached = await SavedRoutePhotoCache.shared.gallery(for: snapshot.route)
+                guard !Task.isCancelled else { return }
+                gallery = cached
+                page = cached.isEmpty ? nil : 0
+                guard cached.isEmpty else { return }
+                let loaded = await RouteCardStopPhotoService.shared.loadGallery(
+                    stops: RouteCardPhotoEligibility.stops(on: snapshot.route), path: snapshot.route.path
+                )
+                guard !Task.isCancelled else { return }
+                if !loaded.isEmpty {
+                    gallery = loaded
+                    page = 0
+                    await SavedRoutePhotoCache.shared.store(loaded, for: snapshot.route)
+                }
+            }
+            .sheet(item: $selectedSource) { item in
+                CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
+                    .environment(\.dynamicTypeSize, dynamicTypeSize)
+            }
 
             HStack(spacing: 12) {
                 Label {
