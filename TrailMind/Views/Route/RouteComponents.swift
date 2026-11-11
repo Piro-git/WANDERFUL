@@ -182,29 +182,40 @@ struct RouteCardPhotoPager: View {
                     .padding(16)
             }
             ZStack(alignment: .bottom) {
-                if gallery.isEmpty {
-                    mapPage
-                        .frame(height: height)
-                        .accessibilityHidden(!interactiveMap)
-                } else {
-                TabView(selection: Binding(get: { page ?? 0 }, set: { page = $0 })) {
-                    ForEach(Array(gallery.enumerated()), id: \.element.id) { index, item in
-                        Color.clear
-                            .overlay { Image(uiImage: item.image).resizable().scaledToFill() }
-                            .clipped()
-                            .tag(index)
+                // Keep the actual map mounted outside the changing page list. A
+                // TabView can otherwise recreate MapKit's camera and selection
+                // when the first or a later photo is inserted.
+                if !gallery.isEmpty {
+                    TabView(selection: Binding(get: { page ?? 0 }, set: { page = $0 })) {
+                        ForEach(Array(gallery.enumerated()), id: \.element.id) { index, item in
+                            Color.clear
+                                .overlay { Image(uiImage: item.image).resizable().scaledToFill() }
+                                .clipped()
+                                .tag(index)
+                        }
+                        Color.clear.tag(gallery.count)
                     }
-                    mapPage
-                        .tag(gallery.count)
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .frame(height: height)
+                    .contentShape(.rect)
+                    .clipped()
+                    .accessibilityHidden(!interactiveMap)
+                    .accessibilityIdentifier("route.media.pages")
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .id(gallery.map(\.id))
-                .frame(height: height)
-                .contentShape(.rect)
-                .clipped()
-                .accessibilityHidden(!interactiveMap)
-                .accessibilityIdentifier("route.media.pages")
-                }
+                mapPage
+                    .id(route.id)
+                    .frame(height: height)
+                    .opacity(isMapVisible ? 1 : 0)
+                    .allowsHitTesting(interactiveMap && isMapVisible)
+                    .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in
+                        // The live map sits above the pager to retain its state.
+                        // Restore the page swipe that would otherwise end on MapKit.
+                        guard interactiveMap, isMapVisible, !gallery.isEmpty,
+                              value.translation.width > 50,
+                              abs(value.translation.width) > abs(value.translation.height) else { return }
+                        page = gallery.count - 1
+                    })
+                    .accessibilityHidden(!interactiveMap || !isMapVisible)
 
                 if let currentPhoto, !dynamicTypeSize.isAccessibilitySize {
                     photoCredit(currentPhoto)
@@ -258,10 +269,13 @@ struct RouteCardPhotoPager: View {
     private var mapPage: some View {
         if interactiveMap {
             MapPreviewView(route: route, interactionModes: [.zoom])
-                .padding(.bottom, gallery.isEmpty ? 0 : 52)
         } else {
             RouteMapSnapshotView(route: route)
         }
+    }
+
+    private var isMapVisible: Bool {
+        gallery.isEmpty || page == gallery.count
     }
 
     private var currentPhoto: RouteCardGalleryPhoto? {

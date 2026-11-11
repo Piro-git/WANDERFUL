@@ -237,6 +237,14 @@ final class RouteCardPhotoUITests: XCTestCase {
         XCTAssertTrue(marker.waitForExistence(timeout: 8)); marker.tap()
         XCTAssertTrue(app.descendants(matching: .any)["route.stop.selected"].firstMatch.label.contains("1."))
         capture(app, "Detail pager · interactive stop map")
+        // The map remains alive while swiping to a photo and back.
+        origin.withOffset(CGVector(dx: 35, dy: y)).press(forDuration: 0.1,
+            thenDragTo: origin.withOffset(CGVector(dx: 350, dy: y)))
+        XCTAssertTrue(source.waitForExistence(timeout: 8))
+        origin.withOffset(CGVector(dx: 350, dy: y)).press(forDuration: 0.1,
+            thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
+        XCTAssertTrue(marker.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any)["route.stop.selected"].firstMatch.label.contains("1."))
         app.terminate()
     }
 
