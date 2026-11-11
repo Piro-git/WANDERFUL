@@ -7,6 +7,7 @@ struct RouteDetailPhotoPager: View {
     let route: TrailRoute
     var photoService: RouteCardStopPhotoService = .shared
     @State private var gallery: [RouteCardGalleryPhoto] = []
+    @State private var galleryRoute: TrailRoute?
     @State private var page: Int?
     @State private var selectedSource: RouteCardGalleryPhoto?
 
@@ -17,8 +18,19 @@ struct RouteDetailPhotoPager: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("route.detail.photos")
             .task(id: route) {
-                let loaded = await photoService.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path)
-                if !Task.isCancelled { gallery = loaded; page = loaded.isEmpty ? nil : 0 }
+                if galleryRoute != route {
+                    gallery = []
+                    page = nil
+                    galleryRoute = route
+                }
+                await photoService.loadGalleryUpdates(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path) { loaded in
+                    guard !Task.isCancelled else { return }
+                    let selected = page.flatMap { gallery.indices.contains($0) ? gallery[$0].id : nil }
+                    let wasMap = !gallery.isEmpty && page == gallery.count
+                    let merged = RouteCardGalleryPhoto.mergingVisible(gallery, with: loaded)
+                    page = selected.flatMap { id in merged.firstIndex { $0.id == id } } ?? (wasMap ? merged.count : 0)
+                    gallery = merged
+                }
             }
             .sheet(item: $selectedSource) { item in
                 CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
@@ -36,6 +48,7 @@ struct RouteStopPhotoStrip: View {
     let route: TrailRoute
     let photoService: RouteCardStopPhotoService
     @State private var photos: [RouteCardGalleryPhoto] = []
+    @State private var photosRoute: TrailRoute?
     @State private var selectedSource: RouteCardGalleryPhoto?
 
     var body: some View {
@@ -73,9 +86,16 @@ struct RouteStopPhotoStrip: View {
             }
         }
         .task(id: route) {
-            let loaded = await photoService.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path,
-                                                       includesNearby: false, order: .stopOrder)
-            if !Task.isCancelled { photos = loaded.filter { $0.placeName != nil } }
+            if photosRoute != route {
+                photos = []
+                photosRoute = route
+            }
+            let stops = RouteCardPhotoEligibility.stops(on: route)
+            await photoService.loadGalleryUpdates(stops: stops, path: route.path,
+                                                   includesNearby: false, order: .stopOrder) { loaded in
+                guard !Task.isCancelled else { return }
+                photos = RouteCardGalleryPhoto.mergingStops(photos, with: loaded, stops: stops)
+            }
         }
         .sheet(item: $selectedSource) { item in
             CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName)

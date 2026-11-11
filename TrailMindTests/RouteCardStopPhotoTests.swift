@@ -11,6 +11,8 @@ final class RouteCardStopPhotoTests: XCTestCase {
         RouteCardImageURLProtocol.status = 200
         RouteCardImageURLProtocol.failure = nil
         RouteCardImageURLProtocol.handler = nil
+        RouteCardImageURLProtocol.delay = nil
+        RouteCardImageURLProtocol.neverRespond = false
     }
 
     func testOversizedAndWrongTypeResponsesKeepMapFallback() async {
@@ -217,6 +219,114 @@ final class RouteCardStopPhotoTests: XCTestCase {
         XCTAssertEqual(gallery.last?.placeName, "Archive.tif")
     }
 
+    func testFirstPhotoPublishesBeforeSlowLaterMetadata() async {
+        let (service, stops) = galleryFixture([("Fast.jpg", "image/jpeg"), ("Slow.jpg", "image/jpeg")])
+        RouteCardImageURLProtocol.delay = { request in
+            request.url?.host == "commons.wikimedia.org" && request.url?.absoluteString.contains("Slow.jpg") == true ? 1.5 : 0
+        }
+        let first = expectation(description: "first image arrives before slow metadata")
+        let started = Date()
+        var firstDelay: TimeInterval?
+        let final = await service.loadGalleryUpdates(stops: stops, path: [], includesNearby: false) { photos in
+            if firstDelay == nil, !photos.isEmpty {
+                firstDelay = Date().timeIntervalSince(started)
+                first.fulfill()
+            }
+        }
+        await fulfillment(of: [first], timeout: 2)
+        XCTAssertLessThan(firstDelay ?? 99, 1.0)
+        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(started), 1.4)
+        XCTAssertEqual(final.map(\.placeName), ["Fast.jpg", "Slow.jpg"])
+        XCTAssertEqual(final.first?.photo.author, "Synthetic fixture author")
+    }
+
+    func testSlowNearbySearchDoesNotDelayFirstStopPhoto() async {
+        let (service, stops) = galleryFixture([("Fast.jpg", "image/jpeg")], includesNearby: true)
+        RouteCardImageURLProtocol.delay = { request in
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            return request.url?.host == "commons.wikimedia.org" && !query.contains(where: { $0.name == "titles" }) ? 1.5 : 0
+        }
+        let start = Date()
+        var firstDelay: TimeInterval?
+        let final = await service.loadGalleryUpdates(stops: stops, path: [], limit: 2) { photos in
+            if firstDelay == nil, !photos.isEmpty { firstDelay = Date().timeIntervalSince(start) }
+        }
+        XCTAssertLessThan(firstDelay ?? 99, 1.0)
+        XCTAssertEqual(final.first?.placeName, "Fast.jpg")
+        XCTAssertNil(final.last?.placeName)
+    }
+
+    func testSlowLaterImageDoesNotDelayFirstPhoto() async {
+        let (service, stops) = galleryFixture([("Fast.jpg", "image/jpeg"), ("Slow.jpg", "image/jpeg")])
+        RouteCardImageURLProtocol.delay = { request in
+            request.url?.host == "upload.wikimedia.org" && request.url?.path.contains("Slow.jpg") == true ? 1.5 : 0
+        }
+        let start = Date()
+        var firstDelay: TimeInterval?
+        let final = await service.loadGalleryUpdates(stops: stops, path: [], includesNearby: false) { photos in
+            if firstDelay == nil, !photos.isEmpty { firstDelay = Date().timeIntervalSince(start) }
+        }
+        XCTAssertLessThan(firstDelay ?? 99, 1.0)
+        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(start), 1.4)
+        XCTAssertEqual(final.map(\.placeName), ["Fast.jpg", "Slow.jpg"])
+    }
+
+    func testCancellationDoesNotPublishLateResults() async {
+        let (service, stops) = galleryFixture([("Slow.jpg", "image/jpeg")])
+        RouteCardImageURLProtocol.delay = { _ in 0.5 }
+        var updates = 0
+        let task = Task {
+            await service.loadGalleryUpdates(stops: stops, path: [], includesNearby: false) { _ in updates += 1 }
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+        task.cancel()
+        _ = await task.value
+        XCTAssertEqual(updates, 0)
+    }
+
+    func testStopStripKeepsEarlierPhotosOnPartialRetryInRouteOrder() async {
+        let (service, stops) = galleryFixture([("First.jpg", "image/jpeg"), ("Second.jpg", "image/jpeg")])
+        let items = await service.loadGallery(stops: stops, path: [], includesNearby: false, order: .stopOrder)
+        XCTAssertEqual(items.count, 2)
+        guard items.count == 2 else { return }
+        let partial = RouteCardGalleryPhoto.mergingStops([items[1]], with: [items[0]], stops: stops)
+        XCTAssertEqual(partial.map(\.placeName), ["First.jpg", "Second.jpg"])
+        let retry = RouteCardGalleryPhoto.mergingStops(partial, with: [items[1]], stops: stops)
+        XCTAssertEqual(retry.map(\.placeName), ["First.jpg", "Second.jpg"])
+    }
+
+    func testConcurrentGalleriesDeduplicateImageAndReuseCache() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RouteCardImageURLProtocol.self]
+        RouteCardImageURLProtocol.responseData = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { _ in }
+        RouteCardImageURLProtocol.delay = { _ in 0.3 }
+        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config))
+        let stops = [stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)]
+        async let first = service.loadGallery(stops: stops, path: [], includesNearby: false)
+        async let second = service.loadGallery(stops: stops, path: [], includesNearby: false)
+        let results = await (first, second)
+        XCTAssertEqual(results.0.count, 1)
+        XCTAssertEqual(results.1.count, 1)
+        _ = await service.loadGallery(stops: stops, path: [], includesNearby: false)
+        XCTAssertEqual(RouteCardImageURLProtocol.requestCount, 1)
+    }
+
+    func testHangingImageCancelsWithoutPublishing() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RouteCardImageURLProtocol.self]
+        RouteCardImageURLProtocol.neverRespond = true
+        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config))
+        let stops = [stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)]
+        var updates = 0
+        let task = Task { await service.loadGalleryUpdates(stops: stops, path: [], includesNearby: false) { _ in updates += 1 } }
+        try? await Task.sleep(for: .milliseconds(100))
+        let started = Date()
+        task.cancel()
+        _ = await task.value
+        XCTAssertLessThan(Date().timeIntervalSince(started), 1)
+        XCTAssertEqual(updates, 0)
+    }
+
     /// Synthetic exact Commons metadata and decoded image bytes, never a live search.
     private func galleryFixture(_ media: [(String, String)], corruptImages: Set<String> = [],
                                 includesNearby: Bool = false) -> (RouteCardStopPhotoService, [DynamicResearchStop]) {
@@ -282,23 +392,30 @@ final class RouteCardStopPhotoTests: XCTestCase {
     }
 }
 
-private final class RouteCardImageURLProtocol: URLProtocol {
+private final class RouteCardImageURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responseData = Data()
     nonisolated(unsafe) static var requestCount = 0
     nonisolated(unsafe) static var headers = ["Content-Type": "image/png"]
     nonisolated(unsafe) static var status = 200
     nonisolated(unsafe) static var failure: URLError?
     nonisolated(unsafe) static var handler: (@Sendable (URLRequest) -> Data)?
+    nonisolated(unsafe) static var delay: (@Sendable (URLRequest) -> TimeInterval)?
+    nonisolated(unsafe) static var neverRespond = false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.requestCount += 1
+        if Self.neverRespond { return }
         if let failure = Self.failure { client?.urlProtocol(self, didFailWithError: failure); return }
         let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil,
             headerFields: Self.headers)!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.handler?(request) ?? Self.responseData)
-        client?.urlProtocolDidFinishLoading(self)
+        let data = Self.handler?(request) ?? Self.responseData
+        let delay = Self.delay?(request) ?? 0
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        }
     }
     override func stopLoading() {}
 }
