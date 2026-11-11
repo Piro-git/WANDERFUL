@@ -73,7 +73,7 @@ actor SavedRoutePhotoCache {
     }
 
     func gallery(for route: TrailRoute) async -> [RouteCardGalleryPhoto] {
-        let stops = RouteCardPhotoEligibility.stops(on: route)
+        let stops = await MainActor.run { RouteCardPhotoEligibility.stops(on: route) }
         guard let evidence = evidenceKey(stops) else { return [] }
         var value = read()
         let routeKey = route.id.uuidString
@@ -104,7 +104,7 @@ actor SavedRoutePhotoCache {
 
     func store(_ gallery: [RouteCardGalleryPhoto], for route: TrailRoute) async {
         guard !Task.isCancelled, !removedRouteIDs.contains(route.id) else { return }
-        let stops = RouteCardPhotoEligibility.stops(on: route)
+        let stops = await MainActor.run { RouteCardPhotoEligibility.stops(on: route) }
         guard let evidence = evidenceKey(stops) else { return }
         var newImages: [String: CachedImage] = [:]
         var references: [Reference] = []
@@ -122,6 +122,8 @@ actor SavedRoutePhotoCache {
         guard !Task.isCancelled, !removedRouteIDs.contains(route.id) else { return }
         // Do not replace a usable offline cache with an empty failed download.
         guard let cover = gallery.first, let first = references.first,
+              let coverStop = stops.first(where: { $0.id == first.stopID }),
+              cover.placeName == coverStop.name,
               first.imageKey == imageKey(cover.photo), first.stopID == cover.photo.stopID else { return }
         var value = read()
         value.images.merge(newImages) { _, new in new }

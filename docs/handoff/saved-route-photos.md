@@ -11,3 +11,7 @@ Next: after the other task releases the lock and sufficient disk is available, a
 ## Reservation follow-up
 
 After Task 1 released the shared lock, this task acquired it with its own owner token and confirmed the existing iPhone 17 Pro simulator. Free space was about 3.6 GiB after package resolution. A fresh build and simulator tests were not started because disk headroom remained insufficient for a safe native run; no other task’s files, caches, or simulators were removed. The task released only its own lock so Task 1 can complete its short incremental test. Native validation and rendered Saved-tab checks remain outstanding.
+
+## Additional offline review
+
+With only about 3.5 GiB free, no build or simulator run was attempted. The cache now calls the main-actor stop eligibility API explicitly. A review also found that a nearby cover sharing metadata with a named stop could otherwise be replaced by that stop in the persisted gallery; the cover now must itself carry the matching stop name. Added fixture tests for a fresh route store and cache, LRU eviction with a shared image, and that nearby-cover case. These tests have only passed Swift syntax parsing, not compilation or execution; targeted native and actual Saved-tab UI checks remain required. Task 1 reported 23 focused photo tests passing on its own branch; that is not evidence for this branch or the combined integration.
