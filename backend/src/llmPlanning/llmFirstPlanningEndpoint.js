@@ -150,11 +150,19 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
           onPrivateReplay:options.onPrivateReplay,
           onPrivateDiagnostic: value => {privateDiagnostic={...(privateDiagnostic??{}),...safePrivateProgress(value)};}
         });
-        const payload = { schemaVersion: 3, state: "routed", route };
+        let payload = { schemaVersion: 3, state: "routed", route };
+        // Optional variants must never cost the reviewed primary route its delivery.
+        if (Array.isArray(route?.alternatives) &&
+            Buffer.byteLength(JSON.stringify(payload), "utf8") > POLICY.limits.maximumResponseBytes) {
+          const { alternatives: _alternatives, labels: _labels, ...primaryOnly } = route;
+          payload = { schemaVersion: 3, state: "routed", route: primaryOnly };
+        }
         if (Buffer.byteLength(JSON.stringify(payload), "utf8") > POLICY.limits.maximumResponseBytes) {
           throw outdoorAdventureOrchestrationError("response_too_large");
         }
-        resultState = "routed"; acceptedCount = 1; fallbackAttemptCount = 0;
+        // Count only: the primary route plus delivered measured variants, never places.
+        resultState = "routed"; fallbackAttemptCount = 0;
+        acceptedCount = 1 + (Array.isArray(payload.route.alternatives) ? payload.route.alternatives.length : 0);
         return { statusCode: 200, payload };
       }
 

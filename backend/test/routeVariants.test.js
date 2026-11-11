@@ -1,0 +1,311 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner.js';
+import {variantCandidates,variantLabels,pathOverlap,nearlyIdenticalPaths,VARIANT_REVIEW_LIMITATION,preservesOnRouteWishes} from '../src/dynamicResearch/routeVariants.js';
+import {createDynamicDependencies} from '../src/dynamicResearch/composition.js';
+import {createLLMFirstPlanningEndpoint} from '../src/llmPlanning/llmFirstPlanningEndpoint.js';
+import {safePrivateProgress} from '../src/ownerAccess/privatePlanningDiagnostics.js';
+import {distanceMeters} from '../src/dynamicResearch/places.js';
+import {circuitFixture} from './helpers/circuitFixture.js';
+
+// Synthetic offline fixtures only: no provider is contacted. Geometry is a straight
+// polyline through the requested points so overlap and labels are predictable.
+const anchor={latitude:47,longitude:11},end={latitude:47,longitude:11.06};
+const place=(n,latitude,longitude,category='viewpoint')=>({id:`osm:node:${n}`,name:`Fixture place ${n}`,coordinate:{latitude,longitude},category,
+  commonsFile:`Fixture${n}.jpg`,source:{provider:'openstreetmap',url:`https://www.openstreetmap.org/node/${n}`}});
+const P1=place(1,47.02,11),P2=place(2,47.02,11.03),P3=place(3,47,11.03),P4=place(4,46.98,11,'peak');
+const loopRequest={prompt:'Fixture loop request',anchor,intent:{routeType:'loop',activityType:'hiking',targetDistanceKm:8}};
+const lineRequest={prompt:'Fixture line request',anchor,end,intent:{routeType:'pointToPoint',activityType:'hiking',targetDistanceKm:8}};
+const fc=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+const complete={decision:'complete',summary:'The measured route uses the sourced places.',remainingWishes:[],evidenceIds:[]};
+
+function densify(points,stepMeters=100) {
+  const out=[[points[0].longitude,points[0].latitude]];
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],n=Math.max(1,Math.ceil(distanceMeters(a,b)/stepMeters));
+    for(let s=1;s<=n;s++)out.push([a.longitude+(b.longitude-a.longitude)*s/n,a.latitude+(b.latitude-a.latitude)*s/n]);
+  }
+  return out;
+}
+const chordMeters=points=>points.slice(1).reduce((sum,p,i)=>sum+distanceMeters(points[i],p),0);
+function measure({request,places},{step=100,constantPath=null,elevation}={}) {
+  const points=[request.anchor,...places.map(p=>p.coordinate),request.intent.routeType==='loop'?request.anchor:request.end];
+  const coordinates=constantPath??densify(points,step);
+  const distance=chordMeters(points);
+  return {accepted:true,geometryProvider:'graphhopper',path:{points:{type:'LineString',coordinates}},
+    statistics:{distanceMeters:Math.round(distance),durationSeconds:Math.round(distance/1.2),elevationGainMeters:elevation?elevation(places):100*places.length+(places.some(p=>p.category==='peak')?300:0)},
+    stopVisits:places.map(p=>({placeId:p.id,targetKind:'poi',targetReached:true,poiVisitConfirmed:false})),limitations:['Fixture limitation.']};
+}
+function deps({turns,registry=[P1,P2,P3,P4],route,reviewPlan=async()=>complete,variants=true,extra={}}) {
+  let index=0;const routeCalls=[];
+  return {routeCalls,interact:async()=>({steps:turns[index++]??[]}),search:async()=>registry,enrich:async()=>null,
+    route:async(input,options)=>{routeCalls.push(input.places.map(p=>p.id));return route?route(input,options,routeCalls.length):measure(input);},
+    reviewPlan,...(variants?{routeVariants:true}:{}),...extra};
+}
+const loopTurns=(ids=[P1,P2],args={})=>[[fc('s','search_places',{radiusMeters:5000,kinds:['viewpoint']})],[fc('r','route_itinerary',{placeIds:ids.map(p=>p.id),...args})]];
+const ids=places=>places.map(p=>p.id);
+
+test('candidate builder: loop yields fewer/more variants once each, keeps required stops and skips attempted or reversed itineraries',()=>{
+  const accessChecked=new Set(ids([P1,P2,P3,P4]));
+  const out=variantCandidates({request:loopRequest,selected:[P1,P2],registered:[P1,P2,P3,P4],accessChecked});
+  assert.deepEqual(out.map(c=>c.kind),['fewer_stops','more_stops']);
+  assert.deepEqual(ids(out[0].stops),[P1.id]);
+  assert.ok(ids(out[1].stops).includes(P3.id),'same-category discovered place is preferred');
+  const required=variantCandidates({request:loopRequest,selected:[P1,P2],registered:[P1,P2,P3,P4],accessChecked,requiredPlaceIds:new Set([P1.id,P2.id])});
+  assert.deepEqual(required.map(c=>c.kind),['more_stops']);assert.ok(required.every(c=>[P1.id,P2.id].every(id=>ids(c.stops).includes(id))));
+  const attempted=variantCandidates({request:loopRequest,selected:[P1,P2],registered:[P1,P2,P3,P4],accessChecked,attemptedKeys:new Set([JSON.stringify([P1.id])])});
+  assert.notDeepEqual(ids(attempted[0].stops),[P1.id]);
+  // An unchecked or failed place is never added.
+  const unchecked=variantCandidates({request:loopRequest,selected:[P1,P2],registered:[P1,P2,P3,P4],accessChecked:new Set(ids([P1,P2])),failedPlaces:new Map()});
+  assert.deepEqual(unchecked.map(c=>c.kind),['fewer_stops']);
+  const full=variantCandidates({request:loopRequest,selected:[P1,P2,P3],registered:[P1,P2,P3,P4],accessChecked});
+  assert.ok(!full.some(c=>c.kind==='more_stops'),'never more than three stops');
+});
+
+test('candidate builder: verified shaping nodes give a distinct alternate circuit, never a reversal',()=>{
+  const f=circuitFixture({spur:true});
+  const out=variantCandidates({request:f.request,selected:f.places,registered:f.places,accessChecked:new Set(ids(f.places))});
+  const circuit=out.find(c=>c.kind==='alternate_circuit');
+  assert.ok(circuit,'alternate circuit candidate');assert.ok(circuit.stops.some(p=>p.routingRole==='shaping'));
+  assert.deepEqual(circuit.stops.filter(p=>p.routingRole!=='shaping').map(p=>p.id),ids(f.places));
+  const again=variantCandidates({request:f.request,selected:f.places,registered:f.places,accessChecked:new Set(ids(f.places)),
+    attemptedKeys:new Set([JSON.stringify(ids([...circuit.stops].reverse()))])});
+  assert.notDeepEqual(ids(again.find(c=>c.kind==='alternate_circuit')?.stops??[]),ids(circuit.stops));
+});
+
+test('point-to-point candidates never build a loop circuit and may drop to the direct line',()=>{
+  const out=variantCandidates({request:lineRequest,selected:[P2],registered:[P1,P2,P3],accessChecked:new Set(ids([P1,P2,P3]))});
+  assert.deepEqual(out.map(c=>c.kind),['fewer_stops','more_stops']);assert.deepEqual(out[0].stops,[]);
+});
+
+test('overlap and labels use measured geometry and statistics only',()=>{
+  const a=densify([anchor,P1.coordinate,P2.coordinate,anchor]),b=densify([anchor,P1.coordinate,anchor]);
+  assert.ok(pathOverlap(a,a)>0.99);assert.equal(nearlyIdenticalPaths(a,a),true);
+  assert.ok(pathOverlap(b,a)>0.99);assert.ok(pathOverlap(a,b)<0.5);assert.equal(nearlyIdenticalPaths(a,b),false);
+  const labels=variantLabels({distanceMeters:7700,elevationGainMeters:200},[{distanceMeters:4400,elevationGainMeters:100},{distanceMeters:9000,elevationGainMeters:300}],8);
+  assert.deepEqual(labels,{primary:['closest_match'],variants:[['shorter','easier'],['longer','more_elevation']]});
+  assert.deepEqual(variantLabels({distanceMeters:7000,elevationGainMeters:null},[{distanceMeters:8200,elevationGainMeters:400}],8).variants,[['closest_match','longer']]);
+  assert.deepEqual(variantLabels({distanceMeters:7000},[{distanceMeters:9000}],8).primary,[],'a tie is no closest match');
+  assert.deepEqual(variantLabels({distanceMeters:7000,elevationGainMeters:200},[{distanceMeters:7100,elevationGainMeters:220}],null),{primary:[],variants:[[]]});
+});
+
+test('loop: two measured variants are added from the same research without a model turn',async()=>{
+  const d=deps({turns:loopTurns()});let turns=0;const interact=d.interact;d.interact=async h=>{turns++;return interact(h);};
+  const diagnostics=[];
+  const result=await planDynamicResearch(loopRequest,d,{onPrivateDiagnostic:v=>diagnostics.push(safePrivateProgress(v))});
+  assert.equal(turns,2,'no extra model turn');assert.equal(result.counts.routes,3);
+  assert.deepEqual(d.routeCalls,[ids([P1,P2]),[P1.id],ids([P1,P2,P3])]);
+  assert.deepEqual(result.places.map(p=>p.id),ids([P1,P2]),'primary route unchanged');assert.ok(result.qualityReview);
+  assert.deepEqual(result.labels,['closest_match']);
+  assert.equal(result.alternatives.length,2);
+  const [shorter,longer]=result.alternatives;
+  assert.deepEqual([shorter.kind,longer.kind],['fewer_stops','more_stops']);
+  assert.deepEqual(shorter.labels,['shorter','easier']);assert.deepEqual(longer.labels,['longer','more_elevation']);
+  for(const v of result.alternatives) {
+    assert.equal(v.qualityReviewed,false);assert.equal(v.reviewState,'geometry_checked');assert.equal(v.geometryProvider,'graphhopper');
+    assert.ok(v.limitations.includes(VARIANT_REVIEW_LIMITATION));assert.equal(v.qualityReview,undefined);assert.equal(v.guide,undefined);
+    assert.ok(Array.isArray(v.path.points.coordinates));assert.equal(v.localConditions.scope,'route_corridor');
+    assert.ok(v.places.every(p=>p.photo===null&&p.access?.routingTargets===undefined));
+  }
+  assert.equal(diagnostics.at(-1).diagnosticVariantAttempts,2);assert.equal(diagnostics.at(-1).diagnosticVariantCount,2);
+  assert.ok(!JSON.stringify(diagnostics).includes('Fixture place'));
+});
+
+test('point-to-point: variants keep the verified end and include the direct line option',async()=>{
+  const turns=[[fc('s','search_places',{radiusMeters:5000,kinds:['viewpoint']})],[fc('r','route_itinerary',{placeIds:[P2.id]})]];
+  const d=deps({turns,registry:[P1,P2,P3]});
+  const result=await planDynamicResearch(lineRequest,d);
+  assert.ok(result.alternatives.length>=1);
+  assert.ok(result.alternatives.every(v=>['fewer_stops','more_stops'].includes(v.kind)));
+  for(const v of result.alternatives) {
+    const last=v.path.points.coordinates.at(-1);assert.deepEqual(last,[end.longitude,end.latitude]);
+  }
+  assert.deepEqual(d.routeCalls[1],[],'direct verified start-to-end line');
+});
+
+test('duplicate filter drops variants that match the primary geometry, honestly yielding none',async()=>{
+  const primary=densify([anchor,P1.coordinate,P2.coordinate,anchor]);
+  const d=deps({turns:loopTurns(),route:input=>measure(input,{constantPath:primary})});
+  const result=await planDynamicResearch(loopRequest,d);
+  assert.equal(d.routeCalls.length,3,'attempts are spent and counted');assert.equal(result.counts.routes,3);
+  assert.equal(result.alternatives,undefined);assert.equal(result.labels,undefined);
+});
+
+test('a second variant matching the first variant is also dropped',async()=>{
+  const first=densify([anchor,P1.coordinate,anchor]);
+  const d=deps({turns:loopTurns(),route:(input,_,n)=>n===1?measure(input):measure(input,{constantPath:first})});
+  const result=await planDynamicResearch(loopRequest,d);
+  assert.equal(result.alternatives.length,1);
+});
+
+for(const [routes,expected] of [[1,0],[2,1]])test(`route budget ${routes}: variants only use the remaining reserved attempts (${expected})`,async()=>{
+  const d=deps({turns:loopTurns()});
+  const result=await planDynamicResearch(loopRequest,d,{limits:{...DYNAMIC_LIMITS,routes}});
+  assert.equal(d.routeCalls.length,1+expected);assert.equal(result.counts.routes,1+expected);
+  assert.equal(result.alternatives?.length??0,expected);assert.deepEqual(result.places.map(p=>p.id),ids([P1,P2]));
+});
+
+test('a correction that used the budget leaves fewer variants and never repeats an attempted itinerary',async()=>{
+  const turns=[[fc('s','search_places',{radiusMeters:5000,kinds:['viewpoint']})],[fc('r1','route_itinerary',{placeIds:[P1.id]})],[fc('r2','route_itinerary',{placeIds:ids([P1,P2])})]];
+  const d=deps({turns,route:(input,_,n)=>n===1?{accepted:false,reasonCode:'soft_distance_deviation',statistics:{distanceMeters:4400}}:measure(input)});
+  const result=await planDynamicResearch(loopRequest,d,{limits:{...DYNAMIC_LIMITS,routes:3}});
+  assert.equal(d.routeCalls.length,3);assert.equal(result.alternatives.length,1);
+  assert.ok(!d.routeCalls.slice(2).some(c=>JSON.stringify(c)===JSON.stringify([P1.id])),'failed itinerary is not retried as a variant');
+});
+
+test('required destinations stay in every variant',async()=>{
+  const d=deps({turns:loopTurns([P1,P2],{requiredPlaceIds:ids([P1,P2])})});
+  const result=await planDynamicResearch(loopRequest,d);
+  assert.ok(result.alternatives.length>=1);
+  for(const v of result.alternatives)assert.ok([P1.id,P2.id].every(id=>v.places.some(p=>p.id===id)));
+});
+
+test('wish preservation allows additional wishes and reordered items but never replaces a fulfilled identity',()=>{
+  const coverage=items=>({items:items.map(([id,status])=>({id,status}))});
+  const primary=coverage([['kind:peak','on_route'],['kind:waterfall','not_on_route']]);
+  assert.equal(preservesOnRouteWishes(primary,coverage([['kind:waterfall','on_route'],['kind:peak','on_route']])),true);
+  assert.equal(preservesOnRouteWishes(primary,coverage([['kind:waterfall','on_route'],['kind:peak','not_on_route']])),false);
+  assert.equal(preservesOnRouteWishes(primary,coverage([])),false);
+  assert.equal(preservesOnRouteWishes(coverage([['kind:peak','not_checked']]),coverage([])),true);
+});
+
+test('a variant cannot exchange a fulfilled wish for a different wish after an unsuccessful repair',async()=>{
+  // The primary square passes the peak on its bottom edge. Removing P3 cuts
+  // diagonally past the waterfall instead, losing the peak at equal wish count.
+  const peak=place(8,47,11.015,'peak'),waterfall=place(9,47.01,11.015,'waterfall');
+  const request={...loopRequest,understanding:{wishKinds:['peak','waterfall']}};
+  const d=deps({turns:loopTurns([P1,P2,P3]),registry:[P1,P2,P3,peak,waterfall],
+    route:(input,_,n)=>n===2?{accepted:false,reasonCode:'soft_distance_deviation',statistics:{distanceMeters:15000}}:measure(input)});
+  const result=await planDynamicResearch(request,d);
+  assert.deepEqual(d.routeCalls,[ids([P1,P2,P3]),ids([P1,P2,waterfall]),ids([P1,P2])]);
+  assert.deepEqual(result.wishCoverage.items.map(i=>[i.id,i.status]),[
+    ['kind:peak','on_route'],['kind:waterfall','not_on_route']
+  ]);
+  assert.deepEqual(result.places.map(p=>p.id),ids([P1,P2,P3]),'reviewed primary is retained');
+  assert.equal(result.alternatives,undefined,'gaining a waterfall cannot compensate for losing the peak');
+});
+
+test('variant failures, rejections and provider errors never affect the primary route',async()=>{
+  for(const failure of [()=>{throw new Error('provider_unavailable');},()=>({accepted:false,reasonCode:'soft_distance_deviation'}),()=>({accepted:true}),()=>null]) {
+    const d=deps({turns:loopTurns(),route:(input,_,n)=>n===1?measure(input):failure()});
+    const result=await planDynamicResearch(loopRequest,d);
+    assert.deepEqual(result.places.map(p=>p.id),ids([P1,P2]));assert.equal(result.alternatives,undefined);assert.ok(result.qualityReview);
+  }
+});
+
+test('variants outside the already checked condition area are not delivered',async()=>{
+  const far=place(9,47.5,11.5);
+  const d=deps({turns:loopTurns(),registry:[P1,P2,far],route:(input,_,n)=>n>1&&input.places.some(p=>p.id===far.id)?measure(input):n===1?measure(input):{accepted:false,reasonCode:'soft_distance_deviation'}});
+  // Allow the chord filter by removing the distance target.
+  const result=await planDynamicResearch({...loopRequest,intent:{...loopRequest.intent,targetDistanceKm:null}},d);
+  assert.ok(d.routeCalls.some(c=>c.includes(far.id)),'candidate was measured');
+  assert.ok(!(result.alternatives??[]).some(v=>v.places.some(p=>p.id===far.id)));
+});
+
+test('a stalled variant provider is stopped by the variant timer and the primary route is still delivered',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  let variantStarted,variantSignal;const started=new Promise(resolve=>{variantStarted=resolve;});
+  const d=deps({turns:loopTurns(),route:(input,options,n)=>{if(n===1)return measure(input);variantSignal=options.signal;variantStarted();return new Promise(()=>{});}});
+  const pending=planDynamicResearch(loopRequest,d);
+  await started;t.mock.timers.tick(8000);
+  const result=await pending;
+  assert.equal(variantSignal.aborted,true);assert.equal(d.routeCalls.length,2,'no further variant after the timer');
+  assert.deepEqual(result.places.map(p=>p.id),ids([P1,P2]));assert.equal(result.alternatives,undefined);
+});
+
+test('variants are off unless the composition enables them',async()=>{
+  const d=deps({turns:loopTurns(),variants:false});
+  const result=await planDynamicResearch(loopRequest,d);
+  assert.equal(d.routeCalls.length,1);assert.equal(result.alternatives,undefined);
+  const env={AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'offline-fixture',DYNAMIC_RESEARCH_USER_AGENT:'TrailMind offline fixture'};
+  const provider={route:async()=>{throw new Error('not called');}};
+  assert.equal(createDynamicDependencies({env,provider}).routeVariants,true);
+  assert.equal(createDynamicDependencies({env:{...env,DYNAMIC_RESEARCH_ROUTE_VARIANTS:'disabled'},provider}).routeVariants,false);
+});
+
+// Media in parallel with the quality review.
+function mediaDeps({turns=loopTurns(),reviewPlan,enrich,photo=async e=>({file:e.imageFile,license:'CC0'})}={}) {
+  const d=deps({turns,reviewPlan,variants:false});
+  d.enrich=enrich??(async p=>({imageFile:p.commonsFile}));d.photo=photo;return d;
+}
+
+test('media starts before the quality review settles and is attached to the reviewed route in stop order',async()=>{
+  const events=[];let enriched;const seen=new Promise(resolve=>{enriched=resolve;});
+  const d=mediaDeps({enrich:async p=>{events.push(`enrich:${p.id}`);enriched();return {imageFile:p.commonsFile};},
+    reviewPlan:async()=>{events.push('review:start');
+      const outcome=await Promise.race([seen.then(()=>'media_running'),new Promise(resolve=>setTimeout(()=>resolve('sequential'),2000))]);
+      events.push(`review:end:${outcome}`);return complete;}});
+  const result=await planDynamicResearch(loopRequest,d);
+  assert.ok(events.indexOf(`enrich:${P1.id}`)<events.indexOf('review:end:media_running'),JSON.stringify(events));
+  assert.deepEqual(result.places.map(p=>p.id),ids([P1,P2]));
+  assert.deepEqual(result.places.map(p=>p.photo?.file),['Fixture1.jpg','Fixture2.jpg']);
+});
+
+test('variants reuse only completed media of shared stops and start no media lookup of their own',async()=>{
+  const lookups=[];const d=mediaDeps({enrich:async p=>{lookups.push(p.id);return {imageFile:p.commonsFile};}});d.routeVariants=true;
+  const result=await planDynamicResearch(loopRequest,d);
+  assert.deepEqual(lookups.sort(),ids([P1,P2]),'only the reviewed primary stops are looked up');
+  const fewer=result.alternatives.find(v=>v.kind==='fewer_stops'),more=result.alternatives.find(v=>v.kind==='more_stops');
+  assert.deepEqual(fewer.places.map(p=>p.photo?.file),['Fixture1.jpg']);
+  assert.deepEqual(more.places.map(p=>p.photo?.file??null),['Fixture1.jpg','Fixture2.jpg',null]);
+});
+
+test('a media failure is isolated from the quality review and the route',async()=>{
+  const d=mediaDeps({enrich:async()=>{throw new Error('commons_unavailable');}});
+  const result=await planDynamicResearch(loopRequest,d);
+  assert.ok(result.qualityReview);assert.ok(result.places.every(p=>p.photo===null));
+});
+
+test('a quality review failure keeps the measured route and its loaded media',async()=>{
+  const d=mediaDeps({reviewPlan:async()=>{throw new Error('review_provider_failure');}});
+  const result=await planDynamicResearch(loopRequest,d);
+  assert.deepEqual(result.places.map(p=>p.photo?.file),['Fixture1.jpg','Fixture2.jpg']);
+});
+
+test('a revision discards speculative media; the revised route reuses completed per-place media without a second lookup',async()=>{
+  const turns=[[fc('s','search_places',{radiusMeters:5000,kinds:['viewpoint']})],[fc('r1','route_itinerary',{placeIds:ids([P1,P2])})],[fc('r2','route_itinerary',{placeIds:ids([P1,P3])})]];
+  let reviews=0;const lookups=[];
+  const d=mediaDeps({turns,enrich:async p=>{lookups.push(p.id);return {imageFile:p.commonsFile};},
+    reviewPlan:async()=>++reviews===1?{decision:'revise',summary:'Use a different sourced stop.',remainingWishes:['Different stop'],evidenceIds:[]}:complete});
+  const result=await planDynamicResearch(loopRequest,d);
+  assert.equal(reviews,2);assert.deepEqual(result.places.map(p=>p.id),ids([P1,P3]));
+  assert.deepEqual(result.places.map(p=>p.photo?.file),['Fixture1.jpg','Fixture3.jpg']);
+  assert.equal(lookups.filter(id=>id===P1.id).length,1,'cached media reused');
+});
+
+test('a rejection cancels in-flight speculative media and still fails honestly',async()=>{
+  let aborted=false;
+  const d=mediaDeps({enrich:(_,{signal})=>new Promise(resolve=>signal.addEventListener('abort',()=>{aborted=true;resolve(null);},{once:true})),
+    reviewPlan:async()=>({decision:'reject',summary:'The measured route does not fit the request.',remainingWishes:[],evidenceIds:[]})});
+  await assert.rejects(planDynamicResearch(loopRequest,d),{code:'research_no_acceptable_route'});
+  assert.equal(aborted,true);
+});
+
+// Endpoint: real accepted count, additive payload, response-size protection.
+const endpointRequest={schemaVersion:3,parserSource:'remoteAI',prompt:'Fixture endpoint loop near the village.',anchor,end:null,
+  intent:{activityType:'hiking',routeType:'loop',targetDistanceKm:8,difficulty:null},constraints:{maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null,hardAvoidances:[]}};
+const endpointEnv={NODE_ENV:'test',LLM_FIRST_PLANNING_ENABLED:'true',INTENT_PROVIDER_ENABLED:'true',ROUTE_PROVIDER_ENABLED:'true',DYNAMIC_RESEARCH_ENABLED:'true',
+  DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:'offline-fixture-only',DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'2',ROUTE_GLOBAL_MAX_COST:'24',APP_ATTEST_INSTALLATION_MAX_COST:'24',
+  ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400'};
+async function endpointRun(route) {
+  const logs=[];const d=deps({turns:loopTurns(),route});
+  const result=await createLLMFirstPlanningEndpoint({env:endpointEnv,logger:{info:e=>logs.push(e)},dynamicResearchDependencies:d,
+    authorizer:{authorize:async()=>({authorized:true,limitsConsumed:true,rateLimitKey:'offline',release:async()=>{}})}})(endpointRequest);
+  return {result,logs,completed:logs.find(e=>e.event==='llm_first_planning_completed')};
+}
+
+test('endpoint logs the real delivered route count without place data',async()=>{
+  const {result,completed,logs}=await endpointRun();
+  assert.equal(result.statusCode,200);assert.equal(result.payload.route.alternatives.length,2);
+  assert.equal(completed.acceptedCount,3);assert.equal(completed.diagnosticVariantCount,2);
+  assert.ok(!JSON.stringify(logs).includes('Fixture place'));assert.ok(!JSON.stringify(logs).includes(String(P1.coordinate.latitude)));
+  const single=await endpointRun(input=>measure(input,{constantPath:densify([anchor,P1.coordinate,P2.coordinate,anchor])}));
+  assert.equal(single.completed.acceptedCount,1);assert.equal(single.result.payload.route.alternatives,undefined);
+});
+
+test('an oversized variant payload is dropped so the reviewed primary route is still delivered',async()=>{
+  // A synthetic oversized variant field stands in for an unusually large provider response.
+  const {result,completed}=await endpointRun((input,_,n)=>n===1?measure(input):{...measure(input),explanation:'x'.repeat(3_000_000)});
+  assert.equal(result.statusCode,200);assert.equal(result.payload.route.alternatives,undefined);assert.equal(result.payload.route.labels,undefined);
+  assert.deepEqual(result.payload.route.places.map(p=>p.id),ids([P1,P2]));assert.equal(completed.acceptedCount,1);
+});
