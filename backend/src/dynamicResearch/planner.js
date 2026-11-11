@@ -6,6 +6,7 @@ import {PlanningCallLimitError} from './callBudget.js';
 import {initialPlaceSearch,spatialSelectionHints,loopCircuitSelection} from './selectionHints.js';
 import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
+import {VARIANT_LIMITS,VARIANT_REVIEW_LIMITATION,variantCandidates,nearlyIdenticalPaths,variantLabels,onRouteWishCount} from './routeVariants.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
 import {computeWishCoverage,publicWishCoverage,wishRevision} from './wishCoverage.js';
@@ -20,7 +21,8 @@ export const DYNAMIC_LIMITS=Object.freeze({currentInformationGenerations:3,curre
 const fail=(code,reason)=>{throw Object.assign(new Error(code),{code,...(reason?{privatePlannerReason:reason}:{})});};
 const exactKeys=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 
-/** Discovery and routing remain sequential. Optional final media uses two workers.
+/** Discovery and routing remain sequential. Optional final media uses two workers and
+ * overlaps the quality review; measured route variants follow an accepted review.
  * Every attempt is reserved synchronously before IO; cancellation covers every worker.
  * Dependencies must perform their own response validation and observe the supplied signal.
  * No dependency receives user/model coordinates: routing uses registered source records only.
@@ -197,7 +199,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   let hintedPlaceCount=-1;
   // Wikidata facts (description, elevation) bound to a final stop by the media step.
   const placeEvidence=new Map();
-  const finalPlaces=async selected=>{
+  // Per-place media lookups (in flight or completed) for this request only. A later
+  // itinerary reuses them instead of spending a second lookup; variants read only
+  // completed results and never start their own media lookups.
+  const mediaCache=new Map(),completedMedia=new Map();
+  const finalPlaces=async(selected,cancelSignal)=>{
     const result=selected.map(place=>{
       // Internal proposal topology stays in this request's backend registry.
       // The app receives the selected identity/access evidence plus only the
@@ -215,6 +221,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const mediaController=new AbortController();
     const stop=()=>mediaController.abort();
     controller.signal.addEventListener('abort',stop,{once:true});
+    cancelSignal?.addEventListener('abort',stop,{once:true});
+    if(cancelSignal?.aborted)stop();
     const mediaTimer=setTimeout(stop,mediaMs);
     const mediaCall=async fn=>{
       if(mediaController.signal.aborted)throw new Error('media_unavailable');
@@ -234,16 +242,31 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       while(next<selected.length&&!mediaUnavailable&&!mediaController.signal.aborted) {
         active();
         const index=next++,place=selected[index];
-        if(!/^Q[1-9][0-9]{0,15}$/.test(place.wikidataId??'')&&typeof place.commonsFile!=='string'||typeof deps.enrich!=='function'||
-          counts.enrichments>=limits.enrichments)continue;
-        reserve('enrichments');
+        // One lookup per place for this request: a later itinerary awaits the same
+        // in-flight or completed result instead of spending a second enrichment.
+        let entry=mediaCache.get(place.id);
+        if(!entry) {
+          if(!/^Q[1-9][0-9]{0,15}$/.test(place.wikidataId??'')&&typeof place.commonsFile!=='string'||typeof deps.enrich!=='function'||
+            counts.enrichments>=limits.enrichments)continue;
+          reserve('enrichments');
+          const signal=mediaController.signal;
+          entry=(async()=>{
+            const evidence=await deps.enrich(structuredClone(place),{signal});
+            if(evidence?.guideFacts)placeEvidence.set(place.id,structuredClone(evidence.guideFacts));
+            let photo=null;
+            if(!mediaUnavailable&&evidence?.imageFile&&typeof deps.photo==='function'&&counts.photos<limits.photos&&!signal.aborted) {
+              reserve('photos');
+              photo=await deps.photo(evidence,{signal});
+            }
+            return {photo};
+          })();
+          mediaCache.set(place.id,entry);
+          entry.then(value=>completedMedia.set(place.id,value),()=>{});
+          // A stopped or failed lookup may be retried by a later itinerary within budget.
+          entry.catch(()=>{if(mediaCache.get(place.id)===entry)mediaCache.delete(place.id);});
+        }
         try {
-          const evidence=await mediaCall(()=>deps.enrich(structuredClone(place),{signal:mediaController.signal}));
-          if(evidence?.guideFacts)placeEvidence.set(place.id,structuredClone(evidence.guideFacts));
-          if(!mediaUnavailable&&evidence?.imageFile&&typeof deps.photo==='function'&&counts.photos<limits.photos) {
-            reserve('photos');
-            result[index].photo=await mediaCall(()=>deps.photo(evidence,{signal:mediaController.signal}));
-          }
+          result[index].photo=(await mediaCall(()=>entry)).photo;
         } catch(error) {
           // A malformed file or transient per-place failure must not hide media
           // for the other, independently identified stops. Only an explicit
@@ -253,7 +276,15 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       }
     };
     try {await Promise.allSettled(Array.from({length:Math.min(2,selected.length)},worker));active();return result;}
-    finally {clearTimeout(mediaTimer);controller.signal.removeEventListener('abort',stop);stop();}
+    finally {clearTimeout(mediaTimer);controller.signal.removeEventListener('abort',stop);cancelSignal?.removeEventListener('abort',stop);stop();}
+  };
+  // Optional media is independent of the quality decision, so it loads while the
+  // review runs. Settles without throwing; the caller decides whether to use it.
+  const startMedia=selected=>{
+    const cancel=new AbortController(),started=now();
+    const promise=finalPlaces(selected,cancel.signal).then(value=>({value}),error=>({error}))
+      .finally(()=>{phaseDurations.media=(phaseDurations.media??0)+Math.max(0,now()-started);});
+    return {promise,cancel:()=>cancel.abort()};
   };
   const reserveBackground=key=>{
     active();
@@ -292,6 +323,66 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         limitations:[...evaluation.limitations,'Current-source research covered an earlier route option. Added areas or stops have not been checked.'].slice(0,6)};
     }
     return evaluation;
+  };
+  // Up to two measured variants from the same researched registry, after the
+  // primary route passed every check. Each uses a reserved route attempt, the same
+  // router validation and the already checked condition area. Variants run under
+  // their own shorter timer and never throw: the primary route is never at risk.
+  // Caller cancellation is re-checked by the caller after this settles.
+  const variantSummary={attempted:0,accepted:0};
+  const measureVariants=async(selected,primary,primaryCoverage)=>{
+    const items=[];
+    const budgetMs=Math.min(VARIANT_LIMITS.maximumPhaseMs,deadlineAt-now()-PLANNING_TIME.responseReserveMs-VARIANT_LIMITS.responseMarginMs);
+    if(limits.routes-counts.routes<1||budgetMs<VARIANT_LIMITS.minimumPhaseMs||!Array.isArray(primary.path?.points?.coordinates))return items;
+    const variantController=new AbortController(),stop=()=>variantController.abort();
+    controller.signal.addEventListener('abort',stop,{once:true});
+    const timer=setTimeout(stop,budgetMs);
+    const bounded=fn=>new Promise((resolve,reject)=>{
+      if(variantController.signal.aborted)return reject(new Error('variant_stopped'));
+      const onAbort=()=>reject(new Error('variant_stopped'));
+      variantController.signal.addEventListener('abort',onAbort,{once:true});
+      Promise.resolve().then(fn).then(resolve,reject).finally(()=>variantController.signal.removeEventListener('abort',onAbort));
+    });
+    try {
+      const candidates=variantCandidates({request,selected,registered:[...places.values()],failedPlaces,accessChecked,
+        requiredPlaceIds,attemptedKeys:new Set([...routeKeys,...candidateKeys])}).slice(0,VARIANT_LIMITS.attempts);
+      for(const candidate of candidates) {
+        if(items.length>=VARIANT_LIMITS.alternatives||variantController.signal.aborted||counts.routes>=limits.routes)break;
+        reserve('routes');variantSummary.attempted++;
+        let measured;
+        try{measured=await bounded(()=>deps.route({request,places:candidate.stops.map(p=>structuredClone(p))},{signal:variantController.signal}));}
+        catch{continue;}
+        const path=measured?.path?.points?.coordinates;
+        if(measured?.accepted!==true||!Array.isArray(path)||path.length<2||!measured.statistics)continue;
+        // Only the area whose sources were already checked; no extra lookups.
+        if(!containsBounds(conditionSnapshot.area,boundsFor(path.map(p=>({longitude:p[0],latitude:p[1]})))))continue;
+        const stops=candidate.stops.filter(p=>p.routingRole!=='shaping').map(p=>places.get(p.id));
+        if(stops.some(p=>!p)||[...requiredPlaceIds].some(id=>!stops.some(p=>p.id===id)))continue;
+        const localConditions=conditionsForRoute(path,stops);
+        if(localConditions.blockingNoticeIds.length)continue;
+        if([primary,...items.map(i=>i.measured)].some(other=>nearlyIdenticalPaths(path,other.path.points.coordinates)))continue;
+        const coverage=wishCoverageFor(stops,measured);
+        // A variant may not drop a wish the primary route fulfils.
+        if(onRouteWishCount(coverage)<onRouteWishCount(primaryCoverage))continue;
+        items.push({kind:candidate.kind,stops,measured,localConditions,coverage});variantSummary.accepted++;
+      }
+    } catch { /* Variants are optional; cancellation is re-checked by the caller. */ }
+    finally {clearTimeout(timer);controller.signal.removeEventListener('abort',stop);stop();}
+    return items;
+  };
+  const publicVariants=(primary,items)=>{
+    if(!items.length)return null;
+    const labels=variantLabels(primary.statistics,items.map(i=>i.measured.statistics),request.intent.targetDistanceKm);
+    return {labels:labels.primary,alternatives:items.map((item,i)=>{
+      const m=item.measured;
+      return {variantId:`variant-${i+1}`,kind:item.kind,labels:labels.variants[i],accepted:true,qualityReviewed:false,reviewState:'geometry_checked',
+        geometryProvider:'graphhopper',statistics:m.statistics,path:m.path,
+        stopVisits:(m.stopVisits??[]).filter(v=>item.stops.some(p=>p.id===v.placeId)),
+        places:item.stops.map(place=>{const {routingTargets,...access}=place.access??{};
+          return {...structuredClone(place),...(place.access?{access}:{}),photo:completedMedia.get(place.id)?.photo??null};}),
+        localConditions:item.localConditions,wishCoverage:publicWishCoverage(item.coverage),
+        limitations:[...(m.limitations??[]),VARIANT_REVIEW_LIMITATION],...(typeof m.explanation==='string'?{explanation:m.explanation}:{})};
+    })};
   };
   const unavailable={error:'source_temporarily_unavailable',instruction:'No further map lookups are available for this request. Inspect the already returned evidence and route discovered IDs if they satisfy the request. Never invent a missing place.'};
   try {
@@ -632,7 +723,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               const routeEvidence=webResearch&&selected.length?reconcileRouteEvidence(webResearch,{routeId,selectedPlaces:selected,inspectedPlaces,sourceDocuments:[...sourceDocuments.values()]}):null;
               const finalWeb=webResearch?{...webResearch,...(routeEvidence?{routeEvidence}:{})}:null;
               const localConditions=measured.localConditions??evaluateConditions(conditionSnapshot,{visitTime:request.plannedStartAt??null});
+              const media=startMedia(selected);
               let qualityReview=null;
+              try {
               if(typeof deps.reviewPlan==='function') {
                 at('planner_quality',call.name);
                 consumeReview();
@@ -661,6 +754,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                   fail('research_no_acceptable_route');
                 }
                 if(qualityReview?.decision==='revise') {
+                  // Speculative media is not attached to the revised itinerary. Its bounded
+                  // per-place lookups finish in the background and are reused for shared stops.
                   result={accepted:false,reasonCode:'quality_revision_requested',statistics:measured.statistics,
                     qualityReview,remainingRouteAttempts:limits.routes-counts.routes,
                     instruction:'Revise only to improve the stated unmet request using real discovered evidence. Hard constraints and validation are unchanged.'};
@@ -669,13 +764,18 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                   continue;
                 }
               }
+              } catch(error) {media.cancel();throw error;}
               at('planner_finalization',call.name);
+              const variantRun=deps.routeVariants===true?measureVariants(selected,measured,coverage):null;
               const routeStays=wantsRouteStays(request.prompt) ? await researchRouteStays({
                 coordinates:measured.path?.points?.coordinates,signal:controller.signal,
                 search:!sourceUnavailable && counts.searches<limits.searches && now()+2600<deadlineAt
                   ? (input,options)=>{reserve('searches');return deps.search(input,options);} : null
               }) : null;
-              const sourcedPlaces=await timedPhase('media',()=>finalPlaces(selected));
+              const mediaResult=await media.promise;
+              if(mediaResult.error)throw mediaResult.error;
+              const sourcedPlaces=mediaResult.value;
+              const variants=variantRun?publicVariants(measured,await variantRun):null;
               active();
               const refreshed=measured.path?.points?.coordinates?conditionsForRoute(measured.path.points.coordinates,selected):localConditions;
               if(refreshed.blockingNoticeIds.length)fail('active_official_restriction');
@@ -705,7 +805,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,guide:told?.guide??null})}:{}),
                 ...(told?{guide:told.guide}:{}),
                 wishCoverage:publicWishCoverage(coverage),
-                ...(finalWeb?{webResearch:finalWeb}:{}),plannerSource:'gemini_tools',counts:{...counts}};
+                ...(finalWeb?{webResearch:finalWeb}:{}),plannerSource:'gemini_tools',counts:{...counts},...(variants??{})};
             } else {
               reviewReserved=false; // Rejected geometry did not consume its held quality turn.
               if(measured.circuitEvidence?.candidateCount===0) {
@@ -762,7 +862,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     throw failure;
   } finally {
     finished=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);controller.abort();
-    try{onPrivateDiagnostic?.({privatePlannerAttempts:attemptDiagnostics,privatePlannerTurns:turnDiagnostics,privatePlannerPhaseDurations:phaseDurations,...(qualityFallback?{privateQualityFallback:qualityFallback}:{})});}catch{}
+    try{onPrivateDiagnostic?.({privatePlannerAttempts:attemptDiagnostics,privatePlannerTurns:turnDiagnostics,privatePlannerPhaseDurations:phaseDurations,privateVariantSummary:{...variantSummary},...(qualityFallback?{privateQualityFallback:qualityFallback}:{})});}catch{}
     if(onPrivateReplay)await onPrivateReplay({type:'progress',progress:{privatePlannerAttempts:attemptDiagnostics,privatePlannerTurns:turnDiagnostics,privatePlannerPhaseDurations:phaseDurations}});
   }
 }

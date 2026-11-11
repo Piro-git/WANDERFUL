@@ -17,7 +17,8 @@ for(const mode of ['normal','spur','optional_unreachable','required_unreachable'
   const prompt='Eine Runde ab meinem gewählten Ort mit namentlich bekannten Highlights und Fotos, falls verfügbar.';
   const parsed={activityType:'hiking',routeType:'loop',startLocationQuery:'Synthetic start',endLocationQuery:null,regionQuery:null,
     targetDistanceKm:f.request.intent.targetDistanceKm,targetDurationMinutes:null,difficulty:null,desiredFeatures:['viewpoint'],avoidFeatures:[],transportMode:'walking',rawPrompt:prompt,parserSource:'remoteAI',confidence:0.9};
-  const env={NODE_ENV:'development',TRAILMIND_RELEASE_STAGE:'local',OWNER_PHONE_TEST_ENABLED:'true',OWNER_PHONE_RESEARCH_TEST_ENABLED:'true',
+  // Pins single-route provider accounting; variants are covered in routeVariants.test.js.
+  const env={DYNAMIC_RESEARCH_ROUTE_VARIANTS:'disabled',NODE_ENV:'development',TRAILMIND_RELEASE_STAGE:'local',OWNER_PHONE_TEST_ENABLED:'true',OWNER_PHONE_RESEARCH_TEST_ENABLED:'true',
     DYNAMIC_RESEARCH_ENABLED:'true',DYNAMIC_WEB_RESEARCH_ENABLED:'true',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content',DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline workflow test',
     DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:'synthetic-fixture-only',DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'1',ROUTE_GLOBAL_MAX_COST:'12',APP_ATTEST_INSTALLATION_MAX_COST:'12',ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400',
     DYNAMIC_RESEARCH_MAX_ROUTES:['data_gap','known_closure'].includes(mode)?'1':'3',DYNAMIC_RESEARCH_MAX_GENERATIONS:'9',

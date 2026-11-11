@@ -70,6 +70,10 @@ export function safePrivateProgress(value) {
   const filtered={};for(const phase of TIMED_PHASES){const duration=phases[phase];if(Number.isFinite(duration)&&duration>=0&&duration<=150000)filtered[phase]=Math.round(duration);}
   if(Object.keys(filtered).length)out.diagnosticPhaseDurations=filtered;
  }
+ const variants=value?.privateVariantSummary??(Object.hasOwn(value??{},'diagnosticVariantAttempts')?{attempted:value.diagnosticVariantAttempts,accepted:value.diagnosticVariantCount}:null);
+ if(Number.isInteger(variants?.attempted)&&variants.attempted>=0&&variants.attempted<=5&&Number.isInteger(variants.accepted)&&variants.accepted>=0&&variants.accepted<=Math.min(2,variants.attempted)) {
+  out.diagnosticVariantAttempts=variants.attempted;out.diagnosticVariantCount=variants.accepted;
+ }
  if(value?.privateQualityFallback!==undefined)out.diagnosticQualityFallback=QUALITY_FALLBACKS.has(value.privateQualityFallback)?value.privateQualityFallback:'unclassified';
  return out;
 }

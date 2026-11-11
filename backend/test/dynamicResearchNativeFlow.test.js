@@ -13,7 +13,8 @@ for (const {web,revise,named=false,locale,optional=false} of [{web:false,revise:
  const directory=fs.mkdtempSync('/private/tmp/wanderful-dynamic-native-offline-');fs.chmodSync(directory,0o700);
  const token=randomBytes(32).toString('base64url');
  const prompt='From the village, make a roughly six kilometre loop with a few hilltop places.';
- const env={NODE_ENV:'development',TRAILMIND_RELEASE_STAGE:'local',OWNER_PHONE_TEST_ENABLED:'true',OWNER_PHONE_RESEARCH_TEST_ENABLED:'true',
+ // Pins single-route provider accounting; variants are covered in routeVariants.test.js.
+ const env={DYNAMIC_RESEARCH_ROUTE_VARIANTS:'disabled',NODE_ENV:'development',TRAILMIND_RELEASE_STAGE:'local',OWNER_PHONE_TEST_ENABLED:'true',OWNER_PHONE_RESEARCH_TEST_ENABLED:'true',
   DYNAMIC_RESEARCH_ENABLED:'true',...(web?{DYNAMIC_WEB_RESEARCH_ENABLED:'true'}:{}),DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline fixture',DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:'offline-fixture-only',DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'2',ROUTE_GLOBAL_MAX_COST:'24',APP_ATTEST_INSTALLATION_MAX_COST:'24',ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400',LLM_FIRST_PLANNING_ENABLED:'true',
   INTENT_PROVIDER_ENABLED:'true',ROUTE_PROVIDER_ENABLED:'true',OUTDOOR_RESEARCH_PLANNING_ENABLED:'true',OUTDOOR_ROUTABLE_HIGHLIGHT_ACCESS_ENABLED:'true',
   AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'offline-google',GRAPHHOPPER_API_KEY:'offline-routing'};

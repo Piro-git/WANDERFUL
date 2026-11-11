@@ -71,6 +71,8 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
     route,
-    routeCandidates:createDynamicCircuitRouter({route})
+    routeCandidates:createDynamicCircuitRouter({route}),
+    // Measured variants from the same research; set to "disabled" to deliver the primary route only.
+    routeVariants:env.DYNAMIC_RESEARCH_ROUTE_VARIANTS!=='disabled'
   };
 }

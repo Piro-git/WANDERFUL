@@ -9,7 +9,9 @@ import {appAttestError} from '../src/appAttest/appAttestErrors.js';
 import {createPrivatePlanningLogger} from '../src/ownerAccess/privatePlanningDiagnostics.js';
 const clock=Date.now();
 const keyId=randomBytes(32).toString('base64url');
-const config=()=>({NODE_ENV:'production',OWNER_ACCESS_ENABLED:'true',OWNER_ACCESS_DYNAMIC_RESEARCH_ENABLED:'true',OWNER_ACCESS_ORIGIN:'https://owner.example.com',
+// These fixtures pin single-route provider accounting; measured variants
+// (extra charged route calls) are covered in routeVariants.test.js.
+const config=()=>({DYNAMIC_RESEARCH_ROUTE_VARIANTS:'disabled',NODE_ENV:'production',OWNER_ACCESS_ENABLED:'true',OWNER_ACCESS_DYNAMIC_RESEARCH_ENABLED:'true',OWNER_ACCESS_ORIGIN:'https://owner.example.com',
   OWNER_ACCESS_KEY_ID:keyId,OWNER_ACCESS_TEST_EXPIRES_AT:new Date(clock+1800000).toISOString(),DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline owner test',
   AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'synthetic-google',GRAPHHOPPER_API_KEY:'synthetic-gh'});
 const prompt='The original free prompt preserved through private global research.';
