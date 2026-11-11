@@ -206,8 +206,6 @@ actor RouteCardStopPhotoService {
                 next += 1
                 group.addTask {
                     do {
-                        try await self.acquireSlot()
-                        defer { Task { await self.releaseSlot() } }
                         let photo: CommonsRoutePhoto?
                         if let stored { photo = stored } else { photo = try await self.resolvedPhoto(for: stop) }
                         guard let photo else { return .stop(index, nil) }
@@ -237,8 +235,6 @@ actor RouteCardStopPhotoService {
                     for (index, photo) in photos.enumerated() {
                         group.addTask {
                             do {
-                                try await self.acquireSlot()
-                                defer { Task { await self.releaseSlot() } }
                                 let image = try await self.image(for: photo.imageURL, maximumPixelSize: Self.galleryPixelSize)
                                 try Task.checkCancellation()
                                 return .nearbyImage(stops.count + index, RouteCardGalleryPhoto(placeName: nil, photo: photo, image: image))
@@ -275,7 +271,9 @@ actor RouteCardStopPhotoService {
         return Task.isCancelled ? [] : result
     }
 
-    // One shared budget across cards and detail views; cancellation does not queue work forever.
+    // One shared budget across cards and detail views. Only unique resolution,
+    // image and nearby-search tasks hold slots; shared waiters do not consume them.
+    // Cancellation does not queue work forever.
     private var activeSlots = 0
     private func acquireSlot() async throws {
         while activeSlots >= 4 {
@@ -304,7 +302,11 @@ actor RouteCardStopPhotoService {
             resolutionRequests[stop] = existing
             request = existing.task
         } else {
-            request = Task { try await resolver.photo(for: stop) }
+            request = Task {
+                try await self.acquireSlot()
+                defer { Task { await self.releaseSlot() } }
+                return try await resolver.photo(for: stop)
+            }
             resolutionRequests[stop] = ResolutionRequest(task: request, waiters: [waiter])
         }
         return try await withTaskCancellationHandler {
@@ -338,7 +340,11 @@ actor RouteCardStopPhotoService {
             imageRequests[cacheKey] = existing
             request = existing.task
         } else {
-            request = Task { try await self.fetchImage(for: url, maximumPixelSize: maximumPixelSize) }
+            request = Task {
+                try await self.acquireSlot()
+                defer { Task { await self.releaseSlot() } }
+                return try await self.fetchImage(for: url, maximumPixelSize: maximumPixelSize)
+            }
             imageRequests[cacheKey] = ImageRequest(task: request, waiters: [waiter])
         }
         return try await withTaskCancellationHandler {
@@ -350,6 +356,14 @@ actor RouteCardStopPhotoService {
             Task { await self.releaseImageWaiter(waiter, key: cacheKey) }
         }
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    /// Used only by the gated UI fixture to start its visible card after all
+    /// simulated competing galleries have joined the same image request.
+    func fixtureImageWaiterCount(for url: URL) -> Int {
+        imageRequests["\(Self.galleryPixelSize):" + url.absoluteString]?.waiters.count ?? 0
+    }
+    #endif
 
     private func releaseImageWaiter(_ waiter: UUID, key: String) {
         guard var request = imageRequests[key], request.waiters.remove(waiter) != nil else { return }
