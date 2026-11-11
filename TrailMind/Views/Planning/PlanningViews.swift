@@ -862,7 +862,7 @@ struct RouteSuggestionsView: View {
     }
 
     private var localizedNotice: String? {
-        if suggestions.count == 1, let route = suggestions.first?.route, route.dynamicRouteOutcome != nil {
+        if let route = suggestions.first?.route, route.dynamicRouteOutcome != nil {
             return RouteLocalizedCopy(route: route, language: languageController.language).outcomeExplanation
         }
         return notice

@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import CoreLocation
 
 nonisolated struct DynamicResearchCoordinate: Codable, Hashable, Sendable {
     let latitude: Double
@@ -198,6 +199,8 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
 
 struct DynamicResearchPlanningResult: @unchecked Sendable {
     let suggestion: RouteSuggestion
+    var alternatives: [RouteSuggestion] = []
+    var suggestions: [RouteSuggestion] { [suggestion] + alternatives }
 }
 
 protocol DynamicResearchPlanning: Sendable {
@@ -400,6 +403,34 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               let result = object["route"] as? [String: Any], result["accepted"] as? Bool == true,
               result["plannerSource"] as? String == "gemini_tools",
               result["geometryProvider"] as? String == "graphhopper",
+              result["path"] is [String: Any] else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        let primary = try validateRoute(result, request: request, start: start, end: end, context: context,
+                                        now: now, requiresWebResearch: requiresWebResearch)
+        var seen = Set<String>()
+        let alternatives = (result["alternatives"] as? [Any] ?? []).prefix(2).compactMap { raw -> RouteSuggestion? in
+            // Decode each optional entry independently: a bad entry cannot poison its siblings or primary.
+            guard var entry = raw as? [String: Any],
+                  let metadataData = try? JSONSerialization.data(withJSONObject: entry),
+                  let metadata = try? JSONDecoder().decode(ResearchRouteVariant.self, from: metadataData),
+                  !seen.contains(metadata.variantId) else { return nil }
+            entry.removeValue(forKey: "qualityReview")
+            entry.removeValue(forKey: "guide")
+            entry.removeValue(forKey: "webResearch")
+            entry.removeValue(forKey: "routeStays")
+            guard let route = try? validateRoute(entry, request: request, start: start, end: end,
+                context: context, now: now, requiresWebResearch: false, variant: metadata) else { return nil }
+            seen.insert(metadata.variantId)
+            return RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? "")
+        }
+        try Task.checkCancellation()
+        return DynamicResearchPlanningResult(suggestion: RouteSuggestion(route: primary,
+            explanation: primary.dynamicResearchExplanation ?? primary.whyItMatches), alternatives: alternatives)
+    }
+
+    private static func validateRoute(_ result: [String: Any], request: RoutePlanningRequest, start: Coordinate,
+        end: Coordinate?, context: ResearchLedPlanningContext, now: Date, requiresWebResearch: Bool,
+        variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
+        guard result["accepted"] as? Bool == true, result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
               (0...3).contains(places.count), (request.routeType != .loop || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
@@ -407,6 +438,16 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         let pathData = try JSONSerialization.data(withJSONObject: ["provider": "graphhopper", "paths": [path]])
         var route = try GraphHopperClient.verifiedBackendRoute(fromSinglePathResponse: pathData,
             requestedStart: start, requestedEnd: end ?? start, planningRequest: request, limits: .standard)
+        // Match the backend research router's 100 m endpoint approach limit.
+        // The GraphHopper converter verifies geometry/provenance, but does not bind it to these anchors.
+        let finish = end ?? start
+        guard let first = route.path.first, let last = route.path.last,
+              CLLocation(latitude: first.latitude, longitude: first.longitude).distance(from:
+                CLLocation(latitude: start.latitude, longitude: start.longitude)) <= 100,
+              CLLocation(latitude: last.latitude, longitude: last.longitude).distance(from:
+                CLLocation(latitude: finish.latitude, longitude: finish.longitude)) <= 100 else {
+            throw OutdoorAdventurePlanningClientFailure.invalidResponse
+        }
         guard context.accepts(distanceKilometers: route.distanceKilometers, durationHours: route.durationHours) else {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
         }
@@ -499,11 +540,17 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             // Optional enrichment: a malformed story never makes a verified route unusable.
             route.guideStory = story
         }
-        route.dynamicRouteOutcome = route.dynamicRouteOutcome ?? DynamicRouteOutcome(isPartial: false, hasUnresolvedWishes: false)
+        route.researchVariant = variant
+        route.researchComparisonLabels = (result["labels"] as? [String] ?? []).reduce(into: []) { labels, raw in
+            if let label = ResearchRouteVariant.Label(rawValue: raw), !labels.contains(label) { labels.append(label) }
+        }
+        if variant == nil {
+            route.dynamicRouteOutcome = route.dynamicRouteOutcome ?? DynamicRouteOutcome(isPartial: false, hasUnresolvedWishes: false)
+        }
         // Compatibility copy for non-UI consumers; views render the typed state
         // using the current interface language instead of persisting a translation.
         route.dynamicResearchExplanation = RouteLocalizedCopy(route: route, language: .english).outcomeExplanation
-        return DynamicResearchPlanningResult(suggestion: RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? route.whyItMatches))
+        return route
     }
 
     static func validateStoredEvidence(_ stops: [DynamicResearchStop]) throws {

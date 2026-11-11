@@ -64,11 +64,27 @@ struct RouteLocalizedCopy {
     var title: String {
         // Only results carrying validated generated-planning status get a local title.
         // Legacy, imported and user-owned names have no marker and stay verbatim.
-        guard route.dynamicRouteOutcome != nil else { return route.title }
+        guard route.dynamicRouteOutcome != nil || route.researchVariant != nil else { return route.title }
         let location = route.location.trimmingCharacters(in: .whitespacesAndNewlines)
         return [activity, routeType, location, distance].filter { !$0.isEmpty }.joined(separator: " · ")
     }
+    var variantDisclosure: String? {
+        route.researchVariant == nil ? nil : text("Geometry checked, not separately quality reviewed.",
+            "Geometrie geprüft, nicht eigens bewertet.")
+    }
+    var measuredComparisonLabels: [String] {
+        (route.researchVariant?.labels ?? route.researchComparisonLabels).map {
+            switch $0 {
+            case .closestMatch: text("Closest match", "Am nächsten am Wunsch")
+            case .shorter: text("Shorter", "Kürzer")
+            case .longer: text("Longer", "Länger")
+            case .moreElevation: text("More elevation", "Mehr Höhenmeter")
+            case .easier: text("Easier", "Einfacher")
+            }
+        }
+    }
     var summary: String {
+        if let variantDisclosure { return variantDisclosure }
         guard let outcome = route.dynamicRouteOutcome else { return route.summary }
         let result = text("Route calculated: \(distance).", "Route berechnet: \(distance).")
         return outcome.isPartial
@@ -76,9 +92,10 @@ struct RouteLocalizedCopy {
             : result
     }
     var outcomeDetails: [String] {
-        guard let outcome = route.dynamicRouteOutcome else { return [] }
+        guard route.dynamicRouteOutcome != nil || route.researchVariant != nil else { return [] }
+        let outcome = route.dynamicRouteOutcome
         var details: [String] = []
-        if outcome.hasUnresolvedWishes {
+        if outcome?.hasUnresolvedWishes == true {
             details.append(text("Review the route against your original request; not all preferences are confirmed.",
                                 "Vergleiche die Route mit deinem ursprünglichen Wunsch; nicht alle Vorlieben sind bestätigt."))
         }

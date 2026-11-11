@@ -9,8 +9,9 @@ struct RouteComparisonAccessibilitySummary: Equatable {
          researchPresentation: ResearchRoutePresentation? = nil, language: AppLanguage = .english) {
         let copy = RouteLocalizedCopy(route: route, language: language)
         hint = copy.text("Opens this route’s details.", "Öffnet die Routendetails.")
-        var parts = [copy.title]
-        if let comparison = RouteAlternativeQuality.displayLabel(candidate: comparisonLabel, for: route) {
+        var parts = [copy.title] + copy.measuredComparisonLabels
+        if let disclosure = copy.variantDisclosure { parts.append(disclosure) }
+        if route.researchVariant == nil, let comparison = RouteAlternativeQuality.displayLabel(candidate: comparisonLabel, for: route) {
             parts.append(copy.text("Comparison: ", "Vergleich: ") + copy.comparison(comparison))
         }
         parts.append(copy.text("\(copy.activity), \(copy.difficulty) physical effort estimate",
@@ -85,6 +86,7 @@ struct RouteCardSummary: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             RouteMeasuredStats(route: route)
+            ResearchRouteComparisonNotice(route: route)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -138,7 +140,7 @@ struct RouteComparisonBadge: View {
     var candidate: String? = nil
 
     var body: some View {
-        if let label = RouteAlternativeQuality.displayLabel(candidate: candidate, for: route) {
+        if route.researchVariant == nil, let label = RouteAlternativeQuality.displayLabel(candidate: candidate, for: route) {
             let copy = RouteLocalizedCopy(route: route, language: languageController.language)
             Label(copy.comparison(label), systemImage: "checkmark")
                 .font(.caption.weight(.bold))
@@ -717,5 +719,27 @@ struct SafetyNoteCard: View {
             (note.severity == .caution ? theme.sand : theme.mossSoft).opacity(0.48),
             in: RoundedRectangle(cornerRadius: 18, style: .continuous)
         )
+    }
+}
+
+/// Text reflows at large type and remains separate from any quality badge.
+struct ResearchRouteComparisonNotice: View {
+    @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
+    let route: TrailRoute
+    var body: some View {
+        let copy = RouteLocalizedCopy(route: route, language: languageController.language)
+        if copy.variantDisclosure != nil || !copy.measuredComparisonLabels.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                if !copy.measuredComparisonLabels.isEmpty {
+                    Text(copy.measuredComparisonLabels.joined(separator: " · ")).font(.subheadline.weight(.semibold))
+                }
+                if let disclosure = copy.variantDisclosure { Text(disclosure).font(.footnote) }
+            }
+            .foregroundStyle(theme.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("route.variant.disclosure")
+        }
     }
 }

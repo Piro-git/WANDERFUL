@@ -2109,10 +2109,12 @@ private extension PlannerViewModel {
                             language: instructionLanguage)
                     }
                     try ensureActive(requestID)
-                    try RouteEligibilityPolicy.validate(result.suggestion.route, for: .productionSuccess)
+                    for suggestion in result.suggestions {
+                        try RouteEligibilityPolicy.validate(suggestion.route, for: .productionSuccess)
+                    }
                     activeRequestID = nil
                     state = .suggestionsReady(PlanningSuccess(originalPrompt: workingPrepared.originalPrompt,
-                        suggestions: [result.suggestion], notice: result.suggestion.route.dynamicResearchExplanation,
+                        suggestions: result.suggestions, notice: result.suggestion.route.dynamicResearchExplanation,
                         researchContext: nil, understanding: workingPrepared.intent.understanding))
                     return
                 } catch where Self.personalTestFallsBackToStandardRouting(after: error) {

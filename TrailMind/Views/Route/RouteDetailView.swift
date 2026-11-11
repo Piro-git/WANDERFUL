@@ -297,6 +297,7 @@ struct RouteDetailView: View {
                 VStack(alignment: .leading, spacing: TrailSpacing.section) {
                     header
                     verificationNotice
+                    ResearchRouteComparisonNotice(route: route)
                     RouteMeasuredStats(route: route).wanderfulCard()
                     if route.elevationProfile.count > 1, route.elevationProfile.allSatisfy(\.isFinite) {
                         ElevationProfileView(route: route)

@@ -170,6 +170,8 @@ struct TrailMindApp: App {
                         if let marker = ProcessInfo.processInfo.arguments.firstIndex(of: "--trailbuddy-review-screen"),
                            ProcessInfo.processInfo.arguments.indices.contains(marker + 1) {
                             TrailBuddyReviewView(screen: ProcessInfo.processInfo.arguments[marker + 1], route: uiTestComposition.guidanceRoute)
+                        } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-variants") {
+                            ResearchVariantsUITestView()
                         } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-evidence") {
                             DynamicEvidenceUITestView()
                         } else {

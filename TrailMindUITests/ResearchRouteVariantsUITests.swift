@@ -1,0 +1,65 @@
+import XCTest
+
+final class ResearchRouteVariantsUITests: XCTestCase {
+    override func setUpWithError() throws { continueAfterFailure = false }
+
+    @MainActor func testEnglishLightVariantOpensOwnDetail() { check(language: "en", appearance: "light") }
+    @MainActor func testGermanDarkVariantOpensOwnDetail() { check(language: "de", appearance: "dark") }
+    @MainActor func testLargestGermanTextVariantDisclosureReflows() { check(language: "de", appearance: "dark", largest: true) }
+
+    @MainActor private func check(language: String, appearance: String, largest: Bool = false) {
+        let app = XCUIApplication()
+        app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailmind-ui-variants",
+            "-wanderful.interfaceLanguage", language, "--trailmind-ui-" + appearance + "-mode"]
+        if largest { app.launchArguments.append("--trailmind-ui-accessibility-xxxl") }
+        app.launch()
+        let disclosure = language == "de" ? "Geometrie geprüft, nicht eigens bewertet." : "Geometry checked, not separately quality reviewed."
+        let variant = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@ AND label CONTAINS %@",
+            "route.open.", disclosure, language == "de" ? "Kürzer" : "Shorter")).firstMatch
+        XCTAssertTrue(app.scrollViews.firstMatch.waitForExistence(timeout: 10))
+        for _ in 0..<20 {
+            if variant.exists && variant.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(variant.isHittable)
+        XCTAssertGreaterThanOrEqual(variant.frame.height, 44)
+        XCTAssertTrue(variant.label.contains(language == "de" ? "5,5 km" : "5.5 km"))
+        if largest {
+            for _ in 0..<8 {
+                if variant.frame.maxY < app.frame.maxY - 80 { break }
+                app.swipeUp()
+            }
+        }
+        capture(app, "variants-card-" + language + (largest ? "-xxxl" : "-" + appearance))
+        variant.tap()
+        let detail = app.scrollViews["route.detail"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        let notice = app.descendants(matching: .any).matching(identifier: "route.variant.disclosure").firstMatch
+        for _ in 0..<12 {
+            if notice.exists && notice.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(notice.exists)
+        XCTAssertFalse(app.staticTexts["route.quality.summary"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", language == "de" ? "5,5 km" : "5.5 km")).firstMatch.exists)
+        if largest {
+            let actions = app.buttons["route.exportGPX"]
+            for _ in 0..<6 {
+                if notice.frame.maxY + 12 < actions.frame.minY { break }
+                let offset = min(100, notice.frame.maxY + 20 - actions.frame.minY)
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let from = origin.withOffset(CGVector(dx: app.frame.midX, dy: app.frame.height * 0.55))
+                let to = origin.withOffset(CGVector(dx: app.frame.midX, dy: app.frame.height * 0.55 - offset))
+                from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+            }
+            XCTAssertGreaterThan(notice.frame.minY, app.frame.minY + 100, "The disclosure remains below navigation")
+            XCTAssertLessThan(notice.frame.maxY, actions.frame.minY, "The complete disclosure remains above the fixed actions")
+        }
+        capture(app, "variants-detail-" + language + (largest ? "-xxxl" : "-" + appearance))
+        app.terminate()
+    }
+    @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+    }
+}
