@@ -21,21 +21,32 @@ nonisolated struct RouteCardGalleryPhoto: @unchecked Sendable, Identifiable {
 }
 
 extension RouteCardGalleryPhoto {
-    /// Keep already visible pages in place as slower candidates complete.
-    static func mergingVisible(_ current: [Self], with incoming: [Self], limit: Int = 6) -> [Self] {
-        var result = current
-        // A previous archive-only result must yield the cover when a normal photo becomes available on retry.
-        if result.first?.photo.isArchivePreview == true,
-           let cover = incoming.first(where: { !$0.photo.isArchivePreview }),
-           !result.contains(where: { $0.id == cover.id }) {
-            result.insert(cover, at: 0)
-            if result.count > limit { result.removeLast() }
+    /// Preserve successful pages, but keep ordinary photos before archive previews.
+    static func mergingVisible(_ current: [Self], with incoming: [Self], limit: Int = 6, selectedID: URL? = nil) -> [Self] {
+        guard limit > 0 else { return [] }
+        var seen: Set<URL> = []
+        let unique = (current + incoming).filter { seen.insert($0.id).inserted }
+        let ordinary = unique.filter { !$0.photo.isArchivePreview }
+        let archives = unique.filter { $0.photo.isArchivePreview }
+        guard !ordinary.isEmpty else { return Array(archives.prefix(limit)) }
+        // Reserve an archive page when available, but do not let additional
+        // archive pages crowd out newly available ordinary photos.
+        let archiveSlots = min(archives.count, max(1, limit - ordinary.count), limit - 1)
+        var selectedArchives = Array(archives.prefix(archiveSlots))
+        if archiveSlots > 0, let selectedID,
+           let selected = archives.first(where: { $0.id == selectedID }),
+           !selectedArchives.contains(where: { $0.id == selectedID }) {
+            selectedArchives[archiveSlots - 1] = selected
         }
-        for item in incoming where !result.contains(where: { $0.id == item.id }) {
-            guard result.count < limit else { break }
-            result.append(item)
-        }
-        return result
+        return Array(ordinary.prefix(limit - archiveSlots)) + selectedArchives
+    }
+
+    static func remappedPage(_ page: Int?, from current: [Self], to updated: [Self]) -> Int? {
+        if let page, current.indices.contains(page),
+           let index = updated.firstIndex(where: { $0.id == current[page].id }) { return index }
+        // A non-nil zero on an empty gallery means the user interacted with the map.
+        if let page, page == current.count { return updated.count }
+        return updated.isEmpty ? nil : 0
     }
 
     static func mergingStops(_ current: [Self], with incoming: [Self], stops: [DynamicResearchStop], limit: Int = 6) -> [Self] {
@@ -443,10 +454,9 @@ struct RouteSuggestionCardRow: View {
             }
             await photoService.loadGalleryUpdates(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path) { loaded in
                 guard !Task.isCancelled else { return }
-                let selected = galleryPage.flatMap { gallery.indices.contains($0) ? gallery[$0].id : nil }
-                let wasMap = !gallery.isEmpty && galleryPage == gallery.count
-                let merged = RouteCardGalleryPhoto.mergingVisible(gallery, with: loaded)
-                galleryPage = selected.flatMap { id in merged.firstIndex { $0.id == id } } ?? (wasMap ? merged.count : 0)
+                let selectedID = galleryPage.flatMap { gallery.indices.contains($0) ? gallery[$0].id : nil }
+                let merged = RouteCardGalleryPhoto.mergingVisible(gallery, with: loaded, selectedID: selectedID)
+                galleryPage = RouteCardGalleryPhoto.remappedPage(galleryPage, from: gallery, to: merged)
                 gallery = merged
             }
         }

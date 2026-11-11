@@ -284,6 +284,48 @@ final class RouteCardStopPhotoTests: XCTestCase {
         XCTAssertEqual(updates, 0)
     }
 
+    func testLateOrdinaryPhotosPrecedeArchivesAndKeepSelection() async {
+        let (service, stops) = galleryFixture([("A.jpg", "image/jpeg"), ("B.jpg", "image/jpeg"),
+                                               ("X.tif", "image/tiff")])
+        let all = await service.loadGallery(stops: stops, path: [], includesNearby: false)
+        guard let a = all.first(where: { $0.placeName == "A.jpg" }),
+              let b = all.first(where: { $0.placeName == "B.jpg" }),
+              let x = all.first(where: { $0.placeName == "X.tif" }) else { return XCTFail("Missing fixture") }
+        let before = [a, x]
+        let after = RouteCardGalleryPhoto.mergingVisible(before, with: [a, b, x], limit: 3)
+        XCTAssertEqual(after.map(\.placeName), ["A.jpg", "B.jpg", "X.tif"])
+        XCTAssertEqual(RouteCardGalleryPhoto.remappedPage(1, from: before, to: after), 2)
+        XCTAssertEqual(RouteCardGalleryPhoto.remappedPage(2, from: before, to: after), 3)
+        XCTAssertEqual(RouteCardGalleryPhoto.mergingVisible(after, with: [b], limit: 3).map(\.id), after.map(\.id))
+    }
+
+    func testFullGalleryReclaimsSurplusArchiveSlotsAndKeepsOneArchive() async {
+        let (service, stops) = galleryFixture([("A.jpg", "image/jpeg"), ("B.jpg", "image/jpeg"),
+                                               ("X.tif", "image/tiff"), ("Y.tif", "image/tiff")])
+        let all = await service.loadGallery(stops: stops, path: [], includesNearby: false)
+        func named(_ name: String) -> RouteCardGalleryPhoto? { all.first { $0.placeName == name } }
+        guard let a = named("A.jpg"), let b = named("B.jpg"), let x = named("X.tif"), let y = named("Y.tif") else { return XCTFail("Missing fixture") }
+        let merged = RouteCardGalleryPhoto.mergingVisible([a, x, y], with: [a, b, x], limit: 3)
+        XCTAssertEqual(merged.map(\.placeName), ["A.jpg", "B.jpg", "X.tif"])
+        XCTAssertEqual(RouteCardGalleryPhoto.remappedPage(1, from: [a, x, y], to: merged), 2)
+        let selectedArchive = RouteCardGalleryPhoto.mergingVisible([a, x, y], with: [a, b, x], limit: 3, selectedID: y.id)
+        XCTAssertEqual(selectedArchive.map(\.placeName), ["A.jpg", "B.jpg", "Y.tif"])
+        XCTAssertEqual(RouteCardGalleryPhoto.remappedPage(2, from: [a, x, y], to: selectedArchive), 2)
+    }
+
+    func testArchiveOnlyRetryAndInitiallyInteractedMap() async {
+        let (service, stops) = galleryFixture([("A.jpg", "image/jpeg"), ("X.tif", "image/tiff")])
+        let all = await service.loadGallery(stops: stops, path: [], includesNearby: false)
+        guard let a = all.first(where: { $0.placeName == "A.jpg" }),
+              let x = all.first(where: { $0.placeName == "X.tif" }) else { return XCTFail("Missing fixture") }
+        let merged = RouteCardGalleryPhoto.mergingVisible([x], with: [a], limit: 2)
+        XCTAssertEqual(merged.map(\.placeName), ["A.jpg", "X.tif"])
+        XCTAssertEqual(RouteCardGalleryPhoto.remappedPage(0, from: [x], to: merged), 1)
+        XCTAssertEqual(RouteCardGalleryPhoto.remappedPage(nil, from: [], to: merged), 0)
+        XCTAssertEqual(RouteCardGalleryPhoto.remappedPage(0, from: [], to: merged), 2)
+        XCTAssertTrue(RouteCardGalleryPhoto.mergingVisible([x], with: [a], limit: 0).isEmpty)
+    }
+
     func testStopStripKeepsEarlierPhotosOnPartialRetryInRouteOrder() async {
         let (service, stops) = galleryFixture([("First.jpg", "image/jpeg"), ("Second.jpg", "image/jpeg")])
         let items = await service.loadGallery(stops: stops, path: [], includesNearby: false, order: .stopOrder)

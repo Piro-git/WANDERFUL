@@ -15,6 +15,14 @@ struct RouteDetailPhotoPager: View {
         RouteCardPhotoPager(route: route, gallery: gallery, page: $page,
             sourceIdentifier: "route.detail.photoSource", onSource: { selectedSource = $0 },
             height: 310, showsComparison: false, interactiveMap: true)
+            // A nil page means the initial map has not been touched. Mark map
+            // interaction so the first incoming image does not interrupt it.
+            .simultaneousGesture(DragGesture(minimumDistance: 3).onChanged { _ in
+                if gallery.isEmpty { page = 0 }
+            })
+            .simultaneousGesture(MagnifyGesture().onChanged { _ in
+                if gallery.isEmpty { page = 0 }
+            })
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("route.detail.photos")
             .task(id: route) {
@@ -25,10 +33,9 @@ struct RouteDetailPhotoPager: View {
                 }
                 await photoService.loadGalleryUpdates(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path) { loaded in
                     guard !Task.isCancelled else { return }
-                    let selected = page.flatMap { gallery.indices.contains($0) ? gallery[$0].id : nil }
-                    let wasMap = !gallery.isEmpty && page == gallery.count
-                    let merged = RouteCardGalleryPhoto.mergingVisible(gallery, with: loaded)
-                    page = selected.flatMap { id in merged.firstIndex { $0.id == id } } ?? (wasMap ? merged.count : 0)
+                    let selectedID = page.flatMap { gallery.indices.contains($0) ? gallery[$0].id : nil }
+                    let merged = RouteCardGalleryPhoto.mergingVisible(gallery, with: loaded, selectedID: selectedID)
+                    page = RouteCardGalleryPhoto.remappedPage(page, from: gallery, to: merged)
                     gallery = merged
                 }
             }
