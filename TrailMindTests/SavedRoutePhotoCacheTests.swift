@@ -165,6 +165,43 @@ final class SavedRoutePhotoCacheTests: XCTestCase {
         XCTAssertTrue(other.isEmpty)
     }
 
+    func testLoaderResultsReopenOfflineWithFreshCacheAndService() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var route = TestRouteFixtures.luneburgLoop
+        let original = stop(), point = try XCTUnwrap(route.path.first)
+        let archiveStop = DynamicResearchStop(id: original.id, name: original.name, category: original.category,
+            wikidataId: nil, commonsFile: "Archive.tif", coordinate: .init(latitude: point.latitude, longitude: point.longitude),
+            source: original.source, photo: nil)
+        route.dynamicResearchStops = [archiveStop]
+        SavedPhotoFixtureProtocol.image = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { _ in }
+        SavedPhotoFixtureProtocol.latitude = point.latitude; SavedPhotoFixtureProtocol.longitude = point.longitude
+        SavedPhotoFixtureProtocol.offline = false; SavedPhotoFixtureProtocol.count = 0
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SavedPhotoFixtureProtocol.self]
+        let session = URLSession(configuration: config)
+        let service = RouteCardStopPhotoService(resolver: WikimediaCommonsPhotoResolver(session: session),
+            nearbySearch: WikimediaCommonsNearbyPhotoSearch(session: session, retryDelays: []), session: session)
+        let loaded = await service.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path)
+        XCTAssertEqual(loaded.count, 2)
+        XCTAssertNil(loaded.first?.placeName)
+        XCTAssertEqual(loaded.last?.photo.originalMedia, .archivePreview)
+        let cache = SavedRoutePhotoCache(directory: directory)
+        let token = await cache.beginRequest(routeID: route.id)
+        await cache.store(loaded, for: route, request: try XCTUnwrap(token))
+        SavedPhotoFixtureProtocol.offline = true; SavedPhotoFixtureProtocol.count = 0
+        let freshSession = URLSession(configuration: config)
+        let freshService = RouteCardStopPhotoService(resolver: WikimediaCommonsPhotoResolver(session: freshSession),
+            nearbySearch: WikimediaCommonsNearbyPhotoSearch(session: freshSession, retryDelays: []), session: freshSession)
+        let reopened = await SavedRoutePhotoCache(directory: directory).gallery(for: route)
+        let displayed = reopened.isEmpty ? await freshService.loadGallery(stops: route.dynamicResearchStops, path: route.path) : reopened
+        XCTAssertEqual(displayed.count, 2)
+        XCTAssertNil(displayed.first?.placeName)
+        XCTAssertEqual(displayed.last?.placeName, archiveStop.name)
+        XCTAssertEqual(displayed.last?.photo.originalMedia, .archivePreview)
+        XCTAssertEqual(SavedPhotoFixtureProtocol.count, 0)
+    }
+
     func testPrimaryAndVariantUseIndependentRouteEntries() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -235,4 +272,43 @@ final class SavedRoutePhotoCacheTests: XCTestCase {
                 licenseURL: URL(string: "https://creativecommons.org/licenses/by/4.0/")!, credit: "Fixture author",
                 placeSourceURL: URL(string: "https://www.wikidata.org/wiki/Q42")!))
     }
+}
+
+private nonisolated final class SavedPhotoFixtureProtocol: URLProtocol {
+    nonisolated(unsafe) static var image = Data()
+    nonisolated(unsafe) static var latitude = 0.0
+    nonisolated(unsafe) static var longitude = 0.0
+    nonisolated(unsafe) static var offline = false
+    nonisolated(unsafe) static var count = 0
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        Self.count += 1
+        guard !Self.offline, let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return
+        }
+        let body: Data
+        let mime: String
+        if url.host == "commons.wikimedia.org" {
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let named = items.contains { $0.name == "titles" }
+            let name = named ? "Archive.tif" : "Nearby.jpg"
+            let info: [String: Any] = ["mime": named ? "image/tiff" : "image/jpeg",
+                "thumbmime": named ? "image/png" : "image/jpeg", "width": 2400, "height": 1600,
+                "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/\(name)/1280px-\(name).png",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:\(name)",
+                "extmetadata": ["LicenseShortName": ["value": "CC BY 4.0"],
+                    "LicenseUrl": ["value": "https://creativecommons.org/licenses/by/4.0/"],
+                    "Artist": ["value": "Synthetic fixture author"]]]
+            var page: [String: Any] = ["title": "File:" + name, "imageinfo": [info]]
+            if !named { page["coordinates"] = [["lat": Self.latitude, "lon": Self.longitude, "primary": true, "globe": "earth"]] }
+            let pages: Any = named ? ["7": page] : [page]
+            body = try! JSONSerialization.data(withJSONObject: ["query": ["pages": pages]])
+            mime = "application/json"
+        } else { body = Self.image; mime = "image/png" }
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": mime])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body); client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
 }

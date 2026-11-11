@@ -14,17 +14,18 @@ final class SavedRoutePhotoUITests: XCTestCase {
             app.buttons["tab.saved"].tap()
             XCTAssertTrue(app.descendants(matching: .any)["saved.populatedState"].firstMatch.waitForExistence(timeout: 10))
             let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved.photoSource.")).firstMatch
-            for _ in 0..<6 where !source.isHittable { app.swipeUp() }
             XCTAssertTrue(source.waitForExistence(timeout: 10))
-            XCTAssertTrue(source.isHittable)
+            XCTAssertTrue(reveal(source, in: app))
+            capture(app, name: extra.isEmpty ? "saved-photo-light" : "saved-photo-dark-large")
             source.tap()
             XCTAssertTrue(app.navigationBars["Photo source"].waitForExistence(timeout: 5))
             XCTAssertTrue(app.staticTexts["route.commons.credit"].label.contains("Synthetic fixture author"))
+            capture(app, name: extra.isEmpty ? "saved-source-light" : "saved-source-dark-large")
             XCTAssertFalse(app.scrollViews["route.detail"].exists)
             app.buttons["Done"].tap()
             let page = app.descendants(matching: .any)["route.media.pageControl"].firstMatch
-            for _ in 0..<6 where !page.isHittable { app.swipeDown() }
             XCTAssertTrue(page.waitForExistence(timeout: 5))
+            XCTAssertTrue(reveal(page, in: app))
             let origin = app.coordinate(withNormalizedOffset: .zero)
             let y = source.frame.midY + 100
             origin.withOffset(CGVector(dx: source.frame.midX, dy: y))
@@ -34,11 +35,31 @@ final class SavedRoutePhotoUITests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed)
             XCTAssertFalse(app.scrollViews["route.detail"].exists)
             let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved.route.")).firstMatch
-            for _ in 0..<6 where !route.isHittable { app.swipeUp() }
-            XCTAssertTrue(route.isHittable)
+            XCTAssertTrue(reveal(route, in: app))
             route.tap()
             XCTAssertTrue(app.scrollViews["route.detail"].waitForExistence(timeout: 8))
             app.terminate()
         }
     }
+    @MainActor
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        for _ in 0..<16 {
+            if element.isHittable { return true }
+            let bounds = app.frame
+            let scrollUp = element.frame.midY > bounds.midY || element.frame == .zero
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: scrollUp ? 0.70 : 0.35))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: scrollUp ? 0.48 : 0.57))
+            start.press(forDuration: 0.1, thenDragTo: end)
+        }
+        return element.isHittable
+    }
+
+    @MainActor
+    private func capture(_ app: XCUIApplication, name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
 }
