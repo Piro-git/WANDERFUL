@@ -193,6 +193,7 @@ final class SavedRoutesModel {
             defer { isPerformingBulkAction = false }
             do {
                 try await store.removeAll()
+                await SavedRoutePhotoCache.shared.removeAll(routeIDs: Array(snapshotsByID.keys))
                 snapshotsByID = [:]
                 recoveryReport = .none
                 isRecoveryCleanupInventoryCurrent = true
@@ -282,6 +283,7 @@ final class SavedRoutesModel {
         do {
             let snapshot = try await store.save(route, at: Date())
             snapshotsByID[route.id] = snapshot
+            await SavedRoutePhotoCache.shared.activate(routeID: route.id)
             failure = nil
             refreshSnapshots()
         } catch is RouteEligibilityError {
@@ -301,6 +303,7 @@ final class SavedRoutesModel {
         guard let removedSnapshot = snapshotsByID[routeID] else { return }
         do {
             try await store.remove(routeID: routeID)
+            await SavedRoutePhotoCache.shared.remove(routeID: routeID)
             snapshotsByID.removeValue(forKey: routeID)
             if removedSnapshot.route.provenance == .unverified(.legacyRecord) {
                 recoveryReport = recoveryReport.removingRecoveredLegacyRecord
