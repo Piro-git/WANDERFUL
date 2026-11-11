@@ -135,16 +135,21 @@ actor WikimediaCommonsPhotoResolver {
         let attribution = Self.metadataValue(metadata, "Attribution")
         let author = Self.cleanCredit(attribution.isEmpty ? Self.metadataValue(metadata, "Artist") : attribution)
         let rawLicenceURL = Self.metadataValue(metadata, "LicenseUrl")
-        let normalizedLicenceURL = Self.normalizedLicenceURL(rawLicenceURL)
+        // Commons archive media can be TIFF/PDF/SVG. Only the displayed
+        // thumbnail must be a supported raster. Public-domain archive records
+        // often have no licence URL; retain the exact file page as attribution.
+        let publicDomainWithoutURL = rawLicenceURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && Self.publicDomainLicences.contains(licence)
+        let normalizedLicenceURL = publicDomainWithoutURL
+            ? originalURL.absoluteString : Self.normalizedLicenceURL(rawLicenceURL)
         guard !licence.isEmpty,
               let licenceURL = URL(string: normalizedLicenceURL),
               !author.isEmpty, author.count <= 500,
-              ["image/jpeg", "image/png", "image/webp"].contains(info["mime"] as? String ?? ""),
-              ["image/jpeg", "image/png", "image/webp"].contains((info["thumbmime"] ?? info["mime"]) as? String ?? ""),
+              ["image/jpeg", "image/png", "image/webp"].contains(info["thumbmime"] as? String ?? ""),
               Self.isTrustedMediaURL(thumbURL), Self.isCommonsFileURL(originalURL),
               originalURL.lastPathComponent.replacingOccurrences(of: "_", with: " ") == "File:" + fileName.replacingOccurrences(of: "_", with: " "),
               Self.mediaURL(thumbURL, matches: fileName),
-              Self.acceptedLicences[licence] == licenceURL.absoluteString else {
+              (publicDomainWithoutURL || Self.acceptedLicences[licence] == licenceURL.absoluteString) else {
             throw WikimediaCommonsPhotoFailure.noEligiblePhoto
         }
         return CommonsRoutePhoto(stopID: stopID, wikidataID: wikidataID, imageURL: thumbURL,
@@ -172,6 +177,10 @@ actor WikimediaCommonsPhotoResolver {
         cache[key] = photo; insertionOrder.removeAll { $0 == key }; insertionOrder.append(key)
         while insertionOrder.count > capacity { cache.removeValue(forKey: insertionOrder.removeFirst()) }
     }
+
+    // Exact Commons short names only; no prefix/substring acceptance of an
+    // unknown licence. A nonempty URL still has to match the existing allowlist.
+    nonisolated static let publicDomainLicences: Set<String> = ["Public domain", "PD", "PD-old", "PD-US", "PD-USGov"]
 
     nonisolated static let acceptedLicences = [
         "CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
