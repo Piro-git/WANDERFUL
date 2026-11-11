@@ -51,6 +51,14 @@ final class RouteThumbnailServiceTests: XCTestCase {
     }
 
     @MainActor
+    func testSnapshotCacheSeparatesIncreasedContrast() {
+        let normal = RouteMapSnapshotRequest.Key(routeID: UUID(), width: 320, height: 230, isDark: true)
+        var increased = normal
+        increased.isHighContrast = true
+        XCTAssertNotEqual(normal, increased)
+    }
+
+    @MainActor
     func testCacheKeyChangesWithRouteGeometry() {
         let base = MockRoutes.luneburgLoop
         let changed = base.withPath(

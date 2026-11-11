@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RouteOfflinePreparationView: View {
+    @Environment(TrailTheme.self) private var theme
     let route: TrailRoute
     let savedRoutes: SavedRoutesModel
     @Environment(\.dismiss) private var dismiss
@@ -29,7 +30,7 @@ struct RouteOfflinePreparationView: View {
                     .disabled(isWorking || savedRoutes.isPerformingAnyOperation)
                     .accessibilityIdentifier("guidance.offline.save")
                     if isWorking { ProgressView("Checking local storage…") }
-                    if let message { Text(message).foregroundStyle(.secondary) }
+                    if let message { Text(message).foregroundStyle(theme.inkSecondary) }
                 }
                 Section("Maps are not downloaded") {
                     Label("Offline map unavailable", systemImage: "wifi.slash")
@@ -56,6 +57,7 @@ struct RouteOfflinePreparationView: View {
                     }
                 }
             }
+            .wanderfulForm()
             .navigationTitle("Offline preparation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

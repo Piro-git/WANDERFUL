@@ -9,7 +9,9 @@ import UIKit
 struct RouteMapSnapshotView: View {
     @Environment(AppLanguageController.self) private var languageController
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
     let route: TrailRoute
 
@@ -29,13 +31,17 @@ struct RouteMapSnapshotView: View {
                     RouteThumbnailView(route: route)
                 }
             }
-            .animation(.easeOut(duration: 0.25), value: snapshot != nil)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: snapshot != nil)
             .task(id: RouteMapSnapshotRequest.Key(
                 routeID: route.id, width: Int(proxy.size.width), height: Int(proxy.size.height),
-                isDark: colorScheme == .dark, stops: RouteMapStop.stops(on: route)
+                isDark: colorScheme == .dark, stops: RouteMapStop.stops(on: route), isHighContrast: contrast == .increased
             )) {
                 let geometry = RouteThumbnailService.shared.geometry(for: route)
                 guard proxy.size.width >= 40, proxy.size.height >= 40, geometry.mapPoints.count >= 2 else { return }
+                let traits = UITraitCollection(traitsFrom: [
+                    UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light),
+                    UITraitCollection(accessibilityContrast: contrast == .increased ? .high : .normal)
+                ])
                 let request = RouteMapSnapshotRequest(
                     routeID: route.id,
                     points: geometry.mapPoints.map {
@@ -45,9 +51,11 @@ struct RouteMapSnapshotView: View {
                     size: proxy.size,
                     scale: displayScale,
                     isDark: colorScheme == .dark,
-                    lineColor: UIColor(theme.forest),
-                    startColor: UIColor(theme.brandFill),
-                    finishColor: UIColor(theme.warning), stops: RouteMapStop.stops(on: route)
+                    lineColor: UIColor(theme.forest).resolvedColor(with: traits),
+                    startColor: UIColor(theme.brandFill).resolvedColor(with: traits),
+                    finishColor: UIColor(theme.warning).resolvedColor(with: traits),
+                    stopColor: UIColor(theme.mapStop).resolvedColor(with: traits), stops: RouteMapStop.stops(on: route),
+                    isHighContrast: contrast == .increased
                 )
                 let image = await RouteMapSnapshotRenderer.shared.image(for: request)
                 if !Task.isCancelled { snapshot = image }
@@ -66,6 +74,7 @@ struct RouteMapSnapshotRequest {
         let height: Int
         let isDark: Bool
         var stops: [RouteMapStop] = []
+        var isHighContrast = false
     }
 
     let routeID: UUID
@@ -77,9 +86,13 @@ struct RouteMapSnapshotRequest {
     let lineColor: UIColor
     let startColor: UIColor
     let finishColor: UIColor
+    var stopColor: UIColor = UIColor(TrailTheme().mapStop)
     var stops: [RouteMapStop] = []
 
-    var key: Key { Key(routeID: routeID, width: Int(size.width), height: Int(size.height), isDark: isDark, stops: stops) }
+    var isHighContrast = false
+
+    var key: Key { Key(routeID: routeID, width: Int(size.width), height: Int(size.height), isDark: isDark,
+        stops: stops, isHighContrast: isHighContrast) }
 
     /// Frames the route with a margin and widens the shorter side to the card's aspect ratio,
     /// so the whole line stays visible after the snapshot fills the card.
@@ -147,7 +160,10 @@ final class RouteMapSnapshotRenderer {
         options.region = request.region
         options.size = request.size
         options.scale = request.scale
-        options.traitCollection = UITraitCollection(userInterfaceStyle: request.isDark ? .dark : .light)
+        options.traitCollection = UITraitCollection(traitsFrom: [
+            UITraitCollection(userInterfaceStyle: request.isDark ? .dark : .light),
+            UITraitCollection(accessibilityContrast: request.isHighContrast ? .high : .normal)
+        ])
         let configuration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
         configuration.pointOfInterestFilter = .excludingAll
         options.preferredConfiguration = configuration
@@ -186,7 +202,7 @@ final class RouteMapSnapshotRenderer {
             }
             for stop in request.stops {
                 let point = snapshot.point(for: CLLocationCoordinate2D(latitude: stop.coordinate.latitude, longitude: stop.coordinate.longitude))
-                drawMarker(at: point, fill: request.startColor, diameter: 26)
+                drawMarker(at: point, fill: request.stopColor, diameter: 26)
                 let label = "\(stop.number)" as NSString
                 let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 14, weight: .bold), .foregroundColor: UIColor.white]
                 let size = label.size(withAttributes: attributes)

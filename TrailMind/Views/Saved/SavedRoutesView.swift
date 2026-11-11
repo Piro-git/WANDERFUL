@@ -20,6 +20,7 @@ enum SavedRoutesViewContent {
 }
 
 struct SavedRoutesView: View {
+    @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
     @State private var destructiveAction: SavedRoutesDestructiveAction?
 
@@ -40,7 +41,7 @@ struct SavedRoutesView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                TrailBackground()
+                theme.mint.ignoresSafeArea()
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: TrailSpacing.section) {
@@ -66,6 +67,7 @@ struct SavedRoutesView: View {
                         )
                     }
                     .padding(TrailSpacing.page)
+                    .padding(.bottom, 40)
                 }
             }
             .navigationTitle("Saved")
@@ -192,11 +194,18 @@ private struct SavedRoutesHeader: View {
     @Environment(TrailTheme.self) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Your trail shelf")
-                .font(.trailTitle)
-            Text(SavedRoutesViewContent.headerSubtitle)
-                .foregroundStyle(theme.secondaryText)
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                WanderfulIconImage(.saved, size: 32)
+                Text("Your trail shelf")
+                    .font(.trailTitle)
+                    .foregroundStyle(theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text(SavedRoutesViewContent.headerSubtitle)
+                    .foregroundStyle(theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
         }
     }
 }
@@ -213,7 +222,7 @@ private struct SavedRouteRecoveryNoticeView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label(message, systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
 
             if canDiscardUnusableRecords {
                 Button("Remove unusable records", action: discardAction)
@@ -243,11 +252,7 @@ private struct SavedRoutesContentView: View {
             case .loading:
                 SavedRoutesLoadingView()
             case .empty:
-                EmptyStateView(
-                    title: SavedRoutesViewContent.emptyTitle,
-                    message: SavedRoutesViewContent.emptyMessage,
-                    symbol: "bookmark"
-                )
+                SavedRoutesEmptyView()
                 .accessibilityIdentifier(SavedRoutesViewContent.stateAccessibilityIdentifiers[1])
             case .populated:
                 LazyVStack(spacing: TrailSpacing.section) {
@@ -279,10 +284,10 @@ private struct SavedRoutesLoadingView: View {
             ProgressView()
             Text(SavedRoutesViewContent.loadingMessage)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
         }
         .frame(maxWidth: .infinity)
-        .trailCard()
+        .wanderfulCard()
         .accessibilityIdentifier(SavedRoutesViewContent.stateAccessibilityIdentifiers[0])
     }
 }
@@ -300,10 +305,10 @@ private struct SavedRoutesUnavailableView: View {
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(theme.warning)
             Text(SavedRoutesViewContent.unavailableTitle)
-                .font(.title3.weight(.bold))
+                .font(.wanderfulSection)
             Text(SavedRoutesViewContent.unavailableMessage)
                 .font(.subheadline)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
                 .multilineTextAlignment(.center)
             Button("Try Again", action: retryAction)
                 .buttonStyle(.borderedProminent)
@@ -313,7 +318,7 @@ private struct SavedRoutesUnavailableView: View {
                 .disabled(isWorking)
         }
         .frame(maxWidth: .infinity)
-        .trailCard()
+        .wanderfulCard()
         .accessibilityIdentifier(SavedRoutesViewContent.stateAccessibilityIdentifiers[4])
     }
 }
@@ -338,7 +343,7 @@ private struct SavedRouteRow: View {
                 RouteDetailView(route: snapshot.route)
             } label: {
                 RouteCard(route: snapshot.route)
-                    .trailCard()
+                    .wanderfulCard()
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("saved.route.\(snapshot.id.uuidString.lowercased())")
@@ -350,7 +355,7 @@ private struct SavedRouteRow: View {
                     Image(systemName: "bookmark.fill")
                 }
                 .font(.caption)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
 
                 Spacer()
 
@@ -358,6 +363,7 @@ private struct SavedRouteRow: View {
                     Label("Remove", systemImage: "trash")
                 }
                 .font(.caption.weight(.semibold))
+                .frame(minHeight: 44)
                 .disabled(isPending)
                 .accessibilityIdentifier("saved.remove.\(snapshot.id.uuidString.lowercased())")
             }
@@ -371,5 +377,28 @@ private struct SavedRouteRow: View {
             guard !isPending else { return }
             removeAction()
         }
+    }
+}
+
+private struct SavedRoutesEmptyView: View {
+    @Environment(TrailTheme.self) private var theme
+    var body: some View {
+        VStack(spacing: 20) {
+            WanderfulMascot().frame(width: 116, height: 140)
+            VStack(spacing: 12) {
+                Text(SavedRoutesViewContent.emptyTitle)
+                    .font(.trailSection).foregroundStyle(theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text(SavedRoutesViewContent.emptyMessage)
+                    .foregroundStyle(theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(24)
+            .background(theme.surface, in: SpeechCardShape())
+            .shadow(color: theme.cardShadow, radius: 14, y: 5)
+        }
+        .padding(.vertical, 20)
     }
 }

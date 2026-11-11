@@ -359,7 +359,7 @@ struct OnboardingView: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [theme.brandFill, theme.brandFillBright],
+                colors: [theme.skyTop, theme.mint],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -400,18 +400,22 @@ struct OnboardingView: View {
     @ViewBuilder
     private var header: some View {
         if selectedPage == 0 {
-            HStack {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 TrailMindMark()
                 Spacer(minLength: 12)
                 Button("Skip personalization") {
                     draft = Draft()
                     commitPreferences()
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .frame(minHeight: 44)
                 .accessibilityHint("Opens planning without adding preference defaults.")
                 .accessibilityIdentifier("onboarding.skipPersonalization")
             }
-            .foregroundStyle(theme.onBrandPrimary)
+            .foregroundStyle(theme.ink)
             .padding(.horizontal, 22)
             .padding(.top, 8)
             .padding(.bottom, 2)
@@ -422,7 +426,7 @@ struct OnboardingView: View {
                         Image(systemName: "chevron.left")
                             .font(.headline.weight(.bold))
                             .frame(width: 48, height: 48)
-                            .background(theme.onBrandSecondary.opacity(0.55), in: Circle())
+                            .background(theme.surface, in: Circle())
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
@@ -433,10 +437,10 @@ struct OnboardingView: View {
 
                     Text("\(selectedPage + 1) of \(Self.pages.count)")
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(theme.onBrandSecondary)
+                        .foregroundStyle(theme.inkSecondary)
                         .contentTransition(.numericText())
                 }
-                .foregroundStyle(theme.onBrandPrimary)
+                .foregroundStyle(theme.ink)
 
                 OnboardingProgressRoute(
                     stepCount: Self.pages.count,
@@ -606,7 +610,7 @@ struct OnboardingView: View {
                 Text("OR REQUEST UP TO THREE")
                     .font(.caption2.weight(.bold))
                     .tracking(1.1)
-                    .foregroundStyle(theme.onBrandSecondary)
+                    .foregroundStyle(theme.inkSecondary)
 
                 LazyVGrid(
                     columns: experienceColumns,
@@ -628,7 +632,7 @@ struct OnboardingView: View {
 
                 Text("\(draft.requestedExperiences?.count ?? 0) of 3 requested")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(theme.onBrandSecondary)
+                    .foregroundStyle(theme.inkSecondary)
                     .contentTransition(.numericText())
 
                 OnboardingUnknownNote()
@@ -677,11 +681,12 @@ struct OnboardingView: View {
                 Image(systemName: currentPage.step == .ready ? "sparkles" : "arrow.right")
                     .accessibilityHidden(true)
             }
-            .font(.headline)
-            .foregroundStyle(theme.forest)
+            .font(.wanderfulRowTitle)
+            .foregroundStyle(theme.onBrandPrimary)
             .padding(.horizontal, 22)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 62)
-            .background(theme.warmWhite, in: Capsule())
+            .background(theme.brandFillBright, in: Capsule())
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 22)

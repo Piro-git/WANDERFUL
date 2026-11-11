@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RouteWeatherCard: View {
+    @Environment(TrailTheme.self) private var theme
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let route: TrailRoute
@@ -25,23 +26,23 @@ struct RouteWeatherCard: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             VStack(alignment: .leading, spacing: 12) {
                 Label(weatherText("Weather along your route"), systemImage: "cloud.sun")
-                    .font(.headline)
+                    .font(.wanderfulRowTitle)
                 if let forecast, forecast.state == .available, forecast.isFresh(at: context.date) {
                     weatherSummary(forecast)
                 } else {
                     Text(status(at: context.date)).font(.subheadline)
                         .accessibilityIdentifier("route.weather.status")
                 }
-                DisclosureGroup(weatherText("Time and forecast details"), isExpanded: $details) {
+                DisclosureGroup(isExpanded: $details) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(weatherText("Plan your layers and breaks with a forecast for points along this route."))
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(theme.inkSecondary)
                         DatePicker(weatherText("Planned start"), selection: $selectedDate, displayedComponents: [.date, .hourAndMinute])
                             .accessibilityIdentifier("route.weather.date")
                         Text(String(format: weatherText("Times shown in %@ (device time zone)."), TimeZone.current.identifier))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(theme.inkSecondary)
                         Text(weatherText("The window uses the mapped route duration without breaks. Three samples cannot describe every trail section. Forecasts can change, especially in mountains; check official warnings before setting off."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(theme.inkSecondary)
                         if let forecast, forecast.state == .available, forecast.isFresh(at: context.date) {
                             ForEach(forecast.samples) { sample in
                                 VStack(alignment: .leading, spacing: 4) {
@@ -51,29 +52,32 @@ struct RouteWeatherCard: View {
                                     if let updated = PlanningEvidenceDate.parse(sample.sourceUpdatedAt),
                                        let retrieved = PlanningEvidenceDate.parse(sample.retrievedAt) {
                                         Text(String(format: weatherText("Model updated %@ · retrieved %@"), formatted(updated), formatted(retrieved)))
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .font(.caption).foregroundStyle(theme.inkSecondary)
                                     }
                                 }.accessibilityElement(children: .combine)
                             }
                             Text(weatherText("Precipitation is the highest interval average, including rain or snow, not a peak intensity or a trip total. Wind is modelled near the ground, not gusts. Values are summarized across the trip window."))
-                                .font(.caption).foregroundStyle(.secondary)
-                            Link(weatherText("Data license · CC BY 4.0"), destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
+                                .font(.caption).foregroundStyle(theme.inkSecondary)
+                            Link(destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!) { Text(weatherText("Data license · CC BY 4.0")).frame(minHeight: 44, alignment: .leading) }
                                 .font(.caption)
                         }
                     }.padding(.top, 10)
+                } label: {
+                    Text(weatherText("Time and forecast details")).frame(minHeight: 44, alignment: .leading)
                 }
                 Button {
                     if !hasDate { hasDate = true; details = true }
                     else { requestID = UUID() }
                 } label: {
-                    if loading { HStack { ProgressView(); Text(weatherText("Checking weather…")) } }
-                    else { Text(weatherText(!hasDate ? "Choose trip time" : forecast == nil ? "Check route weather" : "Refresh weather")) }
+                    Group {
+                        if loading { HStack { ProgressView(); Text(weatherText("Checking weather…")) } }
+                        else { Text(weatherText(!hasDate ? "Choose trip time" : forecast == nil ? "Check route weather" : "Refresh weather")) }
+                    }.frame(minHeight: 44)
                 }
                 .buttonStyle(.bordered).disabled(loading)
                 .accessibilityIdentifier("route.weather.check")
             }
-            .padding(18)
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .wanderfulCard()
         }
         .onChange(of: selectedDate) { _, _ in
             requestID = nil; forecast = nil; failed = false; hasDate = true
@@ -121,18 +125,18 @@ struct RouteWeatherCard: View {
                     value.samples.map(\.windMaxKmh).max() ?? 0), unit: "km/h")
             }
             .accessibilityIdentifier("route.weather.summary")
-            Link(weatherText("Weather data: MET Norway"), destination: URL(string: "https://api.met.no/")!).font(.caption)
+            Link(destination: URL(string: "https://api.met.no/")!) { Text(weatherText("Weather data: MET Norway")).frame(minHeight: 44, alignment: .leading) }.font(.caption)
             if let updated = value.samples.compactMap({ PlanningEvidenceDate.parse($0.sourceUpdatedAt) }).min() {
                 Text(String(format: weatherText("Data updated %@"), formatted(updated)))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(theme.inkSecondary)
             }
         }
     }
     private func weatherMetric(_ title: String, value: String, unit: String, accessibility: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(weatherText(title)).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.weight(.semibold))
-            Text(unit).font(.caption).foregroundStyle(.secondary)
+            Text(weatherText(title)).font(.caption).foregroundStyle(theme.inkSecondary)
+            Text(value).font(.wanderfulSection)
+            Text(unit).font(.caption).foregroundStyle(theme.inkSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)

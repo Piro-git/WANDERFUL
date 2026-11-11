@@ -2,13 +2,15 @@ import SwiftUI
 
 struct HikingProfileSummaryView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let profile: HikingPreferenceProfileV1
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("Your Trail Profile", systemImage: "figure.hiking")
-                .font(.headline)
-                .foregroundStyle(theme.graphite)
+            HStack(spacing: 10) {
+                WanderfulIconImage(.hike, size: 26)
+                Text("Your Trail Profile").font(.wanderfulSection).foregroundStyle(theme.ink)
+            }
 
             summaryRow("Activity", value: profile.defaultActivity?.displayName)
             summaryRow("Comfortable day", value: profile.comfortableOuting?.displayName)
@@ -26,7 +28,7 @@ struct HikingProfileSummaryView: View {
 
             Text("These are defaults, not rules. A route request you make now always wins.")
                 .font(.caption)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 6)
@@ -34,15 +36,18 @@ struct HikingProfileSummaryView: View {
     }
 
     private func summaryRow(_ title: String, value: String?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
             Text(title)
                 .font(.subheadline)
-                .foregroundStyle(theme.secondaryText)
-            Spacer(minLength: 12)
+                .foregroundStyle(theme.inkSecondary)
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 12) }
             Text(value ?? "Not set yet")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(theme.graphite)
-                .multilineTextAlignment(.trailing)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(theme.ink)
+                .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), \(value ?? "not set yet")")
@@ -55,6 +60,7 @@ struct HikingProfileSummaryView: View {
 }
 
 struct HikingProfileEditorView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(TrailTheme.self) private var theme
     @State private var draft: HikingPreferenceProfileV1
@@ -73,6 +79,12 @@ struct HikingProfileEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    HStack(spacing: 14) {
+                        WanderfulIconImage(.hike, size: 32)
+                        Text("Your Trail Profile").font(.trailSection)
+                    }.padding(.vertical, 8)
+                }
                 Section {
                     optionalActivityPicker
                     comfortChoices
@@ -108,7 +120,7 @@ struct HikingProfileEditorView: View {
                 Section {
                     Text("Preferences remain requests until route evidence verifies them. They never guarantee scenery, access, conditions, difficulty, or safety.")
                         .font(.footnote)
-                        .foregroundStyle(theme.secondaryText)
+                        .foregroundStyle(theme.inkSecondary)
                 } header: {
                     Text("Good to know")
                 }
@@ -121,8 +133,7 @@ struct HikingProfileEditorView: View {
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(TrailBackground())
+            .wanderfulForm()
             .navigationTitle("Edit Trail Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -206,17 +217,22 @@ struct HikingProfileEditorView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         Section {
-            Picker(
-                "Answer",
-                selection: Binding(
-                    get: { isKnown },
-                    set: { $0 ? chooseAction() : unknownAction() }
-                )
-            ) {
-                Text("I don’t know yet").tag(false)
-                Text("Choose preferences").tag(true)
+            if dynamicTypeSize.isAccessibilitySize {
+                selectionButton(title: "I don’t know yet", subtitle: "", isSelected: !isKnown, action: unknownAction)
+                selectionButton(title: "Choose preferences", subtitle: "", isSelected: isKnown, action: chooseAction)
+            } else {
+                Picker(
+                    "Answer",
+                    selection: Binding(
+                        get: { isKnown },
+                        set: { $0 ? chooseAction() : unknownAction() }
+                    )
+                ) {
+                    Text("I don’t know yet").tag(false)
+                    Text("Choose preferences").tag(true)
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
 
             if isKnown {
                 content()
@@ -236,16 +252,21 @@ struct HikingProfileEditorView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.subheadline.weight(.semibold))
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(theme.secondaryText)
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    if !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundStyle(theme.inkSecondary)
+                    }
                 }
                 Spacer()
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? theme.forest : theme.secondaryText)
+                    .foregroundStyle(isSelected ? theme.meadowText : theme.inkSecondary)
                     .accessibilityHidden(true)
             }
+            .padding(12)
+            .frame(minHeight: 52)
+            .background(isSelected ? theme.mintSelected : theme.field, in: RoundedRectangle(cornerRadius: 18))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

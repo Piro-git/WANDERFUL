@@ -44,11 +44,11 @@ struct ProfilePreferencesView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("No Trail Profile saved")
-                                .font(.headline)
-                                .foregroundStyle(theme.graphite)
+                                .font(.wanderfulRowTitle)
+                                .foregroundStyle(theme.ink)
                             Text("Add only the defaults that make planning easier. You can leave every answer unknown.")
                                 .font(.subheadline)
-                                .foregroundStyle(theme.secondaryText)
+                                .foregroundStyle(theme.inkSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(.vertical, 4)
@@ -62,7 +62,7 @@ struct ProfilePreferencesView: View {
                     if let message = appModel.hikingProfileStatusMessage {
                         Label(message, systemImage: "info.circle")
                             .font(.footnote)
-                            .foregroundStyle(theme.secondaryText)
+                            .foregroundStyle(theme.inkSecondary)
                             .accessibilityIdentifier("profile.trailProfile.status")
                     }
 
@@ -88,7 +88,7 @@ struct ProfilePreferencesView: View {
                         }
                     } else {
                         Text("Account sign-in is not available in this build.")
-                            .foregroundStyle(theme.secondaryText)
+                            .foregroundStyle(theme.inkSecondary)
                     }
                 } header: {
                     Text("Account")
@@ -252,9 +252,8 @@ struct ProfilePreferencesView: View {
                     )
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(TrailBackground())
-            .tint(theme.forestBright)
+            .wanderfulForm()
+            .tint(theme.meadowText)
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $isEditingTrailProfile) {
@@ -292,30 +291,19 @@ struct ProfilePreferencesView: View {
 
     private var profileHeader: some View {
         HStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [theme.brandFillBright, theme.brandFill],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                Image(systemName: "figure.hiking")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(theme.onBrandPrimary)
-            }
-            .frame(width: 62, height: 62)
+            WanderfulMascot().frame(width: 64, height: 78)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Wanderful")
-                    .font(.trailSection)
+                    .font(.trailTitle)
                 Text("A focused planner for routed outdoor options.")
                     .font(.subheadline)
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(theme.inkSecondary)
             }
         }
-        .padding(.vertical, 14)
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: TrailSpacing.radius))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Wanderful. A focused planner for routed outdoor options.")
         .accessibilityIdentifier(TrailMindAboutAccessibilityID.header)
@@ -326,6 +314,9 @@ struct ProfilePreferencesView: View {
         accessibilityIdentifier: String
     ) -> some View {
         Text(title)
+            .font(.wanderfulSection)
+            .textCase(nil)
+            .foregroundStyle(theme.ink)
             .accessibilityIdentifier(accessibilityIdentifier)
     }
 
@@ -374,19 +365,19 @@ struct ProfilePreferencesView: View {
         trailingSymbol: String? = nil
     ) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(theme.forest)
+            WanderfulSymbol(symbol: symbol)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(theme.meadowText)
                 .frame(width: 30, height: 30)
-                .background(theme.mossSoft.opacity(0.58), in: Circle())
+                .background(theme.mintSelected.opacity(0.58), in: Circle())
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.graphite)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(theme.ink)
                 Text(detail)
                     .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -395,7 +386,7 @@ struct ProfilePreferencesView: View {
             if let trailingSymbol {
                 Image(systemName: trailingSymbol)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(theme.forest)
+                    .foregroundStyle(theme.meadowText)
                     .accessibilityHidden(true)
             }
         }
@@ -428,7 +419,7 @@ private struct AboutInformationDestinationView: View {
             Section {
                 Text(introduction)
                     .font(.body)
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.vertical, 4)
             }
@@ -452,25 +443,25 @@ private struct AboutInformationDestinationView: View {
                     Link(destination: externalLink.destination) {
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: "safari.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(theme.forest)
+                                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                .foregroundStyle(theme.meadowText)
                                 .frame(width: 30, height: 30)
-                                .background(theme.mossSoft.opacity(0.58), in: Circle())
+                                .background(theme.mintSelected.opacity(0.58), in: Circle())
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(externalLink.title)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(theme.graphite)
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .foregroundStyle(theme.ink)
                                 Text(externalLink.detail)
                                     .font(.caption)
-                                    .foregroundStyle(theme.secondaryText)
+                                    .foregroundStyle(theme.inkSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
 
                             Spacer(minLength: 8)
                             Image(systemName: "arrow.up.right.square")
-                                .foregroundStyle(theme.forest)
+                                .foregroundStyle(theme.meadowText)
                                 .accessibilityHidden(true)
                         }
                         .padding(.vertical, 4)
@@ -482,29 +473,28 @@ private struct AboutInformationDestinationView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(TrailBackground())
-        .tint(theme.forestBright)
+        .wanderfulForm()
+        .tint(theme.meadowText)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private func informationRow(_ item: TrailMindAboutItem) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: item.symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(theme.forest)
+            WanderfulSymbol(symbol: item.symbol)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(theme.meadowText)
                 .frame(width: 30, height: 30)
-                .background(theme.mossSoft.opacity(0.58), in: Circle())
+                .background(theme.mintSelected.opacity(0.58), in: Circle())
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.graphite)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(theme.ink)
                 Text(item.detail)
                     .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

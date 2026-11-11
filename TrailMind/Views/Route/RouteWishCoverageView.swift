@@ -17,10 +17,10 @@ struct RouteWishCoverageView: View {
             }
             Text(copy.wishSectionFootnote)
                 .font(.caption)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .trailCard()
+        .wanderfulCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("route.wishes")
     }
@@ -35,17 +35,26 @@ private struct WishRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: item.isMet ? "checkmark.circle.fill" : "minus.circle")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(item.isMet ? theme.forest : theme.secondaryText)
+                .foregroundStyle(item.isMet ? theme.meadowText : theme.inkSecondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(copy.wishTitle(item))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.graphite)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(theme.ink)
                 Text(copy.wishDetail(item))
                     .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(item.isMet ? theme.field : theme.sand, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            if !item.isMet {
+                RoundedRectangle(cornerRadius: 18)
+                    .stroke(theme.warning, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(copy.wishAccessibilityLabel(item))

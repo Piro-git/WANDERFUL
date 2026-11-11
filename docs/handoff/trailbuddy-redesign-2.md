@@ -16,7 +16,7 @@ An initial native run crashed in the weather snapshot test because its host lack
 
 ## Work in progress / next action
 
-The design changes and simulator-only screen capture harness are implemented locally. Review actual light/dark/largest-type simulator captures, fix layout findings, run interaction regressions, publish the design/QA checkpoint and open a Draft PR against main. Update the verification report and this handoff with final evidence.
+The design changes and simulator-only screen capture harness are implemented. The native build passes; light/dark/largest-type capture and interaction QA is in progress. Review actual captures, fix findings, run final native/interaction regressions and publish the QA checkpoint. A first light run stopped at a single map-toolbar tap that did not present its sheet; the final test uses bounded retries. Largest profile selections use stacked controls, weather/source targets are at least 44 points, and map snapshots separate increased-contrast cache entries. No final UI pass is claimed yet. Update the verification report and this handoff with final evidence.
 
 Check free disk space before every build; stop below 4 GiB. Current task build data stays in the dedicated round-2 cache and must be deleted at the end. Old round-1 generated DerivedData was removed after a low-space pause; existing receipts and source were preserved. Only one simulator is used.
 

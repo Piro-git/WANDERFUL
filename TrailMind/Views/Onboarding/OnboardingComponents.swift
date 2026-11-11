@@ -30,19 +30,19 @@ struct OnboardingPageContainer<Content: View>: View {
                         Text(page.eyebrow)
                             .font(.caption.weight(.bold))
                             .tracking(1.5)
-                            .foregroundStyle(theme.onBrandSecondary)
+                            .foregroundStyle(theme.inkSecondary)
 
                         Text(title)
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
                             .tracking(-0.7)
-                            .foregroundStyle(theme.onBrandPrimary)
+                            .foregroundStyle(theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityFocused($isHeadingFocused)
 
                         Text(bodyText)
                             .font(.body)
-                            .foregroundStyle(theme.onBrandSecondary)
+                            .foregroundStyle(theme.inkSecondary)
                             .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -80,12 +80,12 @@ struct OnboardingProgressRoute: View {
 
             ZStack {
                 Capsule()
-                    .fill(theme.onBrandSecondary.opacity(0.55))
+                    .fill(theme.inkSecondary)
                     .frame(height: 4)
 
                 HStack(spacing: 0) {
                     Capsule()
-                        .fill(theme.onBrandProgress)
+                        .fill(theme.meadowText)
                         .frame(width: proxy.size.width * normalized, height: 4)
                     Spacer(minLength: 0)
                 }
@@ -96,8 +96,8 @@ struct OnboardingProgressRoute: View {
                             Circle()
                                 .fill(
                                     index <= currentIndex
-                                        ? theme.onBrandProgress
-                                        : theme.onBrandSecondary.opacity(0.55)
+                                        ? theme.meadowText
+                                        : theme.inkSecondary
                                 )
                                 .frame(
                                     width: index == currentIndex ? 18 : 14,
@@ -107,8 +107,8 @@ struct OnboardingProgressRoute: View {
                                     Circle()
                                         .stroke(
                                             index == currentIndex
-                                                ? theme.onBrandPrimary
-                                                : theme.onBrandSecondary.opacity(0.55),
+                                                ? theme.ink
+                                                : theme.inkSecondary,
                                             lineWidth: index == currentIndex ? 3 : 2
                                         )
                                 }
@@ -116,7 +116,7 @@ struct OnboardingProgressRoute: View {
                             if index < currentIndex {
                                 Image(systemName: "checkmark")
                                     .font(.system(size: 7, weight: .black))
-                                    .foregroundStyle(theme.onBrandProgressGlyph)
+                                    .foregroundStyle(theme.surface)
                             }
                         }
                         .frame(maxWidth: .infinity)
@@ -134,17 +134,18 @@ struct OnboardingJourneyIllustration: View {
     var height: CGFloat = 112
 
     var body: some View {
+        // The approved home illustration already includes Trail Buddy and is
+        // decorative; each step's meaning remains in its heading and choices.
         GeometryReader { proxy in
-            Image(assetName)
+            Image("wf.home.scene")
                 .resizable()
                 .scaledToFill()
                 .frame(width: proxy.size.width, height: height)
                 .clipped()
         }
-        .frame(height: height)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityAddTraits(.isImage)
+            .frame(height: height)
+            .clipShape(RoundedRectangle(cornerRadius: TrailSpacing.radius))
+            .accessibilityHidden(true)
     }
 }
 
@@ -171,12 +172,12 @@ struct OnboardingWelcomePage: View {
                         Text(page.eyebrow)
                             .font(.caption.weight(.bold))
                             .tracking(1.5)
-                            .foregroundStyle(theme.onBrandSecondary)
+                            .foregroundStyle(theme.inkSecondary)
 
                         Text(page.title)
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
                             .tracking(-0.7)
-                            .foregroundStyle(theme.onBrandPrimary)
+                            .foregroundStyle(theme.ink)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
@@ -184,7 +185,7 @@ struct OnboardingWelcomePage: View {
 
                         Text(page.body)
                             .font(.body)
-                            .foregroundStyle(theme.onBrandSecondary)
+                            .foregroundStyle(theme.inkSecondary)
                             .multilineTextAlignment(.center)
                             .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
@@ -220,8 +221,8 @@ struct OnboardingChoicePanel<Content: View>: View {
             content
         }
         .padding(8)
-        .background(theme.warmWhite, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.10), radius: 22, y: 10)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .shadow(color: theme.cardShadow, radius: 14, y: 5)
     }
 }
 
@@ -238,24 +239,24 @@ struct OnboardingChoiceRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: symbol)
+                WanderfulSymbol(symbol: symbol)
                     .font(.body.weight(.semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(theme.forest)
+                    .dynamicTypeSize(.large)
+                    .foregroundStyle(theme.meadowText)
                     .frame(width: 42, height: 42)
                     .background(
-                        isSelected ? theme.warmWhite.opacity(0.88) : theme.mossSoft.opacity(0.32),
+                        isSelected ? theme.surface.opacity(0.88) : theme.mintSelected.opacity(0.32),
                         in: Circle()
                     )
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(theme.graphite)
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(subtitle)
                         .font(.caption)
-                        .foregroundStyle(theme.secondaryText)
+                        .foregroundStyle(theme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -263,14 +264,14 @@ struct OnboardingChoiceRow: View {
 
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
-                    .foregroundStyle(isSelected ? theme.forestBright : theme.secondaryText.opacity(0.38))
+                    .foregroundStyle(isSelected ? theme.meadowText : theme.inkSecondary)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
             .background(
-                isSelected ? theme.mossSoft.opacity(0.62) : Color.clear,
+                isSelected ? theme.mintSelected.opacity(0.62) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 20, style: .continuous)
             )
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -297,29 +298,29 @@ struct OnboardingExperienceCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Image(systemName: symbol)
+                    WanderfulSymbol(symbol: symbol)
                         .font(.title3.weight(.semibold))
-                        .foregroundStyle(theme.forest)
+                        .foregroundStyle(theme.meadowText)
                     Spacer(minLength: 6)
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "plus.circle")
-                        .font(.headline)
-                        .foregroundStyle(isSelected ? theme.forestBright : theme.secondaryText.opacity(0.42))
+                        .font(.wanderfulRowTitle)
+                        .foregroundStyle(isSelected ? theme.meadowText : theme.inkSecondary)
                 }
 
                 Text(title)
-                    .font(.headline)
-                    .foregroundStyle(theme.graphite)
+                    .font(.wanderfulRowTitle)
+                    .foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 92, alignment: .leading)
             .background(
-                isSelected ? theme.mossSoft.opacity(0.76) : theme.warmWhite,
+                isSelected ? theme.sand : theme.surface,
                 in: RoundedRectangle(cornerRadius: 22, style: .continuous)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(isSelected ? theme.mossSoft : .white.opacity(0.16), lineWidth: isSelected ? 2 : 1)
+                    .stroke(isSelected ? theme.warning : theme.separator, style: StrokeStyle(lineWidth: 1, dash: isSelected ? [4, 3] : []))
             }
             .opacity(isEnabled ? 1 : 0.42)
         }
@@ -349,12 +350,12 @@ struct OnboardingUnitPicker: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(
                             selection == unit
-                                ? theme.forest
-                                : theme.onBrandSecondary
+                                ? theme.meadowText
+                                : theme.inkSecondary
                         )
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(
-                            selection == unit ? theme.warmWhite : Color.clear,
+                            selection == unit ? theme.surface : Color.clear,
                             in: Capsule()
                         )
                         .contentShape(Capsule())
@@ -365,7 +366,7 @@ struct OnboardingUnitPicker: View {
             }
         }
         .padding(4)
-        .background(.black.opacity(0.14), in: Capsule())
+        .background(theme.field, in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Comfort measured by")
     }
@@ -380,10 +381,10 @@ struct OnboardingUnknownNote: View {
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "leaf")
-                .foregroundStyle(theme.onBrandAccent)
+                .foregroundStyle(theme.meadowText)
         }
         .font(.subheadline.weight(.medium))
-        .foregroundStyle(theme.onBrandSecondary)
+        .foregroundStyle(theme.inkSecondary)
         .padding(.horizontal, 8)
     }
 }
@@ -396,17 +397,17 @@ struct OnboardingSoFarCard: View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: "sparkles")
                 .font(.headline.weight(.semibold))
-                .foregroundStyle(theme.onBrandPrimary)
+                .foregroundStyle(theme.ink)
                 .frame(width: 44, height: 44)
                 .background(
-                    theme.onBrandAccent.opacity(0.18),
+                    theme.meadowText.opacity(0.18),
                     in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                 )
                 .accessibilityHidden(true)
 
             Text(summary)
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(theme.onBrandSecondary)
+                .foregroundStyle(theme.inkSecondary)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -414,7 +415,7 @@ struct OnboardingSoFarCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.black.opacity(0.16), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(theme.field, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityLabel(summary)
         .accessibilityIdentifier("onboarding.so-far")
     }
@@ -433,12 +434,12 @@ struct OnboardingTrustCard: View {
         VStack(alignment: .leading, spacing: 18) {
             ZStack {
                 Circle()
-                    .fill(theme.mossSoft.opacity(0.55))
+                    .fill(theme.mintSelected.opacity(0.55))
                     .frame(width: 92, height: 92)
                 Image(systemName: "shield.lefthalf.filled.badge.checkmark")
                     .font(.system(size: 40, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(theme.forest)
+                    .dynamicTypeSize(.large)
+                    .foregroundStyle(theme.meadowText)
             }
             .frame(maxWidth: .infinity)
             .accessibilityHidden(true)
@@ -447,27 +448,27 @@ struct OnboardingTrustCard: View {
                 HStack(alignment: .top, spacing: 13) {
                     Image(systemName: item.0)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(theme.forestBright)
+                        .foregroundStyle(theme.meadowText)
                         .frame(width: 24)
                         .accessibilityHidden(true)
                     Text(item.1)
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(theme.graphite)
+                        .foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }
 
-            Divider().overlay(theme.forest.opacity(0.10))
+            Divider().overlay(theme.meadowText.opacity(0.10))
 
             Text("Requested features are preferences, not verified guarantees.")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
-        .background(theme.warmWhite, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.10), radius: 22, y: 10)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .shadow(color: theme.cardShadow, radius: 14, y: 5)
     }
 }
 
@@ -479,20 +480,20 @@ struct OnboardingProfileRecap: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 13) {
-                Image(systemName: draft.activity?.symbol ?? "figure.hiking")
+                WanderfulIconImage(draft.activity.map { WanderfulIcon(activity: $0) } ?? .hike, size: 32)
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(theme.forest)
+                    .foregroundStyle(theme.meadowText)
                     .frame(width: 54, height: 54)
-                    .background(theme.mossSoft.opacity(0.70), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .background(theme.mintSelected.opacity(0.70), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text("YOUR TRAIL PROFILE")
                         .font(.caption2.weight(.bold))
                         .tracking(1.1)
-                        .foregroundStyle(theme.secondaryText)
+                        .foregroundStyle(theme.inkSecondary)
                     Text(profileTitle)
                         .font(.title3.weight(.bold))
-                        .foregroundStyle(theme.graphite)
+                        .foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -533,21 +534,21 @@ struct OnboardingProfileRecap: View {
                     action: { onEdit(.interests) }
                 )
             }
-            .background(theme.mossSoft.opacity(0.22), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(theme.mintSelected.opacity(0.22), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
 
             Label("Saves locally first. No account needed.", systemImage: "iphone.gen3")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(theme.forest)
+                .foregroundStyle(theme.meadowText)
 
             Text("Your next route request always wins. Wanderful uses these defaults only when your request leaves a gap.")
                 .font(.footnote)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
-        .background(theme.warmWhite, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 24, y: 12)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .shadow(color: theme.cardShadow, radius: 14, y: 5)
     }
 
     private var profileTitle: String {
@@ -568,19 +569,19 @@ private struct OnboardingProfileRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.forestBright)
+                WanderfulSymbol(symbol: symbol)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(theme.meadowText)
                     .frame(width: 36, height: 36)
-                    .background(theme.warmWhite.opacity(0.78), in: Circle())
+                    .background(theme.surface.opacity(0.78), in: Circle())
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(theme.secondaryText)
+                        .foregroundStyle(theme.inkSecondary)
                     Text(value)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(theme.graphite)
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -588,7 +589,7 @@ private struct OnboardingProfileRow: View {
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(theme.secondaryText.opacity(0.58))
+                    .foregroundStyle(theme.inkSecondary)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
@@ -606,12 +607,43 @@ struct TrailMindMark: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            Image(systemName: "point.bottomleft.forward.to.point.topright.scurvepath")
-                .font(.headline)
+            WanderfulIconImage(.plan, size: 24)
+                .font(.wanderfulRowTitle)
             Text("Wanderful")
                 .font(.headline.weight(.bold))
         }
-        .foregroundStyle(theme.onBrandPrimary)
+        .foregroundStyle(theme.ink)
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct OnboardingRecoveryView: View {
+    @Environment(TrailTheme.self) private var theme
+    let discard: () -> Void
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                WanderfulMascot().frame(width: 92, height: 112)
+                VStack(spacing: 16) {
+                    Text("Your local Trail Profile needs a fresh start")
+                        .font(.trailTitle).foregroundStyle(theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("The saved record can’t be read safely. Discard it to begin again. No account or network connection is required.")
+                        .font(.body).foregroundStyle(theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .background(theme.surface, in: SpeechCardShape())
+                .shadow(color: theme.cardShadow, radius: 14, y: 5)
+                Button("Discard unreadable record", action: discard)
+                    .buttonStyle(.borderedProminent)
+                    .tint(theme.brandFillBright)
+                    .frame(minHeight: 48)
+                    .accessibilityIdentifier("onboarding.recovery.discard")
+            }
+            .padding(24)
+        }
+        .background(theme.mint)
     }
 }

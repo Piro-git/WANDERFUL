@@ -459,8 +459,13 @@ struct RouteDetailView: View {
                                         .frame(width: 56, height: 56)
                                         .background(theme.surface, in: Circle())
                                 } else {
-                                    Label("3D preview", systemImage: "mountain.2.fill")
-                                        .padding(14).background(theme.surface, in: Capsule())
+                                    HStack(spacing: 8) {
+                                        WanderfulIconImage(.ascent, size: 22)
+                                        Text("3D preview").font(.wanderfulRowTitle)
+                                    }
+                                    .padding(14).frame(minHeight: 48)
+                                    .foregroundStyle(theme.ink)
+                                    .background(theme.surface, in: Capsule())
                                 }
                             }
                             .padding(20)

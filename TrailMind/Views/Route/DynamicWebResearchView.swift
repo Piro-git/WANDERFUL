@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 
 struct DynamicWebResearchView: View {
+    @Environment(TrailTheme.self) private var theme
     let research: DynamicWebResearch
     @Environment(AppLanguageController.self) private var languageController
     private var isGerman: Bool { languageController.language == .german }
@@ -9,9 +10,9 @@ struct DynamicWebResearchView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(isGerman ? "Web-Recherche mit Google" : "Web research with Google").font(.title3.weight(.semibold))
+            Text(isGerman ? "Web-Recherche mit Google" : "Web research with Google").font(.wanderfulSection)
             Text(isGerman ? "Die Recherche enthält auch Alternativen. Nur die oben genannten Stopps gehören zur Route. Quellen können veraltet sein und bestätigen keine aktuellen Bedingungen." : "Research includes alternatives. Only the stops listed above belong to this route. Sources may be outdated and do not confirm current conditions.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(theme.inkSecondary)
             if let evidence = research.routeEvidence {
                 let excluded = evidence.places.filter { $0.selection == "excluded" }
                 if !excluded.isEmpty {
@@ -36,26 +37,26 @@ struct DynamicWebResearchView: View {
                     ForEach(Array(block.citations.enumerated()), id: \.offset) { citationIndex, citation in
                         VStack(alignment: .leading, spacing: 6) {
                             Link("\(blockIndex + 1).\(citationIndex + 1) · \(citation.title.isEmpty ? citation.url.host ?? (isGerman ? "Quelle" : "Source") : citation.title)", destination: citation.url)
+                                .frame(minHeight: 44, alignment: .leading)
                                 .accessibilityIdentifier("route.evidence.sourceLink.\(blockIndex).\(citationIndex)")
                             if let passage = citation.passage(in: block.text) {
                                 Text(passage).textSelection(.enabled)
                                 Text(isGerman ? "Dieser Text verweist auf die Quelle. Aktuelle Bedingungen sind nicht bestätigt." : "This text cites the source. Current conditions are not confirmed.")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(theme.inkSecondary)
                             } else {
                                 Text(isGerman ? "In der Recherche genannt und gelesen. Die Quelle ist keinem bestimmten Satz zugeordnet." : "Cited and read during research. The source is not linked to a specific sentence.")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(theme.inkSecondary)
                                     .accessibilityIdentifier("route.evidence.sourceScope.\(blockIndex).\(citationIndex)")
                             }
                         }.font(.caption).padding(.vertical, 6)
                     }
                 }
             } label: {
-                Text(isGerman ? "Quellen" : "Sources")
+                Text(isGerman ? "Quellen" : "Sources").frame(minHeight: 44)
                     .accessibilityIdentifier("route.evidence.sources")
             }
         }
-        .padding(18)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22))
+        .wanderfulCard()
     }
 
     private func attributed(_ block: DynamicWebResearch.Block) -> AttributedString {

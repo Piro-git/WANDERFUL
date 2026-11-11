@@ -167,7 +167,10 @@ struct TrailMindApp: App {
                     case .onboardingLoading:
                         SuperwallOnboardingLoadingView()
                     case .appShell:
-                        if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-evidence") {
+                        if let marker = ProcessInfo.processInfo.arguments.firstIndex(of: "--trailbuddy-review-screen"),
+                           ProcessInfo.processInfo.arguments.indices.contains(marker + 1) {
+                            TrailBuddyReviewView(screen: ProcessInfo.processInfo.arguments[marker + 1], route: uiTestComposition.guidanceRoute)
+                        } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-evidence") {
                             DynamicEvidenceUITestView()
                         } else {
                             AppShellView(planner: uiTestComposition.planner)

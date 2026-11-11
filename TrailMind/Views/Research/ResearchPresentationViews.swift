@@ -22,11 +22,11 @@ struct ResearchRouteCardSummaryView: View {
       VStack(alignment: .leading, spacing: 10) {
         Label(badge.title, systemImage: badge.symbol)
           .font(.caption.weight(.bold))
-          .foregroundStyle(theme.forest)
+          .foregroundStyle(theme.meadowText)
           .padding(.horizontal, 10)
           .padding(.vertical, 7)
           .background(
-            theme.mossSoft.opacity(0.64),
+            theme.mintSelected.opacity(0.64),
             in: Capsule()
           )
           .accessibilityAddTraits(.isHeader)
@@ -35,13 +35,13 @@ struct ResearchRouteCardSummaryView: View {
           HStack(alignment: .top, spacing: 9) {
             Image(systemName: fact.symbol)
               .font(.caption.weight(.bold))
-              .foregroundStyle(theme.moss)
+              .foregroundStyle(theme.meadowText)
               .frame(width: 18, height: 18)
               .accessibilityHidden(true)
 
             Text(fact.title)
               .font(.footnote.weight(.semibold))
-              .foregroundStyle(theme.graphite)
+              .foregroundStyle(theme.ink)
               .fixedSize(horizontal: false, vertical: true)
               .frame(maxWidth: .infinity, alignment: .leading)
           }
@@ -52,12 +52,12 @@ struct ResearchRouteCardSummaryView: View {
       .padding(12)
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
-        theme.mossSoft.opacity(0.28),
+        theme.mintSelected.opacity(0.28),
         in: RoundedRectangle(cornerRadius: 16, style: .continuous)
       )
       .overlay {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
-          .stroke(theme.moss.opacity(0.16), lineWidth: 1)
+          .stroke(theme.meadowText.opacity(0.16), lineWidth: 1)
       }
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(
@@ -86,10 +86,10 @@ struct WhyThisRouteFitsView: View {
           HStack(alignment: .top, spacing: 12) {
             Image(systemName: reason.symbol)
               .font(.footnote.weight(.bold))
-              .foregroundStyle(theme.forest)
+              .foregroundStyle(theme.meadowText)
               .frame(width: 30, height: 30)
               .background(
-                theme.mossSoft.opacity(0.62),
+                theme.mintSelected.opacity(0.62),
                 in: RoundedRectangle(
                   cornerRadius: 10,
                   style: .continuous
@@ -100,7 +100,7 @@ struct WhyThisRouteFitsView: View {
             VStack(alignment: .leading, spacing: 4) {
               Text(reason.title)
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(theme.graphite)
+                .foregroundStyle(theme.ink)
                 .fixedSize(
                   horizontal: false,
                   vertical: true
@@ -109,7 +109,7 @@ struct WhyThisRouteFitsView: View {
               if let detail = reason.detail {
                 Text(detail)
                   .font(.footnote)
-                  .foregroundStyle(theme.secondaryText)
+                  .foregroundStyle(theme.inkSecondary)
                   .fixedSize(
                     horizontal: false,
                     vertical: true
@@ -137,7 +137,7 @@ struct WhyThisRouteFitsView: View {
           )
         }
       }
-      .trailCard()
+      .wanderfulCard()
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(
         ResearchPresentationAccessibilityID.fitReasons
@@ -165,10 +165,10 @@ struct VerifiedResearchHighlightsView: View {
           HStack(alignment: .top, spacing: 12) {
             Image(systemName: highlight.symbol)
               .font(.subheadline.weight(.bold))
-              .foregroundStyle(theme.forest)
+              .foregroundStyle(theme.meadowText)
               .frame(width: 38, height: 38)
               .background(
-                theme.mossSoft.opacity(0.68),
+                theme.mintSelected.opacity(0.68),
                 in: RoundedRectangle(
                   cornerRadius: 12,
                   style: .continuous
@@ -180,7 +180,7 @@ struct VerifiedResearchHighlightsView: View {
               HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(highlight.title)
                   .font(.subheadline.weight(.bold))
-                  .foregroundStyle(theme.graphite)
+                  .foregroundStyle(theme.ink)
                   .fixedSize(
                     horizontal: false,
                     vertical: true
@@ -190,13 +190,13 @@ struct VerifiedResearchHighlightsView: View {
                   Text("MUST-HAVE")
                     .font(.caption2.weight(.bold))
                     .tracking(0.45)
-                    .foregroundStyle(theme.moss)
+                    .foregroundStyle(theme.meadowText)
                 }
               }
 
               Text(highlight.evidenceLabel)
                 .font(.footnote)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
                 .fixedSize(
                   horizontal: false,
                   vertical: true
@@ -224,7 +224,7 @@ struct VerifiedResearchHighlightsView: View {
           )
         }
       }
-      .trailCard()
+      .wanderfulCard()
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(
         ResearchPresentationAccessibilityID.highlights
@@ -267,7 +267,7 @@ struct RouteResearchLimitationsView: View {
 
             Text(limitation.title)
               .font(.footnote.weight(.semibold))
-              .foregroundStyle(theme.graphite)
+              .foregroundStyle(theme.ink)
               .fixedSize(horizontal: false, vertical: true)
               .frame(maxWidth: .infinity, alignment: .leading)
           }
@@ -301,7 +301,7 @@ struct RouteResearchLimitationsView: View {
                 : "chevron.down"
             )
             .font(.footnote.weight(.bold))
-            .foregroundStyle(theme.forest)
+            .foregroundStyle(theme.meadowText)
             .frame(maxWidth: .infinity)
             .frame(minHeight: 44)
           }
@@ -315,7 +315,7 @@ struct RouteResearchLimitationsView: View {
           )
         }
       }
-      .trailCard()
+      .wanderfulCard()
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier(
         ResearchPresentationAccessibilityID.limitations
@@ -344,26 +344,26 @@ struct RouteResearchEvidenceSummaryView: View {
     HStack(alignment: .top, spacing: 12) {
       Image(systemName: summary.symbol)
         .font(.subheadline.weight(.bold))
-        .foregroundStyle(theme.forest)
+        .foregroundStyle(theme.meadowText)
         .frame(width: 36, height: 36)
-        .background(theme.mossSoft.opacity(0.68), in: Circle())
+        .background(theme.mintSelected.opacity(0.68), in: Circle())
         .accessibilityHidden(true)
 
       VStack(alignment: .leading, spacing: 5) {
         Text(summary.title)
           .font(.subheadline.weight(.bold))
-          .foregroundStyle(theme.graphite)
+          .foregroundStyle(theme.ink)
           .fixedSize(horizontal: false, vertical: true)
 
         Text(summary.detail)
           .font(.footnote)
-          .foregroundStyle(theme.secondaryText)
+          .foregroundStyle(theme.inkSecondary)
           .fixedSize(horizontal: false, vertical: true)
 
         if let coverageLabel = summary.coverageLabel {
           Text(coverageLabel)
             .font(.caption.weight(.bold))
-            .foregroundStyle(theme.moss)
+            .foregroundStyle(theme.meadowText)
             .fixedSize(horizontal: false, vertical: true)
         }
       }
@@ -372,12 +372,12 @@ struct RouteResearchEvidenceSummaryView: View {
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      theme.mossSoft.opacity(0.32),
+      theme.mintSelected.opacity(0.32),
       in: RoundedRectangle(cornerRadius: 18, style: .continuous)
     )
     .overlay {
       RoundedRectangle(cornerRadius: 18, style: .continuous)
-        .stroke(theme.moss.opacity(0.14), lineWidth: 1)
+        .stroke(theme.meadowText.opacity(0.14), lineWidth: 1)
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
@@ -403,11 +403,11 @@ struct ResearchClarificationContextView: View {
         systemImage: "books.vertical.fill"
       )
       .font(.subheadline.weight(.bold))
-      .foregroundStyle(theme.forest)
+      .foregroundStyle(theme.meadowText)
 
       Text(presentation.rationale)
         .font(.footnote)
-        .foregroundStyle(theme.secondaryText)
+        .foregroundStyle(theme.inkSecondary)
         .fixedSize(horizontal: false, vertical: true)
 
       if presentation.questions.count > 1 {
@@ -419,17 +419,17 @@ struct ResearchClarificationContextView: View {
             HStack(alignment: .top, spacing: 8) {
               Text("\(index + 1)")
                 .font(.caption2.weight(.bold))
-                .foregroundStyle(theme.forest)
+                .foregroundStyle(theme.meadowText)
                 .frame(width: 22, height: 22)
                 .background(
-                  theme.mossSoft.opacity(0.68),
+                  theme.mintSelected.opacity(0.68),
                   in: Circle()
                 )
                 .accessibilityHidden(true)
 
               Text(question)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(theme.graphite)
+                .foregroundStyle(theme.ink)
                 .fixedSize(
                   horizontal: false,
                   vertical: true
@@ -446,12 +446,12 @@ struct ResearchClarificationContextView: View {
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      theme.mossSoft.opacity(0.3),
+      theme.mintSelected.opacity(0.3),
       in: RoundedRectangle(cornerRadius: 17, style: .continuous)
     )
     .overlay {
       RoundedRectangle(cornerRadius: 17, style: .continuous)
-        .stroke(theme.moss.opacity(0.14), lineWidth: 1)
+        .stroke(theme.meadowText.opacity(0.14), lineWidth: 1)
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier(
@@ -461,7 +461,7 @@ struct ResearchClarificationContextView: View {
 }
 
 #if DEBUG
-  private enum ResearchPresentationPreviewFixtures {
+  enum ResearchPresentationPreviewFixtures {
     static let complete = ResearchRoutePresentation(
       kind: .researchGuided,
       badge: ResearchRouteBadge(

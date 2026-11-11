@@ -79,7 +79,8 @@ final class RouteWeatherTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(PlanningEvidenceDate.parse(forecast.windowEnd)), start)
         for (language, size, available) in [("en", DynamicTypeSize.large, true), ("de", .large, true), ("de", .accessibility3, true), ("de", .large, false)] {
             let root = ScrollView {
-                RouteWeatherCard(route: TestRouteFixtures.luneburgLoop, initialForecast: available ? forecast : nil).padding()
+                RouteWeatherCard(route: TestRouteFixtures.luneburgLoop, initialForecast: available ? forecast : nil)
+                    .environment(TrailTheme()).padding()
             }.environment(\.locale, Locale(identifier: language)).environment(\.dynamicTypeSize, size)
             let host = UIHostingController(rootView: root)
             let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
