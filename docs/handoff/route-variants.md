@@ -6,6 +6,18 @@
 - Goal: Rundtouren und Strecken liefern zusätzlich zur geprüften Hauptroute bis zu 2 echte,
   gemessene Varianten aus derselben Recherche. Fotos und Ortsinfos laden parallel zum Quality Review.
 
+## Manual review correction (2026-11-11)
+
+- Review found that comparing only the number of fulfilled wishes allowed a variant to lose
+  a fulfilled peak wish while gaining a waterfall wish. An offline planner fixture reproduced
+  this after an unsuccessful wish-repair attempt; the regression test failed before the fix.
+- Variants now retain every primary `on_route` wish by its stable wish ID. New wishes may be
+  fulfilled too; reordered coverage items and previously unmet wishes do not cause rejection.
+- Final local validation: all 26 variant tests pass; JavaScript build checks all 550 files;
+  full backend suite: 2,303 tests, 2,285 passed, 18 skipped, zero failures.
+- No live planning or manual deployment. The reviewed correction is checkpointed on this task
+  branch before the authorized GitHub merge. iOS variant presentation remains a separate task.
+
 ## Umsetzung (Owner-Freigabe vom 2026-11-11)
 
 ### Varianten (`backend/src/dynamicResearch/routeVariants.js`, `planner.js`)

@@ -119,4 +119,7 @@ export function variantLabels(primary,variants,targetDistanceKm) {
   return labels;
 }
 
-export const onRouteWishCount=coverage=>(coverage?.items??[]).filter(i=>i.status==='on_route').length;
+export function preservesOnRouteWishes(primaryCoverage,variantCoverage) {
+  const fulfilled=new Set((variantCoverage?.items??[]).filter(i=>i.status==='on_route').map(i=>i.id));
+  return (primaryCoverage?.items??[]).every(i=>i.status!=='on_route'||fulfilled.has(i.id));
+}

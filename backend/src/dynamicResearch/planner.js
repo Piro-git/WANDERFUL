@@ -6,7 +6,7 @@ import {PlanningCallLimitError} from './callBudget.js';
 import {initialPlaceSearch,spatialSelectionHints,loopCircuitSelection} from './selectionHints.js';
 import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
-import {VARIANT_LIMITS,VARIANT_REVIEW_LIMITATION,variantCandidates,nearlyIdenticalPaths,variantLabels,onRouteWishCount} from './routeVariants.js';
+import {VARIANT_LIMITS,VARIANT_REVIEW_LIMITATION,variantCandidates,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
 import {computeWishCoverage,publicWishCoverage,wishRevision} from './wishCoverage.js';
@@ -363,7 +363,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         if([primary,...items.map(i=>i.measured)].some(other=>nearlyIdenticalPaths(path,other.path.points.coordinates)))continue;
         const coverage=wishCoverageFor(stops,measured);
         // A variant may not drop a wish the primary route fulfils.
-        if(onRouteWishCount(coverage)<onRouteWishCount(primaryCoverage))continue;
+        if(!preservesOnRouteWishes(primaryCoverage,coverage))continue;
         items.push({kind:candidate.kind,stops,measured,localConditions,coverage});variantSummary.accepted++;
       }
     } catch { /* Variants are optional; cancellation is re-checked by the caller. */ }

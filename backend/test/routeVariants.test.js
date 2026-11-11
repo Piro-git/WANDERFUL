@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner.js';
-import {variantCandidates,variantLabels,pathOverlap,nearlyIdenticalPaths,VARIANT_REVIEW_LIMITATION} from '../src/dynamicResearch/routeVariants.js';
+import {variantCandidates,variantLabels,pathOverlap,nearlyIdenticalPaths,VARIANT_REVIEW_LIMITATION,preservesOnRouteWishes} from '../src/dynamicResearch/routeVariants.js';
 import {createDynamicDependencies} from '../src/dynamicResearch/composition.js';
 import {createLLMFirstPlanningEndpoint} from '../src/llmPlanning/llmFirstPlanningEndpoint.js';
 import {safePrivateProgress} from '../src/ownerAccess/privatePlanningDiagnostics.js';
@@ -158,6 +158,31 @@ test('required destinations stay in every variant',async()=>{
   const result=await planDynamicResearch(loopRequest,d);
   assert.ok(result.alternatives.length>=1);
   for(const v of result.alternatives)assert.ok([P1.id,P2.id].every(id=>v.places.some(p=>p.id===id)));
+});
+
+test('wish preservation allows additional wishes and reordered items but never replaces a fulfilled identity',()=>{
+  const coverage=items=>({items:items.map(([id,status])=>({id,status}))});
+  const primary=coverage([['kind:peak','on_route'],['kind:waterfall','not_on_route']]);
+  assert.equal(preservesOnRouteWishes(primary,coverage([['kind:waterfall','on_route'],['kind:peak','on_route']])),true);
+  assert.equal(preservesOnRouteWishes(primary,coverage([['kind:waterfall','on_route'],['kind:peak','not_on_route']])),false);
+  assert.equal(preservesOnRouteWishes(primary,coverage([])),false);
+  assert.equal(preservesOnRouteWishes(coverage([['kind:peak','not_checked']]),coverage([])),true);
+});
+
+test('a variant cannot exchange a fulfilled wish for a different wish after an unsuccessful repair',async()=>{
+  // The primary square passes the peak on its bottom edge. Removing P3 cuts
+  // diagonally past the waterfall instead, losing the peak at equal wish count.
+  const peak=place(8,47,11.015,'peak'),waterfall=place(9,47.01,11.015,'waterfall');
+  const request={...loopRequest,understanding:{wishKinds:['peak','waterfall']}};
+  const d=deps({turns:loopTurns([P1,P2,P3]),registry:[P1,P2,P3,peak,waterfall],
+    route:(input,_,n)=>n===2?{accepted:false,reasonCode:'soft_distance_deviation',statistics:{distanceMeters:15000}}:measure(input)});
+  const result=await planDynamicResearch(request,d);
+  assert.deepEqual(d.routeCalls,[ids([P1,P2,P3]),ids([P1,P2,waterfall]),ids([P1,P2])]);
+  assert.deepEqual(result.wishCoverage.items.map(i=>[i.id,i.status]),[
+    ['kind:peak','on_route'],['kind:waterfall','not_on_route']
+  ]);
+  assert.deepEqual(result.places.map(p=>p.id),ids([P1,P2,P3]),'reviewed primary is retained');
+  assert.equal(result.alternatives,undefined,'gaining a waterfall cannot compensate for losing the peak');
 });
 
 test('variant failures, rejections and provider errors never affect the primary route',async()=>{
