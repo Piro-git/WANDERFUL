@@ -145,6 +145,7 @@ struct CommonsPhotoSourceView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
+            .wanderfulForm()
             .navigationTitle(isGerman ? "Fotoquelle" : "Photo source")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(isGerman ? "Fertig" : "Done") { dismiss() } } }

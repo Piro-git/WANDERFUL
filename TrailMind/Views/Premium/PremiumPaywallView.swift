@@ -10,27 +10,27 @@ struct PremiumInvitationView: View {
         VStack(alignment: .leading, spacing: 14) {
             Label("Your route is ready", systemImage: "checkmark.seal.fill")
                 .font(.subheadline.weight(.bold))
-                .foregroundStyle(theme.forest)
+                .foregroundStyle(theme.meadowText)
 
             Text("You planned a verified route first. Explore Wanderful Premium only if it feels useful now.")
                 .font(.subheadline)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Button {
                 premiumAccess.presentPremium(after: route)
             } label: {
                 Label("Explore Premium", systemImage: "sparkles")
-                    .font(.headline)
+                    .font(.wanderfulRowTitle)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 13)
             }
             .buttonStyle(.borderedProminent)
-            .tint(theme.forestBright)
+            .tint(theme.meadowText)
             .accessibilityHint("Opens optional subscription choices")
             .accessibilityIdentifier("premium.entry")
         }
-        .trailCard()
+        .wanderfulCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("premium.invitation")
     }
@@ -44,8 +44,8 @@ struct PremiumSubscriptionControlsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(accessLabel, systemImage: accessSymbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(theme.graphite)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(theme.ink)
                 .accessibilityIdentifier("premium.profile.status")
 
             Button("Restore purchases", systemImage: "arrow.clockwise") {
@@ -108,7 +108,7 @@ struct PremiumPaywallView: View {
                 }
                 .padding(TrailSpacing.page)
             }
-            .background(TrailBackground())
+            .background(theme.mint)
             .scrollIndicators(.hidden)
             .navigationTitle("Wanderful Premium")
             .navigationBarTitleDisplayMode(.inline)
@@ -129,24 +129,16 @@ struct PremiumPaywallView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(theme.mossSoft)
-                Image(systemName: "mountain.2.fill")
-                    .font(.title.weight(.semibold))
-                    .foregroundStyle(theme.forest)
-            }
-            .frame(width: 58, height: 58)
-            .accessibilityHidden(true)
+            WanderfulMascot().frame(width: 82, height: 100)
 
             Text("Plan first. Decide after the value moment.")
                 .font(.trailTitle)
-                .foregroundStyle(theme.graphite)
+                .foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("Your route remains available whether or not you subscribe. Choose a plan only if Wanderful Premium is right for you.")
                 .font(.body)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -171,7 +163,7 @@ struct PremiumPaywallView: View {
                 detail: "Restore purchases here, or manage and cancel through Apple."
             )
         }
-        .trailCard()
+        .wanderfulCard()
     }
 
     @ViewBuilder
@@ -181,11 +173,11 @@ struct PremiumPaywallView: View {
                 ProgressView()
                 Text("Loading App Store options…")
                     .font(.subheadline)
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(theme.inkSecondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 28)
-            .trailCard()
+            .wanderfulCard()
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("premium.products.loading")
         } else {
@@ -251,7 +243,7 @@ struct PremiumPaywallView: View {
             .accessibilityIdentifier("premium.manage")
         }
         .buttonStyle(.borderless)
-        .font(.subheadline.weight(.semibold))
+        .font(.system(.subheadline, design: .rounded, weight: .bold))
         .frame(maxWidth: .infinity)
     }
 
@@ -265,7 +257,7 @@ struct PremiumPaywallView: View {
         case let .succeeded(foundAccess):
             Text(foundAccess ? "Premium access restored." : "No active Premium purchase was found.")
                 .font(.caption)
-                .foregroundStyle(theme.secondaryText)
+                .foregroundStyle(theme.inkSecondary)
                 .accessibilityIdentifier("premium.restore.result")
         case let .failed(message):
             Text(message)
@@ -280,7 +272,7 @@ struct PremiumPaywallView: View {
     private var renewalDisclosure: some View {
         Text("Subscriptions automatically renew unless canceled at least 24 hours before the current period ends. Payment is charged to your Apple Account at confirmation. You can manage or cancel in App Store subscription settings.")
             .font(.caption)
-            .foregroundStyle(theme.secondaryText)
+            .foregroundStyle(theme.inkSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("premium.renewalDisclosure")
     }
@@ -308,19 +300,19 @@ struct PremiumPaywallView: View {
     ) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(theme.forest)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(theme.meadowText)
                 .frame(width: 30, height: 30)
-                .background(theme.mossSoft.opacity(0.7), in: Circle())
+                .background(theme.mintSelected.opacity(0.7), in: Circle())
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.subheadline.weight(.bold))
-                    .foregroundStyle(theme.graphite)
+                    .foregroundStyle(theme.ink)
                 Text(detail)
                     .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -342,28 +334,28 @@ private struct PremiumProductOption: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(product.displayName)
-                        .font(.headline)
-                        .foregroundStyle(theme.graphite)
+                        .font(.wanderfulRowTitle)
+                        .foregroundStyle(theme.ink)
                     Text(product.description)
                         .font(.caption)
-                        .foregroundStyle(theme.secondaryText)
+                        .foregroundStyle(theme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 16)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(product.displayPrice)
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(theme.graphite)
+                        .font(.wanderfulSection)
+                        .foregroundStyle(theme.ink)
                     Text("per \(product.periodDescription)")
                         .font(.caption)
-                        .foregroundStyle(theme.secondaryText)
+                        .foregroundStyle(theme.inkSecondary)
                 }
             }
 
             if let offer = product.introductoryOffer, offer.isEligible {
                 Text(introductoryDisclosure(offer))
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(theme.forest)
+                    .foregroundStyle(theme.meadowText)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("premium.offer.\(product.tier.rawValue)")
             }
@@ -382,14 +374,14 @@ private struct PremiumProductOption: View {
                 }
             }
             .buttonStyle(.borderedProminent)
-            .tint(theme.forestBright)
+            .tint(theme.meadowText)
             .disabled(
                 premiumAccess.purchaseState.isBusy ||
                     !premiumAccess.canMakePayments
             )
             .accessibilityIdentifier("premium.subscribe.\(product.tier.rawValue)")
         }
-        .trailCard()
+        .wanderfulCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("premium.product.\(product.tier.rawValue)")
     }
@@ -425,7 +417,7 @@ private extension View {
     ) -> some View {
         self
             .font(.caption)
-            .foregroundStyle(isWarning ? theme.warning : theme.secondaryText)
+            .foregroundStyle(isWarning ? theme.warning : theme.inkSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)

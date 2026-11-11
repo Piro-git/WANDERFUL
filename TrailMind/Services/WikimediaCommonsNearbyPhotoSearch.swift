@@ -246,7 +246,7 @@ actor WikimediaCommonsNearbyPhotoSearch {
 
         let photo = CommonsRoutePhoto(
             stopID: "nearby", wikidataID: nil, imageURL: thumbURL, sourceURL: sourceURL,
-            licence: licence, licenceURL: licenceURL, author: author, retrievedAt: .now
+            licence: licence, licenceURL: licenceURL, author: author, retrievedAt: .now, originalMedia: .raster
         )
         return Candidate(photo: photo, distanceToRouteMeters: distance, seriesKey: seriesKey(forTitle: title),
                          appeal: appeal(forTitle: title) + (isRecognised(page) ? 2 : 0), location: location)

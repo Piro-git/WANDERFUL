@@ -55,43 +55,11 @@ struct SuperwallOnboardingHost: View {
     }
 
     private var localRecoveryView: some View {
-        ZStack {
-            LinearGradient(
-                colors: [theme.brandFill, theme.brandFillBright],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
-
-            VStack(spacing: 18) {
-                Image(systemName: "externaldrive.badge.exclamationmark")
-                    .font(.system(size: 42, weight: .semibold))
-                    .foregroundStyle(theme.onBrandAccent)
-                    .accessibilityHidden(true)
-
-                Text("Your local Trail Profile needs a fresh start")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(theme.onBrandPrimary)
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-
-                Text("The saved record can’t be read safely. Discard it to begin again. No account or network connection is required.")
-                    .font(.body)
-                    .foregroundStyle(theme.onBrandSecondary)
-                    .multilineTextAlignment(.center)
-
-                Button("Discard unreadable record") {
-                    Task { @MainActor in
-                        await appModel.discardUnreadableHikingProfileData()
-                        startNativeOnboarding()
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(theme.onBrandAccent)
-                .foregroundStyle(theme.onBrandAccentForeground)
-                .accessibilityIdentifier("onboarding.recovery.discard")
+        OnboardingRecoveryView {
+            Task { @MainActor in
+                await appModel.discardUnreadableHikingProfileData()
+                startNativeOnboarding()
             }
-            .padding(28)
         }
     }
 
@@ -181,7 +149,7 @@ struct SuperwallOnboardingLoadingView: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [theme.brandFill, theme.brandFillBright],
+                colors: [theme.skyTop, theme.mint],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -192,27 +160,20 @@ struct SuperwallOnboardingLoadingView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 20) {
-                ZStack {
-                    Circle()
-                        .fill(theme.onBrandAccent.opacity(0.18))
-                        .frame(width: 112, height: 112)
-                    Image(systemName: "point.bottomleft.forward.to.point.topright.scurvepath")
-                        .font(.system(size: 42, weight: .semibold))
-                        .foregroundStyle(theme.onBrandAccent)
-                }
+                WanderfulMascot().frame(width: 112, height: 136)
 
                 VStack(spacing: 8) {
                     Text("Preparing your route setup")
                         .font(.title3.weight(.bold))
-                        .foregroundStyle(theme.onBrandPrimary)
+                        .foregroundStyle(theme.ink)
                     Text("Opening local setup…")
                         .font(.subheadline)
-                        .foregroundStyle(theme.onBrandSecondary)
+                        .foregroundStyle(theme.inkSecondary)
                         .multilineTextAlignment(.center)
                 }
 
                 ProgressView()
-                    .tint(theme.onBrandProgress)
+                    .tint(theme.meadowText)
             }
             .padding(28)
         }

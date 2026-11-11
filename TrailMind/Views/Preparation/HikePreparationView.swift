@@ -17,20 +17,21 @@ struct HikePreparationCard: View {
     var body: some View {
         Button { selected = route } label: {
             HStack(spacing: 16) {
-                Image(systemName: "backpack.fill").font(.title).foregroundStyle(theme.forest)
+                WanderfulIconImage(.hike, size: 32)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(LocalizedStringKey(route.activity == .hiking ? "Prepare for this hike" : "Prepare for this trip")).font(.headline)
+                    Text(LocalizedStringKey(route.activity == .hiking ? "Prepare for this hike" : "Prepare for this trip")).font(.wanderfulRowTitle)
                     Group {
                         if loadFailed { Text("Open to review your saved list.") }
                         else if let progress, progress.total > 0 { Text("\(progress.packed) of \(progress.total) packed") }
                         else { Text("Your list & departure checks") }
-                    }.font(.subheadline).foregroundStyle(theme.secondaryText)
+                    }.font(.subheadline).foregroundStyle(theme.inkSecondary)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").accessibilityHidden(true)
             }
             .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.mossSoft, in: RoundedRectangle(cornerRadius: 24))
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: TrailSpacing.radius))
+            .shadow(color: theme.cardShadow, radius: 14, y: 5)
         }
         .buttonStyle(.plain)
         .sheet(item: $selected, onDismiss: refresh) { selectedRoute in
@@ -78,17 +79,20 @@ struct HikePreparationView: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(route.title).font(.title2.bold())
+                        HStack(alignment: .center, spacing: 14) {
+                            WanderfulMascot().frame(width: 58, height: 72)
+                            Text(route.title).font(.trailSection).fixedSize(horizontal: false, vertical: true)
+                        }
                         Text("\(route.distanceKilometers.formatted(.number.precision(.fractionLength(1)).locale(locale))) km · \(route.durationHours.formatted(.number.precision(.fractionLength(1)).locale(locale))) hr")
-                            .font(.subheadline).foregroundStyle(theme.secondaryText)
+                            .font(.subheadline).foregroundStyle(theme.inkSecondary)
                         Text(LocalizedStringKey(progress.total > 0 && progress.packed == progress.total ? "Packing list complete" : "One thing at a time."))
-                            .font(.headline).foregroundStyle(theme.forest)
+                            .font(.wanderfulRowTitle).foregroundStyle(theme.meadowText)
                         Text("\(progress.packed) of \(progress.total) packed").font(.subheadline.monospacedDigit())
                         ProgressView(value: Double(progress.packed), total: Double(max(1, progress.total)))
-                            .tint(theme.forest).accessibilityLabel("Packing progress")
+                            .tint(theme.meadowText).accessibilityLabel("Packing progress")
                             .accessibilityValue("\(progress.packed) of \(progress.total) packed")
                     }.padding(.vertical, 8)
-                }.listRowBackground(theme.mossSoft)
+                }.listRowBackground(theme.mintSelected)
                 if let error {
                     Section { Text(LocalizedStringKey(error)).foregroundStyle(theme.warning) }
                 }
@@ -148,8 +152,8 @@ struct HikePreparationView: View {
                 }
             }
             .disabled(!loaded || blocked)
-            .scrollContentBackground(.hidden).background(theme.warmWhite)
-            .tint(theme.forest)
+            .wanderfulForm()
+            .tint(theme.meadowText)
             .navigationTitle("Pack & prepare").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task {
@@ -189,7 +193,7 @@ struct HikePreparationView: View {
                 }
             }
             .disabled(enriching)
-            if let enrichmentMessage { Text(LocalizedStringKey(enrichmentMessage)).font(.footnote).foregroundStyle(theme.secondaryText) }
+            if let enrichmentMessage { Text(LocalizedStringKey(enrichmentMessage)).font(.footnote).foregroundStyle(theme.inkSecondary) }
         } header: { Text("A little more personal") }
         footer: { Text("No weather, water, access, campsite or safety claim is generated. Departure date and personal needs are not shared.") }
     }
@@ -245,8 +249,8 @@ private struct PreparationRow: View {
             HStack(spacing: 4) {
                 Button(action: toggle) {
                     HStack(spacing: 12) {
-                        Image(systemName: packed ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(theme.forest)
-                        Text(item.localizedLabel(locale: locale)).strikethrough(packed).foregroundStyle(packed ? theme.secondaryText : theme.graphite)
+                        Image(systemName: packed ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(theme.meadowText)
+                        Text(item.localizedLabel(locale: locale)).strikethrough(packed).foregroundStyle(packed ? theme.inkSecondary : theme.ink)
                         Spacer(minLength: 0)
                     }.frame(minHeight: 48).contentShape(Rectangle())
                 }.buttonStyle(.plain)
@@ -262,7 +266,7 @@ private struct PreparationRow: View {
                     .accessibilityLabel(Text("Options for \(item.localizedLabel(locale: locale))"))
             }
             if showReason {
-                Text(LocalizedStringKey(item.reason)).font(.footnote).foregroundStyle(theme.secondaryText)
+                Text(LocalizedStringKey(item.reason)).font(.footnote).foregroundStyle(theme.inkSecondary)
                 if let source = item.source { Link(LocalizedStringKey(source.title), destination: source.url).font(.caption).frame(minHeight: 44) }
             }
         }

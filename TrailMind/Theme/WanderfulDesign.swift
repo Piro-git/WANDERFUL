@@ -178,3 +178,52 @@ struct WanderfulCardModifier: ViewModifier {
 extension View {
     func wanderfulCard() -> some View { modifier(WanderfulCardModifier()) }
 }
+
+/// Existing forms keep native pickers, toggles, sections and navigation while
+/// sharing the same page, type and content colours as the route screens.
+struct WanderfulFormModifier: ViewModifier {
+    @Environment(TrailTheme.self) private var theme
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background(theme.mint)
+            .fontDesign(.rounded)
+            .foregroundStyle(theme.ink)
+            .tint(theme.meadowText)
+            .environment(\.defaultMinListRowHeight, 52)
+            .listSectionSpacing(20)
+    }
+}
+
+extension View {
+    func wanderfulForm() -> some View { modifier(WanderfulFormModifier()) }
+}
+
+/// Reuse the custom icon whenever one exists; retain SF Symbols for other
+/// meanings, including weather and legal/provider attribution.
+struct WanderfulSymbol: View {
+    let symbol: String
+    var size: CGFloat = 24
+    private var icon: WanderfulIcon? {
+        switch symbol {
+        case "figure.hiking", "figure.walk", "shoeprints.fill": .hike
+        case "figure.run": .run
+        case "bicycle", "figure.outdoor.cycle": .bike
+        case "arrow.triangle.2.circlepath", "arrow.trianglehead.2.clockwise.rotate.90": .loop
+        case "ruler", "ruler.fill", "point.bottomleft.forward.to.point.topright.scurvepath": .pointToPoint
+        case "clock", "clock.fill": .clock
+        case "map", "map.fill": .map
+        case "bookmark", "bookmark.fill": .saved
+        case "person", "person.fill", "person.crop.circle": .profile
+        case "sparkles": .spark
+        case "calendar": .calendar
+        case "mountain.2", "mountain.2.fill": .ascent
+        case "shield.lefthalf.filled.badge.checkmark": .shield
+        default: nil
+        }
+    }
+    var body: some View {
+        if let icon { WanderfulIconImage(icon, size: size).dynamicTypeSize(.large) }
+        else { Image(systemName: symbol).dynamicTypeSize(.large).accessibilityHidden(true) }
+    }
+}

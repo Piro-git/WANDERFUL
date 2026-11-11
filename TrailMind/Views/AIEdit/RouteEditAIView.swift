@@ -3,6 +3,7 @@ import SwiftUI
 #if DEBUG
 struct RouteEditAIView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isInputFocused: Bool
     @State private var model: RouteEditViewModel
 
@@ -47,7 +48,7 @@ struct RouteEditAIView: View {
                             ProgressView()
                             Text("Rebalancing your route…")
                                 .font(.subheadline)
-                                .foregroundStyle(theme.secondaryText)
+                                .foregroundStyle(theme.inkSecondary)
                             Spacer()
                         }
                         .padding(.horizontal, 4)
@@ -55,14 +56,14 @@ struct RouteEditAIView: View {
                 }
                 .padding(TrailSpacing.page)
             }
-            .background(TrailBackground())
+            .background(theme.mint)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
                 inputBar
             }
             .onChange(of: model.messages.count) {
                 guard let last = model.messages.last else { return }
-                withAnimation(.smooth) {
+                withAnimation(reduceMotion ? nil : .smooth) {
                     proxy.scrollTo(last.id, anchor: .bottom)
                 }
             }
@@ -92,46 +93,52 @@ struct RouteEditAIView: View {
                 Task { await model.send(model.draft) }
             } label: {
                 Image(systemName: "arrow.up")
+                    .dynamicTypeSize(.large)
                     .font(.headline.weight(.bold))
                     .foregroundStyle(theme.onBrandPrimary)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 48, height: 48)
                     .background(theme.brandFill, in: Circle())
             }
             .buttonStyle(.plain)
             .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isWorking)
+            .accessibilityLabel("Send route change")
             .accessibilityIdentifier("copilot.send")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(.ultraThinMaterial)
+        .background(theme.surface)
     }
 }
 
 private struct CurrentRouteSummary: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(TrailTheme.self) private var theme
     let route: TrailRoute
 
     var body: some View {
-        HStack(spacing: 14) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
             MiniRouteGlyph(route: route)
                 .frame(width: 88, height: 82)
-                .background(theme.mossSoft.opacity(0.5), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(theme.mintSelected.opacity(0.5), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("CURRENT ROUTE")
                     .font(.caption2.weight(.bold))
                     .tracking(1)
-                    .foregroundStyle(theme.moss)
+                    .foregroundStyle(theme.meadowText)
                 Text(route.title)
-                    .font(.headline)
-                    .lineLimit(2)
+                    .font(.wanderfulRowTitle)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("\(route.distanceLabel) · +\(route.elevationLabel) · \(route.durationLabel)")
                     .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(theme.inkSecondary)
             }
             Spacer()
         }
-        .trailCard()
+        .wanderfulCard()
     }
 }
 
@@ -147,20 +154,23 @@ struct ChatBubble: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 if message.kind == .copilot {
-                    Label("Wanderful", systemImage: "sparkles")
+                    HStack(spacing: 8) {
+                        WanderfulMascot().frame(width: 32, height: 40)
+                        Text("Wanderful")
+                    }
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(theme.moss)
+                        .foregroundStyle(theme.meadowText)
                 }
                 Text(message.text)
                     .font(.body)
-                    .foregroundStyle(message.kind == .user ? theme.onBrandPrimary : theme.graphite)
+                    .foregroundStyle(message.kind == .user ? theme.onBrandPrimary : theme.ink)
             }
             .padding(15)
             .background(
                 message.kind == .user ? theme.brandFill : theme.surface,
                 in: RoundedRectangle(cornerRadius: 20, style: .continuous)
             )
-            .shadow(color: theme.forest.opacity(message.kind == .user ? 0 : 0.06), radius: 10, y: 5)
+            .shadow(color: theme.meadowText.opacity(message.kind == .user ? 0 : 0.06), radius: 10, y: 5)
 
             if message.kind == .copilot {
                 Spacer(minLength: 32)
@@ -179,10 +189,11 @@ struct QuickActionChip: View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(theme.forest)
+                .foregroundStyle(theme.meadowText)
                 .padding(.horizontal, 12)
-                .frame(height: 38)
-                .background(theme.mossSoft.opacity(0.64), in: Capsule())
+                .padding(.vertical, 12)
+                .frame(minHeight: 44)
+                .background(theme.mintSelected.opacity(0.64), in: Capsule())
         }
         .buttonStyle(.plain)
     }

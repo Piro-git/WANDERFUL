@@ -1,0 +1,18 @@
+{
+  "note": "Read-only exact OSM node query, 2026-11-11. Public metadata only, not an owner route export. No subject/wikidata/Commons link is present. Positive linked-media test uses a separately labelled synthetic mapping.",
+  "sourceURL": "https://api.openstreetmap.org/api/0.6/node/6297791485.json",
+  "license": "ODbL-1.0",
+  "attribution": "\u00a9 OpenStreetMap contributors",
+  "node": {
+    "type": "node",
+    "id": 6297791485,
+    "version": 2,
+    "timestamp": "2024-09-23T17:29:18Z",
+    "lat": 37.7288442,
+    "lon": -119.6131933,
+    "tags": {
+      "name": "Horsetail Fall viewing position",
+      "tourism": "viewpoint"
+    }
+  }
+}

@@ -73,7 +73,8 @@ struct RouteStopPhotoStrip: View {
             }
         }
         .task(id: route) {
-            let loaded = await photoService.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path, includesNearby: false)
+            let loaded = await photoService.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path,
+                                                       includesNearby: false, order: .stopOrder)
             if !Task.isCancelled { photos = loaded.filter { $0.placeName != nil } }
         }
         .sheet(item: $selectedSource) { item in

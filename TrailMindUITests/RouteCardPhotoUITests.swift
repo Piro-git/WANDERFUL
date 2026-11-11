@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class RouteCardPhotoUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
@@ -161,6 +162,53 @@ final class RouteCardPhotoUITests: XCTestCase {
             }
             app.terminate()
         }
+    }
+
+    @MainActor
+    func testNumberedSnapshotAcrossAppearances() {
+        for (variant, arguments) in [("light", ["--trailmind-ui-light-mode"]), ("dark", ["--trailmind-ui-dark-mode"]),
+            ("xxxl", ["--trailmind-ui-dark-mode", "--trailmind-ui-accessibility-xxxl", "-UIAccessibilityReduceMotionEnabled", "YES"])] {
+            let app = launch(extra: ["--card-photo-map-stops"] + arguments)
+            let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch
+            XCTAssertTrue(source.waitForExistence(timeout: 10))
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let y = source.frame.midY + 100
+            origin.withOffset(CGVector(dx: 350, dy: y)).press(forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
+            let page = app.descendants(matching: .any)["route.media.pageControl"]
+            XCTAssertTrue(waitForMap(page))
+            // The static map stays hidden from VoiceOver to avoid duplicate
+            // route actions. Verify the rendered berry pins in the screenshot.
+            var rendered = false
+            for _ in 0..<12 {
+                if Self.containsStopColour(app.screenshot().image) { rendered = true; break }
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+            XCTAssertTrue(rendered, "Wait for the numbered static map to render.")
+            capture(app, "round2-numbered-snapshot-" + variant)
+            app.terminate()
+        }
+    }
+
+    private static func containsStopColour(_ image: UIImage) -> Bool {
+        guard let source = image.cgImage else { return false }
+        let width = source.width, height = source.height
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = rgba.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+            return true
+        }
+        guard drawn else { return false }
+        var count = 0
+        for index in stride(from: 0, to: rgba.count, by: 4) {
+            let r = Int(rgba[index]), g = Int(rgba[index + 1]), b = Int(rgba[index + 2])
+            if (80...160).contains(r), (35...100).contains(g), (70...155).contains(b),
+               r - g > 25, b - g > 20 { count += 1 }
+        }
+        return count > 150
     }
 
     @MainActor

@@ -218,6 +218,15 @@ final class TrailTheme {
         increasedContrastDark: UIColor(white: 1, alpha: 0.5)
     )
 
+    /// Numbered stop markers: berry distinguishes them from green endpoints.
+    /// White numerals exceed 4.5:1 in both appearances, with a white map halo.
+    let mapStop = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x733D68),
+        dark: TrailTheme.hex(0x864F7B),
+        increasedContrastLight: TrailTheme.hex(0x59274F),
+        increasedContrastDark: TrailTheme.hex(0x59274F)
+    )
+
     private nonisolated static func hex(_ value: UInt32) -> UIColor {
         UIColor(
             red: CGFloat((value >> 16) & 0xFF) / 255,

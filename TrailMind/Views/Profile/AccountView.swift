@@ -2,6 +2,8 @@ import AuthenticationServices
 import SwiftUI
 
 struct AccountView: View {
+    @Environment(TrailTheme.self) private var theme
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
     @State private var status = ""
@@ -14,6 +16,10 @@ struct AccountView: View {
     var body: some View {
         Form {
             Section {
+                HStack(spacing: 14) {
+                    WanderfulIconImage(.profile, size: 32)
+                    Text("Account").font(.trailSection).foregroundStyle(theme.ink)
+                }.padding(.vertical, 8)
                 if isSignedIn {
                     Text("Signed in with Apple")
                     Button("Sign out") { beginSignOut() }
@@ -25,7 +31,8 @@ struct AccountView: View {
                     } onCompletion: { result in
                         completeSignIn(result)
                     }
-                    .frame(height: 48)
+                    .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                    .frame(height: 52)
                     .disabled(isWorking)
                     .accessibilityIdentifier("account.apple.signIn")
                 }
@@ -40,6 +47,7 @@ struct AccountView: View {
                 Text("Deletes Wanderful server account data and signs you out. Saved routes and packing lists on this iPhone stay here unless you delete them separately. Deleting your account does not cancel an App Store subscription. Manage subscriptions in your Apple account settings.")
             }
         }
+        .wanderfulForm()
         .navigationTitle("Account")
         .task { await refreshCredentialState() }
         .onChange(of: scenePhase) { _, phase in

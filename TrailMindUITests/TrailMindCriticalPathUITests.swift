@@ -284,6 +284,10 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         app.swipeUp()
         XCTAssertFalse(app.buttons["premium.entry"].exists)
 
+        // Round 1 intentionally hides the tab bar inside route detail.
+        let backToResults = app.navigationBars.buttons["Your routes"]
+        XCTAssertTrue(backToResults.waitForExistence(timeout: 5))
+        XCTAssertTrue(tap(backToResults, until: app.buttons["tab.profile"]))
         let profile = app.buttons["tab.profile"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
@@ -887,6 +891,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(tap(saveButton, untilLabel: "Remove from saved routes"))
 
         let savedTab = app.buttons["tab.saved"]
+        let backToResults = app.navigationBars.buttons["Your routes"]
+        XCTAssertTrue(backToResults.waitForExistence(timeout: 5))
+        XCTAssertTrue(tap(backToResults, until: savedTab))
         XCTAssertTrue(savedTab.waitForExistence(timeout: 5))
         XCTAssertTrue(
             tap(savedTab, until: element("saved.populatedState", in: app), timeout: 8)

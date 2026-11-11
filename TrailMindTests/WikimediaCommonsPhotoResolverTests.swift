@@ -86,6 +86,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
         }
         let photo = try await resolver.photo(for: fixtureStop(wikidataID: "Q42"))
         XCTAssertEqual(photo?.wikidataID, "Q42")
+        XCTAssertEqual(photo?.originalMedia, .raster)
         XCTAssertEqual(photo?.author, "Ada Hiker")
         XCTAssertEqual(photo?.licence, "CC BY 4.0")
         let cachedCount = await resolver.cachedCount()
@@ -110,6 +111,38 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
         let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
         let photo = try await resolver.photo(for: fixtureStop(wikidataID: nil))
         XCTAssertNil(photo)
+    }
+
+    func testHorsetailViewpointWithoutStructuredIdentityDoesNotSearchForWaterfall() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/osm-horsetail-viewpoint-photo-identity.json")
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        let node = try XCTUnwrap(payload["node"] as? [String: Any])
+        let tags = try XCTUnwrap(node["tags"] as? [String: String])
+        XCTAssertEqual(tags, ["name": "Horsetail Fall viewing position", "tourism": "viewpoint"])
+        let latitude = try XCTUnwrap(node["lat"] as? Double), longitude = try XCTUnwrap(node["lon"] as? Double)
+        CommonsURLProtocol.handler = { _ in
+            XCTFail("No structured media identity: no name search or waterfall substitution is allowed")
+            return Self.response([:])
+        }
+        let absent = try await WikimediaCommonsPhotoResolver(session: fixtureSession()).photo(for:
+            fixtureStop(id: "osm:node:6297791485", name: tags["name"]!, wikidataID: nil,
+                        latitude: latitude, longitude: longitude))
+        XCTAssertNil(absent)
+
+        // Positive control is synthetic: an explicit exact file mapping would
+        // permit a photo. The real OSM record above has no such mapping.
+        CommonsURLProtocol.handler = { request in
+            XCTAssertEqual(request.url?.host, "commons.wikimedia.org")
+            return Self.response(Self.commonsFixture(licence: "CC BY 4.0",
+                licenceURL: "https://creativecommons.org/licenses/by/4.0/", author: "Synthetic fixture author",
+                title: "File:Viewpoint.jpg", fileName: "Viewpoint.jpg"))
+        }
+        let linked = try await WikimediaCommonsPhotoResolver(session: fixtureSession()).photo(for:
+            fixtureStop(id: "osm:node:6297791485", name: tags["name"]!, wikidataID: nil,
+                        commonsFile: "Viewpoint.jpg", latitude: latitude, longitude: longitude))
+        XCTAssertEqual(linked?.sourceURL.lastPathComponent, "File:Viewpoint.jpg")
+        XCTAssertEqual(linked?.originalMedia, .raster)
     }
 
     func testRejectsACommonsPageWhoseFileNameDoesNotMatchWikidataP18() async throws {
@@ -296,6 +329,68 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
         }
     }
 
+    func testArchiveOriginalUsesRasterThumbnailAndKeepsExactIdentity() async throws {
+        for (file, mime) in [("Bridge.tif", "image/tiff"), ("Bridge.pdf", "application/pdf"), ("Bridge.svg", "image/svg+xml")] {
+            CommonsURLProtocol.handler = { request in
+                if request.url?.host == "www.wikidata.org" {
+                    return Self.response(Self.wikidataFixture(id: "Q97028828", file: file))
+                }
+                return Self.response(Self.archiveFixture(file: file, mime: mime))
+            }
+            let photo = try await WikimediaCommonsPhotoResolver(session: fixtureSession())
+                .photo(for: fixtureStop(name: "El Capitan Bridge", wikidataID: "Q97028828"))
+            XCTAssertEqual(photo?.sourceURL.lastPathComponent, "File:" + file)
+            XCTAssertEqual(photo?.imageURL.lastPathComponent, "1280px-" + file + ".png")
+            XCTAssertEqual(photo?.author, "Grogan, Brian C., creator")
+            XCTAssertEqual(photo?.originalMedia, .archivePreview)
+        }
+    }
+
+    func testPublicDomainWithoutLicenceURLUsesCommonsPageAndRequiresAuthor() async throws {
+        for licence in WikimediaCommonsPhotoResolver.publicDomainLicences.sorted() {
+            CommonsURLProtocol.handler = { _ in Self.response(Self.archiveFixture(licence: licence, licenceURL: "")) }
+            let photo = try await WikimediaCommonsPhotoResolver(session: fixtureSession())
+                .photo(for: fixtureStop(wikidataID: nil, commonsFile: "Bridge.tif"))
+            XCTAssertEqual(photo?.licence, licence)
+            XCTAssertEqual(photo?.licenceURL, photo?.sourceURL)
+            XCTAssertEqual(photo?.author, "Grogan, Brian C., creator")
+        }
+    }
+
+    func testArchivePreviewRejectsNonRasterUnknownLicenceAndMissingAuthor() async throws {
+        for mode in ["tiff", "pdf", "svg", "missing_thumbmime", "unknown_licence", "pd_prefix", "missing_author", "foreign_url"] {
+            CommonsURLProtocol.handler = { _ in
+                var payload = Self.archiveFixture(
+                    licence: mode == "unknown_licence" ? "Unknown" : mode == "pd_prefix" ? "PD-unknown" : "Public domain",
+                    licenceURL: mode == "foreign_url" ? "https://example.com/PD" : "",
+                    author: mode == "missing_author" ? "" : "Grogan, Brian C., creator")
+                var query = payload["query"] as! [String: Any], pages = query["pages"] as! [String: Any]
+                var page = pages["7"] as! [String: Any], info = (page["imageinfo"] as! [[String: Any]])[0]
+                if ["tiff", "pdf", "svg"].contains(mode) { info["thumbmime"] = "image/" + mode }
+                if mode == "missing_thumbmime" { info.removeValue(forKey: "thumbmime") }
+                page["imageinfo"] = [info]; pages["7"] = page; query["pages"] = pages; payload["query"] = query
+                return Self.response(payload)
+            }
+            let photo = try await WikimediaCommonsPhotoResolver(session: fixtureSession())
+                .photo(for: fixtureStop(wikidataID: nil, commonsFile: "Bridge.tif"))
+            XCTAssertNil(photo, mode)
+        }
+    }
+
+    private static func archiveFixture(file: String = "Bridge.tif", mime: String = "image/tiff",
+        licence: String = "CC BY 4.0", licenceURL: String = "https://creativecommons.org/licenses/by/4.0/",
+        author: String = "Grogan, Brian C., creator") -> [String: Any] {
+        // Synthetic exact-file response matching the HAER archive metadata shape.
+        var payload = commonsFixture(licence: licence, licenceURL: licenceURL, author: author,
+            title: "File:" + file, fileName: file)
+        var query = payload["query"] as! [String: Any], pages = query["pages"] as! [String: Any]
+        var page = pages["7"] as! [String: Any], info = (page["imageinfo"] as! [[String: Any]])[0]
+        info["mime"] = mime; info["thumbmime"] = "image/png"
+        info["thumburl"] = (info["thumburl"] as! String) + ".png"
+        page["imageinfo"] = [info]; pages["7"] = page; query["pages"] = pages; payload["query"] = query
+        return payload
+    }
+
     private func fixtureSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CommonsURLProtocol.self]
@@ -322,7 +417,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
 
     private static func commonsFixture(licence: String, licenceURL: String, author: String, title: String = "File:Example.jpg", fileName: String = "Example.jpg") -> [String: Any] {
         let metadata: [String: Any] = ["LicenseShortName": ["value": licence], "LicenseUrl": ["value": licenceURL], "Artist": ["value": author]]
-        let info: [String: Any] = ["mime": "image/jpeg", "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/\(fileName)/1280px-\(fileName)", "descriptionurl": "https://commons.wikimedia.org/wiki/File:\(fileName)", "extmetadata": metadata]
+        let info: [String: Any] = ["mime": "image/jpeg", "thumbmime": "image/jpeg", "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/\(fileName)/1280px-\(fileName)", "descriptionurl": "https://commons.wikimedia.org/wiki/File:\(fileName)", "extmetadata": metadata]
         return ["query": ["pages": ["7": ["title": title, "imageinfo": [info]]]]]
     }
 }

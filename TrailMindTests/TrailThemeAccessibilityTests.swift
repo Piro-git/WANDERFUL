@@ -5,6 +5,22 @@ import XCTest
 
 @MainActor
 final class TrailThemeAccessibilityTests: XCTestCase {
+    func testTrailBuddySurfacesAndNumberedStopMarkersMeetContrast() throws {
+        let theme = TrailTheme()
+        for appearance in appearanceTraits {
+            for background in [theme.mint, theme.field, theme.surface, theme.sand] {
+                for foreground in [theme.ink, theme.inkSecondary, theme.meadowText] {
+                    XCTAssertGreaterThanOrEqual(try contrastRatio(foreground: foreground, background: background,
+                        traits: appearance.traits), 4.5, "Trail Buddy text: " + appearance.name)
+                }
+            }
+            XCTAssertGreaterThanOrEqual(try contrastRatio(foreground: .white, background: theme.mapStop,
+                traits: appearance.traits), 4.5, "Numbered stop: " + appearance.name)
+            XCTAssertNotEqual(UIColor(theme.mapStop).resolvedColor(with: appearance.traits),
+                UIColor(theme.brandFill).resolvedColor(with: appearance.traits))
+        }
+    }
+
     func testCoreTextRolesMeetNormalTextContrastInEverySupportedAppearance() throws {
         let theme = TrailTheme()
         let roles: [(String, Color)] = [

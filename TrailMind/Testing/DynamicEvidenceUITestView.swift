@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Synthetic data only. Reachable only through the existing explicit simulator test launch.
 struct DynamicEvidenceUITestView: View {
+    @Environment(TrailTheme.self) private var theme
     private let route: TrailRoute = {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("TrailMindTests/Fixtures/dynamic-evidence-revised-offline.json")
@@ -140,7 +141,9 @@ struct DynamicEvidenceUITestView: View {
                             .padding(20)
                     }
                 }
+                .background(theme.mint)
                 .navigationTitle("Offline evidence check")
+                .navigationBarTitleDisplayMode(.inline)
             }
         }
     }
