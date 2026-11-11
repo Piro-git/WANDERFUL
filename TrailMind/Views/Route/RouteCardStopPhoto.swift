@@ -20,6 +20,49 @@ nonisolated struct RouteCardGalleryPhoto: @unchecked Sendable, Identifiable {
     var id: URL { photo.sourceURL }
 }
 
+extension RouteCardGalleryPhoto {
+    /// Preserve successful pages, but keep ordinary photos before archive previews.
+    static func mergingVisible(_ current: [Self], with incoming: [Self], limit: Int = 6, selectedID: URL? = nil) -> [Self] {
+        guard limit > 0 else { return [] }
+        var seen: Set<URL> = []
+        let unique = (current + incoming).filter { seen.insert($0.id).inserted }
+        let ordinary = unique.filter { !$0.photo.isArchivePreview }
+        let archives = unique.filter { $0.photo.isArchivePreview }
+        guard !ordinary.isEmpty else { return Array(archives.prefix(limit)) }
+        // Reserve an archive page when available, but do not let additional
+        // archive pages crowd out newly available ordinary photos.
+        let archiveSlots = min(archives.count, max(1, limit - ordinary.count), limit - 1)
+        var selectedArchives = Array(archives.prefix(archiveSlots))
+        if archiveSlots > 0, let selectedID,
+           let selected = archives.first(where: { $0.id == selectedID }),
+           !selectedArchives.contains(where: { $0.id == selectedID }) {
+            selectedArchives[archiveSlots - 1] = selected
+        }
+        return Array(ordinary.prefix(limit - archiveSlots)) + selectedArchives
+    }
+
+    static func remappedPage(_ page: Int?, from current: [Self], to updated: [Self]) -> Int? {
+        if let page, current.indices.contains(page),
+           let index = updated.firstIndex(where: { $0.id == current[page].id }) { return index }
+        // A non-nil zero on an empty gallery means the user interacted with the map.
+        if let page, page == current.count { return updated.count }
+        return updated.isEmpty ? nil : 0
+    }
+
+    static func mergingStops(_ current: [Self], with incoming: [Self], stops: [DynamicResearchStop], limit: Int = 6) -> [Self] {
+        var combined = current
+        for item in incoming where item.placeName != nil && !combined.contains(where: { $0.id == item.id }) {
+            guard combined.count < limit else { break }
+            combined.append(item)
+        }
+        return combined.sorted { left, right in
+            let leftIndex = stops.firstIndex { $0.id == left.photo.stopID } ?? stops.count
+            let rightIndex = stops.firstIndex { $0.id == right.photo.stopID } ?? stops.count
+            return leftIndex < rightIndex
+        }
+    }
+}
+
 enum RouteCardPhotoEligibility {
     static func stops(on route: TrailRoute) -> [DynamicResearchStop] {
         // These are the accepted, sourced stops displayed in the detail list.
@@ -41,8 +84,7 @@ enum RouteCardPhotoEligibility {
     }
 }
 
-/// Serial work keeps a long list of alternatives from starting parallel metadata
-/// requests and image decodes. The gallery's resolver cache is shared with this view.
+/// Shares bounded photo work and caches across route cards and detail views.
 actor RouteCardStopPhotoService {
     enum GalleryOrder { case routeCover, stopOrder }
     static let shared = RouteCardStopPhotoService(nearbySearch: usesNearbySearch ? .shared : nil)
@@ -63,11 +105,21 @@ actor RouteCardStopPhotoService {
     private var busy = false
     private var images: [String: UIImage] = [:]
     private var imageOrder: [String] = []
+    private struct ImageRequest {
+        let task: Task<UIImage, Error>
+        var waiters: Set<UUID>
+    }
+    private var imageRequests: [String: ImageRequest] = [:]
     private enum ResolvedPhoto {
         case available(CommonsRoutePhoto)
         case absent
     }
     private var resolvedPhotos: [DynamicResearchStop: ResolvedPhoto] = [:]
+    private struct ResolutionRequest {
+        let task: Task<CommonsRoutePhoto?, Error>
+        var waiters: Set<UUID>
+    }
+    private var resolutionRequests: [DynamicResearchStop: ResolutionRequest] = [:]
 
     init(
         resolver: WikimediaCommonsPhotoResolver = .shared,
@@ -119,86 +171,121 @@ actor RouteCardStopPhotoService {
         return nil
     }
 
-    /// Stop photos first, then photos geotagged near the route, with archive
-    /// previews last. The stop strip explicitly retains its original stop order.
-    /// Callers pass `RouteCardPhotoEligibility.stops(on:)` and the accepted route path.
-    /// Metadata is resolved serially; the selected images then download in parallel.
+    private enum GalleryEvent {
+        case stop(Int, RouteCardGalleryPhoto?)
+        case nearby([CommonsRoutePhoto])
+        case nearbyImage(Int, RouteCardGalleryPhoto?)
+    }
+
+    /// Compatibility entry point for callers that need the completed gallery.
     func loadGallery(stops: [DynamicResearchStop], path: [GeoPoint], limit: Int = 6, includesNearby: Bool = true,
                      order: GalleryOrder = .routeCover) async -> [RouteCardGalleryPhoto] {
-        guard limit > 0 else { return [] }
-        var selected: [(placeName: String?, photo: CommonsRoutePhoto)] = []
-        var archiveCount = 0
-        var coverCount = 0
-        do {
-            while busy {
-                try Task.checkCancellation()
-                try await Task.sleep(for: .milliseconds(80))
-            }
-            busy = true
-            defer { busy = false }
-
-            for stop in stops {
-                if order == .stopOrder ? selected.count >= limit : coverCount >= limit { break }
-                try Task.checkCancellation()
-                let stored = await MainActor.run { CommonsRoutePhotoGalleryModel.storedPhoto(for: stop) }
-                let photo: CommonsRoutePhoto?
-                if let stored {
-                    photo = stored
-                } else {
-                    photo = try? await resolvedPhoto(for: stop)
-                }
-                guard let photo, !selected.contains(where: { $0.photo.sourceURL == photo.sourceURL }) else { continue }
-                if photo.isArchivePreview {
-                    // Archives must not fill the candidate budget before a later
-                    // stop with an ordinary photo can be considered.
-                    guard archiveCount < limit else { continue }
-                    archiveCount += 1
-                } else { coverCount += 1 }
-                selected.append((stop.name, photo))
-            }
-
-            // A few spares replace images that fail to download or decode.
-            let candidateCount = order == .routeCover ? coverCount : selected.count
-            if includesNearby, candidateCount < limit + 2, let nearbySearch {
-                try Task.checkCancellation()
-                let nearby = await nearbySearch.photos(
-                    along: path,
-                    anchors: stops.map(\.coordinate),
-                    limit: limit + 2 - candidateCount
-                )
-                for photo in nearby where !selected.contains(where: { $0.photo.sourceURL == photo.sourceURL }) {
-                    selected.append((nil, photo))
-                }
-            }
-        } catch {
-            return []
-        }
-
-        let images = await withTaskGroup(of: (Int, UIImage?).self) { group in
-            for (index, item) in selected.enumerated() {
-                group.addTask {
-                    (index, try? await self.image(for: item.photo.imageURL, maximumPixelSize: Self.galleryPixelSize))
-                }
-            }
-            var images: [Int: UIImage] = [:]
-            for await (index, image) in group { images[index] = image }
-            return images
-        }
-        guard !Task.isCancelled else { return [] }
-        let decoded = selected.indices.compactMap { index in
-            images[index].map { RouteCardGalleryPhoto(placeName: selected[index].placeName, photo: selected[index].photo, image: $0) }
-        }
-        // Partition after decoding, so a surviving archive remains a valid
-        // first photo if every ordinary image failed. Stable within each group.
-        guard order == .routeCover else { return Array(decoded.prefix(limit)) }
-        let ordinary = decoded.filter { !$0.photo.isArchivePreview }
-        let archives = decoded.filter { $0.photo.isArchivePreview }
-        guard !ordinary.isEmpty else { return Array(archives.prefix(limit)) }
-        // Keep selected archives at the end of the page budget rather than
-        // letting extra nearby photos crowd them out. Always reserve a cover.
-        let trailing = Array(archives.prefix(limit - 1))
-        return Array(ordinary.prefix(limit - trailing.count)) + trailing
+        await loadGalleryUpdates(stops: stops, path: path, limit: limit, includesNearby: includesNearby, order: order) { _ in }
     }
+
+    /// Publishes successful pages as they arrive; the caller owns cancellation and UI state.
+    @discardableResult
+    func loadGalleryUpdates(stops: [DynamicResearchStop], path: [GeoPoint], limit: Int = 6,
+                            includesNearby: Bool = true, order: GalleryOrder = .routeCover,
+                            onUpdate: @MainActor @Sendable ([RouteCardGalleryPhoto]) -> Void) async -> [RouteCardGalleryPhoto] {
+        guard limit > 0 else { return [] }
+        // Backend references are validated before use and scheduled before metadata lookups.
+        var candidates: [(Int, DynamicResearchStop, CommonsRoutePhoto?)] = []
+        for (index, stop) in stops.enumerated() {
+            let stored = await MainActor.run { CommonsRoutePhotoGalleryModel.storedPhoto(for: stop) }
+            candidates.append((index, stop, stored))
+        }
+        candidates.sort { ($0.2 != nil ? 0 : 1, $0.0) < ($1.2 != nil ? 0 : 1, $1.0) }
+        var found: [(Int, RouteCardGalleryPhoto)] = []
+        var last: [RouteCardGalleryPhoto] = []
+        let result = await withTaskGroup(of: GalleryEvent.self) { group in
+            var next = 0
+            func enqueue() {
+                guard next < candidates.count else { return }
+                let (index, stop, stored) = candidates[next]
+                next += 1
+                group.addTask {
+                    do {
+                        try await self.acquireSlot()
+                        defer { Task { await self.releaseSlot() } }
+                        let photo: CommonsRoutePhoto?
+                        if let stored { photo = stored } else { photo = try await self.resolvedPhoto(for: stop) }
+                        guard let photo else { return .stop(index, nil) }
+                        let image = try await self.image(for: photo.imageURL, maximumPixelSize: Self.galleryPixelSize)
+                        try Task.checkCancellation()
+                        return .stop(index, RouteCardGalleryPhoto(placeName: stop.name, photo: photo, image: image))
+                    } catch { return .stop(index, nil) }
+                }
+            }
+            for _ in 0..<min(3, candidates.count) { enqueue() }
+            if includesNearby, let nearbySearch {
+                group.addTask {
+                    do {
+                        try await self.acquireSlot()
+                        defer { Task { await self.releaseSlot() } }
+                        return .nearby(await nearbySearch.photos(along: path, anchors: stops.map(\.coordinate), limit: limit + 2))
+                    } catch { return .nearby([]) }
+                }
+            }
+            for await event in group {
+                if Task.isCancelled { group.cancelAll(); continue }
+                switch event {
+                case .stop(let index, let item):
+                    if let item { found.append((index, item)) }
+                    enqueue()
+                case .nearby(let photos):
+                    for (index, photo) in photos.enumerated() {
+                        group.addTask {
+                            do {
+                                try await self.acquireSlot()
+                                defer { Task { await self.releaseSlot() } }
+                                let image = try await self.image(for: photo.imageURL, maximumPixelSize: Self.galleryPixelSize)
+                                try Task.checkCancellation()
+                                return .nearbyImage(stops.count + index, RouteCardGalleryPhoto(placeName: nil, photo: photo, image: image))
+                            } catch { return .nearbyImage(stops.count + index, nil) }
+                        }
+                    }
+                case .nearbyImage(let index, let item):
+                    if let item { found.append((index, item)) }
+                }
+                let ordered = found.sorted { $0.0 < $1.0 }
+                var seen: Set<URL> = []
+                let unique = ordered.map(\.1).filter { seen.insert($0.id).inserted }
+                if order == .stopOrder {
+                    last = Array(unique.prefix(limit))
+                } else {
+                    let ordinary = unique.filter { !$0.photo.isArchivePreview }
+                    let archives = unique.filter { $0.photo.isArchivePreview }
+                    // Do not publish an archive as cover while ordinary work remains.
+                    if ordinary.isEmpty { last = [] }
+                    else {
+                        let trailing = Array(archives.prefix(limit - 1))
+                        last = Array(ordinary.prefix(limit - trailing.count)) + trailing
+                    }
+                }
+                if !last.isEmpty { await onUpdate(last) }
+            }
+            if order == .routeCover && last.isEmpty && !Task.isCancelled {
+                var seen: Set<URL> = []
+                last = Array(found.sorted { $0.0 < $1.0 }.map(\.1).filter { seen.insert($0.id).inserted }.prefix(limit))
+                if !last.isEmpty { await onUpdate(last) }
+            }
+            return last
+        }
+        return Task.isCancelled ? [] : result
+    }
+
+    // One shared budget across cards and detail views; cancellation does not queue work forever.
+    private var activeSlots = 0
+    private func acquireSlot() async throws {
+        while activeSlots >= 4 {
+            try Task.checkCancellation()
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        try Task.checkCancellation()
+        activeSlots += 1
+    }
+    private func releaseSlot() { activeSlots -= 1 }
 
     private static let galleryPixelSize = 1_100
 
@@ -209,15 +296,71 @@ actor RouteCardStopPhotoService {
             case .absent: return nil
             }
         }
-        let photo = try await resolver.photo(for: stop)
-        resolvedPhotos[stop] = photo.map(ResolvedPhoto.available) ?? .absent
-        if resolvedPhotos.count > 48 { resolvedPhotos.removeAll(keepingCapacity: true) }
-        return photo
+        try Task.checkCancellation()
+        let waiter = UUID()
+        let request: Task<CommonsRoutePhoto?, Error>
+        if var existing = resolutionRequests[stop] {
+            existing.waiters.insert(waiter)
+            resolutionRequests[stop] = existing
+            request = existing.task
+        } else {
+            request = Task { try await resolver.photo(for: stop) }
+            resolutionRequests[stop] = ResolutionRequest(task: request, waiters: [waiter])
+        }
+        return try await withTaskCancellationHandler {
+            defer { releaseResolutionWaiter(waiter, stop: stop) }
+            let photo = try await request.value
+            try Task.checkCancellation()
+            resolvedPhotos[stop] = photo.map(ResolvedPhoto.available) ?? .absent
+            if resolvedPhotos.count > 48 { resolvedPhotos.removeAll(keepingCapacity: true) }
+            return photo
+        } onCancel: {
+            Task { await self.releaseResolutionWaiter(waiter, stop: stop) }
+        }
+    }
+
+    private func releaseResolutionWaiter(_ waiter: UUID, stop: DynamicResearchStop) {
+        guard var request = resolutionRequests[stop], request.waiters.remove(waiter) != nil else { return }
+        if request.waiters.isEmpty {
+            resolutionRequests[stop] = nil
+            request.task.cancel()
+        } else { resolutionRequests[stop] = request }
     }
 
     private func image(for url: URL, maximumPixelSize: Int = 520) async throws -> UIImage {
         let cacheKey = "\(maximumPixelSize):" + url.absoluteString
         if let cached = images[cacheKey] { return cached }
+        try Task.checkCancellation()
+        let waiter = UUID()
+        let request: Task<UIImage, Error>
+        if var existing = imageRequests[cacheKey] {
+            existing.waiters.insert(waiter)
+            imageRequests[cacheKey] = existing
+            request = existing.task
+        } else {
+            request = Task { try await self.fetchImage(for: url, maximumPixelSize: maximumPixelSize) }
+            imageRequests[cacheKey] = ImageRequest(task: request, waiters: [waiter])
+        }
+        return try await withTaskCancellationHandler {
+            defer { releaseImageWaiter(waiter, key: cacheKey) }
+            let image = try await request.value
+            try Task.checkCancellation()
+            return image
+        } onCancel: {
+            Task { await self.releaseImageWaiter(waiter, key: cacheKey) }
+        }
+    }
+
+    private func releaseImageWaiter(_ waiter: UUID, key: String) {
+        guard var request = imageRequests[key], request.waiters.remove(waiter) != nil else { return }
+        if request.waiters.isEmpty {
+            imageRequests[key] = nil
+            request.task.cancel()
+        } else { imageRequests[key] = request }
+    }
+
+    private func fetchImage(for url: URL, maximumPixelSize: Int) async throws -> UIImage {
+        let cacheKey = "\(maximumPixelSize):" + url.absoluteString
         var request = URLRequest(url: url)
         request.cachePolicy = .returnCacheDataElseLoad
         let limits = RouteTransportLimits(
@@ -264,6 +407,7 @@ struct RouteSuggestionCardRow: View {
     /// instead of pushing the detail view itself.
     private let onOpen: ((RouteSuggestion) -> Void)?
     @State private var gallery: [RouteCardGalleryPhoto] = []
+    @State private var galleryRoute: TrailRoute?
     @State private var galleryPage: Int?
     @State private var selectedSource: RouteCardGalleryPhoto?
 
@@ -302,14 +446,19 @@ struct RouteSuggestionCardRow: View {
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .shadow(color: theme.cardShadow, radius: 16, y: 6)
         .task(id: suggestion.route) {
-            gallery = []
-            galleryPage = nil
             let route = suggestion.route
-            let loaded = await photoService.loadGallery(
-                stops: RouteCardPhotoEligibility.stops(on: route),
-                path: route.path
-            )
-            if !Task.isCancelled { gallery = loaded; galleryPage = loaded.isEmpty ? nil : 0 }
+            if galleryRoute != route {
+                gallery = []
+                galleryPage = nil
+                galleryRoute = route
+            }
+            await photoService.loadGalleryUpdates(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path) { loaded in
+                guard !Task.isCancelled else { return }
+                let selectedID = galleryPage.flatMap { gallery.indices.contains($0) ? gallery[$0].id : nil }
+                let merged = RouteCardGalleryPhoto.mergingVisible(gallery, with: loaded, selectedID: selectedID)
+                galleryPage = RouteCardGalleryPhoto.remappedPage(galleryPage, from: gallery, to: merged)
+                gallery = merged
+            }
         }
         .sheet(item: $selectedSource) { item in
             CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
