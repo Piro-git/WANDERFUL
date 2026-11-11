@@ -174,6 +174,7 @@ struct RouteCardPhotoPager: View {
     var height: CGFloat = 250
     var showsComparison = true
     var interactiveMap = false
+    var onMapInteraction: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -268,7 +269,7 @@ struct RouteCardPhotoPager: View {
     @ViewBuilder
     private var mapPage: some View {
         if interactiveMap {
-            MapPreviewView(route: route, interactionModes: [.zoom])
+            MapPreviewView(route: route, interactionModes: [.zoom], onStopInteraction: onMapInteraction)
         } else {
             RouteMapSnapshotView(route: route)
         }
@@ -492,6 +493,7 @@ struct MapPreviewView: View {
     let route: TrailRoute
     var focusedStopID: String? = nil
     var interactionModes: MapInteractionModes = [.pan, .zoom]
+    var onStopInteraction: (() -> Void)? = nil
     @State private var position: MapCameraPosition = .automatic
     @State private var selectedStopID: String?
     @State private var mapSelectionID: String?
@@ -517,7 +519,10 @@ struct MapPreviewView: View {
                     Annotation("\(stop.number). \(stop.name)",
                                coordinate: CLLocationCoordinate2D(latitude: stop.coordinate.latitude, longitude: stop.coordinate.longitude),
                                anchor: .center) {
-                            Button { selectedStopID = stop.id } label: {
+                            Button {
+                                selectedStopID = stop.id
+                                onStopInteraction?()
+                            } label: {
                                 Text(stop.number.formatted(.number.locale(languageController.language.locale)))
                                     // A map glyph stays compact; the selected name scales above the map.
                                     .font(.system(size: 20, weight: .bold, design: .rounded))
@@ -553,7 +558,10 @@ struct MapPreviewView: View {
                 }
             }
             .onChange(of: mapSelectionID) { _, stopID in
-                if let stopID { selectedStopID = stopID }
+                if let stopID {
+                    selectedStopID = stopID
+                    onStopInteraction?()
+                }
             }
             .task(id: focusedStopID) {
                 selectedStopID = focusedStopID

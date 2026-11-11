@@ -14,7 +14,8 @@ struct RouteDetailPhotoPager: View {
     var body: some View {
         RouteCardPhotoPager(route: route, gallery: gallery, page: $page,
             sourceIdentifier: "route.detail.photoSource", onSource: { selectedSource = $0 },
-            height: 310, showsComparison: false, interactiveMap: true)
+            height: 310, showsComparison: false, interactiveMap: true,
+            onMapInteraction: { if gallery.isEmpty { page = 0 } })
             // A nil page means the initial map has not been touched. Mark map
             // interaction so the first incoming image does not interrupt it.
             .simultaneousGesture(DragGesture(minimumDistance: 3).onChanged { _ in

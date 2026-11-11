@@ -357,6 +357,14 @@ actor RouteCardStopPhotoService {
         }
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    /// Used only by the gated UI fixture to start its visible card after all
+    /// simulated competing galleries have joined the same image request.
+    func fixtureImageWaiterCount(for url: URL) -> Int {
+        imageRequests["\(Self.galleryPixelSize):" + url.absoluteString]?.waiters.count ?? 0
+    }
+    #endif
+
     private func releaseImageWaiter(_ waiter: UUID, key: String) {
         guard var request = imageRequests[key], request.waiters.remove(waiter) != nil else { return }
         if request.waiters.isEmpty {

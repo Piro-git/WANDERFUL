@@ -212,6 +212,121 @@ final class RouteCardPhotoUITests: XCTestCase {
     }
 
     @MainActor
+    func testVisibleCardRendersWhileDuplicateRequestsAreHeld() {
+        let app = launch(extra: ["--card-photo-contention"])
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        let began = Date()
+        let status = app.staticTexts["fixture.transport"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.contains("waiters=4"), status.label)
+        let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch
+        var rendered = false
+        let deadline = Date().addingTimeInterval(4)
+        while Date() < deadline {
+            if source.exists && Self.containsFixtureColour(app.screenshot().image) { rendered = true; break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        let elapsed = Date().timeIntervalSince(began)
+        print("PHOTO_VISIBLE_FIXTURE before-release=\(rendered) elapsed=\(elapsed) status=\(status.label)")
+        if rendered {
+            XCTAssertTrue(status.label.contains("pending=1"), status.label)
+            XCTAssertTrue(status.label.contains("responses=1"), status.label)
+        }
+        capture(app, "contention-before-release")
+        app.buttons["fixture.release"].tap()
+        if !rendered {
+            XCTAssertTrue(source.waitForExistence(timeout: 10))
+            print("PHOTO_VISIBLE_FIXTURE after-release=\(Date().timeIntervalSince(began))")
+        }
+        XCTAssertTrue(rendered, "First visible card should render its own image while duplicate requests wait")
+        app.terminate()
+    }
+
+    private static func containsFixtureColour(_ image: UIImage) -> Bool {
+        guard let source = image.cgImage else { return false }
+        let width = source.width, height = source.height
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = rgba.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+            return true
+        }
+        guard drawn else { return false }
+        var count = 0
+        for index in stride(from: 0, to: rgba.count, by: 4) {
+            if rgba[index] < 50 && rgba[index + 1] > 140 && rgba[index + 2] > 140 { count += 1 }
+        }
+        return count > 3_000
+    }
+
+    @MainActor
+    func testGatedPhotoAfterEarlyMarkerInteraction() {
+        for zoom in [false, true] {
+            let start = Date()
+            let app = launch(extra: ["--card-photo-map-stops", "--card-photo-gated"])
+            let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+            let transport = app.staticTexts["fixture.transport"]
+            XCTAssertTrue(transport.waitForExistence(timeout: 5))
+            let requested = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "pending=1"), object: transport)
+            XCTAssertEqual(XCTWaiter.wait(for: [requested], timeout: 10), .completed, transport.label)
+            print("PHOTO_PHASE first-card-and-request \(Date().timeIntervalSince(start)) \(transport.label)")
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch.exists)
+            card.tap()
+            let marker = app.buttons["route.stop.marker.1"]
+            XCTAssertTrue(marker.waitForExistence(timeout: 8))
+            let map = app.descendants(matching: .any)["route.detail.photos"]
+            if zoom { map.pinch(withScale: 1.3, velocity: 1) }
+            XCTAssertTrue(marker.waitForExistence(timeout: 5))
+            marker.tap()
+            let selected = app.descendants(matching: .any)["route.stop.selected"].firstMatch
+            XCTAssertTrue(selected.label.contains("1."))
+            let markerBefore = marker.frame
+            capture(app, "gated-before-release-map")
+            let release = app.buttons["fixture.release"]
+            XCTAssertTrue(release.isHittable)
+            let releasedAt = Date()
+            release.tap()
+            let response = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "responses=1"), object: transport)
+            XCTAssertEqual(XCTWaiter.wait(for: [response], timeout: 10), .completed, transport.label)
+            print("PHOTO_PHASE response \(Date().timeIntervalSince(releasedAt)) \(transport.label)")
+            let page = app.descendants(matching: .any)["route.media.pageControl"]
+            XCTAssertTrue(page.waitForExistence(timeout: 10), "Successful image must enter the gallery")
+            print("PHOTO_PHASE gallery \(Date().timeIntervalSince(releasedAt)) value=\(String(describing: page.value))")
+            XCTAssertTrue(String(describing: page.value).contains("Route map"), "The interacted map must stay selected")
+            XCTAssertTrue(selected.label.contains("1."))
+            XCTAssertTrue(marker.exists)
+            XCTAssertEqual(marker.frame.midX, markerBefore.midX, accuracy: 5)
+            XCTAssertEqual(marker.frame.midY, markerBefore.midY, accuracy: 5)
+            capture(app, "gated-after-release-map")
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let y = marker.frame.midY
+            origin.withOffset(CGVector(dx: 35, dy: y)).press(forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: 350, dy: y)))
+            let source = app.buttons["route.detail.photoSource"]
+            XCTAssertTrue(source.waitForExistence(timeout: 8), "The arrived photo must be selectable")
+            XCTAssertTrue(source.label.contains("Synthetic fixture author"))
+            print("PHOTO_PHASE photo-selected \(Date().timeIntervalSince(releasedAt))")
+            capture(app, "gated-selected-photo")
+            source.tap()
+            XCTAssertTrue(app.navigationBars["Photo source"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["route.commons.credit"].label.contains("Synthetic fixture author"))
+            app.buttons["Done"].tap()
+            origin.withOffset(CGVector(dx: 350, dy: y)).press(forDuration: 0.1,
+                thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
+            XCTAssertTrue(marker.waitForExistence(timeout: 8))
+            XCTAssertTrue(selected.label.contains("1."))
+            XCTAssertEqual(marker.frame.midX, markerBefore.midX, accuracy: 5)
+            XCTAssertEqual(marker.frame.midY, markerBefore.midY, accuracy: 5)
+            capture(app, "gated-returned-map")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testDetailPagerMapHasInteractiveStopMarkers() {
         let app = launch(extra: ["--card-photo-map-stops"])
         let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch

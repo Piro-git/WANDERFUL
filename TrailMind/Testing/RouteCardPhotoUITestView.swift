@@ -6,6 +6,9 @@ import UIKit
 struct RouteCardPhotoUITestView: View {
     private let suggestion: RouteSuggestion
     private let service: RouteCardStopPhotoService
+    @State private var transportStatus = "waiting"
+    @State private var showContentionCard = false
+    @State private var contentionWaiters = 0
 
     init(route: TrailRoute) {
         let args = ProcessInfo.processInfo.arguments
@@ -75,29 +78,107 @@ struct RouteCardPhotoUITestView: View {
         URLProtocol.registerClass(CardPhotoFixtureProtocol.self)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CardPhotoFixtureProtocol.self]
+        if args.contains("--card-photo-gated") || args.contains("--card-photo-contention") {
+            configuration.timeoutIntervalForRequest = 60
+            configuration.timeoutIntervalForResource = 60
+        }
         service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: configuration))
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                RouteSuggestionCardRow(suggestion: suggestion, researchPresentation: nil, photoService: service)
-                    .padding(20)
+                if !ProcessInfo.processInfo.arguments.contains("--card-photo-contention") || showContentionCard {
+                    RouteSuggestionCardRow(suggestion: suggestion, researchPresentation: nil, photoService: service)
+                        .padding(20)
+                }
             }
             .navigationTitle("Offline card fixture")
+        }
+        .overlay(alignment: .bottom) {
+            if ProcessInfo.processInfo.arguments.contains("--card-photo-gated") || ProcessInfo.processInfo.arguments.contains("--card-photo-contention") {
+                HStack {
+                    Text(transportStatus + " waiters=\(contentionWaiters)").accessibilityIdentifier("fixture.transport")
+                    Button("Release fixture image") { CardPhotoFixtureProtocol.release() }
+                        .accessibilityIdentifier("fixture.release")
+                }.padding(8).background(.white)
+            }
+        }
+        .task {
+            let args = ProcessInfo.processInfo.arguments
+            guard args.contains("--card-photo-gated") || args.contains("--card-photo-contention") else { return }
+            if args.contains("--card-photo-contention") {
+                let stop = suggestion.route.dynamicResearchStops[0]
+                let blocker = DynamicResearchStop(id: stop.id, name: stop.name, category: stop.category,
+                    wikidataId: nil, commonsFile: "Blocking_UI_fixture.png", coordinate: stop.coordinate, source: stop.source,
+                    photo: .init(url: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Blocking_UI_fixture.png/480px-Blocking_UI_fixture.png")!,
+                        sourceURL: URL(string: "https://commons.wikimedia.org/wiki/File:Blocking_UI_fixture.png")!,
+                        license: "CC BY 4.0", licenseURL: URL(string: "https://creativecommons.org/licenses/by/4.0/")!,
+                        credit: "Synthetic fixture author", placeSourceURL: stop.source.url))
+                for _ in 0..<4 {
+                    Task { await service.loadGallery(stops: [blocker], path: [], includesNearby: false) }
+                }
+                // A bounded wait for the actual shared-request waiters, not a timing guess.
+                let deadline = Date().addingTimeInterval(10)
+                while !Task.isCancelled && Date() < deadline {
+                    contentionWaiters = await service.fixtureImageWaiterCount(for: blocker.photo!.url)
+                    if contentionWaiters == 4 { break }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                showContentionCard = true
+            }
+            while !Task.isCancelled {
+                transportStatus = CardPhotoFixtureProtocol.status()
+                try? await Task.sleep(for: .milliseconds(100))
+            }
         }
     }
 }
 
-private nonisolated final class CardPhotoFixtureProtocol: URLProtocol {
+private nonisolated final class CardPhotoFixtureProtocol: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var pending: [CardPhotoFixtureProtocol] = []
+    nonisolated(unsafe) private static var requests = 0
+    nonisolated(unsafe) private static var responses = 0
+    nonisolated(unsafe) private static var released = false
+
+    static func status() -> String {
+        lock.lock(); defer { lock.unlock() }
+        return "requests=\(requests) pending=\(pending.count) responses=\(responses) mime=image/png"
+    }
+    static func release() {
+        lock.lock(); released = true
+        let work = pending; pending.removeAll(); lock.unlock()
+        DispatchQueue.global().async {
+            for item in work { item.respond() }
+        }
+    }
+    private func respond() {
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+            headerFields: ["Content-Type": "image/png"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.imageData)
+        client?.urlProtocolDidFinishLoading(self)
+        Self.lock.lock(); Self.responses += 1; Self.lock.unlock()
+    }
     nonisolated(unsafe) static var imageData = Data()
     override class func canInit(with request: URLRequest) -> Bool {
         request.url?.host == "upload.wikimedia.org" &&
-            request.url?.lastPathComponent.contains("Synthetic_UI_fixture.png") == true
+            (request.url?.lastPathComponent.contains("Synthetic_UI_fixture.png") == true ||
+             request.url?.lastPathComponent.contains("Blocking_UI_fixture.png") == true)
     }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("--card-photo-gated") || args.contains("--card-photo-contention") {
+            let fast = args.contains("--card-photo-contention") && request.url?.path.contains("Synthetic_UI_fixture.png") == true
+            Self.lock.lock(); Self.requests += 1
+            let shouldRespond = Self.released || fast
+            if !shouldRespond { Self.pending.append(self) }
+            Self.lock.unlock()
+            if shouldRespond { respond() }
+            return
+        }
         // Intentionally pending until cancellation; exercises navigation during a slow request.
         if args.contains("--card-photo-slow") { return }
         if args.contains("--card-photo-offline") {
@@ -111,6 +192,8 @@ private nonisolated final class CardPhotoFixtureProtocol: URLProtocol {
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
-    override func stopLoading() {}
+    override func stopLoading() {
+        Self.lock.lock(); Self.pending.removeAll { $0 === self }; Self.lock.unlock()
+    }
 }
 #endif
