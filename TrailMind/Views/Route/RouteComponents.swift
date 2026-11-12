@@ -175,6 +175,9 @@ struct RouteCardPhotoPager: View {
     var showsComparison = true
     var interactiveMap = false
     var onMapInteraction: (() -> Void)? = nil
+    /// Space kept clear at the bottom, e.g. for the detail's drawn ridge.
+    var bottomInset: CGFloat = 0
+    var sourceButtonAlignment: Alignment = .topTrailing
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -223,7 +226,7 @@ struct RouteCardPhotoPager: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .padding(.top, 40)
-                        .padding(.bottom, gallery.isEmpty ? 16 : 54)
+                        .padding(.bottom, (gallery.isEmpty ? 16 : 54) + bottomInset)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
                         .allowsHitTesting(false)
@@ -239,7 +242,7 @@ struct RouteCardPhotoPager: View {
                         .padding(.trailing, 60)
                 }
             }
-            .overlay(alignment: .topTrailing) {
+            .overlay(alignment: sourceButtonAlignment) {
                 if let currentPhoto, let onSource {
                     Button { onSource(currentPhoto) } label: {
                         Image(systemName: "info")
@@ -252,10 +255,11 @@ struct RouteCardPhotoPager: View {
                     .accessibilityLabel(sourceLabel(currentPhoto))
                     .accessibilityIdentifier(sourceIdentifier)
                     .padding(12)
+                    .padding(.bottom, sourceButtonAlignment.vertical == .bottom ? bottomInset - 4 : 0)
                 }
             }
             .overlay(alignment: .bottom) {
-                if !gallery.isEmpty { pageControl.padding(.bottom, 8) }
+                if !gallery.isEmpty { pageControl.padding(.bottom, 8 + bottomInset) }
             }
             if let currentPhoto, dynamicTypeSize.isAccessibilitySize {
                 photoCredit(currentPhoto)
@@ -270,6 +274,8 @@ struct RouteCardPhotoPager: View {
     private var mapPage: some View {
         if interactiveMap {
             MapPreviewView(route: route, interactionModes: [.zoom], onStopInteraction: onMapInteraction)
+                // Keeps MapKit's legal notice and attribution above any drawn overlay.
+                .safeAreaPadding(.bottom, bottomInset)
         } else {
             RouteMapSnapshotView(route: route)
         }
