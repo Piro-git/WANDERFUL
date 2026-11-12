@@ -30,6 +30,8 @@ Approved by the owner in chat via two HTML mockups (layout v2 in valley green; c
 - Remaining UI suites (critical path, research variants, guide story, saved photos) were not re-run.
 - Owner device test (2026-11-12): opening a saved route crashed the Debug build with a main-thread stack overflow while SwiftUI instantiated the detail's view-type metadata (the simulator did not reproduce it). Fixed by splitting the valley content into three type-erased groups; keep new sections inside these groups rather than adding them to one long VStack.
 - Owner feedback (2026-11-12): taller hero (450 pt) with a 56 pt ridge; caption/dots/source button in one low row. Daylight was shown in the phone's zone (a Yosemite sunset read 1:49 AM in Germany): now uses the route's zone via `MKReverseGeocodingRequest`, only when the phone's zone is implausible for the start longitude, never in UI tests (the UI-test URL fixture stalled navigation while the lookup ran). Weather tile stays behind `ROUTE_WEATHER_ENABLED` (off in Development); the owner's phone build enables it via a command-line build setting.
+- Weather gate is now `TrailMindBackendConfiguration.routeWeatherEnabled()` (signed flag plus a reachable backend, including the owner phone lane). Stops without a Commons photo may show a nearby geotagged photo (≤ 600 m), always labelled "Nearby".
+- `RouteCardPhotoUITests/testStopListOpensSourcedMapMarkersForLoopAndPointToPoint` is flaky on this branch (2 of 4 recent runs failed, each at a different step); not fixed.
 - Not validated: VoiceOver spoken output, live weather/research data.
 
 ## Remaining and next action

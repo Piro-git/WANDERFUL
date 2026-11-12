@@ -432,7 +432,7 @@ struct RouteDetailView: View {
         }
         .sheet(isPresented: $showsWeather) {
             detailSheet(title: copy.text("Weather", "Wetter"), isPresented: $showsWeather) {
-                if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {
+                if TrailMindBackendConfiguration.routeWeatherEnabled() {
                     RouteWeatherCard(route: route, initialForecast: weatherForecast, onForecast: { weatherForecast = $0 })
                 }
             }
@@ -568,7 +568,7 @@ struct RouteDetailView: View {
                 ValleySectionTitle(title: copy.text("Before you go", "Bevor du losgehst"))
                 RouteBeforeYouGoSection(
                     route: route, copy: copy,
-                    showsWeather: WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true,
+                    showsWeather: TrailMindBackendConfiguration.routeWeatherEnabled(),
                     forecast: weatherForecast,
                     conditions: currentConditions,
                     showsConditionsCheck: !route.dynamicResearchStops.isEmpty || route.localConditions != nil,

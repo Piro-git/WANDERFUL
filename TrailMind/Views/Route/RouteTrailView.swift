@@ -179,7 +179,8 @@ struct RouteTrailView: View {
                         .foregroundStyle(WanderfulSticker.inkSecondary)
                 }
                 if let photo {
-                    Text("© \(photo.photo.author) · \(photo.photo.licence)")
+                    Text((photo.placeName == nil ? copy.text("Nearby · ", "In der Nähe · ") : "")
+                         + "© \(photo.photo.author) · \(photo.photo.licence)")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(WanderfulSticker.inkSecondary)
                         .lineLimit(isLinear ? nil : 1)
@@ -231,7 +232,10 @@ struct RouteTrailView: View {
         if let km = stop.alongRouteKilometers {
             parts.append(copy.text("at km ", "bei km ") + copy.number((km * 10).rounded() / 10))
         }
-        if let photo = photos[stop.id] { parts.append("© \(photo.photo.author), \(photo.photo.licence)") }
+        if let photo = photos[stop.id] {
+            if photo.placeName == nil { parts.append(copy.text("photo taken nearby", "Foto aus der Nähe")) }
+            parts.append("© \(photo.photo.author), \(photo.photo.licence)")
+        }
         return parts.joined(separator: ", ")
     }
 
@@ -249,6 +253,15 @@ struct RouteTrailView: View {
             guard !Task.isCancelled else { return }
             for item in loaded where item.placeName != nil && photos[item.photo.stopID] == nil {
                 photos[item.photo.stopID] = item
+            }
+        }
+        // Stops without their own photo may show one taken close by, e.g. a waterfall
+        // seen from a viewpoint. Bounded to the first few stops shown.
+        for stop in eligible.prefix(8) where photos[stop.id] == nil {
+            guard !Task.isCancelled else { return }
+            let taken = Set(photos.values.map(\.photo.imageURL))
+            if let nearby = await photoService.nearbyPhoto(for: stop, excluding: taken), !Task.isCancelled {
+                photos[stop.id] = nearby
             }
         }
     }
