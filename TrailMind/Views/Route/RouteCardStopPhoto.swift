@@ -275,6 +275,21 @@ actor RouteCardStopPhotoService {
     // image and nearby-search tasks hold slots; shared waiters do not consume them.
     // Cancellation does not queue work forever.
     private var activeSlots = 0
+    /// A Commons photo geotagged within a few hundred metres of a stop that has no
+    /// photo of its own. It is not linked to the stop, so callers label it "nearby".
+    func nearbyPhoto(for stop: DynamicResearchStop, excluding taken: Set<URL>) async -> RouteCardGalleryPhoto? {
+        guard let nearbySearch, stop.coordinate.isValid else { return nil }
+        do {
+            try await acquireSlot()
+            defer { releaseSlot() }
+            let candidates = await nearbySearch.photos(along: [], anchors: [stop.coordinate], limit: 4)
+            guard let photo = candidates.first(where: { !taken.contains($0.imageURL) && !$0.isArchivePreview }) else { return nil }
+            let image = try await image(for: photo.imageURL, maximumPixelSize: Self.galleryPixelSize)
+            try Task.checkCancellation()
+            return RouteCardGalleryPhoto(placeName: nil, photo: photo, image: image)
+        } catch { return nil }
+    }
+
     private func acquireSlot() async throws {
         while activeSlots >= 4 {
             try Task.checkCancellation()
