@@ -28,7 +28,8 @@ Approved by the owner in chat via two HTML mockups (layout v2 in valley green; c
 - Full `TrailMindTests` run: 1,081 passed, 9 failed. A targeted rerun reproduced the same 9, all outside this change: StoreKit catalog/lifecycle (3, test catalog not exposed in the simulator), research planner/coordinator/client contract expectations (5), and `RoutePlanningEvidenceTests.testNativeConditionCardsRenderAtStandardAndAccessibilitySizes` (crashes rendering the unchanged `RouteLocalConditionsView` without a `TrailTheme` environment). Not fixed here.
 - Light and dark simulator screenshots of the detail and the details sheet were reviewed (synthetic offline fixture, unverified route, so no bottom actions shown).
 - Remaining UI suites (critical path, research variants, guide story, saved photos) were not re-run.
-- Not validated: VoiceOver spoken output, a real device, live weather/research data.
+- Owner device test (2026-11-12): opening a saved route crashed the Debug build with a main-thread stack overflow while SwiftUI instantiated the detail's view-type metadata (the simulator did not reproduce it). Fixed by splitting the valley content into three type-erased groups; keep new sections inside these groups rather than adding them to one long VStack.
+- Not validated: VoiceOver spoken output, live weather/research data.
 
 ## Remaining and next action
 
