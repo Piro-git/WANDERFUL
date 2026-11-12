@@ -484,7 +484,29 @@ struct RouteDetailView: View {
 
     // MARK: Valley content
 
+    // Each group is type-erased: one long VStack of every section produced a
+    // generic view type so deep that instantiating its metadata overflowed the
+    // main-thread stack in Debug builds on device (crash when opening a saved route).
     private var valleyContent: some View {
+        VStack(alignment: .leading, spacing: 30) {
+            AnyView(overviewSections)
+            AnyView(storySections)
+            AnyView(planningSections)
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 28)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .top) {
+            VStack(spacing: 0) {
+                // Short blend: white text below the title stays at or above 4.5:1.
+                LinearGradient(colors: [theme.valleyTop, theme.valleyBottom], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 160)
+                theme.valleyBottom
+            }
+        }
+    }
+
+    private var overviewSections: some View {
         VStack(alignment: .leading, spacing: 30) {
             header
             notices
@@ -511,6 +533,11 @@ struct RouteDetailView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var storySections: some View {
+        VStack(alignment: .leading, spacing: 30) {
             let badges = copy.wishBadges()
             if !badges.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
@@ -529,6 +556,11 @@ struct RouteDetailView: View {
                 }
             }
             if route.days.count > 1 { dayByDay }
+        }
+    }
+
+    private var planningSections: some View {
+        VStack(alignment: .leading, spacing: 30) {
             VStack(alignment: .leading, spacing: 12) {
                 ValleySectionTitle(title: copy.text("Before you go", "Bevor du losgehst"))
                 RouteBeforeYouGoSection(
@@ -552,17 +584,6 @@ struct RouteDetailView: View {
             }
             if premiumAccess.canOfferPremium(after: route) {
                 PremiumInvitationView(route: route)
-            }
-        }
-        .padding(.horizontal, 18)
-        .padding(.bottom, 28)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(alignment: .top) {
-            VStack(spacing: 0) {
-                // Short blend: white text below the title stays at or above 4.5:1.
-                LinearGradient(colors: [theme.valleyTop, theme.valleyBottom], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 160)
-                theme.valleyBottom
             }
         }
     }
