@@ -106,6 +106,8 @@ struct RouteBeforeYouGoSection: View {
 struct RouteDaylightSummary: Equatable {
     let daylight: RouteDetailInsights.Daylight
     let dayLabel: String
+    /// Times are shown in the route's own time zone, never the phone's.
+    let timeZone: TimeZone
 }
 
 // MARK: Tiles
@@ -294,7 +296,9 @@ struct RouteDaylightTile: View {
     }
 
     private func time(_ date: Date) -> String {
-        date.formatted(.dateTime.hour().minute().locale(copy.language.locale))
+        var style = Date.FormatStyle(date: .omitted, time: .shortened, locale: copy.language.locale)
+        style.timeZone = summary.timeZone
+        return date.formatted(style)
     }
 }
 
