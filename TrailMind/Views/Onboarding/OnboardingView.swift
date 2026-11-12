@@ -9,6 +9,7 @@ struct OnboardingView: View {
         case effort
         case interests
         case trust
+        case onlinePlanning = "online-planning"
         case ready
 
         var id: Self { self }
@@ -21,7 +22,7 @@ struct OnboardingView: View {
             case .routeShape: "OnboardingRouteShapeJourney"
             case .effort: "OnboardingAvoidancesJourney"
             case .interests: "OnboardingExperiencesJourney"
-            case .trust: "OnboardingTrustJourney"
+            case .trust, .onlinePlanning: "OnboardingTrustJourney"
             case .ready: "OnboardingProfileJourney"
             }
         }
@@ -40,7 +41,7 @@ struct OnboardingView: View {
                 "A woodland route leans away from a steep climb, long road, and repeated switchbacks."
             case .interests:
                 "A quiet forest opens onto a waterfall, alpine lake, viewpoint, hut, and peaks."
-            case .trust:
+            case .trust, .onlinePlanning:
                 "A mapped route and compass overlook mountains with changing sun and rain."
             case .ready:
                 "A hiker reviews a complete route through forest, lake, and mountain viewpoints."
@@ -276,8 +277,10 @@ struct OnboardingView: View {
     }
 
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     @Binding private var isComplete: Bool
     @State private var selectedPage: Int
     @State private var direction = 1
@@ -331,6 +334,12 @@ struct OnboardingView: View {
             body: "Wanderful combines AI-assisted planning with routed geometry and estimated stats. Review the route and current conditions before starting."
         ),
         Page(
+            step: .onlinePlanning,
+            eyebrow: "ONLINE PLANNING",
+            title: "Allow once, then just plan.",
+            body: "To turn your words into a real route, three services work together."
+        ),
+        Page(
             step: .ready,
             eyebrow: "YOUR TRAIL PROFILE",
             title: "Meet the starting point for your adventures.",
@@ -381,7 +390,7 @@ struct OnboardingView: View {
                             OnboardingPageContainer(
                                 page: currentPage,
                                 title: displayedTitle,
-                                body: currentPage.body
+                                body: displayedBody
                             ) {
                                 stepContent
                             }
@@ -646,6 +655,12 @@ struct OnboardingView: View {
                 OnboardingSoFarCard(summary: soFarSummary)
             }
 
+        case .onlinePlanning:
+            OnboardingOnlinePlanningContent(
+                copy: OnlinePlanningConsentCopy(language: languageController.language),
+                isGranted: allowsOnlinePlanning
+            )
+
         case .ready:
             VStack(alignment: .leading, spacing: 16) {
                 currentStepIllustration
@@ -672,8 +687,37 @@ struct OnboardingView: View {
         }
     }
 
+    private var allowsOnlinePlanning: Bool { OnlinePlanningConsent.isGranted(storedVersion: consentVersion) }
+    private var isOnlinePlanningAsk: Bool { currentPage.step == .onlinePlanning && !allowsOnlinePlanning }
+    private var isGerman: Bool { languageController.language == .german }
+
+    private func primaryTapped() {
+        // On the online planning step the primary button is the explicit permission.
+        if isOnlinePlanningAsk {
+            consentVersion = OnlinePlanningConsent.currentVersion
+        }
+        moveForward()
+    }
+
     private var primaryAction: some View {
-        Button(action: moveForward) {
+        VStack(spacing: 2) {
+            primaryButton
+            if isOnlinePlanningAsk {
+                Button(isGerman ? "Später" : "Not now", action: moveForward)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(theme.ink)
+                    .frame(minHeight: 44)
+                    .accessibilityHint(isGerman
+                        ? "Fährt ohne Erlaubnis fort. Wanderful fragt vor deiner ersten Routenanfrage."
+                        : "Continues without permission. Wanderful asks before your first route request.")
+                    .accessibilityIdentifier("onboarding.onlinePlanning.later")
+                    .padding(.bottom, 6)
+            }
+        }
+    }
+
+    private var primaryButton: some View {
+        Button(action: primaryTapped) {
             HStack(spacing: 12) {
                 Text(dynamicTypeSize.isAccessibilitySize ? compactPrimaryActionTitle : primaryActionTitle)
                     .multilineTextAlignment(.leading)
@@ -693,14 +737,15 @@ struct OnboardingView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 22)
         .padding(.top, 10)
-        .padding(.bottom, 14)
+        .padding(.bottom, isOnlinePlanningAsk ? 0 : 14)
         .accessibilityLabel(primaryActionTitle)
         .accessibilityHint(primaryActionHint)
         .accessibilityIdentifier("onboarding.continue")
     }
 
     private var compactPrimaryActionTitle: String {
-        switch currentPage.step {
+        if isOnlinePlanningAsk { return isGerman ? "Erlauben" : "Allow" }
+        return switch currentPage.step {
         case .welcome: "Make it mine"
         case .ready: "Plan route"
         default: "Continue"
@@ -708,18 +753,24 @@ struct OnboardingView: View {
     }
 
     private var primaryActionTitle: String {
-        switch currentPage.step {
+        if isOnlinePlanningAsk { return isGerman ? "Online-Planung erlauben" : "Allow online planning" }
+        return switch currentPage.step {
         case .welcome: "Make it mine"
-        case .trust: "Build my Trail Profile"
+        case .onlinePlanning: "Build my Trail Profile"
         case .ready: "Plan my first route"
         default: "Continue building my day"
         }
     }
 
     private var primaryActionHint: String {
-        switch currentPage.step {
+        if isOnlinePlanningAsk {
+            return isGerman
+                ? "Erlaubt die Online-Planung für deine Routenanfragen. Du kannst sie im Profil ausschalten."
+                : "Allows online planning for your route requests. You can turn it off in Profile."
+        }
+        return switch currentPage.step {
         case .welcome: "Starts optional personalization."
-        case .trust: "Shows the Trail Profile recap."
+        case .onlinePlanning: "Shows the Trail Profile recap."
         case .ready: "Saves these optional defaults locally and opens route planning."
         default: "Continues with the current choice. I don’t know yet is a complete answer."
         }
@@ -734,8 +785,15 @@ struct OnboardingView: View {
         )
     }
 
+    private var displayedBody: String {
+        guard currentPage.step == .onlinePlanning, isGerman else { return currentPage.body }
+        return "Damit aus deinen Worten eine echte Route wird, arbeiten drei Dienste zusammen."
+    }
+
     private var displayedTitle: String {
         switch currentPage.step {
+        case .onlinePlanning:
+            isGerman ? "Einmal erlauben, dann einfach planen." : currentPage.title
         case .distance:
             switch draft.activity {
             case .hiking: "What feels like a comfortable hiking day?"

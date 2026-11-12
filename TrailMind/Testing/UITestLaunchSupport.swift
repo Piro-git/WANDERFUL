@@ -62,6 +62,14 @@ struct UITestLaunchComposition {
             preconditionFailure("Unknown TrailMind UI-test scenario.")
         }
 
+        // Online planning permission persists for real users; every UI test starts
+        // without it unless the test opts in.
+        if arguments.contains("--trailmind-ui-online-planning-allowed") {
+            UserDefaults.standard.set(OnlinePlanningConsent.currentVersion, forKey: OnlinePlanningConsent.storageKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: OnlinePlanningConsent.storageKey)
+        }
+
         let routingBehavior: UITestRoutingCoordinator.Behavior = switch scenario {
         case .onboarding, .onboardingLoading, .core, .premium, .researchComplete, .researchPartial,
              .researchFallback, .researchClarification, .guidance,

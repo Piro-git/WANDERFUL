@@ -92,6 +92,13 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         continueButton.tap()
         XCTAssertTrue(
+            app.staticTexts["Allow once, then just plan."].waitForExistence(timeout: 5),
+            "Onboarding should ask for online planning once, before the recap."
+        )
+        XCTAssertTrue(waitForLabel("Allow online planning", on: continueButton))
+        XCTAssertTrue(app.buttons["onboarding.onlinePlanning.later"].exists)
+        continueButton.tap()
+        XCTAssertTrue(
             app.staticTexts["Meet the starting point for your adventures."]
                 .waitForExistence(timeout: 5)
         )
@@ -167,6 +174,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Routed options. Honest guidance."].waitForExistence(timeout: 5))
         continueButton.tap()
+        skipOnlinePlanningStep(in: app)
         XCTAssertTrue(
             app.staticTexts["Open by default, ready for your request"]
                 .waitForExistence(timeout: 5)
@@ -211,6 +219,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Routed options. Honest guidance."].waitForExistence(timeout: 5))
         continueButton.tap()
+        skipOnlinePlanningStep(in: app)
         XCTAssertTrue(
             app.staticTexts["Meet the starting point for your adventures."]
                 .waitForExistence(timeout: 5)
@@ -255,6 +264,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Routed options. Honest guidance."].waitForExistence(timeout: 5))
         XCTAssertTrue(waitUntilHittable(continueButton, in: app, maximumSwipes: 12))
         continueButton.tap()
+        skipOnlinePlanningStep(in: app)
         XCTAssertTrue(
             app.staticTexts["Open by default, ready for your request"]
                 .waitForExistence(timeout: 5)
@@ -786,29 +796,61 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
-    func testOnlinePermissionResetsAfterClosingComposer() {
+    func testOnlinePermissionIsAskedOnceAndCanBeTurnedOff() {
         let app = launch(.core)
-        for allowBeforeClosing in [false, true] {
-            let prompt = openComposer(in: app)
-            prompt.tap()
-            prompt.typeText("Plan a 12 km loop")
-            dismissKeyboardIfPresent(in: app)
-            XCTAssertFalse(app.buttons["composer.submit"].isEnabled)
-            XCTAssertEqual(app.switches["planning.onlinePermission"].value as? String, "0")
-            if allowBeforeClosing {
-                allowOnlinePlanning(in: app)
-                XCTAssertTrue(app.buttons["composer.submit"].isEnabled)
-            }
-            let close = app.buttons["Close"]
-            XCTAssertTrue(close.waitForExistence(timeout: 5))
-            close.tap()
-            XCTAssertTrue(prompt.waitForNonExistence(timeout: 5))
-            XCTAssertFalse(element("planning.suggestions", in: app).exists)
-        }
-        _ = openComposer(in: app)
+        // Closing without sending never grants permission.
+        var prompt = openComposer(in: app)
+        XCTAssertTrue(element("planning.onlineConsent", in: app).waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["composer.submit"].isEnabled, "An empty request cannot be sent")
+        prompt.tap()
+        prompt.typeText("Plan a 12 km loop")
         dismissKeyboardIfPresent(in: app)
-        XCTAssertEqual(app.switches["planning.onlinePermission"].value as? String, "0")
-        XCTAssertFalse(app.buttons["composer.submit"].isEnabled)
+        XCTAssertTrue(waitForLabel("Allow & build route", on: app.buttons["composer.submit"]))
+        closeComposer(prompt, in: app)
+        XCTAssertFalse(element("planning.suggestions", in: app).exists)
+        prompt = openComposer(in: app)
+        XCTAssertTrue(element("planning.onlineConsent", in: app).waitForExistence(timeout: 5))
+        closeComposer(prompt, in: app)
+
+        // Allowing it once in Profile is remembered for the next request.
+        let profileTab = app.buttons["tab.profile"]
+        XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
+        profileTab.tap()
+        let setting = app.switches["profile.onlinePlanning"]
+        XCTAssertTrue(waitUntilHittable(setting, in: app, maximumSwipes: 6))
+        XCTAssertEqual(setting.value as? String, "0")
+        setting.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "1"), object: setting
+        )], timeout: 3) == .completed)
+        app.buttons["tab.plan"].tap()
+
+        prompt = openComposer(in: app)
+        XCTAssertTrue(element("planning.onlineStatus", in: app).waitForExistence(timeout: 5))
+        XCTAssertFalse(element("planning.onlineConsent", in: app).exists)
+        prompt.tap()
+        prompt.typeText("Plan a 10 km loop")
+        dismissKeyboardIfPresent(in: app)
+        XCTAssertTrue(waitForLabel("Build route", on: app.buttons["composer.submit"]))
+
+        // Turning it off asks again.
+        let status = element("planning.onlineStatus", in: app)
+        XCTAssertTrue(waitUntilHittable(status, in: app))
+        status.tap()
+        let turnOff = app.buttons["planning.onlineTurnOff"]
+        XCTAssertTrue(turnOff.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntilHittable(turnOff, in: app))
+        turnOff.tap()
+        XCTAssertTrue(element("planning.onlineConsent", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLabel("Allow & build route", on: app.buttons["composer.submit"]))
+    }
+
+    @MainActor
+    private func closeComposer(_ prompt: XCUIElement, in app: XCUIApplication) {
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        close.tap()
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: 5))
     }
 
     @MainActor
@@ -826,7 +868,6 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         dismissKeyboardIfPresent(in: app)
 
         let submit = app.buttons["composer.submit"]
-        XCTAssertFalse(submit.isEnabled, "Online planning requires explicit permission")
         allowOnlinePlanning(in: app)
         XCTAssertTrue(waitUntilHittable(submit, in: app))
         XCTAssertTrue(
@@ -1164,7 +1205,6 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             end.tap()
             end.typeText("Schierke")
         }
-        XCTAssertFalse(submit.isEnabled, "Entering places must not grant online permission")
         dismissKeyboardIfPresent(in: app)
         allowOnlinePlanning(in: app)
         XCTAssertTrue(
@@ -1173,23 +1213,19 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         )
     }
 
+    /// Permission is given by the build button itself ("Allow & build route"),
+    /// so this only checks that the request is explicit before the tap.
     @MainActor
     private func allowOnlinePlanning(in app: XCUIApplication) {
-        let permission = app.switches["planning.onlinePermission"]
-        XCTAssertTrue(permission.waitForExistence(timeout: 5))
-        XCTAssertTrue(waitUntilHittable(permission, in: app))
-        XCTAssertEqual(permission.value as? String, "0")
-        // Form rows can expose the full label as the switch frame. Tap the
-        // trailing switch control rather than the middle of its text label.
-        permission.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        let enabled = NSPredicate(format: "value == %@", "1")
-        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: permission)], timeout: 3)
-        if result != .completed {
-            let attachment = XCTAttachment(screenshot: app.screenshot())
-            attachment.lifetime = .keepAlways
-            add(attachment)
-        }
-        XCTAssertEqual(result, .completed)
+        XCTAssertTrue(element("planning.onlineConsent", in: app).waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func skipOnlinePlanningStep(in app: XCUIApplication) {
+        let later = app.buttons["onboarding.onlinePlanning.later"]
+        XCTAssertTrue(later.waitForExistence(timeout: 5), "Onboarding should ask for online planning once.")
+        XCTAssertTrue(waitUntilHittable(later, in: app, maximumSwipes: 12))
+        later.tap()
     }
 
     @MainActor

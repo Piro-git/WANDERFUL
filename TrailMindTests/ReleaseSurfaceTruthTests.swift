@@ -55,8 +55,8 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertEqual(AppTab.allCases, [.plan, .saved, .profile])
     }
 
-    func testOnboardingUsesAFocusedEightStepFlowWithoutUnsupportedClaims() {
-        XCTAssertEqual(OnboardingView.pages.count, 8)
+    func testOnboardingUsesAFocusedNineStepFlowWithoutUnsupportedClaims() {
+        XCTAssertEqual(OnboardingView.pages.count, 9)
         XCTAssertEqual(OnboardingView.pages.first?.title, "Your perfect day, mapped.")
         let copy = OnboardingView.pages
             .flatMap { [$0.eyebrow, $0.title, $0.body] }
@@ -80,9 +80,10 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
     }
 
     func testEveryOnboardingStepUsesItsOwnIllustration() {
-        let assets = OnboardingView.Step.allCases.map(\.illustrationAssetName)
+        // The online planning step shows its three service cards instead of an illustration.
+        let assets = OnboardingView.Step.allCases.filter { $0 != .onlinePlanning }.map(\.illustrationAssetName)
 
-        XCTAssertEqual(assets.count, OnboardingView.pages.count)
+        XCTAssertEqual(assets.count, OnboardingView.pages.count - 1)
         XCTAssertEqual(Set(assets).count, assets.count)
     }
 

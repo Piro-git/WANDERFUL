@@ -661,3 +661,89 @@ struct OnboardingRecoveryView: View {
         .background(theme.mint)
     }
 }
+
+/// The online planning step: who does what, said once, with the permission
+/// given by the step's primary button.
+struct OnboardingOnlinePlanningContent: View {
+    @Environment(TrailTheme.self) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let copy: OnlinePlanningConsentCopy
+    let isGranted: Bool
+
+    private struct Service: Identifiable {
+        let id: String
+        let icon: WanderfulIcon
+        let name: String
+        let role: String
+    }
+
+    private var services: [Service] {
+        let german = copy.isGerman
+        return [
+            Service(id: "gemini", icon: .spark, name: "Gemini",
+                    role: german ? "versteht deinen Wunsch" : "understands your request"),
+            Service(id: "research", icon: .map, name: german ? "Recherche" : "Research",
+                    role: german ? "findet passende Orte" : "finds matching places"),
+            Service(id: "graphhopper", icon: .loop, name: "GraphHopper",
+                    role: german ? "berechnet den Weg" : "calculates the path")
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+            layout {
+                ForEach(services) { service in
+                    VStack(spacing: 5) {
+                        WanderfulIconImage(service.icon, size: 22)
+                            .frame(width: 36, height: 36)
+                            .background(.white, in: Circle())
+                            .overlay { Circle().strokeBorder(ComposerPalette.ink, lineWidth: 1.5) }
+                        Text(service.name)
+                            .font(.system(.footnote, design: .rounded, weight: .heavy))
+                        Text(service.role)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(ComposerPalette.inkSecondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .foregroundStyle(ComposerPalette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .composerSticker(cornerRadius: 18)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+
+            Text(copy.sharedData)
+                .font(.footnote)
+                .foregroundStyle(theme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack {
+                if let url = WanderfulPublicLinks.current.privacyPolicy.url {
+                    Link(copy.privacyPolicy, destination: url)
+                        .font(.footnote.weight(.bold))
+                        .tint(theme.meadowText)
+                }
+                Spacer()
+            }
+
+            if isGranted {
+                Label(copy.isGerman ? "Online-Planung ist erlaubt. Du kannst sie im Profil ausschalten."
+                                    : "Online planning is allowed. You can turn it off in Profile.",
+                      systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(theme.meadowText)
+                    .accessibilityIdentifier("onboarding.onlinePlanning.granted")
+            } else {
+                Text(copy.isGerman ? "Jederzeit im Profil änderbar." : "You can change this anytime in Profile.")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(theme.inkSecondary)
+            }
+        }
+    }
+}
