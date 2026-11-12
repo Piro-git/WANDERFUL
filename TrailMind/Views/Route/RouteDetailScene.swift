@@ -103,7 +103,7 @@ struct InkTree: View {
 /// Hand-drawn ridge that lets the photo hero sink into the valley green.
 struct RouteDetailRidge: View {
     @Environment(TrailTheme.self) private var theme
-    static let height: CGFloat = 72
+    static let height: CGFloat = 56
 
     private static let outline: [CGPoint] = [
         CGPoint(x: -4, y: 52), CGPoint(x: 46, y: 26), CGPoint(x: 80, y: 44), CGPoint(x: 136, y: 10),

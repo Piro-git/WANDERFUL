@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import UIKit
 
@@ -266,6 +267,7 @@ struct RouteDetailView: View {
     @State private var showsWeather = false
     @State private var showsConditions = false
     @State private var weatherForecast: RouteWeather?
+    @State private var routeTimeZone: TimeZone?
     #if DEBUG
     @State private var showIntentQA = false
     #endif
@@ -307,7 +309,7 @@ struct RouteDetailView: View {
                     RouteDetailRidge().background(theme.surface)
                 } else {
                     RouteDetailPhotoPager(route: route, photoService: photoService,
-                                          height: 390, bottomInset: RouteDetailRidge.height - 8)
+                                          height: 450, bottomInset: RouteDetailRidge.height - 8)
                         .overlay(alignment: .bottom) { RouteDetailRidge() }
                 }
                 valleyContent
@@ -442,6 +444,7 @@ struct RouteDetailView: View {
         }
         .task(id: route.id) {
             premiumAccess.recordVerifiedRouteViewed(route)
+            await resolveRouteTimeZone()
         }
     }
 
@@ -801,12 +804,36 @@ struct RouteDetailView: View {
         let planned = weatherForecast.flatMap { PlanningEvidenceDate.parse($0.plannedStartAt) }
             ?? PlanningEvidenceDate.parse(currentConditions?.visitTime)
         let date = planned ?? .now
-        guard let daylight = RouteDetailInsights.daylight(on: date, latitude: start.latitude, longitude: start.longitude,
-                                                          timeZone: .current) else { return nil }
-        let label = Calendar.current.isDateInToday(date)
+        // Sunset is shown in the route's local time. Until that zone is known, the
+        // phone's zone is used only where it plausibly matches the start's longitude.
+        guard let zone = routeTimeZone ?? (Self.deviceZoneFits(longitude: start.longitude, on: date) ? TimeZone.current : nil),
+              let daylight = RouteDetailInsights.daylight(on: date, latitude: start.latitude, longitude: start.longitude,
+                                                          timeZone: zone) else { return nil }
+        var calendar = Calendar.current
+        calendar.timeZone = zone
+        var label = calendar.isDateInToday(date)
             ? copy.text("today", "heute")
-            : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(languageController.language.locale))
-        return RouteDaylightSummary(daylight: daylight, dayLabel: label)
+            : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+                .locale(languageController.language.locale))
+        if zone.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) {
+            label += copy.text(" · local time", " · Ortszeit")
+        }
+        return RouteDaylightSummary(daylight: daylight, dayLabel: label, timeZone: zone)
+    }
+
+    /// Looks up the route's time zone only when the phone's zone can't be right,
+    /// e.g. a route abroad. Nearby routes never start a lookup.
+    private func resolveRouteTimeZone() async {
+        guard routeTimeZone == nil, let start = route.path.first,
+              !Self.deviceZoneFits(longitude: start.longitude, on: .now),
+              !ProcessInfo.processInfo.arguments.contains("--trailmind-ui-testing"),
+              let request = MKReverseGeocodingRequest(location: CLLocation(latitude: start.latitude, longitude: start.longitude))
+        else { return }
+        routeTimeZone = try? await request.mapItems.first?.timeZone
+    }
+
+    private static func deviceZoneFits(longitude: Double, on date: Date) -> Bool {
+        abs(Double(TimeZone.current.secondsFromGMT(for: date)) / 3_600 - longitude / 15) <= 1.5
     }
 
     private var premiumPaywallBinding: Binding<PremiumPaywallPresentation?> {
