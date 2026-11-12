@@ -139,7 +139,9 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
     func testWeatherCardUsesValidatedReleaseGateAndTrackedPlistFlag() throws {
         let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let view = try String(contentsOf: repository.appendingPathComponent("TrailMind/Views/Route/RouteDetailView.swift"), encoding: .utf8)
-        XCTAssertTrue(view.contains("if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {\n                        RouteWeatherCard(route: route)"))
+        // The weather tile and its forecast sheet are both behind the validated release gate.
+        XCTAssertTrue(view.contains("showsWeather: WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true,"))
+        XCTAssertTrue(view.contains("if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {\n                    RouteWeatherCard(route: route"))
         let plist = try String(contentsOf: repository.appendingPathComponent("Configuration/TrailMind-Info.plist"), encoding: .utf8)
         XCTAssertTrue(plist.contains("<key>ROUTE_WEATHER_ENABLED</key>\n\t<string>$(ROUTE_WEATHER_ENABLED)</string>"))
         let development = try String(contentsOf: repository.appendingPathComponent("Configuration/Development.xcconfig"), encoding: .utf8)
