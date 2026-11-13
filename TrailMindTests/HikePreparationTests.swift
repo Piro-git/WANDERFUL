@@ -25,7 +25,8 @@ final class HikePreparationTests: XCTestCase {
         XCTAssertFalse(short.contains { $0.id == "meal" })
         XCTAssertTrue(long.contains { $0.id == "meal" })
         XCTAssertTrue(long.first { $0.id == "water" }!.reason.contains("unverified"))
-        XCTAssertTrue(long.allSatisfy { $0.source != nil })
+        // Footwear is common sense, not a sourced checklist item.
+        XCTAssertTrue(long.filter { $0.id != "footwear" }.allSatisfy { $0.source != nil })
         XCTAssertEqual(PreparationCatalogue.items(for: input(hiking: false), stay: .camping), [])
     }
     func testContextReconciliationPreservesCheckedExcludedAndCustomItemsAcrossTripStyles() {

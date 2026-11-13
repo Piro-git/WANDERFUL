@@ -53,6 +53,18 @@ struct DynamicEvidenceUITestView: View {
         return route
     }()
 
+    /// Synthetic late start with rain and wind, so the route highlights can be reviewed.
+    private static var preparationContext: PreparationRouteContext? {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--trailmind-ui-preparation-no-start") { return PreparationRouteContext() }
+        guard arguments.contains("--trailmind-ui-preparation-context") else { return nil }
+        let start = Date.now.addingTimeInterval(3_600)
+        return PreparationRouteContext(
+            plannedStart: start, dark: start.addingTimeInterval(1_800), timeZone: .current,
+            weather: .init(minimumC: 2, maximumC: 8, maximumWindKmh: 35, maximumPrecipitationMmPerHour: 0.6,
+                           rainFromKm: 4, checkedAt: .now))
+    }
+
     /// Synthetic wish check covering every row state for layout verification.
     private static let syntheticWishCoverage = RouteWishCoverage(schemaVersion: 1, language: "de", items: [
         .init(id: "kind:waterfall", type: .kind, wish: "waterfall", status: .onRoute, reason: nil,
@@ -119,7 +131,7 @@ struct DynamicEvidenceUITestView: View {
         } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-terrain") {
             RouteTerrainPreviewView(route: route)
         } else if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-preparation") {
-            HikePreparationView(route: route)
+            HikePreparationView(route: route, context: Self.preparationContext)
         } else {
             NavigationStack {
                 ScrollView {

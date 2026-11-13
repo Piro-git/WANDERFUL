@@ -1,0 +1,115 @@
+import Foundation
+
+/// What the route detail already knows about this trip: the planned start, when it
+/// gets dark that day and the forecast along the route. Every field is optional;
+/// the packing list never guesses a value that is missing.
+nonisolated struct PreparationRouteContext: Equatable {
+    nonisolated struct Weather: Equatable {
+        let minimumC: Double
+        let maximumC: Double
+        let maximumWindKmh: Double
+        let maximumPrecipitationMmPerHour: Double
+        /// Distance along the route where rain first appears in the forecast.
+        let rainFromKm: Double?
+        let checkedAt: Date?
+    }
+
+    var plannedStart: Date?
+    var dark: Date?
+    var timeZone: TimeZone = .current
+    var weather: Weather?
+
+    static let rainMmPerHour = 0.3
+    static let coldC = 5.0
+    static let windKmh = 30.0
+    static let heatC = 25.0
+
+    func arrival(durationHours: Double) -> Date? {
+        plannedStart.map { $0.addingTimeInterval(durationHours * 3_600) }
+    }
+
+    /// Builds the context from a fresh, available forecast only. An expired or
+    /// unavailable forecast contributes nothing.
+    static func make(forecast: RouteWeather?, dark: Date?, timeZone: TimeZone?,
+                     distanceKM: Double, now: Date = .now) -> PreparationRouteContext {
+        var context = PreparationRouteContext()
+        if let timeZone { context.timeZone = timeZone }
+        guard let forecast, forecast.state == .available, forecast.isFresh(at: now),
+              let start = PlanningEvidenceDate.parse(forecast.plannedStartAt) else { return context }
+        context.plannedStart = start
+        context.dark = dark
+        let samples = forecast.samples
+        let rain = samples.sorted { $0.fraction < $1.fraction }
+            .first { $0.precipitationMaxMmPerHour >= rainMmPerHour }
+        context.weather = Weather(
+            minimumC: samples.map(\.temperatureMinC).min() ?? 0,
+            maximumC: samples.map(\.temperatureMaxC).max() ?? 0,
+            maximumWindKmh: samples.map(\.windMaxKmh).max() ?? 0,
+            maximumPrecipitationMmPerHour: samples.map(\.precipitationMaxMmPerHour).max() ?? 0,
+            rainFromKm: rain.map { $0.fraction * distanceKM },
+            checkedAt: PlanningEvidenceDate.parse(forecast.checkedAt))
+        return context
+    }
+}
+
+/// One of at most three things that make this route different from a generic list.
+/// Each names the item it promotes and carries the measured values behind it.
+nonisolated enum PreparationHighlight: Equatable, Identifiable {
+    case dark(arrival: Date, dark: Date)
+    case weather(PreparationRouteContext.Weather)
+    case heat(maximumC: Double)
+    case water(litres: Double)
+
+    var id: String { itemID + "." + kindKey }
+    var kindKey: String {
+        switch self {
+        case .dark: "dark"
+        case .weather: "weather"
+        case .heat: "heat"
+        case .water: "water"
+        }
+    }
+    var itemID: String {
+        switch self {
+        case .dark: "light"
+        case .weather: "layers"
+        case .heat: "sun"
+        case .water: "water"
+        }
+    }
+
+    static let limit = 3
+
+    /// Ordered by consequence: darkness first, then weather, heat and water.
+    static func highlights(context: PreparationRouteContext?, input: PreparationInput,
+                           available itemIDs: Set<String>, waterLitres: Double) -> [PreparationHighlight] {
+        var result: [PreparationHighlight] = []
+        if let context {
+            if let arrival = context.arrival(durationHours: input.durationHours), let dark = context.dark, arrival > dark {
+                result.append(.dark(arrival: arrival, dark: dark))
+            }
+            if let weather = context.weather {
+                if weather.maximumPrecipitationMmPerHour >= PreparationRouteContext.rainMmPerHour
+                    || weather.minimumC < PreparationRouteContext.coldC
+                    || weather.maximumWindKmh >= PreparationRouteContext.windKmh {
+                    result.append(.weather(weather))
+                }
+                if weather.maximumC >= PreparationRouteContext.heatC {
+                    result.append(.heat(maximumC: weather.maximumC))
+                }
+            }
+        }
+        result.append(.water(litres: waterLitres))
+        return Array(result.filter { itemIDs.contains($0.itemID) }.prefix(limit))
+    }
+
+    /// A planning estimate, never a measured need: about half a litre per hour of
+    /// moving, a little more for climbing and more again in heat. Rounded up to
+    /// half litres so it reads as an estimate.
+    static func estimatedWaterLitres(durationHours: Double, ascentMeters: Double, maximumC: Double?) -> Double {
+        guard durationHours.isFinite, durationHours > 0 else { return 0.5 }
+        var litres = durationHours * 0.5 + max(0, ascentMeters) / 1_000 * 0.5
+        if let maximumC, maximumC >= PreparationRouteContext.heatC { litres *= 1.5 }
+        return max(0.5, (litres * 2).rounded(.up) / 2)
+    }
+}
