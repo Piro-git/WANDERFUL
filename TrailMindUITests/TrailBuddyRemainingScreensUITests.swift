@@ -24,6 +24,38 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Speichere eine berechnete Route auf ihrer Detailseite, damit sie hier erscheint."].exists)
     }
 
+    @MainActor func testTrailProfileEditorUsesSelectedLanguage() {
+        for (language, heading, duration) in [
+            ("de", "Wanderprofil bearbeiten", "1–2 Stunden"),
+            ("en", "Edit Trail Profile", "1–2 hours")
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailbuddy-review-screen", "trail-profile", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            XCTAssertTrue(app.navigationBars[heading].waitForExistence(timeout: 10), language)
+            let durationLabel = app.staticTexts[duration]
+            for _ in 0..<5 where !durationLabel.isHittable { app.swipeUp() }
+            XCTAssertTrue(durationLabel.exists, language)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testTrailProfileSummaryUsesSelectedLanguage() {
+        for (language, activity, duration, experiences) in [
+            ("de", "Wandern", "1 Std.–2 Std.", "Aussichtspunkte, Wälder"),
+            ("en", "Hiking", "1 hr–2 hr", "Viewpoints, Forests")
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailbuddy-review-screen", "trail-profile-summary", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let elements = app.descendants(matching: .any)
+            XCTAssertTrue(elements.matching(NSPredicate(format: "label CONTAINS %@", activity)).firstMatch.waitForExistence(timeout: 10), language)
+            XCTAssertTrue(elements.matching(NSPredicate(format: "label CONTAINS %@", duration)).firstMatch.exists, language)
+            XCTAssertTrue(elements.matching(NSPredicate(format: "label CONTAINS %@", experiences)).firstMatch.exists, language)
+            app.terminate()
+        }
+    }
+
     @MainActor func testLightScreens() { captureScreens(variant: "light", arguments: ["--trailmind-ui-light-mode"]) }
     @MainActor func testDarkScreens() { captureScreens(variant: "dark", arguments: ["--trailmind-ui-dark-mode"]) }
     @MainActor func testLargestTextScreens() {

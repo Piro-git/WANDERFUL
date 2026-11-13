@@ -630,7 +630,26 @@
     "This permanently removes every saved route and any unusable saved-route records from this device." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Dadurch werden alle gespeicherten Routen und nicht lesbaren Routeneinträge dauerhaft von diesem Gerät gelöscht."}}}},
     "Only records that could not be restored will be removed. Valid saved routes remain available." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Nur Einträge, die nicht wiederhergestellt werden konnten, werden entfernt. Gültige gespeicherte Routen bleiben erhalten."}}}},
     "This permanently removes unreadable saved-route data and creates an empty Saved screen." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Dadurch werden nicht lesbare Routendaten dauerhaft gelöscht und die Liste gespeicherter Routen geleert."}}}},
-    "Confirm Saved Route Cleanup" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Bereinigung gespeicherter Routen bestätigen"}}}}
+    "Confirm Saved Route Cleanup" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Bereinigung gespeicherter Routen bestätigen"}}}},
+    "1–2 hours" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "1–2 Stunden"}}}},
+    "2–4 hours" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "2–4 Stunden"}}}},
+    "4–7 hours" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "4–7 Stunden"}}}},
+    "A balanced day hike" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Eine ausgeglichene Tageswanderung"}}}},
+    "A longer day outside" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Ein längerer Tag draußen"}}}},
+    "A relaxed half day" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Ein entspannter halber Tag"}}}},
+    "A shorter outing" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Ein kürzerer Ausflug"}}}},
+    "Culture & landmarks" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Kultur und Sehenswürdigkeiten"}}}},
+    "Current custom range" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Aktueller eigener Bereich"}}}},
+    "Leave distance and time open" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Entfernung und Zeit offenlassen"}}}},
+    "Major-road walking" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wege entlang großer Straßen"}}}},
+    "Not set yet" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Noch nicht festgelegt"}}}},
+    "One or more choices are outside the supported range." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Mindestens eine Auswahl liegt außerhalb des unterstützten Bereichs."}}}},
+    "Plan by time" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Nach Zeit planen"}}}},
+    "Prefer to avoid" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Möglichst vermeiden"}}}},
+    "Show me more of" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Mehr davon"}}}},
+    "Your changes could not be saved. Please try again." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Deine Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut."}}}},
+    "Viewpoints" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Aussichtspunkte"}}}},
+    "Forests" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wälder"}}}}
   },
   "version" : "1.0"
 }
