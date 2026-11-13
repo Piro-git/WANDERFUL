@@ -234,8 +234,18 @@ private struct TrailBuddyPlanningScene: View {
     }
 }
 
+private enum PlanningLocalizedCopy {
+    static func string(_ value: String, locale: Locale) -> String {
+        guard let code = locale.language.languageCode?.identifier,
+              let path = Bundle.main.path(forResource: code, ofType: "lproj"),
+              let bundle = Bundle(path: path) else { return value }
+        return bundle.localizedString(forKey: value, value: value, table: nil)
+    }
+}
+
 struct PlanningClarificationView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.locale) private var locale
     @FocusState private var isTextAnswerFocused: Bool
     let clarification: PlannerViewModel.PendingClarification
     let onSubmit: (PlannerViewModel.ClarificationAnswer) -> Void
@@ -255,14 +265,14 @@ struct PlanningClarificationView: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(theme.moss)
 
-                    Text(clarification.question)
+                    Text(PlanningLocalizedCopy.string(clarification.question, locale: locale))
                         .font(.trailSection)
                         .foregroundStyle(theme.graphite)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier(PlanningAccessibilityID.clarificationQuestion)
 
                     if let supportingText = clarification.supportingText {
-                        Text(supportingText)
+                        Text(PlanningLocalizedCopy.string(supportingText, locale: locale))
                             .font(.subheadline)
                             .foregroundStyle(theme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
@@ -438,13 +448,14 @@ private struct ClarificationLocationChoiceButton: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(theme.moss)
                     .frame(width: 28, height: 28)
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(candidate.displayName)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(theme.graphite)
                         .multilineTextAlignment(.leading)
-                    Text(candidate.semanticKind.userFacingLabel)
+                    Text(LocalizedStringKey(candidate.semanticKind.userFacingLabel))
                         .font(.caption)
                         .foregroundStyle(theme.secondaryText)
                 }
@@ -453,6 +464,7 @@ private struct ClarificationLocationChoiceButton: View {
 
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isSelected ? theme.moss : theme.secondaryText.opacity(0.4))
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 15)
             .padding(.vertical, 12)
@@ -467,13 +479,12 @@ private struct ClarificationLocationChoiceButton: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(candidate.displayName), \(candidate.semanticKind.userFacingLabel)")
-        .accessibilityHint(candidate.semanticKind.isUsableRouteAnchor
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text(LocalizedStringKey(candidate.semanticKind.isUsableRouteAnchor
             ? "Selects this place for route planning."
-            : "This is a broad area and still needs a specific town, valley or trailhead.")
+            : "This is a broad area and still needs a specific town, valley or trailhead.")))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
+        .accessibilityValue(Text(LocalizedStringKey(isSelected ? "Selected" : "Not selected")))
     }
 
     private var symbol: String {
@@ -526,7 +537,7 @@ private struct ClarificationChoiceButton: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .frame(width: 24)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -547,7 +558,7 @@ private struct ClarificationChoiceButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
+        .accessibilityValue(Text(LocalizedStringKey(isSelected ? "Selected" : "Not selected")))
     }
 }
 
@@ -592,6 +603,7 @@ enum PlanningRecoveryPresentation: Equatable {
 
 struct PlanningRecoveryView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.locale) private var locale
     let recovery: PlannerViewModel.PlanningRecovery
     let presentation: PlanningRecoveryPresentation
     let onRetry: () -> Void
@@ -609,11 +621,11 @@ struct PlanningRecoveryView: View {
                     .background(theme.mossSoft.opacity(0.55), in: Circle())
 
                 VStack(spacing: 10) {
-                    Text(presentation.title)
+                    Text(LocalizedStringKey(presentation.title))
                         .font(.trailTitle)
                         .multilineTextAlignment(.center)
 
-                    Text(recovery.message)
+                    Text(PlanningLocalizedCopy.string(recovery.message, locale: locale))
                         .font(.body)
                         .foregroundStyle(theme.secondaryText)
                         .multilineTextAlignment(.center)

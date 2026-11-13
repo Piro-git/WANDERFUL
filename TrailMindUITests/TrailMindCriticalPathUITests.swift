@@ -486,6 +486,49 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testComposerUsesSelectedInterfaceLanguage() {
+        for (language, heading, inputLabel, submitTitle) in [
+            ("de", "Beschreibe deine Route", "Routenanfrage", "Route planen"),
+            ("en", "Describe your route", "Route request", "Build my route")
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let prompt = openComposer(in: app)
+            XCTAssertTrue(app.staticTexts[heading].waitForExistence(timeout: 5), language)
+            XCTAssertEqual(prompt.label, inputLabel, language)
+            XCTAssertEqual(app.buttons["composer.submit"].label, submitTitle, language)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testGermanMissingLocationClarification() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "-wanderful.interfaceLanguage", "de"]
+        app.launch()
+        let prompt = openComposer(in: app)
+        prompt.tap()
+        prompt.typeText("Plan a 12 km loop")
+        dismissKeyboardIfPresent(in: app)
+        allowOnlinePlanning(in: app)
+        let question = element("planning.clarification.question", in: app)
+        XCTAssertTrue(tap(app.buttons["composer.submit"], until: question, timeout: 8))
+        XCTAssertEqual(question.label, "Wo soll die Route starten?")
+        XCTAssertEqual(app.buttons["planning.clarification.continue"].label, "Weiter")
+    }
+
+    @MainActor
+    func testGermanNoRouteRecoveryTitle() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "no-routes", "-wanderful.interfaceLanguage", "de"]
+        app.launch()
+        tapHomeExample("home.example.loop", in: app, until: element("planning.noRoutes", in: app))
+        XCTAssertTrue(app.staticTexts["Keine Route auf kartierten Wegen gefunden"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["planning.retry"].label, "Erneut versuchen")
+    }
+
+    @MainActor
     func testLoopPlanningShowsThreeDistinctMappedOptions() {
         let app = launch(.core)
 

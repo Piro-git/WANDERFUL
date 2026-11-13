@@ -912,6 +912,7 @@ struct PromptComposerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TrailTheme.self) private var theme
     @FocusState private var isFocused: Bool
@@ -946,9 +947,9 @@ struct PromptComposerView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.trailTitle)
-                    Text(subtitle)
+                    Text(LocalizedStringKey(subtitle))
                         .foregroundStyle(theme.secondaryText)
                 }
 
@@ -1043,9 +1044,9 @@ struct PromptComposerView: View {
             }
             .onChange(of: voiceModel.state) { oldState, newState in
                 if oldState != .listening, newState == .listening {
-                    AccessibilityNotification.Announcement("Listening started").post()
+                    AccessibilityNotification.Announcement(locale.language.languageCode?.identifier == "de" ? "Aufnahme gestartet" : "Listening started").post()
                 } else if oldState == .listening, newState != .listening {
-                    AccessibilityNotification.Announcement("Listening stopped").post()
+                    AccessibilityNotification.Announcement(locale.language.languageCode?.identifier == "de" ? "Aufnahme beendet" : "Listening stopped").post()
                 }
             }
             .onChange(of: scenePhase) {
@@ -1068,7 +1069,7 @@ struct PromptComposerView: View {
         case .requestingPermission, .preparing:
             HStack(spacing: 12) {
                 ProgressView()
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("Cancel") { voiceModel.cancelRecording() }
@@ -1089,7 +1090,7 @@ struct PromptComposerView: View {
 
         case .permissionDenied:
             VStack(alignment: .leading, spacing: 12) {
-                Label(permissionMessage, systemImage: "mic.slash.fill")
+                Label(LocalizedStringKey(permissionMessage), systemImage: "mic.slash.fill")
                     .font(.subheadline)
                     .foregroundStyle(theme.secondaryText)
                 Button("Open Settings") {
@@ -1102,7 +1103,7 @@ struct PromptComposerView: View {
 
         case let .unavailable(message), let .failed(message):
             VStack(alignment: .leading, spacing: 12) {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
+                Label(LocalizedStringKey(message), systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
                     .foregroundStyle(theme.secondaryText)
                 Button("Try again") {
@@ -1116,7 +1117,7 @@ struct PromptComposerView: View {
                 isFocused = false
                 Task { await voiceModel.start() }
             } label: {
-                Label(voiceModel.state == .completed ? "Record again" : "Use voice", systemImage: "mic.fill")
+                Label(LocalizedStringKey(voiceModel.state == .completed ? "Record again" : "Use voice"), systemImage: "mic.fill")
             }
             .buttonStyle(.bordered)
             .tint(theme.forest)
