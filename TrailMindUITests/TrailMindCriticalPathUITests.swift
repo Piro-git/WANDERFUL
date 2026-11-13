@@ -103,6 +103,21 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testGermanOnboardingShowsLocalizedChoicesAndSummary() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "onboarding", "-wanderful.interfaceLanguage", "de"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Dein perfekter Tag auf der Karte."].waitForExistence(timeout: 10))
+        let next = app.buttons["onboarding.continue"]
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Wie möchtest du draußen unterwegs sein?"].waitForExistence(timeout: 5))
+        app.buttons["onboarding.activity.hiking"].tap()
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Was ist für dich ein angenehmer Wandertag?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Bisher: Wandern")).firstMatch.exists)
+    }
+
+    @MainActor
     func testOnboardingComfortCopyAdaptsAcrossEverySupportedActivity() {
         let app = launch(.onboarding)
         let continueButton = app.buttons["onboarding.continue"]

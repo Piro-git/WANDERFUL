@@ -4,6 +4,26 @@ import XCTest
 final class TrailBuddyRemainingScreensUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
+    @MainActor func testLanguageChoiceUpdatesContinueButtonBeforeSaving() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailbuddy-review-screen", "language", "-wanderful.interfaceLanguage", "en"]
+        app.launch()
+        let next = app.buttons["languageSelection.continue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        app.buttons["languageSelection.de"].tap()
+        XCTAssertEqual(next.label, "Weiter")
+        app.buttons["languageSelection.en"].tap()
+        XCTAssertEqual(next.label, "Continue")
+    }
+
+    @MainActor func testGermanSavedEmptyState() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailbuddy-review-screen", "saved-empty", "-wanderful.interfaceLanguage", "de"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Noch nichts gespeichert"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Speichere eine berechnete Route auf ihrer Detailseite, damit sie hier erscheint."].exists)
+    }
+
     @MainActor func testLightScreens() { captureScreens(variant: "light", arguments: ["--trailmind-ui-light-mode"]) }
     @MainActor func testDarkScreens() { captureScreens(variant: "dark", arguments: ["--trailmind-ui-dark-mode"]) }
     @MainActor func testLargestTextScreens() {

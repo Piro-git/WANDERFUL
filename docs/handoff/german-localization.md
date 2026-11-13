@@ -5,14 +5,14 @@ Goal: German and English throughout the app, selected during onboarding and in P
 ## Inventory and sequence (source audit; not a visual acceptance test)
 
 - Language selection and Profile language preference: implemented; selection persists and injects SwiftUI locale. The selection button now reflects the pending choice.
-- Onboarding: partially translated in this checkpoint. Page headings, descriptions, many choices and trust text now use catalog lookup. Dynamic recap/“so far” sentences, activity labels, hours and VoiceOver/interpolated strings still require localization and tests. Inspect all eight pages in both languages.
+- Onboarding: partially translated in this checkpoint. Page headings, descriptions, choices, trust text, German recap and “so far” summaries are localized. A simulator UI test covers the welcome, activity, distance and summary path in German. Inspect the remaining steps and accessibility in both languages; external onboarding requires separate review.
 - Home and planning: partially localized; audit dynamic model strings, composer, errors, examples and accessibility. Do not translate user-entered place names.
 - Route suggestions, detail, guidance, research and weather: partially localized; weather has its own translated catalog. Audit dynamic copy, provider instructions and stored routes; provider text may remain in its original language. Verify safety wording and units.
-- Saved routes, preparation, profile/account, premium and AI edit: static catalog coverage exists but dynamic strings and newer screens need a full walkthrough. Account and premium include missing static entries.
+- Saved routes: empty, loading, unavailable and cleanup dialog copy localized; data-model recovery/errors and populated routes need review. Preparation, profile/account, premium and AI edit: partial coverage; dynamic strings and newer screens need a walkthrough. Some account, premium and AI edit strings were added.
 - System prompts, external Superwall screens and provider content require separate verification; don't claim they follow app language without checking their configuration.
 
 Catalog presence is not proof of screen coverage: SwiftUI `Text(String)` displays a verbatim value and interpolated/model-generated text needs explicit handling. Prioritize onboarding completion, then home/planning, route flows, and remaining tabs. Add focused language-switch tests and simulator walkthroughs for both languages at each stage.
 
 ## Checks and next action
 
-Build and test results are reported in the task receipt. Continue with dynamic onboarding summaries and accessibility; then audit each screen and update this inventory with verified results. Avoid translating user data or inventing route facts.
+Simulator app build passed. German onboarding UI test passed; language selector and saved-empty UI tests passed. The first UI-test attempt failed due to disk space; a retry passed. Continue auditing each screen and update this inventory with verified results. Avoid translating user data or inventing route facts.

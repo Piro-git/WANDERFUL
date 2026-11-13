@@ -38,9 +38,10 @@ struct AppLanguageSelectionView: View {
         }
         .background(theme.mint)
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: selectedLanguage == .german ? "Weiter" : "Continue") {
+            PrimaryButton(title: "Continue") {
                 languageController.select(selectedLanguage)
             }
+            .environment(\.locale, selectedLanguage.locale)
             .accessibilityIdentifier("languageSelection.continue")
             .padding(20)
             .background(theme.mint)

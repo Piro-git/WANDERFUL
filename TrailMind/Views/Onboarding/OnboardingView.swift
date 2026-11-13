@@ -278,6 +278,7 @@ struct OnboardingView: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
     @Binding private var isComplete: Bool
     @State private var selectedPage: Int
     @State private var direction = 1
@@ -435,7 +436,7 @@ struct OnboardingView: View {
 
                     Spacer(minLength: 12)
 
-                    Text("\(selectedPage + 1) of \(Self.pages.count)")
+                    Text(locale.language.languageCode?.identifier == "de" ? "\(selectedPage + 1) von \(Self.pages.count)" : "\(selectedPage + 1) of \(Self.pages.count)")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(theme.inkSecondary)
                         .contentTransition(.numericText())
@@ -450,7 +451,7 @@ struct OnboardingView: View {
                 .frame(height: 28)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Onboarding progress")
-                .accessibilityValue("Step \(selectedPage + 1) of \(Self.pages.count)")
+                .accessibilityValue(locale.language.languageCode?.identifier == "de" ? "Schritt \(selectedPage + 1) von \(Self.pages.count)" : "Step \(selectedPage + 1) of \(Self.pages.count)")
             }
             .padding(.horizontal, 22)
             .padding(.top, 8)
@@ -501,7 +502,7 @@ struct OnboardingView: View {
                 OnboardingChoicePanel {
                     ForEach(comfortRanges, id: \.self) { range in
                         OnboardingChoiceRow(
-                            title: range.label,
+                            title: localizedComfortLabel(range),
                             subtitle: comfortSubtitle(range),
                             symbol: range.unit == .kilometers ? "ruler.fill" : "clock.fill",
                             isSelected: draft.comfortRange == range,
@@ -630,7 +631,7 @@ struct OnboardingView: View {
                     }
                 }
 
-                Text("\(draft.requestedExperiences?.count ?? 0) of 3 requested")
+                Text(locale.language.languageCode?.identifier == "de" ? "\(draft.requestedExperiences?.count ?? 0) von 3 gewünscht" : "\(draft.requestedExperiences?.count ?? 0) of 3 requested")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(theme.inkSecondary)
                     .contentTransition(.numericText())
@@ -795,7 +796,31 @@ struct OnboardingView: View {
         return [GridItem(.flexible()), GridItem(.flexible())]
     }
 
+    private func localizedComfortLabel(_ range: Draft.ComfortRange) -> String {
+        guard locale.language.languageCode?.identifier == "de", range.unit == .hours else { return range.label }
+        return "\(Int(range.minimum))–\(Int(range.maximum)) Stunden"
+    }
+
     private var soFarSummary: String {
+        if locale.language.languageCode?.identifier == "de" {
+            var parts: [String] = []
+            if let activity = draft.activity {
+                switch activity {
+                case .hiking: parts.append("Wandern")
+                case .trailRunning: parts.append("Trailrunning")
+                case .biking: parts.append("Radfahren")
+                }
+            }
+            if let range = draft.comfortRange { parts.append("etwa \(localizedComfortLabel(range))") }
+            if let shape = draft.routeShape { parts.append(shape == .loop ? "meist eine Rundtour" : "meist eine Streckentour") }
+            if let experiences = draft.requestedExperiences, !experiences.isEmpty {
+                parts.append("Wünsche: " + experiences.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.experience($0) }.joined(separator: ", "))
+            }
+            if let avoidances = draft.softAvoidances, !avoidances.isEmpty {
+                parts.append("möglichst vermeiden: " + avoidances.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.avoidance($0) }.joined(separator: ", "))
+            }
+            return parts.isEmpty ? "Bisher: keine Vorgaben. Deine Routenanfrage entscheidet." : "Bisher: " + parts.joined(separator: ", ") + "."
+        }
         var fragments: [String] = []
 
         if let activity = draft.activity {
