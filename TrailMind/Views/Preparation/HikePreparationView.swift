@@ -140,6 +140,7 @@ struct HikePreparationView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var state: PreparationState
     @State private var loaded = false
     @State private var enriching = false
@@ -198,6 +199,7 @@ struct HikePreparationView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 32)
                 .disabled(!loaded || blocked)
+                .tint(WanderfulSticker.forest)
             }
             .background(LinearGradient(colors: [theme.valleyTop, theme.valleyBottom], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
             .safeAreaInset(edge: .bottom) { if isComplete { doneButton } }
@@ -206,7 +208,15 @@ struct HikePreparationView: View {
             .toolbarBackground(theme.valleyTop, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(copy.text("Done", "Fertig")) { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { dismiss() } label: {
+                        Text(copy.text("Done", "Fertig")).fontWeight(.semibold).foregroundStyle(WanderfulSticker.ink)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(WanderfulSticker.sun)
+                }
+            }
             .task {
                 do { state = try store.load(input) }
                 catch { blocked = true; self.error = copy.text("Your saved list could not be read. It has been kept unchanged. Close and try again after updating the app.", "Deine gespeicherte Liste konnte nicht gelesen werden. Sie bleibt unverändert. Schließe sie und versuche es nach einem App-Update erneut.") }
@@ -225,7 +235,6 @@ struct HikePreparationView: View {
                 Button(copy.text("Cancel", "Abbrechen"), role: .cancel) { editor = nil }
             }
         }
-        .tint(WanderfulSticker.forest)
     }
 
     // MARK: Header
@@ -245,7 +254,9 @@ struct HikePreparationView: View {
                 .padding(16)
                 .wanderfulSticker(WanderfulSticker.cream)
             } else {
-                HStack(spacing: 12) {
+                let stacked = dynamicTypeSize.isAccessibilitySize
+                let headerLayout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+                headerLayout {
                     WanderfulMascot().frame(width: 52, height: 62)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(route.title)
@@ -262,6 +273,8 @@ struct HikePreparationView: View {
                 }
                 .padding(12)
                 .wanderfulSticker(WanderfulSticker.cream)
+                // Stickers keep their light palette in dark mode, so the icons must too.
+                .environment(\.colorScheme, .light)
                 if progress.total > 0 { progressCard }
             }
         }
@@ -277,9 +290,11 @@ struct HikePreparationView: View {
 
     private var progressCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            let progressLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+            progressLayout {
                 Text(copy.text("\(progress.packed) of \(progress.total) packed", "\(progress.packed) von \(progress.total) eingepackt"))
-                Spacer()
+                    .fixedSize(horizontal: false, vertical: true)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                 Text(copy.text("\(progress.total - progress.packed) to go", "noch \(progress.total - progress.packed)"))
                     .foregroundStyle(WanderfulSticker.forest)
             }
@@ -381,35 +396,55 @@ struct HikePreparationView: View {
 
     private func highlightCard(_ highlight: PreparationHighlight, item: PreparationItem) -> some View {
         let packed = state.status(item.id) == .packed
-        return HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol(highlight))
-                .font(.title3.weight(.bold))
-                .foregroundStyle(WanderfulSticker.ink)
-                .frame(width: 40, height: 40)
-                .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(WanderfulSticker.ink, lineWidth: 2) }
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title(highlight, item: item))
-                    .font(.system(.headline, design: .rounded, weight: .heavy))
-                    .strikethrough(packed)
-                Text(reason(highlight))
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(WanderfulSticker.inkSecondary)
-                Text(source(highlight).uppercased())
-                    .font(.caption2.weight(.heavy))
-                    .tracking(0.4)
-                    .foregroundStyle(WanderfulSticker.forest)
-                if case .water = highlight { waterStepper }
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
+            if stacked {
+                HStack {
+                    highlightIcon(highlight)
+                    Spacer()
+                    PackCheckButton(item: item, packed: packed, copy: copy) { toggle(item) }
+                }
+            } else {
+                highlightIcon(highlight)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            PackCheckButton(item: item, packed: packed, copy: copy) { toggle(item) }
+            highlightText(highlight, item: item, packed: packed)
+            if !stacked {
+                Spacer(minLength: 0)
+                PackCheckButton(item: item, packed: packed, copy: copy) { toggle(item) }
+            }
         }
         .foregroundStyle(WanderfulSticker.ink)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .wanderfulSticker(fill(highlight))
+    }
+
+    private func highlightIcon(_ highlight: PreparationHighlight) -> some View {
+        Image(systemName: symbol(highlight))
+            .font(.title3.weight(.bold))
+            .foregroundStyle(WanderfulSticker.ink)
+            .frame(width: 40, height: 40)
+            .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(WanderfulSticker.ink, lineWidth: 2) }
+            .accessibilityHidden(true)
+    }
+
+    private func highlightText(_ highlight: PreparationHighlight, item: PreparationItem, packed: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title(highlight, item: item))
+                .font(.system(.headline, design: .rounded, weight: .heavy))
+                .strikethrough(packed)
+            Text(reason(highlight))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(WanderfulSticker.inkSecondary)
+            Text(source(highlight).uppercased())
+                .font(.caption2.weight(.heavy))
+                .tracking(0.4)
+                .foregroundStyle(WanderfulSticker.forest)
+            if case .water = highlight { waterStepper }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var waterStepper: some View {

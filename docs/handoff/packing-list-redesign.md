@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: packing list redesign / `codex/packing-list-redesign` (stacked on `codex/route-detail-redesign`)
-- Status: in progress – implemented, unit/UI tests and screenshot review not yet run
+- Status: ready for review – implemented and verified on the simulator
 - Last writer: local; active
 - Goal: a route-aware, user-oriented packing list in the new valley/sticker look of the route detail. The owner approved the mockup (three screens plus the adaptation table) on 2026-11-13.
 
@@ -23,15 +23,21 @@
 
 ## Checks
 
-- `xcodebuild build-for-testing` (iPhone 17 Pro simulator, iOS 26.5): succeeded with no errors.
-- Unit tests: the run was stopped because the Mac's disk fell to about 250 MB and parallel simulator clones were filling it. SavedRouteStore file tests failed during that run, most likely because the disk was full; this has not been re-verified. `HikePreparationTests` and the new `PreparationRouteContextTests` have **not run yet**.
-- UI tests and the light/dark/large-type screenshot review have **not run**. Existing UI tests rely on the identifiers `preparation.item.*`, `preparation.stay` and the navigation title "Pack & prepare"; all are kept. `preparation.item.water` now sits on the water highlight card.
+- `build-for-testing` (iPhone 17 Pro simulator, iOS 26.5, one simulator, `-parallel-testing-enabled NO`): succeeded.
+- Unit tests `HikePreparationTests`, `PreparationRouteContextTests` and `SavedRouteStoreTests`: 73/73 passed. The earlier SavedRouteStore failures came from a full disk.
+- UI tests: both preparation tests in `DynamicEvidenceUITests`, `TrailMindCriticalPathUITests/testTrailBuddyScreensInLightAndDark` and `TrailBuddyRemainingScreensUITests/testSupplementaryDetails` passed. The first run failed once because the trip-style menu was tapped before the list had loaded; the test now waits until the control is enabled.
+- Screenshot review with a synthetic late start plus rain and wind (`--trailmind-ui-preparation-context`) in German, light, dark and accessibility XXXL. Two fixes came out of it:
+  - The icons on cream stickers used their dark variants in dark mode; they now stay light.
+  - At accessibility sizes the header, progress and highlight cards stack vertically.
+  - The toolbar Done button is now sun yellow with ink text; white on the mint glass was too weak.
+  After these fixes, the preparation unit tests and the two `DynamicEvidenceUITests` were run again and passed.
+  At XXXL only the top of the screen was captured, because `simctl` cannot scroll.
+- Not covered: VoiceOver spoken output, a real forecast, and the owner test on the phone.
 
 ## Remaining and next action
 
-1. Free disk space, then run `HikePreparationTests`, `PreparationRouteContextTests` and `SavedRouteStoreTests`, plus the preparation UI tests in `DynamicEvidenceUITests`, `TrailBuddyRemainingScreensUITests` and `TrailMindCriticalPathUITests`. Use a single simulator and `-parallel-testing-enabled NO`.
-2. Screenshot review: highlights with a late start, the complete state, dark mode and accessibility type sizes.
-3. Merge into the preview branch for an owner test on the phone.
+1. Merge into the preview branch and let the owner test on the phone (an existing route with a start time chosen under Weather).
+2. Later: let the packing list set the start time itself instead of only showing the hint.
 
 ## Continuation
 

@@ -108,7 +108,9 @@ final class DynamicEvidenceUITests: XCTestCase {
             let app = launch(extra: ["--trailmind-ui-preparation"], language: language)
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
             let stay = app.buttons["preparation.stay"]
-            XCTAssertTrue(stay.exists)
+            // The list loads its saved state first; controls are enabled once it has.
+            expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: stay)
+            waitForExpectations(timeout: 5)
             stay.tap()
             app.buttons[camping].tap()
             let item = app.buttons["preparation.item.water"]
