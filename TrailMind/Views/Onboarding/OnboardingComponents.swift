@@ -29,13 +29,13 @@ struct OnboardingPageContainer<Content: View>: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         if !dynamicTypeSize.isAccessibilitySize {
-                            Text(page.eyebrow)
+                            Text(LocalizedStringKey(page.eyebrow))
                                 .font(.caption.weight(.bold))
                                 .tracking(1.5)
                                 .foregroundStyle(theme.inkSecondary)
                         }
 
-                        Text(title)
+                        Text(LocalizedStringKey(title))
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
                             .tracking(-0.7)
                             .foregroundStyle(theme.ink)
@@ -43,7 +43,7 @@ struct OnboardingPageContainer<Content: View>: View {
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityFocused($isHeadingFocused)
 
-                        Text(bodyText)
+                        Text(LocalizedStringKey(bodyText))
                             .font(.body)
                             .foregroundStyle(theme.inkSecondary)
                             .lineSpacing(3)
@@ -175,13 +175,13 @@ struct OnboardingWelcomePage: View {
 
                     VStack(spacing: 10) {
                         if !dynamicTypeSize.isAccessibilitySize {
-                            Text(page.eyebrow)
+                            Text(LocalizedStringKey(page.eyebrow))
                                 .font(.caption.weight(.bold))
                                 .tracking(1.5)
                                 .foregroundStyle(theme.inkSecondary)
                         }
 
-                        Text(page.title)
+                        Text(LocalizedStringKey(page.title))
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
                             .tracking(-0.7)
                             .foregroundStyle(theme.ink)
@@ -190,7 +190,7 @@ struct OnboardingWelcomePage: View {
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityFocused($isHeadingFocused)
 
-                        Text(page.body)
+                        Text(LocalizedStringKey(page.body))
                             .font(.body)
                             .foregroundStyle(theme.inkSecondary)
                             .multilineTextAlignment(.center)
@@ -257,11 +257,11 @@ struct OnboardingChoiceRow: View {
                     )
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(subtitle)
+                    Text(LocalizedStringKey(subtitle))
                         .font(.caption)
                         .foregroundStyle(theme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -285,9 +285,9 @@ struct OnboardingChoiceRow: View {
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(title). \(subtitle)")
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
-        .accessibilityHint(accessibilityHint)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(LocalizedStringKey(isSelected ? "Selected" : "Not selected")))
+        .accessibilityHint(Text(LocalizedStringKey(accessibilityHint)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(accessibilityID)
     }
@@ -316,7 +316,7 @@ struct OnboardingExperienceCard: View {
                         .foregroundStyle(isSelected ? theme.meadowText : theme.inkSecondary)
                 }
 
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.wanderfulRowTitle)
                     .foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -335,8 +335,8 @@ struct OnboardingExperienceCard: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .accessibilityLabel(title)
-        .accessibilityValue(isSelected ? "Requested" : "Not requested")
+        .accessibilityLabel(Text(LocalizedStringKey(title)))
+        .accessibilityValue(Text(LocalizedStringKey(isSelected ? "Requested" : "Not requested")))
         .accessibilityHint("Requested preference; Wanderful confirms it only when route data can.")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(accessibilityID)
@@ -355,7 +355,7 @@ struct OnboardingUnitPicker: View {
                     selection = unit
                     onChange(unit)
                 } label: {
-                    Text(unit.title)
+                    Text(LocalizedStringKey(unit.title))
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(
                             selection == unit
@@ -464,7 +464,7 @@ struct OnboardingTrustCard: View {
                         .foregroundStyle(theme.meadowText)
                         .frame(width: 24)
                         .accessibilityHidden(true)
-                    Text(item.1)
+                    Text(LocalizedStringKey(item.1))
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -589,7 +589,7 @@ private struct OnboardingProfileRow: View {
                     .background(theme.surface.opacity(0.78), in: Circle())
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(theme.inkSecondary)
                     Text(value)

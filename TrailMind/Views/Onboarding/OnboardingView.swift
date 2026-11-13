@@ -675,7 +675,7 @@ struct OnboardingView: View {
     private var primaryAction: some View {
         Button(action: moveForward) {
             HStack(spacing: 12) {
-                Text(dynamicTypeSize.isAccessibilitySize ? compactPrimaryActionTitle : primaryActionTitle)
+                Text(LocalizedStringKey(dynamicTypeSize.isAccessibilitySize ? compactPrimaryActionTitle : primaryActionTitle))
                     .multilineTextAlignment(.leading)
                 if !dynamicTypeSize.isAccessibilitySize {
                     Spacer(minLength: 12)
@@ -694,8 +694,8 @@ struct OnboardingView: View {
         .padding(.horizontal, 22)
         .padding(.top, 10)
         .padding(.bottom, 14)
-        .accessibilityLabel(primaryActionTitle)
-        .accessibilityHint(primaryActionHint)
+        .accessibilityLabel(Text(LocalizedStringKey(primaryActionTitle)))
+        .accessibilityHint(Text(LocalizedStringKey(primaryActionHint)))
         .accessibilityIdentifier("onboarding.continue")
     }
 
