@@ -18,6 +18,14 @@ struct RouteBeforeYouGoSection: View {
 
     private var notices: [RouteLocalConditions.Notice] { conditions?.notices ?? [] }
 
+    /// Weather and daylight for the packing list. Nil when the forecast feature is off,
+    /// so the list never asks for a start time it can't use.
+    private var preparationContext: PreparationRouteContext? {
+        guard showsWeather else { return nil }
+        return .make(forecast: forecast, dark: daylight?.daylight.dark, timeZone: daylight?.timeZone,
+                     distanceKM: route.distanceKilometers)
+    }
+
     private var tiles: [Tile] {
         var tiles: [Tile] = []
         if showsWeather { tiles.append(.weather) }
@@ -62,7 +70,8 @@ struct RouteBeforeYouGoSection: View {
         case .weather:
             RouteWeatherTile(forecast: forecast, copy: copy, action: onWeather)
         case .pack:
-            HikePreparationTile(route: route, title: copy.text("Packing list", "Packliste"), wide: wide)
+            HikePreparationTile(route: route, title: copy.text("Packing list", "Packliste"), wide: wide,
+                                context: preparationContext)
         case .notice:
             RouteNoticeTile(notices: notices, blocking: !(conditions?.blockingNoticeIds.isEmpty ?? true), copy: copy, action: onConditions)
         case .daylight:
