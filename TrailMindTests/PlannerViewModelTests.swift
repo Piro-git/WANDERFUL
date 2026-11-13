@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 @testable import TrailMind
 
@@ -618,6 +619,58 @@ final class PlannerViewModelTests: XCTestCase {
             TestRouteFixtures.sunsetRidge.id
         ])
         XCTAssertTrue(success.suggestions.allSatisfy { $0.route.isVerifiedRoutedResult })
+    }
+
+    func testFromHereRoutesFromTheDevicePositionWithoutGeocodingThePlaceName() async {
+        let request = StartFromHereRequest(activity: .hiking, distanceKm: 12)
+        let prompt = request.prompt(placeName: "Ilsenburg")
+        let intent = makeIntent(rawPrompt: prompt, routeType: .loop, start: "Ilsenburg", end: nil, distance: 12)
+        let devicePosition = Coordinate(latitude: 51.8702, longitude: 10.6911)
+        let pinned = CoreLocationCurrentLocationService.candidate(
+            for: CLLocation(latitude: devicePosition.latitude, longitude: devicePosition.longitude),
+            placeName: "Ilsenburg"
+        )
+        let geocoder = StubGeocodingService(coordinates: ["Ilsenburg": start])
+        let router = StubRoutingCoordinator(routes: [TestRouteFixtures.luneburgLoop, TestRouteFixtures.sunsetRidge])
+        let viewModel = makeViewModel(
+            geocodingService: geocoder,
+            routingCoordinator: router,
+            intentParsingProvider: FixedIntentParsingProvider(intent: intent)
+        )
+
+        viewModel.startPlanning(prompt: prompt, pinnedStart: pinned)
+        await viewModel.generate()
+
+        guard case .suggestionsReady = viewModel.state else {
+            return XCTFail("A From here request must reach suggestions.")
+        }
+        XCTAssertTrue(geocoder.requests.isEmpty, "The device position is the start; the town name is not geocoded.")
+        XCTAssertEqual(router.intents.first?.start.latitude, devicePosition.latitude)
+        XCTAssertEqual(router.intents.first?.start.longitude, devicePosition.longitude)
+        XCTAssertEqual(router.intents.first?.request.targetDistanceKm, 12)
+    }
+
+    func testTypedRequestAfterFromHereGeocodesAgain() async {
+        let prompt = "15 km Rundwanderung um Ilsenburg"
+        let intent = makeIntent(rawPrompt: prompt, routeType: .loop, start: "Ilsenburg", end: nil, distance: 15)
+        let pinned = CoreLocationCurrentLocationService.candidate(
+            for: CLLocation(latitude: 48.1, longitude: 11.5),
+            placeName: "Somewhere"
+        )
+        let geocoder = StubGeocodingService(coordinates: ["Ilsenburg": start])
+        let router = StubRoutingCoordinator(routes: [TestRouteFixtures.luneburgLoop])
+        let viewModel = makeViewModel(
+            geocodingService: geocoder,
+            routingCoordinator: router,
+            intentParsingProvider: FixedIntentParsingProvider(intent: intent)
+        )
+
+        viewModel.startPlanning(prompt: prompt, pinnedStart: pinned)
+        viewModel.startPlanning(prompt: prompt)
+        await viewModel.generate()
+
+        XCTAssertEqual(geocoder.requests.map(\.query), ["Ilsenburg"])
+        XCTAssertEqual(router.intents.first?.start, start)
     }
 
     func testMissingLoopStartClarifiesThenGeneratesWithoutChangingPrompt() async throws {

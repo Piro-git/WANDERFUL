@@ -41,6 +41,7 @@ struct PlanFlowView: View {
                         automaticallyPresentsComposer: planner.isEditing,
                         routeTypeChoice: $planner.routeTypeChoice,
                         onPlan: startPlanning,
+                        onPlanFromHere: startPlanningFromHere,
                         onDateChange: { planner.plannedStartAt = $0 },
                         initialPlannedStartAt: planner.plannedStartAt
                     )
@@ -123,6 +124,14 @@ struct PlanFlowView: View {
             planner.startPlanning(prompt: prompt)
         }
     }
+
+    private func startPlanningFromHere(_ prompt: String, start: LocationCandidate) {
+        withAnimation(reduceMotion ? nil : .smooth) {
+            planner.interfaceLanguage = languageController.language
+            planner.routeTypeChoice = .loop
+            planner.startPlanning(prompt: prompt, pinnedStart: start)
+        }
+    }
 }
 
 struct HomeRouteExample: Identifiable, Equatable, Sendable {
@@ -190,12 +199,14 @@ struct HomeView: View {
     let automaticallyPresentsComposer: Bool
     @Binding var routeTypeChoice: TrailRouteType?
     let onPlan: (String) -> Void
+    var onPlanFromHere: (String, LocationCandidate) -> Void = { _, _ in }
     var onDateChange: (Date?) -> Void = { _ in }
     var initialPlannedStartAt: Date? = nil
     @State private var schedulesStart = false
     @State private var selectedStart = Date.now
     @State private var composerMode: ComposerMode?
     @State private var selectedExample: HomeRouteExample?
+    @State private var isPlanningFromHere = false
     @State private var voiceLanguage = VoicePlanningLanguage.deviceDefault
 
     static let routeExamples = [
@@ -292,6 +303,18 @@ struct HomeView: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $isPlanningFromHere) {
+            StartFromHereView(
+                request: StartFromHereRequest(profile: appModel.hikingProfile),
+                onSubmit: { prompt, start in
+                    routeTypeChoice = .loop
+                    onPlanFromHere(prompt, start)
+                }
+            )
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(theme.valleyTop)
+        }
         .sheet(item: $composerMode) { mode in
             PromptComposerView(
                 startsListening: mode.startsListening,
@@ -376,6 +399,9 @@ struct HomeView: View {
             .background(theme.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.top, 12)
 
+            fromHereButton
+                .padding(.top, 10)
+
             RouteShapeChoice(selection: $routeTypeChoice)
                 .padding(.top, 12)
 
@@ -392,6 +418,46 @@ struct HomeView: View {
             SpeechCardShape(cornerRadius: 26, tailOffset: HomeScene.mascotCenterOffset)
                 .stroke(theme.outline, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
         }
+    }
+
+    /// One tap to three loops from the current position; the sheet asks for the distance.
+    private var fromHereButton: some View {
+        Button {
+            isPlanningFromHere = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "location.fill")
+                    .font(.headline)
+                    .foregroundStyle(ComposerPalette.ink)
+                    .frame(width: 40, height: 40)
+                    .background(ComposerPalette.sun, in: Circle())
+                    .overlay { Circle().strokeBorder(ComposerPalette.ink, lineWidth: 1.5) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(isGerman ? "Von hier starten" : "Start from here")
+                        .font(.system(.subheadline, design: .rounded, weight: .heavy))
+                        .foregroundStyle(theme.ink)
+                    Text(isGerman ? "3 Runden ab deinem Standort" : "3 loops from your location")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(theme.inkSecondary)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(theme.inkSecondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .background(theme.field, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(isGerman
+            ? "Wähle eine Distanz und plane drei Rundtouren ab deinem Standort."
+            : "Choose a distance and plan three loops from your current location.")
+        .accessibilityIdentifier("home.fromHere")
     }
 
     private var scheduleRow: some View {
