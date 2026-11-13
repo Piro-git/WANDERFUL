@@ -2,9 +2,9 @@
 
 Status: **not launch-ready; source review and preparation, not production or legal verification.** Base: `origin/main` at `5a526e3`. This review supersedes conflicting historical descriptions only for the points below. The submitted build and deployed services must be checked again before publication.
 
-## Proposed V1 decision
+## V1 decision — scope clarification pending
 
-Recommend V1 without user accounts, Apple sign-in, cloud profile sync, payments, subscriptions or Superwall presentation. **Owner confirmation is pending.** `Configuration/Shared.xcconfig` defaults `WANDERFUL_ACCOUNT_ENABLED`, `WANDERFUL_APPLE_SIGN_IN_ENABLED`, `SUPABASE_ONBOARDING_SYNC_ENABLED`, `MONETIZATION_ENABLED` and `SUPERWALL_ENABLED` to false. This is source configuration, not evidence of the signed build or backend environment. Freeze and inspect both before release. Do not describe the product as free forever.
+The owner rejected the proposal to launch without both accounts and payments. Whether V1 should include accounts, payments, or both remains to be clarified. Do not treat the earlier proposed no-account/no-payment scope as an owner decision. Until a specific scope is selected and verified, retain the existing disabled defaults; the draft public pages describing a no-account/no-payment release cannot be published for an account or payment-enabled build. `Configuration/Shared.xcconfig` defaults `WANDERFUL_ACCOUNT_ENABLED`, `WANDERFUL_APPLE_SIGN_IN_ENABLED`, `SUPABASE_ONBOARDING_SYNC_ENABLED`, `MONETIZATION_ENABLED` and `SUPERWALL_ENABLED` to false. This is source configuration, not evidence of the signed build or backend environment. Freeze and inspect both before release. Do not describe the product as free forever.
 
 Account creation triggers Apple's in-app account deletion requirement. The repository contains an account delete endpoint and client, but their existence does not prove the complete deployed flow, Apple token revocation, cloud-data deletion, retries and failure handling. If accounts are enabled, make end-to-end deletion work and verify it on the final environment and device, including associated data and the privacy documentation, before release. [Apple guidance](https://developer.apple.com/support/offering-account-deletion-in-your-app/).
 
@@ -20,13 +20,13 @@ The static site is a **draft**, with required unknown owner inputs and a validat
 
 ## GraphHopper production gate
 
-**Actual production package and agreement: unknown.** No account, invoice, subscription, contract or provider confirmation was inspected. GraphHopper's [terms §5](https://www.graphhopper.com/terms/) permit commercial use of Free during development; production commercial use is subject to inquiry. Obtain written confirmation covering this app and production use, or select an appropriate paid package. The [pricing page](https://www.graphhopper.com/pricing/) identifies commercial packages; actual price, credits, selected options and contract terms must be checked at purchase time. Do not subscribe or change billing without the owner.
+**Owner reports the production account is on the Free tier.** No account, invoice, subscription, contract or provider confirmation was inspected. An explicit production-use agreement has not been established and remains to be confirmed. GraphHopper's [terms §5](https://www.graphhopper.com/terms/) permit commercial use of Free during development; production commercial use is subject to inquiry. Obtain written confirmation covering this app and production use, or select an appropriate paid package. The [pricing page](https://www.graphhopper.com/pricing/) identifies commercial packages; actual price, credits, selected options and contract terms must be checked at purchase time. Do not subscribe or change billing without the owner.
 
 Ask GraphHopper to confirm whether this backend's use constitutes redistribution under §5.2, the permitted caching, attribution (including map-data attribution), expected usage/credit capacity, data processing and retention, and whether any special agreement is required. Do not assume that a paid package automatically settles those questions. Record the answer and effective contract in the owner's private release evidence, without credentials or contract contents in Git.
 
 ## Acceptance before public release
 
-1. Owner confirms the V1 scope and identifies the actual provider account/tier and written rights for production.
+1. Owner clarifies whether V1 includes accounts, payments, or both, and confirms written GraphHopper rights for the reported Free tier or selects an appropriate package.
 2. Capture the exact signed app configuration, SDK privacy report and deployed provider/data-flow/retention evidence; reconcile the privacy worksheet and public text. Review privacy, consent and support paths on the device.
 3. Complete and approve owner inputs, publish and verify the privacy and support URLs, and enter the corresponding App Store Connect privacy answers. These are outstanding external actions; this document makes no claim they occurred.
 4. Re-review if accounts, payment, provider configuration, data flows or the final build change. App Review and legal compliance cannot be inferred from this source review alone.

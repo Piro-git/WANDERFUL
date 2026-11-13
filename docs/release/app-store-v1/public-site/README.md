@@ -2,6 +2,10 @@
 
 This directory is a static, dependency-free package for Wanderful's public privacy, support, privacy-choices, and terms pages. It performs no deployment and contains no production identity, domain, contact, or retention assumptions.
 
+## Scope warning
+
+The owner has rejected the proposal to launch without both accounts and payments; the exact V1 scope is being clarified. These templates describe a no-account/no-payment release and must not be published for a build with either feature enabled. The validator checks placeholders and structure, not whether the copy matches the signed build or deployment. Update the privacy, support, choices and terms content and App Privacy worksheet for the selected scope before rendering or publishing.
+
 ## Fail-closed publication model
 
 - The checked-in HTML shows a **draft — do not publish** banner and asks search engines not to index it.
