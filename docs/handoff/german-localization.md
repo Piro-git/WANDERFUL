@@ -32,3 +32,7 @@ Remaining work, in order:
 Not covered by this scan: interpolated strings, planner and provider error messages, Superwall and system prompts, and newer Preparation and AI-edit copy. Verify each with a German simulator walkthrough before claiming it translated.
 
 Checks: `xcodebuild build` for the simulator succeeded after the catalog edit. Focused unit tests (`LocationResolutionTests`, `RouteLocalizedCopyTests`) passed on the checkpoint commit before this batch.
+
+## Batch 2, 2026-11-14
+
+Route guidance alerts and status banners (`RouteGuidanceView`) and the route-detail shaping and fact rows (`RouteDetailView`) now take `LocalizedStringKey`, so the String Catalog translates them in the injected app locale. The off-route banner keeps its distance as a `%@` placeholder. 17 catalog entries were added. `testGuidanceAndDetailCopyResolvesInGermanCatalog` checks the compiled `de` bundle. The app builds and that test passes. Not yet walked through in the simulator. Next: Premium paywall principles and profile rows (batch 3).

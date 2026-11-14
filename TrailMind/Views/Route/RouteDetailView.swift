@@ -1287,7 +1287,7 @@ private struct RouteShapingSummaryView: View {
     }
 
     private func preferenceRow(
-        title: String,
+        title: LocalizedStringKey,
         preferences: [RouteShapingPreference],
         symbol: String,
         color: Color
@@ -1295,7 +1295,7 @@ private struct RouteShapingSummaryView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
-            Text("\(title): \(preferences.map(\.label).joined(separator: ", "))")
+            (Text(title) + Text(verbatim: ": \(preferences.map(\.label).joined(separator: ", "))"))
                 .font(.caption)
                 .foregroundStyle(theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1419,7 +1419,7 @@ private struct VerifiedRouteCharacteristicsView: View {
         .accessibilityLabel("\(label): \(value)")
     }
 
-    private func factRow(title: String, value: String, symbol: String) -> some View {
+    private func factRow(title: LocalizedStringKey, value: String, symbol: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol)
                 .font(.footnote.weight(.bold))

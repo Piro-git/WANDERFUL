@@ -581,8 +581,8 @@ struct RouteGuidanceView: View {
     }
 
     private func terminalContent(
-        title: String,
-        message: String,
+        title: LocalizedStringKey,
+        message: LocalizedStringKey,
         symbol: String,
         color: Color
     ) -> some View {
@@ -607,8 +607,8 @@ struct RouteGuidanceView: View {
     }
 
     private func infoBanner(
-        title: String,
-        message: String,
+        title: LocalizedStringKey,
+        message: LocalizedStringKey,
         symbol: String,
         color: Color,
         identifier: String? = nil

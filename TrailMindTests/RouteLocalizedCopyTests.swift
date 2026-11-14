@@ -17,6 +17,16 @@ final class RouteLocalizedCopyTests: XCTestCase {
         XCTAssertTrue(RouteLocalizedCopy.requestedPreferences(empty, language: .german).isEmpty)
     }
 
+    func testGuidanceAndDetailCopyResolvesInGermanCatalog() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let bundle = try XCTUnwrap(Bundle(path: path))
+        XCTAssertEqual(bundle.localizedString(forKey: "Route complete", value: nil, table: nil), "Route abgeschlossen")
+        XCTAssertEqual(bundle.localizedString(forKey: "Requested only", value: nil, table: nil), "Nur als Wunsch angegeben")
+        XCTAssertTrue(bundle.localizedString(
+            forKey: "Your last reliable position is about %@ from the mapped line. Progress is paused; check the map, local signs, and your surroundings.",
+            value: nil, table: nil).contains("%@"))
+    }
+
     func testMeasurementsUseAppLanguageAndOneClockFormat() {
         XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .english), "10.2 km")
         XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .german), "10,2 km")
