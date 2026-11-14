@@ -265,14 +265,18 @@ struct PlanningClarificationView: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(theme.moss)
 
-                    Text(PlanningLocalizedCopy.string(clarification.question, locale: locale))
+                    Text(locale.language.languageCode?.identifier == "de"
+                         ? (clarification.germanQuestion ?? PlanningLocalizedCopy.string(clarification.question, locale: locale))
+                         : clarification.question)
                         .font(.trailSection)
                         .foregroundStyle(theme.graphite)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier(PlanningAccessibilityID.clarificationQuestion)
 
                     if let supportingText = clarification.supportingText {
-                        Text(PlanningLocalizedCopy.string(supportingText, locale: locale))
+                        Text(locale.language.languageCode?.identifier == "de"
+                             ? (clarification.germanSupportingText ?? PlanningLocalizedCopy.string(supportingText, locale: locale))
+                             : supportingText)
                             .font(.subheadline)
                             .foregroundStyle(theme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
@@ -884,19 +888,22 @@ struct RouteSuggestionsView: View {
         var summaries: [String] = []
         for suggestion in suggestions {
             guard let metadata = suggestion.route.planningMetadata else { continue }
-            for summary in [metadata.requestedFeatureSummary, metadata.requestedDifficultySummary].compactMap({ $0 })
+            for summary in RouteLocalizedCopy.requestedPreferences(metadata, language: languageController.language)
                 where !summaries.contains(summary) {
                 summaries.append(summary)
             }
         }
         guard !summaries.isEmpty else { return nil }
-        return "\(summaries.joined(separator: " · ")). These are planning preferences, not verified guarantees."
+        return summaries.joined(separator: " · ") + (isGerman
+            ? ". Das sind Planungswünsche und keine bestätigten Zusagen."
+            : ". These are planning preferences, not verified guarantees.")
     }
 
     private var routeCountTitle: String {
         let loops = !suggestions.isEmpty && suggestions.allSatisfy { $0.route.routeType == .loop }
-        if isGerman { return "\(suggestions.count) " + (loops ? "Rundtouren" : "Routen") }
-        return "\(suggestions.count) " + (loops ? "loops" : "routes")
+        let count = suggestions.count
+        if isGerman { return "\(count) " + (loops ? (count == 1 ? "Rundtour" : "Rundtouren") : (count == 1 ? "Route" : "Routen")) }
+        return "\(count) " + (loops ? (count == 1 ? "loop" : "loops") : (count == 1 ? "route" : "routes"))
     }
 
 }

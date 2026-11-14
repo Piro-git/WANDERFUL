@@ -3,6 +3,20 @@ import XCTest
 
 @MainActor
 final class RouteLocalizedCopyTests: XCTestCase {
+    func testRequestedPreferencesUseTypedValuesInBothLanguages() {
+        let metadata = RoutePlanningMetadata(routeType: .loop, activityType: .hiking,
+            targetDistanceKm: nil, targetDurationMinutes: nil, difficulty: .moderate,
+            desiredFeatures: [.viewpoint, .forest, .water, .quiet, .sunset], avoidFeatures: [])
+        XCTAssertEqual(RouteLocalizedCopy.requestedPreferences(metadata, language: .german),
+                       ["Wünsche: Aussicht, Wald, Wasser, Ruhige Wege, Sonnenuntergang", "Gewünscht: Mittel"])
+        XCTAssertEqual(RouteLocalizedCopy.requestedPreferences(metadata, language: .english),
+                       ["Preferences: Views, Forest, Water, Quiet route, Sunset", "Requested: Moderate"])
+        let empty = RoutePlanningMetadata(routeType: .loop, activityType: .hiking,
+            targetDistanceKm: nil, targetDurationMinutes: nil, difficulty: nil,
+            desiredFeatures: [], avoidFeatures: [])
+        XCTAssertTrue(RouteLocalizedCopy.requestedPreferences(empty, language: .german).isEmpty)
+    }
+
     func testMeasurementsUseAppLanguageAndOneClockFormat() {
         XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .english), "10.2 km")
         XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .german), "10,2 km")
