@@ -30,6 +30,54 @@ final class ResearchRoutePresentationTests: XCTestCase {
     XCTAssertEqual(Set(identifiers).count, identifiers.count)
   }
 
+  func testGermanTemplatesTranslateInterpolatedCopyAndLeaveUnknownTextAlone() {
+    let german = ResearchPresentationLocalizer.german
+    XCTAssertEqual(german("Built around 3 on-route highlights"), "Rund um 3 Highlights auf der Route")
+    XCTAssertEqual(german("Includes viewpoint and waterfall"), "Enthält Aussichtspunkt und Wasserfall")
+    XCTAssertEqual(german("Includes viewpoint, alpine hut, and lake"), "Enthält Aussichtspunkt, Alpenhütte und See")
+    XCTAssertEqual(german("Approaches 2 requested must-have locations"), "Führt zu 2 gewünschten Muss-Orten")
+    XCTAssertEqual(german("Built as a trail running loop"), "Als Trailrun-Runde geplant")
+    XCTAssertEqual(german("0.3 km from your requested distance"), "0,3 km Abweichung von deiner gewünschten Distanz")
+    XCTAssertEqual(german("1 hr 5 min from your requested duration"), "1 Std. 5 min Abweichung von deiner gewünschten Dauer")
+    XCTAssertEqual(german("Actual 14.8 km versus requested 15.0 km."), "Tatsächlich 14,8 km, gewünscht 15,0 km.")
+    XCTAssertEqual(german("1,240 m of verified route ascent."), "1.240 m geprüfter Anstieg der Route.")
+    XCTAssertEqual(
+      german("Selected waterfall not reached."),
+      "Ausgewähltes Highlight (Wasserfall) wird nicht erreicht.")
+    XCTAssertEqual(
+      german("Matches your required viewpoint experience. The mapped route approaches this location; current access and visibility are unverified."),
+      "Passt zu deinem geforderten Erlebnis: Aussichtspunkt. Die Route führt an diesen Ort; aktueller Zugang und Sichtbarkeit sind nicht geprüft.")
+    // Provider-written names and unknown sentences are never rewritten.
+    XCTAssertEqual(german("Großer Wasserfall"), "Großer Wasserfall")
+    XCTAssertEqual(german("Includes mystery"), "Includes mystery")
+  }
+
+  func testGermanPresentationKeepsFactsAndTranslatesVisibleCopy() throws {
+    let suggestion = makeSuggestion(index: 0, distance: 14.8, elevation: 320, durationHours: 4.0)
+    let viewpoint = makeWaypoint(
+      id: "11111111-1111-4111-8111-111111111111", category: .viewpoint, role: .mustHave)
+    let waterfall = makeWaypoint(
+      id: "22222222-2222-4222-8222-222222222222", category: .waterfall, role: .preferred)
+    let context = makeContext(
+      outcome: .routed, suggestion: suggestion, waypoints: [viewpoint, waterfall],
+      reachedEntityIDs: [viewpoint.entityID, waterfall.entityID])
+    let english = try XCTUnwrap(
+      ResearchPresentationProjector.routePresentation(
+        suggestion: suggestion, allSuggestions: [suggestion], context: context))
+
+    XCTAssertEqual(ResearchPresentationLocalizer.localized(english, language: .english), english)
+    let german = ResearchPresentationLocalizer.localized(english, language: .german)
+    XCTAssertEqual(german.kind, english.kind)
+    XCTAssertEqual(german.badge?.title, "Recherchierte Route")
+    XCTAssertEqual(german.highlights.map(\.categoryLabel), ["Aussichtspunkt", "Wasserfall"])
+    XCTAssertEqual(german.highlights.map(\.isMustHave), english.highlights.map(\.isMustHave))
+    XCTAssertEqual(german.evidenceSummary.coverageLabel, "Kartierte Recherche: verfügbar")
+    XCTAssertEqual(german.fitReasons.map(\.code), english.fitReasons.map(\.code))
+    XCTAssertEqual(german.fitReasons.first?.detail, "Aussichtspunkt")
+    XCTAssertEqual(german.fitReasons[1].detail, "Wasserfall")
+    XCTAssertFalse(german.fitReasons.contains { $0.title.hasPrefix("Built") || $0.title.hasPrefix("Approaches") })
+  }
+
   func testCompleteResearchGuidedLoopPrioritizesMustHaveAndVerifiedFacts() throws {
     let suggestion = makeSuggestion(
       index: 0,

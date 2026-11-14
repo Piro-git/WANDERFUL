@@ -420,7 +420,12 @@ struct PlanningClarificationView: View {
     {
         ResearchPresentationProjector.clarificationPresentation(
             context: clarification.researchClarificationContext
-        )
+        ).map {
+            ResearchPresentationLocalizer.localized(
+                $0,
+                language: locale.language.languageCode?.identifier == "de" ? .german : .english
+            )
+        }
     }
 
     private func submitAnswer() {
@@ -678,7 +683,12 @@ struct PlanningRecoveryView: View {
     {
         ResearchPresentationProjector.clarificationPresentation(
             context: recovery.researchClarificationContext
-        )
+        ).map {
+            ResearchPresentationLocalizer.localized(
+                $0,
+                language: locale.language.languageCode?.identifier == "de" ? .german : .english
+            )
+        }
     }
 }
 
@@ -730,7 +740,7 @@ struct RouteSuggestionsView: View {
                 ForEach(suggestions) { suggestion in
                     RouteSuggestionCardRow(
                         suggestion: suggestion,
-                        researchPresentation: researchPresentations[suggestion.id],
+                        researchPresentation: localizedResearchPresentations[suggestion.id],
                         onOpen: openThroughGate,
                         mediaHeight: dynamicTypeSize.isAccessibilitySize ? 250 : 220
                     )
@@ -859,7 +869,7 @@ struct RouteSuggestionsView: View {
     /// Nil keeps the plain navigation link (no gate or no parent destination).
     private var openThroughGate: ((RouteSuggestion) -> Void)? {
         guard let routeAccess, let onOpenRoute else { return nil }
-        let presentations = researchPresentations
+        let presentations = localizedResearchPresentations
         return { suggestion in
             routeAccess.open(suggestion.route) {
                 onOpenRoute(OpenedRouteSuggestion(
@@ -897,6 +907,12 @@ struct RouteSuggestionsView: View {
         return summaries.joined(separator: " · ") + (isGerman
             ? ". Das sind Planungswünsche und keine bestätigten Zusagen."
             : ". These are planning preferences, not verified guarantees.")
+    }
+
+    private var localizedResearchPresentations: [UUID: ResearchRoutePresentation] {
+        researchPresentations.mapValues {
+            ResearchPresentationLocalizer.localized($0, language: languageController.language)
+        }
     }
 
     private var routeCountTitle: String {
