@@ -16,3 +16,19 @@ Catalog presence is not proof of screen coverage: SwiftUI `Text(String)` display
 ## Checks and next action
 
 Simulator app build passed. German onboarding UI test passed; language selector and saved-empty UI tests passed. The first UI-test attempt failed due to disk space; a retry passed. Trail Profile editor and populated summary UI tests passed in German and English. Composer, no-route recovery and missing-start clarification UI tests passed. Next audit dynamic regional clarification and route suggestion/detail flows. Update this inventory with verified results. Avoid translating user data or inventing route facts.
+
+## Plan and status, 2026-11-14 (source audit; not visual acceptance)
+
+Measured: the String Catalog holds 605 keys, all with German entries except the brand-free source key “Die App auf Deutsch nutzen”, which is pending. A scan of `TrailMind/Views` found 147 visible literals that never reach the catalog and therefore stay English in German mode (brand “Wanderful/WANDERFUL” is intentionally excluded). This batch added 13 catalog entries for direct SwiftUI literals (Premium legal links, research source links, route conditions, guidance location notice and progress label, Check-for picker).
+
+Remaining work, in order:
+
+1. Route guidance alerts and waiting copy: `RouteGuidanceView` (11). Titles and messages are passed as `String` and need a catalog-backed helper, not direct `Text`.
+2. Route detail: `RouteDetailView` (5), including the applied/requested-only and paths/tracks rows.
+3. Premium paywall principles and profile destination rows: `PremiumPaywallView` (3), `ProfilePreferencesView` (10), `HikingProfileViews` distance labels (3). These are `String` parameters of local structs.
+4. Trail profile and About content: `TrailMindAboutContent` (24), an array of `String` items shown verbatim.
+5. Research presentation: `ResearchRoutePresentation` (65) and `ResearchPresentationViews` (23). These are model-generated status labels and warnings returned as `String`; they need a typed mapping (like `RouteLocalizedCopy`), not catalog keys alone. Provider text stays in its source language.
+
+Not covered by this scan: interpolated strings, planner and provider error messages, Superwall and system prompts, and newer Preparation and AI-edit copy. Verify each with a German simulator walkthrough before claiming it translated.
+
+Checks: `xcodebuild build` for the simulator succeeded after the catalog edit. Focused unit tests (`LocationResolutionTests`, `RouteLocalizedCopyTests`) passed on the checkpoint commit before this batch.
