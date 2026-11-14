@@ -22,6 +22,10 @@ final class RouteLocalizedCopyTests: XCTestCase {
         let bundle = try XCTUnwrap(Bundle(path: path))
         XCTAssertEqual(bundle.localizedString(forKey: "Route complete", value: nil, table: nil), "Route abgeschlossen")
         XCTAssertEqual(bundle.localizedString(forKey: "Requested only", value: nil, table: nil), "Nur als Wunsch angegeben")
+        XCTAssertEqual(bundle.localizedString(forKey: "Guest-first planning", value: nil, table: nil), "Planen ohne Anmeldung")
+        XCTAssertEqual(bundle.localizedString(
+            forKey: "Apple Speech can send captured audio to Apple's servers for processing. Wanderful does not retain raw audio or send it to its own backend.",
+            value: nil, table: nil), "Apple Speech kann aufgenommenes Audio zur Verarbeitung an Apple-Server senden. Wanderful speichert kein Rohaudio und sendet es nicht an das eigene Backend.")
         XCTAssertTrue(bundle.localizedString(
             forKey: "Your last reliable position is about %@ from the mapped line. Progress is paused; check the map, local signs, and your surroundings.",
             value: nil, table: nil).contains("%@"))

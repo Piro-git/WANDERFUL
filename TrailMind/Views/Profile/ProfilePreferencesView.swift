@@ -376,10 +376,10 @@ struct ProfilePreferencesView: View {
                 .background(theme.mintSelected.opacity(0.58), in: Circle())
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                     .foregroundStyle(theme.ink)
-                Text(detail)
+                Text(LocalizedStringKey(detail))
                     .font(.caption)
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -421,7 +421,7 @@ private struct AboutInformationDestinationView: View {
     var body: some View {
         Form {
             Section {
-                Text(introduction)
+                Text(LocalizedStringKey(introduction))
                     .font(.body)
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -434,10 +434,10 @@ private struct AboutInformationDestinationView: View {
                         informationRow(item)
                     }
                 } header: {
-                    Text(section.title)
+                    Text(LocalizedStringKey(section.title))
                 } footer: {
                     if let footer = section.footer {
-                        Text(footer)
+                        Text(LocalizedStringKey(footer))
                     }
                 }
             }
@@ -454,10 +454,10 @@ private struct AboutInformationDestinationView: View {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(externalLink.title)
+                                Text(LocalizedStringKey(externalLink.title))
                                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                                     .foregroundStyle(theme.ink)
-                                Text(externalLink.detail)
+                                Text(LocalizedStringKey(externalLink.detail))
                                     .font(.caption)
                                     .foregroundStyle(theme.inkSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -493,10 +493,10 @@ private struct AboutInformationDestinationView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.title)
+                Text(LocalizedStringKey(item.title))
                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                     .foregroundStyle(theme.ink)
-                Text(item.detail)
+                Text(LocalizedStringKey(item.detail))
                     .font(.caption)
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -36,3 +36,9 @@ Checks: `xcodebuild build` for the simulator succeeded after the catalog edit. F
 ## Batch 2, 2026-11-14
 
 Route guidance alerts and status banners (`RouteGuidanceView`) and the route-detail shaping and fact rows (`RouteDetailView`) now take `LocalizedStringKey`, so the String Catalog translates them in the injected app locale. The off-route banner keeps its distance as a `%@` placeholder. 17 catalog entries were added. `testGuidanceAndDetailCopyResolvesInGermanCatalog` checks the compiled `de` bundle. The app builds and that test passes. Not yet walked through in the simulator. Next: Premium paywall principles and profile rows (batch 3).
+
+## Batch 3, 2026-11-14
+
+Premium paywall principles and legal links, the Profile privacy and help destinations, and the About content (capabilities, data use, planning boundaries, help, credits) now render through `LocalizedStringKey`. 76 catalog entries were added. Speech and voice disclosures are concatenated at runtime, so their catalog keys are the full combined sentences. The German catalog test covers one principle and the combined speech sentence; the app builds and the test passes. Not yet walked through in the simulator.
+
+Still open: Premium status and purchase messages (“Premium access is active”, “App Store billing needs attention”, restore results), and the research presentation (`ResearchRoutePresentation`, `ResearchPresentationViews`). The Premium status copy is rendered from typed state and needs a check of its render path first.
