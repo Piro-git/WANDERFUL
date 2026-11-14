@@ -234,13 +234,38 @@ private struct TrailBuddyPlanningScene: View {
     }
 }
 
-private enum PlanningLocalizedCopy {
+enum PlanningLocalizedCopy {
+    private static let extraSearchSentence = "No extra route search was started."
+
     static func string(_ value: String, locale: Locale) -> String {
         guard let code = locale.language.languageCode?.identifier,
               let path = Bundle.main.path(forResource: code, ofType: "lproj"),
               let bundle = Bundle(path: path) else { return value }
-        return bundle.localizedString(forKey: value, value: value, table: nil)
+        func lookup(_ key: String) -> String {
+            bundle.localizedString(forKey: key, value: key, table: nil)
+        }
+        // Planner messages may end with a fixed second sentence.
+        let suffix = " " + extraSearchSentence
+        if value.hasSuffix(suffix), value.count > suffix.count {
+            return lookup(String(value.dropLast(suffix.count))) + " " + lookup(extraSearchSentence)
+        }
+        // Messages quoting the user's own place keep that text verbatim.
+        for (prefix, end) in quotedPlaceTemplates {
+            let closing = "”" + end
+            guard value.hasPrefix(prefix), value.hasSuffix(closing),
+                  value.count > prefix.count + closing.count else { continue }
+            let query = String(value.dropFirst(prefix.count).dropLast(closing.count))
+            let key = prefix + "%@" + closing
+            let format = lookup(key)
+            if format != key { return String(format: format, query) }
+        }
+        return lookup(value)
     }
+
+    private static let quotedPlaceTemplates: [(prefix: String, end: String)] = [
+        ("Wanderful couldn’t find “", ". Check the spelling or choose a nearby trailhead."),
+        ("Wanderful needs a more specific town, valley or trailhead for “", "."),
+    ]
 }
 
 struct PlanningClarificationView: View {
@@ -891,7 +916,7 @@ struct RouteSuggestionsView: View {
         if let route = suggestions.first?.route, route.dynamicRouteOutcome != nil {
             return RouteLocalizedCopy(route: route, language: languageController.language).outcomeExplanation
         }
-        return notice
+        return notice.map { PlanningLocalizedCopy.string($0, locale: languageController.language.locale) }
     }
 
     private var requestedPreferenceDisclosure: String? {

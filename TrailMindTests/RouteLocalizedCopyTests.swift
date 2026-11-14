@@ -31,6 +31,26 @@ final class RouteLocalizedCopyTests: XCTestCase {
             value: nil, table: nil).contains("%@"))
     }
 
+    func testPlannerMessagesTranslateAndKeepTheUsersPlaceVerbatim() {
+        let de = Locale(identifier: "de")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("AI route understanding is unavailable right now. No route was generated. Please try again later.", locale: de),
+            "Die KI-Routenanalyse ist gerade nicht verfügbar. Es wurde keine Route erstellt. Bitte versuche es später erneut.")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("Wanderful couldn’t verify the planning result. No extra route search was started.", locale: de),
+            "Wanderful konnte das Planungsergebnis nicht prüfen. Es wurde keine zusätzliche Routensuche gestartet.")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("Wanderful couldn’t find “Bad 100% Ort”. Check the spelling or choose a nearby trailhead.", locale: de),
+            "Wanderful konnte „Bad 100% Ort“ nicht finden. Prüfe die Schreibweise oder wähle einen nahen Startpunkt.")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("Wanderful needs a more specific town, valley or trailhead for “Alpen”.", locale: de),
+            "Wanderful braucht für „Alpen“ einen genaueren Ort, ein Tal oder einen Startpunkt.")
+        XCTAssertEqual(PlanningLocalizedCopy.string("Unbekannte Meldung", locale: de), "Unbekannte Meldung")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("Add a start location, then try again.", locale: Locale(identifier: "en")),
+            "Add a start location, then try again.")
+    }
+
     func testMeasurementsUseAppLanguageAndOneClockFormat() {
         XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .english), "10.2 km")
         XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .german), "10,2 km")

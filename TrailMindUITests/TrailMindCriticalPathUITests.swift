@@ -1062,6 +1062,26 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testGermanRouteGuidanceCompletionAndOffRouteUseGermanCopy() {
+        let complete = launch(.guidanceComplete, language: "de")
+        openPointToPointRoute(in: complete)
+        startRouteGuidance(in: complete)
+        XCTAssertTrue(element("guidance.completion", in: complete).waitForExistence(timeout: 8))
+        XCTAssertTrue(complete.staticTexts["Route abgeschlossen"].exists)
+        XCTAssertFalse(complete.staticTexts["Route complete"].exists)
+        complete.terminate()
+
+        let offRoute = launch(.guidanceOffRoute, language: "de")
+        openPointToPointRoute(in: offRoute)
+        startRouteGuidance(in: offRoute)
+        let warning = element("guidance.offRouteWarning", in: offRoute)
+        XCTAssertTrue(warning.waitForExistence(timeout: 8))
+        XCTAssertTrue(warning.label.contains("von der Route abgekommen"), warning.label)
+        XCTAssertTrue(warning.label.contains("Der Fortschritt ist pausiert"), warning.label)
+        XCTAssertFalse(warning.label.contains("Progress is paused"), warning.label)
+    }
+
+    @MainActor
     func testRouteGuidanceDeniedPermissionSurfaceRemainsUsable() {
         let deniedApp = launch(.guidanceDenied)
         let blockedTitle = deniedApp.staticTexts["guidance.blocked"].firstMatch
@@ -1133,6 +1153,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     @MainActor
     private func launch(
         _ scenario: Scenario,
+        language: String = "en",
         extraArguments: [String] = []
     ) -> XCUIApplication {
         let app = XCUIApplication()
@@ -1140,7 +1161,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             "--trailmind-ui-testing",
             "--trailmind-ui-scenario",
             scenario.rawValue,
-            "-wanderful.interfaceLanguage", "en"
+            "-wanderful.interfaceLanguage", language
         ] + extraArguments
         app.launch()
         return app
