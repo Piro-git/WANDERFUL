@@ -730,12 +730,49 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(firstHighlight.exists)
         XCTAssertTrue(
             firstHighlight.label.contains(
-                "Researched place on this routed path"
+                "Route approaches this researched location"
             )
         )
         XCTAssertFalse(
             element("research.detail.limitations", in: app).exists
         )
+    }
+
+    @MainActor
+    func testGermanResearchDetailShowsGermanFitLimitationsAndSafetyCopy() {
+        let app = launch(.researchPartial, language: "de")
+
+        tapHomeExample(
+            "home.example.loop",
+            in: app,
+            until: element("planning.suggestions", in: app)
+        )
+        let routeLink = routeAction(titled: "Ilsenburg North Loop", in: app)
+        XCTAssertTrue(routeLink.waitForExistence(timeout: 5))
+        XCTAssertTrue(routeLink.label.contains("Wichtige Einschränkung:"), routeLink.label)
+        openRoute(titled: "Ilsenburg North Loop", in: app)
+
+        let limitations = app.staticTexts["Was du prüfen solltest"]
+        XCTAssertTrue(waitUntilHittable(limitations, in: app, maximumSwipes: 14))
+        XCTAssertTrue(
+            app.staticTexts["Offizielle Zugangsinformationen waren nicht verfügbar."].exists
+        )
+        XCTAssertTrue(
+            app.staticTexts["Die geprüfte Route kehrt zum Startpunkt zurück."].exists
+        )
+        XCTAssertTrue(
+            app.staticTexts["Prüfe aktuelles Wetter, Wegzustand und lokale Regeln."].exists
+        )
+
+        let showAll = app.buttons["research.detail.limitations.showAll"]
+        XCTAssertTrue(waitUntilHittable(showAll, in: app, maximumSwipes: 14))
+        showAll.tap()
+        XCTAssertTrue(
+            app.staticTexts[
+                "Hervorgehobene Orte sind kartiert, ihr aktueller Status wurde aber nicht geprüft."
+            ].waitForExistence(timeout: 5)
+        )
+        XCTAssertTrue(app.buttons["Route speichern"].firstMatch.exists)
     }
 
     @MainActor
@@ -801,6 +838,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             in: app,
             until: element("planning.suggestions", in: app)
         )
+        let planningNotes = app.buttons["Planning notes"]
+        XCTAssertTrue(planningNotes.waitForExistence(timeout: 5))
+        planningNotes.tap()
         XCTAssertTrue(
             app.staticTexts[
                 "A standard routed option was built because research-guided matching was unavailable."

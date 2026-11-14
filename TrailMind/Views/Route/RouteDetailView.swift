@@ -416,7 +416,7 @@ struct RouteDetailView: View {
                         appModel.savedRoutes.pendingRouteIDs.contains(route.id)
                             || appModel.savedRoutes.isPerformingAnyOperation
                     )
-                    .accessibilityLabel(appModel.savedRoutes.isSaved(route) ? "Remove from saved routes" : "Save route")
+                    .accessibilityLabel(appModel.savedRoutes.isSaved(route) ? LocalizedStringKey("Remove from saved routes") : LocalizedStringKey("Save route"))
                     .accessibilityIdentifier("route.saveToggle")
                 }
             }

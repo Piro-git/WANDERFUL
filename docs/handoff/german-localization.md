@@ -58,3 +58,17 @@ Simulator (iPhone 17 Pro) UI tests that pass in German: onboarding choices and s
 Not verifiable here: the research scenarios (`testResearchComplete…` and the example-chip flows in `core`) fail in this environment in English too, with “AI route understanding is unavailable”; the same English test also fails in the base-commit worktree `ios-launch-test-clearance` (that worktree has unrelated uncommitted edits, so it is not a clean baseline). The German research screens (batch 4) are therefore covered by unit tests only, not by a UI walkthrough. Find why those scenarios fail before relying on them.
 
 Observed gap: example chips in German still send an English prompt (“Plan a 15 km hiking loop around Ilsenburg”), and the “Your request” echo shows it. Decide whether examples should send German text.
+
+## Batch 6: research UI scenarios fixed and verified in German, 2026-11-14
+
+Cause of the failing research scenarios: `UITestIntentParsingProvider` reported `.localRuleBased`, but research-guided planning only accepts a remote-AI reading and otherwise throws `PlannerIssue.remoteIntentUnavailable` ("AI route understanding is unavailable…"). The provider now takes its `parserSource` from the scenario (`.remoteAI` for the four research scenarios, `.localRuleBased` elsewhere). That was the only product-independent cause; the fixture had drifted behind the planner.
+
+Two English research tests also had stale expectations and were corrected, not the app: the highlight label is now "Route approaches this researched location", and the fallback notice sits behind the collapsed "Planning notes" disclosure, which the test now expands. All four English research tests pass.
+
+New `testGermanResearchDetailShowsGermanFitLimitationsAndSafetyCopy` walks the partial research scenario in German (card label, fit reasons, limitations, show-all, safety note, save button) and passes. This verifies batch 4 on a real screen.
+
+Gaps found by that walkthrough and fixed (18 catalog entries): safety notes render through `LocalizedStringKey` (the two GraphHopper notes every real route carries, the mock-route notes, the fixture note), and the save/remove accessibility label.
+
+Decision: example chips keep sending English prompts in German mode. A user who types English in German mode gets an English result; no extra translation of the prompt echo is planned.
+
+Remaining: accessibility and the remaining onboarding steps in both languages, Superwall copy, the pending catalog key "Die App auf Deutsch nutzen", a German walkthrough of Profile, Premium and About, and inline `isGerman ? … : …` ternaries (for example "Planungshinweise") that bypass the catalog.
