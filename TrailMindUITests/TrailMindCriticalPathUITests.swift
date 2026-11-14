@@ -1230,13 +1230,18 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         openRoute(titled: "Ilsenburg North Loop", in: app)
         captureScreen(named: "\(label)-route-detail")
 
+        // Route detail intentionally hides the tab bar; return to results first.
+        let backToResults = app.navigationBars.buttons["Your routes"]
+        XCTAssertTrue(backToResults.waitForExistence(timeout: 5))
+        XCTAssertTrue(tap(backToResults, until: app.buttons["tab.profile"]))
         let profile = app.buttons["tab.profile"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
         captureScreen(named: "\(label)-profile")
 
         let privacy = element("about.destination.privacyAndData", in: app)
-        XCTAssertTrue(waitUntilHittable(privacy, in: app, maximumSwipes: 20))
+        // At the largest text size the profile needs about 24 swipes to reach it.
+        XCTAssertTrue(waitUntilHittable(privacy, in: app, maximumSwipes: 32))
         privacy.tap()
         XCTAssertTrue(app.navigationBars["Privacy & data"].waitForExistence(timeout: 5))
         captureScreen(named: "\(label)-privacy-and-data")
@@ -1356,6 +1361,8 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             in: app
         )
         XCTAssertTrue(routeLink.waitForExistence(timeout: 5))
+        // At the largest text sizes the card can start below the visible area.
+        XCTAssertTrue(waitUntilHittable(routeLink, in: app))
         XCTAssertTrue(
             tap(routeLink, until: element("route.detail", in: app), timeout: 8),
             "The suggestion card should open its route detail."
@@ -1395,6 +1402,8 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     ) {
         let routeLink = routeAction(titled: title, in: app)
         XCTAssertTrue(routeLink.waitForExistence(timeout: 5))
+        // At the largest text sizes the card can start below the visible area.
+        XCTAssertTrue(waitUntilHittable(routeLink, in: app))
         XCTAssertTrue(
             tap(
                 routeLink,

@@ -72,3 +72,10 @@ Gaps found by that walkthrough and fixed (18 catalog entries): safety notes rend
 Decision: example chips keep sending English prompts in German mode. A user who types English in German mode gets an English result; no extra translation of the prompt echo is planned.
 
 Remaining: accessibility and the remaining onboarding steps in both languages, Superwall copy, the pending catalog key "Die App auf Deutsch nutzen", a German walkthrough of Profile, Premium and About, and inline `isGerman ? … : …` ternaries (for example "Planungshinweise") that bypass the catalog.
+
+## Full UI suite failures investigated, 2026-11-14
+
+The full `TrailMindCriticalPathUITests` run had 6 of 47 failures. Four failed on the pre-change commit `f83a870` as well; none came from the localization work.
+
+- App Store visual QA (4 tests): stale test paths after the Trail Buddy redesign (`4793b0d`). Route detail hides the tab bar by design, so the shared visual path now returns via "Your routes" before selecting Profile (the pattern the redesign already used in two other tests). At accessibility XXXL the result card starts below the visible area, so `openRoute` and `openPointToPointRoute` now scroll it into view before tapping. The XXXL profile needs about 24 swipes to reach Privacy and data, so the limit rose from 20 to 32. All four pass. No assertion was removed.
+- Premium (2 tests: `testPremiumAppearsOnlyAfterVerifiedRouteAndHasRequiredControls`, `testPremiumPaywallRemainsReachableAtAccessibilityXXXL`): environment. The local StoreKit catalog is not exposed in this `xcodebuild` environment; `StoreKitCatalogTests.testCatalogLoadsTestOnlyWeeklyAndAnnualSubscriptions` fails with "StoreKit runtime gate failed: the bundled catalog was not exposed." even with an explicit `SKTestSession`. Without products `canOfferPremium` is false, so the invitation is correctly absent. This matches the open StoreKit gate recorded on 2026-09-26 (`docs/release/iphone-20260926/ACCEPTANCE.md`). Not changed; needs an Xcode-IDE run or a device/Sandbox check.
