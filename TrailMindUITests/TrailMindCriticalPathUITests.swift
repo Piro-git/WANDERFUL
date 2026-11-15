@@ -119,6 +119,11 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         next.tap()
         XCTAssertTrue(app.staticTexts["Was ist für dich ein angenehmer Wandertag?"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Bisher: Wandern")).firstMatch.exists)
+        // Each comfort option keeps its own description.
+        XCTAssertEqual(
+            app.buttons["onboarding.distance.25"].label,
+            "15–25 km, Ein längerer Tag, wenn Route und Bedingungen passen"
+        )
     }
 
     @MainActor

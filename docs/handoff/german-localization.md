@@ -103,3 +103,9 @@ Not walked in the UI: the language-selection screen and the unreadable-profile r
 Copy issue in both languages (not translation): `comfortSubtitle` maps both 10–15 km and 15–25 km to "A steady day with time to look around" because `case ...25` covers both. Left unchanged pending a copy decision.
 
 Superwall (read-only dashboard check): placement `personal_route_preview` and its audience are disabled, and both Wanderful paywalls are unpublished drafts, so no Superwall paywall is live. The app configures Superwall without passing the in-app language, so once enabled, Superwall will choose the paywall language from the device locale, not from the language chosen in Wanderful. Decide before enabling it.
+
+## Batch 9: comfort subtitles and inline language switches, 2026-11-15
+
+Comfort subtitles: `comfortSubtitle` used fixed kilometre thresholds while the options depend on the activity, so hiking 10–15/15–25 km and biking 25–50/50–100 km each shared one subtitle (in both languages). It now picks the subtitle by the option's tier within the activity's list (shorter, steady, longer; compact, half-day, fuller). No new copy. The German onboarding test checks that 15–25 km reads "Ein längerer Tag, wenn Route und Bedingungen passen"; the English onboarding and Dynamic Type tests pass.
+
+Inline language switches: 76 `isGerman ? … : …` ternaries and 28 `copy.text(en, de)` pairs (101 pairs in total). All derive from the app language (`languageController.language`, or the injected locale in onboarding) and every German branch is German. Decision: keep them; moving them into the String Catalog would be a refactor without user-visible gain. Minor wording drift noted only: Home uses "Distanz"/"Anstieg" while route cards use "Strecke"/"Aufstieg", and "Nahe der Route" sits beside "In der Nähe der Route".

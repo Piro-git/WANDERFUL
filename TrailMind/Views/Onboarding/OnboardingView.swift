@@ -503,7 +503,7 @@ struct OnboardingView: View {
                     ForEach(comfortRanges, id: \.self) { range in
                         OnboardingChoiceRow(
                             title: localizedComfortLabel(range),
-                            subtitle: comfortSubtitle(range),
+                            subtitle: comfortSubtitle(range, in: comfortRanges),
                             symbol: range.unit == .kilometers ? "ruler.fill" : "clock.fill",
                             isSelected: draft.comfortRange == range,
                             accessibilityID: comfortAccessibilityID(range)
@@ -955,19 +955,22 @@ struct OnboardingView: View {
         experience == .viewpoints ? "views" : experience.rawValue
     }
 
-    private func comfortSubtitle(_ range: Draft.ComfortRange) -> String {
+    /// Describes the option by its tier within the activity's ranges, so the
+    /// three options always read shorter, steady and longer.
+    private func comfortSubtitle(_ range: Draft.ComfortRange, in ranges: [Draft.ComfortRange]) -> String {
+        let tier = ranges.firstIndex(of: range) ?? 0
         switch range.unit {
         case .kilometers:
-            switch range.maximum {
-            case ...10: "A shorter outing with room to explore"
-            case ...25: "A steady day with time to look around"
-            default: "A longer day when the route and conditions fit"
+            switch tier {
+            case 0: return "A shorter outing with room to explore"
+            case 1: return "A steady day with time to look around"
+            default: return "A longer day when the route and conditions fit"
             }
         case .hours:
-            switch range.maximum {
-            case ...2: "A compact outing"
-            case ...4: "A half-day adventure"
-            default: "A fuller day outside"
+            switch tier {
+            case 0: return "A compact outing"
+            case 1: return "A half-day adventure"
+            default: return "A fuller day outside"
             }
         }
     }
