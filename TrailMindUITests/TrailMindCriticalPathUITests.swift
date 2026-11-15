@@ -111,7 +111,11 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let next = app.buttons["onboarding.continue"]
         next.tap()
         XCTAssertTrue(app.staticTexts["Wie möchtest du draußen unterwegs sein?"].waitForExistence(timeout: 5))
-        app.buttons["onboarding.activity.hiking"].tap()
+        let hiking = app.buttons["onboarding.activity.hiking"]
+        XCTAssertEqual(hiking.value as? String, "Nicht ausgewählt")
+        hiking.tap()
+        XCTAssertEqual(hiking.value as? String, "Ausgewählt")
+        XCTAssertEqual(app.buttons["onboarding.back"].label, "Vorheriger Schritt")
         next.tap()
         XCTAssertTrue(app.staticTexts["Was ist für dich ein angenehmer Wandertag?"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Bisher: Wandern")).firstMatch.exists)

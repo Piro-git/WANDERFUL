@@ -92,4 +92,14 @@ Gaps found in code during the same pass: the Route Guidance metrics ("Remaining"
 
 Tests: `testGermanProfileRowsSpeakGermanToVoiceOver` (UI) and `testSafetyNotesAndRouteLabelsResolveInGermanCatalog` (unit) pass, and the German guidance UI test still passes.
 
-Still open: Superwall copy, the remaining onboarding steps and accessibility in both languages, the pending catalog key "Die App auf Deutsch nutzen", and inline `isGerman ? … : …` ternaries that bypass the catalog. The paywall itself cannot be walked here because StoreKit products do not load under `xcodebuild`.
+Still open: Superwall copy, the remaining onboarding steps and accessibility in both languages, and inline `isGerman ? … : …` ternaries that bypass the catalog. The paywall itself cannot be walked here because StoreKit products do not load under `xcodebuild`.
+
+## Batch 8: onboarding walkthrough in German, 2026-11-15
+
+A German simulator walkthrough of the full onboarding path (welcome, activity, comfort, route shape, avoidances, interests, planning limits, recap, Home) found no English: visible copy, VoiceOver labels and values ("Ausgewählt", "Nicht gewünscht", "2 von 8", "Vorheriger Schritt") and the recap rows are German. `testGermanOnboardingShowsLocalizedChoicesAndSummary` now also checks the selection value and the back label.
+
+Not walked in the UI: the language-selection screen and the unreadable-profile recovery view (they only appear in the production root, not in the UI-test composition); all their keys are in the catalog. "Die App auf Deutsch nutzen" is a German source key with an English translation by design, not a missing entry.
+
+Copy issue in both languages (not translation): `comfortSubtitle` maps both 10–15 km and 15–25 km to "A steady day with time to look around" because `case ...25` covers both. Left unchanged pending a copy decision.
+
+Superwall (read-only dashboard check): placement `personal_route_preview` and its audience are disabled, and both Wanderful paywalls are unpublished drafts, so no Superwall paywall is live. The app configures Superwall without passing the in-app language, so once enabled, Superwall will choose the paywall language from the device locale, not from the language chosen in Wanderful. Decide before enabling it.
