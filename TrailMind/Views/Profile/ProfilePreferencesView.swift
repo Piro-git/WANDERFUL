@@ -131,7 +131,7 @@ struct ProfilePreferencesView: View {
                         accessibilityIdentifier: TrailMindAboutAccessibilityID.dataFlowSection
                     )
                 } footer: {
-                    Text(TrailMindAboutContent.dataFlowFooter)
+                    Text(LocalizedStringKey(TrailMindAboutContent.dataFlowFooter))
                         .accessibilityIdentifier("about.data.footer")
                 }
 
@@ -331,7 +331,7 @@ struct ProfilePreferencesView: View {
             symbol: item.symbol
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.title). \(item.detail)")
+        .accessibilityLabel(Text("\(Text(LocalizedStringKey(item.title))). \(Text(LocalizedStringKey(item.detail)))"))
         .accessibilityIdentifier(item.id)
     }
 
@@ -342,8 +342,8 @@ struct ProfilePreferencesView: View {
     ) -> some View {
         rowContent(title: title, detail: detail, symbol: symbol)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(title). \(detail)")
-            .accessibilityHint("Opens \(title)")
+            .accessibilityLabel(Text("\(Text(LocalizedStringKey(title))). \(Text(LocalizedStringKey(detail)))"))
+            .accessibilityHint(Text("Opens \(Text(LocalizedStringKey(title)))"))
     }
 
     private func creditRow(_ credit: TrailMindAboutCredit) -> some View {
@@ -357,7 +357,7 @@ struct ProfilePreferencesView: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(credit.title). \(credit.detail)")
+        .accessibilityLabel(Text("\(Text(LocalizedStringKey(credit.title))). \(Text(LocalizedStringKey(credit.detail)))"))
         .accessibilityHint("Opens the provider's official attribution and licence information.")
         .accessibilityIdentifier(credit.id)
     }
@@ -471,7 +471,7 @@ private struct AboutInformationDestinationView: View {
                         .padding(.vertical, 4)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(externalLink.title). \(externalLink.detail)")
+                    .accessibilityLabel(Text("\(Text(LocalizedStringKey(externalLink.title))). \(Text(LocalizedStringKey(externalLink.detail)))"))
                     .accessibilityHint("Opens in your browser")
                     .accessibilityIdentifier(externalLink.accessibilityIdentifier)
                 }
@@ -479,7 +479,7 @@ private struct AboutInformationDestinationView: View {
         }
         .wanderfulForm()
         .tint(theme.meadowText)
-        .navigationTitle(title)
+        .navigationTitle(Text(LocalizedStringKey(title)))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -504,7 +504,7 @@ private struct AboutInformationDestinationView: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.title). \(item.detail)")
+        .accessibilityLabel(Text("\(Text(LocalizedStringKey(item.title))). \(Text(LocalizedStringKey(item.detail)))"))
         .accessibilityIdentifier(item.id)
     }
 }

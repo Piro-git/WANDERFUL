@@ -31,6 +31,22 @@ final class RouteLocalizedCopyTests: XCTestCase {
             value: nil, table: nil).contains("%@"))
     }
 
+    func testSafetyNotesAndRouteLabelsResolveInGermanCatalog() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let bundle = try XCTUnwrap(Bundle(path: path))
+        let expected = [
+            "Review before use": "Vor der Nutzung prüfen",
+            "Routing data": "Routendaten",
+            "Save route": "Route speichern",
+            "Est. time": "Gesch. Zeit",
+            "Unpaved": "Unbefestigt",
+            "Opens %@": "Öffnet %@",
+        ]
+        for (key, german) in expected {
+            XCTAssertEqual(bundle.localizedString(forKey: key, value: nil, table: nil), german, key)
+        }
+    }
+
     func testPlannerMessagesTranslateAndKeepTheUsersPlaceVerbatim() {
         let de = Locale(identifier: "de")
         XCTAssertEqual(

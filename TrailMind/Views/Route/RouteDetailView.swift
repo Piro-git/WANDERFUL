@@ -1401,7 +1401,7 @@ private struct VerifiedRouteCharacteristicsView: View {
         .accessibilityLabel(surfaceAccessibilityLabel)
     }
 
-    private func legendItem(label: String, value: String, color: Color) -> some View {
+    private func legendItem(label: LocalizedStringKey, value: String, color: Color) -> some View {
         HStack(spacing: 6) {
             Circle()
                 .fill(color)
@@ -1416,7 +1416,7 @@ private struct VerifiedRouteCharacteristicsView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label): \(value)")
+        .accessibilityLabel(Text("\(Text(label)): \(value)"))
     }
 
     private func factRow(title: LocalizedStringKey, value: String, symbol: String) -> some View {
@@ -1440,7 +1440,7 @@ private struct VerifiedRouteCharacteristicsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title): \(value)")
+        .accessibilityLabel(Text("\(Text(title)): \(value)"))
     }
 
     private var surfaceLegendLayout: AnyLayout {

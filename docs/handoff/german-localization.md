@@ -79,3 +79,17 @@ The full `TrailMindCriticalPathUITests` run had 6 of 47 failures. Four failed on
 
 - App Store visual QA (4 tests): stale test paths after the Trail Buddy redesign (`4793b0d`). Route detail hides the tab bar by design, so the shared visual path now returns via "Your routes" before selecting Profile (the pattern the redesign already used in two other tests). At accessibility XXXL the result card starts below the visible area, so `openRoute` and `openPointToPointRoute` now scroll it into view before tapping. The XXXL profile needs about 24 swipes to reach Privacy and data, so the limit rose from 20 to 32. All four pass. No assertion was removed.
 - Premium (2 tests: `testPremiumAppearsOnlyAfterVerifiedRouteAndHasRequiredControls`, `testPremiumPaywallRemainsReachableAtAccessibilityXXXL`): environment. The local StoreKit catalog is not exposed in this `xcodebuild` environment; `StoreKitCatalogTests.testCatalogLoadsTestOnlyWeeklyAndAnnualSubscriptions` fails with "StoreKit runtime gate failed: the bundled catalog was not exposed." even with an explicit `SKTestSession`. Without products `canOfferPremium` is false, so the invitation is correctly absent. This matches the open StoreKit gate recorded on 2026-09-26 (`docs/release/iphone-20260926/ACCEPTANCE.md`). Not changed; needs an Xcode-IDE run or a device/Sandbox check.
+
+## Batch 7: Profile, Saved and About walkthrough in German, 2026-11-15
+
+A German simulator walkthrough of Saved, Profile, Privacy & data and Help & safety showed the visible copy was German except for:
+
+- The Data & privacy footer (`TrailMindAboutContent.dataFlowFooter`), rendered from a `String`.
+- The destination page titles (`navigationTitle(title)` with a `String`).
+- VoiceOver labels and hints built as `"\(title). \(detail)"`: they inserted the English source strings, so VoiceOver read English in German mode for every information, destination, credit and external-link row. They now interpolate localized `Text` values.
+
+Gaps found in code during the same pass: the Route Guidance metrics ("Remaining", "Est. time", "Progress") and the surface legend ("Unpaved", "Paved", "Unknown") took `String` labels and were visibly English; both now take `LocalizedStringKey`. The `factRow` VoiceOver label interpolated a `LocalizedStringKey` into a string literal since batch 2; it now uses `Text`. 8 catalog entries were added.
+
+Tests: `testGermanProfileRowsSpeakGermanToVoiceOver` (UI) and `testSafetyNotesAndRouteLabelsResolveInGermanCatalog` (unit) pass, and the German guidance UI test still passes.
+
+Still open: Superwall copy, the remaining onboarding steps and accessibility in both languages, the pending catalog key "Die App auf Deutsch nutzen", and inline `isGerman ? … : …` ternaries that bypass the catalog. The paywall itself cannot be walked here because StoreKit products do not load under `xcodebuild`.

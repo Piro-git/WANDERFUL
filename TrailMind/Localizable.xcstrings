@@ -1,6 +1,14 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Remaining" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Verbleibend" } } } },
+    "Est. time" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Gesch. Zeit" } } } },
+    "Progress" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Fortschritt" } } } },
+    "Unpaved" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Unbefestigt" } } } },
+    "Paved" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Befestigt" } } } },
+    "Unknown" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Unbekannt" } } } },
+    "Opens %@" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Öffnet %@" } } } },
+    "Opens the provider's official attribution and licence information." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Öffnet die offizielle Quellen- und Lizenzseite des Anbieters." } } } },
     "Review before use" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Vor der Nutzung prüfen" } } } },
     "This routed result still requires a check of current weather, closures, local rules and trail conditions." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Dieses berechnete Ergebnis erfordert weiterhin eine Prüfung von aktuellem Wetter, Sperrungen, lokalen Regeln und Wegzustand." } } } },
     "Routing data" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Routendaten" } } } },

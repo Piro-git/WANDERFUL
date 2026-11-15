@@ -429,7 +429,7 @@ struct RouteGuidanceView: View {
         }
     }
 
-    private func metric(value: String, label: String) -> some View {
+    private func metric(value: String, label: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(value)
                 .font(.headline.weight(.bold))
@@ -441,7 +441,7 @@ struct RouteGuidanceView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label): \(value)")
+        .accessibilityLabel(Text("\(Text(label)): \(value)"))
     }
 
     private var safetyLine: some View {

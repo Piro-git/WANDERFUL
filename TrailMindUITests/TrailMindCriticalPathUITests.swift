@@ -312,6 +312,28 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testGermanProfileRowsSpeakGermanToVoiceOver() {
+        let app = launch(.core, language: "de")
+        let profile = app.buttons["tab.profile"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 5))
+        profile.tap()
+
+        let privacy = element("about.destination.privacyAndData", in: app)
+        XCTAssertTrue(waitUntilHittable(privacy, in: app, maximumSwipes: 12))
+        XCTAssertEqual(
+            privacy.label,
+            "Datenschutz. Prüfe die aktuelle Datennutzung und die lokalen Kontrollen."
+        )
+        XCTAssertTrue(
+            app.staticTexts[
+                "Wanderful hat derzeit keine Nutzerkonten, keine Cloud-Synchronisation, keine Werbung und keine Analysedienste."
+            ].exists
+        )
+        privacy.tap()
+        XCTAssertTrue(app.navigationBars["Datenschutz"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testPremiumAppearsOnlyAfterVerifiedRouteAndHasRequiredControls() {
         let app = launch(.premium)
         XCTAssertFalse(element("premium.paywall", in: app).exists)
