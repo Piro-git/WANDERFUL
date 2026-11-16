@@ -17,7 +17,10 @@
 
 ## Checks
 
-- App target compiled in `build-for-testing` (only a test-file error, since fixed). The rerun of `StartFromHereRequestTests`, `PlannerViewModelTests` and `PrivacyReleaseContentTests` was stopped because the disk filled up (under 200 MB free), so these tests have not run yet.
+- `xcodebuild build-for-testing` (iPhone 17 Pro simulator, iOS 26.5): succeeded.
+- Passed: `StartFromHereRequestTests` (6), `PlannerViewModelTests/testFromHereRoutesFromTheDevicePositionWithoutGeocodingThePlaceName`, `PrivacyReleaseContentTests`.
+- Failed, environment-dependent: `testTypedRequestAfterFromHereGeocodesAgain` and the existing `testMultipleVerifiedSuggestionsRemainInOneSuccessState`, both on the geocoded path, where the stub router receives no request. The local ignored `Configuration/PersonalTest.xcconfig` turns on live research planning (see the planning-composer handoff). Rerun both without it before merging.
+- Run tests with `-parallel-testing-enabled NO` on this Mac: parallel testing clones the simulator (about 5 GB per clone) and filled the disk.
 - Not validated: real device permission prompt, reduced-accuracy location, VoiceOver, German copy on device.
 
 ## Remaining and next action

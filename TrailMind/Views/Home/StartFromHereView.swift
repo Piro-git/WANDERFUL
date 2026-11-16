@@ -187,7 +187,7 @@ struct StartFromHereView: View {
                             .font(.system(.footnote, design: .rounded, weight: .heavy))
                             .monospacedDigit()
                             .foregroundStyle(ComposerPalette.ink)
-                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                             .background(isSelected ? ComposerPalette.sun : ComposerPalette.sand.opacity(0.55), in: Capsule())
                             .overlay { Capsule().strokeBorder(ComposerPalette.ink, lineWidth: isSelected ? 1.5 : 1) }
                             .contentShape(Capsule())
