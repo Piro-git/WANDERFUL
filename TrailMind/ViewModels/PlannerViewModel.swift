@@ -454,6 +454,7 @@ final class PlannerViewModel {
     var routeTypeChoice: TrailRouteType? = nil
     var interfaceLanguage: AppLanguage = .english
     private let dynamicResearchClient: (any DynamicResearchPlanning)?
+    @ObservationIgnored private var pinnedStart: LocationCandidate?
     private let researchPlanningCoordinator:
         any OutdoorAdventurePlanningCoordinatingV1
     private let outdoorEvidenceProvider: any OutdoorRouteEvidenceProviding
@@ -673,7 +674,14 @@ final class PlannerViewModel {
     }
 
     func startPlanning(prompt: String) {
+        startPlanning(prompt: prompt, pinnedStart: nil)
+    }
+
+    /// A pinned start (the phone's position for "From here") is used as the exact
+    /// route start instead of geocoding the place named in the prompt.
+    func startPlanning(prompt: String, pinnedStart: LocationCandidate?) {
         invalidateActiveRequest()
+        self.pinnedStart = pinnedStart
         let cleanPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanPrompt.isEmpty else {
             state = .recoverableError(
@@ -779,6 +787,7 @@ final class PlannerViewModel {
 
     func reset() {
         invalidateActiveRequest()
+        pinnedStart = nil
         state = .idle(prompt: "")
     }
 
@@ -2010,6 +2019,13 @@ private extension PlannerViewModel {
             let startCandidate: LocationCandidate
             if let selectedStart = workingPrepared.selectedLocations[.startLocationQuery] {
                 startCandidate = selectedStart
+            } else if let pinnedStart {
+                startCandidate = pinnedStart
+                workingPrepared = workingPrepared.selecting(
+                    pinnedStart,
+                    for: .startLocationQuery,
+                    id: requestID
+                )
             } else {
                 guard let resolvedStart = try await resolveLocationCandidate(
                     query: planningRequest.startQuery,
