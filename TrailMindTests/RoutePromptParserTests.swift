@@ -310,8 +310,87 @@ final class RoutePromptParserTests: XCTestCase {
     }
 
     @MainActor
+    func testPlaceNamesAndFillerWordsAreNotReadAsWishes() throws {
+        let parser = RoutePromptParser()
+
+        let blackForest = try parser.parse("10 km Rundwanderung bei Freiburg im Schwarzwald")
+        XCTAssertFalse(blackForest.desiredFeatures.contains(.forest))
+
+        let seesen = try parser.parse("Rundwanderung um Seesen")
+        XCTAssertFalse(seesen.desiredFeatures.contains(.water))
+
+        let english = try parser.parse("10 km loop around Schierke, I want to see the town")
+        XCTAssertFalse(english.desiredFeatures.contains(.water))
+
+        let maybe = try parser.parse("Vielleicht eine Rundwanderung um Schierke")
+        XCTAssertNil(maybe.difficulty)
+
+        let schwerin = try parser.parse("Rundwanderung um Schwerin")
+        XCTAssertNil(schwerin.difficulty)
+    }
+
+    @MainActor
+    func testRealWishesStillMatchAsWholeWords() throws {
+        let parser = RoutePromptParser()
+
+        let forest = try parser.parse("Rundwanderung um Schierke durch den Wald mit Aussicht")
+        XCTAssertTrue(forest.desiredFeatures.contains(.forest))
+        XCTAssertTrue(forest.desiredFeatures.contains(.viewpoint))
+
+        let lake = try parser.parse("Leichte Rundwanderung um Schierke mit See")
+        XCTAssertTrue(lake.desiredFeatures.contains(.water))
+        XCTAssertEqual(lake.difficulty, .easy)
+    }
+
+    @MainActor
+    func testNegatedAndModalWordingIsNotInverted() throws {
+        let parser = RoutePromptParser()
+
+        let notTooHard = try parser.parse("Rundwanderung um Schierke, nicht zu schwer")
+        XCTAssertEqual(notTooHard.difficulty, .easy)
+
+        let modal = try parser.parse("Rundwanderung um Schierke, darf ruhig steil sein")
+        XCTAssertFalse(modal.desiredFeatures.contains(.quiet))
+        XCTAssertEqual(modal.difficulty, .challenging)
+
+        let quiet = try parser.parse("Ruhige Rundwanderung um Schierke")
+        XCTAssertTrue(quiet.desiredFeatures.contains(.quiet))
+    }
+
+    @MainActor
+    func testSpecificExperiencesAreExtractedAsPreferences() {
+        let parser = RoutePromptParser()
+
+        XCTAssertEqual(
+            parser.preferredResearchExperiences(
+                in: "Rundwanderung um Schierke mit Wasserfall, Gipfel und Hütte"
+            ),
+            [.waterfall, .peak, .alpineHut]
+        )
+        XCTAssertEqual(
+            parser.preferredResearchExperiences(in: "Loop around Innsbruck with a lake"),
+            [.lake]
+        )
+        XCTAssertEqual(
+            parser.preferredResearchExperiences(in: "Rundwanderung um Seesen"),
+            []
+        )
+    }
+
+    @MainActor
     func testIdenticalEndpointsAreRejected() {
         let parser = RoutePromptParser()
         XCTAssertThrowsError(try parser.parse("Ilsenburg nach ilsenburg"))
+    }
+
+    @MainActor
+    func testEverydayLaufenIsWalkingButRunningWordsAreRuns() throws {
+        let parser = RoutePromptParser()
+        let walk = try parser.parse("Wir wollen 10 km laufen, Runde um Ilsenburg").activityType
+        let lap = try parser.parse("8 km Dauerlauf, Runde um Ilsenburg").activityType
+        let run = try parser.parse("Ein kurzer Lauf, Runde um Ilsenburg").activityType
+        XCTAssertEqual(walk, .hiking)
+        XCTAssertEqual(lap, .trailRunning)
+        XCTAssertEqual(run, .trailRunning)
     }
 }

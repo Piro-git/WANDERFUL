@@ -629,19 +629,16 @@ struct HikingRouteQualityEngine {
         _ right: RouteQualityAssessment,
         request: RoutePlanningRequest
     ) -> Bool {
+        // Target fit is a band, not a race: two routes inside the tolerance
+        // both meet the request, so a few metres must not outweigh a clearly
+        // better route character. Exact deviation still decides later.
         if request.targetDurationMinutes != nil,
-           let result = compareObjective(.durationDeviation, left, right)
+           let result = compareTargetToleranceBucket(.durationDeviation, left, right)
         {
             return result
         }
-
-        let prioritizesIntentTradeoff = request.difficulty == .easy
-            || request.avoidFeatures.contains(.steepClimbs)
-            || request.avoidFeatures.contains(.majorRoads)
-            || request.avoidFeatures.contains(.repeatedPath)
-        if prioritizesIntentTradeoff,
-           request.targetDistanceKm != nil,
-           let result = compareDistanceToleranceBucket(left, right)
+        if request.targetDistanceKm != nil,
+           let result = compareTargetToleranceBucket(.distanceDeviation, left, right)
         {
             return result
         }
@@ -663,6 +660,19 @@ struct HikingRouteQualityEngine {
         if request.difficulty == .easy || request.avoidFeatures.contains(.steepClimbs) {
             if let result = compareObjective(.physicalEffortFit, left, right) { return result }
             if let result = compareObjective(.surfaceSuitability, left, right, preferKnown: true) { return result }
+        }
+        // Material differences in route character, compared in fixed steps.
+        if request.activityType != .biking {
+            if let result = compareMaterialStep(.pathAndTrackPreference, left, right) { return result }
+            if let result = compareMaterialStep(.majorRoadExposure, left, right) { return result }
+        }
+        if let result = compareMaterialStep(.selfBacktracking, left, right) { return result }
+        if let result = compareMaterialStep(.selfOverlap, left, right) { return result }
+
+        if request.targetDurationMinutes != nil,
+           let result = compareObjective(.durationDeviation, left, right)
+        {
+            return result
         }
         if request.targetDistanceKm != nil,
            let result = compareObjective(.distanceDeviation, left, right)
@@ -694,16 +704,35 @@ struct HikingRouteQualityEngine {
         return left.stableCandidateKey < right.stableCandidateKey
     }
 
-    private func compareDistanceToleranceBucket(
+    /// Compares only when both values are known and fall into different
+    /// steps, so unknown evidence is never treated as a difference here.
+    private func compareMaterialStep(
+        _ kind: RouteQualityObjective.Kind,
         _ left: RouteQualityAssessment,
         _ right: RouteQualityAssessment
     ) -> Bool? {
         guard
-            let leftLoss = left.objective(.distanceDeviation)?.normalizedLoss,
-            let rightLoss = right.objective(.distanceDeviation)?.normalizedLoss
+            policy.materialRouteCharacterStep > 0,
+            let leftLoss = left.objective(kind)?.normalizedLoss,
+            let rightLoss = right.objective(kind)?.normalizedLoss
         else { return nil }
-        let leftBucket = leftLoss <= policy.easyTargetToleranceRatio ? 0 : 1
-        let rightBucket = rightLoss <= policy.easyTargetToleranceRatio ? 0 : 1
+        let leftStep = (leftLoss / policy.materialRouteCharacterStep).rounded(.down)
+        let rightStep = (rightLoss / policy.materialRouteCharacterStep).rounded(.down)
+        guard leftStep != rightStep else { return nil }
+        return leftStep < rightStep
+    }
+
+    private func compareTargetToleranceBucket(
+        _ kind: RouteQualityObjective.Kind,
+        _ left: RouteQualityAssessment,
+        _ right: RouteQualityAssessment
+    ) -> Bool? {
+        guard
+            let leftLoss = left.objective(kind)?.normalizedLoss,
+            let rightLoss = right.objective(kind)?.normalizedLoss
+        else { return nil }
+        let leftBucket = leftLoss <= policy.targetToleranceRatio ? 0 : 1
+        let rightBucket = rightLoss <= policy.targetToleranceRatio ? 0 : 1
         guard leftBucket != rightBucket else { return nil }
         return leftBucket < rightBucket
     }

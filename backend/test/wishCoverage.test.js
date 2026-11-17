@@ -53,7 +53,8 @@ test('the guide text and open wishes use only names, categories and measurements
   assert.match(text,/Heinrich-Heine-Weg \(Wegverlauf wird nicht geprüft\)/);
   assert.match(text,/keine Garantie für Aussicht, Zugang oder Sicherheit/);
   assert.ok(text.length<=600);
-  assert.deepEqual(openWishLines(coverage).slice(0,2),['Burg oder Schloss: Plessenburg gefunden, aber nicht in diese Route einbezogen','See: Fernsee gefunden, aber zu weit für den Längenrahmen dieser Tour']);
+  // The named destination is a requirement, so it leads the open wishes.
+  assert.deepEqual(openWishLines(coverage).slice(0,3),['Wilseder Berg: nicht geprüft','Burg oder Schloss: Plessenburg gefunden, aber nicht in diese Route einbezogen','See: Fernsee gefunden, aber zu weit für den Längenrahmen dieser Tour']);
   const english=computeWishCoverage({request:{...request,prompt:'A loop from Keswick with a waterfall please',understanding:{mustVisitPlaces:[],wishKinds:['waterfall','food']}},
     selectedPlaces:[waterfall],path,places:[waterfall],searchedKinds:new Set(['waterfall','food']),statistics:{distanceMeters:5000}});
   assert.equal(guideText(english,{statistics:{distanceMeters:5000},routeType:'loop'}),
@@ -100,6 +101,36 @@ test('the repair inserts the closest fitting candidate and keeps required stops'
   const far=wishRevision(tight,{request,selectedPlaces:[waterfall],places:[waterfall,{...castle,coordinate:at(51.8,10.635)}],requiredPlaceIds:new Set()});
   assert.deepEqual([far.suggestedPlaceIds,far.tooFarPlaceIds],[null,[castle.id]]);
   assert.equal(wishRevision({items:[]},{request,selectedPlaces:[],places:[],requiredPlaceIds:new Set()}),null);
+});
+
+test('a stated requirement is marked, repaired first and may displace a stop that only serves a preference',()=>{
+  const cave=place(5,'Steinkirche','cave',at(51.8,10.61));
+  const wishes={mustVisitPlaces:[],wishKinds:['waterfall','viewpoint','cave','castle']};
+  const stops=[waterfall,viewpoint,cave],all=[...stops,castle];
+  const cover=understanding=>computeWishCoverage({request:{...request,understanding},selectedPlaces:stops,path,places:all,
+    searchedKinds:new Set(wishes.wishKinds),statistics:{distanceMeters:5000}});
+  const revise=coverage=>wishRevision(coverage,{request,selectedPlaces:stops,places:all,requiredPlaceIds:new Set()});
+
+  // As a preference the castle finds no room: every stop already serves a wish.
+  const optional=cover(wishes);
+  assert.ok(optional.items.every(i=>i.required===undefined));
+  assert.equal(revise(optional).suggestedPlaceIds,null);
+
+  // As a requirement it takes the place of one preference stop; three stops stay the limit.
+  const required=cover({...wishes,requiredWishKinds:['castle']});
+  assert.deepEqual(required.items.filter(i=>i.required).map(i=>i.wish),['castle']);
+  const hint=revise(required);
+  assert.deepEqual(hint.insertedPlaceIds,[castle.id]);
+  assert.equal(hint.suggestedPlaceIds.length,3);assert.ok(hint.suggestedPlaceIds.includes(castle.id));
+  // The open requirement is named first, and the marker reaches the app.
+  assert.match(openWishLines(required)[0],/^Burg oder Schloss/);
+  assert.equal(publicWishCoverage(required).items.find(i=>i.wish==='castle').required,true);
+
+  // A stop that serves another requirement never gives way.
+  const both=cover({...wishes,requiredWishKinds:['castle','waterfall','viewpoint','cave']});
+  assert.equal(revise(both).suggestedPlaceIds,null);
+  // A kind that is not among the wishes cannot be required.
+  assert.ok(cover({...wishes,wishKinds:['waterfall'],requiredWishKinds:['castle']}).items.every(i=>i.required===undefined));
 });
 
 // Planner integration: Brocken plus a waterfall, as in the owner's example.

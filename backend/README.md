@@ -147,11 +147,16 @@ Example shape:
   "difficulty": "easy",
   "desiredFeatures": [],
   "avoidFeatures": ["repeatedPath"],
+  "mustHaveExperiences": [],
+  "preferredExperiences": [],
+  "maxElevationGainMeters": null,
   "transportMode": "walking",
   "rawPrompt": "Ich will eine entspannte 15 km Rundwanderung um Schierke mit wenig gleicher Strecke zurück",
   "parserSource": "remoteAI",
   "confidence": 0.78
 }
 ```
+
+`mustHaveExperiences` and `preferredExperiences` accept `viewpoint`, `waterfall`, `peak`, `lake`, and `alpineHut`. They are requested experiences, not verified facts. A must-have is kept only when the prompt states a requirement ("unbedingt", "must"); otherwise it is returned as a preference. `maxElevationGainMeters` is returned only when the prompt contains that number.
 
 The iOS app should still validate this intent before geocoding and routing. Real route geometry remains the job of GraphHopper or another routing engine.

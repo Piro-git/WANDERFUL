@@ -464,6 +464,67 @@ final class HikingRouteQualityEngineTests: XCTestCase {
         XCTAssertEqual(localized.detail, "Unbekannte Abschnitte gelten weder als befestigt noch als unbefestigt.")
     }
 
+    func testRouteCharacterDecidesBetweenCandidatesInsideTargetTolerance() throws {
+        // 5 % over the target is inside the tolerance band, so the route that
+        // stays on paths wins over the exact-distance route along roads.
+        let built = try FixtureFactory.build(try toleranceFixture(nearbyDistanceKm: 12.6))
+        let selection = engine.select(built.suggestions, request: built.request)
+        let exact = try assessment(candidateID: "exact-road", in: selection, built: built)
+        let nearby = try assessment(candidateID: "nearby-path", in: selection, built: built)
+
+        XCTAssertTrue(exact.eligibility.isEligible)
+        XCTAssertTrue(nearby.eligibility.isEligible)
+        XCTAssertLessThan(
+            try XCTUnwrap(exact.objective(.distanceDeviation)?.normalizedLoss),
+            try XCTUnwrap(nearby.objective(.distanceDeviation)?.normalizedLoss)
+        )
+        XCTAssertEqual(
+            built.candidateID(for: try XCTUnwrap(selection.selected.first).route),
+            "nearby-path"
+        )
+    }
+
+    func testTargetFitStillDecidesOutsideTargetTolerance() throws {
+        // 25 % over the target leaves the tolerance band, so the better route
+        // character no longer outweighs the missed distance.
+        let built = try FixtureFactory.build(try toleranceFixture(nearbyDistanceKm: 15))
+        let selection = engine.select(built.suggestions, request: built.request)
+
+        XCTAssertEqual(
+            built.candidateID(for: try XCTUnwrap(selection.selected.first).route),
+            "exact-road"
+        )
+    }
+
+    private func toleranceFixture(nearbyDistanceKm: Double) throws -> HikingQualityFixture {
+        let json = """
+        {
+          "id": "target-tolerance-\(nearbyDistanceKm)",
+          "tags": [],
+          "request": {
+            "routeType": "Loop", "activity": "Hiking", "targetDistanceKm": 12,
+            "targetDurationMinutes": null, "difficulty": null, "avoid": [], "desired": []
+          },
+          "candidates": [
+            {
+              "id": "exact-road", "distanceKm": 12, "durationMinutes": 180,
+              "elevationGainMeters": 300, "difficulty": "Moderate", "geometry": "loop",
+              "geometryOffset": 0, "evidenceProfile": "pathLowFull"
+            },
+            {
+              "id": "nearby-path", "distanceKm": \(nearbyDistanceKm),
+              "durationMinutes": \(Int(nearbyDistanceKm * 15)),
+              "elevationGainMeters": 300, "difficulty": "Moderate", "geometry": "loop",
+              "geometryOffset": 0.2, "evidenceProfile": "pathHighFull"
+            }
+          ],
+          "expectedSelected": [], "expectedRejections": {},
+          "expectedFirstExplanationCodes": [], "expectedFirstLimitationCodes": []
+        }
+        """
+        return try JSONDecoder().decode(HikingQualityFixture.self, from: Data(json.utf8))
+    }
+
     private func fixture(withID id: String) throws -> HikingQualityFixture {
         try XCTUnwrap(try HikingQualityFixtureSuite.load().cases.first { $0.id == id })
     }

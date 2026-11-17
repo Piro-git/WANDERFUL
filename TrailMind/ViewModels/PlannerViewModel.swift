@@ -1015,6 +1015,10 @@ private extension PlannerViewModel {
             avoidFeatures: intent.avoidFeatures,
             mustHaveResearchExperiences:
                 intent.mustHaveResearchExperiences,
+            preferredResearchExperiences:
+                intent.preferredResearchExperiences,
+            maximumElevationGainMeters:
+                intent.maximumElevationGainMeters,
             transportMode: intent.transportMode,
             preferenceExplicitness: preferenceExplicitness,
             understanding: intent.understanding
