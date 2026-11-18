@@ -25,10 +25,12 @@ const overpassCacheFor=base=>{let cache=overpassCaches.get(base);if(!cache){cach
 
 // Public Overpass reads (access, nearby paths, place search without a self-hosted
 // copy) switch once to the listed replica when the primary answers 502/503/504,
-// refuses the connection or stays silent for 4 s. Every other request passes
-// through unchanged.
+// refuses the connection or stays silent for 2.5 s, which leaves the replica time
+// inside the shortest (5 s nearby) read budget. Healthy primaries answer these
+// queries well below that. Every other request passes through unchanged.
+export const OVERPASS_PRIMARY_WAIT_MS=2500;
 export function withOverpassFailover(fetchImpl) {
-  const overpass=createOverpassSourceFetch({fetchImpl,primaryTimeoutMs:4000,totalTimeoutMs:8000});
+  const overpass=createOverpassSourceFetch({fetchImpl,primaryTimeoutMs:OVERPASS_PRIMARY_WAIT_MS,totalTimeoutMs:8000});
   return (url,init={})=>String(url)===OVERPASS_SOURCE_ENDPOINTS[0]&&init.method==='POST'&&typeof init.body==='string'
     ?overpass(url,init):fetchImpl(url,init);
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createAccessLookup,createNearbyAccessLookup,createOverpassCache,OVERPASS_CACHE_LIMITS} from '../src/dynamicResearch/access.js';
-import {withOverpassFailover} from '../src/dynamicResearch/composition.js';
+import {createAccessLookup,createNearbyAccessLookup,createOverpassCache,OVERPASS_CACHE_LIMITS,ACCESS_LIMITS,NEARBY_ACCESS_LIMITS} from '../src/dynamicResearch/access.js';
+import {withOverpassFailover,OVERPASS_PRIMARY_WAIT_MS} from '../src/dynamicResearch/composition.js';
 import {OVERPASS_SOURCE_ENDPOINTS} from '../src/ownerAccess/overpassSourceFetch.js';
 
 const userAgent='Wanderful-Test/1.0';
@@ -49,4 +49,26 @@ test('an invalid answer is never cached',async()=>{
   assert.equal(cache.size,0);
   await lookup({places:[place],activityType:'hiking'});
   assert.equal(reads,2);assert.equal(cache.size,1);
+});
+
+test('a cached answer is dropped once its map snapshot is too old, even within the cache time',async()=>{
+  let reads=0;
+  const oldStamp=new Date(base-ACCESS_LIMITS.snapshotAgeMs+3600000).toISOString(); // 1 h left at first read
+  const fetchImpl=async()=>{reads++;return json({...payload,osm3s:{timestamp_osm_base:reads===1?oldStamp:stamp},
+    elements:payload.elements.map(e=>({...e,timestamp:reads===1?oldStamp:stamp}))});};
+  let clock=base;const cache=createOverpassCache();
+  const lookup=createAccessLookup({fetchImpl,userAgent,now:()=>clock,cache});
+  await lookup({places:[place],activityType:'hiking'});
+  clock+=2*3600000;
+  await lookup({places:[place],activityType:'hiking'});
+  assert.equal(reads,2);
+});
+
+test('a silent primary leaves the replica enough of the nearby read budget',async()=>{
+  assert.ok(NEARBY_ACCESS_LIMITS.timeoutMs-OVERPASS_PRIMARY_WAIT_MS>=2000);
+  const fetchImpl=withOverpassFailover((url,init)=>String(url)===OVERPASS_SOURCE_ENDPOINTS[0]
+    ?new Promise((_,reject)=>init.signal.addEventListener('abort',()=>reject(new DOMException('aborted','AbortError')),{once:true}))
+    :new Promise(resolve=>setTimeout(()=>resolve(json(payload)),1500)));
+  const [result]=await createNearbyAccessLookup({fetchImpl,userAgent,now:()=>base})({places:[place],activityType:'hiking'});
+  assert.equal(result.placeId,place.id);
 });

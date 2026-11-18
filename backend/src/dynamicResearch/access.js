@@ -131,7 +131,11 @@ async function cachedAssessment(query,{cache,now,read,assess}) {
   const at=now();
   if(!(cache instanceof Map))return assess(await read(),at);
   const overpassCache=cache,hit=overpassCache.get(query);
-  if(hit&&at-hit.fetchedAt>=0&&at-hit.fetchedAt<OVERPASS_CACHE_LIMITS.ttlMs) {
+  // The map snapshot must still be young enough now, not only when it was fetched.
+  const snapshotFresh=entry=>{const snapshot=Date.parse(entry.payload?.osm3s?.timestamp_osm_base);
+    return Number.isFinite(snapshot)&&at-snapshot<=ACCESS_LIMITS.snapshotAgeMs;};
+  if(hit&&(!snapshotFresh(hit)||at-hit.fetchedAt<0||at-hit.fetchedAt>=OVERPASS_CACHE_LIMITS.ttlMs))overpassCache.delete(query);
+  else if(hit) {
     overpassCache.delete(query);overpassCache.set(query,hit);
     try{return assess(hit.payload,hit.fetchedAt);}catch{overpassCache.delete(query);}
   }
