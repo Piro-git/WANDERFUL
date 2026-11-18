@@ -728,9 +728,9 @@ struct SafetyNoteCard: View {
             Image(systemName: note.severity == .caution ? "exclamationmark.triangle.fill" : "checkmark.shield.fill")
                 .foregroundStyle(note.severity == .caution ? theme.warning : theme.moss)
             VStack(alignment: .leading, spacing: 5) {
-                Text(note.title)
+                Text(LocalizedStringKey(note.title))
                     .font(.subheadline.weight(.bold))
-                Text(note.message)
+                Text(LocalizedStringKey(note.message))
                     .font(.subheadline)
                     .foregroundStyle(theme.secondaryText)
             }

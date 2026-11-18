@@ -4,6 +4,7 @@ import {
   WISH_KINDS,
   DEFAULT_GOOGLE_MODEL,
   DEFAULT_OPENROUTER_MODEL,
+  EXPERIENCE_VALUES,
   GOOGLE_INTERACTIONS_URL,
   OPENROUTER_CHAT_COMPLETIONS_URL,
   googleResponseFormat,
@@ -59,6 +60,12 @@ Character of the outing
   gorge (Schlucht, Klamm, gorge), rock (Felsen, Klippe, Felsformation, cliff), food (Einkehr, Restaurant, Café, Biergarten, Gasthaus, bewirtschaftete Hütte, somewhere to eat),
   swimming (Badestelle, Badesee, baden, schwimmen, swim), spring (Quelle, spring).
   Add a kind for generic wishes ("einen Wasserfall sehen" → waterfall, "mit Einkehr" → food) and also for the kind of a named place when the user says it ("Burgruine Regenstein" → castle). Never add a kind the user did not ask for. Forest, quiet, sunset and other non-place wishes have no kind.
+- understanding.requiredWishKinds: the wishKinds the user states as a requirement ("unbedingt", "muss", "auf jeden Fall", "must", "definitely", "has to"). Always a subset of wishKinds; every other wish stays a preference. Empty when nothing is required.
+- Read meaning, not keywords:
+  - A place name is never a wish. "Rundweg im Schwarzwald" or "ab Waldkirch" does not request forest.
+  - German "ruhig" as a modal particle ("darf ruhig steil sein", "kann ruhig länger werden") is not a quiet wish.
+  - "steil"/"steep" is an avoidance only when negated ("nicht zu steil", "not too steep"). A wish for steep or sporty terrain sets difficulty "hard" and adds nothing to avoidFeatures.
+  - "hin und zurück" / "there and back" describes the route; it is not avoidFeatures "repeatedPath".
 - understanding.namedTrails: up to 3 named hiking trails or long-distance paths the user wants to follow, as written ("Heinrich-Heine-Weg", "Harzer Hexenstieg", "West Highland Way"). Generic words like Rundweg, Wanderweg or Pfad are not names. A named trail is never a mustVisitPlace.
 
 Summary and confidence
@@ -83,6 +90,8 @@ Examples (other fields null or empty):
 → hiking, loop, region "Harz", desiredFeatures ["water"], understanding: mustVisitPlaces ["Brocken"], wishKinds ["waterfall"], summary "Wanderung im Harz über den Brocken mit einem Wasserfall unterwegs."
 8. "Hike a stretch of the West Highland Way from Kinlochleven to Fort William, with a waterfall and a pub at the end"
 → hiking, pointToPoint, start "Kinlochleven", end "Fort William", desiredFeatures ["water"], understanding: namedTrails ["West Highland Way"], wishes ["pub"], wishKinds ["waterfall", "food"], summary "Hike on the West Highland Way from Kinlochleven to Fort William with a waterfall and a pub."
+9. "Ich will unbedingt einen Wasserfall sehen, 12 km Runde ab Ilsenburg, darf ruhig steil sein"
+→ hiking, loop, start "Ilsenburg", targetDistanceKm 12, difficulty "hard", desiredFeatures ["water"], avoidFeatures [], understanding: wishKinds ["waterfall"], requiredWishKinds ["waterfall"], summary "Anspruchsvolle 12-km-Rundwanderung ab Ilsenburg, auf jeden Fall mit Wasserfall."
 `.trim();
 
 const ALLOWED_ACTIVITY_TYPES = new Set(["hiking", "trailRunning", "biking"]);
@@ -103,6 +112,7 @@ const ALLOWED_AVOID_FEATURES = new Set([
   "crowds",
   "repeatedPath"
 ]);
+const ALLOWED_EXPERIENCES = new Set(EXPERIENCE_VALUES);
 const ALLOWED_TRANSPORT_MODES = new Set(["walking", "cycling"]);
 const ALLOWED_COMPANIONS = new Set(UNDERSTANDING_COMPANIONS);
 const ALLOWED_WISH_KINDS = new Set(WISH_KINDS);
@@ -633,6 +643,35 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     regionQuery
   }, rawPrompt);
 
+  // One wish model: the research contract's experience fields are derived from
+  // the understanding, so the model states each wish once. Values an older
+  // provider answer still carries at the top level are folded in.
+  const normalizedPrompt = cleanString(rawPrompt).toLowerCase();
+  const legacyMustHaves = uniqueAllowed(repairedIntent.mustHaveExperiences, ALLOWED_EXPERIENCES);
+  // A hard requirement can make planning fail outright, so it needs explicit
+  // wording in the prompt. Without it the wish is kept as a preference.
+  const mustHaveExperiences = uniqueAllowed(
+    [
+      ...understanding.requiredWishKinds.map(experienceForWishKind),
+      ...(statesRequirement(normalizedPrompt) ? legacyMustHaves : [])
+    ],
+    ALLOWED_EXPERIENCES
+  );
+  const preferredExperiences = uniqueAllowed(
+    [
+      ...understanding.wishKinds.map(experienceForWishKind),
+      ...(Array.isArray(repairedIntent.preferredExperiences)
+        ? repairedIntent.preferredExperiences
+        : []),
+      ...legacyMustHaves
+    ],
+    ALLOWED_EXPERIENCES
+  ).filter((experience) => !mustHaveExperiences.includes(experience));
+  const maxElevationGainMeters = statedElevationLimitOrNull(
+    repairedIntent.maxElevationGainMeters ?? understanding.maximumElevationGainMeters,
+    normalizedPrompt
+  );
+
   return {
     // Hiking is Wanderful's default outing; the app still applies a saved profile
     // activity when the prompt does not name one.
@@ -646,6 +685,9 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     difficulty: enumOrNull(repairedIntent.difficulty, ALLOWED_DIFFICULTIES),
     desiredFeatures: uniqueAllowed(repairedIntent.desiredFeatures, ALLOWED_DESIRED_FEATURES),
     avoidFeatures: uniqueAllowed(repairedIntent.avoidFeatures, ALLOWED_AVOID_FEATURES),
+    mustHaveExperiences,
+    preferredExperiences,
+    maxElevationGainMeters,
     transportMode: enumOrNull(repairedIntent.transportMode, ALLOWED_TRANSPORT_MODES),
     rawPrompt,
     parserSource: options.parserSource === "localRuleBased" ? "localRuleBased" : "remoteAI",
@@ -678,12 +720,21 @@ export function sanitizeUnderstanding(rawUnderstanding, locations = {}, rawPromp
   const wishes = uniqueTexts(raw.wishes, UNDERSTANDING_LIMITS.wishLength)
     .slice(0, UNDERSTANDING_LIMITS.wishes);
 
+  const wishKinds = uniqueAllowed(raw.wishKinds, ALLOWED_WISH_KINDS)
+    .slice(0, UNDERSTANDING_LIMITS.wishKinds);
+  // A requirement needs explicit wording in the prompt; without it (or without
+  // the prompt) every wish stays a preference.
+  const requiredWishKinds = rawPrompt === null ? [] :
+    uniqueAllowed(raw.requiredWishKinds, ALLOWED_WISH_KINDS)
+      .filter((kind) => wishKinds.includes(kind) && requirementStatedFor(kind, rawPrompt));
+
   return {
     summary,
     mustVisitPlaces,
     companions: uniqueAllowed(raw.companions, ALLOWED_COMPANIONS),
     wishes,
-    wishKinds: uniqueAllowed(raw.wishKinds, ALLOWED_WISH_KINDS).slice(0, UNDERSTANDING_LIMITS.wishKinds),
+    wishKinds,
+    requiredWishKinds,
     namedTrails,
     maximumDistanceKm: saneNumberOrNull(raw.maximumDistanceKm, 0.5, 100),
     maximumDurationMinutes: saneNumberOrNull(raw.maximumDurationMinutes, 10, 1440),
@@ -889,6 +940,9 @@ function mockIntent(request) {
       : null,
     desiredFeatures,
     avoidFeatures,
+    mustHaveExperiences: [],
+    preferredExperiences: experiencesFromPrompt(normalized),
+    maxElevationGainMeters: null,
     transportMode: activityType === "biking" ? "cycling" : "walking",
     rawPrompt: request.prompt,
     parserSource: "localRuleBased",
@@ -937,18 +991,95 @@ function desiredFeaturesFromPrompt(normalized) {
   if (/\b(aussicht|blick|view|views|panorama)\b/.test(normalized)) desiredFeatures.push("viewpoint");
   if (/\b(wald|forest)\b/.test(normalized)) desiredFeatures.push("forest");
   if (/\b(wasser|water|wasserfall|waterfall)\b/.test(normalized)) desiredFeatures.push("water");
-  if (/\b(ruhig|quiet)\b/.test(normalized)) desiredFeatures.push("quiet");
+  if (requestsQuiet(normalized)) desiredFeatures.push("quiet");
   if (/\b(sonnenuntergang|sunset)\b/.test(normalized)) desiredFeatures.push("sunset");
   return desiredFeatures;
 }
 
 function avoidFeaturesFromPrompt(normalized) {
   const avoidFeatures = [];
-  if (/\b(steil|steep)\b/.test(normalized)) avoidFeatures.push("steepClimbs");
-  if (/\b(wenig gleicher strecke|gleiche strecke|zurück|zurueck|backtracking|repeated)\b/.test(normalized)) {
-    avoidFeatures.push("repeatedPath");
-  }
+  if (NEGATED_STEEP_PATTERN.test(normalized)) avoidFeatures.push("steepClimbs");
+  if (REPEATED_PATH_PATTERN.test(normalized)) avoidFeatures.push("repeatedPath");
   return avoidFeatures;
+}
+
+// "steil" alone is not an avoidance: "gerne steil" asks for the opposite.
+const NEGATED_STEEP_PATTERN =
+  /\b(?:nicht|not|ohne|without|wenig|weniger|kein|keine|keinen|no|avoid|vermeide|vermeiden)\s+(?:(?:zu|so|allzu|too|so)\s+)?(?:steil|steep)/;
+
+// A bare "zurück" also appears in "hin und zurück", which is an out-and-back
+// request, so only wording about repeating the same way counts.
+const REPEATED_PATH_PATTERN =
+  /\b(?:wenig gleicher strecke|gleiche strecke|gleichen weg|denselben weg|backtracking|repeated)\b/;
+
+// German "ruhig" is also a modal particle ("darf ruhig steil sein"). It only
+// counts as a quiet wish when it is not attached to a modal verb that way.
+const MODAL_RUHIG_PATTERN =
+  /\b(?:darf|dürfen|duerfen|kann|können|koennen|soll|sollte|gerne|auch)\s+ruhig\s+(?!sein\b|bleiben\b)[\p{L}]/u;
+
+function requestsQuiet(normalized) {
+  if (/\bquiet\b/.test(normalized)) return true;
+  if (!/\bruhig(?:e|er|es|en|em)?\b/.test(normalized)) return false;
+  return !MODAL_RUHIG_PATTERN.test(normalized) ||
+    /\bruhig(?:e|er|es|en|em)\b/.test(normalized);
+}
+
+function experiencesFromPrompt(normalized) {
+  const experiences = [];
+  if (/\b(aussichtspunkt\p{L}*|viewpoint\p{L}*)/u.test(normalized)) experiences.push("viewpoint");
+  if (/\b(wasserf[aä]ll\p{L}*|waterfalls?)\b/u.test(normalized)) experiences.push("waterfall");
+  if (/\b(gipfel\p{L}*|peaks?|summits?)\b/u.test(normalized)) experiences.push("peak");
+  if (/\b(bergsee\p{L}*|stausee\p{L}*|lakes?)\b/u.test(normalized) ||
+      /\b(?:am|zum|einen|einem|den|an einem)\s+see\b/.test(normalized)) {
+    experiences.push("lake");
+  }
+  if (/\b(h[uü]tten?|berghütte\p{L}*|einkehr\p{L}*|huts?)\b/u.test(normalized)) {
+    experiences.push("alpineHut");
+  }
+  return experiences;
+}
+
+// The research contract names a hut "alpineHut"; kinds it has no word for
+// (castle, cave, food, ...) stay wishKinds only. A hut is not evidence of food.
+function experienceForWishKind(kind) {
+  return kind === "hut" ? "alpineHut" : kind;
+}
+
+// Words that name a kind inside a clause the model already read as a wish. Kept out
+// of WISH_KIND_PATTERNS because alone they are ambiguous ("see", "hut").
+const CLAUSE_KIND_WORDS = Object.freeze({
+  lake: /\p{L}*seen?|weiher|lakes?|tarns?/u,
+  hut: /\p{L}*hütten?|huts?|bothy/u,
+  landmark: /denkmal\p{L}*|monuments?/u,
+  rock: /felsen?|\p{L}*klippen?|cliffs?|rocks?|crags?/u
+});
+
+// A requirement word must belong to the wish: "muss unter 12 km bleiben, gern mit
+// See" requires a size, not the lake. For kinds the deterministic patterns know,
+// the word and the kind must share a clause; other kinds need the word anywhere.
+function requirementStatedFor(kind, rawPrompt) {
+  const normalized = cleanString(rawPrompt).toLowerCase();
+  const pattern = WISH_KIND_PATTERNS.find(([candidate]) => candidate === kind)?.[1] ?? CLAUSE_KIND_WORDS[kind];
+  if (!pattern) return statesRequirement(normalized);
+  const kindPattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern.source})(?![\\p{L}\\p{N}])`, "u");
+  // "und" keeps one clause: "unbedingt einen Wasserfall und einen See" requires both.
+  return normalized.split(/[,;.!?]|\s(?:aber|but)\s/u)
+    .some((clause) => statesRequirement(clause) && kindPattern.test(` ${clause} `));
+}
+
+function statesRequirement(normalized) {
+  return /\b(?:unbedingt|muss|muß|müssen|muessen|zwingend|pflicht|auf jeden fall|must|definitely|has to|have to|need to|needs to|required)\b/u
+    .test(normalized);
+}
+
+// The limit must be a number the user actually wrote; a provider value with no
+// counterpart in the prompt is dropped rather than trusted.
+function statedElevationLimitOrNull(value, normalizedPrompt) {
+  const limit = saneNumberOrNull(value, 0, 20_000);
+  if (limit === null) return null;
+  const rounded = Math.round(limit);
+  const digits = normalizedPrompt.replace(/(\d)[.,\u00a0 ](?=\d{3}\b)/g, "$1");
+  return new RegExp(`(?<!\\d)${rounded}(?!\\d)`).test(digits) ? rounded : null;
 }
 
 function mockLocations(prompt, normalized, routeType) {

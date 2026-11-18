@@ -86,12 +86,12 @@ struct SavedRoutesView: View {
             }
             .task(loadSavedRoutes)
             .confirmationDialog(
-                destructiveAction?.title ?? "Confirm Saved Route Cleanup",
+                LocalizedStringKey(destructiveAction?.title ?? "Confirm Saved Route Cleanup"),
                 isPresented: isShowingDestructiveConfirmation,
                 titleVisibility: .visible
             ) {
                 if let destructiveAction {
-                    Button(destructiveAction.buttonTitle, role: .destructive) {
+                    Button(LocalizedStringKey(destructiveAction.buttonTitle), role: .destructive) {
                         perform(destructiveAction)
                     }
                     .disabled(appModel.savedRoutes.isPerformingAnyOperation)
@@ -101,7 +101,7 @@ struct SavedRoutesView: View {
                 }
             } message: {
                 if let destructiveAction {
-                    Text(destructiveAction.message)
+                    Text(LocalizedStringKey(destructiveAction.message))
                 }
             }
             .alert(
@@ -201,7 +201,7 @@ private struct SavedRoutesHeader: View {
                     .font(.trailTitle)
                     .foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text(SavedRoutesViewContent.headerSubtitle)
+                Text(LocalizedStringKey(SavedRoutesViewContent.headerSubtitle))
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -282,7 +282,7 @@ private struct SavedRoutesLoadingView: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text(SavedRoutesViewContent.loadingMessage)
+            Text(LocalizedStringKey(SavedRoutesViewContent.loadingMessage))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(theme.inkSecondary)
         }
@@ -304,9 +304,9 @@ private struct SavedRoutesUnavailableView: View {
             Image(systemName: "exclamationmark.shield.fill")
                 .font(.system(size: 34, weight: .semibold))
                 .foregroundStyle(theme.warning)
-            Text(SavedRoutesViewContent.unavailableTitle)
+            Text(LocalizedStringKey(SavedRoutesViewContent.unavailableTitle))
                 .font(.wanderfulSection)
-            Text(SavedRoutesViewContent.unavailableMessage)
+            Text(LocalizedStringKey(SavedRoutesViewContent.unavailableMessage))
                 .font(.subheadline)
                 .foregroundStyle(theme.inkSecondary)
                 .multilineTextAlignment(.center)
@@ -337,7 +337,7 @@ private struct SavedRouteRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if !snapshot.route.isVerifiedRoutedResult {
-                Label(SavedRoutesViewContent.unverifiedLabel, systemImage: "exclamationmark.shield.fill")
+                Label(LocalizedStringKey(SavedRoutesViewContent.unverifiedLabel), systemImage: "exclamationmark.shield.fill")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(theme.warning)
                     .accessibilityIdentifier(SavedRoutesViewContent.stateAccessibilityIdentifiers[5])
@@ -428,10 +428,10 @@ private struct SavedRoutesEmptyView: View {
         VStack(spacing: 20) {
             WanderfulMascot().frame(width: 116, height: 140)
             VStack(spacing: 12) {
-                Text(SavedRoutesViewContent.emptyTitle)
+                Text(LocalizedStringKey(SavedRoutesViewContent.emptyTitle))
                     .font(.trailSection).foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text(SavedRoutesViewContent.emptyMessage)
+                Text(LocalizedStringKey(SavedRoutesViewContent.emptyMessage))
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

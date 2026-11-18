@@ -8,6 +8,12 @@ export const OUTDOOR_RESEARCH_EXECUTOR_POLICY_V1 = deepFreeze({
     biking: 40
   },
   maximumHighlightsPerOperation: 32,
+  // Share of a requested loop length at which a highlight sits comfortably on
+  // the loop. A roughly round loop of length L reaches about L / pi from its
+  // start, less once trails wind, so highlights near 0.2 L can be linked
+  // without leaving the loop far short of or beyond the requested distance.
+  // A planning heuristic, not a measured property of any route.
+  preferredHighlightDistanceShareOfLoop: 0.2,
   maximumHighlightTrailSeparationMeters: 75,
   maximumRoutesPerOperation: 24,
   maximumMembershipsPerRoute: 1,
@@ -87,6 +93,34 @@ export function strictExecutorDateV1(value, errorCode = "malformed_evidence") {
     throw outdoorResearchExecutorError(errorCode);
   }
   return date;
+}
+
+/**
+ * Distance from the start at which highlights are preferred, or null when the
+ * request names no distance and nearest-first remains the only fair order.
+ */
+export function derivePreferredHighlightDistanceMetersV1(intent) {
+  if (!intent || typeof intent !== "object") {
+    throw new OutdoorResearchExecutorError("invalid_intent");
+  }
+  const range = intent.distanceRangeKm;
+  if (!range) return null;
+  const centerKm = (range.min + range.max) / 2;
+  if (!Number.isFinite(centerKm) || centerKm <= 0) {
+    throw new OutdoorResearchExecutorError("invalid_intent");
+  }
+  return Math.round(
+    centerKm * 1_000 *
+      OUTDOOR_RESEARCH_EXECUTOR_POLICY_V1.preferredHighlightDistanceShareOfLoop
+  );
+}
+
+/**
+ * Lower is better. With no preferred distance this is the plain distance, so
+ * the order stays nearest-first.
+ */
+export function highlightDistanceFitMetersV1(distanceMeters, preferredMeters) {
+  return Math.abs(distanceMeters - (preferredMeters ?? 0));
 }
 
 export function deriveResearchSearchRadiusMetersV1(intent) {

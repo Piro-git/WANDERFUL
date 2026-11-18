@@ -489,6 +489,119 @@ describe("parseIntentEndpoint", () => {
   });
 });
 
+describe("intent meaning safeguards", () => {
+  const remote = (prompt, overrides = {}) =>
+    sanitizeIntent(
+      {
+        activityType: "hiking",
+        routeType: "loop",
+        startLocationQuery: "Schierke",
+        endLocationQuery: null,
+        regionQuery: null,
+        targetDistanceKm: null,
+        targetDurationMinutes: null,
+        difficulty: null,
+        desiredFeatures: [],
+        avoidFeatures: [],
+        transportMode: "walking",
+        rawPrompt: prompt,
+        parserSource: "remoteAI",
+        confidence: 0.9,
+        ...overrides
+      },
+      prompt
+    );
+
+  it("does not read the modal particle 'ruhig' or a wish for steep terrain as preferences", () => {
+    const intent = remote("Runde bei Schierke, darf ruhig steil sein");
+    assert.deepEqual(intent.desiredFeatures, []);
+    assert.deepEqual(intent.avoidFeatures, []);
+  });
+
+  it("keeps a real quiet wish and a negated steep wish", () => {
+    const intent = remote("ruhige Runde bei Schierke, nicht zu steil");
+    assert.deepEqual(intent.desiredFeatures, ["quiet"]);
+    assert.deepEqual(intent.avoidFeatures, ["steepClimbs"]);
+  });
+
+  it("does not turn an out-and-back request into repeated-path avoidance", () => {
+    const intent = remote("Schierke zum Brocken hin und zurück");
+    assert.deepEqual(intent.avoidFeatures, []);
+  });
+
+  it("keeps a must-have only when the prompt states a requirement", () => {
+    const wish = remote("Runde mit Wasserfall", {
+      mustHaveExperiences: ["waterfall"]
+    });
+    assert.deepEqual(wish.mustHaveExperiences, []);
+    assert.deepEqual(wish.preferredExperiences, ["waterfall"]);
+
+    const requirement = remote("Runde, unbedingt mit Wasserfall", {
+      mustHaveExperiences: ["waterfall"],
+      preferredExperiences: ["waterfall", "peak", "castle"]
+    });
+    assert.deepEqual(requirement.mustHaveExperiences, ["waterfall"]);
+    assert.deepEqual(requirement.preferredExperiences, ["peak"]);
+  });
+
+  it("drops an elevation limit the user never wrote", () => {
+    assert.equal(
+      remote("Runde max 1.200 hm", { maxElevationGainMeters: 1200 })
+        .maxElevationGainMeters,
+      1200
+    );
+    assert.equal(
+      remote("Runde mit Aussicht", { maxElevationGainMeters: 500 })
+        .maxElevationGainMeters,
+      null
+    );
+  });
+
+  it("marks a wish kind as required only when the prompt states a requirement", () => {
+    const understanding = { wishKinds: ["waterfall", "hut", "castle"], requiredWishKinds: ["waterfall"] };
+    const requirement = remote("Runde, unbedingt mit Wasserfall, gern mit Hütte und Burg", { understanding });
+    assert.deepEqual(requirement.understanding.requiredWishKinds, ["waterfall"]);
+    // The research contract's fields follow from the same wishes.
+    assert.deepEqual(requirement.mustHaveExperiences, ["waterfall"]);
+    assert.deepEqual(requirement.preferredExperiences, ["alpineHut"]);
+
+    const wish = remote("Runde mit Wasserfall, Hütte und Burg", { understanding });
+    assert.deepEqual(wish.understanding.requiredWishKinds, []);
+    assert.deepEqual(wish.mustHaveExperiences, []);
+    assert.deepEqual(wish.preferredExperiences, ["waterfall", "alpineHut"]);
+  });
+
+  it("binds a requirement word to the clause of the wish", () => {
+    const understanding = { wishKinds: ["waterfall", "lake"], requiredWishKinds: ["waterfall", "lake"] };
+    const required = (prompt) => remote(prompt, { understanding }).understanding.requiredWishKinds;
+    assert.deepEqual(required("Runde bei Schierke, muss unter 12 km bleiben, gern mit See und Wasserfall"), []);
+    assert.deepEqual(required("Runde bei Schierke, unbedingt mit Wasserfall, gern See"), ["waterfall"]);
+    assert.deepEqual(required("Runde, ich will unbedingt einen Wasserfall und einen See sehen"), ["waterfall", "lake"]);
+  });
+
+  it("never requires a kind that is not among the wishes", () => {
+    const intent = remote("Runde bei Schierke, muss unter 12 km bleiben", {
+      understanding: { wishKinds: [], requiredWishKinds: ["lake"] }
+    });
+    assert.deepEqual(intent.understanding.requiredWishKinds, []);
+    assert.deepEqual(intent.mustHaveExperiences, []);
+  });
+
+  it("takes the stated climb limit from the understanding", () => {
+    const intent = remote("Runde bei Schierke, max 600 hm", {
+      understanding: { maximumElevationGainMeters: 600 }
+    });
+    assert.equal(intent.maxElevationGainMeters, 600);
+  });
+
+  it("returns empty experience fields when the provider omits them", () => {
+    const intent = remote("15 km Runde bei Schierke");
+    assert.deepEqual(intent.mustHaveExperiences, []);
+    assert.deepEqual(intent.preferredExperiences, []);
+    assert.equal(intent.maxElevationGainMeters, null);
+  });
+});
+
 function jsonResponse(payload) {
   return new Response(JSON.stringify(payload), {
     headers: { "Content-Type": "application/json" }

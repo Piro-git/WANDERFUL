@@ -9,7 +9,7 @@ const KINDS=new Set(WISH_KINDS);
 // A wished kind is met by these mapped categories. Kept narrow on purpose: an
 // alpine hut is not evidence of food, so `food` needs a mapped food record.
 const SATISFIES=Object.freeze({hut:['hut','alpine_hut','wilderness_hut']});
-const matchesKind=(kind,category)=>(SATISFIES[kind]??[kind]).includes(category);
+export const matchesKind=(kind,category)=>(SATISFIES[kind]??[kind]).includes(category);
 
 const STOPWORDS=new Set(['der','die','das','den','dem','des','the','am','an','zum','zur','zu','bei','beim']);
 export function foldedName(value) {
@@ -27,6 +27,12 @@ export function requestedWishKinds(request) {
   const legacy=(Array.isArray(request?.preferences?.desiredFeatures)?request.preferences.desiredFeatures:[])
     .map(f=>typeof f==='string'?f.trim().toLowerCase():'').map(f=>f==='views'?'viewpoint':f);
   return [...new Set([...explicit,...legacy].filter(k=>KINDS.has(k)))].slice(0,WISH_COVERAGE_LIMITS.kinds);
+}
+// Kinds the user stated as a requirement: a marked subset of the wished kinds.
+export function requiredWishKinds(request) {
+  const wished=new Set(requestedWishKinds(request));
+  const required=Array.isArray(request?.understanding?.requiredWishKinds)?request.understanding.requiredWishKinds:[];
+  return new Set(required.filter(k=>wished.has(k)));
 }
 const texts=(list,count)=>[...new Set((Array.isArray(list)?list:[]).map(x=>safeLabel(x,80)).filter(Boolean))].slice(0,count);
 
@@ -149,9 +155,12 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
     return {...base,status:'not_on_route',reason:reasons[index],place:placeView(candidates[index],near(candidates[index]),'candidate'),
       candidateIds:candidates.filter((_,i)=>reasons[i]==='not_included').slice(0,WISH_COVERAGE_LIMITS.candidates).map(p=>p.id)};
   };
+  // `required: true` marks what the user stated as a requirement. A requirement
+  // that is not on the route is reported, never hidden and never invented.
   const items=[];
+  const requiredKinds=requiredWishKinds(request);
   for(const kind of requestedWishKinds(request)) {
-    const base={id:`kind:${kind}`,type:'kind',wish:kind};
+    const base={id:`kind:${kind}`,type:'kind',wish:kind,...(requiredKinds.has(kind)?{required:true}:{})};
     items.push(settle(base,p=>matchesKind(kind,p.category))??
       (searchedKinds.has(kind)?{...base,status:'not_found',reason:'not_mapped_in_search_area',place:null}
         :{...base,status:'not_checked',reason:categorySourceUnavailable?'source_unavailable':'not_searched',place:null}));
@@ -161,7 +170,8 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
   const mustVisit=texts(request?.understanding?.mustVisitPlaces,WISH_COVERAGE_LIMITS.places);
   const unconfirmed=[...resolutionOutcomes.entries()].filter(([name,o])=>o.required&&o.state!=='resolved'&&!mustVisit.some(m=>sameName(m,name))).map(([name])=>name);
   [...mustVisit,...texts(unconfirmed,WISH_COVERAGE_LIMITS.places)].forEach((name,i)=>{
-    const base={id:`place:${i}`,type:'place',wish:name};
+    // A destination the user named is always a requirement.
+    const base={id:`place:${i}`,type:'place',wish:name,required:true};
     const outcomes=[...resolutionOutcomes.entries()].filter(([query])=>sameName(query,name)).map(([,o])=>o);
     const resolvedIds=new Set(outcomes.filter(o=>o.state==='resolved').map(o=>o.placeId));
     const settled=settle(base,p=>resolvedIds.has(p.id)||sameName(p.name,name));
@@ -187,13 +197,17 @@ export function publicWishCoverage(coverage) {
 // three stops; an optional stop that serves no wish may give way). A candidate whose
 // straight-line itinerary already exceeds the size frame cannot fit and is reported.
 export function wishRevision(coverage,{request,selectedPlaces,places,requiredPlaceIds}) {
-  const missing=coverage.items.filter(i=>i.status==='not_on_route'&&i.candidateIds?.length);
+  // Requirements are repaired first: with three stops at most, a preference
+  // must never take the place a requirement needs. Sorting is stable.
+  const missing=coverage.items.filter(i=>i.status==='not_on_route'&&i.candidateIds?.length)
+    .sort((a,b)=>Number(b.required===true)-Number(a.required===true));
   if(!missing.length)return null;
   const byId=new Map(places.map(p=>[p.id,p]));
   const end=request.intent?.routeType==='loop'?request.anchor:request.end;
   const length=stops=>{const points=[request.anchor,...stops.map(p=>p.coordinate),...(validCoordinate(end)?[end]:[])];let n=0;for(let i=1;i<points.length;i++)n+=distanceMeters(points[i-1],points[i]);return n;};
   const allowed=coverage.allowedDistanceMeters;
-  const serving=new Set(coverage.items.filter(i=>i.status==='on_route'&&i.place?.role==='stop').map(i=>i.place.id));
+  const servedBy=required=>new Set(coverage.items.filter(i=>i.status==='on_route'&&i.place?.role==='stop'&&(!required||i.required===true)).map(i=>i.place.id));
+  const serving=servedBy(false),servingRequired=servedBy(true);
   let itinerary=[...selectedPlaces];const inserted=[],tooFar=[];
   for(const wish of missing) {
     for(const id of wish.candidateIds) {
@@ -201,7 +215,12 @@ export function wishRevision(coverage,{request,selectedPlaces,places,requiredPla
       if(!candidate||itinerary.some(p=>p.id===id))continue;
       let base=itinerary;
       if(base.length>=3) {
-        const removable=base.filter(p=>!requiredPlaceIds.has(p.id)&&!serving.has(p.id)&&!inserted.includes(p.id));
+        // A stop that serves no wish gives way first. For a requirement, a stop
+        // that only serves a preference may give way too; one that serves
+        // another requirement never does.
+        const free=p=>!requiredPlaceIds.has(p.id)&&!inserted.includes(p.id);
+        let removable=base.filter(p=>free(p)&&!serving.has(p.id));
+        if(!removable.length&&wish.required===true)removable=base.filter(p=>free(p)&&!servingRequired.has(p.id));
         if(!removable.length)break;
         const drop=removable.map(p=>[p,length(base.filter(q=>q!==p))]).sort((a,b)=>a[1]-b[1])[0][0];
         base=base.filter(p=>p!==drop);
@@ -243,7 +262,8 @@ const REASONS=Object.freeze({
 // Name and reason for each wish that is not on the route, from item fields only.
 export function openWishParts(coverage) {
   const language=coverage.language==='de'?'de':'en';
-  return coverage.items.filter(i=>i.status!=='on_route').map(i=>{
+  // An open requirement is named before open preferences.
+  return coverage.items.filter(i=>i.status!=='on_route').sort((a,b)=>Number(b.required===true)-Number(a.required===true)).map(i=>{
     const reason=REASONS[language][i.reason]??REASONS[language].not_searched;
     return [wishName(language,i),i.place&&i.type==='kind'?`${i.place.name} ${reason}`:reason];
   });

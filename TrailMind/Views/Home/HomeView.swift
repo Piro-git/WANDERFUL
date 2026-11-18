@@ -932,6 +932,7 @@ struct PromptComposerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
@@ -1033,9 +1034,9 @@ struct PromptComposerView: View {
             }
             .onChange(of: voiceModel.state) { oldState, newState in
                 if oldState != .listening, newState == .listening {
-                    AccessibilityNotification.Announcement("Listening started").post()
+                    AccessibilityNotification.Announcement(locale.language.languageCode?.identifier == "de" ? "Aufnahme gestartet" : "Listening started").post()
                 } else if oldState == .listening, newState != .listening {
-                    AccessibilityNotification.Announcement("Listening stopped").post()
+                    AccessibilityNotification.Announcement(locale.language.languageCode?.identifier == "de" ? "Aufnahme beendet" : "Listening stopped").post()
                 }
             }
             .onChange(of: scenePhase) {
@@ -1248,7 +1249,7 @@ struct PromptComposerView: View {
         case .requestingPermission, .preparing:
             HStack(spacing: 12) {
                 ProgressView().tint(.white)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("Cancel") { voiceModel.cancelRecording() }
@@ -1271,7 +1272,7 @@ struct PromptComposerView: View {
 
         case .permissionDenied:
             VStack(alignment: .leading, spacing: 10) {
-                Label(permissionMessage, systemImage: "mic.slash.fill")
+                Label(LocalizedStringKey(permissionMessage), systemImage: "mic.slash.fill")
                     .font(.subheadline)
                 Button("Open Settings") {
                     if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
@@ -1284,7 +1285,7 @@ struct PromptComposerView: View {
 
         case let .unavailable(message), let .failed(message):
             VStack(alignment: .leading, spacing: 10) {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
+                Label(LocalizedStringKey(message), systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
                 Button("Try again") {
                     Task { await voiceModel.retry() }

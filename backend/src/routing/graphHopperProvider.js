@@ -22,6 +22,8 @@ const SAFE_INSTRUCTION_FIELDS = Object.freeze([
 ]);
 const SAFE_DETAIL_FIELDS = Object.freeze(["surface", "road_class", "hike_rating"]);
 
+export const FLEXIBLE_REJECTION_MEMORY_MS = 10 * 60 * 1000;
+
 export function createGraphHopperProvider(options = {}) {
   const env = options.env ?? process.env;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
@@ -34,6 +36,13 @@ export function createGraphHopperProvider(options = {}) {
   });
 
   if (typeof fetchImpl !== "function") throw new TypeError("A fetch implementation is required.");
+  // A plan without flexible mode rejects it on every request. After one rejection,
+  // shaped requests go straight to standard mode for a while instead of paying a
+  // doomed call each time; the window lets a plan upgrade take effect.
+  const flexibleNow = options.now ?? Date.now;
+  let flexibleRejectedAt = null;
+  const flexibleKnownUnavailable = () =>
+    flexibleRejectedAt !== null && flexibleNow() - flexibleRejectedAt < FLEXIBLE_REJECTION_MEMORY_MS;
 
   return {
     async route(request, context = {}) {
@@ -73,12 +82,14 @@ export function createGraphHopperProvider(options = {}) {
           circuit.settle(circuitToken, "neutral");
           throw routeError("routing_unavailable", { cause: error });
         }
-        // One profile fallback and one snap recovery at most, sharing the original
-        // timeout/cancellation and the injected fetch's per-dispatch call budget.
-        let currentRequest = request;
+        // One profile fallback, one snap recovery and one standard-mode fallback
+        // at most, sharing the original timeout/cancellation and the injected
+        // fetch's per-dispatch call budget.
+        let currentRequest = request.algorithm === undefined && flexibleKnownUnavailable() &&
+          needsFlexibleMode(request) ? withoutFlexibleMode(request) : request;
         let snapRecovery = false;
         let result;
-        for (let attempt = 0; attempt < 3; attempt++) {
+        for (let attempt = 0; attempt < 4; attempt++) {
           assertProviderRequestActive({ timedOut, clientSignal: context.signal });
           const upstreamRequest = buildGraphHopperRequest(currentRequest, configuration, context);
           if (snapRecovery) {
@@ -113,6 +124,16 @@ export function createGraphHopperProvider(options = {}) {
             }
             if (error instanceof RouteError && error.providerReason === "point_not_found" && !snapRecovery) {
               snapRecovery = true;
+              continue;
+            }
+            // A plan without flexible mode still routes the same via points on
+            // the default graph. Shaping is a preference, so the route is kept
+            // rather than failed. round_trip and alternative_route requests
+            // never reach this: they carry no pass-through and stay unshaped.
+            if (error instanceof RouteError && error.code === "flexible_mode_unavailable" &&
+                currentRequest.algorithm === undefined && needsFlexibleMode(currentRequest)) {
+              flexibleRejectedAt = flexibleNow();
+              currentRequest = withoutFlexibleMode(currentRequest);
               continue;
             }
             throw error;
@@ -171,8 +192,10 @@ export function buildGraphHopperRequest(request, configuration, context = {}) {
   const customModel = buildCustomModel(request.preferences, request.algorithm);
   if (customModel) payload.custom_model = customModel;
   // GraphHopper's free packages reject flexible mode ("ch.disable") but serve
-  // round_trip and alternative_route on the default graph. Only custom models need it.
-  if (customModel) payload["ch.disable"] = true;
+  // round_trip and alternative_route on the default graph. Only custom models
+  // and pass_through need it.
+  if (request.passThrough === true) payload.pass_through = true;
+  if (customModel || request.passThrough === true) payload["ch.disable"] = true;
 
   return {
     url,
@@ -241,6 +264,16 @@ export function providerConfiguration(env) {
     maximumErrorResponseBytes,
     circuit
   });
+}
+
+function needsFlexibleMode(request) {
+  return request.passThrough === true ||
+    buildCustomModel(request.preferences, request.algorithm) !== undefined;
+}
+
+function withoutFlexibleMode(request) {
+  const { preferences, passThrough, ...standard } = request;
+  return standard;
 }
 
 function buildCustomModel(preferences, algorithm) {

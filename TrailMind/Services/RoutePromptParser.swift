@@ -386,7 +386,14 @@ struct RoutePromptParser: Sendable {
         if ["fahrrad", "radfahrt", "radtour", "radroute", "bike", "biking", "cycling"].contains(where: normalized.contains) {
             return .biking
         }
-        if ["trailrun", "trail run", "running", "joggen", "lauf"].contains(where: normalized.contains) {
+        if ["trailrun", "trail run", "running", "joggen"].contains(where: normalized.contains)
+            || matchesWord(
+                normalized,
+                // The verb "laufen" usually means walking in everyday German, so
+                // only the noun and running compounds name a run.
+                #"lauf|laufrunde\w*|laufstrecke\w*|lauftour\w*|dauerlauf|waldlauf|gelandelauf"#
+            )
+        {
             return .trailRunning
         }
         return .hiking
@@ -420,16 +427,31 @@ struct RoutePromptParser: Sendable {
     private func difficulty(in prompt: String) -> RouteDifficulty? {
         let normalized = normalized(prompt)
 
-        if ["nicht zu steil", "not too steep", "wenig steil"].contains(where: normalized.contains) {
+        // Negated effort wording asks for the opposite of the word it contains.
+        if matchesWord(
+            normalized,
+            #"(?:nicht|wenig|not)\s+(?:(?:zu|so|allzu|too|so)\s+)?(?:steil|schwer|anstrengend|anspruchsvoll|steep|hard|tough|difficult)\w*"#
+        ) {
             return .easy
         }
-        if ["anspruchsvoll", "fordernd", "schwer", "steil", "sportlich", "challenging", "hard", "tough", "sporty"].contains(where: normalized.contains) {
+        // Whole words only: "schwer" must not match "Schwerin", nor "leicht"
+        // "vielleicht".
+        if matchesWord(
+            normalized,
+            #"anspruchsvoll\w*|fordernd\w*|schwer|schwere\w*|steil|steile\w*|sportlich\w*|challenging|hard|tough|sporty"#
+        ) {
             return .challenging
         }
-        if ["leicht", "einfach", "entspannt", "spaziergang", "easy", "relaxed", "gentle"].contains(where: normalized.contains) {
+        if matchesWord(
+            normalized,
+            #"leicht\w*|einfache\w*|entspannt\w*|spaziergang\w*|easy|relaxed|gentle"#
+        ) {
             return .easy
         }
-        if ["moderat", "mittel", "medium", "moderate"].contains(where: normalized.contains) {
+        if matchesWord(
+            normalized,
+            #"moderat\w*|mittel|mittlere\w*|mittelschwer\w*|medium"#
+        ) {
             return .moderate
         }
         return nil
@@ -455,13 +477,87 @@ struct RoutePromptParser: Sendable {
         let normalized = normalized(prompt)
         var features: [DesiredFeature] = []
 
-        append(.viewpoint, to: &features, when: ["aussicht", "blick", "panorama", "view", "views", "scenic"].contains(where: normalized.contains))
-        append(.forest, to: &features, when: ["wald", "forest", "woods"].contains(where: normalized.contains))
-        append(.water, to: &features, when: ["wasser", "wasserfall", "see", "bach", "fluss", "lake", "river", "waterfall", "water"].contains(where: normalized.contains))
-        append(.quiet, to: &features, when: ["ruhig", "einsam", "wenig los", "quiet", "peaceful"].contains(where: normalized.contains))
-        append(.sunset, to: &features, when: ["sonnenuntergang", "abendlicht", "sunset", "golden hour"].contains(where: normalized.contains))
+        // Whole-word matching keeps place names out of the wish list:
+        // "Schwarzwald" and "Grunewald" are not forest requests, and "Seesen"
+        // is not a lake.
+        append(.viewpoint, to: &features, when: matchesWord(
+            normalized,
+            #"aussicht\w*|ausblick\w*|blick|blicke|weitblick\w*|fernblick\w*|panorama\w*|views?|viewpoints?|scenic"#
+        ))
+        append(.forest, to: &features, when: matchesWord(
+            normalized,
+            #"wald|waldes|walder|waldern|waldweg\w*|waldpfad\w*|waldig\w*|waldreich\w*|bewaldet\w*|forests?|forested|woods|wooded"#
+        ))
+        append(.water, to: &features, when: matchesWord(
+            normalized,
+            #"wasser|wasserfall\w*|bergsee\w*|stausee\w*|bach|bache|fluss|flusse|lakes?|rivers?|streams?|waterfalls?|water"#
+        ) || mentionsGermanLake(normalized))
+        append(.quiet, to: &features, when: requestsQuiet(normalized))
+        append(.sunset, to: &features, when: matchesWord(
+            normalized,
+            #"sonnenuntergang\w*|abendlicht|sunsets?|golden hour"#
+        ))
 
         return features
+    }
+
+    /// Specific kinds of place the prompt asks to visit. The local parser
+    /// never promotes one to a hard requirement; that needs the remote
+    /// parser's explicit-requirement check.
+    func preferredResearchExperiences(in prompt: String) -> [ResearchExperience] {
+        let normalized = normalized(prompt)
+        var experiences: [ResearchExperience] = []
+        if matchesWord(normalized, #"aussichtspunkt\w*|viewpoints?"#) {
+            experiences.append(.viewpoint)
+        }
+        if matchesWord(normalized, #"wasserfall\w*|waterfalls?"#) {
+            experiences.append(.waterfall)
+        }
+        if matchesWord(normalized, #"gipfel\w*|peaks?|summits?"#) {
+            experiences.append(.peak)
+        }
+        if matchesWord(normalized, #"bergsee\w*|stausee\w*|lakes?"#)
+            || mentionsGermanLake(normalized)
+        {
+            experiences.append(.lake)
+        }
+        if matchesWord(normalized, #"hutten?|berghutte\w*|einkehr\w*|huts?"#) {
+            experiences.append(.alpineHut)
+        }
+        return experiences
+    }
+
+    /// German "See" collides with English "see", so it only counts next to a
+    /// German article or connector.
+    private func mentionsGermanLake(_ normalized: String) -> Bool {
+        matchesWord(normalized, #"(?:am|zum|einen|einem|den|ein|mit|und)\s+see|seen"#)
+    }
+
+    /// German "ruhig" is also a modal particle ("darf ruhig steil sein"),
+    /// which is not a wish for a quiet route.
+    private func requestsQuiet(_ normalized: String) -> Bool {
+        if matchesWord(normalized, #"einsam\w*|wenig los|quiet|peaceful|ruhige\w*"#) {
+            return true
+        }
+        guard matchesWord(normalized, "ruhig") else { return false }
+        return !matchesWord(
+            normalized,
+            #"(?:darf|durfen|kann|konnen|soll|sollte|gerne|auch)\s+ruhig\s+(?!sein\b|bleiben\b)\w+"#
+        )
+    }
+
+    /// True when `pattern` matches starting and ending on word boundaries.
+    private func matchesWord(_ value: String, _ pattern: String) -> Bool {
+        guard let regex = try? NSRegularExpression(
+            pattern: #"(?<![\p{L}\p{N}])(?:"# + pattern + #")(?![\p{L}\p{N}])"#,
+            options: [.caseInsensitive]
+        ) else {
+            return false
+        }
+        return regex.firstMatch(
+            in: value,
+            range: NSRange(value.startIndex..<value.endIndex, in: value)
+        ) != nil
     }
 
     private func append(_ value: DesiredFeature, to features: inout [DesiredFeature], when condition: Bool) {

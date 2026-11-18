@@ -725,6 +725,10 @@ private struct RemoteAdventureIntentResponse: Decodable {
     let difficulty: String?
     let desiredFeatures: [String]
     let avoidFeatures: [String]
+    // Optional so a backend that predates these fields still decodes.
+    let mustHaveExperiences: [String]?
+    let preferredExperiences: [String]?
+    let maxElevationGainMeters: Double?
     let transportMode: String?
     let rawPrompt: String?
     let parserSource: String?
@@ -738,6 +742,7 @@ private struct RemoteAdventureIntentResponse: Decodable {
         let companions: [String]?
         let wishes: [String]?
         let wishKinds: [String]?
+        let requiredWishKinds: [String]?
         let namedTrails: [String]?
         let maximumDistanceKm: Double?
         let maximumDurationMinutes: Double?
@@ -751,6 +756,7 @@ private struct RemoteAdventureIntentResponse: Decodable {
                 wishes: Self.texts(wishes, count: 6, maximumLength: 60),
                 // Unknown kinds from a newer backend are skipped, never guessed.
                 wishKinds: Array(Self.unique((wishKinds ?? []).compactMap(WishKind.init(rawValue:))).prefix(8)),
+                requiredWishKinds: Self.unique((requiredWishKinds ?? []).compactMap(WishKind.init(rawValue:))),
                 namedTrails: Self.texts(namedTrails, count: 3, maximumLength: 80),
                 maximumDistanceKm: Self.bounded(maximumDistanceKm, 0.5...100),
                 maximumDurationMinutes: Self.bounded(maximumDurationMinutes, 10...1_440),
@@ -803,6 +809,16 @@ private struct RemoteAdventureIntentResponse: Decodable {
             difficulty: difficultyValue(),
             desiredFeatures: desiredFeatures.compactMap(Self.desiredFeatureValue),
             avoidFeatures: avoidFeatures.compactMap(Self.avoidFeatureValue),
+            mustHaveResearchExperiences: (mustHaveExperiences ?? [])
+                .compactMap(Self.researchExperienceValue)
+                .map(MustHaveResearchExperienceConstraint.init(experience:)),
+            preferredResearchExperiences: (preferredExperiences ?? [])
+                .compactMap(Self.researchExperienceValue),
+            maximumElevationGainMeters: maxElevationGainMeters.flatMap {
+                $0.isFinite && (0...20_000).contains($0)
+                    ? Int($0.rounded())
+                    : nil
+            },
             transportMode: transportModeValue(),
             preferenceExplicitness: RoutePromptParser()
                 .hikingPreferenceExplicitness(in: fallbackRawPrompt),
@@ -881,6 +897,25 @@ private struct RemoteAdventureIntentResponse: Decodable {
             .quiet
         case "sunset":
             .sunset
+        default:
+            nil
+        }
+    }
+
+    private static func researchExperienceValue(
+        _ value: String
+    ) -> ResearchExperience? {
+        switch value {
+        case "viewpoint":
+            .viewpoint
+        case "waterfall":
+            .waterfall
+        case "peak":
+            .peak
+        case "lake":
+            .lake
+        case "alpineHut":
+            .alpineHut
         default:
             nil
         }
@@ -1062,6 +1097,10 @@ struct IntentRepairService: Sendable {
             avoidFeatures: intent.avoidFeatures,
             mustHaveResearchExperiences:
                 intent.mustHaveResearchExperiences,
+            preferredResearchExperiences:
+                intent.preferredResearchExperiences,
+            maximumElevationGainMeters:
+                intent.maximumElevationGainMeters,
             transportMode: intent.transportMode,
             preferenceExplicitness: intent.preferenceExplicitness,
             understanding: intent.understanding

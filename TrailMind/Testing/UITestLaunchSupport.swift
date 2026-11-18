@@ -120,7 +120,9 @@ struct UITestLaunchComposition {
         let savedRoutes = SavedRoutesModel(store: InMemorySavedRouteStore(snapshots: savedSnapshots))
         let appModel = AppModel(savedRoutes: savedRoutes)
         let planner = PlannerViewModel(
-            intentParsingProvider: UITestIntentParsingProvider(),
+            intentParsingProvider: UITestIntentParsingProvider(
+                parserSource: researchEnabled ? .remoteAI : .localRuleBased
+            ),
             geocodingService: UITestGeocodingService(),
             routingCoordinator: UITestRoutingCoordinator(behavior: routingBehavior),
             researchPlanningCoordinator:
@@ -204,7 +206,8 @@ struct UITestLaunchComposition {
 }
 
 private struct UITestIntentParsingProvider: IntentParsingProvider {
-    let parserSource: IntentParserSource = .localRuleBased
+    /// Research scenarios plan only from a remote-AI reading, so they stand in for one.
+    let parserSource: IntentParserSource
 
     func parseIntent(rawPrompt: String) async throws -> AdventureIntent {
         let normalized = rawPrompt.folding(
@@ -272,7 +275,7 @@ private struct UITestIntentParsingProvider: IntentParsingProvider {
     ) -> AdventureIntent {
         AdventureIntent(
             rawPrompt: rawPrompt,
-            parserSource: .localRuleBased,
+            parserSource: parserSource,
             confidence: 1,
             activityType: activity,
             routeType: routeType,

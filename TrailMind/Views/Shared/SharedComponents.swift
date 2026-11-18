@@ -12,7 +12,7 @@ struct PrimaryButton: View {
                 if let symbol {
                     Image(systemName: symbol)
                 }
-                Text(title)
+                Text(LocalizedStringKey(title))
             }
             .font(.headline)
             .foregroundStyle(theme.onBrandPrimary)
@@ -37,7 +37,7 @@ struct SecondaryButton: View {
                 if let symbol {
                     Image(systemName: symbol)
                 }
-                Text(title)
+                Text(LocalizedStringKey(title))
             }
             .font(.headline)
             .foregroundStyle(theme.forest)

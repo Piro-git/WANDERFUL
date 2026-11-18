@@ -8,7 +8,8 @@ export const ROUTE_LOCALES = Object.freeze(["en", "de"]);
 
 const TOP_LEVEL_FIELDS = new Set([
   "profile", "routeType", "points", "algorithm", "roundTrip", "alternativeRoute",
-  "locale", "includeElevation", "includeInstructions", "includePathDetails", "preferences"
+  "locale", "includeElevation", "includeInstructions", "includePathDetails", "preferences",
+  "passThrough"
 ]);
 const POINT_FIELDS = new Set(["latitude", "longitude"]);
 const ROUND_TRIP_FIELDS = new Set(["distanceMeters", "seed"]);
@@ -49,7 +50,15 @@ export function validateRouteRequest(input, limits = {}) {
   validateForcedBoolean(input, "includeElevation");
   validateForcedBoolean(input, "includeInstructions");
   const includePathDetails = validatePathDetails(input.includePathDetails);
-  const preferences = validatePreferences(input.preferences, profile, routeType);
+  const preferences = validatePreferences(input.preferences, {
+    profile,
+    routeType,
+    algorithm
+  });
+  const passThrough = validatePassThrough(input.passThrough, {
+    points,
+    algorithm
+  });
 
   return {
     profile,
@@ -62,7 +71,8 @@ export function validateRouteRequest(input, limits = {}) {
     includeElevation: true,
     includeInstructions: true,
     includePathDetails,
-    preferences
+    preferences,
+    ...(passThrough ? { passThrough: true } : {})
   };
 }
 
@@ -238,11 +248,30 @@ function validatePathDetails(details) {
   return [...details];
 }
 
-function validatePreferences(preferences, profile, routeType) {
-  if (preferences === undefined) return undefined;
-  if (routeType !== "pointToPoint") {
+// Via-point routing only: u-turn avoidance has no meaning for a two-point
+// route, and round_trip and alternative_route choose their own geometry.
+function validatePassThrough(passThrough, { points, algorithm }) {
+  if (passThrough === undefined) return false;
+  if (passThrough !== true) {
     throw routeError("invalid_request", {
-      message: "Typed route preferences are supported only for point-to-point requests."
+      message: "passThrough must be true when provided."
+    });
+  }
+  if (algorithm !== undefined || points.length < 3) {
+    throw routeError("invalid_request", {
+      message: "passThrough requires standard routing through at least one via point."
+    });
+  }
+  return true;
+}
+
+function validatePreferences(preferences, { profile, routeType, algorithm }) {
+  if (preferences === undefined) return undefined;
+  // A loop may carry preferences only as a closed via-point route. A
+  // round_trip loop stays provider-shaped.
+  if (routeType !== "pointToPoint" && algorithm !== undefined) {
+    throw routeError("invalid_request", {
+      message: "Typed route preferences are supported only for point-to-point and via-point loop requests."
     });
   }
   assertObject(preferences, "preferences");

@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "note": "Real-world prompts for the research engine. Anchors are approximate town or trailhead coordinates standing in for the place the app would geocode; they are inputs, not claims about the route. 'expect' lists what the intent step should understand; route quality is measured, never asserted.",
+  "cases": [
+    {
+      "id": "harz-ilsenburg-waterfall-15",
+      "prompt": "Mach mir eine schöne 15 km Rundwanderung um Ilsenburg mit Wasserfall",
+      "locale": "de",
+      "anchor": { "latitude": 51.8668, "longitude": 10.6787 },
+      "tags": ["harz", "loop", "distance", "wish"],
+      "expect": { "routeType": "loop", "activityType": "hiking", "targetDistanceKm": 15, "wishKinds": ["waterfall"] }
+    },
+    {
+      "id": "harz-ilsenburg-must-waterfall",
+      "prompt": "Ich will unbedingt einen Wasserfall sehen, 12 km Runde ab Ilsenburg",
+      "locale": "de",
+      "anchor": { "latitude": 51.8668, "longitude": 10.6787 },
+      "tags": ["harz", "loop", "required"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 12, "wishKinds": ["waterfall"], "requiredWishKinds": ["waterfall"] }
+    },
+    {
+      "id": "harz-schierke-brocken",
+      "prompt": "Rundtour von Schierke auf den Brocken, max 18 km",
+      "locale": "de",
+      "anchor": { "latitude": 51.7663, "longitude": 10.6668 },
+      "tags": ["harz", "loop", "mustVisit", "maximum"],
+      "expect": { "routeType": "loop", "maximumDistanceKm": 18, "mustVisitPlaces": ["Brocken"] }
+    },
+    {
+      "id": "harz-schierke-steep-ok",
+      "prompt": "Rundwanderung bei Schierke mit Gipfel und Einkehr, max 600 hm, darf ruhig steil sein",
+      "locale": "de",
+      "anchor": { "latitude": 51.7663, "longitude": 10.6668 },
+      "tags": ["harz", "loop", "meaning", "climbLimit"],
+      "expect": { "routeType": "loop", "difficulty": "hard", "maximumElevationGainMeters": 600, "wishKinds": ["peak", "food"], "notDesiredFeatures": ["quiet"], "notAvoidFeatures": ["steepClimbs"] }
+    },
+    {
+      "id": "harz-wernigerode-kids-easy",
+      "prompt": "Mit den Kids (5 und 8) am Sonntag was Schönes rund um Wernigerode, nicht zu lang, gern mit Burg",
+      "locale": "de",
+      "anchor": { "latitude": 51.8352, "longitude": 10.7853 },
+      "tags": ["harz", "loop", "companions", "easy"],
+      "expect": { "routeType": "loop", "difficulty": "easy", "companions": ["children"], "wishKinds": ["castle"] }
+    },
+    {
+      "id": "harz-bad-harzburg-flat",
+      "prompt": "Entspannte flache Runde ab Bad Harzburg, ca. 8 km, nicht steil",
+      "locale": "de",
+      "anchor": { "latitude": 51.8818, "longitude": 10.5617 },
+      "tags": ["harz", "loop", "gentle"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 8, "difficulty": "easy", "avoidFeatures": ["steepClimbs"] }
+    },
+    {
+      "id": "harz-thale-gorge",
+      "prompt": "Wanderung ab Thale durchs Bodetal mit Aussicht, etwa 12 km",
+      "locale": "de",
+      "anchor": { "latitude": 51.7497, "longitude": 11.0418 },
+      "tags": ["harz", "loop", "wish"],
+      "expect": { "targetDistanceKm": 12, "wishKinds": ["viewpoint"] }
+    },
+    {
+      "id": "harz-braunlage-duration",
+      "prompt": "Halbtageswanderung ab Braunlage mit Hund",
+      "locale": "de",
+      "anchor": { "latitude": 51.7265, "longitude": 10.6107 },
+      "tags": ["harz", "loop", "duration", "companions"],
+      "expect": { "routeType": "loop", "targetDurationMinutes": 210, "companions": ["dog"] }
+    },
+    {
+      "id": "harz-goslar-trailrun",
+      "prompt": "Trailrun loop from Goslar for 90 minutes",
+      "locale": "en",
+      "anchor": { "latitude": 51.9059, "longitude": 10.4289 },
+      "tags": ["harz", "loop", "trailRunning", "duration"],
+      "expect": { "routeType": "loop", "activityType": "trailRunning", "targetDurationMinutes": 90 }
+    },
+    {
+      "id": "harz-ilsenburg-to-schierke",
+      "prompt": "Wanderung von Ilsenburg nach Schierke",
+      "locale": "de",
+      "anchor": { "latitude": 51.8668, "longitude": 10.6787 },
+      "end": { "latitude": 51.7663, "longitude": 10.6668 },
+      "tags": ["harz", "pointToPoint"],
+      "expect": { "routeType": "pointToPoint", "activityType": "hiking" }
+    },
+    {
+      "id": "harz-many-wishes",
+      "prompt": "Rundwanderung ab Ilsenburg mit Wasserfall, Aussicht, Burgruine und Einkehr, höchstens 20 km",
+      "locale": "de",
+      "anchor": { "latitude": 51.8668, "longitude": 10.6787 },
+      "tags": ["harz", "loop", "manyWishes", "maximum"],
+      "expect": { "routeType": "loop", "maximumDistanceKm": 20, "wishKinds": ["waterfall", "viewpoint", "castle", "food"] }
+    },
+    {
+      "id": "harz-quiet-forest",
+      "prompt": "Ruhige Waldrunde bei Schierke, wenig Menschen, 10 km",
+      "locale": "de",
+      "anchor": { "latitude": 51.7663, "longitude": 10.6668 },
+      "tags": ["harz", "loop", "unverifiable"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 10, "desiredFeatures": ["quiet", "forest"] }
+    },
+    {
+      "id": "heide-amelinghausen-lake",
+      "prompt": "10 km Rundwanderung ab Amelinghausen am See entlang",
+      "locale": "de",
+      "anchor": { "latitude": 53.1219, "longitude": 10.2131 },
+      "tags": ["heide", "loop", "wish"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 10, "wishKinds": ["lake"] }
+    },
+    {
+      "id": "heide-undeloh-wilseder-berg",
+      "prompt": "Rundtour ab Undeloh über den Wilseder Berg, ca. 14 km",
+      "locale": "de",
+      "anchor": { "latitude": 53.1975, "longitude": 9.9783 },
+      "tags": ["heide", "loop", "mustVisit"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 14, "mustVisitPlaces": ["Wilseder Berg"] }
+    },
+    {
+      "id": "heide-luneburg-loop-en",
+      "prompt": "10 km loop around Lüneburg",
+      "locale": "en",
+      "anchor": { "latitude": 53.2464, "longitude": 10.4115 },
+      "tags": ["heide", "loop", "town"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 10 }
+    },
+    {
+      "id": "heide-luneburg-to-amelinghausen",
+      "prompt": "Wanderung von Lüneburg nach Amelinghausen",
+      "locale": "de",
+      "anchor": { "latitude": 53.2464, "longitude": 10.4115 },
+      "end": { "latitude": 53.1219, "longitude": 10.2131 },
+      "tags": ["heide", "pointToPoint", "long"],
+      "expect": { "routeType": "pointToPoint" }
+    },
+    {
+      "id": "city-hannover-eilenriede-run",
+      "prompt": "Feierabendrunde joggen im Stadtwald Eilenriede, flach",
+      "locale": "de",
+      "anchor": { "latitude": 52.3815, "longitude": 9.7713 },
+      "tags": ["city", "loop", "trailRunning", "gentle"],
+      "expect": { "routeType": "loop", "activityType": "trailRunning", "targetDurationMinutes": 90, "avoidFeatures": ["steepClimbs"] }
+    },
+    {
+      "id": "city-berlin-grunewald-lake",
+      "prompt": "Spaziergang im Grunewald zum See, 2 Stunden",
+      "locale": "de",
+      "anchor": { "latitude": 52.4736, "longitude": 13.2568 },
+      "tags": ["city", "loop", "duration", "placeNameNotWish"],
+      "expect": { "targetDurationMinutes": 120, "wishKinds": ["lake"], "notDesiredFeatures": ["forest"] }
+    },
+    {
+      "id": "saxony-rathen-bastei",
+      "prompt": "Rundwanderung ab Rathen zur Bastei mit Felsen und Aussicht, 9 km",
+      "locale": "de",
+      "anchor": { "latitude": 50.9576, "longitude": 14.0793 },
+      "tags": ["saxony", "loop", "mustVisit", "wish"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 9, "mustVisitPlaces": ["Bastei"], "wishKinds": ["rock", "viewpoint"] }
+    },
+    {
+      "id": "saxony-schandau-elevation-limit",
+      "prompt": "Halbtageswanderung in der Sächsischen Schweiz ab Bad Schandau, nicht mehr als 500 Höhenmeter",
+      "locale": "de",
+      "anchor": { "latitude": 50.9178, "longitude": 14.1527 },
+      "tags": ["saxony", "loop", "climbLimit", "duration"],
+      "expect": { "targetDurationMinutes": 210, "maximumElevationGainMeters": 500 }
+    },
+    {
+      "id": "alps-garmisch-hut",
+      "prompt": "Wanderung ab Garmisch zu einer Hütte, ca. 12 km, gern mit Gipfelblick",
+      "locale": "de",
+      "anchor": { "latitude": 47.4917, "longitude": 11.0955 },
+      "tags": ["alps", "loop", "wish", "steep"],
+      "expect": { "targetDistanceKm": 12, "wishKinds": ["hut", "viewpoint"] }
+    },
+    {
+      "id": "alps-berchtesgaden-lake-easy",
+      "prompt": "Leichte Runde am Königssee ab Schönau, 8 km",
+      "locale": "de",
+      "anchor": { "latitude": 47.5940, "longitude": 12.9867 },
+      "tags": ["alps", "loop", "easy", "wish"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 8, "difficulty": "easy", "wishKinds": ["lake"] }
+    },
+    {
+      "id": "blackforest-placename-not-forest",
+      "prompt": "Rundweg im Schwarzwald ab Waldkirch, 11 km, mit Aussicht",
+      "locale": "de",
+      "anchor": { "latitude": 48.0939, "longitude": 7.9611 },
+      "tags": ["blackforest", "loop", "placeNameNotWish"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 11, "wishKinds": ["viewpoint"], "notDesiredFeatures": ["forest"] }
+    },
+    {
+      "id": "blackforest-triberg-must-waterfall",
+      "prompt": "Rundtour ab Triberg, auf jeden Fall an den Wasserfällen vorbei, 7 km",
+      "locale": "de",
+      "anchor": { "latitude": 48.1309, "longitude": 8.2337 },
+      "tags": ["blackforest", "loop", "required"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 7, "wishKinds": ["waterfall"], "requiredWishKinds": ["waterfall"] }
+    },
+    {
+      "id": "uk-keswick-to-ambleside-bike",
+      "prompt": "Gravel ride from Keswick to Ambleside, 40-50 km, quiet lanes please",
+      "locale": "en",
+      "anchor": { "latitude": 54.6013, "longitude": -3.1347 },
+      "end": { "latitude": 54.4328, "longitude": -2.9631 },
+      "tags": ["uk", "pointToPoint", "biking"],
+      "expect": { "routeType": "pointToPoint", "activityType": "biking", "targetDistanceKm": 45, "maximumDistanceKm": 50 }
+    },
+    {
+      "id": "uk-keswick-waterfall-loop",
+      "prompt": "Easy 2 hour loop from Keswick with a waterfall, not too steep",
+      "locale": "en",
+      "anchor": { "latitude": 54.6013, "longitude": -3.1347 },
+      "tags": ["uk", "loop", "easy", "duration", "wish"],
+      "expect": { "routeType": "loop", "targetDurationMinutes": 120, "difficulty": "easy", "wishKinds": ["waterfall"], "avoidFeatures": ["steepClimbs"] }
+    },
+    {
+      "id": "harz-there-and-back",
+      "prompt": "Schierke zum Brocken hin und zurück",
+      "locale": "de",
+      "anchor": { "latitude": 51.7663, "longitude": 10.6668 },
+      "tags": ["harz", "meaning", "outAndBack"],
+      "expect": { "mustVisitPlaces": ["Brocken"], "notAvoidFeatures": ["repeatedPath"] }
+    },
+    {
+      "id": "harz-stroller",
+      "prompt": "Kinderwagen-taugliche Runde ab Ilsenburg, 6 km",
+      "locale": "de",
+      "anchor": { "latitude": 51.8668, "longitude": 10.6787 },
+      "tags": ["harz", "loop", "companions", "gentle"],
+      "expect": { "routeType": "loop", "targetDistanceKm": 6, "companions": ["stroller"] }
+    },
+    {
+      "id": "harz-no-size",
+      "prompt": "Schöne Rundwanderung ab Ilsenburg",
+      "locale": "de",
+      "anchor": { "latitude": 51.8668, "longitude": 10.6787 },
+      "tags": ["harz", "loop", "noSize"],
+      "expect": { "routeType": "loop" }
+    },
+    {
+      "id": "harz-bike-loop",
+      "prompt": "MTB-Runde ab Braunlage, 30 km, mit Aussicht",
+      "locale": "de",
+      "anchor": { "latitude": 51.7265, "longitude": 10.6107 },
+      "tags": ["harz", "loop", "biking", "wish"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 30, "wishKinds": ["viewpoint"] }
+    }
+  ]
+}

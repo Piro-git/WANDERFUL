@@ -3,6 +3,7 @@ import SwiftUI
 struct HikingProfileSummaryView: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
     let profile: HikingPreferenceProfileV1
 
     var body: some View {
@@ -12,16 +13,16 @@ struct HikingProfileSummaryView: View {
                 Text("Your Trail Profile").font(.wanderfulSection).foregroundStyle(theme.ink)
             }
 
-            summaryRow("Activity", value: profile.defaultActivity?.displayName)
-            summaryRow("Comfortable day", value: profile.comfortableOuting?.displayName)
-            summaryRow("Route shape", value: profile.preferredRouteShape?.displayName)
+            summaryRow("Activity", value: profile.defaultActivity.map { localize($0.displayName) })
+            summaryRow("Comfortable day", value: profile.comfortableOuting.map { $0.displayName(locale: locale) })
+            summaryRow("Route shape", value: profile.preferredRouteShape.map { localize($0.displayName) })
             summaryRow(
                 "Show me more of",
-                value: Self.collectionSummary(profile.requestedExperiences?.map(\.displayName))
+                value: collectionSummary(profile.requestedExperiences?.map { localize($0.displayName) })
             )
             summaryRow(
                 "Prefer to avoid",
-                value: Self.collectionSummary(profile.softAvoidances?.map(\.displayName))
+                value: collectionSummary(profile.softAvoidances?.map { localize($0.displayName) })
             )
 
             Divider()
@@ -40,27 +41,29 @@ struct HikingProfileSummaryView: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         return layout {
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.subheadline)
                 .foregroundStyle(theme.inkSecondary)
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 12) }
-            Text(value ?? "Not set yet")
+            Text(value ?? localize("Not set yet"))
                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                 .foregroundStyle(theme.ink)
                 .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), \(value ?? "not set yet")")
+        .accessibilityElement(children: .combine)
     }
 
-    private static func collectionSummary(_ values: [String]?) -> String? {
+    private func localize(_ key: String) -> String { ProfileLocalizedCopy.string(key, locale: locale) }
+
+    private func collectionSummary(_ values: [String]?) -> String? {
         guard let values else { return nil }
-        return values.isEmpty ? "None selected" : values.joined(separator: ", ")
+        return values.isEmpty ? localize("None selected") : values.joined(separator: ", ")
     }
 }
 
 struct HikingProfileEditorView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @Environment(TrailTheme.self) private var theme
     @State private var draft: HikingPreferenceProfileV1
@@ -102,7 +105,7 @@ struct HikingProfileEditorView: View {
                     chooseAction: { draft.requestedExperiences = draft.requestedExperiences ?? [] }
                 ) {
                     ForEach(HikingRequestedExperienceV1.allCases, id: \.self) { experience in
-                        Toggle(experience.displayName, isOn: experienceBinding(experience))
+                        Toggle(LocalizedStringKey(experience.displayName), isOn: experienceBinding(experience))
                     }
                 }
 
@@ -113,7 +116,7 @@ struct HikingProfileEditorView: View {
                     chooseAction: { draft.softAvoidances = draft.softAvoidances ?? [] }
                 ) {
                     ForEach(HikingSoftAvoidanceV1.allCases, id: \.self) { avoidance in
-                        Toggle(avoidance.displayName, isOn: avoidanceBinding(avoidance))
+                        Toggle(LocalizedStringKey(avoidance.displayName), isOn: avoidanceBinding(avoidance))
                     }
                 }
 
@@ -127,7 +130,7 @@ struct HikingProfileEditorView: View {
 
                 if let validationMessage {
                     Section {
-                        Label(validationMessage, systemImage: "exclamationmark.circle")
+                        Label(LocalizedStringKey(validationMessage), systemImage: "exclamationmark.circle")
                             .foregroundStyle(.red)
                             .accessibilityIdentifier("profile.editor.error")
                     }
@@ -164,7 +167,7 @@ struct HikingProfileEditorView: View {
         Picker("Activity", selection: $draft.defaultActivity) {
             Text("I don’t know yet").tag(nil as HikingProfileActivityV1?)
             ForEach(HikingProfileActivityV1.allCases, id: \.self) { activity in
-                Text(activity.displayName).tag(Optional(activity))
+                Text(LocalizedStringKey(activity.displayName)).tag(Optional(activity))
             }
         }
     }
@@ -177,7 +180,7 @@ struct HikingProfileEditorView: View {
             if let current = draft.comfortableOuting,
                !ComfortPreset.allCases.contains(where: { $0.value == current }) {
                 selectionButton(
-                    title: current.displayName,
+                    title: current.displayName(locale: locale),
                     subtitle: "Current custom range",
                     isSelected: true
                 ) {}
@@ -217,7 +220,7 @@ struct HikingProfileEditorView: View {
         Picker("Route shape", selection: $draft.preferredRouteShape) {
             Text("I don’t know yet").tag(nil as HikingPreferredRouteShapeV1?)
             ForEach(HikingPreferredRouteShapeV1.allCases, id: \.self) { shape in
-                Text(shape.displayName).tag(Optional(shape))
+                Text(LocalizedStringKey(shape.displayName)).tag(Optional(shape))
             }
         }
     }
@@ -225,8 +228,8 @@ struct HikingProfileEditorView: View {
     private func pickerLabel(_ title: String, value: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(title).foregroundStyle(theme.inkSecondary)
-                Text(value).font(.wanderfulRowTitle).foregroundStyle(theme.meadowText)
+                Text(LocalizedStringKey(title)).foregroundStyle(theme.inkSecondary)
+                Text(LocalizedStringKey(value)).font(.wanderfulRowTitle).foregroundStyle(theme.meadowText)
                     .fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.up.chevron.down")
@@ -266,7 +269,7 @@ struct HikingProfileEditorView: View {
                 content()
             }
         } header: {
-            Text(title)
+            Text(LocalizedStringKey(title))
         }
     }
 
@@ -279,10 +282,10 @@ struct HikingProfileEditorView: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                     if !subtitle.isEmpty {
-                        Text(subtitle)
+                        Text(LocalizedStringKey(subtitle))
                             .font(.caption)
                             .foregroundStyle(theme.inkSecondary)
                     }
@@ -403,22 +406,29 @@ private extension HikingProfileActivityV1 {
     }
 }
 
+private enum ProfileLocalizedCopy {
+    static func string(_ key: String, locale: Locale) -> String {
+        guard let code = locale.language.languageCode?.identifier,
+              let path = Bundle.main.path(forResource: code, ofType: "lproj"),
+              let bundle = Bundle(path: path) else { return key }
+        return bundle.localizedString(forKey: key, value: key, table: nil)
+    }
+}
+
 private extension HikingComfortableOutingV1 {
-    var displayName: String {
+    func displayName(locale: Locale) -> String {
         switch self {
         case let .distanceKilometers(minimum, maximum):
-            "\(Self.number(minimum))–\(Self.number(maximum)) km"
+            let minimumText = minimum.formatted(.number.precision(.fractionLength(minimum.rounded() == minimum ? 0 : 1)).locale(locale))
+            let maximumText = maximum.formatted(.number.precision(.fractionLength(maximum.rounded() == maximum ? 0 : 1)).locale(locale))
+            return "\(minimumText)–\(maximumText) km"
         case let .durationMinutes(minimum, maximum):
-            "\(Self.duration(minimum))–\(Self.duration(maximum))"
+            return "\(Self.duration(minimum, locale: locale))–\(Self.duration(maximum, locale: locale))"
         }
     }
 
-    static func number(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)))
-    }
-
-    static func duration(_ minutes: Int) -> String {
-        if minutes % 60 == 0 { return "\(minutes / 60) hr" }
+    static func duration(_ minutes: Int, locale: Locale) -> String {
+        if minutes % 60 == 0 { return "\(minutes / 60) \(locale.language.languageCode?.identifier == "de" ? "Std." : "hr")" }
         return "\(minutes) min"
     }
 }

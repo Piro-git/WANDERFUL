@@ -60,7 +60,7 @@ struct PremiumSubscriptionControlsView: View {
             .accessibilityIdentifier("premium.profile.manage")
 
             if case let .failed(message) = premiumAccess.restoreState {
-                Text(message)
+                Text(LocalizedStringKey(message))
                     .font(.caption)
                     .foregroundStyle(theme.warning)
                     .accessibilityIdentifier("premium.profile.restoreError")
@@ -69,7 +69,7 @@ struct PremiumSubscriptionControlsView: View {
         .manageSubscriptionsSheet(isPresented: $showManageSubscriptions)
     }
 
-    private var accessLabel: String {
+    private var accessLabel: LocalizedStringKey {
         switch premiumAccess.accessState {
         case .active: "Premium access is active"
         case .gracePeriod: "Premium access is in a billing grace period"
@@ -213,12 +213,12 @@ struct PremiumPaywallView: View {
                 .premiumStatusStyle(theme: theme)
                 .accessibilityIdentifier("premium.purchase.success")
         case let .failed(message):
-            Label(message, systemImage: "exclamationmark.triangle.fill")
+            Label(LocalizedStringKey(message), systemImage: "exclamationmark.triangle.fill")
                 .premiumStatusStyle(theme: theme, isWarning: true)
                 .accessibilityIdentifier("premium.purchase.error")
         case .idle:
             if let message = premiumAccess.statusMessage {
-                Label(message, systemImage: "info.circle")
+                Label(LocalizedStringKey(message), systemImage: "info.circle")
                     .premiumStatusStyle(theme: theme)
                     .accessibilityIdentifier("premium.status")
             }
@@ -255,12 +255,12 @@ struct PremiumPaywallView: View {
                 .font(.caption)
                 .accessibilityIdentifier("premium.restore.processing")
         case let .succeeded(foundAccess):
-            Text(foundAccess ? "Premium access restored." : "No active Premium purchase was found.")
+            Text(foundAccess ? LocalizedStringKey("Premium access restored.") : LocalizedStringKey("No active Premium purchase was found."))
                 .font(.caption)
                 .foregroundStyle(theme.inkSecondary)
                 .accessibilityIdentifier("premium.restore.result")
         case let .failed(message):
-            Text(message)
+            Text(LocalizedStringKey(message))
                 .font(.caption)
                 .foregroundStyle(theme.warning)
                 .accessibilityIdentifier("premium.restore.error")
@@ -307,10 +307,10 @@ struct PremiumPaywallView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(theme.ink)
-                Text(detail)
+                Text(LocalizedStringKey(detail))
                     .font(.caption)
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)

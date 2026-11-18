@@ -282,6 +282,11 @@ describe("PostGIS outdoor research repository", () => {
     assert.match(queries.highlights, /ST_DWithin\([\s\S]*::geography/);
     assert.match(queries.highlights, /\$9::double precision/);
     assert.match(queries.highlights, /LIMIT \$8/);
+    assert.match(queries.highlights, /named_assertion\.predicate = 'name'/);
+    assert.match(
+      queries.highlights,
+      /ORDER BY eligible\.has_mapped_name DESC,\s+ABS\(\s+eligible\.distance_meters - COALESCE\(\$10::double precision, 0\)/
+    );
     assert.match(queries.routeMemberships, /outdoor_research_active_relationships/);
     assert.match(queries.routeMemberships, /active_run\.region_id = \$2/);
     assert.match(queries.routeMemberships, /region\.active_import_id = active_run\.input_import_id/);
@@ -423,6 +428,7 @@ describe("PostGIS outdoor research repository", () => {
         entityCategories: ["viewpoint"],
         predicates: ["entity_category", "viewpoint_presence"],
         searchRadiusMeters: 8_000,
+        preferredDistanceMeters: 2_600,
         limit: 12
       });
       await session.retrieveMappedHikingRoutes({
@@ -453,6 +459,7 @@ describe("PostGIS outdoor research repository", () => {
       12
     ]);
     assert.equal(highlightCall.values[8], 75);
+    assert.equal(highlightCall.values[9], 2_600);
     const membershipCall = harness.queryCalls.find((call) =>
       call.text.includes("trailmind_runtime_outdoor_research_route_memberships_v1")
     );
