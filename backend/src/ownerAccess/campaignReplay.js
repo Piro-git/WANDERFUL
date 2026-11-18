@@ -1,3 +1,4 @@
+import {ROUTE_PATH_DETAILS} from '../routing/routeValidation.js';
 import {validCoordinate} from '../dynamicResearch/places.js';
 import {assertWikidataPlace} from '../dynamicResearch/wikidataPlaces.js';
 import {createDynamicItineraryRouter} from '../dynamicResearch/routing.js';
@@ -34,10 +35,13 @@ function geometry(g){
   return {type:'LineString',coordinates:structuredClone(g.coordinates)};
 }
 function details(d){
-  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!['surface','road_class','hike_rating'].includes(k)))fail();
+  if(!d||typeof d!=='object'||Array.isArray(d)||Object.keys(d).some(k=>!ROUTE_PATH_DETAILS.includes(k)))fail();
+  // Typed values per detail: ratings and speeds are numbers, get_off_bike is a flag, the rest are enum names.
+  const valid=(key,v)=>v===null||(key==='hike_rating'?Number.isInteger(v)&&v>=0&&v<=6:key==='max_speed'?Number.isFinite(v)&&v>=0&&v<=300:
+    key==='get_off_bike'?typeof v==='boolean':typeof v==='string'&&/^[a-z_0-9]{1,40}$/i.test(v));
   for(const [key,rows] of Object.entries(d)){
     if(!Array.isArray(rows)||rows.length>20000||rows.some(r=>!Array.isArray(r)||r.length!==3||!Number.isInteger(r[0])||r[0]<0||!Number.isInteger(r[1])||r[1]<r[0]||
-      (r[2]!==null&&(key==='hike_rating'? !Number.isInteger(r[2])||r[2]<0||r[2]>6:typeof r[2]!=='string'||!/^[a-z_]{1,40}$/.test(r[2])))))fail();
+      !valid(key,r[2])))fail();
   }
   return structuredClone(d);
 }

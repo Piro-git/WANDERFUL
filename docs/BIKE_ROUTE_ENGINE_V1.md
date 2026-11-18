@@ -437,3 +437,35 @@ Noch offen:
   (`ROUTE_PATH_DETAILS`, `SAFE_DETAIL_FIELDS`). Eine Basislinie misst daher Verkehrs- und
   Belagsanteile, aber noch nicht Radnetz, Wegqualität oder Schiebestrecken. Phase 1 erweitert
   die Anforderung um die jetzt belegten Details.
+
+---
+
+## 15. Stand Phase 1 und 2 (2026-11-18, Branch, nicht deployt)
+
+Phase 1 (Backend):
+- Intent `bikeType` (`touring`, `road`, `gravel`, `mtb`) und `bikeAssist`, nur bei Rad. Die Worte
+  im Prompt gewinnen über den Modellwert. Ein allgemeines „Radtour" bleibt ohne Typ.
+- Rad-Research-Routen fordern `smoothness`, `track_type`, `bike_network`, `get_off_bike`,
+  `max_speed` und `urban_density` an. Die Pfadprüfung (`routedAlternativesContract.js`) und der
+  private Kampagnen-Replay akzeptieren diese Details und `null` als unbekannten Wert. Ohne diese
+  Anpassung wäre jede Rad-Route als `malformed_geometry` verworfen worden;
+  `test/bikeRouteDetails.test.js` sichert den ganzen Weg ab.
+- Nahe Formungspunkte für Rad suchen Wege mit Fahrradfreigabe.
+
+Phase 2 (Backend, `routing/cycling/bikeSelection.js`, im Circuit-Router):
+- Belagsabweichung je Typ: Rennrad zählt jeden unbefestigten Meter und jedes Kopfsteinpflaster,
+  Gravel will mindestens 40 % festen unbefestigten Untergrund, Tour verträgt verdichtete Wege und
+  meidet lose Böden.
+- Schwächen (Belag je Typ, Verkehr > 25 %, Schieben > 5 %, Wiederholung > 25 %, Anstieg bei
+  „leicht") lösen einen weiteren, anderen Kandidaten aus. Rad nutzt dafür jetzt dieselben freien
+  Routing-Aufrufe wie Wandern. Eine akzeptierte Route geht nie verloren.
+- Die Rangfolge hängt vom Typ ab (Abschnitt 7) und vergleicht in festen Stufen.
+- Fehlt `intent.bikeType`, wie bei der heutigen App, entscheidet der Prompt. So wirkt die
+  Auswahl auch ohne App-Update.
+
+Grenzen:
+- Die Auswahl greift nur bei Loops mit Formungspunkten. Punkt-zu-Punkt-Routen und Loops ohne
+  Formungspunkte bekommen weiterhin nur einen Kandidaten. Das löst Phase 3
+  (Round-Trip-Fächer mit Richtungen).
+- Die Schwellen sind Startwerte. Ob sie wirken, zeigt erst eine Bench-Messung nach dem Deploy
+  gegen die Basislinie.

@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: Bike Route Engine / `codex/bike-route-engine-design`
-- Status: in progress (Phase 0 done, Phase 1 backend done)
+- Status: in progress (Phase 0 done; Phase 1 and 2 backend done, not deployed)
 - Last writer: local; handed off
 - Goal: cycling-specific route engine focused on output quality, reusing existing routing, circuit shaping, access and quality-engine parts.
 
@@ -23,7 +23,7 @@
   returned, and headed round trips give distinct loops.
 - Bike baseline, part 1: 8 cases on the personal test lane (deployed code). 7 were routed. Report in `docs/route-quality/bike-baseline-20261118/`.
   The other 14 bike cases are not run yet (lane cap of about 10 per day).
-- Phase 1 backend: `npm test`, 2375 tests, 2357 passed, 0 failed, 18 skipped. iOS forwarding of bikeType is not done; no Xcode build was run (8.8 GB free disk).
+- Phase 1 and 2 backend: `npm test`, 2383 tests, 2365 passed, 0 failed, 18 skipped (after the Phase 2 change). Earlier Phase 1 run: 2375 tests, 2357 passed, 0 failed, 18 skipped. iOS forwarding of bikeType is not done; no Xcode build was run (8.8 GB free disk).
 
 ## Remaining and next action
 
@@ -31,9 +31,9 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
 
 1. iOS: decode `bikeType`/`bikeAssist` from parse-intent and forward them in the research request
    (`DynamicResearchPlanningClient.requestBody`). Needs an Xcode build and tests; check disk space first.
-2. Phase 2: bike gates and per-type ranking in `circuitRouting.js` (road surface gate first; the
-   baseline shows every road case above 3 % unpaved).
-3. Run the remaining 14 bike baseline cases on the lane over the next days.
+2. Review and merge, then rerun the 8 baseline cases against the deployed result (`--baseline docs/route-quality/bike-baseline-20261118/summary.json`).
+3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
+4. Run the remaining 14 bike baseline cases on the lane over the next days.
 
 ## Continuation
 
