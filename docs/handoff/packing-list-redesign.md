@@ -46,3 +46,5 @@ Fetch this task branch, preserve existing work, inspect its commit and read this
 ## Merge review, 2026-11-18
 
 Integrated the current German string catalog and verified that all 21 packing-list additions and every current main translation survive the merge. Included the corrected civil-dusk date from the parent route-detail change.
+
+The merge review restored the exclusion action on promoted equipment and the visible estimate and quantity stepper when water appears as an ordinary item. The packing-toggle UI test now exercises both directions from the actual saved state in each language. Before these corrections the combined simulator run passed all 95 selected unit tests and exposed a German packing-toggle assertion on a reused list.
