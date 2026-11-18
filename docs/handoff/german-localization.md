@@ -113,3 +113,7 @@ Inline language switches: 76 `isGerman ? … : …` ternaries and 28 `copy.text(
 ## Production-root language-selection test, 2026-11-18
 
 PR #22 was still open and not in origin/main when a user reported English onboarding. Main still renders native onboarding text as raw English strings; the installed build version has not been independently verified. The selected-language completion flag is now observable, including when the user selects the initial system-default language. An isolated simulator UI fixture exercises the actual production root from language selection through native onboarding in German and English; five AppLanguageTests and the new UI test passed on iPhone 17 Pro, and the simulator build passed. An iPhone installation and main merge remain separate actions.
+
+## PR review follow-up, 2026-11-18
+
+The existing GitHub review identified English routing-shaping preference names and bare research duration units in German. Both now use German presentation copy while preserving the underlying values and English output. RouteLocalizedCopyTests and ResearchRoutePresentationTests passed in the simulator; the first run exposed a missing Swift return and the corrected rerun passed. CodeRabbit was skipped at the user’s request.

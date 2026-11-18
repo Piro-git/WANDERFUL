@@ -3,6 +3,13 @@ import XCTest
 
 @MainActor
 final class RouteLocalizedCopyTests: XCTestCase {
+    func testRoutingShapingPreferencesFollowInterfaceLanguage() {
+        let preferences: [RouteShapingPreference] = [.activityProfile, .targetDistance, .targetDuration, .lowerElevation, .avoidMajorRoads, .reduceRepeatedPath]
+        XCTAssertEqual(preferences.map { RouteLocalizedCopy.shapingPreference($0, language: .german) },
+                       ["Aktivitätsprofil", "Gewünschte Strecke", "Gewünschte Dauer", "Weniger Höhenmeter", "Hauptstraßen vermeiden", "Wiederholte Wege reduzieren"])
+        XCTAssertEqual(preferences.map { RouteLocalizedCopy.shapingPreference($0, language: .english) }, preferences.map(\.label))
+    }
+
     func testRequestedPreferencesUseTypedValuesInBothLanguages() {
         let metadata = RoutePlanningMetadata(routeType: .loop, activityType: .hiking,
             targetDistanceKm: nil, targetDurationMinutes: nil, difficulty: .moderate,

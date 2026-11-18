@@ -1262,6 +1262,7 @@ private struct PlanningChip: View {
 
 private struct RouteShapingSummaryView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
 
     let summary: RouteShapingSummary
 
@@ -1295,7 +1296,7 @@ private struct RouteShapingSummaryView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
-            (Text(title) + Text(verbatim: ": \(preferences.map(\.label).joined(separator: ", "))"))
+            (Text(title) + Text(verbatim: ": \(preferences.map { RouteLocalizedCopy.shapingPreference($0, language: languageController.language) }.joined(separator: ", "))"))
                 .font(.caption)
                 .foregroundStyle(theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)

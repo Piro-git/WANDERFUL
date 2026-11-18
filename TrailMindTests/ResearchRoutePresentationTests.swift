@@ -52,6 +52,16 @@ final class ResearchRoutePresentationTests: XCTestCase {
     XCTAssertEqual(german("Includes mystery"), "Includes mystery")
   }
 
+  func testGermanShorterDurationUsesLocalizedUnits() {
+    let summary = ResearchEvidenceSummary(title: "Summary", detail: "Details", coverageLabel: nil, symbol: "info.circle")
+    for (english, german) in [("2 hr", "2 Std."), ("2 hr 30 min", "2 Std. 30 min"), ("3 days", "3 Tage")] {
+      let reason = ResearchFitReason(code: .shorterDuration, title: "Shortest duration of the available options", detail: english, symbol: "clock")
+      let presentation = ResearchRoutePresentation(kind: .researchGuided, badge: nil, cardFacts: [], fitReasons: [reason], highlights: [], limitations: [], evidenceSummary: summary)
+      XCTAssertEqual(ResearchPresentationLocalizer.localized(presentation, language: .german).fitReasons.first?.detail, german)
+      XCTAssertEqual(ResearchPresentationLocalizer.localized(presentation, language: .english).fitReasons.first?.detail, english)
+    }
+  }
+
   func testGermanPresentationKeepsFactsAndTranslatesVisibleCopy() throws {
     let suggestion = makeSuggestion(index: 0, distance: 14.8, elevation: 320, durationHours: 4.0)
     let viewpoint = makeWaypoint(

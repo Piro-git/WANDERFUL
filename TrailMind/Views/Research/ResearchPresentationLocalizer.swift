@@ -19,12 +19,12 @@ enum ResearchPresentationLocalizer {
       cardFacts: presentation.cardFacts.map {
         ResearchRouteCardFact(code: $0.code, title: german($0.title), symbol: $0.symbol)
       },
-      fitReasons: presentation.fitReasons.map {
+      fitReasons: presentation.fitReasons.map { reason in
         ResearchFitReason(
-          code: $0.code,
-          title: german($0.title),
-          detail: $0.detail.map(german),
-          symbol: $0.symbol
+          code: reason.code,
+          title: german(reason.title),
+          detail: reason.detail.map { reason.code == .shorterDuration ? measure($0) : german($0) },
+          symbol: reason.symbol
         )
       },
       highlights: presentation.highlights.map {
