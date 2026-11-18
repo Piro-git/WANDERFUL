@@ -410,11 +410,29 @@ zwischen 48 % (Keswick) und 99 % (Utrecht); fehlender Belag muss also als „unb
 angezeigt werden. `mtb_rating` war auf allen fünf Routen 0 (unbewertet). `max_speed` liefert
 für unbekannt einen leeren Wert.
 
+### Basislinie (2026-11-18, deployter Stand, 8 Radfälle)
+
+Beleg: `docs/route-quality/bike-baseline-20261118/`. Die Messung lief über die
+Personal-Test-Lane, also mit dem heute deployten Code. 7 von 8 Fällen wurden geroutet;
+Münster scheiterte mit `research_budget_exhausted`.
+
+| Befund | Messung | Folge für die Engine |
+|---|---|---|
+| Rennrad fährt über Schotter | Glatter Asphalt nur 35–68 %, unbefestigt 7–20 %, davon lose bis 5 % (alle 3 Rennradfälle) | Das Rennrad-Gate (≤ 3 % unbefestigt) würde heute jeden Fall verwerfen. Hier liegt der größte Gewinn. |
+| Gravel sucht keinen Gravel | Potsdam 13 % unbefestigt, davon 10 % lose; Girona–Banyoles 25 % | Ranking nach `surfaceFit` je Typ; Kandidaten mit festem unbefestigtem Belag bevorzugen |
+| Loops laufen doppelt | Utrecht und Potsdam je 36 % doppelt gefahren | Round-Trip-Fächer und das Wiederholungs-Gate auch für Rad |
+| Verkehr ist kein Problem | verkehrsreiche Straßentypen 0–8 % | Gate bleibt, hat aber wenig Hebel |
+| Tour ist schon gut | 62–66 % ruhig, 89–94 % glatt | Abschnitt 7 für `touring` darf nicht verschlechtern |
+| Steilstes Stück | Median 13 % (Potsdam 12,7 % bei 461 hm, prüfen: mögliches Höhenmodell-Artefakt) | Fenster und Glättung an echten Routen prüfen, bevor ein Gate darauf baut |
+| Wünsche | 86 % „teilweise passend"; Box Hill nur 1 von 2 Pflichtorten | nicht radspezifisch, außerhalb dieses Plans |
+
+Der Straßenanteil der Wander-Bench (Median 61 %) ist für Rad kein Qualitätsmaß. Für Rad
+zählen die Werte im Abschnitt „Rad" des Reports.
+
 Noch offen:
 
-- **Basislinie nicht gelaufen.** Lokal fehlt der Gemini-Key. Die Personal-Test-Lane
-  (`--remote`) misst den deployten Code, erlaubt aber nur etwa 10 Research-Anfragen pro Tag
-  und teilt dieses Kontingent mit dem iPhone-Test.
+- **Weitere Basislinie:** Die restlichen 14 Radfälle laufen an den nächsten Tagen über die Lane
+  (etwa 10 Anfragen pro Tag).
 - Die heutige Engine fordert nur `surface`, `road_class` und `hike_rating` an
   (`ROUTE_PATH_DETAILS`, `SAFE_DETAIL_FIELDS`). Eine Basislinie misst daher Verkehrs- und
   Belagsanteile, aber noch nicht Radnetz, Wegqualität oder Schiebestrecken. Phase 1 erweitert

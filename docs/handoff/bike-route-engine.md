@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: Bike Route Engine / `codex/bike-route-engine-design`
-- Status: in progress (Phase 0)
+- Status: in progress (Phase 0 done, Phase 1 backend done)
 - Last writer: local; handed off
 - Goal: cycling-specific route engine focused on output quality, reusing existing routing, circuit shaping, access and quality-engine parts.
 
@@ -21,15 +21,19 @@
   `docs/route-quality/bike-provider-capabilities-20261118/receipt.md`. Only the `bike` profile is
   available, there is no flexible mode/custom models (free package), all 13 path details are
   returned, and headed round trips give distinct loops.
-- Not run: the bench baseline. There is no local Gemini key, and the personal test lane is capped at about 10 research requests per day.
+- Bike baseline, part 1: 8 cases on the personal test lane (deployed code). 7 were routed. Report in `docs/route-quality/bike-baseline-20261118/`.
+  The other 14 bike cases are not run yet (lane cap of about 10 per day).
+- Phase 1 backend: `npm test`, 2375 tests, 2357 passed, 0 failed, 18 skipped. iOS forwarding of bikeType is not done; no Xcode build was run (8.8 GB free disk).
 
 ## Remaining and next action
 
-1. Owner decision: keep the free GraphHopper plan (quality through candidates, gates and ranking)
-   or upgrade it for flexible mode (custom models per bike type).
-2. Run the bike bench baseline (`--tag biking`), either locally with keys or on the remote lane across several days.
-3. Phase 1: typed bike routing (intent `bikeType`, profiles, custom models, path detail allowlist,
-   bicycle-aware nearby targets and majorRoads allowlist).
+Decided: stay on the free GraphHopper plan for now; upgrade once the app has users.
+
+1. iOS: decode `bikeType`/`bikeAssist` from parse-intent and forward them in the research request
+   (`DynamicResearchPlanningClient.requestBody`). Needs an Xcode build and tests; check disk space first.
+2. Phase 2: bike gates and per-type ranking in `circuitRouting.js` (road surface gate first; the
+   baseline shows every road case above 3 % unpaved).
+3. Run the remaining 14 bike baseline cases on the lane over the next days.
 
 ## Continuation
 
