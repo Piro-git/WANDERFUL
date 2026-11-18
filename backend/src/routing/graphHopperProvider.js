@@ -1,5 +1,6 @@
 import {PlanningCallLimitError} from '../dynamicResearch/callBudget.js';
 import { RouteError, routeError } from "./routeErrors.js";
+import { ROUTE_PATH_DETAILS as SAFE_DETAIL_FIELDS } from "./routeValidation.js";
 
 const MAX_SNAP_DISTANCE_METERS = 100;
 const DEFAULT_BASE_URL = "https://graphhopper.com/api/1";
@@ -20,7 +21,6 @@ const MAX_CIRCUIT_OPEN_MS = 300_000;
 const SAFE_INSTRUCTION_FIELDS = Object.freeze([
   "text", "street_name", "distance", "time", "interval", "sign"
 ]);
-const SAFE_DETAIL_FIELDS = Object.freeze(["surface", "road_class", "hike_rating"]);
 
 export const FLEXIBLE_REJECTION_MEMORY_MS = 10 * 60 * 1000;
 

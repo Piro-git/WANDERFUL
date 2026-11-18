@@ -50,7 +50,11 @@ export function researchRequest(caseDef,intent,{researchMode='web_and_map'}={}) 
     researchMode,...(researchMode==='web_and_map'?{locationName}:{}),
     anchor:caseDef.anchor,end:routeType==='pointToPoint'?caseDef.end??null:null,
     intent:{activityType:ACTIVITIES.has(intent.activityType)?intent.activityType:'hiking',routeType,targetDistanceKm:target,
-      difficulty:['easy','moderate','hard'].includes(intent.difficulty)?intent.difficulty:null},
+      difficulty:['easy','moderate','hard'].includes(intent.difficulty)?intent.difficulty:null,
+      // Only sent when the intent step returned it, as the app does; a deployed backend without
+      // the field keeps rejecting unknown intent keys.
+      ...(intent.activityType==='biking'&&intent.bikeType?{bikeType:intent.bikeType}:{}),
+      ...(intent.activityType==='biking'&&typeof intent.bikeAssist==='boolean'?{bikeAssist:intent.bikeAssist}:{})},
     preferences:{desiredFeatures:intent.desiredFeatures??[],avoidFeatures:intent.avoidFeatures??[],
       targetDurationMinutes:finite(intent.targetDurationMinutes)&&intent.targetDurationMinutes<=1440?intent.targetDurationMinutes:null,
       distanceOrigin:target===null?'planner_suggestion':'prompt',preferenceOrigin:'prompt'},

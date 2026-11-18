@@ -3,7 +3,13 @@ import { routeError } from "./routeErrors.js";
 export const ROUTE_PROFILES = Object.freeze(["foot", "bike"]);
 export const ROUTE_TYPES = Object.freeze(["loop", "pointToPoint"]);
 export const ROUTE_ALGORITHMS = Object.freeze(["alternative_route", "round_trip"]);
-export const ROUTE_PATH_DETAILS = Object.freeze(["surface", "road_class", "hike_rating"]);
+// Requested when a client names none. Cycling details are opt-in so default responses keep their size.
+export const DEFAULT_ROUTE_PATH_DETAILS = Object.freeze(["surface", "road_class", "hike_rating"]);
+// Cycling details the GraphHopper plan returns (docs/route-quality/bike-provider-capabilities-20261118).
+export const BIKE_ROUTE_PATH_DETAILS = Object.freeze([
+  "smoothness", "track_type", "bike_network", "get_off_bike", "max_speed", "urban_density"
+]);
+export const ROUTE_PATH_DETAILS = Object.freeze([...DEFAULT_ROUTE_PATH_DETAILS, ...BIKE_ROUTE_PATH_DETAILS]);
 export const ROUTE_LOCALES = Object.freeze(["en", "de"]);
 
 const TOP_LEVEL_FIELDS = new Set([
@@ -238,7 +244,7 @@ function isClosedLoop(points) {
 }
 
 function validatePathDetails(details) {
-  if (details === undefined) return [...ROUTE_PATH_DETAILS];
+  if (details === undefined) return [...DEFAULT_ROUTE_PATH_DETAILS];
   if (!Array.isArray(details) || details.length > ROUTE_PATH_DETAILS.length) {
     throw routeError("invalid_request", { message: "includePathDetails is invalid." });
   }
