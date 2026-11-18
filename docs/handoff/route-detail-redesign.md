@@ -42,3 +42,7 @@ Owner review on device/simulator. Possible follow-ups: polaroid "fall-in" motion
 
 Fetch this task branch, preserve existing work, inspect its commit and read this
 file before editing. Main may not include this unfinished task yet.
+
+## Merge review, 2026-11-18
+
+The daylight calculation now anchors sunset and civil dusk to the solar day containing local noon. The planned date label uses the route time zone. Regression coverage includes Auckland during daylight saving and Kiritimati on the opposite side of the longitude discontinuity.
