@@ -120,6 +120,31 @@ export function assessAccess(places,payload,{activityType='hiking',now=Date.now(
 // The answer must fit the shared 256 KB provider limit, so the query keeps only
 // ways that explicitly permit foot or general access within a small radius. An
 // answer that is still too large fails the lookup, which changes nothing.
+// Validated public Overpass answers kept in this server instance for a few hours,
+// keyed by the exact query. Only OSM map data is stored, never the request. A hit
+// is assessed with its original fetch time, so evidence keeps its real
+// retrieval time and the snapshot-age check still applies.
+export const OVERPASS_CACHE_LIMITS=Object.freeze({ttlMs:6*3600000,entries:64});
+// The caller owns the cache (a Map); without one every lookup reads the source.
+export const createOverpassCache=()=>new Map();
+async function cachedAssessment(query,{cache,now,read,assess}) {
+  const at=now();
+  if(!(cache instanceof Map))return assess(await read(),at);
+  const overpassCache=cache,hit=overpassCache.get(query);
+  // The map snapshot must still be young enough now, not only when it was fetched.
+  const snapshotFresh=entry=>{const snapshot=Date.parse(entry.payload?.osm3s?.timestamp_osm_base);
+    return Number.isFinite(snapshot)&&at-snapshot<=ACCESS_LIMITS.snapshotAgeMs;};
+  if(hit&&(!snapshotFresh(hit)||at-hit.fetchedAt<0||at-hit.fetchedAt>=OVERPASS_CACHE_LIMITS.ttlMs))overpassCache.delete(query);
+  else if(hit) {
+    overpassCache.delete(query);overpassCache.set(query,hit);
+    try{return assess(hit.payload,hit.fetchedAt);}catch{overpassCache.delete(query);}
+  }
+  const payload=await read();
+  const result=assess(payload,at);
+  overpassCache.set(query,{payload,fetchedAt:at});
+  while(overpassCache.size>OVERPASS_CACHE_LIMITS.entries)overpassCache.delete(overpassCache.keys().next().value);
+  return result;
+}
 export const NEARBY_ACCESS_LIMITS=Object.freeze({places:3,radiusMeters:300,maximumTargetMeters:800,minimumTargetMeters:100,
   targets:12,sectors:8,elements:6000,responseBytes:262144,timeoutMs:5000});
 export function buildNearbyAccessQuery(places) {
@@ -151,23 +176,27 @@ export function assessNearbyTargets(places,payload,{activityType='hiking',now=Da
   // Marked so loop shaping can keep a plain attempt when only such hints exist.
   return places.map(place=>({placeId:place.id,routingTargets:spreadTargets(place,junctions).map(t=>({...t,origin:'nearby_paths'}))}));
 }
-export function createNearbyAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now}={}) {
+export function createNearbyAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
   return async({places,activityType},{signal}={})=>{
-    const data=await fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
-      init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:buildNearbyAccessQuery(places)}).toString()},
-      deadlineMs:NEARBY_ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:NEARBY_ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
-      setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
-    return assessNearbyTargets(places,data,{activityType,now:now()});
+    const query=buildNearbyAccessQuery(places);
+    return cachedAssessment(query,{cache,now,
+      read:()=>fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
+        init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
+        deadlineMs:NEARBY_ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:NEARBY_ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
+        setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout}),
+      assess:(payload,at)=>assessNearbyTargets(places,payload,{activityType,now:at})});
   };
 }
-export function createAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now}={}) {
+export function createAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
   return async({places,activityType},{signal}={})=>{
-    const data=await fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
-      init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:buildAccessQuery(places)}).toString()},
-      deadlineMs:ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
-      setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
-    return assessAccess(places,data,{activityType,now:now()});
+    const query=buildAccessQuery(places);
+    return cachedAssessment(query,{cache,now,
+      read:()=>fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
+        init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
+        deadlineMs:ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
+        setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout}),
+      assess:(payload,at)=>assessAccess(places,payload,{activityType,now:at})});
   };
 }
