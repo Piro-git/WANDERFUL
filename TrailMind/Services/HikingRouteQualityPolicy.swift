@@ -18,7 +18,7 @@ struct HikingRouteQualityPolicy: Hashable, Sendable {
         maximumCandidatePoolCount: 6,
         minimumStrongEvidenceCoverage: 0.60,
         minimumHighEvidenceCoverage: 0.90,
-        easyTargetToleranceRatio: 0.12,
+        targetToleranceRatio: 0.12,
         highQualityTargetToleranceRatio: 0.15,
         maximumMajorRoadRatioWhenExplicitlyAvoided: 0.25,
         maximumKnownHikeRatingForEasyRequest: 1,
@@ -30,6 +30,7 @@ struct HikingRouteQualityPolicy: Hashable, Sendable {
         minimumMajorRoadRatioForFact: 0.01,
         maximumLowRepeatedPathRatioForFact: 0.10,
         objectiveComparisonEpsilon: 0.000_001,
+        materialRouteCharacterStep: 0.05,
         maximumVerifiedCharacteristicExplanationCount: 2,
         maximumCardExplanationCount: 2,
         maximumDetailExplanationCount: 5
@@ -55,7 +56,7 @@ struct HikingRouteQualityPolicy: Hashable, Sendable {
 
     /// Easy requests treat distance alternatives inside the existing 12%
     /// product tolerance as comparable before considering gentler evidence.
-    let easyTargetToleranceRatio: Double
+    let targetToleranceRatio: Double
 
     /// Early-stop candidates must be within 15% of supplied distance/time goals.
     let highQualityTargetToleranceRatio: Double
@@ -94,6 +95,12 @@ struct HikingRouteQualityPolicy: Hashable, Sendable {
     /// Floating-point comparisons inside dominance and deterministic ordering.
     let objectiveComparisonEpsilon: Double
 
+    /// Route-character ratios (path share, road exposure, repetition) are
+    /// compared in steps of this size before target fit is compared exactly.
+    /// Five percentage points is the smallest difference treated as a real
+    /// difference in character; fixed steps keep the ordering transitive.
+    let materialRouteCharacterStep: Double
+
     let maximumVerifiedCharacteristicExplanationCount: Int
     let maximumCardExplanationCount: Int
     let maximumDetailExplanationCount: Int
@@ -108,7 +115,7 @@ struct HikingRouteQualityPolicy: Hashable, Sendable {
             maximumCandidatePoolCount: maximumCandidatePoolCount,
             minimumStrongEvidenceCoverage: minimumStrongEvidenceCoverage,
             minimumHighEvidenceCoverage: minimumHighEvidenceCoverage,
-            easyTargetToleranceRatio: easyTargetToleranceRatio,
+            targetToleranceRatio: targetToleranceRatio,
             highQualityTargetToleranceRatio: highQualityTargetToleranceRatio,
             maximumMajorRoadRatioWhenExplicitlyAvoided: maximumMajorRoadRatioWhenExplicitlyAvoided,
             maximumKnownHikeRatingForEasyRequest: maximumKnownHikeRatingForEasyRequest,
@@ -120,6 +127,7 @@ struct HikingRouteQualityPolicy: Hashable, Sendable {
             minimumMajorRoadRatioForFact: minimumMajorRoadRatioForFact,
             maximumLowRepeatedPathRatioForFact: maximumLowRepeatedPathRatioForFact,
             objectiveComparisonEpsilon: objectiveComparisonEpsilon,
+            materialRouteCharacterStep: materialRouteCharacterStep,
             maximumVerifiedCharacteristicExplanationCount: maximumVerifiedCharacteristicExplanationCount,
             maximumCardExplanationCount: maximumCardExplanationCount,
             maximumDetailExplanationCount: maximumDetailExplanationCount

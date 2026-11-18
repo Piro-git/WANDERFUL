@@ -183,6 +183,7 @@
         "companions",
         "wishes",
         "wishKinds",
+        "requiredWishKinds",
         "namedTrails",
         "maximumDistanceKm",
         "maximumDurationMinutes",
@@ -232,6 +233,28 @@
           }
         },
         "wishKinds": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "enum": [
+              "viewpoint",
+              "peak",
+              "waterfall",
+              "lake",
+              "hut",
+              "landmark",
+              "castle",
+              "cave",
+              "gorge",
+              "rock",
+              "food",
+              "swimming",
+              "spring"
+            ]
+          }
+        },
+        "requiredWishKinds": {
           "type": "array",
           "maxItems": 8,
           "items": {

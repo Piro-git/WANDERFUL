@@ -273,6 +273,24 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
                           RouteGuidanceFingerprint.make(path: routes[1].path, instructions: routes[1].routeInstructions))
     }
 
+    func testRouteSelectedByTheBackendItselfIsAcceptedAndDisclosed() throws {
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        let modelRoute = try validateProvenanceFixture(envelope)
+        XCTAssertEqual(modelRoute.dynamicRouteOutcome?.selectedByApplication, false)
+
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload["plannerSource"] = "application_selection"
+        envelope["route"] = payload
+        let route = try validateProvenanceFixture(envelope)
+        // The same measured route, marked as chosen without the planning assistant.
+        XCTAssertEqual(route.path, modelRoute.path)
+        XCTAssertEqual(route.dynamicRouteOutcome?.selectedByApplication, true)
+        XCTAssertEqual(route.dynamicRouteOutcome?.isPartial, modelRoute.dynamicRouteOutcome?.isPartial)
+        let disclosure = "automatisch aus den recherchierten Orten gewählt"
+        XCTAssertTrue(RouteLocalizedCopy(route: route, language: .german).outcomeDetails.contains { $0.contains(disclosure) })
+        XCTAssertFalse(RouteLocalizedCopy(route: modelRoute, language: .german).outcomeDetails.contains { $0.contains(disclosure) })
+    }
+
     func testMockProvenanceAndPlainModelSuccessCannotBecomeRoutes() throws {
         for source in ["localParser", "mock", "deterministic"] {
             let data = try JSONSerialization.data(withJSONObject: ["schemaVersion": 3, "state": "routed",
@@ -627,13 +645,17 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
             XCTAssertEqual((object["preferences"] as? [String: Any])?["desiredFeatures"] as? [String], ["viewpoint"])
             return try XCTUnwrap(object["understanding"] as? [String: Any])
         }
-        let full = IntentUnderstanding(mustVisitPlaces: ["Brocken"], wishKinds: [.waterfall, .food], namedTrails: ["Harzer Hexenstieg"])
+        let full = IntentUnderstanding(mustVisitPlaces: ["Brocken"], wishKinds: [.waterfall, .food],
+                                       requiredWishKinds: [.waterfall], namedTrails: ["Harzer Hexenstieg"])
         let sent = try understanding(of: ResearchLedPlanningContext(intent: Self.intent(understanding: full), distanceFromProfile: false, preferencesFromProfile: false))
         XCTAssertEqual(sent["wishKinds"] as? [String], ["waterfall", "food"])
+        XCTAssertEqual(sent["requiredWishKinds"] as? [String], ["waterfall"])
         XCTAssertEqual(sent["namedTrails"] as? [String], ["Harzer Hexenstieg"])
         let plain = try understanding(of: ResearchLedPlanningContext(intent: Self.intent(understanding: IntentUnderstanding(mustVisitPlaces: ["Brocken"])),
             distanceFromProfile: false, preferencesFromProfile: false))
         XCTAssertNil(plain["wishKinds"])
+        // Sent only when the intent step returned it, so an older backend never sees the key.
+        XCTAssertNil(plain["requiredWishKinds"])
         XCTAssertNil(plain["namedTrails"])
     }
 

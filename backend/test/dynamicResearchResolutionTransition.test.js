@@ -165,9 +165,9 @@ for(const validLicense of [true,false])test(`Owner campaign cap7 returns through
  assert.equal(configuration.providerEnv.DYNAMIC_RESEARCH_MAX_GENERATIONS,'7');
  assert.equal(configuration.providerEnv.DYNAMIC_RESEARCH_MAX_CURRENT_INFORMATION_GENERATIONS,'3');
  const issued={activityType:'hiking',routeType:'loop',startLocationQuery:request.locationName,endLocationQuery:null,regionQuery:null,
-  targetDistanceKm:12,targetDurationMinutes:null,difficulty:null,desiredFeatures:['viewpoint'],avoidFeatures:[],transportMode:'walking',
+  targetDistanceKm:12,targetDurationMinutes:null,difficulty:null,desiredFeatures:['viewpoint'],avoidFeatures:[],mustHaveExperiences:[],preferredExperiences:[],maxElevationGainMeters:null,transportMode:'walking',
   rawPrompt:request.prompt,parserSource:'remoteAI',confidence:0.9,
-  understanding:{summary:null,mustVisitPlaces:[],companions:[],wishes:[],wishKinds:[],namedTrails:[],maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null}};
+  understanding:{summary:null,mustVisitPlaces:[],companions:[],wishes:[],wishKinds:[],requiredWishKinds:[],namedTrails:[],maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null}};
  const repository={isDurable:true,
   async authorizeSession(input){events.push(['authorize',input]);return {leaseId:randomUUID(),installationId:'owner:offline_fixture',remainingCost:0,campaignStage:'http'};},
   async consumePlanningProviderAttempt(input){events.push(['reserve',input.provider]);counts[input.provider]++;

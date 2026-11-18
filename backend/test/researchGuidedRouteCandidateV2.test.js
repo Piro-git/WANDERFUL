@@ -430,6 +430,24 @@ describe("ResearchGuidedRouteCandidatePlanV2", () => {
         ...expected.selectedHighlights.map((item) => item.routingCoordinate),
         expectedPlan.anchor.coordinate
       ]);
+      // The routed line is shaped by the request, not only the via points.
+      assert.equal(providerRequests[index].passThrough, true);
+      assert.equal(
+        providerRequests[index].preferences.activityType,
+        expectedPlan.normalizedIntent.activity === "trail_running"
+          ? "trailRunning"
+          : "hiking"
+      );
+      assert.deepEqual(
+        providerRequests[index].preferences.avoid,
+        [
+          ["major_roads", "majorRoads"],
+          ["steep_climbs", "steepClimbs"]
+        ]
+          .filter(([experience]) =>
+            expectedPlan.normalizedIntent.avoidedExperiences.includes(experience))
+          .map(([, preference]) => preference)
+      );
       assert.deepEqual(
         result.routedAlternatives.attempts[index]
           .provenance.selectedHighlights.map((item) => ({

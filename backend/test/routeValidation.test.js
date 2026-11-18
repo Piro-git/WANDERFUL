@@ -173,6 +173,26 @@ describe("route request validation", () => {
     assertRouteError(pointToPointRequest({ preferences: { activityType: "hiking", customModel: {} } }), "invalid_request");
   });
 
+  it("allows preferences and pass-through on a via-point loop only", () => {
+    const request = validateRouteRequest(multiPointLoopRequest({
+      preferences: { activityType: "hiking", avoid: ["majorRoads"] },
+      passThrough: true
+    }));
+    assert.deepEqual(request.preferences.avoid, ["majorRoads"]);
+    assert.equal(request.passThrough, true);
+    assert.equal("passThrough" in validateRouteRequest(multiPointLoopRequest()), false);
+
+    // A round_trip loop stays provider-shaped.
+    assertRouteError(
+      loopRequest({ preferences: { activityType: "hiking" } }),
+      "invalid_request"
+    );
+    assertRouteError(loopRequest({ passThrough: true }), "invalid_request");
+    // No via point, nothing to pass through.
+    assertRouteError(pointToPointRequest({ passThrough: true }), "invalid_request");
+    assertRouteError(multiPointLoopRequest({ passThrough: false }), "invalid_request");
+  });
+
   it("enforces maximum point count", () => {
     const points = Array.from({ length: 26 }, (_, index) => ({ latitude: 51, longitude: 10 + index / 100 }));
     assertRouteError(pointToPointRequest({ points }), "invalid_coordinates");

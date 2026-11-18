@@ -73,6 +73,8 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
     route,
     routeCandidates:createDynamicCircuitRouter({route}),
     // Measured variants from the same research; set to "disabled" to deliver the primary route only.
-    routeVariants:env.DYNAMIC_RESEARCH_ROUTE_VARIANTS!=='disabled'
+    routeVariants:env.DYNAMIC_RESEARCH_ROUTE_VARIANTS!=='disabled',
+    // Opt-in: a route the application selects itself when the planning model cannot finish.
+    applicationFallback:env.DYNAMIC_RESEARCH_APPLICATION_FALLBACK==='enabled'
   };
 }

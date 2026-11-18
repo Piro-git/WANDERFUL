@@ -1,9 +1,9 @@
 import {distanceMeters,validCoordinate} from './places.js';
 import {routingTargetForPlace} from './routing.js';
 
-export const CIRCUIT_LIMITS=Object.freeze({candidates:3,targets:12,intermediatePoints:3});
+export const CIRCUIT_LIMITS=Object.freeze({candidates:3,targets:12,intermediatePoints:3,reservedRouteCalls:2});
 // A hiking circuit with more than this measured share on streets is kept only as a fallback
-// while a distinct sourced circuit can still be tried; the least street-bound accepted one wins.
+// while a distinct sourced circuit can still be tried; the materially better accepted one wins.
 export const STREET_HEAVY_SHARE=0.4;
 const STREET_CLASSES=new Set(['motorway','trunk','primary','secondary','tertiary','unclassified','residential','living_street','service','pedestrian','road']);
 
@@ -21,6 +21,36 @@ export function measuredStreetShare(path) {
     covered=to;
   }
   return covered===coordinates.length-1&&total>0?street/total:null;
+}
+// Measured weaknesses that make an accepted hiking circuit worth one more distinct attempt.
+// Thresholds are selection heuristics over GraphHopper measurements, never claims about a
+// route: an accepted route is always kept, and the limits of the route check are unchanged.
+// A loop may retrace up to 45 % before it is rejected; above a quarter it is a weak loop.
+// 50 m of climb per km (500 m on 10 km) is not what "easy" or "not steep" asks for.
+export const ROUTE_CHARACTER=Object.freeze({repeatHeavyRatio:0.25,steepGainPerKm:50,shareStep:0.05,gainStep:10});
+const known=value=>Number.isFinite(value)?value:null;
+// The request asks for gentle terrain: stated difficulty, avoidance or companions on wheels.
+const wantsGentle=request=>request.intent?.difficulty==='easy'||
+  [...(request.preferences?.avoidFeatures??[]),...(request.constraints?.hardAvoidances??[])].some(f=>/^steep\s?climbs$/i.test(String(f).trim()))||
+  (request.understanding?.companions??[]).some(c=>c==='stroller'||c==='wheelchair');
+export function routeCharacter(measured,request) {
+  const meters=known(measured.statistics?.distanceMeters),gain=known(measured.statistics?.elevationGainMeters),target=known(request.intent?.targetDistanceKm);
+  return {street:measuredStreetShare(measured.path),repeat:known(measured.metrics?.backtrackingRatio),
+    gainPerKm:wantsGentle(request)&&meters>0&&gain!==null?gain/(meters/1000):null,
+    deviation:target>0&&meters!==null?Math.abs(meters-target*1000)/(target*1000):null};
+}
+export const characterWeaknesses=c=>[c.gainPerKm!==null&&c.gainPerKm>ROUTE_CHARACTER.steepGainPerKm&&'steep',
+  c.street!==null&&c.street>STREET_HEAVY_SHARE&&'street',c.repeat!==null&&c.repeat>ROUTE_CHARACTER.repeatHeavyRatio&&'repeat'].filter(Boolean);
+// True when a is materially better than b. Compared in fixed steps so a few metres never
+// decide, in the order the user feels them: asked-for gentleness, streets, retraced path,
+// then the distance fit (both already inside the accepted range). Unknown is never a difference.
+export function betterCharacter(a,b) {
+  for(const [key,step] of [['gainPerKm',ROUTE_CHARACTER.gainStep],['street',ROUTE_CHARACTER.shareStep],['repeat',ROUTE_CHARACTER.shareStep],['deviation',ROUTE_CHARACTER.shareStep]]) {
+    if(a[key]===null||b[key]===null)continue;
+    const x=Math.floor(a[key]/step+1e-9),y=Math.floor(b[key]/step+1e-9);
+    if(x!==y)return x<y;
+  }
+  return false;
 }
 const samePoint=(a,b)=>a.latitude===b.latitude&&a.longitude===b.longitude;
 const keyOf=stops=>JSON.stringify(stops.map(p=>p.id));
@@ -129,11 +159,16 @@ export function createDynamicCircuitRouter({route}) {
       last=measured;
       attempts.push({placeIds:candidate.stops.map(p=>p.id),accepted:measured.accepted,reasonCode:measured.reasonCode??null});
       if(measured.accepted) {
-        const share=measuredStreetShare(measured.path);
-        const result=accept(measured,candidate);
-        if(!prefersTrails||share===null||share<=STREET_HEAVY_SHARE||request.intent.routeType!=='loop'||!shaping.length)return best&&best.share<(share??1)?best.result:result;
-        // Mostly streets: remember it and try a distinct circuit; an accepted route is never lost.
-        if(!best||share<best.share)best={result,share};
+        const entry={result:accept(measured,candidate),character:routeCharacter(measured,request)};
+        // The first accepted circuit stays unless a later one is materially better.
+        if(!best||betterCharacter(entry.character,best.character))best=entry;
+        // Another circuit may only use route calls the planner can spare: wish repair and
+        // one model revision keep theirs.
+        const spare=remainingCandidates-attempts.length>CIRCUIT_LIMITS.reservedRouteCalls;
+        const improvable=spare&&prefersTrails&&request.intent.routeType==='loop'&&shaping.length>0&&characterWeaknesses(entry.character).length>0;
+        if(!improvable)return best.result;
+        // Mostly streets, a retraced return or more climb than asked: remember it and try a
+        // distinct circuit; an accepted route is never lost.
         continue;
       }
       for(const id of measured.unreachedPlaceIds??[])failed.add(id);
