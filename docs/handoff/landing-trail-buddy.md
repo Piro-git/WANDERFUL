@@ -8,13 +8,16 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## State
 
+- Version 2 (2026-11-18): rebuilt around user pains and the research mode, with examples from Grindelwald, Zermatt and Yosemite instead of lesser-known German towns.
+
 - `wanderful-landing-trail-buddy/index.html` is complete and published as a private preview artifact.
 - Independent of the older German page on `codex/wanderful-landing-page`.
 - Facts on the page were checked against the source: GraphHopper on OpenStreetMap paths, MET Norway weather at three route points, Wikimedia Commons photos with credit, GPX export, Start from here, voice input, no saved location track during guidance, basemap needs connectivity.
 
 ## Verification
 
-- Rendered in headless Chrome at 1440 px (light and dark) and at 375 px (light and dark); no horizontal overflow at 360 or 325 px content width.
+- Version 2 rendered in headless Chrome at 1440 px and 375 px (light and dark); no horizontal overflow at 360 or 315 px content width.
+- Version 1 rendered in headless Chrome at 1440 px (light and dark) and at 375 px (light and dark); no horizontal overflow at 360 or 325 px content width.
 - Inline script passes `node --check`.
 - Not tested: real phone Safari, screen reader pass.
 
