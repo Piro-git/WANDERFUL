@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f0">
+  <meta name="description" content="Beschreib deine Tour mit deinen eigenen Worten. Wanderful plant auf kartierten Wegen. Entdecke die iPhone-App fürs Wandern, Trailrunning und Radfahren.">
+  <title>Wanderful – Draußen beginnt mit deiner Idee</title>
+  <link rel="icon" href="assets/brand.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script src="demo.js" defer></script>
+</head>
+<body id="oben">
+  <a class="skip-link" href="#inhalt">Zum Inhalt</a>
+  <header class="site-header wrap">
+    <a class="wordmark" href="#oben" aria-label="Wanderful – nach oben">
+      <img src="assets/brand.svg" width="35" height="35" alt=""><span>Wanderful</span>
+    </a>
+    <nav class="main-nav" aria-label="Hauptnavigation">
+      <a href="#beispiel">So funktioniert’s</a>
+      <a href="#versprechen">Unser Routenversprechen</a>
+    </nav>
+    <a class="button button-outline nav-cta" href="#beispiel">Demo ansehen <svg aria-hidden="true"><use href="assets/ui.svg#arrow"/></svg></a>
+  </header>
+
+  <main id="inhalt">
+    <div class="wrap">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <h1 id="hero-title"><span>Sag, wo’s</span><br>hingehen soll.</h1>
+          <p>Beschreib deine Tour mit deinen eigenen Worten.<br class="wide-break"> Wanderful plant sie auf kartierten Wegen.</p>
+          <a class="button button-primary" href="#beispiel">Beispieltour ansehen <svg aria-hidden="true"><use href="assets/ui.svg#arrow"/></svg></a>
+        </div>
+        <div class="hero-world">
+          <img class="hero-landscape" src="assets/hero-landscape.svg" width="520" height="470" alt="">
+          <img class="hero-mascot" src="assets/mascot.svg" width="200" height="210" alt="">
+          <a class="speech-card" href="#beispiel" aria-label="Beispiel für eine Rundtour um Ilsenburg ansehen">
+            <strong>Hi! Wohin soll’s gehen?</strong>
+            <span class="speech-field">15 km Runde um Ilsenburg <span class="speech-arrow"><svg aria-hidden="true"><use href="assets/ui.svg#arrow"/></svg></span></span>
+          </a>
+        </div>
+      </section>
+      <ul class="activities" aria-label="Aktivitäten">
+        <li><img src="assets/hike.svg" width="27" height="27" alt="">Wandern</li>
+        <li><img src="assets/run.svg" width="27" height="27" alt="">Trailrunning</li>
+        <li><img src="assets/bike.svg" width="27" height="27" alt="">Radfahren</li>
+      </ul>
+
+      <section id="beispiel" class="demo" aria-labelledby="demo-title">
+        <div class="demo-intro">
+          <div>
+            <h2 id="demo-title">Von deiner Idee<br> zur Tour.</h2>
+            <p>Wähle ein Beispiel und schau dir an, wie die Tour auf der Karte aussieht.</p>
+          </div>
+          <div class="demo-scene" aria-hidden="true">
+            <img class="demo-landscape" src="assets/landscape.svg" width="390" height="244" alt="" loading="lazy">
+            <img class="demo-mascot" src="assets/mascot.svg" width="200" height="210" alt="" loading="lazy">
+          </div>
+        </div>
+
+        <div class="route-workspace">
+          <div class="route-panel">
+            <h3>Beispieltour</h3>
+            <div class="route-options" hidden role="group" aria-label="Beispieltour auswählen">
+              <button type="button" data-route="loop" aria-pressed="true" aria-controls="route-details route-maps"><img src="assets/loop.svg" width="22" height="22" alt="">Rundtour</button>
+              <button type="button" data-route="point" aria-pressed="false" aria-controls="route-details route-maps"><img src="assets/point-to-point.svg" width="22" height="22" alt="">Strecke</button>
+            </div>
+            <noscript><p class="noscript">Mit JavaScript kannst du zwischen den Beispieltouren wechseln.</p></noscript>
+            <div id="route-details" aria-live="polite" aria-atomic="true">
+              <div id="detail-loop" class="route-detail">
+                <p class="route-prompt">„Eine Runde ab Ilsenburg, bitte.“</p>
+                <h4>Rund um Ilsenburg</h4>
+                <dl class="route-stats">
+                  <div><dt><img src="assets/point-to-point.svg" width="22" height="22" alt="">Distanz</dt><dd>13,4 km</dd></div>
+                  <div><dt><img src="assets/clock.svg" width="22" height="22" alt="">Gehzeit</dt><dd>ca. 4¼ Std.</dd></div>
+                  <div><dt><img src="assets/ascent.svg" width="22" height="22" alt="">Aufstieg</dt><dd>ca. 510 m</dd></div>
+                </dl>
+              </div>
+              <div id="detail-point" class="route-detail" hidden>
+                <p class="route-prompt">„Zu Fuß von Ilsenburg nach Drübeck.“</p>
+                <h4>Ilsenburg nach Drübeck</h4>
+                <dl class="route-stats">
+                  <div><dt><img src="assets/point-to-point.svg" width="22" height="22" alt="">Distanz</dt><dd>3,5 km</dd></div>
+                  <div><dt><img src="assets/clock.svg" width="22" height="22" alt="">Gehzeit</dt><dd>ca. 55 Min.</dd></div>
+                  <div><dt><img src="assets/ascent.svg" width="22" height="22" alt="">Aufstieg</dt><dd>ca. 50 m</dd></div>
+                </dl>
+              </div>
+            </div>
+            <p class="demo-note">Zwei vorbereitete Beispiele. Gehzeit und Aufstieg sind Schätzungen.</p>
+          </div>
+
+          <figure class="route-map" aria-labelledby="map-caption">
+            <div id="route-maps" class="map-views">
+              <img id="map-loop" src="assets/map-loop.svg" width="800" height="530" alt="Kartenvorschau der Rundtour um Ilsenburg. Start und Ziel liegen am selben Ort.">
+              <img id="map-point" src="assets/map-point.svg" width="800" height="530" alt="Kartenvorschau der Wanderung von Ilsenburg nach Drübeck." hidden>
+            </div>
+            <figcaption id="map-caption">Kartenvorschau</figcaption>
+            <a class="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap-Mitwirkende</a>
+          </figure>
+        </div>
+      </section>
+
+      <section id="versprechen" class="trust" aria-labelledby="trust-title">
+        <div class="trust-intro">
+          <h2 id="trust-title">Echte Wege.<br>Ein gutes Gefühl.</h2>
+          <p>KI hilft, deinen Wunsch zu verstehen. Die Route entsteht aus kartierten Wegen.</p>
+          <div class="trust-art" aria-hidden="true">
+            <img class="trust-landscape" src="assets/landscape.svg" width="390" height="244" alt="" loading="lazy">
+            <img class="trust-mascot" src="assets/mascot.svg" width="200" height="210" alt="" loading="lazy">
+          </div>
+        </div>
+        <ul class="trust-list">
+          <li>
+            <div class="trust-icon"><img src="assets/map.svg" width="30" height="30" alt=""></div>
+            <div><h3>Auf kartierten Wegen</h3><p>Wanderful berechnet deine Tour auf dem Wegenetz, das für deine Aktivität in den Kartendaten erfasst ist.</p></div>
+          </li>
+          <li>
+            <div class="trust-icon"><img src="assets/ascent.svg" width="30" height="30" alt=""></div>
+            <div><h3>Du siehst, was dich erwartet</h3><p>Schau dir den Verlauf, die Distanz, die Höhenmeter und die geschätzte Dauer vorab an.</p></div>
+          </li>
+          <li>
+            <div class="trust-icon"><img src="assets/shield.svg" width="30" height="30" alt=""></div>
+            <div><h3>Du entscheidest vor dem Start</h3><p>Prüfe Wetter, Sperrungen, Wegzustand und Wasser vor Ort. Deine Tour ist eine Planungshilfe.</p></div>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer wrap">
+    <a class="wordmark" href="#oben" aria-label="Wanderful – nach oben"><img src="assets/brand.svg" width="30" height="30" alt=""><span>Wanderful</span></a>
+    <nav aria-label="Fußnavigation"><a href="#beispiel">So funktioniert’s</a><a href="#versprechen">Unser Routenversprechen</a></nav>
+    <span class="iphone-label"><svg aria-hidden="true"><use href="assets/ui.svg#phone"/></svg>Fürs iPhone entwickelt</span>
+  </footer>
+</body>
+</html>

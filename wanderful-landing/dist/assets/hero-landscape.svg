@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="470" viewBox="0 0 520 470" preserveAspectRatio="none">
+  <defs>
+    <g id="pine">
+      <path d="M17 58h6v18h-6z" fill="#6b4630" stroke="#1f2b25" stroke-width="2.2"/>
+      <path d="M20 4 36 40l-8-2 10 24H2l10-24-8 2Z" fill="#2f6e4c" stroke="#1f2b25" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <circle cx="440" cy="75" r="35" fill="#ffd66b" stroke="#1f2b25" stroke-width="2.6"/>
+  <path d="M287 53q0-19 21-20 8-15 27-11 19-4 26 13 16 2 16 18Z" fill="#fff" stroke="#1f2b25" stroke-width="2.3"/>
+  <path d="M39 307 148 162l54 57 84-103 108 113 57-58 80 75v103H121Z" fill="#a6d3bd"/>
+  <path d="m39 307 109-145 54 57 84-103 108 113 57-58 80 75" fill="none" stroke="#1f2b25" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="m286 116-25 30 16-6 11 11 12-15 13 7Zm-138 46-16 22 13-4 10 9 11-8Z" fill="#fff" stroke="#1f2b25" stroke-width="2.1" stroke-linejoin="round"/>
+  <use href="#pine" transform="translate(95 232) scale(1.03)"/>
+  <use href="#pine" transform="translate(125 251) scale(.76)"/>
+  <use href="#pine" transform="translate(398 231) scale(.92)"/>
+  <path d="M0 470C46 427 22 365 87 329c73-41 273-66 449 1v156H-22Z" fill="#5c9e7b"/>
+  <path d="M0 470C46 427 22 365 87 329c73-41 273-66 449 1" fill="none" stroke="#1f2b25" stroke-width="2.8"/>
+  <path d="M130 443c24-53 107-93 202-112 87-17 57-30 17-27" stroke="#e9d3a6" stroke-width="15" fill="none" stroke-linecap="round"/>
+</svg>
