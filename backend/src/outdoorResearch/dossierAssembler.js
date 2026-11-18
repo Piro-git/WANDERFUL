@@ -1,6 +1,8 @@
 import { OUTDOOR_RESEARCH_LIMITS } from "./contracts.js";
 import { resolveEvidenceClaimsV1 } from "./evidenceResolution.js";
 import {
+  derivePreferredHighlightDistanceMetersV1,
+  highlightDistanceFitMetersV1,
   outdoorResearchExecutorError,
   strictExecutorDateV1
 } from "./executorPolicy.js";
@@ -176,6 +178,8 @@ function resolveCohorts(cohorts, generatedAt) {
 function assembleHighlightCandidates(records, cohorts, resolutions, intent) {
   const metadataByEntity = entityMetadata(records);
   const categories = categoryClaims(cohorts, resolutions);
+  const preferredDistanceMeters =
+    derivePreferredHighlightDistanceMetersV1(intent);
   const candidates = [];
   for (const [entityId, category] of categories) {
     if (!HIGHLIGHT_CATEGORIES.has(category)) continue;
@@ -223,12 +227,22 @@ function assembleHighlightCandidates(records, cohorts, resolutions, intent) {
         )
       },
       distanceMeters: metadata.distanceMeters,
+      distanceFitMeters: highlightDistanceFitMetersV1(
+        metadata.distanceMeters,
+        preferredDistanceMeters
+      ),
+      unnamed: metadata.hasMappedName ? 0 : 1,
       tier: candidateTier(intent, category)
     });
   }
+  // What the user asked for comes first. Within that, features OSM maps with
+  // a name precede anonymous ones, then the distance that best fits the
+  // requested loop, so a 15 km request is not filled from the nearest 500 m.
   return candidates
     .sort((left, right) =>
       left.tier - right.tier ||
+      left.unnamed - right.unnamed ||
+      left.distanceFitMeters - right.distanceFitMeters ||
       left.distanceMeters - right.distanceMeters ||
       left.candidate.entityId.localeCompare(right.candidate.entityId)
     )
@@ -534,7 +548,8 @@ function entityMetadata(records) {
     const candidate = {
       entityCategory: record.entityCategory,
       coordinate: record.coordinate,
-      distanceMeters: record.distanceMeters
+      distanceMeters: record.distanceMeters,
+      hasMappedName: record.hasMappedName === true
     };
     if (current && JSON.stringify(current) !== JSON.stringify(candidate)) {
       throw outdoorResearchExecutorError("malformed_evidence");

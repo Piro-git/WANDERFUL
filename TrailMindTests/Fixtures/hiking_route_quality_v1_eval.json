@@ -481,8 +481,8 @@
         {"id":"closer-road-heavy","distanceKm":10,"durationMinutes":140,"elevationGainMeters":260,"difficulty":"Moderate","geometry":"loop","geometryOffset":0,"evidenceProfile":"roadHighFull"},
         {"id":"farther-road-light","distanceKm":11,"durationMinutes":140,"elevationGainMeters":260,"difficulty":"Moderate","geometry":"loop","geometryOffset":0.1,"evidenceProfile":"roadLowFull"}
       ],
-      "expectedSelected": ["closer-road-heavy", "farther-road-light"], "expectedRejections": {},
-      "expectedFirstExplanationCodes": ["distanceFit", "lowRepeatedPath", "majorRoadExposure"], "expectedFirstLimitationCodes": []
+      "expectedSelected": ["farther-road-light", "closer-road-heavy"], "expectedRejections": {},
+      "expectedFirstExplanationCodes": ["distanceFit", "majorRoadExposure", "pathsAndTracks"], "expectedFirstLimitationCodes": []
     },
     {
       "id": "invalid-geometry-hard-rejection",
@@ -515,7 +515,7 @@
         {"id":"time-exact-steep","distanceKm":9,"durationMinutes":150,"elevationGainMeters":500,"difficulty":"Moderate","geometry":"loop","geometryOffset":0,"evidenceProfile":"stableFull"},
         {"id":"gentle-longer","distanceKm":9,"durationMinutes":165,"elevationGainMeters":100,"difficulty":"Easy","geometry":"loop","geometryOffset":0.1,"evidenceProfile":"stableFull"}
       ],
-      "expectedSelected": ["time-exact-steep", "gentle-longer"], "expectedRejections": {},
+      "expectedSelected": ["gentle-longer", "time-exact-steep"], "expectedRejections": {},
       "expectedFirstExplanationCodes": ["durationFit", "majorRoadExposure", "pathsAndTracks", "physicalEffortEstimate"], "expectedFirstLimitationCodes": []
     },
     {

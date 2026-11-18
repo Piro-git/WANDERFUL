@@ -26,25 +26,29 @@ function permission(tags={},activity) {
   if(tags.barrier&&!allowed.has(tags[key]))return 'unknown';
   return allowed.has(value)?'documented':'unknown';
 }
-export function assessAccess(places,payload,{activityType='hiking',now=Date.now()}={}) {
-  buildAccessQuery(places);
+// Validated OSM records of one Overpass answer. Every element must carry the
+// version and timestamp that pin the evidence a routing target cites.
+function accessRecords(payload,now,elementLimit) {
   const snapshot=Date.parse(payload?.osm3s?.timestamp_osm_base);
   if(!Number.isFinite(snapshot)||snapshot>now+300000||now-snapshot>ACCESS_LIMITS.snapshotAgeMs||payload?.remark||
-    !Array.isArray(payload?.elements)||payload.elements.length>=ACCESS_LIMITS.elements)fail();
+    !Array.isArray(payload?.elements)||payload.elements.length>=elementLimit)fail();
   const records=new Map();
   for(const e of payload.elements) {
     if(!['node','way','relation'].includes(e?.type)||!Number.isSafeInteger(e.id)||e.id<=0||!Number.isSafeInteger(e.version)||e.version<1||
       !Number.isFinite(Date.parse(e.timestamp))||Date.parse(e.timestamp)>snapshot+300000)fail();
-    if(e.type==='way'&&e.nodes!==undefined&&(!Array.isArray(e.nodes)||e.nodes.length>ACCESS_LIMITS.elements||e.nodes.some(id=>!Number.isSafeInteger(id)||id<=0)))fail();
+    if(e.type==='way'&&e.nodes!==undefined&&(!Array.isArray(e.nodes)||e.nodes.length>elementLimit||e.nodes.some(id=>!Number.isSafeInteger(id)||id<=0)))fail();
     if(records.has(idOf(e)))fail();records.set(idOf(e),e);
   }
   const ways=[...records.values()].filter(e=>e.type==='way'&&e.tags?.highway&&Array.isArray(e.nodes)&&e.nodes.length>=2);
-  const evidence=e=>({id:idOf(e),url:`https://www.openstreetmap.org/${e.type}/${e.id}`,version:e.version,
-    updatedAt:e.timestamp,snapshotAt:new Date(snapshot).toISOString(),retrievedAt:new Date(now).toISOString(),
-    nodeIds:e.type==='way'&&Array.isArray(e.nodes)&&e.nodes.length<=500?e.nodes:null,access:e.tags?.access??null,activityAccess:e.tags?.[activityType==='biking'?'bicycle':'foot']??null});
-  // Reuse the already fetched topology. A shaping target is an actual shared
-  // node on two explicitly permitted ways, never an interpolated coordinate.
-  // These are routing evidence, not additional attractions or legal guarantees.
+  return {records,ways,snapshot};
+}
+const evidenceOf=({snapshot},now,activityType)=>e=>({id:idOf(e),url:`https://www.openstreetmap.org/${e.type}/${e.id}`,version:e.version,
+  updatedAt:e.timestamp,snapshotAt:new Date(snapshot).toISOString(),retrievedAt:new Date(now).toISOString(),
+  nodeIds:e.type==='way'&&Array.isArray(e.nodes)&&e.nodes.length<=500?e.nodes:null,access:e.tags?.access??null,activityAccess:e.tags?.[activityType==='biking'?'bicycle':'foot']??null});
+// A shaping target is an actual shared node on two explicitly permitted ways,
+// never an interpolated coordinate. These are routing evidence, not additional
+// attractions or legal guarantees.
+function documentedJunctions({records,ways},evidence,activityType) {
   const permitted=ways.filter(w=>w.nodes.length<=500&&permission(w.tags,activityType)==='documented'&&
     !w.nodes.some(id=>{const n=records.get(`osm:node:${id}`);return n&&
       (permission(n.tags,activityType)==='excluded'||(n.tags?.barrier&&permission(n.tags,activityType)!=='documented'));}));
@@ -52,7 +56,7 @@ export function assessAccess(places,payload,{activityType='hiking',now=Date.now(
   for(const w of permitted)for(const id of new Set(w.nodes)){
     const adjacent=shared.get(id)??[];adjacent.push(w);shared.set(id,adjacent);
   }
-  const junctions=[...shared].flatMap(([id,adjacent])=>{
+  return [...shared].flatMap(([id,adjacent])=>{
     const n=records.get(`osm:node:${id}`),coordinate={latitude:n?.lat,longitude:n?.lon};
     if(adjacent.length<2||!validCoordinate(coordinate)||permission(n.tags,activityType)==='excluded'||
       n.tags?.['access:conditional']||n.tags?.[`${activityType==='biking'?'bicycle':'foot'}:conditional`]||
@@ -60,6 +64,13 @@ export function assessAccess(places,payload,{activityType='hiking',now=Date.now(
     return [{osmId:idOf(n),coordinate,activityType,relationship:'shared_node_on_documented_paths',
       evidence:[{...evidence(n),coordinate},...adjacent.slice(0,2).map(evidence)]}];
   });
+}
+export function assessAccess(places,payload,{activityType='hiking',now=Date.now()}={}) {
+  buildAccessQuery(places);
+  const parsed=accessRecords(payload,now,ACCESS_LIMITS.elements),{records,ways}=parsed;
+  const evidence=evidenceOf(parsed,now,activityType);
+  // Reuse the already fetched topology for loop shaping targets.
+  const junctions=documentedJunctions(parsed,evidence,activityType);
   return places.map(place=>{
     const result={...unknownAccess(place,undefined,now),routingTargets:junctions
       .sort((a,b)=>distanceMeters(place.coordinate,a.coordinate)-distanceMeters(place.coordinate,b.coordinate)||a.osmId.localeCompare(b.osmId))
@@ -101,13 +112,91 @@ export function assessAccess(places,payload,{activityType='hiking',now=Date.now(
     return {...result,state:restricted&&poi.type==='node'?'excluded':'unknown',reason:restricted?'mapped_connection_restricted':'connection_not_documented'};
   });
 }
-export function createAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now}={}) {
+// A mapped place that is not part of any path (many summits and viewpoints are a
+// single OSM node) has no topology for loop shaping. This second, bounded lookup
+// reads the paths around its coordinate instead and returns documented junctions
+// spread around it. They are routing hints only: GraphHopper still has to connect
+// them, and they never change the place's own access state.
+// The answer must fit the shared 256 KB provider limit, so the query keeps only
+// ways that explicitly permit foot or general access within a small radius. An
+// answer that is still too large fails the lookup, which changes nothing.
+// Validated public Overpass answers kept in this server instance for a few hours,
+// keyed by the exact query. Only OSM map data is stored, never the request. A hit
+// is assessed with its original fetch time, so evidence keeps its real
+// retrieval time and the snapshot-age check still applies.
+export const OVERPASS_CACHE_LIMITS=Object.freeze({ttlMs:6*3600000,entries:64});
+// The caller owns the cache (a Map); without one every lookup reads the source.
+export const createOverpassCache=()=>new Map();
+async function cachedAssessment(query,{cache,now,read,assess}) {
+  const at=now();
+  if(!(cache instanceof Map))return assess(await read(),at);
+  const overpassCache=cache,hit=overpassCache.get(query);
+  // The map snapshot must still be young enough now, not only when it was fetched.
+  const snapshotFresh=entry=>{const snapshot=Date.parse(entry.payload?.osm3s?.timestamp_osm_base);
+    return Number.isFinite(snapshot)&&at-snapshot<=ACCESS_LIMITS.snapshotAgeMs;};
+  if(hit&&(!snapshotFresh(hit)||at-hit.fetchedAt<0||at-hit.fetchedAt>=OVERPASS_CACHE_LIMITS.ttlMs))overpassCache.delete(query);
+  else if(hit) {
+    overpassCache.delete(query);overpassCache.set(query,hit);
+    try{return assess(hit.payload,hit.fetchedAt);}catch{overpassCache.delete(query);}
+  }
+  const payload=await read();
+  const result=assess(payload,at);
+  overpassCache.set(query,{payload,fetchedAt:at});
+  while(overpassCache.size>OVERPASS_CACHE_LIMITS.entries)overpassCache.delete(overpassCache.keys().next().value);
+  return result;
+}
+export const NEARBY_ACCESS_LIMITS=Object.freeze({places:3,radiusMeters:300,maximumTargetMeters:800,minimumTargetMeters:100,
+  targets:12,sectors:8,elements:6000,responseBytes:262144,timeoutMs:5000});
+export function buildNearbyAccessQuery(places) {
+  if(!Array.isArray(places)||!places.length||places.length>NEARBY_ACCESS_LIMITS.places||places.some(p=>!validCoordinate(p?.coordinate)))fail();
+  const around=places.map(({coordinate:c})=>`way(around:${NEARBY_ACCESS_LIMITS.radiusMeters},${c.latitude.toFixed(7)},${c.longitude.toFixed(7)})[highway][~"^(foot|access)$"~"^(yes|designated|permissive)$"];`).join('');
+  return `[out:json][timeout:7][maxsize:33554432];(${around})->.paths;node(w.paths)->.nodes;(.paths;.nodes;);out meta ${NEARBY_ACCESS_LIMITS.elements};`;
+}
+// Round-robin over compass sectors so the targets surround the place instead of
+// clustering on one side; nearest first within each sector.
+function spreadTargets(place,junctions) {
+  const sectors=Array.from({length:NEARBY_ACCESS_LIMITS.sectors},()=>[]);
+  for(const j of junctions) {
+    const meters=distanceMeters(place.coordinate,j.coordinate);
+    if(meters<NEARBY_ACCESS_LIMITS.minimumTargetMeters||meters>NEARBY_ACCESS_LIMITS.maximumTargetMeters)continue;
+    const east=(j.coordinate.longitude-place.coordinate.longitude)*Math.cos(place.coordinate.latitude*Math.PI/180),north=j.coordinate.latitude-place.coordinate.latitude;
+    const bearing=(Math.atan2(east,north)+2*Math.PI)%(2*Math.PI);
+    sectors[Math.floor(bearing/(2*Math.PI)*NEARBY_ACCESS_LIMITS.sectors)%NEARBY_ACCESS_LIMITS.sectors].push({j,meters});
+  }
+  for(const list of sectors)list.sort((a,b)=>a.meters-b.meters||a.j.osmId.localeCompare(b.j.osmId));
+  const out=[];
+  for(let round=0;out.length<NEARBY_ACCESS_LIMITS.targets&&sectors.some(list=>list.length>round);round++)
+    for(const list of sectors)if(list[round]&&out.length<NEARBY_ACCESS_LIMITS.targets)out.push(list[round].j);
+  return out;
+}
+export function assessNearbyTargets(places,payload,{activityType='hiking',now=Date.now()}={}) {
+  buildNearbyAccessQuery(places);
+  const parsed=accessRecords(payload,now,NEARBY_ACCESS_LIMITS.elements);
+  const junctions=documentedJunctions(parsed,evidenceOf(parsed,now,activityType),activityType);
+  // Marked so loop shaping can keep a plain attempt when only such hints exist.
+  return places.map(place=>({placeId:place.id,routingTargets:spreadTargets(place,junctions).map(t=>({...t,origin:'nearby_paths'}))}));
+}
+export function createNearbyAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
   return async({places,activityType},{signal}={})=>{
-    const data=await fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
-      init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:buildAccessQuery(places)}).toString()},
-      deadlineMs:ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
-      setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
-    return assessAccess(places,data,{activityType,now:now()});
+    const query=buildNearbyAccessQuery(places);
+    return cachedAssessment(query,{cache,now,
+      read:()=>fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
+        init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
+        deadlineMs:NEARBY_ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:NEARBY_ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
+        setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout}),
+      assess:(payload,at)=>assessNearbyTargets(places,payload,{activityType,now:at})});
+  };
+}
+export function createAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache}={}) {
+  if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
+  return async({places,activityType},{signal}={})=>{
+    const query=buildAccessQuery(places);
+    return cachedAssessment(query,{cache,now,
+      read:()=>fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
+        init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
+        deadlineMs:ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
+        setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout}),
+      assess:(payload,at)=>assessAccess(places,payload,{activityType,now:at})});
   };
 }

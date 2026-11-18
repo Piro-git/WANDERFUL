@@ -95,6 +95,10 @@ struct RouteLocalizedCopy {
         guard route.dynamicRouteOutcome != nil || route.researchVariant != nil else { return [] }
         let outcome = route.dynamicRouteOutcome
         var details: [String] = []
+        if outcome?.selectedByApplication == true {
+            details.append(text("The planning assistant could not finish, so the stops were chosen automatically from the researched places. The route was measured and checked, but not reviewed against your whole request.",
+                                "Die Planung konnte nicht abgeschlossen werden, deshalb wurden die Stopps automatisch aus den recherchierten Orten gewählt. Die Route ist gemessen und geprüft, aber nicht mit deinem gesamten Wunsch abgeglichen."))
+        }
         if outcome?.hasUnresolvedWishes == true {
             details.append(text("Review the route against your original request; not all preferences are confirmed.",
                                 "Vergleiche die Route mit deinem ursprünglichen Wunsch; nicht alle Vorlieben sind bestätigt."))

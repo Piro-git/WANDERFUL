@@ -46,6 +46,21 @@ final class IntentUnderstandingTests: XCTestCase {
         XCTAssertEqual(understanding.namedTrails, ["Harzer Hexenstieg"])
     }
 
+    func testRequiredWishKindsAreDecodedAsSubsetOfWishKinds() async throws {
+        let intent = try await parse(response: Self.response(understanding: """
+            {
+              "summary": null, "mustVisitPlaces": [], "companions": [], "wishes": [],
+              "wishKinds": ["waterfall", "food"],
+              "requiredWishKinds": ["waterfall", "castle", "scenic", "waterfall"],
+              "namedTrails": [],
+              "maximumDistanceKm": null, "maximumDurationMinutes": null, "maximumElevationGainMeters": null
+            }
+            """))
+        let understanding = try XCTUnwrap(intent.understanding)
+        // A kind that is not wished, or unknown to this app, is never required.
+        XCTAssertEqual(understanding.requiredWishKinds, [.waterfall])
+    }
+
     func testOlderBackendWithoutUnderstandingStillDecodes() async throws {
         let intent = try await parse(response: Self.response(understanding: nil))
         XCTAssertNil(intent.understanding)

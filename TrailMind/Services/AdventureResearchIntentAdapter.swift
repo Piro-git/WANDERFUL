@@ -287,10 +287,6 @@ struct AdventureResearchIntentAdapterV1:
             maximumTechnicalDifficulty = nil
         }
 
-        let preferredExperiences = Self.preferredExperiences(
-            from: input.validatedIntent.desiredFeatures,
-            gaps: &advisoryGaps
-        )
         let avoidedExperiences = Self.avoidedExperiences(
             from: input.validatedIntent.avoidFeatures
         )
@@ -301,6 +297,31 @@ struct AdventureResearchIntentAdapterV1:
                 gaps: [.researchContractRejected]
             )
         }
+        // Specific wishes come first so they rank ahead of the coarse feature
+        // list. A must-have is never repeated as a preference.
+        let requiredExperiences = mustHaveExperiences.map(\.experience)
+        let specificExperiences = input.validatedIntent
+            .preferredResearchExperiences
+            .map(Self.researchExperience(from:))
+        let featureExperiences = Self.preferredExperiences(
+            from: input.validatedIntent.desiredFeatures,
+            gaps: &advisoryGaps
+        )
+        var preferredExperiences: [AdventureResearchExperienceV1] = []
+        for experience in specificExperiences + featureExperiences
+        where !requiredExperiences.contains(experience) {
+            Self.appendUnique(experience, to: &preferredExperiences)
+        }
+        // A specific water wish (waterfall or lake) resolves the ambiguity of
+        // the coarse "water" feature.
+        let specificWater: [AdventureResearchExperienceV1] = [.waterfall, .lake]
+        if (requiredExperiences + preferredExperiences).contains(
+            where: specificWater.contains
+        ) {
+            advisoryGaps.removeAll { $0 == .waterPreferenceAmbiguous }
+        }
+        let maximumElevationGainMeters =
+            input.validatedIntent.maximumElevationGainMeters
         Self.appendUnique(.groupContextUnavailable, to: &advisoryGaps)
         Self.appendUnique(.arrivalContextUnavailable, to: &advisoryGaps)
 
@@ -311,6 +332,7 @@ struct AdventureResearchIntentAdapterV1:
                 routeType: researchRouteType,
                 distanceRange: distanceRange,
                 durationRange: durationRange,
+                maximumElevationGainMeters: maximumElevationGainMeters,
                 maximumTechnicalDifficulty: maximumTechnicalDifficulty,
                 mustHaveExperiences: mustHaveExperiences,
                 preferredExperiences: preferredExperiences,
@@ -335,6 +357,7 @@ struct AdventureResearchIntentAdapterV1:
                 routeType: researchRouteType,
                 distanceRange: distanceRange,
                 durationRange: durationRange,
+                maximumElevationGainMeters: maximumElevationGainMeters,
                 maximumTechnicalDifficulty: maximumTechnicalDifficulty,
                 mustHaveExperiences: mustHaveExperiences,
                 preferredExperiences: preferredExperiences,
@@ -370,6 +393,7 @@ struct AdventureResearchIntentAdapterV1:
             routeType: researchRouteType,
             distanceRange: distanceRange,
             durationRange: durationRange,
+            maximumElevationGainMeters: maximumElevationGainMeters,
             maximumTechnicalDifficulty: maximumTechnicalDifficulty,
             mustHaveExperiences: mustHaveExperiences,
             preferredExperiences: preferredExperiences,
@@ -395,6 +419,7 @@ struct AdventureResearchIntentAdapterV1:
         routeType: AdventureResearchRouteTypeV1,
         distanceRange: AdventureResearchDistanceRangeV1?,
         durationRange: AdventureResearchDurationRangeV1?,
+        maximumElevationGainMeters: Int?,
         maximumTechnicalDifficulty:
             AdventureResearchTechnicalDifficultyV1?,
         mustHaveExperiences:
@@ -415,6 +440,7 @@ struct AdventureResearchIntentAdapterV1:
             routeType: routeType,
             distanceRange: distanceRange,
             durationRange: durationRange,
+            maximumElevationGainMeters: maximumElevationGainMeters,
             maximumTechnicalDifficulty: maximumTechnicalDifficulty,
             mustHaveExperiences: mustHaveExperiences,
             preferredExperiences: preferredExperiences,
@@ -445,6 +471,7 @@ struct AdventureResearchIntentAdapterV1:
         routeType: AdventureResearchRouteTypeV1,
         distanceRange: AdventureResearchDistanceRangeV1?,
         durationRange: AdventureResearchDurationRangeV1?,
+        maximumElevationGainMeters: Int?,
         maximumTechnicalDifficulty:
             AdventureResearchTechnicalDifficultyV1?,
         mustHaveExperiences:
@@ -473,7 +500,7 @@ struct AdventureResearchIntentAdapterV1:
                 routeType: routeType,
                 distanceRangeKm: distanceRange,
                 durationRangeMinutes: durationRange,
-                maximumElevationGainMeters: nil,
+                maximumElevationGainMeters: maximumElevationGainMeters,
                 maximumTechnicalDifficulty: maximumTechnicalDifficulty,
                 mustHaveExperiences: mustHaveExperiences,
                 preferredExperiences: preferredExperiences,

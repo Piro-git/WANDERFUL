@@ -10,6 +10,8 @@
     "test:postgres-integration": "node --test --test-concurrency=1 test/outdoorEvidencePostgisIntegration.test.js test/outdoorResearchOsmProjectionPostgisIntegration.test.js test/outdoorResearchExecutorPostgisIntegration.test.js test/outdoorResearchPostgisIntegration.test.js test/postgresAppAttestIntegration.test.js",
     "build": "node scripts/check-javascript.js",
     "eval:outdoor-adventure-quality": "node scripts/run-outdoor-adventure-quality-eval.js",
+    "eval:route-quality-bench": "node --env-file=.env scripts/run-route-quality-bench.js --live",
+    "eval:route-quality-bench:dry-run": "node scripts/run-route-quality-bench.js --dry-run",
     "eval:outdoor-adventure-staging-proof": "node scripts/run-outdoor-adventure-staging-proof.js",
     "eval:outdoor-adventure-server-live-proof": "node scripts/run-outdoor-adventure-server-live-proof.js",
     "eval:phone-engine-reliability-gate-v1": "node scripts/run-phone-engine-reliability-gate-v1.js",
