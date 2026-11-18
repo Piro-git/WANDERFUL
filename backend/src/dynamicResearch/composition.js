@@ -3,7 +3,7 @@ import {createGenericConditionLookup,createGeminiConditionExtraction} from './ge
 import {createSourceDocumentLookup} from './sourceDocuments.js';
 import {createGeminiQualityReview} from './quality.js';
 import {createGeminiGuideNarrator} from './guideStory.js';
-import {createAccessLookup,createNearbyAccessLookup} from './access.js';
+import {createAccessLookup,createNearbyAccessLookup,createOverpassCache} from './access.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
@@ -14,6 +14,24 @@ import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
 import {createDynamicCircuitRouter} from './circuitRouting.js';
+import {createOverpassSourceFetch,OVERPASS_SOURCE_ENDPOINTS} from '../ownerAccess/overpassSourceFetch.js';
+
+// One validated-answer cache per underlying fetch, shared across requests of this
+// server instance. The public lane always uses the same global fetch below, so its
+// requests share one cache; a caller-supplied fetch (owner lane, tests) gets its own.
+const globalFetch=(url,init)=>globalThis.fetch(url,init);
+const overpassCaches=new WeakMap();
+const overpassCacheFor=base=>{let cache=overpassCaches.get(base);if(!cache){cache=createOverpassCache();overpassCaches.set(base,cache);}return cache;};
+
+// Public Overpass reads (access, nearby paths, place search without a self-hosted
+// copy) switch once to the listed replica when the primary answers 502/503/504,
+// refuses the connection or stays silent for 4 s. Every other request passes
+// through unchanged.
+export function withOverpassFailover(fetchImpl) {
+  const overpass=createOverpassSourceFetch({fetchImpl,primaryTimeoutMs:4000,totalTimeoutMs:8000});
+  return (url,init={})=>String(url)===OVERPASS_SOURCE_ENDPOINTS[0]&&init.method==='POST'&&typeof init.body==='string'
+    ?overpass(url,init):fetchImpl(url,init);
+}
 import {selectedPlanningConfiguration} from '../llmPlanning/adapters/selectedIntentPlanningAdapter.js';
 
 export function selectedWebResearchFactory(env){
@@ -34,14 +52,17 @@ export function createCurrentInformationDependency({env,fetchImpl,observeResearc
 
 const isAccessOutage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
 
-export function createDynamicDependencies({callBudget,env,fetchImpl,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay}) {
+export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,overpassFailover=true}) {
   const config=selectedPlanningConfiguration(env);
+  // The public lane passes no fetch; it then uses the global one, with the same failover.
+  const baseFetch=requestFetch??globalFetch,overpassCache=overpassCacheFor(baseFetch);
+  const fetchImpl=overpassFailover?withOverpassFailover(baseFetch):baseFetch;
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   // Explicit descriptive client identification is required before any public source request.
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const route=createDynamicItineraryRouter({provider,onPrivateReplay});
-  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent});
+  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
   let accessOutage=false;
@@ -64,7 +85,7 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
     },
     // Junctions around stops that are not on a mapped path, for loop shaping only.
     // Outages are tolerated by the planner; the itinerary is then routed as before.
-    nearbyAccess:createNearbyAccessLookup({fetchImpl,userAgent}),
+    nearbyAccess:createNearbyAccessLookup({fetchImpl,userAgent,cache:overpassCache}),
     accessSourceState:()=>accessOutage?'unavailable':'available',
     conditions:createConditionLookup({fetchImpl,userAgent}),
     reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl}),
