@@ -337,7 +337,7 @@ Ohne Messung ist „Qualität" nicht steuerbar. Erweiterung der Route Quality Be
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
 | **0 – Provider-Beleg** | Skript: welche Profile (`bike`, `racingbike`, `mtb`), Encoded Values und Path Details liefert der gehostete Plan wirklich? Kosten Flexible Mode. Bench-Basislinie mit 20 Radfällen. | entscheidet, welche Regeln aus 4.1/5 umsetzbar sind |
-| **1 – Typisiertes Routing** | Intent-Felder, `bikeProfiles.js`, Custom Models, Path-Detail-Allowlist erweitern; die Wander-Annahmen beheben (Nahbereich-Overpass mit `bicycle`, `majorRoads`-Allowlist ohne Treppen/Fußwege bei Rad) | Routen passen zum Radtyp |
+| **1 – Typisiertes Routing** | Intent-Felder, `bikeProfiles.js`, Path-Detail-Allowlist um die belegten Details erweitern, Custom Models nur bei verfügbarem Flexible Mode (Abschnitt 14); die Wander-Annahmen beheben (Nahbereich-Overpass mit `bicycle`, `majorRoads`-Allowlist ohne Treppen/Fußwege bei Rad) | Routen passen zum Radtyp |
 | **2 – Bike Character + Gates** | `bikeCharacter.js`, `bikeGates.js`, typabhängige Reihenfolge im Circuit-Router, `CyclingRouteQualityPolicy` in iOS | schlechte Kandidaten fallen raus, beste gewinnt |
 | **3 – Kandidaten** | Round-Trip-Fächer, Radnetz-Formung (`bikeNetworkTargets.js`), eigenes Rad-Routing-Budget | spürbar bessere Loops |
 | **4 – Präsentation** | Rad-Kennzahlen, Labels, Belagsband, Sicherheitstext, Onboarding-Frage | Nutzer sehen, warum die Route passt |
@@ -376,15 +376,46 @@ Gebaut und offline getestet:
   NL, DE, FR, DK, ES, IT, AT, UK, BE, US), Rad-Kennzahlen pro Route, Mediane pro Radtyp
   im Report und Vergleich mit der Basislinie.
 
+### Provider-Beleg (2026-11-18, 14 Aufrufe)
+
+Beleg: `docs/route-quality/bike-provider-capabilities-20261118/receipt.md`.
+
+| Fähigkeit | Ergebnis |
+|---|---|
+| Profil `bike` | verfügbar |
+| Profile `racingbike`, `mtb` | **nicht verfügbar** (der Account erlaubt nur `car`, `bike`, `foot`) |
+| Path Details | **alle 13 geliefert**: road_class, surface, smoothness, track_type, bike_network, get_off_bike, mtb_rating, average_slope, max_slope, max_speed, road_environment, urban_density, road_access |
+| Flexible Mode / Custom Models | **nicht verfügbar** („Free packages cannot use flexible mode") |
+| Round Trip mit `headings` | funktioniert: 4 Richtungen ergeben 4 verschiedene Loops (25–33 km bei 30 km Ziel) |
+
+Was das für den Entwurf heißt:
+
+- **Abschnitt 4.1 (Custom Models pro Typ) ist mit dem heutigen Plan nicht umsetzbar.**
+  Auch die bestehenden Präferenzregeln der App (`buildCustomModel`) fallen bereits heute auf
+  den Standardmodus zurück.
+- **Abschnitt 5 (Messung) ist vollständig umsetzbar.** Alle Messgrößen haben Daten:
+  Radnetz-Anteil, Wegqualität, Schiebestrecken und Tempolimits kommen an.
+- Rennrad und Gravel unterscheiden sich daher heute **nicht im Routing, sondern in der
+  Auswahl**. Die Qualität entsteht durch mehr Kandidaten (Round-Trip-Fächer mit Richtungen,
+  Varianten über `alternative_route`, Via-Loops über Radnetz-Knoten), durch harte Gates
+  (Abschnitt 6) und durch das Ranking je Radtyp (Abschnitt 7).
+- Mit einem bezahlten GraphHopper-Plan, der Flexible Mode und weitere Profile enthält, wird
+  4.1 zusätzlich möglich. Das verschiebt die Kandidaten schon beim Routing in die richtige
+  Richtung. Der Plan bleibt aber auch ohne Upgrade gültig.
+
+Beobachtungen aus den Testrouten (Profil `bike`, je eine Route, keine Abdeckungszusage):
+Utrecht 63 % und Freiburg 95 % auf ausgeschilderten Radrouten, Boulder 16 %. Keswick und
+Boulder liegen bei 18–22 % auf verkehrsreichen Straßentypen. Die Belagsabdeckung schwankt
+zwischen 48 % (Keswick) und 99 % (Utrecht); fehlender Belag muss also als „unbekannt"
+angezeigt werden. `mtb_rating` war auf allen fünf Routen 0 (unbewertet). `max_speed` liefert
+für unbekannt einen leeren Wert.
+
 Noch offen:
 
-- **Provider-Beleg nicht gelaufen.** `GRAPHHOPPER_API_KEY` ist in Vercel als Sensitive
-  gespeichert und lässt sich nicht auslesen. Das Skript braucht den Key aus dem
-  GraphHopper-Dashboard.
-- **Basislinie nicht gelaufen.** Lokal fehlen die Provider-Keys. Die Personal-Test-Lane
+- **Basislinie nicht gelaufen.** Lokal fehlt der Gemini-Key. Die Personal-Test-Lane
   (`--remote`) misst den deployten Code, erlaubt aber nur etwa 10 Research-Anfragen pro Tag
   und teilt dieses Kontingent mit dem iPhone-Test.
 - Die heutige Engine fordert nur `surface`, `road_class` und `hike_rating` an
   (`ROUTE_PATH_DETAILS`, `SAFE_DETAIL_FIELDS`). Eine Basislinie misst daher Verkehrs- und
-  Belagsanteile, aber noch nicht Radnetz, Wegqualität oder Schiebestrecken. Das ist
-  gewollt: Gemessen wird der heutige Stand.
+  Belagsanteile, aber noch nicht Radnetz, Wegqualität oder Schiebestrecken. Phase 1 erweitert
+  die Anforderung um die jetzt belegten Details.

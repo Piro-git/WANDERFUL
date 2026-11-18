@@ -17,14 +17,16 @@
 
 - `npm test` in `backend/`: 2368 tests, 2350 passed, 0 failed, 18 skipped.
 - `node scripts/run-route-quality-bench.js --dry-run --tag biking`: 22 cases are valid.
-- Not run: the live provider probe. The Vercel `GRAPHHOPPER_API_KEY` is a Sensitive variable and
-  cannot be pulled; the owner must supply the key from the GraphHopper dashboard.
-- Not run: the bench baseline. There are no local provider keys, and the personal test lane is capped at about 10 research requests per day.
+- Live provider probe ran on 2026-11-18 (14 calls); the receipt is in
+  `docs/route-quality/bike-provider-capabilities-20261118/receipt.md`. Only the `bike` profile is
+  available, there is no flexible mode/custom models (free package), all 13 path details are
+  returned, and headed round trips give distinct loops.
+- Not run: the bench baseline. There is no local Gemini key, and the personal test lane is capped at about 10 research requests per day.
 
 ## Remaining and next action
 
-1. Run `npm run eval:bike-provider-capabilities -- --key-file <file>` with the dashboard key.
-   Record the profiles, details and conditions that are available, and adjust sections 4.1 and 5.
+1. Owner decision: keep the free GraphHopper plan (quality through candidates, gates and ranking)
+   or upgrade it for flexible mode (custom models per bike type).
 2. Run the bike bench baseline (`--tag biking`), either locally with keys or on the remote lane across several days.
 3. Phase 1: typed bike routing (intent `bikeType`, profiles, custom models, path detail allowlist,
    bicycle-aware nearby targets and majorRoads allowlist).
