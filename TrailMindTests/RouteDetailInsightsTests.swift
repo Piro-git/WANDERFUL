@@ -35,6 +35,25 @@ final class RouteDetailInsightsTests: XCTestCase {
         XCTAssertLessThan(winter.dark.timeIntervalSince(winter.sunset), 60 * 60)
     }
 
+    func testSunsetAndTwilightUseTheRequestedLocalDayNearTheDateLine() throws {
+        let dates = [
+            ("Pacific/Auckland", -36.85, 174.76, "2026-11-18T00:00:00Z"),
+            ("Pacific/Kiritimati", 1.87, -157.43, "2026-11-17T22:00:00Z")
+        ]
+        for (name, latitude, longitude, timestamp) in dates {
+            let zone = try XCTUnwrap(TimeZone(identifier: name))
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            let requested = date(timestamp)
+            let events = try XCTUnwrap(RouteDetailInsights.daylight(on: requested, latitude: latitude,
+                                                                    longitude: longitude, timeZone: zone))
+            XCTAssertTrue(calendar.isDate(events.sunset, inSameDayAs: requested), name)
+            XCTAssertTrue(calendar.isDate(events.dark, inSameDayAs: requested), name)
+            XCTAssertGreaterThan(events.dark, events.sunset)
+            XCTAssertTrue((17...21).contains(calendar.component(.hour, from: events.sunset)), name)
+        }
+    }
+
     func testNoSunsetIsReportedDuringPolarDay() {
         XCTAssertNil(RouteDetailInsights.daylight(on: date("2026-06-21T10:00:00Z"), latitude: 69.65, longitude: 18.96,
                                                   timeZone: TimeZone(identifier: "Europe/Oslo")!))

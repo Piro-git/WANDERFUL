@@ -811,10 +811,12 @@ struct RouteDetailView: View {
                                                           timeZone: zone) else { return nil }
         var calendar = Calendar.current
         calendar.timeZone = zone
+        var dayFormat = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+            .locale(languageController.language.locale)
+        dayFormat.timeZone = zone
         var label = calendar.isDateInToday(date)
             ? copy.text("today", "heute")
-            : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)
-                .locale(languageController.language.locale))
+            : date.formatted(dayFormat)
         if zone.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) {
             label += copy.text(" · local time", " · Ortszeit")
         }
