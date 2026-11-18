@@ -35,6 +35,12 @@ final class RouteCardPhotoUITests: XCTestCase {
             app.buttons["route.detail.photoSource"].tap()
             XCTAssertTrue(app.navigationBars[sourceTitle].waitForExistence(timeout: 5))
             app.buttons[language == "de" ? "Fertig" : "Done"].tap()
+            let stopSource = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.stop.photoSource.")).firstMatch
+            for _ in 0..<18 where !stopSource.isHittable { app.swipeUp() }
+            XCTAssertTrue(stopSource.isHittable)
+            stopSource.tap()
+            XCTAssertTrue(app.navigationBars[sourceTitle].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["route.commons.credit"].label.contains("Synthetic fixture author"))
             app.terminate()
         }
     }

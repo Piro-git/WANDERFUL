@@ -48,3 +48,7 @@ file before editing. Main may not include this unfinished task yet.
 The daylight calculation now anchors sunset and civil dusk to the solar day containing local noon. The planned date label uses the route time zone. Regression coverage includes Auckland during daylight saving and Kiritimati on the opposite side of the longitude discontinuity.
 
 The integrated simulator run reproduced the stop-map UI test tapping the overview before its sheet had finished dismissing (XCTest reported an invalid hit point). The test now waits for dismissal and scrolls the toolbar into reach before tapping. Its marker, source, Dynamic Type and hit-testing assertions remain in place.
+
+## Follow-up review
+
+Daylight now requires a MapKit time zone for the displayed route start. The tile stays hidden when the lookup fails or is pending. Summit and climb positions include the whole polyline, including bends without elevation readings. A missing height interrupts the evidence for a sustained climb. Each displayed stop photo has an independent source action that opens the original and licence in the existing attribution sheet.

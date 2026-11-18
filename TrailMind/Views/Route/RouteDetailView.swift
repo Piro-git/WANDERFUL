@@ -267,7 +267,7 @@ struct RouteDetailView: View {
     @State private var showsWeather = false
     @State private var showsConditions = false
     @State private var weatherForecast: RouteWeather?
-    @State private var routeTimeZone: TimeZone?
+    @State private var routeTimeZone: (start: GeoPoint, zone: TimeZone)?
     #if DEBUG
     @State private var showIntentQA = false
     #endif
@@ -444,8 +444,8 @@ struct RouteDetailView: View {
         }
         .task(id: route.id) {
             premiumAccess.recordVerifiedRouteViewed(route)
-            await resolveRouteTimeZone()
         }
+        .task(id: route.path.first) { await resolveRouteTimeZone() }
     }
 
     private var guidanceEligibility: RouteGuidanceEligibility {
@@ -804,10 +804,9 @@ struct RouteDetailView: View {
         let planned = weatherForecast.flatMap { PlanningEvidenceDate.parse($0.plannedStartAt) }
             ?? PlanningEvidenceDate.parse(currentConditions?.visitTime)
         let date = planned ?? .now
-        // Sunset is shown in the route's local time. Until that zone is known, the
-        // phone's zone is used only where it plausibly matches the start's longitude.
-        guard let zone = routeTimeZone ?? (Self.deviceZoneFits(longitude: start.longitude, on: date) ? TimeZone.current : nil),
-              let daylight = RouteDetailInsights.daylight(on: date, latitude: start.latitude, longitude: start.longitude,
+        guard let resolved = routeTimeZone, resolved.start == start else { return nil }
+        let zone = resolved.zone
+        guard let daylight = RouteDetailInsights.daylight(on: date, latitude: start.latitude, longitude: start.longitude,
                                                           timeZone: zone) else { return nil }
         var calendar = Calendar.current
         calendar.timeZone = zone
@@ -823,19 +822,14 @@ struct RouteDetailView: View {
         return RouteDaylightSummary(daylight: daylight, dayLabel: label, timeZone: zone)
     }
 
-    /// Looks up the route's time zone only when the phone's zone can't be right,
-    /// e.g. a route abroad. Nearby routes never start a lookup.
     private func resolveRouteTimeZone() async {
-        guard routeTimeZone == nil, let start = route.path.first,
-              !Self.deviceZoneFits(longitude: start.longitude, on: .now),
-              !ProcessInfo.processInfo.arguments.contains("--trailmind-ui-testing"),
-              let request = MKReverseGeocodingRequest(location: CLLocation(latitude: start.latitude, longitude: start.longitude))
-        else { return }
-        routeTimeZone = try? await request.mapItems.first?.timeZone
-    }
-
-    private static func deviceZoneFits(longitude: Double, on date: Date) -> Bool {
-        abs(Double(TimeZone.current.secondsFromGMT(for: date)) / 3_600 - longitude / 15) <= 1.5
+        guard let start = route.path.first, routeTimeZone?.start != start else { return }
+        routeTimeZone = nil
+        guard !ProcessInfo.processInfo.arguments.contains("--trailmind-ui-testing"),
+              let request = MKReverseGeocodingRequest(location: CLLocation(latitude: start.latitude, longitude: start.longitude)),
+              let zone = try? await request.mapItems.first?.timeZone,
+              !Task.isCancelled else { return }
+        routeTimeZone = (start, zone)
     }
 
     private var premiumPaywallBinding: Binding<PremiumPaywallPresentation?> {
