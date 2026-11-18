@@ -18,6 +18,7 @@ import {validateWebResearchEnvelope} from './webResearch.js';
 import {validCoordinate,distanceMeters,safeLabel,PLACE_SEARCH_KINDS} from './places.js';
 import {applicationItineraries,APPLICATION_SELECTION_LIMITATION} from './applicationSelection.js';
 
+export const REVISION_UNFINISHED_LIMITATION='The planning review suggested a better fitting itinerary, but it could not be calculated in time. This is the checked route before that revision.';
 export const DYNAMIC_LIMITS=Object.freeze({currentInformationGenerations:3,currentInformationSources:6,sourceDocuments:3,qualityReviews:2,accessChecks:3,localSources:4,generations:16,searches:2,resolutions:3,enrichments:3,photos:3,routes:5,toolCalls:20,deadlineMs:PLANNING_TIME.plannerMaximumMs,historyBytes:524288});
 const fail=(code,reason)=>{throw Object.assign(new Error(code),{code,...(reason?{privatePlannerReason:reason}:{})});};
 const exactKeys=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
@@ -39,6 +40,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   signal?.addEventListener('abort',abort,{once:true});
   if(signal?.aborted)abort();
   let timedOut=false,sourceUnavailable=false,finished=false,fallbackActive=false,webResearch=null;
+  // The last measured, checked and reviewed itinerary whose review asked for a
+  // revision. Delivered as a partial match when that revision cannot finish.
+  let reviewedCandidate=null;
   const deadlineAt=now()+limits.deadlineMs;
   const timer=setTimeout(()=>{timedOut=true;abort();},limits.deadlineMs);
   const counts={currentInformationGenerations:0,currentInformationSources:0,sourceDocuments:0,qualityReviews:0,accessChecks:0,localSources:0,avoidedRouteCalls:0,generations:0,searches:0,resolutions:0,enrichments:0,photos:0,routes:0,toolCalls:0};
@@ -399,6 +403,35 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // a failed research request fails, exactly as before. The planner's overall
   // deadline aborts every phase, so it is not bridged here; a phase that runs out
   // of its own time reserve ('research_timed_out' without abort) is.
+  // A revision the reviewer asked for may not finish: the deadline, a budget or a
+  // malformed model turn ends planning first. The itinerary it would have replaced
+  // was already measured, checked against conditions and reviewed, so it is
+  // delivered as a partial match instead of an error. No provider is called here.
+  // Caller cancellation, a reviewer rejection, a grown set of required places and
+  // an official restriction are never worked around.
+  const deliverReviewedCandidate=error=>{
+    const c=reviewedCandidate;
+    if(!c||signal?.aborted||error?.code==='request_cancelled'||error?.code==='active_official_restriction'||
+      diagnosticRoute?.reasonCode==='quality_rejected')return null;
+    if([...requiredPlaceIds].some(id=>!c.selected.some(p=>p.id===id)))return null;
+    const path=c.measured.path?.points?.coordinates;
+    const localConditions=path?conditionsForRoute(path,c.selected):c.measured.localConditions;
+    if(!localConditions||localConditions.blockingNoticeIds.length)return null;
+    // Recomputed, not the saved check: the revision may have looked up more wishes
+    // (a named destination it could not find must still be reported).
+    const coverage=wishCoverageFor(c.selected,c.measured);
+    const sourcedPlaces=c.selected.map(place=>{const {routingTargets,...access}=place.access??{};
+      return {...place,...(place.access?{access}:{}),photo:completedMedia.get(place.id)?.photo??null};});
+    const guideFacts=buildGuideFacts({request,coverage:coverage,path:c.measured.path,statistics:c.measured.statistics,selectedPlaces:sourcedPlaces,
+      places:[...places.values()],localConditions,placeEvidence});
+    const told=guideFacts?routeGuide(guideFacts,null):null;
+    return {...c.measured,routeId:c.routeId,places:sourcedPlaces,localConditions,
+      limitations:[...(c.measured.limitations??[]),REVISION_UNFINISHED_LIMITATION],
+      // The reviewer did not accept this itinerary as complete.
+      qualityReview:publicQualityReview({...c.qualityReview,decision:'partial'},{statistics:c.measured.statistics,coverage:coverage,request,guide:told?.guide??null}),
+      ...(told?{guide:told.guide}:{}),wishCoverage:publicWishCoverage(coverage),
+      ...(c.finalWeb?{webResearch:c.finalWeb}:{}),plannerSource:'gemini_tools',counts:{...counts}};
+  };
   const fallbackEligible=error=>{
     if(deps.applicationFallback!==true)return false;
     if(controller.signal.aborted||!places.size||!conditionSnapshot||counts.routes>=limits.routes)return false;
@@ -813,6 +846,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                   fail('research_no_acceptable_route');
                 }
                 if(qualityReview?.decision==='revise') {
+                  reviewedCandidate={selected:structuredClone(selected),measured,coverage,routeId,finalWeb,qualityReview};
                   // Speculative media is not attached to the revised itinerary. Its bounded
                   // per-place lookups finish in the background and are reused for shared stops.
                   result={accepted:false,reasonCode:'quality_revision_requested',statistics:measured.statistics,
@@ -912,6 +946,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     at('planner_turn_budget');diagnosticBudget={name:'generations',used:counts.generations,held:held('generations'),limit:limits.generations};
     fail('research_budget_exhausted');
   } catch(error) {
+    let delivered=null;
+    try{delivered=deliverReviewedCandidate(error);}catch{/* The original failure is reported below. */}
+    if(delivered){qualityFallback='revision_unfinished_previous_route';return delivered;}
     if(fallbackEligible(error)) {
       let rescued=null;
       try{rescued=await applicationFallback();}catch{/* The original failure is reported below. */}
