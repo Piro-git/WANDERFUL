@@ -16,3 +16,10 @@ When a circuit is shaped through optional junctions, the ranking now considers w
 ## Next check
 
 Compare both versions on the same real prompts near a town with an adjacent trail network, using mapped way types, paved-footway length, the actual line, distance and requested stops. No live provider comparison or production deployment was performed. Road class and surface do not establish forest cover or proximity to traffic.
+
+## Review before merge (2026-11-18)
+
+- Diff reviewed. Merged onto current main (`1496640`), the backend build checked 559 files and the full suite passed 2,339 tests (0 failures, 18 skipped).
+- No live provider comparison was run: no routing key is available in this environment.
+- Caveat: `docs/handoff/route-shape-and-nature-20261104.md` records that the production GraphHopper package rejects custom models. If that still holds, the new walking cost model falls back to the standard graph in production (one rejected call per instance every 10 minutes). Only the junction-based selection for loops and point-to-point routes then takes effect. Check the plan before treating the cost model as live.
+- `measuredStreetShare` now returns null when a route contains a road class outside the known street/trail sets (e.g. `other`, `construction`). Street-heavy detection is then skipped for that route. This is conservative and intentional.
