@@ -48,6 +48,11 @@ const evidenceOf=({snapshot},now,activityType)=>e=>({id:idOf(e),url:`https://www
 // A shaping target is an actual shared node on two explicitly permitted ways,
 // never an interpolated coordinate. These are routing evidence, not additional
 // attractions or legal guarantees.
+const trailHighways = new Set(['path','track','bridleway']);
+function isTrailWay(way) {
+  const tags = way.tags;
+  return trailHighways.has(tags.highway) && tags.footway !== 'sidewalk' && tags.footway !== 'crossing';
+}
 function documentedJunctions({records,ways},evidence,activityType) {
   const permitted=ways.filter(w=>w.nodes.length<=500&&permission(w.tags,activityType)==='documented'&&
     !w.nodes.some(id=>{const n=records.get(`osm:node:${id}`);return n&&
@@ -61,8 +66,11 @@ function documentedJunctions({records,ways},evidence,activityType) {
     if(adjacent.length<2||!validCoordinate(coordinate)||permission(n.tags,activityType)==='excluded'||
       n.tags?.['access:conditional']||n.tags?.[`${activityType==='biking'?'bicycle':'foot'}:conditional`]||
       (n.tags?.barrier&&permission(n.tags,activityType)!=='documented'))return [];
-    return [{osmId:idOf(n),coordinate,activityType,relationship:'shared_node_on_documented_paths',
-      evidence:[{...evidence(n),coordinate},...adjacent.slice(0,2).map(evidence)]}];
+    // Keep the actual ways that justify preferring this optional junction.
+    const trailWays = adjacent.filter(isTrailWay);
+    const trailJunction = activityType !== 'biking' && trailWays.length >= 2;
+    return [{...(trailJunction ? {trailJunction:true} : {}),osmId:idOf(n),coordinate,activityType,relationship:'shared_node_on_documented_paths',
+      evidence:[{...evidence(n),coordinate},...(trailJunction ? trailWays : adjacent).slice(0,2).map(evidence)]}];
   });
 }
 export function assessAccess(places,payload,{activityType='hiking',now=Date.now()}={}) {

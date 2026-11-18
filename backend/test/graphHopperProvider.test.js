@@ -85,7 +85,8 @@ describe("GraphHopper provider", () => {
     }));
     const body = JSON.parse(buildGraphHopperRequest(request, CONFIGURATION).init.body);
     assert.equal(body["ch.disable"], true);
-    assert.ok(body.custom_model.priority.some((item) => item.if.includes("TRACK")));
+    assert.ok(body.custom_model.priority.some((item) => item.if.includes("RESIDENTIAL") && Number(item.multiply_by) < 1));
+    assert.ok(body.custom_model.priority.some((item) => item.if.includes("FOOTWAY") && item.if.includes("ASPHALT") && Number(item.multiply_by) < 1));
     assert.ok(body.custom_model.priority.some((item) => item.if.includes("max_slope")));
     assert.equal(body.custom_model.distance_influence, 70);
     assert.equal(body["alternative_route.max_share_factor"], 0.65);

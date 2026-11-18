@@ -20,6 +20,29 @@ test('central routing receives source coordinates and evaluated path yields hone
  assert.equal(result.accepted,true);assert.equal(calls,1);assert.equal(result.statistics.distanceMeters,response().paths[0].distance);
  assert.equal(result.geometryProvider,'graphhopper');assert.equal(result.waypointChecks.length,5);
 });
+test('walking itineraries request trail costs between real stops for loops and point-to-point trips', async () => {
+  for (const routeType of ['loop','pointToPoint']) {
+    for (const activityType of ['hiking','trailRunning','biking']) {
+      const intent = {...input.request.intent,routeType,activityType,difficulty:'easy'};
+      const request = {...input.request,intent,end:points.at(-1),preferences:{avoidFeatures:['steepClimbs','repeatedPath']},
+        constraints:{hardAvoidances:['majorRoads']}};
+      const router = createDynamicItineraryRouter({provider:{route:async validated => {
+        assert.deepEqual(validated.points,points);
+        if (activityType === 'biking') assert.equal(validated.preferences,undefined);
+        else assert.deepEqual(validated.preferences,{activityType,avoid:['majorRoads','steepClimbs'],difficulty:'easy'});
+        return response();
+      }}});
+      await router({request,places:input.places});
+    }
+  }
+  for (const companion of ['wheelchair','stroller']) {
+    const router = createDynamicItineraryRouter({provider:{route:async validated => {
+      assert.equal(validated.preferences,undefined);
+      return response();
+    }}});
+    await router({...input,request:{...input.request,understanding:{companions:[companion]}}});
+  }
+});
 for(const locale of [undefined,'en','de'])test(`dynamic routing forwards explicit UI locale ${locale??'omitted'} to GraphHopper without changing instructions`,async()=>{
  const expected=locale??'en';
  const r=response();r.paths[0].instructions[0].text=expected==='de'?'Geradeaus gehen':'Continue straight';

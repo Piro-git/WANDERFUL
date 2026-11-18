@@ -29,6 +29,8 @@ test('capture refuses credentials in URLs/payloads and poisoned source nodes ins
   const f=circuitFixture(),p=f.places[0];
   for(const change of [{url:p.source.url+'?key=secret'},{version:0}])assert.throws(()=>sanitizeCampaignReplay({type:'routing_sources',request:f.request,places:[{...p,source:{...p.source,...change}}]}));
   assert.throws(()=>sanitizeCampaignReplay({type:'provider_request',payload:{profile:'foot',locale:'en',points:[[0,0]],apiKey:'bad'}}));
+  assert.throws(()=>sanitizeCampaignReplay({type:'provider_request',payload:{profile:'foot',locale:'en',points:[[0,0]],
+    custom_model:{priority:[{if:'private text',multiply_by:'1'}]}}}));
   const poisoned=structuredClone(p);poisoned.access.evidence[1].nodeIds=[1,'SECRET'];
   assert.throws(()=>sanitizeCampaignReplay({type:'routing_sources',request:f.request,places:[poisoned]}));
   assert.throws(()=>sanitizeCampaignReplay({type:'routing_sources',request:f.request,places:[{...p,source:{...p.source,id:'osm:node:999'}}]}));
