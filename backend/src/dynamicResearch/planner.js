@@ -318,6 +318,27 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       if(checks[i].state==='excluded')failedPlaces.set(pending[i].id,checks[i].reason);
     }
   };
+  // Loop shaping needs documented junctions near each stop. A stop that is not part
+  // of any mapped path (a summit node, for example) gets one bounded nearby lookup
+  // per request; failure or an empty answer leaves routing exactly as before.
+  const nearbyChecked=new Set();
+  const inspectNearbyTargets=async selected=>{
+    if(typeof deps.nearbyAccess!=='function'||accessUnavailable||deps.accessSourceState?.()==='unavailable'||request.intent.routeType!=='loop')return;
+    const isolated=selected.filter(p=>p&&!nearbyChecked.has(p.id)&&p.routingRole!=='shaping'&&validCoordinate(p.coordinate)&&
+      !failedPlaces.has(p.id)&&p.access?.state!=='excluded'&&!(p.access?.routingTargets?.length));
+    if(!isolated.length)return;
+    for(const p of isolated)nearbyChecked.add(p.id);
+    if(!reserveBackground('accessChecks'))return;
+    try {
+      const found=await perform(phaseSignal=>deps.nearbyAccess({places:isolated.map(p=>structuredClone(p)),activityType:request.intent.activityType},{signal:phaseSignal}));
+      if(!Array.isArray(found)||found.length!==isolated.length)return;
+      found.forEach((entry,i)=>{
+        if(entry?.placeId!==isolated[i].id||!Array.isArray(entry.routingTargets)||!entry.routingTargets.length)return;
+        const place=places.get(entry.placeId);
+        place.access={...(place.access??unknownAccess(place,'connection_not_documented')),routingTargets:structuredClone(entry.routingTargets.slice(0,12))};
+      });
+    } catch { active(); /* Optional shaping evidence: the itinerary is routed without it. */ }
+  };
   const collectConditions=async area=>{
     if(typeof deps.conditions!=='function')return {area,checkedAt:new Date().toISOString(),notices:[],sources:[{id:'coverage',name:'Local sources',url:null,authority:'unknown',state:'not_checked',reason:'no_reviewed_adapter',checkedAt:new Date().toISOString()}]};
     try {return await perform(phaseSignal=>deps.conditions({area,visitTime:request.plannedStartAt??null},{signal:phaseSignal,reserveSource:()=>!phaseSignal.aborted&&reserveBackground('localSources'),unavailableSources:unavailableConditionSources}));}
@@ -685,6 +706,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           if([...requiredPlaceIds].some(id=>!args.placeIds.includes(id)))fail('research_no_acceptable_route','required_place_omitted');
           at('planner_access',call.name);
           await inspectAccess(args.placeIds.map(id=>places.get(id)));
+          await inspectNearbyTargets(args.placeIds.map(id=>places.get(id)));
           if(onPrivateReplay)await onPrivateReplay({type:'selection',placeIds:args.placeIds,requiredPlaceIds:[...requiredPlaceIds],request,places:args.placeIds.map(id=>places.get(id)),...(call===applicationSelection?{applicationSelection:applicationSelectionEvidence}:{})});
           for(const id of args.placeIds)consideredIds.add(id);
           const key=JSON.stringify(args.placeIds);
