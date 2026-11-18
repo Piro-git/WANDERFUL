@@ -42,3 +42,7 @@
 ## Continuation
 
 Fetch this task branch, preserve existing work, inspect its commit and read this file before editing. Main does not include the route-detail redesign or this task yet.
+
+## Merge review, 2026-11-18
+
+Integrated the current German string catalog and verified that all 21 packing-list additions and every current main translation survive the merge. Included the corrected civil-dusk date from the parent route-detail change.
