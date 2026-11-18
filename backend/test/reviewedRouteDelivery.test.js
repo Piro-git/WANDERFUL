@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planDynamicResearch,REVISION_UNFINISHED_LIMITATION} from '../src/dynamicResearch/planner.js';
+
+const anchor={latitude:51.8,longitude:10.6};
+const place=(id,name,category,latitude,longitude)=>({id:`osm:node:${id}`,name,category,coordinate:{latitude,longitude},source:{provider:'openstreetmap',url:`https://www.openstreetmap.org/node/${id}`}});
+const falls=place(1,'Ilsefälle','waterfall',51.82,10.66),peak=place(2,'Brocken','peak',51.84,10.62);
+const request={prompt:'Flache Rundwanderung mit Wasserfall',researchMode:'mapped_places',anchor,end:null,locale:'de',
+  intent:{routeType:'loop',activityType:'hiking',targetDistanceKm:12,difficulty:null},
+  constraints:{maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null,hardAvoidances:[]},
+  preferences:{desiredFeatures:[],avoidFeatures:[],targetDurationMinutes:null,distanceOrigin:'prompt',preferenceOrigin:'prompt'},
+  understanding:{mustVisitPlaces:[],companions:[],wishes:[],wishKinds:['waterfall']}};
+const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+const through=stops=>[[anchor.longitude,anchor.latitude],...stops.map(p=>[p.coordinate.longitude,p.coordinate.latitude]),[anchor.longitude,anchor.latitude]];
+const revise={decision:'revise',summary:'A flatter circuit may fit better.',remainingWishes:['flat'],evidenceIds:[]};
+
+function fixture({secondTurn,secondReview}) {
+  const seen={turns:0,routes:0,reviews:0};
+  const deps={search:async()=>[falls,peak],
+    interact:async()=>{seen.turns++;
+      if(seen.turns===1)return {steps:[call('r1','route_itinerary',{placeIds:[falls.id]})]};
+      return secondTurn(seen);},
+    route:async({places})=>{seen.routes++;return {accepted:true,path:{points:{coordinates:through(places)}},
+      statistics:{distanceMeters:12400,durationSeconds:13000,elevationGainMeters:420},limitations:['Routes are planning aids.']};},
+    reviewPlan:async context=>{seen.reviews++;return seen.reviews===1?revise:secondReview(context);}};
+  return {seen,deps};
+}
+
+test('a revision that cannot finish delivers the reviewed route as a partial match',async()=>{
+  // The model's correction turn is malformed, which ends planning.
+  const {seen,deps}=fixture({secondTurn:async()=>({steps:[call('x','not_a_tool',{})]})});
+  const result=await planDynamicResearch(request,deps);
+  assert.equal(result.accepted,true);assert.equal(result.plannerSource,'gemini_tools');
+  assert.deepEqual(result.places.map(p=>p.name),['Ilsefälle']);
+  assert.equal(result.statistics.distanceMeters,12400);
+  assert.equal(result.qualityReview.decision,'partial');assert.ok(result.qualityReview.remainingWishes.length>0);
+  assert.ok(result.limitations.includes(REVISION_UNFINISHED_LIMITATION));
+  assert.deepEqual(result.wishCoverage.items.map(i=>[i.wish,i.status]),[['waterfall','on_route']]);
+  assert.deepEqual([seen.routes,seen.reviews],[1,1],'no extra provider call');
+});
+
+test('without a pending revision, a reviewer rejection or a cancellation, nothing is delivered',async()=>{
+  // The reviewer rejects the revised itinerary: the earlier one is not offered instead.
+  const rejected=fixture({secondTurn:async seen=>seen.turns===2?{steps:[call('r2','route_itinerary',{placeIds:[peak.id]})]}:{steps:[]},
+    secondReview:async()=>({decision:'reject',summary:'Not defensible.',remainingWishes:['waterfall'],evidenceIds:[]})});
+  await assert.rejects(planDynamicResearch(request,rejected.deps),{code:'research_no_acceptable_route'});
+  // The caller cancels while the correction runs.
+  const controller=new AbortController();
+  const cancelled=fixture({secondTurn:async()=>{controller.abort();return {steps:[]};}});
+  await assert.rejects(planDynamicResearch(request,cancelled.deps,{signal:controller.signal}),{code:'request_cancelled'});
+  // No itinerary was ever reviewed: the failure stays a failure.
+  const never={...fixture({secondTurn:async()=>({steps:[]})}).deps,interact:async()=>({steps:[]})};
+  await assert.rejects(planDynamicResearch(request,never),{code:'model_did_not_finish_route'});
+});
+
+test('the overall deadline during the revision still delivers the reviewed route',async()=>{
+  const {DYNAMIC_LIMITS}=await import('../src/dynamicResearch/planner.js');
+  // The correction turn never answers; the planner's own deadline ends it.
+  const {deps}=fixture({secondTurn:()=>new Promise(()=>{})});
+  const started=Date.now();
+  // Long enough that a revision is still allowed when the review asks for it.
+  const result=await planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,deadlineMs:4000}});
+  assert.equal(result.qualityReview.decision,'partial');
+  assert.ok(result.limitations.includes(REVISION_UNFINISHED_LIMITATION));
+  assert.ok(Date.now()-started<8000);
+});
