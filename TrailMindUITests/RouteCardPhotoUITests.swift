@@ -142,8 +142,13 @@ final class RouteCardPhotoUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["route.stop.selected"].firstMatch.label.contains("3."))
             XCTAssertFalse(app.buttons["route.stop.marker.2"].exists)
             capture(app, "Selected stop map · " + mode)
-            app.buttons[language == "de" ? "Fertig" : "Done"].tap()
-            app.buttons["route.map.open"].tap()
+            let done = app.buttons[language == "de" ? "Fertig" : "Done"]
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 8))
+            let openMap = app.buttons["route.map.open"]
+            for _ in 0..<6 where !openMap.isHittable { app.swipeDown() }
+            XCTAssertTrue(openMap.isHittable)
+            openMap.tap()
             let first = app.buttons["route.stop.marker.1"]
             XCTAssertTrue(first.waitForExistence(timeout: 8))
             Thread.sleep(forTimeInterval: 1) // Allow MapKit camera/annotation layout to settle.
