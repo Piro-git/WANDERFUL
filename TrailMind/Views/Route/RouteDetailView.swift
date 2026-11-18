@@ -343,7 +343,7 @@ struct RouteDetailView: View {
                         appModel.savedRoutes.pendingRouteIDs.contains(route.id)
                             || appModel.savedRoutes.isPerformingAnyOperation
                     )
-                    .accessibilityLabel(appModel.savedRoutes.isSaved(route) ? "Remove from saved routes" : "Save route")
+                    .accessibilityLabel(appModel.savedRoutes.isSaved(route) ? LocalizedStringKey("Remove from saved routes") : LocalizedStringKey("Save route"))
                     .accessibilityIdentifier("route.saveToggle")
                 }
             }
@@ -1557,6 +1557,7 @@ private struct PlanningChip: View {
 
 private struct RouteShapingSummaryView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
 
     let summary: RouteShapingSummary
 
@@ -1582,7 +1583,7 @@ private struct RouteShapingSummaryView: View {
     }
 
     private func preferenceRow(
-        title: String,
+        title: LocalizedStringKey,
         preferences: [RouteShapingPreference],
         symbol: String,
         color: Color
@@ -1590,7 +1591,7 @@ private struct RouteShapingSummaryView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
-            Text("\(title): \(preferences.map(\.label).joined(separator: ", "))")
+            (Text(title) + Text(verbatim: ": \(preferences.map { RouteLocalizedCopy.shapingPreference($0, language: languageController.language) }.joined(separator: ", "))"))
                 .font(.caption)
                 .foregroundStyle(theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1696,7 +1697,7 @@ private struct VerifiedRouteCharacteristicsView: View {
         .accessibilityLabel(surfaceAccessibilityLabel)
     }
 
-    private func legendItem(label: String, value: String, color: Color) -> some View {
+    private func legendItem(label: LocalizedStringKey, value: String, color: Color) -> some View {
         HStack(spacing: 6) {
             Circle()
                 .fill(color)
@@ -1711,10 +1712,10 @@ private struct VerifiedRouteCharacteristicsView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label): \(value)")
+        .accessibilityLabel(Text("\(Text(label)): \(value)"))
     }
 
-    private func factRow(title: String, value: String, symbol: String) -> some View {
+    private func factRow(title: LocalizedStringKey, value: String, symbol: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol)
                 .font(.footnote.weight(.bold))
@@ -1735,7 +1736,7 @@ private struct VerifiedRouteCharacteristicsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title): \(value)")
+        .accessibilityLabel(Text("\(Text(title)): \(value)"))
     }
 
     private var surfaceLegendLayout: AnyLayout {

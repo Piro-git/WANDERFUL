@@ -43,6 +43,16 @@ struct TrailBuddyReviewView: View {
         case "profile", "about", "privacy", "help": ProfilePreferencesView()
         case "trail-profile":
             HikingProfileEditorView(profile: HikingPreferenceProfileV1()) { _ in true }
+        case "trail-profile-summary":
+            ScrollView {
+                HikingProfileSummaryView(profile: HikingPreferenceProfileV1(
+                    defaultActivity: .hiking,
+                    comfortableOuting: .durationMinutes(minimum: 60, maximum: 120),
+                    preferredRouteShape: .loop,
+                    requestedExperiences: [.viewpoints, .forest],
+                    softAvoidances: [.steepClimbs]
+                )).padding()
+            }
         case "account":
             NavigationStack { AccountView(store: account, authenticator: AppleAccountAuthenticator()) }
         case "language": AppLanguageSelectionView()

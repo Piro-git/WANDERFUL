@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  OutdoorResearchExecutorError
+  OutdoorResearchExecutorError,
+  derivePreferredHighlightDistanceMetersV1,
+  highlightDistanceFitMetersV1
 } from "../src/outdoorResearch/executorPolicy.js";
 import {
   assembleAdventureResearchDossierV1
@@ -349,7 +351,10 @@ describe("outdoor research executor and dossier assembler", () => {
         result.dossier.candidateHighlights.map((candidate) =>
           candidate.highlightCategory
         ),
-        ["viewpoint", "viewpoint", "waterfall"]
+        // No requested experience, so all share one tier and the order is
+        // the fit to the requested loop: the 1.6 km waterfall precedes the
+        // viewpoints at 1.2 km and 800 m.
+        ["waterfall", "viewpoint", "viewpoint"]
       );
       for (const candidate of result.dossier.candidateHighlights) {
         assert.deepEqual(
@@ -802,7 +807,9 @@ describe("outdoor research executor and dossier assembler", () => {
     assert.equal(result.dossier.expiresAt, "2026-07-25T10:00:00.000Z");
   });
 
-  it("orders candidates by request tier, verified distance, then UUID", async () => {
+  it("orders candidates by request tier, fit to the requested loop, then UUID", async () => {
+    // readyIntent asks for 12-14 km, so highlights near 2.6 km from the start
+    // fit best: within the viewpoint tier the 1.2 km one precedes the 800 m one.
     const result = await researchOutdoorAdventureV1(
       readyIntent(),
       dependencies(fakeRepository())
@@ -810,13 +817,58 @@ describe("outdoor research executor and dossier assembler", () => {
     assert.deepEqual(
       result.dossier.candidateHighlights.map((candidate) => candidate.entityId),
       [
-        HIGHLIGHT_IDS.viewpointNear,
         HIGHLIGHT_IDS.viewpointFar,
+        HIGHLIGHT_IDS.viewpointNear,
         HIGHLIGHT_IDS.waterfall,
         HIGHLIGHT_IDS.peak,
         HIGHLIGHT_IDS.hut
       ]
     );
+  });
+
+  it("puts a feature with a mapped name ahead of a better-fitting anonymous one", async () => {
+    const highlightRows = defaultHighlightRows().map((row) => ({
+      ...row,
+      has_mapped_name: row.entity_id === HIGHLIGHT_IDS.viewpointNear
+    }));
+    const result = await researchOutdoorAdventureV1(
+      readyIntent(),
+      dependencies(fakeRepository({ highlightRows }))
+    );
+    assert.deepEqual(
+      result.dossier.candidateHighlights
+        .filter((candidate) => candidate.highlightCategory === "viewpoint")
+        .map((candidate) => candidate.entityId),
+      [HIGHLIGHT_IDS.viewpointNear, HIGHLIGHT_IDS.viewpointFar]
+    );
+  });
+
+  it("keeps nearest-first order when the request names no distance", async () => {
+    const result = await researchOutdoorAdventureV1(
+      readyIntent({ distanceRangeKm: null }),
+      dependencies(fakeRepository())
+    );
+    assert.deepEqual(
+      result.dossier.candidateHighlights
+        .filter((candidate) => candidate.highlightCategory === "viewpoint")
+        .map((candidate) => candidate.entityId),
+      [HIGHLIGHT_IDS.viewpointNear, HIGHLIGHT_IDS.viewpointFar]
+    );
+  });
+
+  it("derives the preferred highlight distance from the requested loop only", () => {
+    assert.equal(
+      derivePreferredHighlightDistanceMetersV1({
+        distanceRangeKm: { min: 12, max: 14 }
+      }),
+      2_600
+    );
+    assert.equal(
+      derivePreferredHighlightDistanceMetersV1({ distanceRangeKm: null }),
+      null
+    );
+    assert.equal(highlightDistanceFitMetersV1(800, 2_600), 1_800);
+    assert.equal(highlightDistanceFitMetersV1(800, null), 800);
   });
 
   it("deduplicates one entity discovered by overlapping must-have and preference operations", async () => {
@@ -828,8 +880,8 @@ describe("outdoor research executor and dossier assembler", () => {
       .filter((candidate) => candidate.highlightCategory === "viewpoint")
       .map((candidate) => candidate.entityId);
     assert.deepEqual(viewpointIds, [
-      HIGHLIGHT_IDS.viewpointNear,
-      HIGHLIGHT_IDS.viewpointFar
+      HIGHLIGHT_IDS.viewpointFar,
+      HIGHLIGHT_IDS.viewpointNear
     ]);
     assert.equal(new Set(result.dossier.evidenceClaims.map((claim) =>
       claim.claimId)).size, result.dossier.evidenceClaims.length);

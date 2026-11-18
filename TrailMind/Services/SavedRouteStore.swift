@@ -774,16 +774,20 @@ nonisolated private struct PersistedRoute: Codable {
 nonisolated private struct PersistedDynamicRouteOutcome: Codable {
     let isPartial: Bool
     let hasUnresolvedWishes: Bool
+    /// Optional so records saved before this field existed still load.
+    let selectedByApplication: Bool?
 
     @MainActor init(_ outcome: DynamicRouteOutcome) {
         isPartial = outcome.isPartial
         hasUnresolvedWishes = outcome.hasUnresolvedWishes
+        selectedByApplication = outcome.selectedByApplication ? true : nil
     }
 
     @MainActor var value: DynamicRouteOutcome {
         get throws {
             guard !isPartial || hasUnresolvedWishes else { throw PersistedRouteError.invalidRecord }
-            return DynamicRouteOutcome(isPartial: isPartial, hasUnresolvedWishes: hasUnresolvedWishes)
+            return DynamicRouteOutcome(isPartial: isPartial, hasUnresolvedWishes: hasUnresolvedWishes,
+                                       selectedByApplication: selectedByApplication ?? false)
         }
     }
 }

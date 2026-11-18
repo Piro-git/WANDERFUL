@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {circuitFixture} from './helpers/circuitFixture.js';
 import {createDynamicItineraryRouter} from '../src/dynamicResearch/routing.js';
-import {createDynamicCircuitRouter,circuitShapingPlaces,buildCircuitCandidates,measuredStreetShare} from '../src/dynamicResearch/circuitRouting.js';
+import {createDynamicCircuitRouter,circuitShapingPlaces,buildCircuitCandidates,measuredStreetShare,routeCharacter,characterWeaknesses,betterCharacter} from '../src/dynamicResearch/circuitRouting.js';
 import {routeError} from '../src/routing/routeErrors.js';
 
 async function run(f,{required=[],maximum=3,providerFailure,abortAfter,missFirst=false}={}) {
@@ -91,7 +91,7 @@ test('street share is measured by length from complete road_class details, unkno
   assert.equal(measuredStreetShare({points:{coordinates},details:{}}),null);
 });
 
-async function runWithShares(shares,{maximum=3,activityType}={}) {
+async function runWithShares(shares,{maximum=5,activityType}={}) {
   const f=circuitFixture();if(activityType)f.request.intent.activityType=activityType;
   const coordinates=[[10,51],[10.001,51],[10.002,51]];let used=0,calls=0;
   // Measured stand-in: every circuit is accepted with the given street share (null = no details).
@@ -117,6 +117,57 @@ test('a loop along streets is kept as fallback while a distinct circuit on trail
   assert.equal((await runWithShares([1],{activityType:'biking'})).used,1,'bike routes may use quiet roads');
 });
 
+// Measured stand-in: every circuit is accepted on trails with the given retraced share and climb.
+async function runWithCharacter(routes,{intent={},preferences,maximum=5}={}) {
+  const f=circuitFixture();const request={...f.request,intent:{...f.request.intent,...intent},...(preferences?{preferences}:{})};
+  const coordinates=[[10,51],[10.001,51],[10.002,51]];let used=0,calls=0;
+  const router=createDynamicCircuitRouter({route:async()=>{
+    const {repeat=0,gain=0,km=request.intent.targetDistanceKm}=routes[calls++];
+    return {accepted:true,stopVisits:[],path:{points:{coordinates},details:{road_class:[[0,2,'path']]}},metrics:{backtrackingRatio:repeat},
+      statistics:{distanceMeters:km*1000,durationSeconds:3600,elevationGainMeters:gain*km},call:calls};
+  }});
+  const result=await router({request,places:f.places,registeredPlaces:f.places},
+    {remainingCandidates:maximum,reserveCandidate:()=>{assert.ok(used<maximum);used++;return true;}});
+  return {result,used};
+}
+
+test('a loop that retraces much of its way is kept while a distinct circuit is tried',async()=>{
+  const cleaner=await runWithCharacter([{repeat:0.4},{repeat:0.1}]);
+  assert.equal(cleaner.used,2);assert.equal(cleaner.result.call,2,'the circuit with a separate return wins');
+  assert.equal((await runWithCharacter([{repeat:0.2}])).used,1,'a modest overlap needs no extra routing');
+  // A later circuit must be materially better; a few metres never replace the first accepted one.
+  const same=await runWithCharacter([{repeat:0.29},{repeat:0.27},{repeat:0.26}]);
+  assert.equal(same.used,3);assert.equal(same.result.call,1);
+  assert.equal((await runWithCharacter([{repeat:0.4},{repeat:0.4}],{maximum:4})).result.accepted,true,'an accepted route is never lost');
+  // Wish repair and one revision keep their route calls: with three left, no extra circuit.
+  assert.equal((await runWithCharacter([{repeat:0.4},{repeat:0.1}],{maximum:3})).used,1);
+  assert.equal((await runWithShares([1,0],{maximum:3})).used,1);
+});
+
+test('measured climb counts only when the request asks for gentle terrain',async()=>{
+  assert.equal((await runWithCharacter([{gain:90},{gain:20}])).used,1,'climb is no weakness without such a wish');
+  for(const options of [{intent:{difficulty:'easy'}},
+    {preferences:{desiredFeatures:[],avoidFeatures:['steepClimbs'],targetDurationMinutes:null,distanceOrigin:'prompt',preferenceOrigin:'prompt'}}]) {
+    const gentle=await runWithCharacter([{gain:90},{gain:20}],options);
+    assert.equal(gentle.used,2);assert.equal(gentle.result.call,2,'the gentler circuit wins');
+  }
+  // Asked-for gentleness outranks a cleaner loop shape.
+  const steepButClean=await runWithCharacter([{gain:60,repeat:0.3},{gain:90,repeat:0},{gain:62,repeat:0.3}],{intent:{difficulty:'easy'}});
+  assert.equal(steepButClean.result.call,1);
+});
+
+test('route character is compared in fixed steps and unknown is never a difference',()=>{
+  const f=circuitFixture(),path={points:{coordinates:[[10,51],[10.001,51]]},details:{road_class:[]}};
+  const unknown=routeCharacter({path},f.request);
+  assert.deepEqual([unknown.street,unknown.repeat,unknown.gainPerKm],[null,null,null]);
+  assert.deepEqual(characterWeaknesses(unknown),[]);
+  const c=(street,repeat)=>({gainPerKm:null,street,repeat,deviation:null});
+  assert.equal(betterCharacter(c(0.1,0.4),c(0.5,0)),true,'streets weigh more than a retraced path');
+  assert.equal(betterCharacter(c(0.42,0),c(0.44,0)),false);assert.equal(betterCharacter(c(null,0.1),c(0.9,0.1)),false);
+  assert.equal(betterCharacter(c(null,0.1),c(0.9,0.3)),true);
+  assert.deepEqual(characterWeaknesses({gainPerKm:60,street:0.5,repeat:0.3,deviation:0}),['steep','street','repeat']);
+});
+
 test('a street-bound loop from the real itinerary router still comes back when no other circuit is accepted',async()=>{
   const f=circuitFixture();let calls=0;
   const router=createDynamicCircuitRouter({route:createDynamicItineraryRouter({provider:{route:async request=>{
@@ -124,6 +175,7 @@ test('a street-bound loop from the real itinerary router still comes back when n
     if(++calls===1)for(const path of response.paths)path.details.road_class=[[0,path.points.coordinates.length-1,'residential']];
     return response;
   }}})});
-  const result=await router({request:f.request,places:f.places,registeredPlaces:f.places},{remainingCandidates:3,reserveCandidate:()=>true});
+  // The planner's full route budget: three circuits fit before the reserved repair calls.
+  const result=await router({request:f.request,places:f.places,registeredPlaces:f.places},{remainingCandidates:5,reserveCandidate:()=>true});
   assert.equal(result.accepted,true);assert.equal(measuredStreetShare(result.path),1);assert.equal(calls,3);
 });

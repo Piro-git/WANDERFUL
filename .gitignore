@@ -38,3 +38,7 @@ backend/**/*.osc
 # Generated identity proof binds the committed backend; never publish its old receipt.
 backend/.campaign-source-proof.json
 Configuration/PersonalTest.xcconfig
+
+# Route quality bench outputs (measurements of live provider runs)
+backend/evaluation/routeQualityBench/results/
+backend/node_modules

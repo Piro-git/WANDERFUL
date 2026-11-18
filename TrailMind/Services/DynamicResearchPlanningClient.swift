@@ -388,6 +388,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             if let summary = understanding.summary { restated["summary"] = summary }
             // Present only when the intent step returned them, which proves the backend accepts them.
             if !understanding.wishKinds.isEmpty { restated["wishKinds"] = understanding.wishKinds.map(\.rawValue) }
+            if !understanding.requiredWishKinds.isEmpty {
+                restated["requiredWishKinds"] = understanding.requiredWishKinds.map(\.rawValue)
+            }
             if !understanding.namedTrails.isEmpty { restated["namedTrails"] = understanding.namedTrails }
             body["understanding"] = restated
         }
@@ -401,7 +404,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               object["schemaVersion"] as? Int == 3, object["state"] as? String == "routed",
               let result = object["route"] as? [String: Any], result["accepted"] as? Bool == true,
-              result["plannerSource"] as? String == "gemini_tools",
+              // Stops chosen by the planning model, or by the backend itself from the same
+              // researched places when the model could not finish.
+              ["gemini_tools", "application_selection"].contains(result["plannerSource"] as? String ?? ""),
               result["geometryProvider"] as? String == "graphhopper",
               result["path"] is [String: Any] else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let primary = try validateRoute(result, request: request, start: start, end: end, context: context,
@@ -435,6 +440,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               (0...3).contains(places.count), (request.routeType != .loop || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
         guard Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        let selectedByApplication = variant == nil && result["plannerSource"] as? String == "application_selection"
         let pathData = try JSONSerialization.data(withJSONObject: ["provider": "graphhopper", "paths": [path]])
         var route = try GraphHopperClient.verifiedBackendRoute(fromSinglePathResponse: pathData,
             requestedStart: start, requestedEnd: end ?? start, planningRequest: request, limits: .standard)
@@ -514,7 +520,8 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             }
             // Free model prose has no independently verified claim mapping. Validate
             // the envelope, but never promote summary/remainingWishes to route facts.
-            route.dynamicRouteOutcome = DynamicRouteOutcome(isPartial: decision == "partial", hasUnresolvedWishes: !remaining.isEmpty)
+            route.dynamicRouteOutcome = DynamicRouteOutcome(isPartial: decision == "partial", hasUnresolvedWishes: !remaining.isEmpty,
+                                                            selectedByApplication: selectedByApplication)
         } else if requiresWebResearch {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
         }
@@ -545,7 +552,8 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             if let label = ResearchRouteVariant.Label(rawValue: raw), !labels.contains(label) { labels.append(label) }
         }
         if variant == nil {
-            route.dynamicRouteOutcome = route.dynamicRouteOutcome ?? DynamicRouteOutcome(isPartial: false, hasUnresolvedWishes: false)
+            route.dynamicRouteOutcome = route.dynamicRouteOutcome ?? DynamicRouteOutcome(isPartial: false, hasUnresolvedWishes: false,
+                                                                                         selectedByApplication: selectedByApplication)
         }
         // Compatibility copy for non-UI consumers; views render the typed state
         // using the current interface language instead of persisting a translation.

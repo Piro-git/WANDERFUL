@@ -154,6 +154,10 @@ function prepareAttempt(plan, proposal, proposalIndex, requestValidator) {
       profile: "foot",
       routeType: "loop",
       points,
+      preferences: routePreferences(plan.normalizedIntent),
+      // Highlights are access points on the trail network, so the route
+      // should continue past them instead of turning back the way it came.
+      passThrough: true,
       locale: "en",
       includeElevation: true,
       includeInstructions: true,
@@ -168,6 +172,20 @@ function prepareAttempt(plan, proposal, proposalIndex, requestValidator) {
     provenance,
     request,
     intentDistanceRangeKm: plan.normalizedIntent.distanceRangeKm
+  };
+}
+
+// The stated request shapes the routed line itself, not only which highlights
+// are chosen. Only avoidances the route engine has a fixed statement for are
+// forwarded; everything else stays a requested preference.
+function routePreferences(intent) {
+  const avoided = new Set(intent.avoidedExperiences);
+  const avoid = [];
+  if (avoided.has("major_roads")) avoid.push("majorRoads");
+  if (avoided.has("steep_climbs")) avoid.push("steepClimbs");
+  return {
+    activityType: intent.activity === "trail_running" ? "trailRunning" : "hiking",
+    avoid
   };
 }
 

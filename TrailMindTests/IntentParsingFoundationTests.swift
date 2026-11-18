@@ -417,6 +417,31 @@ final class IntentParsingFoundationTests: XCTestCase {
         XCTAssertEqual(debugInfo.parserMode, .remoteWithLocalFallback)
     }
 
+    func testRemoteParserDecodesExperiencesAndElevationLimit() async throws {
+        let provider = RemoteAIIntentParsingProvider(
+            baseURL: URL(string: "http://127.0.0.1:3000"),
+            authorizer: FakeIntentAuthorizer(),
+            dataLoader: { _ in
+                (
+                    Self.remoteIntentDataWithExperiences(),
+                    Self.httpResponse(statusCode: 200)
+                )
+            }
+        )
+
+        let intent = try await provider.parseIntent(
+            rawPrompt: "12 km Runde ab Ilsenburg, unbedingt mit Wasserfall, gern mit Gipfel, max 600 hm"
+        )
+
+        XCTAssertEqual(
+            intent.mustHaveResearchExperiences,
+            [MustHaveResearchExperienceConstraint(experience: .waterfall)]
+        )
+        // Unknown values are dropped and a must-have is not repeated.
+        XCTAssertEqual(intent.preferredResearchExperiences, [.peak])
+        XCTAssertEqual(intent.maximumElevationGainMeters, 600)
+    }
+
     func testRemoteParserRefreshesARejectedSessionOnce() async throws {
         let authorizer = SequencedIntentAuthorizer()
         let requests = RequestCounter()
@@ -860,6 +885,32 @@ final class IntentParsingFoundationTests: XCTestCase {
               "rawPrompt": "Ich will eine entspannte 15 km Rundwanderung um Schierke mit wenig gleicher Strecke zurück",
               "parserSource": "remoteAI",
               "confidence": 0.78
+            }
+            """.utf8
+        )
+    }
+
+    private nonisolated static func remoteIntentDataWithExperiences() -> Data {
+        Data(
+            """
+            {
+              "activityType": "hiking",
+              "routeType": "loop",
+              "startLocationQuery": "Ilsenburg",
+              "endLocationQuery": null,
+              "regionQuery": null,
+              "targetDistanceKm": 12,
+              "targetDurationMinutes": null,
+              "difficulty": null,
+              "desiredFeatures": ["water"],
+              "avoidFeatures": [],
+              "mustHaveExperiences": ["waterfall"],
+              "preferredExperiences": ["waterfall", "peak", "castle"],
+              "maxElevationGainMeters": 600,
+              "transportMode": "walking",
+              "rawPrompt": "12 km Runde ab Ilsenburg, unbedingt mit Wasserfall, gern mit Gipfel, max 600 hm",
+              "parserSource": "remoteAI",
+              "confidence": 0.86
             }
             """.utf8
         )

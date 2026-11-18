@@ -429,7 +429,7 @@ struct RouteGuidanceView: View {
         }
     }
 
-    private func metric(value: String, label: String) -> some View {
+    private func metric(value: String, label: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(value)
                 .font(.headline.weight(.bold))
@@ -441,7 +441,7 @@ struct RouteGuidanceView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label): \(value)")
+        .accessibilityLabel(Text("\(Text(label)): \(value)"))
     }
 
     private var safetyLine: some View {
@@ -581,8 +581,8 @@ struct RouteGuidanceView: View {
     }
 
     private func terminalContent(
-        title: String,
-        message: String,
+        title: LocalizedStringKey,
+        message: LocalizedStringKey,
         symbol: String,
         color: Color
     ) -> some View {
@@ -607,8 +607,8 @@ struct RouteGuidanceView: View {
     }
 
     private func infoBanner(
-        title: String,
-        message: String,
+        title: LocalizedStringKey,
+        message: LocalizedStringKey,
         symbol: String,
         color: Color,
         identifier: String? = nil

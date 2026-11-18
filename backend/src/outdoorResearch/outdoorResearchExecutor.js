@@ -7,6 +7,7 @@ import {
 } from "./evidenceClaimTransformation.js";
 import {
   boundedExecutorTimeout,
+  derivePreferredHighlightDistanceMetersV1,
   deriveResearchSearchRadiusMetersV1,
   OUTDOOR_RESEARCH_EXECUTOR_POLICY_V1,
   OutdoorResearchExecutorError,
@@ -218,6 +219,8 @@ async function executeOperation(
       entityCategories: operation.entityCategories,
       predicates: operation.predicates,
       searchRadiusMeters,
+      preferredDistanceMeters:
+        derivePreferredHighlightDistanceMetersV1(intent),
       limit: OUTDOOR_RESEARCH_EXECUTOR_POLICY_V1.maximumHighlightsPerOperation
     });
     validateRowArray(rows);
@@ -271,6 +274,9 @@ function assertionRecord(row, operation, snapshot, geographic) {
     entityCategory: row.entity_category,
     coordinate,
     distanceMeters,
+    // Whether OSM maps a name for the feature. Used for ordering only; it is
+    // never presented as a statement about quality.
+    hasMappedName: geographic && row.has_mapped_name === true,
     relationship: false
   });
 }

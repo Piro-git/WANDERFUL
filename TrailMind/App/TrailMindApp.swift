@@ -42,7 +42,19 @@ struct TrailMindApp: App {
         resolvedAppModel = Self.makeProductionAppModel()
         #endif
         _appModel = State(initialValue: resolvedAppModel)
+        #if DEBUG && targetEnvironment(simulator)
+        if uiTestComposition != nil && ProcessInfo.processInfo.arguments.contains("--trailmind-ui-language-onboarding") {
+            // Isolated test defaults make the production root start at language selection.
+            let suite = "com.trailmind.ui-tests.language-onboarding"
+            let defaults = UserDefaults(suiteName: suite)!
+            defaults.removePersistentDomain(forName: suite)
+            _languageController = State(initialValue: AppLanguageController(defaults: defaults))
+        } else {
+            _languageController = State(initialValue: AppLanguageController())
+        }
+        #else
         _languageController = State(initialValue: AppLanguageController())
+        #endif
         #if DEBUG && targetEnvironment(simulator)
         _premiumAccess = State(
             initialValue: uiTestComposition?.premiumAccess ??
@@ -151,6 +163,9 @@ struct TrailMindApp: App {
         } else {
             #if targetEnvironment(simulator)
             if let uiTestComposition {
+                if ProcessInfo.processInfo.arguments.contains("--trailmind-ui-language-onboarding") {
+                    productionRootView
+                } else {
                 Group {
                     switch uiTestComposition.startDestination {
                     case .onboarding:
@@ -190,6 +205,7 @@ struct TrailMindApp: App {
                     \.routeGuidanceDependencies,
                     uiTestComposition.guidanceDependencies
                 )
+                }
             } else {
                 productionRootView
             }

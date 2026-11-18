@@ -221,10 +221,10 @@ struct VerifiedResearchHighlightsView: View {
           )
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(
-            "\(highlight.title). \(highlight.evidenceLabel)"
+            Text(verbatim: "\(highlight.title). \(highlight.evidenceLabel)")
               + (highlight.isMustHave
-                ? ". Requested must-have"
-                : "")
+                ? Text(". Requested must-have")
+                : Text(verbatim: ""))
           )
           .accessibilityIdentifier(
             "research.detail.highlight.\(highlight.id)"
@@ -302,8 +302,8 @@ struct RouteResearchLimitationsView: View {
           } label: {
             Label(
               showsAll
-                ? "Show fewer"
-                : "Show all \(limitations.count) limitations",
+                ? LocalizedStringKey("Show fewer")
+                : LocalizedStringKey("Show all \(limitations.count) limitations"),
               systemImage: showsAll
                 ? "chevron.up"
                 : "chevron.down"
@@ -315,7 +315,7 @@ struct RouteResearchLimitationsView: View {
           }
           .buttonStyle(.plain)
           .accessibilityValue(
-            showsAll ? "Expanded" : "Collapsed"
+            showsAll ? LocalizedStringKey("Expanded") : LocalizedStringKey("Collapsed")
           )
           .accessibilityIdentifier(
             ResearchPresentationAccessibilityID
