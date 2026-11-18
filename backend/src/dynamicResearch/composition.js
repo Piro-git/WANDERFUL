@@ -3,7 +3,7 @@ import {createGenericConditionLookup,createGeminiConditionExtraction} from './ge
 import {createSourceDocumentLookup} from './sourceDocuments.js';
 import {createGeminiQualityReview} from './quality.js';
 import {createGeminiGuideNarrator} from './guideStory.js';
-import {createAccessLookup} from './access.js';
+import {createAccessLookup,createNearbyAccessLookup} from './access.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
@@ -59,6 +59,9 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
       catch(error){if(options?.signal?.aborted||!accessOutage(error))throw error;}
       return input.places.map(p=>checked.find(c=>c.placeId===p.id)??unknownAccess(p,'source_unavailable'));
     },
+    // Junctions around stops that are not on a mapped path, for loop shaping only.
+    // Outages are tolerated by the planner; the itinerary is then routed as before.
+    nearbyAccess:createNearbyAccessLookup({fetchImpl,userAgent}),
     conditions:createConditionLookup({fetchImpl,userAgent}),
     reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl}),
     // Optional rewording of the guide story; off unless explicitly enabled. Every
