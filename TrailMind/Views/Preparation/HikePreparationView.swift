@@ -443,13 +443,18 @@ struct HikePreparationView: View {
                 .tracking(0.4)
                 .foregroundStyle(WanderfulSticker.forest)
             if case .water = highlight { waterStepper }
+            Button(copy.text("Not needed", "Brauche ich nicht")) { exclude(item) }
+                .font(.footnote.weight(.semibold))
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("preparation.exclude." + item.id)
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
     private var waterStepper: some View {
         Stepper(value: Binding(get: { waterLitres }, set: { state.waterLitres = $0; persist() }), in: 0.5...10, step: 0.5) {
-            Text(copy.text("Your amount", "Deine Menge")).font(.footnote.weight(.bold))
+            Text(copy.text("Your amount", "Deine Menge") + " · " + litres(waterLitres))
+                .font(.footnote.weight(.bold))
         }
         .accessibilityValue(litres(waterLitres))
         .padding(.top, 4)
@@ -578,6 +583,16 @@ struct HikePreparationView: View {
                         ForEach(Array(visible.enumerated()), id: \.element.id) { index, item in
                             if index > 0 { rowDivider }
                             row(item)
+                            if item.id == "water" {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(reason(.water(litres: waterLitres)))
+                                        .font(.footnote)
+                                    waterStepper
+                                }
+                                .foregroundStyle(WanderfulSticker.ink)
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 8)
+                            }
                         }
                     }
                     .wanderfulSticker(WanderfulSticker.cream)
@@ -648,7 +663,7 @@ struct HikePreparationView: View {
                 isExpanded: expandedID == item.id, copy: copy,
                 toggle: { toggle(item) },
                 expand: { withAnimation(reduceMotion ? nil : .snappy) { expandedID = expandedID == item.id ? nil : item.id } },
-                exclude: { state.statuses[item.id] = .excluded; packedThisVisit.remove(item.id); persist() },
+                exclude: { exclude(item) },
                 edit: item.id.hasPrefix("custom.") ? { editor = item; draft = item.label } : nil)
     }
 
@@ -873,6 +888,12 @@ struct HikePreparationView: View {
     }
 
     // MARK: Actions & formatting
+
+    private func exclude(_ item: PreparationItem) {
+        state.statuses[item.id] = .excluded
+        packedThisVisit.remove(item.id)
+        persist()
+    }
 
     private func toggle(_ item: PreparationItem) {
         let packed = state.status(item.id) != .packed

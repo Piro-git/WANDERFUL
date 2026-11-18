@@ -116,8 +116,15 @@ final class DynamicEvidenceUITests: XCTestCase {
             let item = app.buttons["preparation.item.water"]
             for _ in 0..<6 where !item.isHittable { app.swipeUp() }
             XCTAssertEqual(item.label, water)
+            let unpacked = language == "de" ? "Nicht gepackt" : "Not packed"
+            let initialValue = item.value as? String
+            XCTAssertTrue([packed, unpacked].contains(initialValue ?? ""))
             item.tap()
-            XCTAssertEqual(item.value as? String, packed)
+            XCTAssertEqual(item.value as? String, initialValue == packed ? unpacked : packed)
+            item.tap()
+            XCTAssertEqual(item.value as? String, initialValue)
+            let exclude = app.buttons["preparation.exclude.water"]
+            XCTAssertTrue(exclude.exists)
             let attachment = XCTAttachment(screenshot: app.screenshot())
             attachment.name = "Packing list · " + language
             attachment.lifetime = .keepAlways
