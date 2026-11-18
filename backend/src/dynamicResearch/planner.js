@@ -417,16 +417,19 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const path=c.measured.path?.points?.coordinates;
     const localConditions=path?conditionsForRoute(path,c.selected):c.measured.localConditions;
     if(!localConditions||localConditions.blockingNoticeIds.length)return null;
+    // Recomputed, not the saved check: the revision may have looked up more wishes
+    // (a named destination it could not find must still be reported).
+    const coverage=wishCoverageFor(c.selected,c.measured);
     const sourcedPlaces=c.selected.map(place=>{const {routingTargets,...access}=place.access??{};
       return {...place,...(place.access?{access}:{}),photo:completedMedia.get(place.id)?.photo??null};});
-    const guideFacts=buildGuideFacts({request,coverage:c.coverage,path:c.measured.path,statistics:c.measured.statistics,selectedPlaces:sourcedPlaces,
+    const guideFacts=buildGuideFacts({request,coverage:coverage,path:c.measured.path,statistics:c.measured.statistics,selectedPlaces:sourcedPlaces,
       places:[...places.values()],localConditions,placeEvidence});
     const told=guideFacts?routeGuide(guideFacts,null):null;
     return {...c.measured,routeId:c.routeId,places:sourcedPlaces,localConditions,
       limitations:[...(c.measured.limitations??[]),REVISION_UNFINISHED_LIMITATION],
       // The reviewer did not accept this itinerary as complete.
-      qualityReview:publicQualityReview({...c.qualityReview,decision:'partial'},{statistics:c.measured.statistics,coverage:c.coverage,request,guide:told?.guide??null}),
-      ...(told?{guide:told.guide}:{}),wishCoverage:publicWishCoverage(c.coverage),
+      qualityReview:publicQualityReview({...c.qualityReview,decision:'partial'},{statistics:c.measured.statistics,coverage:coverage,request,guide:told?.guide??null}),
+      ...(told?{guide:told.guide}:{}),wishCoverage:publicWishCoverage(coverage),
       ...(c.finalWeb?{webResearch:c.finalWeb}:{}),plannerSource:'gemini_tools',counts:{...counts}};
   };
   const fallbackEligible=error=>{

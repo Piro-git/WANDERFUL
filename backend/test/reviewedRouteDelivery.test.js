@@ -64,3 +64,12 @@ test('the overall deadline during the revision still delivers the reviewed route
   assert.ok(result.limitations.includes(REVISION_UNFINISHED_LIMITATION));
   assert.ok(Date.now()-started<8000);
 });
+
+test('a named destination the revision could not find is still reported',async()=>{
+  const {deps}=fixture({secondTurn:async seen=>seen.turns===2?{steps:[call('n','resolve_named_place',{name:'Wilseder Berg',radiusMeters:9000})]}:{steps:[]}});
+  deps.resolve=async()=>({state:'no_match_in_region'});
+  const result=await planDynamicResearch(request,deps);
+  assert.equal(result.qualityReview.decision,'partial');
+  const missing=result.wishCoverage.items.find(i=>i.wish==='Wilseder Berg');
+  assert.deepEqual([missing?.status,missing?.reason],['not_found','no_match']);
+});
