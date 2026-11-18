@@ -319,7 +319,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // per request; failure or an empty answer leaves routing exactly as before.
   const nearbyChecked=new Set();
   const inspectNearbyTargets=async selected=>{
-    if(typeof deps.nearbyAccess!=='function'||accessUnavailable||request.intent.routeType!=='loop')return;
+    if(typeof deps.nearbyAccess!=='function'||accessUnavailable||deps.accessSourceState?.()==='unavailable'||request.intent.routeType!=='loop')return;
     const isolated=selected.filter(p=>p&&!nearbyChecked.has(p.id)&&p.routingRole!=='shaping'&&validCoordinate(p.coordinate)&&
       !failedPlaces.has(p.id)&&p.access?.state!=='excluded'&&!(p.access?.routingTargets?.length));
     if(!isolated.length)return;

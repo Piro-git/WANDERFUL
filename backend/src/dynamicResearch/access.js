@@ -148,7 +148,8 @@ export function assessNearbyTargets(places,payload,{activityType='hiking',now=Da
   buildNearbyAccessQuery(places);
   const parsed=accessRecords(payload,now,NEARBY_ACCESS_LIMITS.elements);
   const junctions=documentedJunctions(parsed,evidenceOf(parsed,now,activityType),activityType);
-  return places.map(place=>({placeId:place.id,routingTargets:spreadTargets(place,junctions)}));
+  // Marked so loop shaping can keep a plain attempt when only such hints exist.
+  return places.map(place=>({placeId:place.id,routingTargets:spreadTargets(place,junctions).map(t=>({...t,origin:'nearby_paths'}))}));
 }
 export function createNearbyAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');

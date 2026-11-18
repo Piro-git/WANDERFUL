@@ -93,3 +93,23 @@ test('a failing or empty nearby lookup routes the summit exactly as before',asyn
     assert.equal(result.accepted,true);assert.deepEqual(seen.routed,[[summit.id]]);
   }
 });
+
+test('nearby hints never use up the attempt for the original itinerary',async()=>{
+  const {createDynamicCircuitRouter}=await import('../src/dynamicResearch/circuitRouting.js');
+  // Every shaped circuit fails; only the summit alone can be routed.
+  const {seen,deps:d}=deps({nearby:({places})=>assessNearbyTargets(places,payload,{now})});
+  const plainRoute=d.route;
+  d.route=async input=>input.places.length>1?(seen.routed.push(input.places.map(p=>p.id)),{accepted:false,reasonCode:'route_connection_not_found'}):plainRoute(input);
+  d.routeCandidates=createDynamicCircuitRouter({route:d.route});
+  const result=await planDynamicResearch(request,d);
+  assert.equal(result.accepted,true);
+  assert.deepEqual(seen.routed.at(-1),[summit.id]);
+  assert.ok(seen.routed.length<=3);
+});
+
+test('after an access outage in the request the nearby source is not asked again',async()=>{
+  const {seen,deps:d}=deps({nearby:({places})=>assessNearbyTargets(places,payload,{now})});
+  d.accessSourceState=()=>'unavailable';
+  const result=await planDynamicResearch(request,d);
+  assert.equal(result.accepted,true);assert.equal(seen.nearby,0);
+});

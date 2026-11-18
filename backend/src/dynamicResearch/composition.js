@@ -32,7 +32,7 @@ export function createCurrentInformationDependency({env,fetchImpl,observeResearc
   });
 }
 
-const accessOutage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
+const isAccessOutage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
 
 export function createDynamicDependencies({callBudget,env,fetchImpl,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay}) {
   const config=selectedPlanningConfiguration(env);
@@ -42,6 +42,9 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const route=createDynamicItineraryRouter({provider,onPrivateReplay});
   const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent});
+  // Set when the public access source refused or timed out in this request; the
+  // nearby lookup reads the same source and is then not asked again.
+  let accessOutage=false;
   return {
     ...(callBudget?{callBudget}:{}),
     ...(webResearchEnabled ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse})} : {}),
@@ -56,12 +59,13 @@ export function createDynamicDependencies({callBudget,env,fetchImpl,provider,web
       // refusing or overloaded, access stays explicitly unknown instead of
       // failing a plan whose places came from the self-hosted copy.
       try{checked=mapped.length&&sources.state()!=='named_fallback'?await access({...input,places:mapped},options):[];}
-      catch(error){if(options?.signal?.aborted||!accessOutage(error))throw error;}
+      catch(error){if(options?.signal?.aborted||!isAccessOutage(error))throw error;accessOutage=true;}
       return input.places.map(p=>checked.find(c=>c.placeId===p.id)??unknownAccess(p,'source_unavailable'));
     },
     // Junctions around stops that are not on a mapped path, for loop shaping only.
     // Outages are tolerated by the planner; the itinerary is then routed as before.
     nearbyAccess:createNearbyAccessLookup({fetchImpl,userAgent}),
+    accessSourceState:()=>accessOutage?'unavailable':'available',
     conditions:createConditionLookup({fetchImpl,userAgent}),
     reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl}),
     // Optional rewording of the guide story; off unless explicitly enabled. Every

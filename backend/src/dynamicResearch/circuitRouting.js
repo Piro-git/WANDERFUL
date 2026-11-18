@@ -71,7 +71,8 @@ export function circuitShapingPlaces(registered,activityType) {
       t.evidence.some(e=>!Number.isSafeInteger(e.version)||e.version<1||!Number.isFinite(Date.parse(e.snapshotAt))))continue;
     const existing=found.get(t.osmId);
     if(existing&&!samePoint(existing.coordinate,t.coordinate)){conflicting.add(t.osmId);continue;}
-    if(!existing)found.set(t.osmId,{id:t.osmId,coordinate:structuredClone(t.coordinate),
+    if(existing&&t.origin!=='nearby_paths')delete existing.origin;
+    if(!existing)found.set(t.osmId,{id:t.osmId,coordinate:structuredClone(t.coordinate),...(t.origin==='nearby_paths'?{origin:'nearby_paths'}:{}),
       source:{provider:'openstreetmap',url:node.url,version:node.version,snapshotAt:node.snapshotAt},
       routingRole:'shaping',access:{state:'documented',target:null,evidence:structuredClone(t.evidence)}});
   }
@@ -138,12 +139,19 @@ export function createDynamicCircuitRouter({route}) {
           shapingTargets:candidate.stops.filter(p=>p.routingRole==='shaping').map(p=>({id:p.id,coordinate:p.coordinate,source:p.source,
             pathSources:p.access.evidence.filter(e=>e.id!==p.id).map(({nodeIds,...source})=>source)}))}});
     const prefersTrails=['hiking','trailRunning'].includes(request.intent.activityType);
+    const nearbyOnly=shaping.length>0&&shaping.every(p=>p.origin==='nearby_paths');
     for(let index=0;index<limit;index++) {
       if(signal?.aborted)throw cancelled();
       const candidates=request.intent.routeType==='loop'&&shaping.length
         ?buildCircuitCandidates({request,places,shapingPlaces:shaping,failedIds:failed})
         :[{stops:places,key:keyOf(places),shaped:false}];
-      const candidate=candidates.find(c=>!attemptedKeys.has(c.key)&&!c.stops.some(p=>failed.has(p.id)));
+      const open=c=>!attemptedKeys.has(c.key)&&!c.stops.some(p=>failed.has(p.id));
+      let candidate=candidates.find(open);
+      // Nearby-path junctions are optional hints for stops that are on no mapped
+      // path. While nothing is accepted, the last attempt goes to the itinerary
+      // without them, so such hints never turn a routable request into a failure.
+      const plain=nearbyOnly&&candidates.find(c=>!c.shaped&&open(c));
+      if(!best&&plain&&index===limit-1)candidate=plain;
       if(!candidate){
         if(!attempts.length&&candidates.length===0&&request.constraints?.maximumDistanceKm!=null)
           last={accepted:false,reasonCode:'hard_constraint_exceeded'};
