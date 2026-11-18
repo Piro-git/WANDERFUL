@@ -8,6 +8,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## State
 
+- Version 3 (2026-11-18): simplified in an Apple-style direction after feedback that version 2 was overstimulating. Seven calm sections instead of eleven: three pains instead of six, one research card with three steps, Along the way with the route stats, a static weather example with a packing checklist, three trust promises and a five-question FAQ. Removed the step-by-step planner, the route compare widget, the start-time slider, the wish flips and the sources grid.
 - Version 2 (2026-11-18): rebuilt around user pains and the research mode, with examples from Grindelwald, Zermatt and Yosemite instead of lesser-known German towns.
 
 - `wanderful-landing-trail-buddy/index.html` is complete and published as a private preview artifact.
@@ -16,6 +17,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## Verification
 
+- Version 3 rendered in headless Chrome at 1440 px (light and dark) and 500 px; no horizontal overflow at 375 or 320 px content width. Dark-mode weather icons fixed after review.
 - Version 2 rendered in headless Chrome at 1440 px and 375 px (light and dark); no horizontal overflow at 360 or 315 px content width.
 - Version 1 rendered in headless Chrome at 1440 px (light and dark) and at 375 px (light and dark); no horizontal overflow at 360 or 325 px content width.
 - Inline script passes `node --check`.
