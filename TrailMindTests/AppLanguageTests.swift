@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import XCTest
 @testable import TrailMind
 
@@ -17,6 +18,23 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(controller.language, .german)
         XCTAssertTrue(controller.hasChosenLanguage)
         XCTAssertEqual(AppLanguageController(defaults: defaults).language, .german)
+    }
+
+    func testFirstSelectionNotifiesObserversEvenWhenLanguageMatchesDefault() throws {
+        let suiteName = "AppLanguageTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let controller = AppLanguageController(defaults: defaults)
+        let changed = expectation(description: "First language choice updates the root")
+        withObservationTracking {
+            _ = controller.hasChosenLanguage
+        } onChange: {
+            changed.fulfill()
+        }
+        controller.select(controller.language)
+        wait(for: [changed], timeout: 1)
+        XCTAssertTrue(controller.hasChosenLanguage)
+        XCTAssertTrue(AppLanguageController(defaults: defaults).hasChosenLanguage)
     }
 
     func testStoredLanguageWinsOverSystemDefault() throws {

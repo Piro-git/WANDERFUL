@@ -103,6 +103,26 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testLanguageSelectionContinuesIntoLocalizedOnboarding() {
+        for (language, welcome, activity) in [
+            ("de", "Dein perfekter Tag auf der Karte.", "Wie möchtest du draußen unterwegs sein?"),
+            ("en", "Your perfect day, mapped.", "How do you want to move outside?")
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "onboarding", "--trailmind-ui-language-onboarding", "-hasCompletedTrailMindOnboarding", "NO"]
+            app.launch()
+            let languageButton = app.buttons["languageSelection.\(language)"]
+            XCTAssertTrue(languageButton.waitForExistence(timeout: 10), language)
+            languageButton.tap()
+            app.buttons["languageSelection.continue"].tap()
+            XCTAssertTrue(app.staticTexts[welcome].waitForExistence(timeout: 10), language)
+            app.buttons["onboarding.continue"].tap()
+            XCTAssertTrue(app.staticTexts[activity].waitForExistence(timeout: 10), language)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testGermanOnboardingShowsLocalizedChoicesAndSummary() {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "onboarding", "-wanderful.interfaceLanguage", "de"]

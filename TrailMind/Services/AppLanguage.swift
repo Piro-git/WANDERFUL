@@ -35,20 +35,19 @@ final class AppLanguageController {
 
     private let defaults: UserDefaults
     private(set) var language: AppLanguage
+    private(set) var hasChosenLanguage: Bool
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.language = AppLanguage(rawValue: defaults.string(forKey: Self.storageKey) ?? "")
             ?? .systemDefault
-    }
-
-    var hasChosenLanguage: Bool {
-        defaults.bool(forKey: Self.didChooseLanguageStorageKey)
+        self.hasChosenLanguage = defaults.bool(forKey: Self.didChooseLanguageStorageKey)
     }
 
     func select(_ language: AppLanguage) {
-        self.language = language
         defaults.set(language.rawValue, forKey: Self.storageKey)
         defaults.set(true, forKey: Self.didChooseLanguageStorageKey)
+        self.language = language
+        self.hasChosenLanguage = true
     }
 }
