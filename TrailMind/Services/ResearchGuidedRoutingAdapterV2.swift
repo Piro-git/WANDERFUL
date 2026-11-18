@@ -243,6 +243,10 @@ private struct ResearchGuidedRoutedEnvelopeValidatorV2 {
             "optional_access_removed",
             "material_required_detour",
             "required_backtracking_risk",
+            "pre_routing_backtracking_risk",
+            "pre_routing_distance_heuristic_only",
+            "heuristic_distance_range_below_target",
+            "heuristic_distance_range_above_target",
             "provider_verification_required"
         ])
     private static let provenanceRequiredVerification: Set<String> =
@@ -445,7 +449,16 @@ private struct ResearchGuidedRoutedEnvelopeValidatorV2 {
         let expectedProposalID = try hash(
             prefix: "rrcpv2_", value: proposalIdentity
         )
-        guard proposalID == expectedProposalID else { throw invalid() }
+        // Product shaping v3.1 adds the route type and shaping policy to the
+        // V2 proposal identity. Retain the original identity for older V2
+        // envelopes; both forms still require an exact content hash.
+        var shapedIdentity = proposalIdentity
+        shapedIdentity["routeType"] = intent.routeType.rawValue
+        shapedIdentity["productShapingPolicyVersion"] = intent.routeType == .loop
+            ? "research-guided-route-product-shaping-v3.1" : NSNull()
+        let shapedProposalID = try hash(prefix: "rrcpv2_", value: shapedIdentity)
+        guard proposalID == expectedProposalID || proposalID == shapedProposalID
+        else { throw invalid() }
         var lineageInput = value
         lineageInput.removeValue(forKey: "lineageId")
         let lineageID = try string(value["lineageId"])
