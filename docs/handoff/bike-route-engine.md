@@ -1,28 +1,33 @@
 # Task handoff
 
-- Task / branch: Bike Route Engine design / `codex/bike-route-engine-design`
-- Status: ready for review (design only, no code)
+- Task / branch: Bike Route Engine / `codex/bike-route-engine-design`
+- Status: in progress (Phase 0)
 - Last writer: local; handed off
-- Goal: plan a cycling-specific route engine focused on output quality, reusing existing routing, circuit shaping, access and quality-engine parts.
+- Goal: cycling-specific route engine focused on output quality, reusing existing routing, circuit shaping, access and quality-engine parts.
 
 ## Completed and decisions
 
-- Wrote `docs/BIKE_ROUTE_ENGINE_V1.md`: current-state inventory for biking, bike types
-  (touring, road, gravel, mtb + e-bike modifier), per-type GraphHopper custom models,
-  candidate generation (round-trip fan, OSM cycle-network shaping), measured bike character,
-  hard gates, ranking order per type, duration estimate, intent fields, presentation, bench
-  extension and phases 0–5.
-- Decision proposed, not yet confirmed by the owner: start with touring + road + gravel, MTB later.
+- Design: `docs/BIKE_ROUTE_ENGINE_V1.md`. The owner chose touring, road and gravel first; MTB later.
+- Phase 0 tooling: `backend/src/routing/cycling/bikeCharacter.js` (measured bike character),
+  `backend/evaluation/bikeProviderCapabilities/probe.js` and
+  `scripts/probe-bike-provider-capabilities.js` (GraphHopper capability receipt), 20 bike cases
+  and bike medians per type in the route quality bench.
 
 ## Checks
 
-- Docs-only change; no build or tests run. Code references were checked against `main` at 83eb72a.
-- Not verified: which GraphHopper encoded values, path details and profiles the hosted plan exposes (this is Phase 0 of the design).
+- `npm test` in `backend/`: 2368 tests, 2350 passed, 0 failed, 18 skipped.
+- `node scripts/run-route-quality-bench.js --dry-run --tag biking`: 22 cases are valid.
+- Not run: the live provider probe. The Vercel `GRAPHHOPPER_API_KEY` is a Sensitive variable and
+  cannot be pulled; the owner must supply the key from the GraphHopper dashboard.
+- Not run: the bench baseline. There are no local provider keys, and the personal test lane is capped at about 10 research requests per day.
 
 ## Remaining and next action
 
-- Owner review of the design and the open decisions in section 13.
-- Then Phase 0: provider capability receipt script and a bench baseline with ~20 bike cases.
+1. Run `npm run eval:bike-provider-capabilities -- --key-file <file>` with the dashboard key.
+   Record the profiles, details and conditions that are available, and adjust sections 4.1 and 5.
+2. Run the bike bench baseline (`--tag biking`), either locally with keys or on the remote lane across several days.
+3. Phase 1: typed bike routing (intent `bikeType`, profiles, custom models, path detail allowlist,
+   bicycle-aware nearby targets and majorRoads allowlist).
 
 ## Continuation
 

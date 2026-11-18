@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {validateDynamicRequest} from '../../src/dynamicResearch/contract.js';
 import {measuredStreetShare} from '../../src/dynamicResearch/circuitRouting.js';
+import {bikeCharacter} from '../../src/routing/cycling/bikeCharacter.js';
 
 // Route quality bench for the research engine. Each case runs the real intent
 // step and the real planner; the bench only records what happened. Every value
@@ -109,8 +110,20 @@ export function routeMetrics(route,request) {
     qualityDecision:route?.qualityReview?.decision??null,
     reviewedBy:route?.qualityReview?.reviewedBy??null,
     alternatives:Array.isArray(route?.alternatives)?route.alternatives.length:0,
+    bike:request.intent.activityType==='biking'?bikeMetrics(route?.path):null,
     calls:route?.counts?{generations:route.counts.generations,routes:route.counts.routes,searches:route.counts.searches,resolutions:route.counts.resolutions}:null
   };
+}
+
+// Cycling character of a delivered route (docs/BIKE_ROUTE_ENGINE_V1.md, section 5).
+// Only details the provider returned are measured; the rest stays null.
+const BIKE_FIELDS=['trafficShare','tertiaryShare','quietShare','networkShare','smoothPavedShare','cobblestoneShare',
+  'firmUnpavedShare','looseUnpavedShare','roughShare','pushShare','maxSustainedGradient','climbPerKm','turnsPerKm'];
+export function bikeMetrics(path) {
+  const c=bikeCharacter(path);
+  if(!c)return null;
+  return {...Object.fromEntries(BIKE_FIELDS.map(k=>[k,round(c[k])])),
+    coverage:{roadClass:round(c.coverage.roadClass),surface:round(c.coverage.surface)}};
 }
 
 const safeCode=error=>{const code=error?.code??error?.message;return typeof code==='string'&&/^[a-z0-9_]{2,80}$/.test(code)?code:'unclassified';};
@@ -184,18 +197,55 @@ export function summarize(results,{label=null,startedAt=null}={}) {
     p90PlanSeconds:seconds(percentile(results.map(r=>r.planMs),0.9)),
     medianGenerations:median(routes.map(m=>m.calls?.generations)),
     medianRouteCalls:median(routes.map(m=>m.calls?.routes)),
+    ...(results.some(r=>r.tags?.includes('biking'))?{bike:bikeSummary(results)}:{}),
     failures};
+}
+
+// Medians of the cycling character over routed biking cases, overall and per bike:<type> tag.
+function bikeGroup(results) {
+  const bikes=results.filter(r=>r.state==='routed'&&r.route?.bike).map(r=>r.route.bike);
+  const m=key=>round(median(bikes.map(b=>b[key])));
+  return {cases:results.length,routed:results.filter(r=>r.state==='routed').length,measured:bikes.length,
+    medianTrafficShare:m('trafficShare'),trafficHeavyRate:rate(bikes.filter(b=>finite(b.trafficShare)&&b.trafficShare>0.25).length,bikes.filter(b=>finite(b.trafficShare)).length),
+    medianQuietShare:m('quietShare'),medianSmoothPavedShare:m('smoothPavedShare'),
+    medianUnpavedShare:round(median(bikes.map(b=>finite(b.firmUnpavedShare)&&finite(b.looseUnpavedShare)?b.firmUnpavedShare+b.looseUnpavedShare:null))),
+    medianLooseUnpavedShare:m('looseUnpavedShare'),medianPushShare:m('pushShare'),medianMaxSustainedGradient:m('maxSustainedGradient'),
+    medianTurnsPerKm:m('turnsPerKm'),medianSurfaceCoverage:round(median(bikes.map(b=>b.coverage.surface)))};
+}
+export function bikeSummary(results) {
+  const biking=results.filter(r=>r.tags?.includes('biking'));
+  const types=[...new Set(biking.flatMap(r=>r.tags.filter(t=>t.startsWith('bike:'))))].sort();
+  return {...bikeGroup(biking),byType:Object.fromEntries(types.map(t=>[t.slice(5),bikeGroup(biking.filter(r=>r.tags.includes(t)))]))};
 }
 
 // Signed differences current - baseline for every shared numeric metric.
 export function compareSummaries(baseline,current) {
   const out={};
   for(const [key,value] of Object.entries(current))if(finite(value)&&finite(baseline?.[key]))out[key]=round(value-baseline[key]);
+  // Cycling medians are nested per bike type; compare them under dotted keys.
+  const groups=[['bike',current.bike,baseline?.bike],...Object.entries(current.bike?.byType??{}).map(([t,g])=>[`bike.${t}`,g,baseline?.bike?.byType?.[t]])];
+  for(const [prefix,group,base] of groups)if(group&&base)
+    for(const [key,value] of Object.entries(group))if(finite(value)&&finite(base[key]))out[`${prefix}.${key}`]=round(value-base[key]);
   return out;
 }
 
 const percent=v=>v===null||v===undefined?'–':`${Math.round(v*100)} %`;
 const plain=v=>v===null||v===undefined?'–':String(v);
+function bikeReport(bike) {
+  const pct=v=>v===null||v===undefined?'–':`${Math.round(v*100)} %`;
+  const groups=[['alle',bike],...Object.entries(bike.byType)];
+  const cell=(g,key,format=pct)=>format(g[key]);
+  const rows=[['Geroutet / gemessen',g=>`${g.routed}/${g.cases} · ${g.measured}`],['Verkehrsreiche Straßentypen (Median)',g=>cell(g,'medianTrafficShare')],
+    ['Routen > 25 % verkehrsreich',g=>cell(g,'trafficHeavyRate')],['Radwege und ruhige Straßentypen (Median)',g=>cell(g,'medianQuietShare')],
+    ['Glatt asphaltiert (Median)',g=>cell(g,'medianSmoothPavedShare')],['Unbefestigt (Median)',g=>cell(g,'medianUnpavedShare')],
+    ['Lose/weich unbefestigt (Median)',g=>cell(g,'medianLooseUnpavedShare')],['Schieben/Treppen (Median)',g=>cell(g,'medianPushShare')],
+    ['Steilstes Stück ≥ 200 m (Median)',g=>cell(g,'medianMaxSustainedGradient')],['Abbiegungen pro km (Median)',g=>cell(g,'medianTurnsPerKm',v=>v??'–')],
+    ['Belag-Abdeckung (Median)',g=>cell(g,'medianSurfaceCoverage')]];
+  return ['## Rad','',`| Kennzahl | ${groups.map(([n])=>n).join(' | ')} |`,`|---|${groups.map(()=>'---').join('|')}|`,
+    ...rows.map(([name,f])=>`| ${name} | ${groups.map(([,g])=>f(g)).join(' | ')} |`),'',
+    'Straßentypen und Belag stammen aus OpenStreetMap über GraphHopper. Sie beschreiben den kartierten Weg, nicht das Verkehrsaufkommen. Fehlende Path Details bleiben „–".',''];
+}
+
 export function markdownReport(summary,results,{delta=null}={}) {
   const row=(name,key,format=plain)=>`| ${name} | ${format(summary[key])} |${delta?` ${delta[key]===undefined?'':(delta[key]>0?'+':'')+format(delta[key])} |`:''}`;
   const head=delta?'| Kennzahl | Wert | Δ zur Basis |\n|---|---|---|':'| Kennzahl | Wert |\n|---|---|';
@@ -208,6 +258,7 @@ export function markdownReport(summary,results,{delta=null}={}) {
     row('Doppelt gegangen (Median)','medianBacktrackingRatio',percent),row('Routen > 25 % doppelt','repeatHeavyRate',percent),
     row('Varianten pro Route','variantsPerRoute'),row('Planungszeit Median (s)','medianPlanSeconds'),row('Planungszeit P90 (s)','p90PlanSeconds'),
     row('KI-Aufrufe (Median)','medianGenerations'),row('Routing-Aufrufe (Median)','medianRouteCalls'),'',
+    ...(summary.bike?bikeReport(summary.bike):[]),
     '## Fehlschläge','',...(Object.keys(summary.failures).length?Object.entries(summary.failures).map(([k,n])=>`- ${k}: ${n}`):['- keine']),'',
     '## Pro Anfrage','','| Fall | Ergebnis | km | Ziel-Abw. | Straße | doppelt | Wünsche | Pflicht | Intent | Zeit (s) |','|---|---|---|---|---|---|---|---|---|---|',
     ...results.map(r=>{const m=r.route;

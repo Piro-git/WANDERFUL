@@ -41,4 +41,5 @@ Configuration/PersonalTest.xcconfig
 
 # Route quality bench outputs (measurements of live provider runs)
 backend/evaluation/routeQualityBench/results/
+backend/evaluation/bikeProviderCapabilities/results/
 backend/node_modules

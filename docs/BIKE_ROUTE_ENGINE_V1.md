@@ -1,6 +1,7 @@
 # Bike Route Engine V1 – Entwurf
 
-Status: Entwurf, nichts davon ist implementiert. Stand: `main` vom 2026-11-18.
+Status: Entwurf. Entschieden: zuerst `touring`, `road` und `gravel`, `mtb` später.
+Phase 0 ist begonnen (Abschnitt 14). Stand: `main` vom 2026-11-18.
 Ziel: Radrouten mit derselben Ausgabequalität wie Wanderrouten – oder besser –,
 gebaut aus den vorhandenen Bausteinen, wo sie passen.
 
@@ -197,7 +198,7 @@ sonst `null`; unbekannt zählt nie als gut).
 
 | Kennzahl | Quelle | Bedeutung |
 |---|---|---|
-| `trafficShare` | `road_class` ∈ PRIMARY/SECONDARY/TRUNK ohne `bike_network`, optional `max_speed > 50` | Anteil auf verkehrsreichen Straßentypen laut OSM-Klassifizierung |
+| `trafficShare` | `road_class` ∈ MOTORWAY/TRUNK/PRIMARY/SECONDARY (`tertiaryShare` separat) | Anteil auf verkehrsreichen Straßentypen laut OSM-Klassifizierung; ein Radrouten-Abschnitt auf einer Hauptstraße bleibt eine Hauptstraße |
 | `quietShare` | CYCLEWAY, TRACK, SERVICE, RESIDENTIAL, LIVING_STREET, PATH (fahrbar) | Anteil auf Radwegen und ruhigen Straßentypen |
 | `networkShare` | `bike_network != MISSING` | Anteil auf ausgeschilderten Radrouten laut OSM |
 | `pavedShare` / `unpavedShare` / `roughShare` | `surface`, `smoothness` | Belagsprofil |
@@ -356,3 +357,34 @@ ist der größte Qualitätssprung bei Loops, hängt aber am Overpass-Budget.
    Falls nicht: eigene GraphHopper-Instanz mit Rad-Encoded-Values als spätere Option.
 3. Darf die App Radrouten auch ohne Research-Pfad (offline/ohne Online-Planung)
    typisieren? Empfehlung ja: Profil und Custom Model brauchen kein Modell.
+
+---
+
+## 14. Stand Phase 0 (2026-11-18)
+
+Gebaut und offline getestet:
+
+- `backend/src/routing/cycling/bikeCharacter.js`: Messgrößen aus Abschnitt 5 aus einer
+  GraphHopper-Antwort. Ein Anteil ist `null`, wenn die Detail-Intervalle die Geometrie nicht
+  lückenlos abdecken. Die Steigung wird über ein Fenster von mindestens 200 m gemessen.
+- `backend/evaluation/bikeProviderCapabilities/probe.js` mit
+  `npm run eval:bike-provider-capabilities -- --key-file <datei>`: prüft mit etwa 35 Aufrufen
+  die Profile `bike`, `racingbike` und `mtb`, die Path Details, den Flexible Mode und jede
+  Custom-Model-Bedingung sowie Round Trips mit Richtungsvorgabe in 5 Ländern. Das Ergebnis
+  (`receipt.md` und `result.json`, beide gitignored) enthält weder Key noch URL noch Geometrie.
+- Route Quality Bench: 20 neue Radfälle (`bike:touring`, `bike:road`, `bike:gravel`;
+  NL, DE, FR, DK, ES, IT, AT, UK, BE, US), Rad-Kennzahlen pro Route, Mediane pro Radtyp
+  im Report und Vergleich mit der Basislinie.
+
+Noch offen:
+
+- **Provider-Beleg nicht gelaufen.** `GRAPHHOPPER_API_KEY` ist in Vercel als Sensitive
+  gespeichert und lässt sich nicht auslesen. Das Skript braucht den Key aus dem
+  GraphHopper-Dashboard.
+- **Basislinie nicht gelaufen.** Lokal fehlen die Provider-Keys. Die Personal-Test-Lane
+  (`--remote`) misst den deployten Code, erlaubt aber nur etwa 10 Research-Anfragen pro Tag
+  und teilt dieses Kontingent mit dem iPhone-Test.
+- Die heutige Engine fordert nur `surface`, `road_class` und `hike_rating` an
+  (`ROUTE_PATH_DETAILS`, `SAFE_DETAIL_FIELDS`). Eine Basislinie misst daher Verkehrs- und
+  Belagsanteile, aber noch nicht Radnetz, Wegqualität oder Schiebestrecken. Das ist
+  gewollt: Gemessen wird der heutige Stand.
