@@ -111,9 +111,9 @@ enum RouteDetailInsights {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let day = calendar.startOfDay(for: date)
-        guard let noonUTC = calendar.date(byAdding: .hour, value: 12, to: day) else { return nil }
-        guard let sunset = solarEvent(zenith: 90.833, approximateNoon: noonUTC, latitude: latitude, longitude: longitude),
-              let dark = solarEvent(zenith: 96, approximateNoon: noonUTC, latitude: latitude, longitude: longitude)
+        guard let localNoon = calendar.date(byAdding: .hour, value: 12, to: day) else { return nil }
+        guard let sunset = solarEvent(zenith: 90.833, approximateNoon: localNoon, latitude: latitude, longitude: longitude),
+              let dark = solarEvent(zenith: 96, approximateNoon: localNoon, latitude: latitude, longitude: longitude)
         else { return nil }
         return Daylight(sunset: sunset, dark: dark)
     }
@@ -143,11 +143,13 @@ enum RouteDetailInsights {
             / (cos(latitude * rad) * cos(declination))
         guard (-1...1).contains(cosHourAngle) else { return nil }
         let hourAngle = acos(cosHourAngle) / rad
-        // Minutes after 00:00 UTC on the observer's calendar day.
-        let utcMinutes = 720 - 4 * longitude - equationOfTime + 4 * hourAngle
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")!
-        return utc.startOfDay(for: approximateNoon).addingTimeInterval(utcMinutes * 60)
+        // Select the solar day containing local noon. Near the date line,
+        // local noon and Greenwich noon can fall on different UTC dates.
+        let secondsPerDay = 86_400.0
+        let longitudeOffset = longitude * 240
+        let solarDay = floor((approximateNoon.timeIntervalSince1970 + longitudeOffset) / secondsPerDay)
+        let solarMidnight = Date(timeIntervalSince1970: solarDay * secondsPerDay - longitudeOffset)
+        return solarMidnight.addingTimeInterval((720 - equationOfTime + 4 * hourAngle) * 60)
     }
 
     // MARK: Weather tone
