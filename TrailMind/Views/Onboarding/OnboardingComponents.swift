@@ -29,13 +29,13 @@ struct OnboardingPageContainer<Content: View>: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         if !dynamicTypeSize.isAccessibilitySize {
-                            Text(page.eyebrow)
+                            Text(LocalizedStringKey(page.eyebrow))
                                 .font(.caption.weight(.bold))
                                 .tracking(1.5)
                                 .foregroundStyle(theme.inkSecondary)
                         }
 
-                        Text(title)
+                        Text(LocalizedStringKey(title))
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
                             .tracking(-0.7)
                             .foregroundStyle(theme.ink)
@@ -43,7 +43,7 @@ struct OnboardingPageContainer<Content: View>: View {
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityFocused($isHeadingFocused)
 
-                        Text(bodyText)
+                        Text(LocalizedStringKey(bodyText))
                             .font(.body)
                             .foregroundStyle(theme.inkSecondary)
                             .lineSpacing(3)
@@ -175,13 +175,13 @@ struct OnboardingWelcomePage: View {
 
                     VStack(spacing: 10) {
                         if !dynamicTypeSize.isAccessibilitySize {
-                            Text(page.eyebrow)
+                            Text(LocalizedStringKey(page.eyebrow))
                                 .font(.caption.weight(.bold))
                                 .tracking(1.5)
                                 .foregroundStyle(theme.inkSecondary)
                         }
 
-                        Text(page.title)
+                        Text(LocalizedStringKey(page.title))
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
                             .tracking(-0.7)
                             .foregroundStyle(theme.ink)
@@ -190,7 +190,7 @@ struct OnboardingWelcomePage: View {
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityFocused($isHeadingFocused)
 
-                        Text(page.body)
+                        Text(LocalizedStringKey(page.body))
                             .font(.body)
                             .foregroundStyle(theme.inkSecondary)
                             .multilineTextAlignment(.center)
@@ -257,11 +257,11 @@ struct OnboardingChoiceRow: View {
                     )
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(subtitle)
+                    Text(LocalizedStringKey(subtitle))
                         .font(.caption)
                         .foregroundStyle(theme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -285,9 +285,9 @@ struct OnboardingChoiceRow: View {
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(title). \(subtitle)")
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
-        .accessibilityHint(accessibilityHint)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(LocalizedStringKey(isSelected ? "Selected" : "Not selected")))
+        .accessibilityHint(Text(LocalizedStringKey(accessibilityHint)))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(accessibilityID)
     }
@@ -316,7 +316,7 @@ struct OnboardingExperienceCard: View {
                         .foregroundStyle(isSelected ? theme.meadowText : theme.inkSecondary)
                 }
 
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.wanderfulRowTitle)
                     .foregroundStyle(theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -335,8 +335,8 @@ struct OnboardingExperienceCard: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .accessibilityLabel(title)
-        .accessibilityValue(isSelected ? "Requested" : "Not requested")
+        .accessibilityLabel(Text(LocalizedStringKey(title)))
+        .accessibilityValue(Text(LocalizedStringKey(isSelected ? "Requested" : "Not requested")))
         .accessibilityHint("Requested preference; Wanderful confirms it only when route data can.")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(accessibilityID)
@@ -355,7 +355,7 @@ struct OnboardingUnitPicker: View {
                     selection = unit
                     onChange(unit)
                 } label: {
-                    Text(unit.title)
+                    Text(LocalizedStringKey(unit.title))
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(
                             selection == unit
@@ -464,7 +464,7 @@ struct OnboardingTrustCard: View {
                         .foregroundStyle(theme.meadowText)
                         .frame(width: 24)
                         .accessibilityHidden(true)
-                    Text(item.1)
+                    Text(LocalizedStringKey(item.1))
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -485,8 +485,32 @@ struct OnboardingTrustCard: View {
     }
 }
 
+enum OnboardingGermanCopy {
+    static func experience(_ value: OnboardingView.Draft.RequestedExperience) -> String {
+        switch value {
+        case .viewpoints: "Aussicht"
+        case .forest: "Wald"
+        case .quietNature: "Ruhige Natur"
+        case .waterfalls: "Wasserfälle"
+        case .peaks: "Gipfel"
+        case .lakes: "Seen"
+        case .huts: "Hütten"
+        case .landmarks: "Sehenswürdigkeiten"
+        }
+    }
+
+    static func avoidance(_ value: OnboardingView.Draft.SoftAvoidance) -> String {
+        switch value {
+        case .steepClimbs: "Steile Anstiege"
+        case .longRoadSections: "Lange Straßenabschnitte"
+        case .repeatedSections: "Wiederholte Abschnitte"
+        }
+    }
+}
+
 struct OnboardingProfileRecap: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.locale) private var locale
     let draft: OnboardingView.Draft
     let onEdit: (OnboardingView.Step) -> Void
 
@@ -514,35 +538,35 @@ struct OnboardingProfileRecap: View {
             VStack(spacing: 0) {
                 OnboardingProfileRow(
                     title: "Usual activity",
-                    value: draft.activityLabel,
+                    value: recapActivity,
                     symbol: "figure.hiking",
                     action: { onEdit(.activity) }
                 )
                 Divider().padding(.leading, 48)
                 OnboardingProfileRow(
                     title: "Comfortable outing",
-                    value: draft.comfortLabel,
+                    value: recapComfort,
                     symbol: "ruler",
                     action: { onEdit(.distance) }
                 )
                 Divider().padding(.leading, 48)
                 OnboardingProfileRow(
                     title: "Usual route shape",
-                    value: draft.routeShapeLabel,
+                    value: recapShape,
                     symbol: "arrow.triangle.2.circlepath",
                     action: { onEdit(.routeShape) }
                 )
                 Divider().padding(.leading, 48)
                 OnboardingProfileRow(
                     title: "Lean away from",
-                    value: draft.softAvoidancesLabel,
+                    value: recapAvoidances,
                     symbol: "arrow.down.right",
                     action: { onEdit(.effort) }
                 )
                 Divider().padding(.leading, 48)
                 OnboardingProfileRow(
                     title: "Requested experiences",
-                    value: draft.requestedExperiencesLabel,
+                    value: recapExperiences,
                     symbol: "sparkles",
                     action: { onEdit(.interests) }
                 )
@@ -564,7 +588,39 @@ struct OnboardingProfileRecap: View {
         .shadow(color: theme.cardShadow, radius: 14, y: 5)
     }
 
+    private var isGerman: Bool { locale.language.languageCode?.identifier == "de" }
+    private var recapActivity: String {
+        guard isGerman else { return draft.activityLabel }
+        switch draft.activity {
+        case .hiking: return "Wandern"
+        case .trailRunning: return "Trailrunning"
+        case .biking: return "Radfahren"
+        case nil: return "Nicht festgelegt"
+        }
+    }
+    private var recapComfort: String {
+        guard isGerman else { return draft.comfortLabel }
+        guard let range = draft.comfortRange else { return "Nicht festgelegt" }
+        return range.unit == .hours ? "\(Int(range.minimum))–\(Int(range.maximum)) Stunden" : range.label
+    }
+    private var recapShape: String {
+        guard isGerman else { return draft.routeShapeLabel }
+        guard let shape = draft.routeShape else { return "Nicht festgelegt" }
+        return shape == .loop ? "Rundtour" : "Streckentour"
+    }
+    private var recapAvoidances: String {
+        guard isGerman else { return draft.softAvoidancesLabel }
+        guard let values = draft.softAvoidances else { return "Nicht festgelegt" }
+        return values.isEmpty ? "Nichts ausgewählt" : values.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.avoidance($0) }.joined(separator: ", ")
+    }
+    private var recapExperiences: String {
+        guard isGerman else { return draft.requestedExperiencesLabel }
+        guard let values = draft.requestedExperiences else { return "Nicht festgelegt" }
+        return values.isEmpty ? "Nichts ausgewählt" : values.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.experience($0) }.joined(separator: ", ")
+    }
+
     private var profileTitle: String {
+        if isGerman { return draft.activity == nil ? "Offen für deine Wünsche" : "Ein flexibler Ausgangspunkt für dich" }
         if let activity = draft.activity {
             return "A flexible \(activity.rawValue.lowercased()) starting point"
         }
@@ -589,7 +645,7 @@ private struct OnboardingProfileRow: View {
                     .background(theme.surface.opacity(0.78), in: Circle())
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(theme.inkSecondary)
                     Text(value)
@@ -612,7 +668,7 @@ private struct OnboardingProfileRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Edit \(title). Current value: \(value)")
+        .accessibilityElement(children: .combine)
     }
 }
 

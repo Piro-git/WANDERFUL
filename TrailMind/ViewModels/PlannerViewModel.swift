@@ -196,6 +196,8 @@ final class PlannerViewModel {
         let allowsFreeText: Bool
         let preparedAttempt: PreparedAttempt?
         let researchClarificationContext: ResearchClarificationContext?
+        let germanQuestion: String?
+        let germanSupportingText: String?
 
         init(
             id: UUID,
@@ -209,7 +211,9 @@ final class PlannerViewModel {
             locationCandidates: [LocationCandidate],
             allowsFreeText: Bool,
             preparedAttempt: PreparedAttempt?,
-            researchClarificationContext: ResearchClarificationContext? = nil
+            researchClarificationContext: ResearchClarificationContext? = nil,
+            germanQuestion: String? = nil,
+            germanSupportingText: String? = nil
         ) {
             self.id = id
             self.originalPrompt = originalPrompt
@@ -224,6 +228,8 @@ final class PlannerViewModel {
             self.preparedAttempt = preparedAttempt
             self.researchClarificationContext =
                 researchClarificationContext
+            self.germanQuestion = germanQuestion
+            self.germanSupportingText = germanSupportingText
         }
     }
 
@@ -2413,7 +2419,9 @@ private extension PlannerViewModel {
                 supportingText: clarification.supportingText,
                 locationCandidates: clarification.candidates,
                 allowsFreeText: clarification.allowsFreeText,
-                preparedAttempt: preparedAttempt
+                preparedAttempt: preparedAttempt,
+                germanQuestion: clarification.germanQuestion,
+                germanSupportingText: clarification.germanSupportingText
             )
         )
     }

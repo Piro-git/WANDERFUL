@@ -61,6 +61,41 @@ struct RouteLocalizedCopy {
         case .challenging: return "Anspruchsvoll"
         }
     }
+    static func shapingPreference(_ preference: RouteShapingPreference, language: AppLanguage) -> String {
+        guard language == .german else { return preference.label }
+        return switch preference {
+        case .activityProfile: "Aktivitätsprofil"
+        case .targetDistance: "Gewünschte Strecke"
+        case .targetDuration: "Gewünschte Dauer"
+        case .lowerElevation: "Weniger Höhenmeter"
+        case .avoidMajorRoads: "Hauptstraßen vermeiden"
+        case .reduceRepeatedPath: "Wiederholte Wege reduzieren"
+        }
+    }
+
+    static func requestedPreferences(_ metadata: RoutePlanningMetadata, language: AppLanguage) -> [String] {
+        guard language == .german else {
+            return [metadata.requestedFeatureSummary, metadata.requestedDifficultySummary].compactMap { $0 }
+        }
+        var summaries: [String] = []
+        if !metadata.desiredFeatures.isEmpty {
+            let names = metadata.desiredFeatures.map { feature in
+                switch feature {
+                case .viewpoint: "Aussicht"
+                case .forest: "Wald"
+                case .water: "Wasser"
+                case .quiet: "Ruhige Wege"
+                case .sunset: "Sonnenuntergang"
+                }
+            }
+            summaries.append("Wünsche: " + names.joined(separator: ", "))
+        }
+        if let difficulty = metadata.difficulty {
+            summaries.append("Gewünscht: " + Self.difficulty(difficulty, language: language))
+        }
+        return summaries
+    }
+
     var title: String {
         // Only results carrying validated generated-planning status get a local title.
         // Legacy, imported and user-owned names have no marker and stay verbatim.

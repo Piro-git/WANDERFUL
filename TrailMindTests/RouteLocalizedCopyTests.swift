@@ -3,6 +3,77 @@ import XCTest
 
 @MainActor
 final class RouteLocalizedCopyTests: XCTestCase {
+    func testRoutingShapingPreferencesFollowInterfaceLanguage() {
+        let preferences: [RouteShapingPreference] = [.activityProfile, .targetDistance, .targetDuration, .lowerElevation, .avoidMajorRoads, .reduceRepeatedPath]
+        XCTAssertEqual(preferences.map { RouteLocalizedCopy.shapingPreference($0, language: .german) },
+                       ["Aktivitätsprofil", "Gewünschte Strecke", "Gewünschte Dauer", "Weniger Höhenmeter", "Hauptstraßen vermeiden", "Wiederholte Wege reduzieren"])
+        XCTAssertEqual(preferences.map { RouteLocalizedCopy.shapingPreference($0, language: .english) }, preferences.map(\.label))
+    }
+
+    func testRequestedPreferencesUseTypedValuesInBothLanguages() {
+        let metadata = RoutePlanningMetadata(routeType: .loop, activityType: .hiking,
+            targetDistanceKm: nil, targetDurationMinutes: nil, difficulty: .moderate,
+            desiredFeatures: [.viewpoint, .forest, .water, .quiet, .sunset], avoidFeatures: [])
+        XCTAssertEqual(RouteLocalizedCopy.requestedPreferences(metadata, language: .german),
+                       ["Wünsche: Aussicht, Wald, Wasser, Ruhige Wege, Sonnenuntergang", "Gewünscht: Mittel"])
+        XCTAssertEqual(RouteLocalizedCopy.requestedPreferences(metadata, language: .english),
+                       ["Preferences: Views, Forest, Water, Quiet route, Sunset", "Requested: Moderate"])
+        let empty = RoutePlanningMetadata(routeType: .loop, activityType: .hiking,
+            targetDistanceKm: nil, targetDurationMinutes: nil, difficulty: nil,
+            desiredFeatures: [], avoidFeatures: [])
+        XCTAssertTrue(RouteLocalizedCopy.requestedPreferences(empty, language: .german).isEmpty)
+    }
+
+    func testGuidanceAndDetailCopyResolvesInGermanCatalog() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let bundle = try XCTUnwrap(Bundle(path: path))
+        XCTAssertEqual(bundle.localizedString(forKey: "Route complete", value: nil, table: nil), "Route abgeschlossen")
+        XCTAssertEqual(bundle.localizedString(forKey: "Requested only", value: nil, table: nil), "Nur als Wunsch angegeben")
+        XCTAssertEqual(bundle.localizedString(forKey: "Guest-first planning", value: nil, table: nil), "Planen ohne Anmeldung")
+        XCTAssertEqual(bundle.localizedString(
+            forKey: "Apple Speech can send captured audio to Apple's servers for processing. Wanderful does not retain raw audio or send it to its own backend.",
+            value: nil, table: nil), "Apple Speech kann aufgenommenes Audio zur Verarbeitung an Apple-Server senden. Wanderful speichert kein Rohaudio und sendet es nicht an das eigene Backend.")
+        XCTAssertTrue(bundle.localizedString(
+            forKey: "Your last reliable position is about %@ from the mapped line. Progress is paused; check the map, local signs, and your surroundings.",
+            value: nil, table: nil).contains("%@"))
+    }
+
+    func testSafetyNotesAndRouteLabelsResolveInGermanCatalog() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let bundle = try XCTUnwrap(Bundle(path: path))
+        let expected = [
+            "Review before use": "Vor der Nutzung prüfen",
+            "Routing data": "Routendaten",
+            "Save route": "Route speichern",
+            "Est. time": "Gesch. Zeit",
+            "Unpaved": "Unbefestigt",
+            "Opens %@": "Öffnet %@",
+        ]
+        for (key, german) in expected {
+            XCTAssertEqual(bundle.localizedString(forKey: key, value: nil, table: nil), german, key)
+        }
+    }
+
+    func testPlannerMessagesTranslateAndKeepTheUsersPlaceVerbatim() {
+        let de = Locale(identifier: "de")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("AI route understanding is unavailable right now. No route was generated. Please try again later.", locale: de),
+            "Die KI-Routenanalyse ist gerade nicht verfügbar. Es wurde keine Route erstellt. Bitte versuche es später erneut.")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("Wanderful couldn’t verify the planning result. No extra route search was started.", locale: de),
+            "Wanderful konnte das Planungsergebnis nicht prüfen. Es wurde keine zusätzliche Routensuche gestartet.")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("Wanderful couldn’t find “Bad 100% Ort”. Check the spelling or choose a nearby trailhead.", locale: de),
+            "Wanderful konnte „Bad 100% Ort“ nicht finden. Prüfe die Schreibweise oder wähle einen nahen Startpunkt.")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("Wanderful needs a more specific town, valley or trailhead for “Alpen”.", locale: de),
+            "Wanderful braucht für „Alpen“ einen genaueren Ort, ein Tal oder einen Startpunkt.")
+        XCTAssertEqual(PlanningLocalizedCopy.string("Unbekannte Meldung", locale: de), "Unbekannte Meldung")
+        XCTAssertEqual(
+            PlanningLocalizedCopy.string("Add a start location, then try again.", locale: Locale(identifier: "en")),
+            "Add a start location, then try again.")
+    }
+
     func testMeasurementsUseAppLanguageAndOneClockFormat() {
         XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .english), "10.2 km")
         XCTAssertEqual(RouteDisplayFormat.distance(kilometers: 10.2, language: .german), "10,2 km")
