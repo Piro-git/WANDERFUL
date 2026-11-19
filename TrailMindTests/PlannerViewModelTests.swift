@@ -663,7 +663,10 @@ final class PlannerViewModelTests: XCTestCase {
     }
 
     func testPendingClarificationWaitsForRenewedConsentBeforeGeocoding() async throws {
-        var allowsOnlinePlanning = false
+        @MainActor final class Permission {
+            var granted = false
+        }
+        let permission = Permission()
         let prompt = "Plan a 12 km loop"
         let intent = makeIntent(rawPrompt: prompt, activity: .trailRunning,
                                 routeType: .loop, start: nil, end: nil, distance: 12)
@@ -675,19 +678,19 @@ final class PlannerViewModelTests: XCTestCase {
             routingCoordinator: router,
             dynamicResearchClient: nil,
             researchFeatureAvailable: { false },
-            allowsOnlinePlanning: { allowsOnlinePlanning }
+            allowsOnlinePlanning: { permission.granted }
         )
 
         model.startPlanning(prompt: prompt)
         XCTAssertTrue(model.needsOnlinePlanningConsent)
         XCTAssertNil(model.currentClarification)
-        allowsOnlinePlanning = true
+        permission.granted = true
         model.resumeAfterOnlinePlanningConsent()
         await model.generate()
         let clarification = try XCTUnwrap(model.currentClarification)
         XCTAssertEqual(clarification.originalPrompt, prompt)
 
-        allowsOnlinePlanning = false
+        permission.granted = false
         model.onlinePlanningConsentDidChange()
         model.submitClarification(.text("Ilsenburg"))
         model.resumeAfterOnlinePlanningConsent()
@@ -697,7 +700,7 @@ final class PlannerViewModelTests: XCTestCase {
         XCTAssertTrue(geocoder.requests.isEmpty)
         XCTAssertTrue(router.intents.isEmpty)
 
-        allowsOnlinePlanning = true
+        permission.granted = true
         model.resumeAfterOnlinePlanningConsent()
         await model.generate()
         XCTAssertFalse(model.needsOnlinePlanningConsent)
