@@ -53,12 +53,23 @@ function isTrailWay(way) {
   const tags = way.tags;
   return trailHighways.has(tags.highway) && tags.footway !== 'sidewalk' && tags.footway !== 'crossing';
 }
+// Most paths and forest tracks carry no explicit foot tag, and the walking
+// profile already routes over them. For hikes and trail runs a junction of two
+// such trails is an optional shaping hint as well, unless a tag restricts walking.
+// It is marked by its own relationship and never reported as documented access.
+export function impliedTrailWay(tags={},activityType) {
+  if(activityType==='biking'||!isTrailWay({tags})||tags.highway==='construction')return false;
+  if(tags['foot:conditional']||tags['access:conditional']||tags.barrier)return false;
+  const value=tags.foot??tags.access;
+  return value===undefined||allowed.has(value);
+}
 function documentedJunctions({records,ways},evidence,activityType) {
-  const permitted=ways.filter(w=>w.nodes.length<=500&&permission(w.tags,activityType)==='documented'&&
-    !w.nodes.some(id=>{const n=records.get(`osm:node:${id}`);return n&&
-      (permission(n.tags,activityType)==='excluded'||(n.tags?.barrier&&permission(n.tags,activityType)!=='documented'));}));
+  const blockedNode=id=>{const n=records.get(`osm:node:${id}`);return n&&
+    (permission(n.tags,activityType)==='excluded'||(n.tags?.barrier&&permission(n.tags,activityType)!=='documented'));};
+  const usable=ways.filter(w=>w.nodes.length<=500&&(permission(w.tags,activityType)==='documented'||impliedTrailWay(w.tags,activityType))&&
+    !w.nodes.some(blockedNode));
   const shared=new Map();
-  for(const w of permitted)for(const id of new Set(w.nodes)){
+  for(const w of usable)for(const id of new Set(w.nodes)){
     const adjacent=shared.get(id)??[];adjacent.push(w);shared.set(id,adjacent);
   }
   return [...shared].flatMap(([id,adjacent])=>{
@@ -66,11 +77,16 @@ function documentedJunctions({records,ways},evidence,activityType) {
     if(adjacent.length<2||!validCoordinate(coordinate)||permission(n.tags,activityType)==='excluded'||
       n.tags?.['access:conditional']||n.tags?.[`${activityType==='biking'?'bicycle':'foot'}:conditional`]||
       (n.tags?.barrier&&permission(n.tags,activityType)!=='documented'))return [];
+    const documented=adjacent.filter(w=>permission(w.tags,activityType)==='documented');
     // Keep the actual ways that justify preferring this optional junction.
-    const trailWays = adjacent.filter(isTrailWay);
+    const trailWays = documented.filter(isTrailWay);
     const trailJunction = activityType !== 'biking' && trailWays.length >= 2;
-    return [{...(trailJunction ? {trailJunction:true} : {}),osmId:idOf(n),coordinate,activityType,relationship:'shared_node_on_documented_paths',
-      evidence:[{...evidence(n),coordinate},...(trailJunction ? trailWays : adjacent).slice(0,2).map(evidence)]}];
+    if(documented.length>=2)return [{...(trailJunction ? {trailJunction:true} : {}),osmId:idOf(n),coordinate,activityType,relationship:'shared_node_on_documented_paths',
+      evidence:[{...evidence(n),coordinate},...(trailJunction ? trailWays : documented).slice(0,2).map(evidence)]}];
+    const trails=adjacent.filter(w=>isTrailWay(w)&&permission(w.tags,activityType)!=='excluded');
+    if(activityType==='biking'||trails.length<2)return [];
+    return [{trailJunction:true,osmId:idOf(n),coordinate,activityType,relationship:'shared_node_on_trail_paths',
+      evidence:[{...evidence(n),coordinate},...trails.slice(0,2).map(w=>({...evidence(w),highway:w.tags.highway}))]}];
   });
 }
 export function assessAccess(places,payload,{activityType='hiking',now=Date.now()}={}) {
@@ -160,8 +176,16 @@ export const NEARBY_ACCESS_LIMITS=Object.freeze({places:3,radiusMeters:300,maxim
 export function buildNearbyAccessQuery(places,{activityType='hiking'}={}) {
   if(!Array.isArray(places)||!places.length||places.length>NEARBY_ACCESS_LIMITS.places||places.some(p=>!validCoordinate(p?.coordinate)))fail();
   const key=activityType==='biking'?'bicycle':'foot';
-  const around=places.map(({coordinate:c})=>`way(around:${NEARBY_ACCESS_LIMITS.radiusMeters},${c.latitude.toFixed(7)},${c.longitude.toFixed(7)})[highway][~"^(${key}|access)$"~"^(yes|designated|permissive)$"];`).join('');
-  return `[out:json][timeout:7][maxsize:33554432];(${around})->.paths;node(w.paths)->.nodes;(.paths;.nodes;);out meta ${NEARBY_ACCESS_LIMITS.elements};`;
+  // Hikes and trail runs also read untagged trails; the assessment drops restricted ones.
+  const trails=activityType==='hiking'||activityType==='trailRunning';
+  const around=places.map(({coordinate:c})=>{
+    const area=`(around:${NEARBY_ACCESS_LIMITS.radiusMeters},${c.latitude.toFixed(7)},${c.longitude.toFixed(7)})`;
+    return `way${area}[highway][~"^(${key}|access)$"~"^(yes|designated|permissive)$"];${trails?`way${area}[highway~"^(path|track|bridleway)$"];`:''}`;
+  }).join('');
+  // Only nodes that can become a target (within the target radius) are read; the
+  // way records keep their full node lists, so shared nodes are still found.
+  const near=places.map(({coordinate:c})=>`node.all(around:${NEARBY_ACCESS_LIMITS.maximumTargetMeters},${c.latitude.toFixed(7)},${c.longitude.toFixed(7)});`).join('');
+  return `[out:json][timeout:7][maxsize:33554432];(${around})->.paths;node(w.paths)->.all;(${near})->.nodes;(.paths;.nodes;);out meta ${NEARBY_ACCESS_LIMITS.elements};`;
 }
 // Round-robin over compass sectors so the targets surround the place instead of
 // clustering on one side; nearest first within each sector.
