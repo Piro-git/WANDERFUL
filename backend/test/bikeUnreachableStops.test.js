@@ -38,3 +38,16 @@ test('required stops, too few loop stops, other reasons and walks keep the old b
   assert.equal((await run({reasonCode:'soft_distance_deviation'})).seen.length,1,'only failures that name the stop');
   assert.equal((await run({activityType:'hiking'})).seen.length,1,'walks are unchanged');
 });
+
+test('a failed retry still names the stop it left out', async () => {
+  const seen=[];
+  const route=async({places})=>{seen.push(places.map(p=>p.id));
+    return places.some(p=>p.id==='osm:node:2')?missed('osm:node:2'):{accepted:false,reasonCode:'soft_distance_deviation'};};
+  const stops=[1,2,3].map(place);
+  const request={prompt:'Radtour',intent:{activityType:'biking',routeType:'loop',targetDistanceKm:40,difficulty:null},constraints:{hardAvoidances:[]}};
+  const result=await createDynamicCircuitRouter({route})({request,places:stops,registeredPlaces:stops,requiredPlaceIds:[]},
+    {remainingCandidates:5,reserveCandidate:()=>true});
+  assert.equal(seen.length,2);
+  assert.equal(result.accepted,false);assert.equal(result.reasonCode,'soft_distance_deviation');
+  assert.deepEqual(result.unreachedPlaceIds,['osm:node:2']);
+});

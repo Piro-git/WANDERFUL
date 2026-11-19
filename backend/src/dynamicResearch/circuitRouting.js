@@ -171,6 +171,7 @@ export function createDynamicCircuitRouter({route}) {
     const loop = request.intent.routeType === 'loop';
     const plainCandidate = {stops:places,key:keyOf(places),shaped:false};
     let pointCandidate = plainCandidate, maximumDetourMeters = 0;
+    const trimmedOut = new Set();
     const nearbyOnly=shaping.length>0&&shaping.every(p=>p.origin==='nearby_paths');
     for(let index=0;index<limit;index++) {
       if(signal?.aborted)throw cancelled();
@@ -247,6 +248,7 @@ export function createDynamicCircuitRouter({route}) {
       if(request.intent.activityType==='biking'&&!best&&BIKE_TRIM_REASONS.includes(measured.reasonCode)&&
         trimmed.length<pointCandidate.stops.length&&trimmed.length>=(loop?2:0)&&!attemptedKeys.has(keyOf(trimmed))&&
         (!loop||!shaping.length)) {
+        for(const p of pointCandidate.stops)if(failed.has(p.id))trimmedOut.add(p.id);
         pointCandidate={stops:trimmed,key:keyOf(trimmed),shaped:false};
         continue;
       }
@@ -255,6 +257,9 @@ export function createDynamicCircuitRouter({route}) {
       if(!shaping.length||!['waypoint_snap_exceeded','waypoint_not_reached','place_approach_too_far','waypoint_order_invalid','excessive_backtracking','soft_distance_deviation','hard_constraint_exceeded','route_connection_not_found'].includes(measured.reasonCode))break;
     }
     if(best)return best.result;
-    return {...last,circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,shapingTargets:[]}};
+    // A failed retry still reports the stops it left out, so the model does not pick them again.
+    const unreached=[...new Set([...(last.unreachedPlaceIds??[]),...trimmedOut])];
+    return {...last,...(unreached.length?{unreachedPlaceIds:unreached}:{}),
+      circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,shapingTargets:[]}};
   };
 }
