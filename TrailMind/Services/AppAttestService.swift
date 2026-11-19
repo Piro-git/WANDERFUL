@@ -353,6 +353,13 @@ enum TrailMindBackendConfiguration {
         #endif
     }
 
+    /// Route weather needs the signed flag and a backend the weather client can
+    /// reach. The owner phone lane reaches its backend outside `backend`.
+    nonisolated static func routeWeatherEnabled(bundle: Bundle = .main) -> Bool {
+        guard let configuration = configuration(bundle: bundle), configuration.features.routeWeather else { return false }
+        return configuration.backend.isAvailable || baseURL(bundle: bundle) != nil
+    }
+
     nonisolated static func outdoorEvidenceEnabled(bundle: Bundle = .main) -> Bool {
         #if DEBUG && (WANDERFUL_PRIVATE_OWNER || WANDERFUL_PRIVATE_RESEARCH_OWNER)
         return false
