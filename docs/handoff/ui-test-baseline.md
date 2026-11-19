@@ -1,10 +1,10 @@
 # Critical-path UI test baseline
 
 - Branch `codex/ui-test-baseline`
-- Status — interrupted by the disk-space cutoff during the baseline run
+- Status — restart in progress on the existing branch
 - Base — freshly fetched `origin/main` at `a2abc76c276ddd524484873ba692830cfad17d08`
 
-## Baseline
+## Previous interrupted baseline
 
 Ran Xcode 26.5 on the existing iPhone 17 Pro simulator with iOS 26.5. The clean checkout had neither optional private xcconfig. Free space was 5.3 GiB before starting and dropped to 2.1 GiB after the simulator booted. The run was stopped and its DerivedData removed. The partial log recorded these results from the 52-test suite.
 
@@ -29,8 +29,12 @@ xcodebuild -project TrailMind.xcodeproj -scheme TrailMind \
   CODE_SIGNING_ALLOWED=NO test
 ```
 
-## Resume
+## November 19 restart
 
-Allow enough disk space for the build, simulator boot and result bundle while keeping at least 3 GiB free. Rerun the full baseline before applying fixes. Investigate the Home example scroll order first. The helper currently checks for hittability before it attempts to center the horizontally scrolling example. Source inspection confirms that the merged research fixture already supplies a simulated remote-AI reading. Research outcomes, the redesigned detail and Premium flows still need runtime verification.
+The old worktree was clean and matched the pushed branch. It was removed, and the continuation checkout confirmed `origin/main` still at `a2abc76`. Both optional local xcconfigs were absent. Started with 15 GiB free and use a 6 GiB floor. The first build finished but XCTest could not connect to the simulator while it was coming up. The rerun first waited for `xcrun simctl bootstatus "$SIMULATOR_UDID" -b` and is executing the baseline on the original simulator with parallel testing disabled.
 
-This checkpoint contains the partial baseline only. The unit target and both post-fix full runs are pending. After fixing measured failures, add `-only-testing:TrailMindTests` to the full verification runs and use a distinct result bundle for each.
+The baseline unit target logged 1,133 passes, nine assertion or thrown-error failures, one render-host crash and three existing opt-in skips. The four research expectation failures reflect the forwarded planning context and the measured-distance and access caveats. The render host needed the app theme. The background guidance test now waits for each fake location fix to be processed before comparing progress. These fixture changes passed Swift syntax parsing and await Simulator verification. The Keychain case needs ad hoc Simulator signing.
+
+Three StoreKit runtime cases reproduced the catalog and local transaction errors recorded in [the prior investigation](../release/account-store-20260926/README.md#local-storekit-toolchain-blocker). Their assertions stay in place. The loopback HTTP contract can be enabled for reruns with the repository's offline server. The other two skips require live providers.
+
+All four App Store visual baseline paths passed. The complete UI baseline and the post-fix runs are pending. GitHub Actions is blocked by the billing limit, so verification is local.

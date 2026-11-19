@@ -271,6 +271,11 @@ private struct SensitiveResearchError: LocalizedError {
 
 @MainActor
 final class PlannerViewModelResearchGuidedPlanningTests: XCTestCase {
+    private let measuredRouteNotice =
+        "Stops were matched to preferences in this request. "
+        + "The mapped itinerary is 13.2 km for an approximate 15.0 km target, connecting the selected stops. "
+        + "Mapped approaches do not verify current access or visibility."
+
     func testResearchStopPreservesFailureCategoriesAndNeverBlamesPromptForTransport() {
         typealias Reason = PlannerViewModel.ResearchPlanningContext.LegacyFallbackReason
         let cases: [(Reason, PlannerViewModel.RecoveryKind, String)] = [
@@ -718,7 +723,7 @@ final class PlannerViewModelResearchGuidedPlanningTests: XCTestCase {
             success.suggestions.map(\.id),
             selection.alternatives.map(\.suggestion.id)
         )
-        XCTAssertNil(success.notice)
+        XCTAssertEqual(success.notice, measuredRouteNotice)
         XCTAssertEqual(success.researchContext?.outcome, .routed)
         XCTAssertEqual(
             success.researchContext?.adapterGaps,
@@ -1196,7 +1201,7 @@ final class PlannerViewModelResearchGuidedPlanningTests: XCTestCase {
         }
         XCTAssertEqual(
             success.notice,
-            "Some requested preferences could not be verified."
+            measuredRouteNotice + "\n\nSome requested preferences could not be verified."
         )
         XCTAssertEqual(router.intents.count, 0)
         XCTAssertEqual(success.researchContext?.outcome, .partial)
