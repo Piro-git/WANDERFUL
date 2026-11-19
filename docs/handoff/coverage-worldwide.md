@@ -41,6 +41,7 @@ The same 15 synthetic cases cover 12 places on six continents plus an unknown-pl
 
 - Full backend suite on Node 22: 2,373 passed / 18 skipped on the base, 2,382 passed / 18 skipped on the branch. Zero failures. JavaScript build checked 571 files. Independent route acceptance checks passed 10/10.
 - Existing route bench dry-run passed 50/50 before and after. The new case list passed 15/15. The offline outdoor-adventure quality harness passed 101/101 on both trees with zero false-claim or route-verification violations. Existing recorded-source, provider budget, circuit and licensing tests ran in the full suite.
+- The generated configuration check and 60 synthetic release verifier cases plus stale-report recovery passed locally. GitHub Actions withheld a runner before checkout and reported a billing or spending-limit block on both the draft PR and its base. [Initial PR check](https://github.com/Piro-git/WANDERFUL/actions/runs/44626448303/job/135921443034)
 - From repository root, extract the baseline and pass its `backend` directory to the current replay driver.
 
   ```sh
