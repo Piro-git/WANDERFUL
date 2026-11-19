@@ -288,7 +288,9 @@ function resolveRateLimiter(options, env) {
 
 function normalizeEndpointError(error) {
   if (error?.code === "research_budget_exhausted") return outdoorAdventureOrchestrationError("research_budget_exhausted");
-  if (error?.code === "research_no_acceptable_route") return outdoorAdventureOrchestrationError("research_no_acceptable_route");
+  if (["research_no_acceptable_route", "research_unavailable"].includes(error?.code)) {
+    return outdoorAdventureOrchestrationError(error.code, { researchReason: error.publicResearchReason });
+  }
   if (["research_timed_out", "timed_out", "route_timed_out"].includes(error?.code)) return outdoorAdventureOrchestrationError("timed_out");
   if (["request_cancelled", "cancelled"].includes(error?.code)) return outdoorAdventureOrchestrationError("cancelled");
   if (["invalid_model_response", "model_did_not_finish_route", "invalid_tool_call", "invalid_tool_arguments", "invalid_place_evidence", "unknown_research_tool", "research_history_limit", "unread_or_unknown_place_id", "web_research_unverified", "web_research_unavailable", "invalid_route_evidence", "quality_review_unavailable", "invalid_quality_review", "active_official_restriction"].includes(error?.code)) return outdoorAdventureOrchestrationError("research_unavailable");

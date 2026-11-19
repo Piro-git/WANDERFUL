@@ -49,10 +49,11 @@ export function applicationItineraries({request,places,failedPlaces=new Map(),re
 
   // A loop visits its stops in compass order around the start; a one-way route
   // in their order along the direct line. Both avoid crossing back and forth.
+  const longitudeDelta=longitude=>((longitude-request.anchor.longitude+540)%360)-180;
   const position=p=>{
-    const east=(p.coordinate.longitude-request.anchor.longitude)*Math.cos(request.anchor.latitude*Math.PI/180),north=p.coordinate.latitude-request.anchor.latitude;
+    const east=longitudeDelta(p.coordinate.longitude)*Math.cos(request.anchor.latitude*Math.PI/180),north=p.coordinate.latitude-request.anchor.latitude;
     if(loop)return Math.atan2(east,north);
-    const dEast=(end.longitude-request.anchor.longitude)*Math.cos(request.anchor.latitude*Math.PI/180),dNorth=end.latitude-request.anchor.latitude;
+    const dEast=longitudeDelta(end.longitude)*Math.cos(request.anchor.latitude*Math.PI/180),dNorth=end.latitude-request.anchor.latitude;
     return east*dEast+north*dNorth;
   };
   const ordered=stops=>[...stops].sort((a,b)=>position(a)-position(b)||a.id.localeCompare(b.id));
