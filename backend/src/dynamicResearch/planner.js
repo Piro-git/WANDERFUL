@@ -856,6 +856,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               }
             }
             if(measured.accepted) {
+              lastRouteFailure=null;
               // Deterministic wish check on the final measured geometry.
               const coverage=wishCoverageFor(selected,measured);
               at('planner_route_evidence',call.name);
