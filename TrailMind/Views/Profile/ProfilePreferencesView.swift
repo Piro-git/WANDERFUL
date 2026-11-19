@@ -6,6 +6,8 @@ struct ProfilePreferencesView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(PremiumAccessStore.self) private var premiumAccess
     @Environment(AppLanguageController.self) private var languageController
+    @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
+    @State private var showsOnlinePlanningPermission = false
     @State private var isEditingTrailProfile = false
     @State private var isConfirmingReset = false
     @State private var isConfirmingDelete = false
@@ -108,6 +110,13 @@ struct ProfilePreferencesView: View {
                     Text("Language")
                 } footer: {
                     Text("Changing the app language does not change your routes, packing lists, purchases, or the language of your own prompts.")
+                }
+
+                Section {
+                    Toggle(onlinePlanningCopy.settingTitle, isOn: onlinePlanningBinding)
+                        .accessibilityIdentifier("profile.onlinePlanning")
+                } footer: {
+                    Text(onlinePlanningCopy.settingFooter)
                 }
 
                 Section {
@@ -281,6 +290,26 @@ struct ProfilePreferencesView: View {
                 Text("This removes the local profile and its resumable draft from this iPhone. Remote sync is not active in V1. Your saved routes are not affected.")
             }
         }
+        .sheet(isPresented: $showsOnlinePlanningPermission) {
+            OnlinePlanningPermissionSheet(privacyPolicyURL: publicLinks.privacyPolicy.url)
+        }
+    }
+
+    private var onlinePlanningCopy: OnlinePlanningConsentCopy {
+        OnlinePlanningConsentCopy(language: languageController.language)
+    }
+
+    private var onlinePlanningBinding: Binding<Bool> {
+        Binding(
+            get: { OnlinePlanningConsent.isGranted(storedVersion: onlinePlanningConsentVersion) },
+            set: { enabled in
+                if enabled {
+                    showsOnlinePlanningPermission = true
+                } else {
+                    onlinePlanningConsentVersion = 0
+                }
+            }
+        )
     }
 
     private var languageBinding: Binding<AppLanguage> {

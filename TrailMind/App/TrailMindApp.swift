@@ -71,6 +71,12 @@ struct TrailMindApp: App {
             initialValue: PlannerViewModel(
                 hikingProfileProvider: { [weak resolvedAppModel] in
                     resolvedAppModel?.hikingProfile
+                },
+                allowsOnlinePlanning: {
+                    #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
+                    if OwnerNativeHTTPProbeView.shouldWithholdRouteUI { return true }
+                    #endif
+                    return OnlinePlanningConsent.isGranted()
                 }
             )
         )
@@ -275,6 +281,7 @@ struct AppShellView: View {
     /// navigation and scroll state like a system tab view.
     @State private var visitedTabs: Set<AppTab> = [.plan]
     @State private var hidesTabBar = false
+    @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
     private let planner: PlannerViewModel
 
     init(planner: PlannerViewModel = PlannerViewModel()) {
@@ -291,6 +298,9 @@ struct AppShellView: View {
             if !hidesTabBar { WanderfulTabBar(selection: tabSelection) }
         }
         .onPreferenceChange(WanderfulTabBarHiddenKey.self) { hidesTabBar = $0 }
+        .onChange(of: onlinePlanningConsentVersion) { _, _ in
+            planner.onlinePlanningConsentDidChange()
+        }
     }
 
     private var tabSelection: Binding<AppTab> {

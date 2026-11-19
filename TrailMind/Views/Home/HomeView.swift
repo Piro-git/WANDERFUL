@@ -105,6 +105,12 @@ struct PlanFlowView: View {
                 RouteDetailView(route: opened.suggestion.route, researchPresentation: opened.researchPresentation)
             }
         }
+        .sheet(isPresented: Binding(
+            get: { planner.needsOnlinePlanningConsent },
+            set: { if !$0 { planner.dismissOnlinePlanningConsent() } }
+        )) {
+            OnlinePlanningPermissionSheet(onAllow: planner.resumeAfterOnlinePlanningConsent)
+        }
         .onChange(of: languageController.language, initial: true) { _, language in
             planner.interfaceLanguage = language
         }
@@ -299,9 +305,9 @@ struct HomeView: View {
                 language: $voiceLanguage,
                 onSubmit: onPlan
             )
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
-                .presentationBackground(theme.warmWhite)
+                .presentationBackground(theme.valleyTop)
         }
         .onChange(of: schedulesStart) { _, enabled in onDateChange(enabled ? selectedStart : nil) }
         .onChange(of: selectedStart) { _, date in if schedulesStart { onDateChange(date) } }
@@ -752,19 +758,28 @@ private struct HomeRecentRouteRow: View {
 }
 
 private struct HomeExampleLocationView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppLanguageController.self) private var languageController
+    @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     let example: HomeRouteExample
     let displayTitle: String
     let onSubmit: (String) -> Void
-    @State private var allowsOnlinePlanning = false
     @State private var start = ""
     @State private var destination = ""
     @FocusState private var focusedField: Field?
     private enum Field: Hashable { case start, destination }
 
+    private var allowsOnlinePlanning: Bool { OnlinePlanningConsent.isGranted(storedVersion: consentVersion) }
+    private var completedPrompt: String? { example.completedPrompt(start: start, destination: destination) }
+
     var body: some View {
+        let copy = OnlinePlanningConsentCopy(language: languageController.language)
         NavigationStack {
             Form {
+                if !allowsOnlinePlanning && dynamicTypeSize.isAccessibilitySize {
+                    OnlinePlanningSubmitDisclosure(copy: copy)
+                }
                 Section {
                     TextField("Start town or trailhead", text: $start)
                         .focused($focusedField, equals: .start)
@@ -781,17 +796,37 @@ private struct HomeExampleLocationView: View {
                     Text("Choose your places. Wanderful will check them before calculating a route.")
                 }
                 Section {
-                    OnlinePlanningPermissionView(isAllowed: $allowsOnlinePlanning)
+                    if allowsOnlinePlanning {
+                        OnlinePlanningStatusRow()
+                    } else {
+                        OnlinePlanningConsentCard()
+                    }
                 }
-                Section {
-                    Button("Build my route") {
-                        guard allowsOnlinePlanning, let prompt = example.completedPrompt(start: start, destination: destination) else { return }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+            .scrollContentBackground(.hidden)
+            .background(TrailBackground())
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 6) {
+                    if !allowsOnlinePlanning && !dynamicTypeSize.isAccessibilitySize {
+                        OnlinePlanningSubmitDisclosure(copy: copy)
+                    }
+                    ComposerBuildButton(
+                        title: allowsOnlinePlanning ? copy.build : copy.allowAndBuild,
+                        isEnabled: completedPrompt != nil
+                    ) {
+                        guard let prompt = completedPrompt else { return }
+                        // Tapping "Allow & build route" is the explicit, one-time permission.
+                        if !allowsOnlinePlanning { consentVersion = OnlinePlanningConsent.currentVersion }
                         dismiss()
                         onSubmit(prompt)
                     }
-                    .disabled(!allowsOnlinePlanning || example.completedPrompt(start: start, destination: destination) == nil)
+                    .accessibilityHint(allowsOnlinePlanning ? "" : copy.allowAndBuildHint)
                     .accessibilityIdentifier("home.example.submit")
                 }
+                .padding(.horizontal, TrailSpacing.page)
+                .padding(.vertical, 10)
             }
             .task { focusedField = .start }
             .navigationTitle(displayTitle)
@@ -909,14 +944,16 @@ private extension TrailRouteType {
 }
 
 struct PromptComposerView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
+    @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     @FocusState private var isFocused: Bool
-    @State private var allowsOnlinePlanning = false
     @State private var voiceModel: VoicePlanningModel
     @Binding private var language: VoicePlanningLanguage
 
@@ -942,84 +979,66 @@ struct PromptComposerView: View {
         )
     }
 
+    private var allowsOnlinePlanning: Bool { OnlinePlanningConsent.isGranted(storedVersion: consentVersion) }
+    private var isGerman: Bool { languageController.language == .german }
+    private var consentCopy: OnlinePlanningConsentCopy { OnlinePlanningConsentCopy(language: languageController.language) }
+    private func text(_ english: String, _ german: String) -> String { isGerman ? german : english }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(LocalizedStringKey(title))
-                        .font(.trailTitle)
-                    Text(LocalizedStringKey(subtitle))
-                        .foregroundStyle(theme.secondaryText)
-                }
-
-                Picker("Voice language", selection: $voiceModel.language) {
-                    ForEach(VoicePlanningLanguage.allCases) { language in
-                        Text(language.displayName).tag(language)
+                VStack(alignment: .leading, spacing: 16) {
+                    greeting
+                    if !allowsOnlinePlanning && dynamicTypeSize.isAccessibilitySize {
+                        OnlinePlanningSubmitDisclosure(copy: consentCopy)
+                    }
+                    promptField
+                    voiceStatus
+                    if allowsOnlinePlanning {
+                        OnlinePlanningStatusRow()
+                    } else {
+                        OnlinePlanningConsentCard()
                     }
                 }
-                .pickerStyle(.segmented)
-                .disabled(voiceModel.state.isCapturing)
-                .accessibilityHint("Chooses the language used for speech recognition.")
-
-                ZStack(alignment: .topLeading) {
-                    if voiceModel.prompt.isEmpty {
-                        Text("Describe your route and where to start")
-                            .foregroundStyle(theme.secondaryText.opacity(0.7))
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 18)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
-
-                    TextEditor(text: $voiceModel.prompt)
-                        .scrollContentBackground(.hidden)
-                        .padding(11)
-                        .focused($isFocused)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled()
-                        .accessibilityLabel("Route request")
-                        .accessibilityHint("Describe a start, destination or loop, plus distance or time.")
-                        .accessibilityIdentifier(PlanningAccessibilityID.promptInput)
-                }
-                .frame(minHeight: 155)
-                .background(theme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(theme.forest.opacity(0.1), lineWidth: 1)
-                }
-
-                voiceControls
-
-                OnlinePlanningPermissionView(isAllowed: $allowsOnlinePlanning)
-
-                PrimaryButton(title: "Build my route", symbol: "sparkles") {
-                    guard allowsOnlinePlanning, voiceModel.canSubmit else { return }
-                    let prompt = voiceModel.trimmedPrompt
-                    voiceModel.dismiss()
-                    dismiss()
-                    onSubmit(prompt)
-                }
-                .disabled(!voiceModel.canSubmit || !allowsOnlinePlanning)
-                .opacity(voiceModel.canSubmit && allowsOnlinePlanning ? 1 : 0.45)
-                .accessibilityIdentifier(PlanningAccessibilityID.submit)
-
-                }
-                .padding(TrailSpacing.page)
+                .padding(.horizontal, TrailSpacing.page)
+                .padding(.top, 4)
+                .padding(.bottom, 12)
+                .animation(reduceMotion ? nil : .snappy, value: allowsOnlinePlanning)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(TrailBackground())
+            .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom, spacing: 0) { buildBar }
+            .background {
+                LinearGradient(
+                    colors: [theme.valleyTop, theme.valleyBottom],
+                    startPoint: .top,
+                    endPoint: UnitPoint(x: 0.5, y: 0.5)
+                )
+                .ignoresSafeArea()
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if voiceModel.state.isCapturing || voiceModel.state == .completed {
+                    if voiceModel.state.isCapturing {
                         Button("Cancel") {
                             voiceModel.cancelRecording()
                         }
                         .accessibilityHint("Stops listening and restores the text from before recording.")
+                    } else {
+                        languageMenu
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Close") {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if voiceModel.state == .completed {
+                        Button {
+                            voiceModel.cancelRecording()
+                        } label: {
+                            Label(text("Undo recording", "Aufnahme rückgängig machen"), systemImage: "arrow.uturn.backward")
+                                .labelStyle(.iconOnly)
+                        }
+                        .accessibilityHint(text("Restores the text from before recording.",
+                                                "Stellt den Text vor der Aufnahme wieder her."))
+                    }
+                    Button("Close", systemImage: "xmark") {
                         voiceModel.dismiss()
                         dismiss()
                     }
@@ -1063,18 +1082,210 @@ struct PromptComposerView: View {
         }
     }
 
-    @ViewBuilder
-    private var voiceControls: some View {
+    // MARK: Greeting
+
+    private var greeting: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            WanderfulMascot()
+                .frame(width: 58)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(greetingTitle)
+                    .font(.system(.title3, design: .rounded, weight: .heavy))
+                Text(greetingSubtitle)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(ComposerPalette.inkSecondary)
+            }
+            .foregroundStyle(ComposerPalette.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .composerSticker(cornerRadius: 20)
+            .overlay(alignment: .bottomLeading) {
+                ZStack {
+                    BubbleTail().fill(ComposerPalette.cream)
+                    BubbleTail(closed: false).stroke(ComposerPalette.ink, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                }
+                .frame(width: 11, height: 18)
+                .offset(x: -9, y: -14)
+                .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var greetingTitle: String {
         switch voiceModel.state {
+        case .idle: text("Where to?", "Wohin soll's gehen?")
+        case .completed: text("Review your request", "Passt das so?")
+        default: title
+        }
+    }
+
+    private var greetingSubtitle: String {
+        switch voiceModel.state {
+        case .completed:
+            text("Edit anything you like, then build your route.", "Ändere, was du magst, dann bau die Route.")
+        case .permissionDenied:
+            text("Enable microphone and speech recognition access in Settings to plan by voice.",
+                 "Erlaube Mikrofon und Spracherkennung in den Einstellungen, um per Stimme zu planen.")
+        default:
+            text("Just tell me, like you'd tell a friend.", "Erzähl's mir einfach, wie einem Freund.")
+        }
+    }
+
+    // MARK: Prompt
+
+    private var promptField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack(alignment: .topLeading) {
+                if voiceModel.prompt.isEmpty {
+                    Text(text("A loop from your town, about 10 km, with views…", "Eine Runde ab deinem Ort, ca. 10 km, mit Aussicht…"))
+                        .foregroundStyle(ComposerPalette.inkSecondary.opacity(0.8))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 8)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+
+                TextEditor(text: $voiceModel.prompt)
+                    .scrollContentBackground(.hidden)
+                    .foregroundStyle(ComposerPalette.ink)
+                    .tint(ComposerPalette.forest)
+                    .focused($isFocused)
+                    .textInputAutocapitalization(.sentences)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel("Route request")
+                    .accessibilityHint("Describe a start, destination or loop, plus distance or time.")
+                    .accessibilityIdentifier(PlanningAccessibilityID.promptInput)
+            }
+            .font(.system(.body, design: .rounded, weight: .semibold))
+            .frame(minHeight: 96)
+
+            HStack(spacing: 8) {
+                wishChips
+                micButton
+            }
+        }
+        .padding(12)
+        .composerSticker(cornerRadius: 24, lift: 4)
+    }
+
+    private struct WishChip: Identifiable {
+        let id: String
+        let english: String
+        let german: String
+        let englishPhrase: String
+        let germanPhrase: String
+    }
+
+    private static let wishes = [
+        WishChip(id: "views", english: "Views", german: "Aussicht", englishPhrase: "with views", germanPhrase: "mit Aussicht"),
+        WishChip(id: "water", english: "Water", german: "Wasser", englishPhrase: "past water", germanPhrase: "am Wasser vorbei"),
+        WishChip(id: "forest", english: "Forest", german: "Wald", englishPhrase: "through forest", germanPhrase: "durch den Wald"),
+        WishChip(id: "quiet", english: "Quiet", german: "Ruhig", englishPhrase: "on quiet paths", germanPhrase: "auf ruhigen Wegen"),
+        WishChip(id: "food", english: "Food stop", german: "Einkehr", englishPhrase: "with a place to eat", germanPhrase: "mit Einkehr")
+    ]
+
+    private var openWishes: [WishChip] {
+        let prompt = voiceModel.prompt.lowercased()
+        return Self.wishes.filter { !prompt.contains((isGerman ? $0.germanPhrase : $0.englishPhrase).lowercased()) }
+    }
+
+    private var wishChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(openWishes) { wish in
+                    Button {
+                        addWish(isGerman ? wish.germanPhrase : wish.englishPhrase)
+                    } label: {
+                        Label(isGerman ? wish.german : wish.english, systemImage: "plus")
+                            .labelStyle(WishChipLabelStyle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(text("Add \(wish.english.lowercased())", "\(wish.german) hinzufügen"))
+                    .accessibilityIdentifier("composer.wish.\(wish.id)")
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .mask {
+            LinearGradient(stops: [.init(color: .black, location: 0.82), .init(color: .clear, location: 1)],
+                           startPoint: .leading, endPoint: .trailing)
+        }
+        .disabled(voiceModel.state.isCapturing)
+    }
+
+    private func addWish(_ phrase: String) {
+        let current = voiceModel.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        if current.isEmpty {
+            voiceModel.prompt = phrase.prefix(1).uppercased() + phrase.dropFirst()
+        } else {
+            let separator = current.hasSuffix(",") ? " " : ", "
+            voiceModel.prompt = current + separator + phrase
+        }
+    }
+
+    @ViewBuilder
+    private var micButton: some View {
+        let isListening = voiceModel.state == .listening
+        Button {
+            if isListening {
+                voiceModel.stop()
+            } else {
+                isFocused = false
+                Task { await voiceModel.start() }
+            }
+        } label: {
+            Group {
+                if isListening {
+                    Image(systemName: "stop.fill")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(ComposerPalette.ink)
+                        .symbolEffect(.pulse, isActive: !reduceMotion)
+                } else {
+                    WanderfulIconImage(.mic, size: 26, relativeTo: .title3)
+                }
+            }
+            .frame(width: 46, height: 46)
+            .background {
+                ZStack {
+                    Circle().fill(ComposerPalette.ink).offset(y: 3)
+                    Circle().fill(ComposerPalette.sun)
+                }
+            }
+            .overlay { Circle().strokeBorder(ComposerPalette.ink, lineWidth: 2) }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!(voiceModel.state == .idle || voiceModel.state == .completed || isListening))
+        .accessibilityLabel(isListening ? "Stop" : (voiceModel.state == .completed ? "Record again" : "Use voice"))
+        .accessibilityHint(isListening ? "Stops microphone capture and keeps the transcript for review." : "Plans by voice.")
+        .accessibilityIdentifier("composer.voice")
+    }
+
+    // MARK: Voice status
+
+    @ViewBuilder
+    private var voiceStatus: some View {
+        switch voiceModel.state {
+        case .idle, .completed:
+            EmptyView()
+
         case .requestingPermission, .preparing:
             HStack(spacing: 12) {
-                ProgressView()
+                ProgressView().tint(.white)
                 Text(LocalizedStringKey(title))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("Cancel") { voiceModel.cancelRecording() }
+                    .fontWeight(.bold)
             }
             .accessibilityElement(children: .combine)
+            .modifier(VoiceStatusPanel())
 
         case .listening:
             HStack(spacing: 12) {
@@ -1083,49 +1294,39 @@ struct PromptComposerView: View {
                     .font(.subheadline.weight(.bold))
                 Spacer()
                 Button("Stop") { voiceModel.stop() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(theme.forest)
+                    .fontWeight(.bold)
                     .accessibilityHint("Stops microphone capture and keeps the transcript for review.")
             }
+            .modifier(VoiceStatusPanel())
 
         case .permissionDenied:
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 Label(LocalizedStringKey(permissionMessage), systemImage: "mic.slash.fill")
                     .font(.subheadline)
-                    .foregroundStyle(theme.secondaryText)
                 Button("Open Settings") {
                     if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
                         openURL(settingsURL)
                     }
                 }
-                .buttonStyle(.bordered)
+                .fontWeight(.bold)
             }
+            .modifier(VoiceStatusPanel())
 
         case let .unavailable(message), let .failed(message):
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 Label(LocalizedStringKey(message), systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(theme.secondaryText)
                 Button("Try again") {
                     Task { await voiceModel.retry() }
                 }
-                .buttonStyle(.bordered)
+                .fontWeight(.bold)
             }
-
-        case .idle, .completed:
-            Button {
-                isFocused = false
-                Task { await voiceModel.start() }
-            } label: {
-                Label(LocalizedStringKey(voiceModel.state == .completed ? "Record again" : "Use voice"), systemImage: "mic.fill")
-            }
-            .buttonStyle(.bordered)
-            .tint(theme.forest)
+            .modifier(VoiceStatusPanel())
 
         case .stopping:
             Label("Finishing transcription…", systemImage: "stop.circle")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(theme.secondaryText)
+                .modifier(VoiceStatusPanel())
         }
     }
 
@@ -1133,12 +1334,70 @@ struct PromptComposerView: View {
     private var listeningIcon: some View {
         if reduceMotion {
             Image(systemName: "mic.fill")
-                .foregroundStyle(theme.warning)
+                .foregroundStyle(ComposerPalette.sun)
         } else {
             Image(systemName: "mic.fill")
-                .foregroundStyle(theme.warning)
+                .foregroundStyle(ComposerPalette.sun)
                 .symbolEffect(.pulse)
         }
+    }
+
+    // MARK: Language and action
+
+    private var languageMenu: some View {
+        Menu {
+            Picker("Voice language", selection: $voiceModel.language) {
+                ForEach(VoicePlanningLanguage.allCases) { language in
+                    Text(language.displayName).tag(language)
+                }
+            }
+        } label: {
+            Label(voiceModel.language.displayName, systemImage: "waveform")
+                .labelStyle(.titleAndIcon)
+        }
+        .accessibilityLabel("Voice language")
+        .accessibilityValue(voiceModel.language.displayName)
+        .accessibilityHint("Chooses the language used for speech recognition.")
+        .accessibilityIdentifier("composer.voiceLanguage")
+    }
+
+    private var buildBar: some View {
+        VStack(spacing: 6) {
+            if !allowsOnlinePlanning && !dynamicTypeSize.isAccessibilitySize {
+                OnlinePlanningSubmitDisclosure(copy: consentCopy)
+            }
+            ComposerBuildButton(
+                title: allowsOnlinePlanning ? consentCopy.build : consentCopy.allowAndBuild,
+                isEnabled: voiceModel.canSubmit,
+                action: submit
+            )
+            .accessibilityHint(allowsOnlinePlanning ? "" : consentCopy.allowAndBuildHint)
+            .accessibilityIdentifier(PlanningAccessibilityID.submit)
+
+        }
+        .padding(.horizontal, TrailSpacing.page)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background {
+            LinearGradient(
+                stops: [.init(color: theme.valleyBottom.opacity(0), location: 0), .init(color: theme.valleyBottom, location: 0.3)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea(.container, edges: .bottom)
+        }
+    }
+
+    private func submit() {
+        guard voiceModel.canSubmit else { return }
+        // Tapping "Allow & build route" is the explicit, one-time permission.
+        if !allowsOnlinePlanning {
+            consentVersion = OnlinePlanningConsent.currentVersion
+        }
+        let prompt = voiceModel.trimmedPrompt
+        voiceModel.dismiss()
+        dismiss()
+        onSubmit(prompt)
     }
 
     private var title: String {
@@ -1152,17 +1411,6 @@ struct PromptComposerView: View {
         case .unavailable: "Voice input unavailable"
         case .failed: "Voice input stopped"
         case .idle: "Describe your route"
-        }
-    }
-
-    private var subtitle: String {
-        switch voiceModel.state {
-        case .completed:
-            "Edit anything you like, then build your route."
-        case .permissionDenied:
-            "Enable microphone and speech recognition access in Settings to plan by voice."
-        default:
-            "Tell me where to start and finish. German or English both work naturally."
         }
     }
 
@@ -1185,6 +1433,46 @@ struct PromptComposerView: View {
     }
 }
 
+private struct WishChipLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon.font(.caption2.weight(.heavy))
+            configuration.title
+        }
+        .font(.system(.caption, design: .rounded, weight: .heavy))
+        .foregroundStyle(ComposerPalette.ink)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 32)
+        .background(.white, in: Capsule())
+        .overlay { Capsule().strokeBorder(ComposerPalette.ink, lineWidth: 1.5) }
+        .contentShape(Capsule())
+    }
+}
+
+private struct VoiceStatusPanel: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(.white)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .valleyGroup()
+    }
+}
+
+/// The speech tail on the greeting bubble, pointing at Trail Buddy.
+private struct BubbleTail: Shape {
+    var closed = true
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        if closed { path.closeSubpath() }
+        return path
+    }
+}
+
 #if DEBUG
 #Preview("Voice composer") {
     PromptComposerView(
@@ -1195,58 +1483,6 @@ struct PromptComposerView: View {
         onSubmit: { _ in }
     )
     .environment(TrailTheme())
+    .environment(AppLanguageController())
 }
 #endif
-
-private struct OnlinePlanningPermissionView: View {
-    @Environment(AppLanguageController.self) private var languageController
-    @Binding var isAllowed: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(permissionTitle)
-                .font(.subheadline.weight(.semibold))
-            Text(permissionDetail)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if let privacyURL = WanderfulPublicLinks.current.privacyPolicy.url {
-                Link(privacyPolicyTitle, destination: privacyURL)
-                    .font(.footnote)
-                    .accessibilityIdentifier("planning.privacyPolicy")
-            }
-            Toggle(permissionToggleTitle, isOn: $isAllowed)
-                .font(.subheadline)
-                .accessibilityIdentifier("planning.onlinePermission")
-            Text(permissionFooter)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private var isGerman: Bool { languageController.language == .german }
-
-    private var permissionTitle: String {
-        isGerman ? "So verwendet die Online-Planung deine Anfrage" : "How online planning uses your request"
-    }
-
-    private var permissionDetail: String {
-        isGerman
-            ? "Mit deiner Erlaubnis sendet Wanderful diese Anfrage, angefragte Orte oder Koordinaten sowie relevante Einstellungen deines Wanderprofils an das Backend. Die KI-Planung nutzt Google Gemini, Recherche-Dienste erhalten passende Suchanfragen und GraphHopper erhält Routing-Koordinaten und Vorgaben. Das gilt auch für Rückfragen und erneute Versuche zu dieser Anfrage. Teile keine privaten Informationen, die diese Dienste nicht erhalten sollen."
-            : TrailMindAboutContent.onlinePlanningPermissionDetail
-    }
-
-    private var privacyPolicyTitle: String {
-        isGerman ? "Datenschutzrichtlinie" : "Privacy policy"
-    }
-
-    private var permissionToggleTitle: String {
-        isGerman ? "Online-Planung für diese Anfrage erlauben" : "Allow online planning for this request"
-    }
-
-    private var permissionFooter: String {
-        isGerman
-            ? "Du kannst diesen Bildschirm schließen, ohne eine Anfrage zu senden. Gespeicherte Routen bleiben verfügbar."
-            : "You can close this screen without sending a request. Saved routes remain available."
-    }
-}
