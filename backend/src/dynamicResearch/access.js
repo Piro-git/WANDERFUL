@@ -155,9 +155,12 @@ async function cachedAssessment(query,{cache,now,read,assess}) {
 }
 export const NEARBY_ACCESS_LIMITS=Object.freeze({places:3,radiusMeters:300,maximumTargetMeters:800,minimumTargetMeters:100,
   targets:12,sectors:8,elements:6000,responseBytes:262144,timeoutMs:5000});
-export function buildNearbyAccessQuery(places) {
+// Cyclists look for ways that permit bicycles: a footway marked foot=designated is no
+// shaping point for a bike ride, a cycleway with bicycle=designated is.
+export function buildNearbyAccessQuery(places,{activityType='hiking'}={}) {
   if(!Array.isArray(places)||!places.length||places.length>NEARBY_ACCESS_LIMITS.places||places.some(p=>!validCoordinate(p?.coordinate)))fail();
-  const around=places.map(({coordinate:c})=>`way(around:${NEARBY_ACCESS_LIMITS.radiusMeters},${c.latitude.toFixed(7)},${c.longitude.toFixed(7)})[highway][~"^(foot|access)$"~"^(yes|designated|permissive)$"];`).join('');
+  const key=activityType==='biking'?'bicycle':'foot';
+  const around=places.map(({coordinate:c})=>`way(around:${NEARBY_ACCESS_LIMITS.radiusMeters},${c.latitude.toFixed(7)},${c.longitude.toFixed(7)})[highway][~"^(${key}|access)$"~"^(yes|designated|permissive)$"];`).join('');
   return `[out:json][timeout:7][maxsize:33554432];(${around})->.paths;node(w.paths)->.nodes;(.paths;.nodes;);out meta ${NEARBY_ACCESS_LIMITS.elements};`;
 }
 // Round-robin over compass sectors so the targets surround the place instead of
@@ -178,7 +181,7 @@ function spreadTargets(place,junctions) {
   return out;
 }
 export function assessNearbyTargets(places,payload,{activityType='hiking',now=Date.now()}={}) {
-  buildNearbyAccessQuery(places);
+  buildNearbyAccessQuery(places,{activityType});
   const parsed=accessRecords(payload,now,NEARBY_ACCESS_LIMITS.elements);
   const junctions=documentedJunctions(parsed,evidenceOf(parsed,now,activityType),activityType);
   // Marked so loop shaping can keep a plain attempt when only such hints exist.
@@ -187,7 +190,7 @@ export function assessNearbyTargets(places,payload,{activityType='hiking',now=Da
 export function createNearbyAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
   return async({places,activityType},{signal}={})=>{
-    const query=buildNearbyAccessQuery(places);
+    const query=buildNearbyAccessQuery(places,{activityType});
     return cachedAssessment(query,{cache,now,
       read:()=>fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
         init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},

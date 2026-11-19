@@ -169,9 +169,22 @@ describe("intent understanding", () => {
     assert.equal(intent.parserSource, "localRuleBased");
     assert.equal(intent.understanding.summary, null);
     assert.deepEqual(intent.understanding.companions, ["dog"]);
-    // The model's schema plus the fields the application derives from it.
+    // The model's schema plus the fields the application derives from it. Bike fields
+    // exist only on biking intents.
+    const bikeFields = ["bikeType", "bikeAssist"];
     assert.deepEqual(
       Object.keys(intent).sort(),
+      [...intentJsonSchema.required, ...DERIVED_INTENT_FIELDS].filter((key) => !bikeFields.includes(key)).sort()
+    );
+    const ride = await parseIntentEndpoint(
+      { prompt: "Gravel-Runde ab Potsdam, 60 km", locale: "de" },
+      { env: { NODE_ENV: "test", INTENT_ALLOW_DETERMINISTIC_MOCK: "true" } }
+    );
+    assert.equal(ride.activityType, "biking");
+    assert.equal(ride.bikeType, "gravel");
+    assert.equal(ride.bikeAssist, false);
+    assert.deepEqual(
+      Object.keys(ride).sort(),
       [...intentJsonSchema.required, ...DERIVED_INTENT_FIELDS].sort()
     );
   });

@@ -113,3 +113,11 @@ test('after an access outage in the request the nearby source is not asked again
   const result=await planDynamicResearch(request,d);
   assert.equal(result.accepted,true);assert.equal(seen.nearby,0);
 });
+
+test('bike rides ask Overpass for ways that permit bicycles', () => {
+  const place={id:'osm:node:1',coordinate:{latitude:47.5,longitude:11.1}};
+  assert.match(buildNearbyAccessQuery([place]),/\[~"\^\(foot\|access\)\$"/);
+  const bike=buildNearbyAccessQuery([place],{activityType:'biking'});
+  assert.match(bike,/\[~"\^\(bicycle\|access\)\$"/);
+  assert.ok(!bike.includes('foot'));
+});

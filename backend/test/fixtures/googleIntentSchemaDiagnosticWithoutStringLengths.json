@@ -13,6 +13,8 @@
     "desiredFeatures",
     "avoidFeatures",
     "transportMode",
+    "bikeType",
+    "bikeAssist",
     "rawPrompt",
     "parserSource",
     "confidence",
@@ -154,6 +156,32 @@
             "walking",
             "cycling"
           ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bikeType": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "touring",
+            "road",
+            "gravel",
+            "mtb"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bikeAssist": {
+      "anyOf": [
+        {
+          "type": "boolean"
         },
         {
           "type": "null"

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ROUTE_PATH_DETAILS } from "../routing/routeValidation.js";
 import { validateAdventureResearchIntentV1 } from "../outdoorResearch/validation.js";
 import {
   canonicalizeResearchGuidedRouteIntentV1,
@@ -22,7 +23,8 @@ const LINEAGE_ID_PATTERN = /^rrlpv1_[0-9a-f]{32}$/;
 const RESULT_ID_PATTERN = /^rrrav1_[0-9a-f]{32}_path_[1-3]$/;
 const CONTROL_CHARACTER_PATTERN =
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
-const PATH_DETAIL_FIELDS = ["surface", "road_class", "hike_rating"];
+// The same closed list the route validator lets clients request, cycling details included.
+const PATH_DETAIL_FIELDS = ROUTE_PATH_DETAILS;
 const PATH_FIELDS = [
   "distance",
   "time",
@@ -737,8 +739,10 @@ function validatePathDetail(input, maximumCoordinateIndex) {
   const to = integer(input[1], 0, maximumCoordinateIndex);
   if (from > to) invalid();
   const value = input[2];
+  // GraphHopper reports an unknown value (for example max_speed) as null.
   if (
     !(
+      value === null ||
       typeof value === "boolean" ||
       (typeof value === "number" && Number.isFinite(value)) ||
       (
