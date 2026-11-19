@@ -4,6 +4,8 @@ import {measuredWayShares} from './wayShares.js';
 import {prefersTrailWays,routingTargetForPlace} from './routing.js';
 import {betterBikeCharacter,bikeRouteCharacter,bikeWeaknesses} from '../routing/cycling/bikeSelection.js';
 
+// Failures that name the unreachable stop, so leaving it out is a precise repair.
+const BIKE_TRIM_REASONS=Object.freeze(['waypoint_snap_exceeded','waypoint_not_reached','place_approach_too_far']);
 export const CIRCUIT_LIMITS=Object.freeze({candidates:3,targets:12,intermediatePoints:3,reservedRouteCalls:2});
 // A hiking circuit with more than this measured share on streets is kept only as a fallback
 // while a distinct sourced circuit can still be tried; the materially better accepted one wins.
@@ -169,6 +171,7 @@ export function createDynamicCircuitRouter({route}) {
     const loop = request.intent.routeType === 'loop';
     const plainCandidate = {stops:places,key:keyOf(places),shaped:false};
     let pointCandidate = plainCandidate, maximumDetourMeters = 0;
+    const trimmedOut = new Set();
     const nearbyOnly=shaping.length>0&&shaping.every(p=>p.origin==='nearby_paths');
     for(let index=0;index<limit;index++) {
       if(signal?.aborted)throw cancelled();
@@ -237,11 +240,28 @@ export function createDynamicCircuitRouter({route}) {
         ['start','end'].includes(measured.waypointEvidence?.role))break;
       // A missed required target cannot be removed to repair the shape.
       if((measured.unreachedPlaceIds??[]).some(id=>required.has(id)))break;
+      // A ride's optional stop is often a castle or viewpoint off every bike-legal way. While
+      // nothing is accepted, route the same itinerary once more without the optional stops the
+      // provider could not reach, instead of handing the whole ride back to the model. A loop
+      // keeps at least two stops: start-stop-start would retrace its own way home.
+      const trimmed=pointCandidate.stops.filter(p=>!failed.has(p.id));
+      if(request.intent.activityType==='biking'&&!best&&BIKE_TRIM_REASONS.includes(measured.reasonCode)&&
+        trimmed.length<pointCandidate.stops.length&&trimmed.length>=(loop?2:0)&&!attemptedKeys.has(keyOf(trimmed))&&
+        (!loop||!shaping.length)) {
+        for(const p of pointCandidate.stops)if(failed.has(p.id))trimmedOut.add(p.id);
+        pointCandidate={stops:trimmed,key:keyOf(trimmed),shaped:false};
+        continue;
+      }
       // Provider missing connection does not identify the inaccessible point.
       // Try a distinct sourced circuit, never silently delete a required stop.
       if(!shaping.length||!['waypoint_snap_exceeded','waypoint_not_reached','place_approach_too_far','waypoint_order_invalid','excessive_backtracking','soft_distance_deviation','hard_constraint_exceeded','route_connection_not_found'].includes(measured.reasonCode))break;
     }
     if(best)return best.result;
-    return {...last,circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,shapingTargets:[]}};
+    // A failed retry still reports the stops it left out, so the model does not pick them again.
+    const unreached=[...new Set([...(last.unreachedPlaceIds??[]),...trimmedOut])];
+    // The final measurement then belongs to the shorter itinerary, not to the one the model chose.
+    return {...last,...(unreached.length?{unreachedPlaceIds:unreached}:{}),
+      ...(trimmedOut.size&&attempts.length?{measuredPlaceIds:[...attempts.at(-1).placeIds]}:{}),
+      circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,shapingTargets:[]}};
   };
 }

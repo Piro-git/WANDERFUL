@@ -945,6 +945,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 ...(safeWaypointFailure(measured.waypointEvidence,measured.reasonCode)?{waypointEvidence:safeWaypointFailure(measured.waypointEvidence,measured.reasonCode)}:{}),
                 ...(safeWaypointTarget(measured.targetEvidence)?{targetEvidence:safeWaypointTarget(measured.targetEvidence)}:{}),
                 previousPlaceIds:[...args.placeIds],requiredPlaceIds:[...requiredPlaceIds],
+                // Set when the router already left out unreachable stops: the statistics above
+                // were measured for these stops only.
+                ...(Array.isArray(measured.measuredPlaceIds)?{measuredPlaceIds:measured.measuredPlaceIds.filter(id=>args.placeIds.includes(id))}:{}),
                 ...(loopSelection?{circuitSelection:loopSelection}:{}),
                 ...(measured.unreachedPlaceIds?{unreachedPlaceIds:[...unreachable],reachedPlaceIds:reached,
                   unverifiedPlaceIds:args.placeIds.filter(id=>!unreachable.has(id)&&!reached.includes(id))}:{}),
