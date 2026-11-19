@@ -460,6 +460,7 @@ final class PlannerViewModel {
     var routeTypeChoice: TrailRouteType? = nil
     var interfaceLanguage: AppLanguage = .english
     private let dynamicResearchClient: (any DynamicResearchPlanning)?
+    @ObservationIgnored private var pinnedStart: LocationCandidate?
     private let researchPlanningCoordinator:
         any OutdoorAdventurePlanningCoordinatingV1
     private let outdoorEvidenceProvider: any OutdoorRouteEvidenceProviding
@@ -471,6 +472,16 @@ final class PlannerViewModel {
         @MainActor @Sendable () -> Bool
     @ObservationIgnored private let researchOperationDidFinish:
         @MainActor @Sendable (UUID) -> Void
+    private enum OnlinePlanningAction {
+        case start(String, pinnedStart: LocationCandidate?)
+        case answer(ClarificationAnswer)
+        case retry
+    }
+
+    @ObservationIgnored private let allowsOnlinePlanning: @MainActor () -> Bool
+    private var pendingOnlinePlanningAction: OnlinePlanningAction?
+    var needsOnlinePlanningConsent: Bool { pendingOnlinePlanningAction != nil }
+
     @ObservationIgnored private let attemptIDProvider: @MainActor () -> UUID
     @ObservationIgnored private var activeRequestID: UUID?
     @ObservationIgnored private var planningTaskID: UUID?
@@ -649,6 +660,7 @@ final class PlannerViewModel {
         hikingProfileProvider:
             @escaping @MainActor @Sendable () -> HikingPreferenceProfileV1? = { nil },
         operationTimeouts: OperationTimeouts = .production,
+        allowsOnlinePlanning: @escaping @MainActor () -> Bool = { true },
         attemptIDProvider: @escaping @MainActor () -> UUID = { UUID() }
     ) {
         self.intentParsingProvider = intentParsingProvider
@@ -675,11 +687,19 @@ final class PlannerViewModel {
         self.hikingProfilePlanningAdapter = hikingProfilePlanningAdapter
         self.hikingProfileProvider = hikingProfileProvider
         self.operationTimeouts = operationTimeouts
+        self.allowsOnlinePlanning = allowsOnlinePlanning
         self.attemptIDProvider = attemptIDProvider
     }
 
     func startPlanning(prompt: String) {
+        startPlanning(prompt: prompt, pinnedStart: nil)
+    }
+
+    /// A pinned start (the phone's position for "From here") is used as the exact
+    /// route start instead of geocoding the place named in the prompt.
+    func startPlanning(prompt: String, pinnedStart: LocationCandidate?) {
         invalidateActiveRequest()
+        self.pinnedStart = nil
         let cleanPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanPrompt.isEmpty else {
             state = .recoverableError(
@@ -693,6 +713,8 @@ final class PlannerViewModel {
             )
             return
         }
+        guard authorize(.start(cleanPrompt, pinnedStart: pinnedStart)) else { return }
+        self.pinnedStart = pinnedStart
         beginUnderstanding(prompt: cleanPrompt)
     }
 
@@ -701,7 +723,8 @@ final class PlannerViewModel {
     }
 
     func answerClarification(_ answer: ClarificationAnswer) {
-        guard case let .awaitingClarification(pending) = state else { return }
+        guard case let .awaitingClarification(pending) = state,
+              authorize(.answer(answer)) else { return }
         invalidateActiveRequest()
         let requestID = attemptIDProvider()
 
@@ -742,7 +765,7 @@ final class PlannerViewModel {
     }
 
     func retryGeneration() {
-        guard let recovery = currentRecovery else { return }
+        guard let recovery = currentRecovery, authorize(.retry) else { return }
         invalidateActiveRequest()
         if let preparedAttempt = recovery.preparedAttempt {
             let freshAttempt = preparedAttempt.withID(attemptIDProvider())
@@ -751,6 +774,35 @@ final class PlannerViewModel {
         } else {
             beginUnderstanding(prompt: recovery.originalPrompt)
         }
+    }
+
+    private func authorize(_ action: OnlinePlanningAction) -> Bool {
+        guard allowsOnlinePlanning() else {
+            pendingOnlinePlanningAction = action
+            return false
+        }
+        return true
+    }
+
+    func resumeAfterOnlinePlanningConsent() {
+        guard allowsOnlinePlanning(), let action = pendingOnlinePlanningAction else { return }
+        dismissOnlinePlanningConsent()
+        switch action {
+        case let .start(prompt, start): startPlanning(prompt: prompt, pinnedStart: start)
+        case let .answer(answer): answerClarification(answer)
+        case .retry: retryGeneration()
+        }
+    }
+
+    func dismissOnlinePlanningConsent() {
+        pendingOnlinePlanningAction = nil
+    }
+
+    func onlinePlanningConsentDidChange() {
+        guard !allowsOnlinePlanning() else { return }
+        if activeRequestID != nil { cancelGeneration() }
+        outdoorEvidenceTask?.cancel()
+        outdoorEvidenceTask = nil
     }
 
     func editRequest() {
@@ -785,6 +837,7 @@ final class PlannerViewModel {
 
     func reset() {
         invalidateActiveRequest()
+        pinnedStart = nil
         state = .idle(prompt: "")
     }
 
@@ -882,6 +935,7 @@ final class PlannerViewModel {
     }
 
     private func invalidateActiveRequest() {
+        dismissOnlinePlanningConsent()
         activeRequestID = nil
         planningTaskID = nil
         planningTask?.cancel()
@@ -1065,10 +1119,13 @@ extension PlannerViewModel {
     /// can read as a loop to the summit, but a picked "Strecke" must stay point to point.
     /// A loop keeps no separate destination. A route with a destination reads a missing one
     /// from the prompt's own "von … nach/zum …" wording; validation asks if that fails too.
-    static func applying(_ choice: TrailRouteType?, to intent: AdventureIntent) -> AdventureIntent {
-        guard let choice, choice != intent.routeType else { return intent }
+    static func applying(
+        _ choice: TrailRouteType?, to intent: AdventureIntent,
+        pinnedStartName: String? = nil
+    ) -> AdventureIntent {
+        guard let choice, choice != intent.routeType || pinnedStartName != nil else { return intent }
         var preferenceExplicitness = intent.preferenceExplicitness
-        var startLocationQuery = intent.startLocationQuery
+        var startLocationQuery = pinnedStartName ?? intent.startLocationQuery
         var endLocationQuery = choice == .loop ? nil : intent.endLocationQuery
         if choice != .loop, endLocationQuery?.isEmpty ?? true,
            let local = try? RoutePromptParser().parse(intent.rawPrompt),
@@ -1986,6 +2043,7 @@ private extension PlannerViewModel {
         var preparedForRetry: PreparedAttempt?
 
         do {
+            try ensureActive(requestID)
             let preparedAttempt: PreparedAttempt
             switch state {
             case let .understanding(attempt) where attempt.id == requestID:
@@ -2020,6 +2078,13 @@ private extension PlannerViewModel {
             let startCandidate: LocationCandidate
             if let selectedStart = workingPrepared.selectedLocations[.startLocationQuery] {
                 startCandidate = selectedStart
+            } else if let pinnedStart {
+                startCandidate = pinnedStart
+                workingPrepared = workingPrepared.selecting(
+                    pinnedStart,
+                    for: .startLocationQuery,
+                    id: requestID
+                )
             } else {
                 guard let resolvedStart = try await resolveLocationCandidate(
                     query: planningRequest.startQuery,
@@ -2304,7 +2369,8 @@ private extension PlannerViewModel {
         let understoodIntent = try await withTimeout(seconds: parsingTimeout) {
             try await self.intentParsingProvider.parseIntent(rawPrompt: attempt.originalPrompt)
         }
-        let parsedIntent = Self.applying(routeTypeChoice, to: understoodIntent)
+        let parsedIntent = Self.applying(pinnedStart == nil ? routeTypeChoice : .loop,
+                                         to: understoodIntent, pinnedStartName: pinnedStart?.name)
         try ensureActive(attempt.id)
         let parserDebugInfo: IntentParserDebugInfo?
         if let debugProvider = intentParsingProvider as? any IntentParsingDebugProviding {
@@ -2561,6 +2627,10 @@ private extension PlannerViewModel {
     func ensureActive(_ requestID: UUID) throws {
         try Task.checkCancellation()
         guard isActive(requestID) else { throw CancellationError() }
+        guard allowsOnlinePlanning() else {
+            onlinePlanningConsentDidChange()
+            throw CancellationError()
+        }
     }
 
     func isActive(_ requestID: UUID) -> Bool {

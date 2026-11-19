@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import UIKit
 
@@ -261,6 +262,12 @@ struct RouteDetailView: View {
     @State private var showsTerrainPreview = false
     @State private var routeMapSelection: RouteMapSelection?
     @State private var opensTerrainAfterMap = false
+    @State private var showsDetailsSources = false
+    @State private var showsElevation = false
+    @State private var showsWeather = false
+    @State private var showsConditions = false
+    @State private var weatherForecast: RouteWeather?
+    @State private var routeTimeZone: (start: GeoPoint, zone: TimeZone)?
     #if DEBUG
     @State private var showIntentQA = false
     #endif
@@ -272,6 +279,8 @@ struct RouteDetailView: View {
     private let qualityPresentation: RouteQualityExplanationSet
     private let offersTerrainPreview: Bool
     private let photoService: RouteCardStopPhotoService
+    private let elevationLandmarks: RouteDetailInsights.ElevationLandmarks?
+    private let trailStops: [RouteDetailInsights.TrailStop]
 
     init(
         route: TrailRoute,
@@ -287,111 +296,29 @@ struct RouteDetailView: View {
         presentation = RouteDetailPresentation(route: route)
         qualityPresentation = HikingRouteQualityEngine().presentation(for: route)
         offersTerrainPreview = RouteFlyoverPlan(path: RouteThumbnailService.shared.geometry(for: route).mapPoints) != nil
+        elevationLandmarks = RouteDetailInsights.elevationLandmarks(path: route.path)
+        trailStops = RouteDetailInsights.trailStops(on: route)
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                RouteDetailPhotoPager(route: route, photoService: photoService)
-
-                VStack(alignment: .leading, spacing: TrailSpacing.section) {
-                    header
-                    verificationNotice
-                    ResearchRouteComparisonNotice(route: route)
-                    RouteMeasuredStats(route: route).wanderfulCard()
-                    if route.elevationProfile.count > 1, route.elevationProfile.allSatisfy(\.isFinite) {
-                        ElevationProfileView(route: route)
-                    }
-                    RouteStopPhotoStrip(route: route, photoService: photoService)
-                    if let story = route.guideStory {
-                        RouteGuideStoryView(story: story, copy: copy)
-                    }
-                    planningContext
-                    if route.dynamicRouteOutcome != nil {
-                        let parts = [copy.summary] + copy.outcomeDetails
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(copy.summary).font(.subheadline)
-                                .accessibilityIdentifier("route.quality.summary")
-                            Text("Planning assessment — review before starting.").font(.caption).foregroundStyle(.secondary)
-                            if parts.count > 1 {
-                                DisclosureGroup("Preferences to review") {
-                                    ForEach(Array(parts.dropFirst().enumerated()), id: \.offset) { _, text in
-                                        Text(text).font(.caption).padding(.top, 6)
-                                    }
-                                }.font(.subheadline)
-                            }
-                        }
-                    }
-                    if let coverage = route.wishCoverage, !coverage.items.isEmpty {
-                        RouteWishCoverageView(coverage: coverage, copy: copy)
-                    }
-                    if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {
-                        RouteWeatherCard(route: route).id(route.id)
-                    }
-                    HikePreparationCard(route: route).id(route.id)
-                    if route.routeStays != nil || route.days.count > 1 {
-                        RouteStaysView(evidence: route.routeStays)
-                    }
-                    researchEvidenceSummary
-                    researchFit
-                    researchHighlights
-                    DynamicRouteEvidenceView(stops: route.dynamicResearchStops, explanation: nil,
-                                             research: route.dynamicWebResearch, showsPhotos: false, onSelectStop: { stop in
-                                                 routeMapSelection = RouteMapSelection(focusedStopID: stop.id)
-                                             })
-                    if !route.dynamicResearchStops.isEmpty || route.localConditions != nil {
-                        VStack(alignment: .leading, spacing: 12) {
-                            RouteLocalConditionsView(conditions: checkedConditions ?? route.localConditions)
-                            DatePicker("Check for", selection: $recheckDate, displayedComponents: [.date, .hourAndMinute])
-                                .accessibilityIdentifier("route.conditions.date")
-                            Button(recheckTask == nil ? "Check local reports again" : "Checking local reports…") {
-                                recheckTask = Task {
-                                    defer { recheckTask = nil }
-                                    do {
-                                        guard let client = DynamicResearchPlanningClientFactory.makeDefault() else { throw OutdoorAdventurePlanningClientFailure.unavailable }
-                                        try client.validateConfiguration()
-                                        let evidence = try await client.recheck(route: route, plannedStartAt: recheckDate)
-                                        checkedConditions = evidence; recheckError = nil
-                                        if appModel.savedRoutes.isSaved(route) {
-                                            var updated = route; updated.localConditions = evidence
-                                            await appModel.savedRoutes.save(updated)
-                                        }
-                                    } catch is CancellationError { }
-                                    catch { recheckError = "The check could not be completed. Your route is unchanged. Try again when connected." }
-                                }
-                            }
-                            .disabled(recheckTask != nil)
-                            .accessibilityIdentifier("route.conditions.recheck")
-                            if let recheckError { Text(recheckError).font(.caption).foregroundStyle(.secondary) }
-                            if (checkedConditions ?? route.localConditions)?.blockingNoticeIds.isEmpty == false {
-                                Text("A reported restriction affects this route. Review the notice before setting off.").font(.subheadline.weight(.semibold))
-                            }
-                        }
-                        .onDisappear { recheckTask?.cancel(); recheckTask = nil }
-                    }
-                    routeEvidence
-                    verifiedRouteCharacteristics
-                    if !route.highlights.isEmpty { highlights }
-                    if !route.waypoints.isEmpty { waypoints }
-
-                    if !route.days.isEmpty {
-                        dayBreakdown
-                    }
-
-                    researchLimitations
-                    safety
-                    exportCleanupNotice
-                    if premiumAccess.canOfferPremium(after: route) {
-                        PremiumInvitationView(route: route)
-                    }
+                if dynamicTypeSize.isAccessibilitySize {
+                    // Large text moves the photo credit below the image; keep it fully visible.
+                    RouteDetailPhotoPager(route: route, photoService: photoService, height: 390)
+                    RouteDetailRidge().background(theme.surface)
+                } else {
+                    RouteDetailPhotoPager(route: route, photoService: photoService,
+                                          height: 450, bottomInset: RouteDetailRidge.height - 8)
+                        .overlay(alignment: .bottom) { RouteDetailRidge() }
                 }
-                .padding(TrailSpacing.page)
-                .background(theme.field, in: UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30))
+                valleyContent
             }
         }
+        .ignoresSafeArea(.container, edges: .top)
         .accessibilityIdentifier("route.detail")
         .safeAreaInset(edge: .bottom, spacing: 0) { detailActions }
-        .background(theme.field.ignoresSafeArea())
+        .background(theme.valleyBottom.ignoresSafeArea())
         .preference(key: WanderfulTabBarHiddenKey.self, value: true)
         .scrollIndicators(.hidden)
         .navigationBarTitleDisplayMode(.inline)
@@ -492,9 +419,33 @@ struct RouteDetailView: View {
         .sheet(item: premiumPaywallBinding) { _ in
             PremiumPaywallView()
         }
+        .sheet(isPresented: $showsDetailsSources) {
+            detailSheet(title: copy.text("Details & sources", "Details & Quellen"), isPresented: $showsDetailsSources) {
+                detailsAndSources
+            }
+        }
+        .sheet(isPresented: $showsElevation) {
+            detailSheet(title: copy.text("Elevation", "Höhenprofil"), isPresented: $showsElevation) {
+                ElevationProfileView(route: route).wanderfulCard()
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showsWeather) {
+            detailSheet(title: copy.text("Weather", "Wetter"), isPresented: $showsWeather) {
+                if TrailMindBackendConfiguration.routeWeatherEnabled() {
+                    RouteWeatherCard(route: route, initialForecast: weatherForecast, onForecast: { weatherForecast = $0 })
+                }
+            }
+        }
+        .sheet(isPresented: $showsConditions) {
+            detailSheet(title: copy.text("Local reports", "Lokale Meldungen"), isPresented: $showsConditions) {
+                localConditionsCheck
+            }
+        }
         .task(id: route.id) {
             premiumAccess.recordVerifiedRouteViewed(route)
         }
+        .task(id: route.path.first) { await resolveRouteTimeZone() }
     }
 
     private var guidanceEligibility: RouteGuidanceEligibility {
@@ -505,26 +456,380 @@ struct RouteDetailView: View {
     private var detailActions: some View {
         if presentation.allowsProductionActions {
             let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            let isBlocked = currentConditions?.blockingNoticeIds.isEmpty == false
             layout {
-                export.frame(maxWidth: guidanceEligibility.isEligible && !dynamicTypeSize.isAccessibilitySize ? 64 : .infinity)
                 if guidanceEligibility.isEligible {
                     Button { activeGuidance = ActiveRouteGuidance(route: route) } label: {
                         Label("Start Route", systemImage: "location.north.fill")
-                            .font(.headline)
-                            .foregroundStyle(theme.onBrandPrimary)
+                            .font(.system(.headline, design: .rounded, weight: .heavy))
+                            .foregroundStyle(WanderfulSticker.ink)
                             .frame(maxWidth: .infinity, minHeight: 56)
-                            .background(theme.meadow, in: Capsule())
+                            .wanderfulSticker(WanderfulSticker.sun, cornerRadius: 20, lift: 4)
+                            .opacity(isBlocked ? 0.55 : 1)
                     }
                     .buttonStyle(.plain)
-                    .disabled((checkedConditions ?? route.localConditions)?.blockingNoticeIds.isEmpty == false)
+                    .disabled(isBlocked)
                     .accessibilityLabel("Start Route Guidance")
                     .accessibilityHint("Requests When In Use location permission if needed, then opens foreground guidance.")
                     .accessibilityIdentifier("route.startGuidance")
                 }
+                export.frame(maxWidth: guidanceEligibility.isEligible && !dynamicTypeSize.isAccessibilitySize ? 58 : .infinity)
             }
-            .padding(.horizontal, 20).padding(.vertical, 12)
-            .background(theme.field)
+            .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 8)
+            .background {
+                LinearGradient(colors: [theme.valleyBottom.opacity(0), theme.valleyBottom], startPoint: .top, endPoint: .init(x: 0.5, y: 0.4))
+                    .ignoresSafeArea()
+            }
         }
+    }
+
+    private var currentConditions: RouteLocalConditions? { checkedConditions ?? route.localConditions }
+
+    // MARK: Valley content
+
+    // Each group is type-erased: one long VStack of every section produced a
+    // generic view type so deep that instantiating its metadata overflowed the
+    // main-thread stack in Debug builds on device (crash when opening a saved route).
+    private var valleyContent: some View {
+        VStack(alignment: .leading, spacing: 30) {
+            AnyView(overviewSections)
+            AnyView(storySections)
+            AnyView(planningSections)
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 28)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .top) {
+            VStack(spacing: 0) {
+                // Short blend: white text below the title stays at or above 4.5:1.
+                LinearGradient(colors: [theme.valleyTop, theme.valleyBottom], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 160)
+                theme.valleyBottom
+            }
+        }
+    }
+
+    private var overviewSections: some View {
+        VStack(alignment: .leading, spacing: 30) {
+            header
+            notices
+            RouteDetailStatsRow(route: route, copy: copy)
+            if route.elevationProfile.count > 1, route.elevationProfile.allSatisfy(\.isFinite) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ValleySectionTitle(title: copy.text("The trail in profile", "Der Weg im Profil"),
+                                       trailing: copy.text("Details", "Details"), trailingAction: { showsElevation = true })
+                    RouteElevationLandscape(route: route, copy: copy, landmarks: elevationLandmarks) { showsElevation = true }
+                }
+            }
+            if let buddyText {
+                VStack(alignment: .leading, spacing: 8) {
+                    RouteBuddyNote(text: buddyText)
+                    if let story = route.guideStory, story.sections.count > 1 {
+                        Button { showsDetailsSources = true } label: {
+                            Text(copy.text("Read the whole route story", "Die ganze Route erzählt"))
+                                .font(.system(.footnote, design: .rounded, weight: .heavy))
+                                .foregroundStyle(.white.opacity(0.9))
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.leading, 68)
+                    }
+                }
+            }
+        }
+    }
+
+    private var storySections: some View {
+        VStack(alignment: .leading, spacing: 30) {
+            let badges = copy.wishBadges()
+            if !badges.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    ValleySectionTitle(title: copy.text("Your wish", "Dein Wunsch"))
+                    RouteWishBadgesView(badges: badges, copy: copy)
+                }
+            }
+            if !trailStops.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ValleySectionTitle(title: copy.text("Along the way", "Unterwegs"),
+                                       trailing: copy.text("Map", "Karte"),
+                                       trailingAction: { routeMapSelection = RouteMapSelection(focusedStopID: nil) })
+                    RouteTrailView(route: route, stops: trailStops, copy: copy, photoService: photoService) { stop in
+                        routeMapSelection = RouteMapSelection(focusedStopID: stop.opensMap ? stop.id : nil)
+                    }
+                }
+            }
+            if route.days.count > 1 { dayByDay }
+        }
+    }
+
+    private var planningSections: some View {
+        VStack(alignment: .leading, spacing: 30) {
+            VStack(alignment: .leading, spacing: 12) {
+                ValleySectionTitle(title: copy.text("Before you go", "Bevor du losgehst"))
+                RouteBeforeYouGoSection(
+                    route: route, copy: copy,
+                    showsWeather: TrailMindBackendConfiguration.routeWeatherEnabled(),
+                    forecast: weatherForecast,
+                    conditions: currentConditions,
+                    showsConditionsCheck: !route.dynamicResearchStops.isEmpty || route.localConditions != nil,
+                    daylight: daylightSummary,
+                    onWeather: { showsWeather = true },
+                    onConditions: { showsConditions = true })
+                    .id(route.id)
+            }
+            if route.routeStays != nil || route.days.count > 1 {
+                RouteStaysView(evidence: route.routeStays)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                detailsRow
+                footer
+                exportCleanupNotice
+            }
+            if premiumAccess.canOfferPremium(after: route) {
+                PremiumInvitationView(route: route)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var notices: some View {
+        let isBlocked = currentConditions?.blockingNoticeIds.isEmpty == false
+        if presentation.verificationTitle != nil || route.researchVariant != nil || isBlocked {
+            VStack(alignment: .leading, spacing: 12) {
+                verificationNotice
+                ResearchRouteComparisonNotice(route: route)
+                if isBlocked {
+                    Button { showsConditions = true } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: "exclamationmark.triangle.fill").font(.title3)
+                            Text(copy.text("A reported restriction affects this route. Review the notice before setting off.",
+                                           "Eine gemeldete Sperrung betrifft diese Route. Sieh dir den Hinweis vor dem Start an."))
+                                .font(.system(.subheadline, design: .rounded, weight: .heavy))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold))
+                        }
+                        .foregroundStyle(Color(red: 0.24, green: 0.16, blue: 0.02))
+                        .padding(14)
+                        .wanderfulSticker(Color(red: 1, green: 0.86, blue: 0.45), cornerRadius: 18)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("route.conditions.blocking")
+                }
+            }
+        }
+    }
+
+    private var dayByDay: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ValleySectionTitle(title: copy.text("Day by day", "Tag für Tag"))
+            VStack(spacing: 0) {
+                ForEach(route.days) { day in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(copy.text("DAY \(day.dayNumber)", "TAG \(day.dayNumber)"))
+                                .font(.caption.weight(.heavy)).tracking(1)
+                            Spacer()
+                            Text("\(copy.distance(day.distanceKilometers)) · +\(day.elevationGainMeters) m")
+                                .font(.caption.weight(.bold))
+                        }
+                        .opacity(0.85)
+                        Text(day.title).font(.wanderfulRowTitle)
+                        Text(day.summary).font(.subheadline).opacity(0.88)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    if day.id != route.days.last?.id {
+                        Divider().overlay(.white.opacity(0.16)).padding(.leading, 14)
+                    }
+                }
+            }
+            .valleyGroup()
+        }
+    }
+
+    private var detailsRow: some View {
+        Button { showsDetailsSources = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "info.circle").font(.headline)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(copy.text("Details & sources", "Details & Quellen"))
+                        .font(.wanderfulRowTitle)
+                    Text(copy.text("Paths, evidence, stop sources and limits", "Wege, Belege, Quellen der Stopps und Grenzen"))
+                        .font(.caption.weight(.semibold)).opacity(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).opacity(0.75)
+            }
+            .foregroundStyle(.white)
+            .padding(14)
+            .frame(minHeight: 56)
+            .valleyGroup()
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("route.detailsSources")
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if route.dynamicRouteOutcome != nil {
+                Text(copy.summary)
+                    .accessibilityIdentifier("route.quality.summary")
+            }
+            Text(copy.text("Planning aid: check weather, local rules, trail conditions and water availability before starting.",
+                           "Planungshilfe: Prüfe vor dem Start Wetter, lokale Regeln, Wegzustand und Wasserversorgung."))
+            if guidanceEligibility.isEligible {
+                Label("Uses your precise location only while the guidance screen is open. Your position and track aren’t stored or sent.", systemImage: "location.fill")
+                    .accessibilityIdentifier("route.guidancePermissionPurpose")
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.white.opacity(0.8))
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 4)
+    }
+
+    // MARK: Sheets
+
+    private func detailSheet<Content: View>(title: String, isPresented: Binding<Bool>,
+                                           @ViewBuilder content: () -> Content) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: TrailSpacing.section) { content() }
+                    .padding(TrailSpacing.page)
+            }
+            .background(theme.field.ignoresSafeArea())
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(copy.text("Done", "Fertig")) { isPresented.wrappedValue = false }
+                }
+            }
+        }
+        .environment(\.dynamicTypeSize, dynamicTypeSize)
+    }
+
+    @ViewBuilder
+    private var detailsAndSources: some View {
+        if let story = route.guideStory {
+            RouteGuideStoryView(story: story, copy: copy)
+        }
+        if let coverage = route.wishCoverage, !coverage.items.isEmpty {
+            RouteWishCoverageView(coverage: coverage, copy: copy)
+        }
+        planningContext
+        if route.dynamicRouteOutcome != nil {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(copy.summary).font(.subheadline)
+                Text("Planning assessment — review before starting.").font(.caption).foregroundStyle(.secondary)
+                ForEach(copy.outcomeDetails, id: \.self) { text in
+                    Text(text).font(.caption).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .wanderfulCard()
+        }
+        routeEvidence
+        verifiedRouteCharacteristics
+        researchEvidenceSummary
+        researchFit
+        researchHighlights
+        DynamicRouteEvidenceView(stops: route.dynamicResearchStops, explanation: nil,
+                                 research: route.dynamicWebResearch, showsPhotos: false, onSelectStop: nil)
+        if !route.highlights.isEmpty { highlights }
+        researchLimitations
+        safety
+    }
+
+    @ViewBuilder
+    private var localConditionsCheck: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            RouteLocalConditionsView(conditions: currentConditions)
+            DatePicker("Check for", selection: $recheckDate, displayedComponents: [.date, .hourAndMinute])
+                .accessibilityIdentifier("route.conditions.date")
+            Button(recheckTask == nil ? "Check local reports again" : "Checking local reports…") {
+                recheckTask = Task {
+                    defer { recheckTask = nil }
+                    do {
+                        guard let client = DynamicResearchPlanningClientFactory.makeDefault() else { throw OutdoorAdventurePlanningClientFailure.unavailable }
+                        try client.validateConfiguration()
+                        let evidence = try await client.recheck(route: route, plannedStartAt: recheckDate)
+                        checkedConditions = evidence; recheckError = nil
+                        if appModel.savedRoutes.isSaved(route) {
+                            var updated = route; updated.localConditions = evidence
+                            await appModel.savedRoutes.save(updated)
+                        }
+                    } catch is CancellationError { }
+                    catch { recheckError = "The check could not be completed. Your route is unchanged. Try again when connected." }
+                }
+            }
+            .disabled(recheckTask != nil)
+            .accessibilityIdentifier("route.conditions.recheck")
+            if let recheckError { Text(recheckError).font(.caption).foregroundStyle(.secondary) }
+            if currentConditions?.blockingNoticeIds.isEmpty == false {
+                Text("A reported restriction affects this route. Review the notice before setting off.").font(.subheadline.weight(.semibold))
+            }
+        }
+        .onDisappear { recheckTask?.cancel(); recheckTask = nil }
+    }
+
+    // MARK: Derived copy
+
+    /// The guide story's opening, or a sentence built from the measured profile.
+    private var buddyText: String? {
+        if let opening = route.guideStory?.sections.first(where: { $0.kind == .start })?.text,
+           !opening.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return opening
+        }
+        guard let landmarks = elevationLandmarks, landmarks.summitKilometers > 0.2 else { return nil }
+        let summitKm = copy.number((landmarks.summitKilometers * 10).rounded() / 10)
+        let summit = Int(landmarks.summitMeters.rounded()).formatted(.number.locale(languageController.language.locale)) + " m"
+        if let climb = landmarks.steepestClimbStartKilometers {
+            let climbKm = copy.number((climb * 10).rounded() / 10)
+            return copy.text("Pace yourself: the steepest climb starts at km \(climbKm), and the highest point (\(summit)) comes at km \(summitKm).",
+                             "Teil dir die Kraft ein: Ab km \(climbKm) geht's am steilsten bergauf, der höchste Punkt (\(summit)) kommt bei km \(summitKm).")
+        }
+        return copy.text("The highest point (\(summit)) comes at km \(summitKm).",
+                         "Der höchste Punkt (\(summit)) kommt bei km \(summitKm).")
+    }
+
+    /// Sunset at the route start on the planned day, or today when no day is set.
+    private var daylightSummary: RouteDaylightSummary? {
+        guard let start = route.path.first else { return nil }
+        let planned = weatherForecast.flatMap { PlanningEvidenceDate.parse($0.plannedStartAt) }
+            ?? PlanningEvidenceDate.parse(currentConditions?.visitTime)
+        let date = planned ?? .now
+        guard let resolved = routeTimeZone, resolved.start == start else { return nil }
+        let zone = resolved.zone
+        guard let daylight = RouteDetailInsights.daylight(on: date, latitude: start.latitude, longitude: start.longitude,
+                                                          timeZone: zone) else { return nil }
+        var calendar = Calendar.current
+        calendar.timeZone = zone
+        var dayFormat = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+            .locale(languageController.language.locale)
+        dayFormat.timeZone = zone
+        var label = calendar.isDateInToday(date)
+            ? copy.text("today", "heute")
+            : date.formatted(dayFormat)
+        if zone.secondsFromGMT(for: date) != TimeZone.current.secondsFromGMT(for: date) {
+            label += copy.text(" · local time", " · Ortszeit")
+        }
+        return RouteDaylightSummary(daylight: daylight, dayLabel: label, timeZone: zone)
+    }
+
+    private func resolveRouteTimeZone() async {
+        guard let start = route.path.first, routeTimeZone?.start != start else { return }
+        routeTimeZone = nil
+        guard !ProcessInfo.processInfo.arguments.contains("--trailmind-ui-testing"),
+              let request = MKReverseGeocodingRequest(location: CLLocation(latitude: start.latitude, longitude: start.longitude)),
+              let zone = try? await request.mapItems.first?.timeZone,
+              !Task.isCancelled else { return }
+        routeTimeZone = (start, zone)
     }
 
     private var premiumPaywallBinding: Binding<PremiumPaywallPresentation?> {
@@ -646,16 +951,43 @@ struct RouteDetailView: View {
     private var copy: RouteLocalizedCopy { RouteLocalizedCopy(route: route, language: languageController.language) }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            RouteComparisonBadge(route: route, candidate: RouteAlternativeQuality.detailDisplayLabel(for: route))
+        VStack(alignment: .leading, spacing: 12) {
+            if let label = RouteAlternativeQuality.displayLabel(candidate: RouteAlternativeQuality.detailDisplayLabel(for: route), for: route) {
+                Label(copy.comparison(label), systemImage: "star.fill")
+                    .font(.system(.footnote, design: .rounded, weight: .heavy))
+                    .foregroundStyle(WanderfulSticker.ink)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .wanderfulSticker(WanderfulSticker.sun, cornerRadius: 12, lift: 2)
+                    .accessibilityLabel(copy.text("Route comparison: ", "Routenvergleich: ") + copy.comparison(label))
+            }
             Text(copy.title)
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                .foregroundStyle(theme.ink)
+                .font(.system(.largeTitle, design: .rounded, weight: .heavy))
+                .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
-            Text([route.location, copy.routeType, copy.activity].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(theme.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            WrappingChipLayout(spacing: 8) {
+                headerPill(copy.routeType, systemImage: route.routeType == .loop ? "arrow.triangle.2.circlepath" : "arrow.right")
+                headerPill(copy.activity, systemImage: route.activity == .biking ? "bicycle" : route.activity == .trailRunning ? "figure.run" : "figure.hiking")
+                if let locationLabel {
+                    Text(locationLabel)
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(.white.opacity(0.9))
+                        .padding(.vertical, 5)
+                }
+            }
         }
+        .padding(.top, 4)
+    }
+
+    private func headerPill(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.system(.footnote, design: .rounded, weight: .heavy))
+            .foregroundStyle(WanderfulSticker.ink)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(WanderfulSticker.cream, in: Capsule())
+            .overlay { Capsule().strokeBorder(WanderfulSticker.ink, lineWidth: 1.5) }
     }
 
     private var locationLabel: String? {
@@ -785,40 +1117,6 @@ struct RouteDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var waypoints: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: copy.text("Route points", "Routenpunkte"))
-            WaypointTimelineView(waypoints: route.waypoints)
-        }
-    }
-
-    private var dayBreakdown: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Day by day")
-            ForEach(route.days) { day in
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .top) {
-                        Text("DAY \(day.dayNumber)")
-                            .font(.caption.weight(.bold))
-                            .tracking(1)
-                            .foregroundStyle(theme.moss)
-                        Spacer()
-                        Text("\(day.distanceKilometers.formatted()) km · +\(day.elevationGainMeters) m")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(theme.secondaryText)
-                    }
-                    Text(day.title)
-                        .font(.headline)
-                    Text(day.summary)
-                        .font(.subheadline)
-                        .foregroundStyle(theme.secondaryText)
-                        .lineSpacing(3)
-                }
-                .trailCard()
-            }
-        }
-    }
-
     private var safety: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
@@ -829,12 +1127,6 @@ struct RouteDetailView: View {
                         .font(.subheadline).foregroundStyle(theme.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-            if guidanceEligibility.isEligible {
-                Label("Uses your precise location only while the guidance screen is open. Your position and track aren’t stored or sent.", systemImage: "location.fill")
-                    .font(.footnote).foregroundStyle(theme.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("route.guidancePermissionPurpose")
             }
             ForEach(route.safetyNotes) { note in SafetyNoteCard(note: note) }
         }
@@ -852,11 +1144,10 @@ struct RouteDetailView: View {
                     }
                 }
                     .font(.headline)
-                    .foregroundStyle(theme.forest)
+                    .foregroundStyle(WanderfulSticker.ink)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-                    .frame(minHeight: 54)
-                    .background(theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .frame(minHeight: 56)
+                    .wanderfulSticker(WanderfulSticker.cream, cornerRadius: 20, lift: 4)
             }
             .buttonStyle(.plain)
             .disabled(exportFlow.isPreparing || exportFlow.activeExport != nil)

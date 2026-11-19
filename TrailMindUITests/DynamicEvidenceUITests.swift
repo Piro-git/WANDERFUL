@@ -108,14 +108,23 @@ final class DynamicEvidenceUITests: XCTestCase {
             let app = launch(extra: ["--trailmind-ui-preparation"], language: language)
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
             let stay = app.buttons["preparation.stay"]
-            XCTAssertTrue(stay.exists)
+            // The list loads its saved state first; controls are enabled once it has.
+            expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: stay)
+            waitForExpectations(timeout: 5)
             stay.tap()
             app.buttons[camping].tap()
             let item = app.buttons["preparation.item.water"]
             for _ in 0..<6 where !item.isHittable { app.swipeUp() }
             XCTAssertEqual(item.label, water)
+            let unpacked = language == "de" ? "Nicht gepackt" : "Not packed"
+            let initialValue = item.value as? String
+            XCTAssertTrue([packed, unpacked].contains(initialValue ?? ""))
             item.tap()
-            XCTAssertEqual(item.value as? String, packed)
+            XCTAssertEqual(item.value as? String, initialValue == packed ? unpacked : packed)
+            item.tap()
+            XCTAssertEqual(item.value as? String, initialValue)
+            let exclude = app.buttons["preparation.exclude.water"]
+            XCTAssertTrue(exclude.exists)
             let attachment = XCTAttachment(screenshot: app.screenshot())
             attachment.name = "Packing list · " + language
             attachment.lifetime = .keepAlways

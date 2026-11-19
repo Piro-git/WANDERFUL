@@ -12,7 +12,7 @@ import {checkAcceptancePhotos,routeAcceptanceEvidence} from '../src/ownerAccess/
 
 // Actual loopback HTTP ingress/session checks and production provider adapters;
 // every external response below is SYNTHETIC. No real App Attest/iPhone proof.
-for(const mode of ['normal','spur','optional_unreachable','required_unreachable','hard_distance','no_photos','provider_error','data_gap','outside_harz','known_closure'])test(`whole offline HTTP composition: ${mode}`,async t=>{
+for(const mode of ['normal','standard_profile','spur','optional_unreachable','required_unreachable','hard_distance','no_photos','provider_error','data_gap','outside_harz','known_closure'])test(`whole offline HTTP composition: ${mode}`,async t=>{
   const f=circuitFixture({spur:mode!=='normal',missed:mode.includes('unreachable'),...(mode==='outside_harz'?{latitude:35.2,longitude:139.2}:{})});
   const prompt='Eine Runde ab meinem gewählten Ort mit namentlich bekannten Highlights und Fotos, falls verfügbar.';
   const parsed={activityType:'hiking',routeType:'loop',startLocationQuery:'Synthetic start',endLocationQuery:null,regionQuery:null,
@@ -63,7 +63,17 @@ for(const mode of ['normal','spur','optional_unreachable','required_unreachable'
     if(u.hostname==='graphhopper.com'){
       budget.reserveAttempt('graphhopper','route');routes++;stages.push('route');
       if(mode==='provider_error')return Response.json({message:'Synthetic outage'},{status:503});
-      const body=JSON.parse(init.body);assert.equal(body.algorithm,undefined);assert.equal(body['ch.disable'],undefined);assert.equal(body.way_point_max_distance,0);
+      const body=JSON.parse(init.body);
+      assert.equal(body.algorithm,undefined);
+      assert.equal(body.way_point_max_distance,0);
+      if (mode==='standard_profile' && routes>1) {
+        assert.equal(body['ch.disable'],undefined);
+        assert.equal(body.custom_model,undefined);
+      } else {
+        assert.equal(body['ch.disable'],true);
+        assert.ok(body.custom_model.priority.some(rule=>rule.if.includes('FOOTWAY')));
+        if (mode==='standard_profile') return Response.json({message:'custom_model is not available for this package'},{status:403});
+      }
       return Response.json(f.response(body.points.map(([longitude,latitude])=>({latitude,longitude}))));
     }
     if(u.hostname==='commons.wikimedia.org'){
@@ -103,7 +113,7 @@ for(const mode of ['normal','spur','optional_unreachable','required_unreachable'
     if(mode==='data_gap')assert.equal(logs.at(-1).diagnosticRouteReason,'excessive_backtracking');
     t.diagnostic(JSON.stringify({kind:'synthetic_failure_contract',mode,code:payload.error.code,selection,routes,completion:logs.at(-1)}));return;
   }
-  assert.equal(response.status,200,JSON.stringify({payload,stages,logs,budget:budget.snapshot()}));assert.equal(selection,1);assert.equal(routes,mode==='optional_unreachable'?2:1);assert.equal(reviews,1);
+  assert.equal(response.status,200,JSON.stringify({payload,stages,logs,budget:budget.snapshot()}));assert.equal(selection,1);assert.equal(routes,['optional_unreachable','standard_profile'].includes(mode)?2:1);assert.equal(reviews,1);
   assert.equal(payload.route.places.length,1);assert.equal(payload.route.places[0].id,f.places.at(-1).id);assert.equal(payload.route.metrics.backtrackingRatio<=0.45,true);
   assert.equal(payload.route.circuitEvidence.shapingTargets.length,2);assert.equal(payload.route.places[0].access.routingTargets,undefined);
   assert.equal(payload.route.qualityReview.decision,'partial');assert.ok(stages.indexOf('conditions')<stages.indexOf('quality'));

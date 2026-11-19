@@ -6,6 +6,21 @@ import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeVali
 import {RouteError} from '../routing/routeErrors.js';
 import {assertWikidataPlace} from './wikidataPlaces.js';
 
+export function prefersTrailWays(request) {
+  return ['hiking','trailRunning'].includes(request.intent.activityType) &&
+    !(request.understanding?.companions ?? []).some(c => c === 'stroller' || c === 'wheelchair');
+}
+
+function footRoutingPreferences(request) {
+  if (!prefersTrailWays(request)) return undefined;
+  const requested = new Set([...(request.preferences?.avoidFeatures ?? []), ...(request.constraints?.hardAvoidances ?? [])]);
+  return {
+    activityType: request.intent.activityType,
+    avoid: ['majorRoads','steepClimbs'].filter(value => requested.has(value)),
+    ...(request.intent.difficulty === 'easy' ? {difficulty:'easy'} : {})
+  };
+}
+
 // All geometry/statistics originate in the central routing provider; model output contains IDs only.
 export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.now}) {
   return async({request,places},{signal}={})=>{
@@ -35,6 +50,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
         accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.coordinate,target),poiVisitConfirmed:false});
     };
     const routeRequest=validateRouteRequest({profile:intent.activityType==='biking'?'bike':'foot',routeType:intent.routeType,points,
+      preferences:footRoutingPreferences(request),
       locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class',...(intent.activityType==='biking'?BIKE_ROUTE_PATH_DETAILS:['hike_rating'])]});
     if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
     let providerResponse;

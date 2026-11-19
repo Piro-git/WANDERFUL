@@ -1,4 +1,5 @@
 #if DEBUG && targetEnvironment(simulator)
+import CoreLocation
 import Foundation
 import SwiftUI
 
@@ -40,6 +41,13 @@ struct UITestLaunchComposition {
     let guidanceDependencies: RouteGuidanceDependencies
     let guidanceRoute: TrailRoute
 
+    var makeStartFromHereLocationProvider: (@MainActor () -> any CurrentLocationProviding)? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("--trailmind-ui-from-here") else { return nil }
+        let waitsForCancellation = arguments.contains("--trailmind-ui-from-here-late-result")
+        return { UITestCurrentRouteStart(waitsForCancellation: waitsForCancellation) }
+    }
+
     static func resolve(arguments: [String] = ProcessInfo.processInfo.arguments) -> UITestLaunchComposition? {
         let marker = "--trailmind-ui-testing"
         let scenarioKey = "--trailmind-ui-scenario"
@@ -60,6 +68,14 @@ struct UITestLaunchComposition {
         let scenarioValue = arguments[scenarioIndex + 1]
         guard !scenarioValue.hasPrefix("--"), let scenario = Scenario(rawValue: scenarioValue) else {
             preconditionFailure("Unknown TrailMind UI-test scenario.")
+        }
+
+        if !arguments.contains("--trailmind-ui-keep-online-planning-consent") {
+            if arguments.contains("--trailmind-ui-online-planning-allowed") {
+                UserDefaults.standard.set(OnlinePlanningConsent.currentVersion, forKey: OnlinePlanningConsent.storageKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: OnlinePlanningConsent.storageKey)
+            }
         }
 
         let routingBehavior: UITestRoutingCoordinator.Behavior = switch scenario {
@@ -122,7 +138,8 @@ struct UITestLaunchComposition {
                     behavior: researchBehavior
                 ),
             researchFeatureAvailable: { researchEnabled },
-            operationTimeouts: .init(parserSeconds: 2, geocodingSeconds: 2, routingSeconds: arguments.contains("--trailmind-ui-hold-generation") ? 3_600 : 2)
+            operationTimeouts: .init(parserSeconds: 2, geocodingSeconds: 2, routingSeconds: arguments.contains("--trailmind-ui-hold-generation") ? 3_600 : 2),
+            allowsOnlinePlanning: { OnlinePlanningConsent.isGranted() }
         )
 
         let startDestination: StartDestination = switch scenario {
@@ -995,6 +1012,24 @@ private final class UITestRouteScreenAwakeController:
 
     func setGuidanceActive(_ isActive: Bool) {
         isGuidanceActive = isActive
+    }
+}
+@MainActor
+private final class UITestCurrentRouteStart: CurrentLocationProviding {
+    let waitsForCancellation: Bool
+
+    init(waitsForCancellation: Bool) {
+        self.waitsForCancellation = waitsForCancellation
+    }
+
+    func currentStart() async throws -> LocationCandidate {
+        if waitsForCancellation {
+            // Return a late result even when the view cancels the task.
+            try? await Task.sleep(for: .seconds(90))
+        }
+        return CoreLocationCurrentLocationService.candidate(
+            for: CLLocation(latitude: 51.8702, longitude: 10.6911), placeName: "Ilsenburg"
+        )
     }
 }
 #endif

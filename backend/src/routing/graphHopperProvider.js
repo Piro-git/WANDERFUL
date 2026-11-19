@@ -276,17 +276,17 @@ function withoutFlexibleMode(request) {
   return standard;
 }
 
-function buildCustomModel(preferences, algorithm) {
+export function buildCustomModel(preferences, algorithm) {
   if (!preferences) return undefined;
   const priority = [];
 
-  if (preferences.activityType === "hiking") {
-    priority.push(statement("road_class == PRIMARY", "0.85"));
-    priority.push(statement("road_class == SECONDARY", "0.9"));
-  } else if (preferences.activityType === "trailRunning") {
-    priority.push(statement("road_class == PRIMARY", "0.75"));
-    priority.push(statement("road_class == SECONDARY", "0.85"));
-    priority.push(statement("road_class == TRACK || road_class == FOOTWAY", "1.05"));
+  if (preferences.activityType === "hiking" || preferences.activityType === "trailRunning") {
+    // Relative costs leave trails at their profile priority and keep necessary
+    // street connectors routable. A footway alone says nothing about its setting.
+    priority.push(statement("road_class == TRUNK || road_class == PRIMARY || road_class == SECONDARY", "0.5"));
+    priority.push(statement("road_class == TERTIARY || road_class == UNCLASSIFIED || road_class == RESIDENTIAL || road_class == SERVICE || road_class == LIVING_STREET || road_class == ROAD", "0.65"));
+    priority.push(statement("road_class == PEDESTRIAN", "0.75"));
+    priority.push(statement("road_class == FOOTWAY && (surface == PAVED || surface == ASPHALT || surface == CONCRETE || surface == PAVING_STONES || surface == COBBLESTONE)", "0.7"));
   } else if (preferences.activityType === "biking") {
     priority.push(statement("road_class == PRIMARY", "0.9"));
     priority.push(statement("road_class == TRACK", "1.05"));
@@ -315,6 +315,9 @@ async function normalizeGraphHopperResponse(response, options) {
   if (!response.ok) {
     const providerPayload = await readProviderError(response, options);
     if (response.status === 429) throw routeError("routing_rate_limited");
+    if (response.status === 403 && isFlexibleModePayload(providerPayload)) {
+      throw routeError("flexible_mode_unavailable");
+    }
     if (response.status === 401 || response.status === 403) {
       throw routeError("configuration_missing");
     }
@@ -715,7 +718,7 @@ function isNoRoutePayload(payload) {
 
 function isFlexibleModePayload(payload) {
   return providerMessages(payload).some((message) =>
-    /flexible mode|ch\.disable|custom model.*not (?:available|supported)/i.test(message)
+    /flexible mode|ch\.disable|custom[ _]model.*not (?:available|supported|allowed)/i.test(message)
   );
 }
 

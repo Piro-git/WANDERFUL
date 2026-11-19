@@ -175,6 +175,9 @@ struct RouteCardPhotoPager: View {
     var showsComparison = true
     var interactiveMap = false
     var onMapInteraction: (() -> Void)? = nil
+    /// Space kept clear at the bottom, e.g. for the detail's drawn ridge.
+    var bottomInset: CGFloat = 0
+    var sourceButtonAlignment: Alignment = .topTrailing
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -218,12 +221,18 @@ struct RouteCardPhotoPager: View {
                     })
                     .accessibilityHidden(!interactiveMap || !isMapVisible)
 
-                if let currentPhoto, !dynamicTypeSize.isAccessibilitySize {
+                if usesBottomBar {
+                    if currentPhoto != nil {
+                        LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 150 + bottomInset)
+                            .allowsHitTesting(false)
+                    }
+                } else if let currentPhoto, !dynamicTypeSize.isAccessibilitySize {
                     photoCredit(currentPhoto)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
                         .padding(.top, 40)
-                        .padding(.bottom, gallery.isEmpty ? 16 : 54)
+                        .padding(.bottom, (gallery.isEmpty ? 16 : 54) + bottomInset)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
                         .allowsHitTesting(false)
@@ -239,8 +248,11 @@ struct RouteCardPhotoPager: View {
                         .padding(.trailing, 60)
                 }
             }
-            .overlay(alignment: .topTrailing) {
-                if let currentPhoto, let onSource {
+            .overlay(alignment: .bottom) {
+                if usesBottomBar { bottomBar }
+            }
+            .overlay(alignment: sourceButtonAlignment) {
+                if !usesBottomBar, let currentPhoto, let onSource {
                     Button { onSource(currentPhoto) } label: {
                         Image(systemName: "info")
                             .font(.system(size: 18, weight: .bold))
@@ -252,10 +264,11 @@ struct RouteCardPhotoPager: View {
                     .accessibilityLabel(sourceLabel(currentPhoto))
                     .accessibilityIdentifier(sourceIdentifier)
                     .padding(12)
+                    .padding(.bottom, sourceButtonAlignment.vertical == .bottom ? bottomInset - 4 : 0)
                 }
             }
             .overlay(alignment: .bottom) {
-                if !gallery.isEmpty { pageControl.padding(.bottom, 8) }
+                if !usesBottomBar, !gallery.isEmpty { pageControl.padding(.bottom, 8 + bottomInset) }
             }
             if let currentPhoto, dynamicTypeSize.isAccessibilitySize {
                 photoCredit(currentPhoto)
@@ -266,10 +279,46 @@ struct RouteCardPhotoPager: View {
         .background(theme.surface)
     }
 
+    /// With a drawn edge below (route detail), the caption sits low on the photo,
+    /// next to the page dots and source button, so it covers less of the image.
+    private var usesBottomBar: Bool { bottomInset > 0 && !dynamicTypeSize.isAccessibilitySize }
+
+    private var bottomBar: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            if let currentPhoto {
+                photoCredit(currentPhoto)
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .allowsHitTesting(false)
+                if !gallery.isEmpty { pageControl.fixedSize() }
+                if let onSource {
+                    Button { onSource(currentPhoto) } label: {
+                        Image(systemName: "info")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(theme.ink)
+                            .frame(width: 44, height: 44)
+                            .background(theme.surface, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(sourceLabel(currentPhoto))
+                    .accessibilityIdentifier(sourceIdentifier)
+                }
+            } else if !gallery.isEmpty {
+                // The map keeps its own legal notice in the corners; dots stay centred.
+                pageControl.fixedSize().frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, bottomInset + 4)
+    }
+
     @ViewBuilder
     private var mapPage: some View {
         if interactiveMap {
             MapPreviewView(route: route, interactionModes: [.zoom], onStopInteraction: onMapInteraction)
+                // Keeps MapKit's legal notice and attribution above any drawn overlay.
+                .safeAreaPadding(.bottom, bottomInset)
         } else {
             RouteMapSnapshotView(route: route)
         }

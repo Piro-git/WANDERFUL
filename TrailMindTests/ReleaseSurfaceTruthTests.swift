@@ -55,8 +55,8 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertEqual(AppTab.allCases, [.plan, .saved, .profile])
     }
 
-    func testOnboardingUsesAFocusedEightStepFlowWithoutUnsupportedClaims() {
-        XCTAssertEqual(OnboardingView.pages.count, 8)
+    func testOnboardingUsesAFocusedNineStepFlowWithoutUnsupportedClaims() {
+        XCTAssertEqual(OnboardingView.pages.count, 9)
         XCTAssertEqual(OnboardingView.pages.first?.title, "Your perfect day, mapped.")
         let copy = OnboardingView.pages
             .flatMap { [$0.eyebrow, $0.title, $0.body] }
@@ -80,9 +80,10 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
     }
 
     func testEveryOnboardingStepUsesItsOwnIllustration() {
-        let assets = OnboardingView.Step.allCases.map(\.illustrationAssetName)
+        // The online planning step shows its three service cards instead of an illustration.
+        let assets = OnboardingView.Step.allCases.filter { $0 != .onlinePlanning }.map(\.illustrationAssetName)
 
-        XCTAssertEqual(assets.count, OnboardingView.pages.count)
+        XCTAssertEqual(assets.count, OnboardingView.pages.count - 1)
         XCTAssertEqual(Set(assets).count, assets.count)
     }
 
@@ -138,7 +139,11 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
     func testWeatherCardUsesValidatedReleaseGateAndTrackedPlistFlag() throws {
         let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let view = try String(contentsOf: repository.appendingPathComponent("TrailMind/Views/Route/RouteDetailView.swift"), encoding: .utf8)
-        XCTAssertTrue(view.contains("if WanderfulAppConfigurationSnapshot.configuration?.routeWeatherAvailable == true {\n                        RouteWeatherCard(route: route)"))
+        // The weather tile and its forecast sheet are both behind the validated release gate.
+        XCTAssertTrue(view.contains("showsWeather: TrailMindBackendConfiguration.routeWeatherEnabled(),"))
+        XCTAssertTrue(view.contains("if TrailMindBackendConfiguration.routeWeatherEnabled() {\n                    RouteWeatherCard(route: route"))
+        let security = try String(contentsOf: repository.appendingPathComponent("TrailMind/Services/AppAttestService.swift"), encoding: .utf8)
+        XCTAssertTrue(security.contains("guard let configuration = configuration(bundle: bundle), configuration.features.routeWeather else { return false }"))
         let plist = try String(contentsOf: repository.appendingPathComponent("Configuration/TrailMind-Info.plist"), encoding: .utf8)
         XCTAssertTrue(plist.contains("<key>ROUTE_WEATHER_ENABLED</key>\n\t<string>$(ROUTE_WEATHER_ENABLED)</string>"))
         let development = try String(contentsOf: repository.appendingPathComponent("Configuration/Development.xcconfig"), encoding: .utf8)

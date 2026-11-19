@@ -222,6 +222,36 @@ final class OutdoorAdventurePlanningContractCorpusV2Tests: XCTestCase {
         XCTAssertEqual(state.routeSelection.sourceEnvelopeState, .routed)
     }
 
+    func testCurrentBackendShapingAndLimitationContractsRemainCompatible() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/research-led-limitation-contracts.json")
+        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        XCTAssertEqual(fixture["syntheticFixture"] as? Bool, true)
+        let cases = try XCTUnwrap(fixture["cases"] as? [[String: Any]])
+        XCTAssertEqual(cases.count, 5)
+        for item in cases {
+            let code = try XCTUnwrap(item["code"] as? String)
+            let response = try XCTUnwrap(item["response"] as? [String: Any])
+            let data = try jsonData(response)
+            if item["accepted"] as? Bool == true {
+                let result = try OutdoorAdventurePlanningResponseValidatorV1.validateV2(
+                    data, adapter: ResearchGuidedRoutingContractAdapterV2())
+                guard case let .partial(state) = result else {
+                    return XCTFail("Expected the backend's partial result for \(code)")
+                }
+                XCTAssertFalse(state.routeSelection.alternatives.isEmpty, code)
+                XCTAssertTrue(state.routeSelection.remainingLimitations.contains(code), code)
+                XCTAssertEqual(state.routeSelection.alternatives.first?.researchProvenance
+                    .selectedWaypoints.first?.sourcedDisplayName, "Synthetic mapped viewpoint")
+            } else {
+                // The negative fixture has valid recomputed lineage/result hashes.
+                // Unknown limitation codes must still fail closed.
+                XCTAssertThrowsError(try OutdoorAdventurePlanningResponseValidatorV1.validateV2(
+                    data, adapter: ResearchGuidedRoutingContractAdapterV2()), code)
+            }
+        }
+    }
+
     private func corpus() throws -> Fixture {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

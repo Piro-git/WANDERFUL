@@ -44,6 +44,8 @@ enum LocationSemanticKind: String, CaseIterable, Hashable, Sendable {
 enum LocationProviderSource: String, Hashable, Sendable {
     case appleGeocoder
     case legacyCoordinateAdapter
+    /// The phone's own position, read once for a "From here" request.
+    case deviceLocation
 }
 
 struct LocationCandidate: Identifiable, Hashable, Sendable {
