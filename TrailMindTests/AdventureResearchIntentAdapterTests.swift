@@ -14,6 +14,41 @@ final class AdventureResearchIntentAdapterTests: XCTestCase {
         XCTAssertTrue(payload.intent.unresolvedClarificationQuestions.isEmpty)
     }
 
+    func testSpecificExperiencesAndElevationLimitReachResearchIntent() throws {
+        let payload = try readyPayload(
+            adapter.adapt(
+                makeInput(
+                    desiredFeatures: [.viewpoint, .water],
+                    mustHaveResearchExperiences: [
+                        MustHaveResearchExperienceConstraint(experience: .waterfall)
+                    ],
+                    preferredResearchExperiences: [.waterfall, .peak],
+                    maximumElevationGainMeters: 600
+                )
+            )
+        )
+
+        XCTAssertEqual(
+            payload.intent.mustHaveExperiences.map(\.experience),
+            [.waterfall]
+        )
+        // The must-have is not repeated; specific wishes precede coarse ones.
+        XCTAssertEqual(payload.intent.preferredExperiences, [.peak, .viewpoint])
+        XCTAssertEqual(payload.intent.maximumElevationGainMeters, 600)
+        // A specific water wish resolves the coarse "water" ambiguity.
+        XCTAssertFalse(payload.gaps.contains(.waterPreferenceAmbiguous))
+    }
+
+    func testCoarseWaterWishAloneStaysAmbiguous() throws {
+        let payload = try readyPayload(
+            adapter.adapt(makeInput(desiredFeatures: [.water]))
+        )
+
+        XCTAssertTrue(payload.intent.preferredExperiences.isEmpty)
+        XCTAssertNil(payload.intent.maximumElevationGainMeters)
+        XCTAssertTrue(payload.gaps.contains(.waterPreferenceAmbiguous))
+    }
+
     func testTrailRunningLoopMapsSuccessfully() throws {
         let payload = try readyPayload(
             adapter.adapt(makeInput(activity: .trailRunning))
@@ -1005,6 +1040,8 @@ final class AdventureResearchIntentAdapterTests: XCTestCase {
         avoidFeatures: [AvoidFeature] = [],
         mustHaveResearchExperiences:
             [MustHaveResearchExperienceConstraint] = [],
+        preferredResearchExperiences: [ResearchExperience] = [],
+        maximumElevationGainMeters: Int? = nil,
         rawPrompt: String = "RAW_PROMPT_DEFAULT_SENTINEL",
         parserSource: IntentParserSource = .localRuleBased,
         confidence: Double? = 0.75,
@@ -1044,7 +1081,9 @@ final class AdventureResearchIntentAdapterTests: XCTestCase {
             desiredFeatures: desiredFeatures,
             avoidFeatures: avoidFeatures,
             mustHaveResearchExperiences:
-                mustHaveResearchExperiences
+                mustHaveResearchExperiences,
+            preferredResearchExperiences: preferredResearchExperiences,
+            maximumElevationGainMeters: maximumElevationGainMeters
         )
         return AdventureResearchIntentAdapterInputV1(
             validatedIntent: ValidatedAdventureIntent(intent: intent),

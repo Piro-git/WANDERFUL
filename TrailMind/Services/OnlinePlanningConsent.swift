@@ -9,7 +9,7 @@ enum OnlinePlanningConsent {
     static let storageKey = "wanderful.onlinePlanningConsentVersion"
 
     static func isGranted(storedVersion: Int) -> Bool {
-        storedVersion >= currentVersion
+        storedVersion == currentVersion
     }
 
     static func isGranted(in defaults: UserDefaults = .standard) -> Bool {
@@ -47,18 +47,24 @@ struct OnlinePlanningConsentCopy {
     /// What is sent, named once in full wherever permission is asked.
     var sharedData: String {
         text(
-            "They receive your request, requested places or coordinates and relevant Trail Profile preferences, including follow-up answers and retries. Avoid private details you don't want them to see.",
-            "Sie erhalten deine Anfrage, angefragte Orte oder Koordinaten und passende Einstellungen deines Wanderprofils, auch bei Rückfragen und neuen Versuchen. Teile nichts Privates, das diese Dienste nicht sehen sollen."
+            "Wanderful sends your request, places or coordinates and relevant Trail Profile preferences to its backend. Gemini interprets the request, research services receive relevant searches, and GraphHopper receives routing coordinates and constraints. This also applies to follow-up answers and retries.",
+            "Wanderful sendet deine Anfrage, Orte oder Koordinaten und relevante Einstellungen deines Wanderprofils an sein Backend. Gemini versteht die Anfrage, Recherche-Dienste erhalten passende Suchanfragen und GraphHopper erhält Koordinaten und Routing-Vorgaben. Das gilt auch bei Rückfragen und erneuten Versuchen."
         )
     }
 
     var askTitle: String { text("One quick yes first", "Einmal kurz Ja sagen") }
     var askBody: String {
         text(
-            "To build the route, your request goes to Google Gemini, research services and GraphHopper. You only allow this once.",
-            "Für die Route geht deine Anfrage an Google Gemini, Recherche-Dienste und GraphHopper. Du erlaubst das nur ein einziges Mal."
+            "To plan routes, Wanderful shares parts of your request, locations and relevant profile preferences with Google Gemini, research services and GraphHopper.",
+            "Zur Routenplanung teilt Wanderful Teile deiner Anfrage, Ortsdaten und passende Profilpräferenzen mit Google Gemini, Recherche-Diensten und GraphHopper."
         )
     }
+    var permissionScope: String {
+        text("Also applies to future routes. Turn it off anytime in Profile.",
+             "Gilt auch für spätere Routen. Im Profil jederzeit widerrufbar.")
+    }
+    var allowOnlinePlanning: String { text("Allow online planning", "Online-Planung erlauben") }
+    var notNow: String { text("Not now", "Später") }
     var howItWorks: String { text("How it works", "So funktioniert's") }
     var statusTitle: String { text("Online planning is on", "Online-Planung ist an") }
     var statusSubtitle: String { text("How your request is used", "So wird deine Anfrage verwendet") }
@@ -73,10 +79,6 @@ struct OnlinePlanningConsentCopy {
         text("Allows online planning for this and later requests, then builds the route.",
              "Erlaubt die Online-Planung für diese und spätere Anfragen und baut dann die Route.")
     }
-    var closeWithoutSending: String {
-        text("You can close without sending anything.", "Du kannst schließen, ohne etwas zu senden.")
-    }
-
     // Profile
     var settingTitle: String { text("Online planning", "Online-Planung") }
     var settingFooter: String {

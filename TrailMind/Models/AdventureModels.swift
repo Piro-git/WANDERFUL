@@ -4,6 +4,16 @@ import Foundation
 struct DynamicRouteOutcome: Hashable, Sendable {
     let isPartial: Bool
     let hasUnresolvedWishes: Bool
+    /// The backend chose the stops itself from the researched places because the
+    /// planning assistant could not finish. Measured and checked, but not reviewed
+    /// against the whole request.
+    let selectedByApplication: Bool
+
+    init(isPartial: Bool, hasUnresolvedWishes: Bool, selectedByApplication: Bool = false) {
+        self.isPartial = isPartial
+        self.hasUnresolvedWishes = hasUnresolvedWishes
+        self.selectedByApplication = selectedByApplication
+    }
 }
 
 /// A kind of mapped place someone can wish to see on the way. The raw values are the
@@ -2051,6 +2061,9 @@ struct IntentUnderstanding: Hashable, Sendable {
     let wishes: [String]
     /// Kinds of mapped places the user wants on the way, e.g. "einen Wasserfall sehen".
     let wishKinds: [WishKind]
+    /// The wished kinds the user stated as a requirement ("unbedingt", "must").
+    /// Always a subset of `wishKinds`; still a request, never a verified fact.
+    let requiredWishKinds: [WishKind]
     /// Named trails the user mentioned. Following one is not verified by the backend.
     let namedTrails: [String]
     let maximumDistanceKm: Double?
@@ -2058,7 +2071,8 @@ struct IntentUnderstanding: Hashable, Sendable {
     let maximumElevationGainMeters: Double?
 
     init(summary: String? = nil, mustVisitPlaces: [String] = [], companions: [Companion] = [],
-         wishes: [String] = [], wishKinds: [WishKind] = [], namedTrails: [String] = [],
+         wishes: [String] = [], wishKinds: [WishKind] = [], requiredWishKinds: [WishKind] = [],
+         namedTrails: [String] = [],
          maximumDistanceKm: Double? = nil, maximumDurationMinutes: Double? = nil,
          maximumElevationGainMeters: Double? = nil) {
         self.summary = summary
@@ -2066,6 +2080,7 @@ struct IntentUnderstanding: Hashable, Sendable {
         self.companions = companions
         self.wishes = wishes
         self.wishKinds = wishKinds
+        self.requiredWishKinds = requiredWishKinds.filter(wishKinds.contains)
         self.namedTrails = namedTrails
         self.maximumDistanceKm = maximumDistanceKm
         self.maximumDurationMinutes = maximumDurationMinutes
@@ -2093,6 +2108,11 @@ struct AdventureIntent: Hashable, Sendable {
     let avoidFeatures: [AvoidFeature]
     let mustHaveResearchExperiences:
         [MustHaveResearchExperienceConstraint]
+    /// Specific kinds of place the user would like on the route. Requested
+    /// only; never a statement about what a route contains.
+    let preferredResearchExperiences: [ResearchExperience]
+    /// A climb limit the user stated in numbers, if any.
+    let maximumElevationGainMeters: Int?
     let transportMode: TransportMode?
     let preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1
     /// Present only when the remote AI step returned it.
@@ -2114,6 +2134,8 @@ struct AdventureIntent: Hashable, Sendable {
         avoidFeatures: [AvoidFeature],
         mustHaveResearchExperiences:
             [MustHaveResearchExperienceConstraint] = [],
+        preferredResearchExperiences: [ResearchExperience] = [],
+        maximumElevationGainMeters: Int? = nil,
         transportMode: TransportMode? = nil,
         preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1 = .allSpecified,
         understanding: IntentUnderstanding? = nil
@@ -2133,6 +2155,16 @@ struct AdventureIntent: Hashable, Sendable {
         self.avoidFeatures = avoidFeatures
         self.mustHaveResearchExperiences =
             mustHaveResearchExperiences
+        let mustHaves = Set(mustHaveResearchExperiences.map(\.experience))
+        var preferred: [ResearchExperience] = []
+        for experience in preferredResearchExperiences
+        where !mustHaves.contains(experience) && !preferred.contains(experience) {
+            preferred.append(experience)
+        }
+        self.preferredResearchExperiences = preferred
+        self.maximumElevationGainMeters = maximumElevationGainMeters.flatMap {
+            (0...20_000).contains($0) ? $0 : nil
+        }
         self.transportMode = transportMode ?? TransportMode(activityType: activityType)
         self.preferenceExplicitness = preferenceExplicitness
         self.understanding = understanding
@@ -2162,6 +2194,8 @@ struct AdventureIntent: Hashable, Sendable {
                     ? [.steepClimbs]
                     : []
             ),
+            preferredResearchExperiences: RoutePromptParser()
+                .preferredResearchExperiences(in: rawPrompt),
             preferenceExplicitness: preferenceExplicitness
         )
     }
@@ -2191,6 +2225,11 @@ struct ValidatedAdventureIntent: Hashable, Sendable {
     let avoidFeatures: [AvoidFeature]
     let mustHaveResearchExperiences:
         [MustHaveResearchExperienceConstraint]
+    /// Specific kinds of place the user would like on the route. Requested
+    /// only; never a statement about what a route contains.
+    let preferredResearchExperiences: [ResearchExperience]
+    /// A climb limit the user stated in numbers, if any.
+    let maximumElevationGainMeters: Int?
     let transportMode: TransportMode?
     let preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1
     let understanding: IntentUnderstanding?
@@ -2211,6 +2250,8 @@ struct ValidatedAdventureIntent: Hashable, Sendable {
         avoidFeatures = intent.avoidFeatures
         mustHaveResearchExperiences =
             intent.mustHaveResearchExperiences
+        preferredResearchExperiences = intent.preferredResearchExperiences
+        maximumElevationGainMeters = intent.maximumElevationGainMeters
         transportMode = intent.transportMode
         preferenceExplicitness = intent.preferenceExplicitness
         understanding = intent.understanding
@@ -2233,6 +2274,8 @@ struct ValidatedAdventureIntent: Hashable, Sendable {
                 desiredFeatures: request.desiredFeatures,
                 avoidFeatures: request.avoidFeatures,
                 mustHaveResearchExperiences: mustHaveResearchExperiences,
+                preferredResearchExperiences: preferredResearchExperiences,
+                maximumElevationGainMeters: maximumElevationGainMeters,
                 transportMode: TransportMode(activityType: request.activityType),
                 preferenceExplicitness: preferenceExplicitness,
                 understanding: understanding

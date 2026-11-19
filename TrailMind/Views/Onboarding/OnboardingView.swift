@@ -281,6 +281,7 @@ struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
+    @Environment(\.locale) private var locale
     @Binding private var isComplete: Bool
     @State private var selectedPage: Int
     @State private var direction = 1
@@ -444,7 +445,7 @@ struct OnboardingView: View {
 
                     Spacer(minLength: 12)
 
-                    Text("\(selectedPage + 1) of \(Self.pages.count)")
+                    Text(locale.language.languageCode?.identifier == "de" ? "\(selectedPage + 1) von \(Self.pages.count)" : "\(selectedPage + 1) of \(Self.pages.count)")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(theme.inkSecondary)
                         .contentTransition(.numericText())
@@ -459,7 +460,7 @@ struct OnboardingView: View {
                 .frame(height: 28)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Onboarding progress")
-                .accessibilityValue("Step \(selectedPage + 1) of \(Self.pages.count)")
+                .accessibilityValue(locale.language.languageCode?.identifier == "de" ? "Schritt \(selectedPage + 1) von \(Self.pages.count)" : "Step \(selectedPage + 1) of \(Self.pages.count)")
             }
             .padding(.horizontal, 22)
             .padding(.top, 8)
@@ -510,8 +511,8 @@ struct OnboardingView: View {
                 OnboardingChoicePanel {
                     ForEach(comfortRanges, id: \.self) { range in
                         OnboardingChoiceRow(
-                            title: range.label,
-                            subtitle: comfortSubtitle(range),
+                            title: localizedComfortLabel(range),
+                            subtitle: comfortSubtitle(range, in: comfortRanges),
                             symbol: range.unit == .kilometers ? "ruler.fill" : "clock.fill",
                             isSelected: draft.comfortRange == range,
                             accessibilityID: comfortAccessibilityID(range)
@@ -639,7 +640,7 @@ struct OnboardingView: View {
                     }
                 }
 
-                Text("\(draft.requestedExperiences?.count ?? 0) of 3 requested")
+                Text(locale.language.languageCode?.identifier == "de" ? "\(draft.requestedExperiences?.count ?? 0) von 3 gewünscht" : "\(draft.requestedExperiences?.count ?? 0) of 3 requested")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(theme.inkSecondary)
                     .contentTransition(.numericText())
@@ -719,7 +720,7 @@ struct OnboardingView: View {
     private var primaryButton: some View {
         Button(action: primaryTapped) {
             HStack(spacing: 12) {
-                Text(dynamicTypeSize.isAccessibilitySize ? compactPrimaryActionTitle : primaryActionTitle)
+                Text(LocalizedStringKey(dynamicTypeSize.isAccessibilitySize ? compactPrimaryActionTitle : primaryActionTitle))
                     .multilineTextAlignment(.leading)
                 if !dynamicTypeSize.isAccessibilitySize {
                     Spacer(minLength: 12)
@@ -738,8 +739,8 @@ struct OnboardingView: View {
         .padding(.horizontal, 22)
         .padding(.top, 10)
         .padding(.bottom, isOnlinePlanningAsk ? 0 : 14)
-        .accessibilityLabel(primaryActionTitle)
-        .accessibilityHint(primaryActionHint)
+        .accessibilityLabel(Text(LocalizedStringKey(primaryActionTitle)))
+        .accessibilityHint(Text(LocalizedStringKey(primaryActionHint)))
         .accessibilityIdentifier("onboarding.continue")
     }
 
@@ -853,7 +854,31 @@ struct OnboardingView: View {
         return [GridItem(.flexible()), GridItem(.flexible())]
     }
 
+    private func localizedComfortLabel(_ range: Draft.ComfortRange) -> String {
+        guard locale.language.languageCode?.identifier == "de", range.unit == .hours else { return range.label }
+        return "\(Int(range.minimum))–\(Int(range.maximum)) Stunden"
+    }
+
     private var soFarSummary: String {
+        if locale.language.languageCode?.identifier == "de" {
+            var parts: [String] = []
+            if let activity = draft.activity {
+                switch activity {
+                case .hiking: parts.append("Wandern")
+                case .trailRunning: parts.append("Trailrunning")
+                case .biking: parts.append("Radfahren")
+                }
+            }
+            if let range = draft.comfortRange { parts.append("etwa \(localizedComfortLabel(range))") }
+            if let shape = draft.routeShape { parts.append(shape == .loop ? "meist eine Rundtour" : "meist eine Streckentour") }
+            if let experiences = draft.requestedExperiences, !experiences.isEmpty {
+                parts.append("Wünsche: " + experiences.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.experience($0) }.joined(separator: ", "))
+            }
+            if let avoidances = draft.softAvoidances, !avoidances.isEmpty {
+                parts.append("möglichst vermeiden: " + avoidances.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.avoidance($0) }.joined(separator: ", "))
+            }
+            return parts.isEmpty ? "Bisher: keine Vorgaben. Deine Routenanfrage entscheidet." : "Bisher: " + parts.joined(separator: ", ") + "."
+        }
         var fragments: [String] = []
 
         if let activity = draft.activity {
@@ -988,19 +1013,22 @@ struct OnboardingView: View {
         experience == .viewpoints ? "views" : experience.rawValue
     }
 
-    private func comfortSubtitle(_ range: Draft.ComfortRange) -> String {
+    /// Describes the option by its tier within the activity's ranges, so the
+    /// three options always read shorter, steady and longer.
+    private func comfortSubtitle(_ range: Draft.ComfortRange, in ranges: [Draft.ComfortRange]) -> String {
+        let tier = ranges.firstIndex(of: range) ?? 0
         switch range.unit {
         case .kilometers:
-            switch range.maximum {
-            case ...10: "A shorter outing with room to explore"
-            case ...25: "A steady day with time to look around"
-            default: "A longer day when the route and conditions fit"
+            switch tier {
+            case 0: return "A shorter outing with room to explore"
+            case 1: return "A steady day with time to look around"
+            default: return "A longer day when the route and conditions fit"
             }
         case .hours:
-            switch range.maximum {
-            case ...2: "A compact outing"
-            case ...4: "A half-day adventure"
-            default: "A fuller day outside"
+            switch tier {
+            case 0: return "A compact outing"
+            case 1: return "A half-day adventure"
+            default: return "A fuller day outside"
             }
         }
     }

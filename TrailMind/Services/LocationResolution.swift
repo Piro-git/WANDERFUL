@@ -130,6 +130,8 @@ struct LocationClarification: Hashable, Sendable {
     let supportingText: String
     let candidates: [LocationCandidate]
     let allowsFreeText: Bool
+    var germanQuestion: String? = nil
+    var germanSupportingText: String? = nil
 }
 
 enum LocationResolution: Hashable, Sendable {
@@ -549,7 +551,11 @@ enum LocationResolutionPolicy {
             question: question,
             supportingText: "\(region.scopeDescription) Enter a nearby town, valley or trailhead so Wanderful can build the right route.",
             candidates: [],
-            allowsFreeText: true
+            allowsFreeText: true,
+            germanQuestion: context.requestedField == .endLocationQuery
+                ? "Welcher konkrete Ort im Gebiet „\(context.originalQuery)“ soll das Ziel sein?"
+                : "Wo im Gebiet „\(context.originalQuery)“ soll die Wanderung starten?",
+            germanSupportingText: "Dieses Gebiet umfasst mehrere mögliche Startpunkte. Gib einen nahen Ort, ein Tal oder einen Startpunkt an, damit Wanderful die passende Route berechnen kann."
         )
     }
 
@@ -577,7 +583,9 @@ enum LocationResolutionPolicy {
             question: "Which “\(context.originalQuery)” did you mean?",
             supportingText: "Choose the place that matches your route, or enter a more specific town, valley or trailhead.",
             candidates: Array(candidates.prefix(maximumClarificationCandidates)),
-            allowsFreeText: true
+            allowsFreeText: true,
+            germanQuestion: "Welches „\(context.originalQuery)“ meinst du?",
+            germanSupportingText: "Wähle den passenden Ort oder gib einen genaueren Ort, ein Tal oder einen Startpunkt ein."
         )
     }
 }

@@ -106,6 +106,12 @@ struct PlanFlowView: View {
                 RouteDetailView(route: opened.suggestion.route, researchPresentation: opened.researchPresentation)
             }
         }
+        .sheet(isPresented: Binding(
+            get: { planner.needsOnlinePlanningConsent },
+            set: { if !$0 { planner.dismissOnlinePlanningConsent() } }
+        )) {
+            OnlinePlanningPermissionSheet(onAllow: planner.resumeAfterOnlinePlanningConsent)
+        }
         .onChange(of: languageController.language, initial: true) { _, language in
             planner.interfaceLanguage = language
         }
@@ -818,6 +824,7 @@ private struct HomeRecentRouteRow: View {
 }
 
 private struct HomeExampleLocationView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(AppLanguageController.self) private var languageController
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
@@ -836,6 +843,9 @@ private struct HomeExampleLocationView: View {
         let copy = OnlinePlanningConsentCopy(language: languageController.language)
         NavigationStack {
             Form {
+                if !allowsOnlinePlanning && dynamicTypeSize.isAccessibilitySize {
+                    OnlinePlanningSubmitDisclosure(copy: copy)
+                }
                 Section {
                     TextField("Start town or trailhead", text: $start)
                         .focused($focusedField, equals: .start)
@@ -864,18 +874,23 @@ private struct HomeExampleLocationView: View {
             .scrollContentBackground(.hidden)
             .background(TrailBackground())
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                ComposerBuildButton(
-                    title: allowsOnlinePlanning ? copy.build : copy.allowAndBuild,
-                    isEnabled: completedPrompt != nil
-                ) {
-                    guard let prompt = completedPrompt else { return }
-                    // Tapping "Allow & build route" is the explicit, one-time permission.
-                    if !allowsOnlinePlanning { consentVersion = OnlinePlanningConsent.currentVersion }
-                    dismiss()
-                    onSubmit(prompt)
+                VStack(spacing: 6) {
+                    if !allowsOnlinePlanning && !dynamicTypeSize.isAccessibilitySize {
+                        OnlinePlanningSubmitDisclosure(copy: copy)
+                    }
+                    ComposerBuildButton(
+                        title: allowsOnlinePlanning ? copy.build : copy.allowAndBuild,
+                        isEnabled: completedPrompt != nil
+                    ) {
+                        guard let prompt = completedPrompt else { return }
+                        // Tapping "Allow & build route" is the explicit, one-time permission.
+                        if !allowsOnlinePlanning { consentVersion = OnlinePlanningConsent.currentVersion }
+                        dismiss()
+                        onSubmit(prompt)
+                    }
+                    .accessibilityHint(allowsOnlinePlanning ? "" : copy.allowAndBuildHint)
+                    .accessibilityIdentifier("home.example.submit")
                 }
-                .accessibilityHint(allowsOnlinePlanning ? "" : copy.allowAndBuildHint)
-                .accessibilityIdentifier("home.example.submit")
                 .padding(.horizontal, TrailSpacing.page)
                 .padding(.vertical, 10)
             }
@@ -995,9 +1010,11 @@ private extension TrailRouteType {
 }
 
 struct PromptComposerView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
@@ -1038,6 +1055,9 @@ struct PromptComposerView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     greeting
+                    if !allowsOnlinePlanning && dynamicTypeSize.isAccessibilitySize {
+                        OnlinePlanningSubmitDisclosure(copy: consentCopy)
+                    }
                     promptField
                     voiceStatus
                     if allowsOnlinePlanning {
@@ -1064,7 +1084,7 @@ struct PromptComposerView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if voiceModel.state.isCapturing || voiceModel.state == .completed {
+                    if voiceModel.state.isCapturing {
                         Button("Cancel") {
                             voiceModel.cancelRecording()
                         }
@@ -1073,7 +1093,17 @@ struct PromptComposerView: View {
                         languageMenu
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if voiceModel.state == .completed {
+                        Button {
+                            voiceModel.cancelRecording()
+                        } label: {
+                            Label(text("Undo recording", "Aufnahme rückgängig machen"), systemImage: "arrow.uturn.backward")
+                                .labelStyle(.iconOnly)
+                        }
+                        .accessibilityHint(text("Restores the text from before recording.",
+                                                "Stellt den Text vor der Aufnahme wieder her."))
+                    }
                     Button("Close", systemImage: "xmark") {
                         voiceModel.dismiss()
                         dismiss()
@@ -1099,9 +1129,9 @@ struct PromptComposerView: View {
             }
             .onChange(of: voiceModel.state) { oldState, newState in
                 if oldState != .listening, newState == .listening {
-                    AccessibilityNotification.Announcement("Listening started").post()
+                    AccessibilityNotification.Announcement(locale.language.languageCode?.identifier == "de" ? "Aufnahme gestartet" : "Listening started").post()
                 } else if oldState == .listening, newState != .listening {
-                    AccessibilityNotification.Announcement("Listening stopped").post()
+                    AccessibilityNotification.Announcement(locale.language.languageCode?.identifier == "de" ? "Aufnahme beendet" : "Listening stopped").post()
                 }
             }
             .onChange(of: scenePhase) {
@@ -1314,7 +1344,7 @@ struct PromptComposerView: View {
         case .requestingPermission, .preparing:
             HStack(spacing: 12) {
                 ProgressView().tint(.white)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("Cancel") { voiceModel.cancelRecording() }
@@ -1337,7 +1367,7 @@ struct PromptComposerView: View {
 
         case .permissionDenied:
             VStack(alignment: .leading, spacing: 10) {
-                Label(permissionMessage, systemImage: "mic.slash.fill")
+                Label(LocalizedStringKey(permissionMessage), systemImage: "mic.slash.fill")
                     .font(.subheadline)
                 Button("Open Settings") {
                     if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
@@ -1350,7 +1380,7 @@ struct PromptComposerView: View {
 
         case let .unavailable(message), let .failed(message):
             VStack(alignment: .leading, spacing: 10) {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
+                Label(LocalizedStringKey(message), systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
                 Button("Try again") {
                     Task { await voiceModel.retry() }
@@ -1399,6 +1429,9 @@ struct PromptComposerView: View {
 
     private var buildBar: some View {
         VStack(spacing: 6) {
+            if !allowsOnlinePlanning && !dynamicTypeSize.isAccessibilitySize {
+                OnlinePlanningSubmitDisclosure(copy: consentCopy)
+            }
             ComposerBuildButton(
                 title: allowsOnlinePlanning ? consentCopy.build : consentCopy.allowAndBuild,
                 isEnabled: voiceModel.canSubmit,
@@ -1407,12 +1440,6 @@ struct PromptComposerView: View {
             .accessibilityHint(allowsOnlinePlanning ? "" : consentCopy.allowAndBuildHint)
             .accessibilityIdentifier(PlanningAccessibilityID.submit)
 
-            if !allowsOnlinePlanning {
-                Text(consentCopy.closeWithoutSending)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .multilineTextAlignment(.center)
-            }
         }
         .padding(.horizontal, TrailSpacing.page)
         .padding(.top, 10)

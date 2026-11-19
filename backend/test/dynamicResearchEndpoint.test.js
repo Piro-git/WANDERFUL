@@ -29,6 +29,18 @@ test('schema 3 passes original prompt through authorized tool loop with no fallb
  assert.deepEqual(f.counts(),{turn:2,releases:1,authorizations:1});
  assert.equal(f.logs.at(-1).fallbackAttemptCount,0);assert.ok(!JSON.stringify(f.logs).includes(request.prompt));
 });
+test('required wish kinds are accepted only as a marked subset of the wished kinds',()=>{
+  const understanding={mustVisitPlaces:[],companions:[],wishes:[],wishKinds:['waterfall','castle']};
+  const body=u=>({...request,understanding:{...understanding,...u}});
+  assert.deepEqual(validateDynamicRequest(body({requiredWishKinds:['castle']})).understanding.requiredWishKinds,['castle']);
+  assert.deepEqual(validateDynamicRequest(body({requiredWishKinds:[]})).understanding.requiredWishKinds,[]);
+  assert.equal(validateDynamicRequest(body({})).understanding.requiredWishKinds,undefined);
+  for(const requiredWishKinds of [['lake'],['castle','castle'],['Castle'],'castle',null])
+    assert.throws(()=>validateDynamicRequest(body({requiredWishKinds})),{code:'invalid_request'});
+  const {wishKinds,...withoutKinds}=understanding;
+  assert.throws(()=>validateDynamicRequest({...request,understanding:{...withoutKinds,requiredWishKinds:['castle']}}),{code:'invalid_request'});
+});
+
 test('schema 3 preserves an explicit en/de UI locale and the exact older request shape',()=>{
  assert.deepEqual(validateDynamicRequest(request),request);
  for(const locale of ['en','de']) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseIntentEndpoint, sanitizeIntent, sanitizeUnderstanding } from "../src/parseIntent.js";
-import { DEFAULT_GOOGLE_MODEL, intentJsonSchema } from "../src/intentSchema.js";
+import { DEFAULT_GOOGLE_MODEL, DERIVED_INTENT_FIELDS, intentJsonSchema } from "../src/intentSchema.js";
 import { validateDynamicRequest } from "../src/dynamicResearch/contract.js";
 import { createLLMFirstPlanningEndpoint } from "../src/llmPlanning/llmFirstPlanningEndpoint.js";
 
@@ -88,7 +88,7 @@ describe("intent understanding", () => {
     assert.equal(understanding.maximumDurationMinutes, 180);
     assert.equal(understanding.maximumElevationGainMeters, null);
     assert.deepEqual(sanitizeUnderstanding("not an object"), {
-      summary: null, mustVisitPlaces: [], companions: [], wishes: [], wishKinds: [], namedTrails: [],
+      summary: null, mustVisitPlaces: [], companions: [], wishes: [], wishKinds: [], requiredWishKinds: [], namedTrails: [],
       maximumDistanceKm: null, maximumDurationMinutes: null, maximumElevationGainMeters: null
     });
   });
@@ -169,7 +169,11 @@ describe("intent understanding", () => {
     assert.equal(intent.parserSource, "localRuleBased");
     assert.equal(intent.understanding.summary, null);
     assert.deepEqual(intent.understanding.companions, ["dog"]);
-    assert.deepEqual(Object.keys(intent).sort(), [...intentJsonSchema.required].sort());
+    // The model's schema plus the fields the application derives from it.
+    assert.deepEqual(
+      Object.keys(intent).sort(),
+      [...intentJsonSchema.required, ...DERIVED_INTENT_FIELDS].sort()
+    );
   });
 });
 

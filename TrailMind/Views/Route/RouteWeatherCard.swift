@@ -14,8 +14,12 @@ struct RouteWeatherCard: View {
     @State private var details = false
     @State private var requestID: UUID?
 
-    init(route: TrailRoute, client: any RouteWeatherProviding = RouteWeatherClient(), initialForecast: RouteWeather? = nil) {
-        self.route = route; self.client = client
+    /// Lets the route detail's weather tile reflect the latest checked forecast.
+    private let onForecast: ((RouteWeather?) -> Void)?
+
+    init(route: TrailRoute, client: any RouteWeatherProviding = RouteWeatherClient(), initialForecast: RouteWeather? = nil,
+         onForecast: ((RouteWeather?) -> Void)? = nil) {
+        self.route = route; self.client = client; self.onForecast = onForecast
         _forecast = State(initialValue: initialForecast)
         let date = PlanningEvidenceDate.parse(initialForecast?.plannedStartAt ?? route.localConditions?.visitTime)
         _selectedDate = State(initialValue: date ?? Date.now.addingTimeInterval(3600))
@@ -90,6 +94,7 @@ struct RouteWeatherCard: View {
                 let value = try await client.forecast(route: route, start: selectedDate)
                 try Task.checkCancellation()
                 forecast = value
+                onForecast?(value)
             } catch is CancellationError {} catch { if !Task.isCancelled { failed = true } }
         }
     }

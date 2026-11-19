@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   buildGraphHopperRequest,
-  createGraphHopperProvider
-} from "../src/routing/graphHopperProvider.js";
+  createGraphHopperProvider, FLEXIBLE_REJECTION_MEMORY_MS } from "../src/routing/graphHopperProvider.js";
 import { validateRouteRequest } from "../src/routing/routeValidation.js";
 import {
   alternativeRouteRequest,
@@ -86,10 +85,33 @@ describe("GraphHopper provider", () => {
     }));
     const body = JSON.parse(buildGraphHopperRequest(request, CONFIGURATION).init.body);
     assert.equal(body["ch.disable"], true);
-    assert.ok(body.custom_model.priority.some((item) => item.if.includes("TRACK")));
+    assert.ok(body.custom_model.priority.some((item) => item.if.includes("RESIDENTIAL") && Number(item.multiply_by) < 1));
+    assert.ok(body.custom_model.priority.some((item) => item.if.includes("FOOTWAY") && item.if.includes("ASPHALT") && Number(item.multiply_by) < 1));
     assert.ok(body.custom_model.priority.some((item) => item.if.includes("max_slope")));
     assert.equal(body.custom_model.distance_influence, 70);
     assert.equal(body["alternative_route.max_share_factor"], 0.65);
+  });
+
+  it("enables flexible mode for a shaped via-point loop", () => {
+    const shaped = JSON.parse(buildGraphHopperRequest(
+      validateRouteRequest(multiPointLoopRequest({
+        preferences: { activityType: "hiking", avoid: ["steepClimbs"] },
+        passThrough: true
+      })),
+      CONFIGURATION
+    ).init.body);
+    assert.equal(shaped.pass_through, true);
+    assert.equal(shaped["ch.disable"], true);
+    assert.ok(shaped.custom_model.priority.some((item) => item.if.includes("max_slope")));
+    assert.equal("distance_influence" in shaped.custom_model, false);
+    assert.equal("algorithm" in shaped, false);
+
+    const plain = JSON.parse(buildGraphHopperRequest(
+      validateRouteRequest(multiPointLoopRequest()),
+      CONFIGURATION
+    ).init.body);
+    assert.equal("pass_through" in plain, false);
+    assert.equal("ch.disable" in plain, false);
   });
 
   it("adds the API key only to the fixed upstream URL", async () => {
@@ -176,6 +198,59 @@ describe("GraphHopper provider", () => {
       provider.route(validateRouteRequest(pointToPointRequest())),
       (error) => error.code === "flexible_mode_unavailable" && error.statusCode === 422
     );
+  });
+
+  it("routes a shaped via-point loop in standard mode when the plan has no flexible mode", async () => {
+    const bodies = [];
+    const provider = createGraphHopperProvider({
+      env: { GRAPHHOPPER_API_KEY: API_KEY },
+      fetchImpl: async (_url, init) => {
+        const body = JSON.parse(init.body);
+        bodies.push(body);
+        return body["ch.disable"] === true
+          ? Response.json({ message: "Flexible mode unavailable" }, { status: 400 })
+          : Response.json(graphHopperResponse());
+      }
+    });
+    const result = await provider.route(validateRouteRequest(multiPointLoopRequest({
+      preferences: { activityType: "hiking", avoid: ["steepClimbs"] },
+      passThrough: true
+    })));
+
+    assert.ok(result);
+    assert.equal(bodies.length, 2);
+    assert.equal(bodies[0]["ch.disable"], true);
+    assert.equal(bodies[0].pass_through, true);
+    assert.deepEqual(bodies[1].points, bodies[0].points);
+    assert.equal("ch.disable" in bodies[1], false);
+    assert.equal("pass_through" in bodies[1], false);
+    assert.equal("custom_model" in bodies[1], false);
+  });
+
+  it("remembers a flexible-mode rejection instead of paying for it on every request", async () => {
+    let clock = 0;
+    const bodies = [];
+    const provider = createGraphHopperProvider({
+      env: { GRAPHHOPPER_API_KEY: API_KEY },
+      now: () => clock,
+      fetchImpl: async (_url, init) => {
+        const body = JSON.parse(init.body);
+        bodies.push(body);
+        return body["ch.disable"] === true
+          ? Response.json({ message: "Flexible mode unavailable" }, { status: 400 })
+          : Response.json(graphHopperResponse());
+      }
+    });
+    const shaped = () => validateRouteRequest(multiPointLoopRequest({
+      preferences: { activityType: "hiking", avoid: ["steepClimbs"] },
+      passThrough: true
+    }));
+    await provider.route(shaped());
+    await provider.route(shaped());
+    assert.deepEqual(bodies.map((b) => b["ch.disable"] === true), [true, false, false]);
+    clock += FLEXIBLE_REJECTION_MEMORY_MS;
+    await provider.route(shaped());
+    assert.deepEqual(bodies.slice(3).map((b) => b["ch.disable"] === true), [true, false], "tried again after the window");
   });
 
   it("normalizes provider no-route responses", async () => {

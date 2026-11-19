@@ -111,7 +111,7 @@ SELECT region.region_id,
 const HIGHLIGHT_QUERY = `
 WITH anchor AS (
   SELECT ST_SetSRID(ST_MakePoint($3, $4), 4326)::geometry(Point, 4326) AS point
-), candidates AS (
+), eligible AS (
   SELECT projection.entity_id,
          projection.entity_category,
          projection.source_version,
@@ -120,7 +120,16 @@ WITH anchor AS (
          ST_Distance(
            ST_PointOnSurface(projection.projected_geometry)::geography,
            anchor.point::geography
-         )::double precision AS distance_meters
+         )::double precision AS distance_meters,
+         EXISTS (
+           SELECT 1
+             FROM outdoor_research_projection_assertions named_projection
+             JOIN outdoor_research_active_assertions named_assertion
+               ON named_assertion.assertion_id = named_projection.assertion_id
+              AND named_assertion.predicate = 'name'
+            WHERE named_projection.projection_run_id = projection.projection_run_id
+              AND named_projection.entity_id = projection.entity_id
+         ) AS has_mapped_name
      FROM outdoor_research_projection_entities projection
      JOIN outdoor_research_active_projection_runs active_run
        ON active_run.projection_run_id = projection.projection_run_id
@@ -194,7 +203,17 @@ WITH anchor AS (
             $9::double precision
           )
      )
-   ORDER BY distance_meters, projection.entity_id
+), candidates AS (
+  -- Mapped, named features first; then the ones whose distance from the start
+  -- best fits the requested loop ($10, or nearest-first when it is NULL).
+  SELECT eligible.*
+    FROM eligible
+   ORDER BY eligible.has_mapped_name DESC,
+            ABS(
+              eligible.distance_meters - COALESCE($10::double precision, 0)
+            ),
+            eligible.distance_meters,
+            eligible.entity_id
    LIMIT $8
 )
 SELECT candidate.entity_id,
@@ -202,6 +221,7 @@ SELECT candidate.entity_id,
        ST_Y(candidate.candidate_point)::double precision AS latitude,
        ST_X(candidate.candidate_point)::double precision AS longitude,
        candidate.distance_meters,
+       candidate.has_mapped_name,
        candidate.source_version,
        candidate.record_provenance,
        assertion.assertion_id,
@@ -847,7 +867,8 @@ class PostgresOutdoorResearchSnapshotSession {
       request.searchRadiusMeters,
       request.predicates,
       limit,
-      policy.maximumHighlightTrailSeparationMeters
+      policy.maximumHighlightTrailSeparationMeters,
+      preferredHighlightDistance(request.preferredDistanceMeters)
     ]));
     if (result.rows.length > policy.maximumRepositoryRowsPerOperation) {
       throw outdoorResearchExecutorError("result_too_large");
@@ -1152,6 +1173,14 @@ function minimumFreshnessMilliseconds(row, policy) {
   // projector and repository therefore enforce the same explicit region,
   // source-policy, and recognized-policy maximum-age limits.
   return values.length > 0 ? Math.min(...values) : Number.NaN;
+}
+
+function preferredHighlightDistance(value) {
+  if (value === undefined || value === null) return null;
+  if (!Number.isFinite(value) || value < 0) {
+    throw outdoorResearchExecutorError("invalid_intent");
+  }
+  return value;
 }
 
 function boundedLimit(value, maximum) {

@@ -8,6 +8,10 @@ nonisolated enum PreparationGroup: String, Codable, CaseIterable {
     case clothing = "Clothing", food = "Food & drink", essentials = "Essentials", overnight = "Overnight", personal = "Your additions"
 }
 nonisolated enum PackingStatus: String, Codable { case unpacked, packed, excluded }
+/// Where an item ends up, which is how people actually pack: on the body, in the
+/// pack, in the overnight kit, or their own additions.
+nonisolated enum PreparationPlacement: CaseIterable { case wear, pack, overnight, personal }
+nonisolated enum PreparationActivity: Equatable { case hiking, trailRunning, biking }
 nonisolated struct PreparationItem: Identifiable, Codable, Equatable {
     let id: String
     var label: String
@@ -22,6 +26,15 @@ nonisolated struct PreparationItem: Identifiable, Codable, Equatable {
               let bundle = Bundle(path: path) else { return label }
         return bundle.localizedString(forKey: label, value: label, table: nil)
     }
+
+    var placement: PreparationPlacement {
+        switch group {
+        case .overnight: .overnight
+        case .personal: .personal
+        default: Self.wornIDs.contains(id) ? .wear : .pack
+        }
+    }
+    private static let wornIDs: Set<String> = ["footwear", "sun", "helmet"]
 }
 nonisolated enum PreparationSource: String, Codable, CaseIterable {
     case essentials, overnight, hut
@@ -48,6 +61,19 @@ nonisolated struct PreparationInput: Equatable {
     let isHiking: Bool
     let distanceKM: Double
     let durationHours: Double
+    /// Nil keeps the original hiking-only behaviour driven by `isHiking`.
+    var activity: PreparationActivity? = nil
+    var ascentMeters: Double = 0
+
+    var preparationActivity: PreparationActivity? { activity ?? (isHiking ? .hiking : nil) }
+}
+
+/// Checks before leaving. They are not equipment, so they never count towards
+/// packing progress, but they are ticked off like items.
+nonisolated enum DepartureCheck: String, CaseIterable {
+    case charge, offline, forecast, rules, water, share, overnight
+    var id: String { "check." + rawValue }
+    func applies(stay: PreparationStay) -> Bool { self != .overnight || stay != .day }
 }
 nonisolated struct PreparationState: Codable, Equatable {
     var version = 1
@@ -58,6 +84,8 @@ nonisolated struct PreparationState: Codable, Equatable {
     var activeIDs: Set<String> = []
     var revisionNotice = false
     var enrichment: PreparationEnrichment?
+    /// The traveller's own water amount; nil follows the route estimate.
+    var waterLitres: Double?
 
     func status(_ id: String) -> PackingStatus { statuses[id] ?? .unpacked }
     func progress(items: [PreparationItem]) -> (packed: Int, total: Int) {
@@ -75,11 +103,43 @@ nonisolated struct PreparationState: Codable, Equatable {
 /// suggestions must resolve against this catalogue; no free-form equipment claims.
 nonisolated enum PreparationCatalogue {
     static func items(for input: PreparationInput, stay: PreparationStay) -> [PreparationItem] {
-        guard input.isHiking else { return [] }
-        func item(_ id: String, _ label: String, _ reason: String, _ group: PreparationGroup, _ source: PreparationSource = .essentials) -> PreparationItem {
+        func item(_ id: String, _ label: String, _ reason: String, _ group: PreparationGroup, _ source: PreparationSource? = .essentials) -> PreparationItem {
             .init(id: id, label: label, reason: reason, group: group, source: source)
         }
+        switch input.preparationActivity {
+        case nil: return []
+        case .trailRunning:
+            return [
+                item("footwear", "Trail shoes that fit", "Choose grip for the terrain you have reviewed.", .clothing, nil),
+                item("sun", "Cap, sunglasses & sunscreen", "Plan for sun exposure.", .clothing),
+                item("layers", "Light wind or rain jacket", "Choose layers after checking conditions.", .clothing),
+                item("water", "Water & soft flasks", "Plan your supply; refills are unverified.", .food),
+                item("food", "Gels or snacks", "Plan fuel for the run and for delays.", .food),
+                item("vest", "Running vest or small pack", "Carry water and essentials securely.", .essentials, nil),
+                item("navigation", "Map & navigation backup", "Bring tools you know how to use.", .essentials),
+                item("power", "Phone & backup power", "Charge before leaving.", .essentials),
+                item("light", "Headlamp & spare power", "Delays can extend into darkness.", .essentials),
+                item("aid", "Small first aid kit", "Check supplies and expiry dates.", .essentials),
+                item("shelter", "Emergency blanket or bivy", "Emergency cover, separate from camping equipment.", .essentials)
+            ]
+        case .biking:
+            return [
+                item("helmet", "Helmet", "Fit and fasten it before riding.", .clothing, nil),
+                item("sun", "Sunglasses & sunscreen", "Plan for sun exposure.", .clothing),
+                item("layers", "Wind & rain jacket", "Choose layers after checking conditions.", .clothing),
+                item("water", "Water bottles", "Plan your supply; refills are unverified.", .food),
+                item("food", "Food & spare snacks", "Allow for delays as well as your planned ride.", .food),
+                item("repair", "Spare tube, pump & tyre levers", "Match spares to your tyres and valves.", .essentials, nil),
+                item("light", "Front & rear bike lights", "Delays can extend into darkness.", .essentials, nil),
+                item("navigation", "Map & navigation backup", "Bring tools you know how to use.", .essentials),
+                item("power", "Phone & backup power", "Charge before leaving.", .essentials),
+                item("aid", "First aid & personal medication", "Check supplies and expiry dates.", .essentials)
+            ]
+        case .hiking:
+            break
+        }
         var result = [
+            item("footwear", "Sturdy, broken-in footwear", "Choose footwear that fits and suits the terrain you have reviewed.", .clothing, nil),
             item("layers", "Extra layer & rain shell", "Choose layers after checking conditions.", .clothing),
             item("sun", "Hat, sunglasses & sunscreen", "Plan for sun exposure.", .clothing),
             item("water", "Water & carrying bottles", "Plan your supply; refills are unverified.", .food),
@@ -126,6 +186,7 @@ nonisolated enum PreparationCatalogue {
             items(for: input, stay: $0).map(\.id)
         })
         .union(["meal"])
+        .union(DepartureCheck.allCases.map(\.id))
         .union(PreparationAddition.allCases.map { "ai." + $0.rawValue })
         next.statuses = old.statuses.filter { catalogueIDs.contains($0.key) || custom.contains($0.key) }
         next.revisionNotice = old.revisionNotice || (!old.activeIDs.isEmpty && !ids.subtracting(old.activeIDs).isEmpty)
@@ -155,5 +216,21 @@ nonisolated enum PreparationCatalogue {
     }
     func save(_ state: PreparationState) throws {
         defaults.set(try JSONEncoder().encode(state), forKey: key(state.routeID))
+    }
+
+    // Own items stay on this device. Recent labels let a traveller re-add the
+    // things they always bring with one tap on their next route.
+    private static let recentKey = "trailmind.preparation.recentAdditions.v1"
+    func recentAdditions() -> [String] {
+        defaults.stringArray(forKey: Self.recentKey) ?? []
+    }
+    func remember(_ label: String, replacing oldLabel: String? = nil) {
+        let clean = String(label.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+        guard !clean.isEmpty else { return }
+        let replaced = [clean, oldLabel].compactMap { $0 }
+        let rest = recentAdditions().filter { existing in
+            !replaced.contains { existing.caseInsensitiveCompare($0) == .orderedSame }
+        }
+        defaults.set(Array(([clean] + rest).prefix(8)), forKey: Self.recentKey)
     }
 }

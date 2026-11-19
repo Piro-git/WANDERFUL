@@ -33,6 +33,27 @@ export const WISH_KINDS = Object.freeze([
   "spring"
 ]);
 
+// Specific mapped-feature wishes in the research contract's vocabulary. The
+// model never fills these: they are derived from understanding.wishKinds and
+// requiredWishKinds, so a wish is stated once. Requested experiences only;
+// whether a route reaches one is decided later from routed geometry and
+// mapped evidence, never by the intent parser.
+export const EXPERIENCE_VALUES = Object.freeze([
+  "viewpoint",
+  "waterfall",
+  "peak",
+  "lake",
+  "alpineHut"
+]);
+
+// Response fields the application derives after the model answered. They are
+// part of the parse-intent response but not of the schema the model fills.
+export const DERIVED_INTENT_FIELDS = Object.freeze([
+  "mustHaveExperiences",
+  "preferredExperiences",
+  "maxElevationGainMeters"
+]);
+
 export const intentJsonSchema = {
   type: "object",
   additionalProperties: false,
@@ -121,6 +142,7 @@ export const intentJsonSchema = {
         "companions",
         "wishes",
         "wishKinds",
+        "requiredWishKinds",
         "namedTrails",
         "maximumDistanceKm",
         "maximumDurationMinutes",
@@ -147,6 +169,12 @@ export const intentJsonSchema = {
           items: { type: "string", maxLength: 60 }
         },
         wishKinds: {
+          type: "array",
+          maxItems: 8,
+          items: { type: "string", enum: WISH_KINDS }
+        },
+        // The wishKinds the user stated as a requirement ("unbedingt", "must").
+        requiredWishKinds: {
           type: "array",
           maxItems: 8,
           items: { type: "string", enum: WISH_KINDS }

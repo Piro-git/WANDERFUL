@@ -177,10 +177,22 @@ final class LocationResolutionTests: XCTestCase {
                 return XCTFail("\(query) should require clarification")
             }
             XCTAssertTrue(clarification.allowsFreeText)
+            XCTAssertTrue(clarification.germanQuestion?.contains(query) == true)
+            XCTAssertTrue(clarification.germanSupportingText?.contains("mehrere mögliche Startpunkte") == true)
             XCTAssertTrue(clarification.candidates.isEmpty)
             XCTAssertTrue(clarification.supportingText.contains("town, valley or trailhead"))
             XCTAssertEqual(provider.contexts.count, 0)
         }
+    }
+
+    func testAmbiguousLocationPreservesUserQueryInGermanQuestion() throws {
+        let fixture = try XCTUnwrap(LocationResolutionFixture.load().first { $0.id == "springfield_ambiguous" })
+        guard case let .needsClarification(clarification) = LocationResolutionPolicy.resolve(
+            context: fixture.context, candidates: fixture.candidates.map(\.candidate)
+        ) else { return XCTFail("Ambiguous places must require clarification") }
+        XCTAssertEqual(clarification.germanQuestion, "Welches „Springfield“ meinst du?")
+        XCTAssertTrue(clarification.germanSupportingText?.contains("genaueren Ort") == true)
+        XCTAssertTrue(clarification.question.contains("Springfield"))
     }
 
     func testAlpenMunicipalityQualifierBypassesBroadRegionGuard() {

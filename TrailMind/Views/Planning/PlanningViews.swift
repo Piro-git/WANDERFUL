@@ -234,8 +234,43 @@ private struct TrailBuddyPlanningScene: View {
     }
 }
 
+enum PlanningLocalizedCopy {
+    private static let extraSearchSentence = "No extra route search was started."
+
+    static func string(_ value: String, locale: Locale) -> String {
+        guard let code = locale.language.languageCode?.identifier,
+              let path = Bundle.main.path(forResource: code, ofType: "lproj"),
+              let bundle = Bundle(path: path) else { return value }
+        func lookup(_ key: String) -> String {
+            bundle.localizedString(forKey: key, value: key, table: nil)
+        }
+        // Planner messages may end with a fixed second sentence.
+        let suffix = " " + extraSearchSentence
+        if value.hasSuffix(suffix), value.count > suffix.count {
+            return lookup(String(value.dropLast(suffix.count))) + " " + lookup(extraSearchSentence)
+        }
+        // Messages quoting the user's own place keep that text verbatim.
+        for (prefix, end) in quotedPlaceTemplates {
+            let closing = "”" + end
+            guard value.hasPrefix(prefix), value.hasSuffix(closing),
+                  value.count > prefix.count + closing.count else { continue }
+            let query = String(value.dropFirst(prefix.count).dropLast(closing.count))
+            let key = prefix + "%@" + closing
+            let format = lookup(key)
+            if format != key { return String(format: format, query) }
+        }
+        return lookup(value)
+    }
+
+    private static let quotedPlaceTemplates: [(prefix: String, end: String)] = [
+        ("Wanderful couldn’t find “", ". Check the spelling or choose a nearby trailhead."),
+        ("Wanderful needs a more specific town, valley or trailhead for “", "."),
+    ]
+}
+
 struct PlanningClarificationView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.locale) private var locale
     @FocusState private var isTextAnswerFocused: Bool
     let clarification: PlannerViewModel.PendingClarification
     let onSubmit: (PlannerViewModel.ClarificationAnswer) -> Void
@@ -255,14 +290,18 @@ struct PlanningClarificationView: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(theme.moss)
 
-                    Text(clarification.question)
+                    Text(locale.language.languageCode?.identifier == "de"
+                         ? (clarification.germanQuestion ?? PlanningLocalizedCopy.string(clarification.question, locale: locale))
+                         : clarification.question)
                         .font(.trailSection)
                         .foregroundStyle(theme.graphite)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier(PlanningAccessibilityID.clarificationQuestion)
 
                     if let supportingText = clarification.supportingText {
-                        Text(supportingText)
+                        Text(locale.language.languageCode?.identifier == "de"
+                             ? (clarification.germanSupportingText ?? PlanningLocalizedCopy.string(supportingText, locale: locale))
+                             : supportingText)
                             .font(.subheadline)
                             .foregroundStyle(theme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
@@ -406,7 +445,12 @@ struct PlanningClarificationView: View {
     {
         ResearchPresentationProjector.clarificationPresentation(
             context: clarification.researchClarificationContext
-        )
+        ).map {
+            ResearchPresentationLocalizer.localized(
+                $0,
+                language: locale.language.languageCode?.identifier == "de" ? .german : .english
+            )
+        }
     }
 
     private func submitAnswer() {
@@ -438,13 +482,14 @@ private struct ClarificationLocationChoiceButton: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(theme.moss)
                     .frame(width: 28, height: 28)
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(candidate.displayName)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(theme.graphite)
                         .multilineTextAlignment(.leading)
-                    Text(candidate.semanticKind.userFacingLabel)
+                    Text(LocalizedStringKey(candidate.semanticKind.userFacingLabel))
                         .font(.caption)
                         .foregroundStyle(theme.secondaryText)
                 }
@@ -453,6 +498,7 @@ private struct ClarificationLocationChoiceButton: View {
 
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isSelected ? theme.moss : theme.secondaryText.opacity(0.4))
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 15)
             .padding(.vertical, 12)
@@ -467,13 +513,12 @@ private struct ClarificationLocationChoiceButton: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(candidate.displayName), \(candidate.semanticKind.userFacingLabel)")
-        .accessibilityHint(candidate.semanticKind.isUsableRouteAnchor
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text(LocalizedStringKey(candidate.semanticKind.isUsableRouteAnchor
             ? "Selects this place for route planning."
-            : "This is a broad area and still needs a specific town, valley or trailhead.")
+            : "This is a broad area and still needs a specific town, valley or trailhead.")))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
+        .accessibilityValue(Text(LocalizedStringKey(isSelected ? "Selected" : "Not selected")))
     }
 
     private var symbol: String {
@@ -526,7 +571,7 @@ private struct ClarificationChoiceButton: View {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .frame(width: 24)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
@@ -547,7 +592,7 @@ private struct ClarificationChoiceButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
+        .accessibilityValue(Text(LocalizedStringKey(isSelected ? "Selected" : "Not selected")))
     }
 }
 
@@ -592,6 +637,7 @@ enum PlanningRecoveryPresentation: Equatable {
 
 struct PlanningRecoveryView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.locale) private var locale
     let recovery: PlannerViewModel.PlanningRecovery
     let presentation: PlanningRecoveryPresentation
     let onRetry: () -> Void
@@ -609,11 +655,11 @@ struct PlanningRecoveryView: View {
                     .background(theme.mossSoft.opacity(0.55), in: Circle())
 
                 VStack(spacing: 10) {
-                    Text(presentation.title)
+                    Text(LocalizedStringKey(presentation.title))
                         .font(.trailTitle)
                         .multilineTextAlignment(.center)
 
-                    Text(recovery.message)
+                    Text(PlanningLocalizedCopy.string(recovery.message, locale: locale))
                         .font(.body)
                         .foregroundStyle(theme.secondaryText)
                         .multilineTextAlignment(.center)
@@ -662,7 +708,12 @@ struct PlanningRecoveryView: View {
     {
         ResearchPresentationProjector.clarificationPresentation(
             context: recovery.researchClarificationContext
-        )
+        ).map {
+            ResearchPresentationLocalizer.localized(
+                $0,
+                language: locale.language.languageCode?.identifier == "de" ? .german : .english
+            )
+        }
     }
 }
 
@@ -714,7 +765,7 @@ struct RouteSuggestionsView: View {
                 ForEach(suggestions) { suggestion in
                     RouteSuggestionCardRow(
                         suggestion: suggestion,
-                        researchPresentation: researchPresentations[suggestion.id],
+                        researchPresentation: localizedResearchPresentations[suggestion.id],
                         onOpen: openThroughGate,
                         mediaHeight: dynamicTypeSize.isAccessibilitySize ? 250 : 220
                     )
@@ -843,7 +894,7 @@ struct RouteSuggestionsView: View {
     /// Nil keeps the plain navigation link (no gate or no parent destination).
     private var openThroughGate: ((RouteSuggestion) -> Void)? {
         guard let routeAccess, let onOpenRoute else { return nil }
-        let presentations = researchPresentations
+        let presentations = localizedResearchPresentations
         return { suggestion in
             routeAccess.open(suggestion.route) {
                 onOpenRoute(OpenedRouteSuggestion(
@@ -865,26 +916,35 @@ struct RouteSuggestionsView: View {
         if let route = suggestions.first?.route, route.dynamicRouteOutcome != nil {
             return RouteLocalizedCopy(route: route, language: languageController.language).outcomeExplanation
         }
-        return notice
+        return notice.map { PlanningLocalizedCopy.string($0, locale: languageController.language.locale) }
     }
 
     private var requestedPreferenceDisclosure: String? {
         var summaries: [String] = []
         for suggestion in suggestions {
             guard let metadata = suggestion.route.planningMetadata else { continue }
-            for summary in [metadata.requestedFeatureSummary, metadata.requestedDifficultySummary].compactMap({ $0 })
+            for summary in RouteLocalizedCopy.requestedPreferences(metadata, language: languageController.language)
                 where !summaries.contains(summary) {
                 summaries.append(summary)
             }
         }
         guard !summaries.isEmpty else { return nil }
-        return "\(summaries.joined(separator: " · ")). These are planning preferences, not verified guarantees."
+        return summaries.joined(separator: " · ") + (isGerman
+            ? ". Das sind Planungswünsche und keine bestätigten Zusagen."
+            : ". These are planning preferences, not verified guarantees.")
+    }
+
+    private var localizedResearchPresentations: [UUID: ResearchRoutePresentation] {
+        researchPresentations.mapValues {
+            ResearchPresentationLocalizer.localized($0, language: languageController.language)
+        }
     }
 
     private var routeCountTitle: String {
         let loops = !suggestions.isEmpty && suggestions.allSatisfy { $0.route.routeType == .loop }
-        if isGerman { return "\(suggestions.count) " + (loops ? "Rundtouren" : "Routen") }
-        return "\(suggestions.count) " + (loops ? "loops" : "routes")
+        let count = suggestions.count
+        if isGerman { return "\(count) " + (loops ? (count == 1 ? "Rundtour" : "Rundtouren") : (count == 1 ? "Route" : "Routen")) }
+        return "\(count) " + (loops ? (count == 1 ? "loop" : "loops") : (count == 1 ? "route" : "routes"))
     }
 
 }

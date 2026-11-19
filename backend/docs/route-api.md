@@ -22,7 +22,7 @@ Supported values:
 - Locale: `en` or `de`; omitted locale defaults to `en`.
 - Path details: `surface`, `road_class`, `hike_rating` only.
 - Points: exactly one point for a GraphHopper `round_trip` loop; 2–25 points for `pointToPoint`.
-- Existing fallback compatibility: a standard loop may omit `algorithm` only when it contains 3–25 points and its final point closes back to its first point. Flexible settings and typed preferences are forbidden on this fallback shape.
+- Existing fallback compatibility: a standard loop may omit `algorithm` only when it contains 3–25 points and its final point closes back to its first point. `roundTrip` and `alternativeRoute` settings are forbidden on this shape; typed preferences and `passThrough` are allowed (see below).
 - Elevation and instructions: always enabled. If their request fields are present, they must be `true`.
 - Geometry: always requested from GraphHopper with `points_encoded: false`.
 
@@ -80,7 +80,7 @@ The existing iOS coordinator's via-point fallback can later use `routeType: "loo
 
 ### Typed route preferences
 
-Point-to-point requests may optionally include a narrow preference object:
+Point-to-point requests and closed via-point loops (no `algorithm`) may optionally include a narrow preference object. A `round_trip` loop may not.
 
 ```json
 {
@@ -93,6 +93,12 @@ Point-to-point requests may optionally include a narrow preference object:
 ```
 
 `activityType` is `hiking`, `trailRunning`, or `biking` and must agree with the routing profile. `avoid` accepts only `majorRoads` and `steepClimbs`; the only route-engine difficulty currently accepted is `easy`. The server compiles these values into fixed, allowlisted GraphHopper statements. When typed preferences accompany `alternative_route`, the server also applies the existing `distance_influence` value of 70. The client never controls custom-model conditions or multipliers.
+
+### Pass-through at via points
+
+A standard request (no `algorithm`) with at least one via point may set `"passThrough": true`. The server then sends GraphHopper `pass_through: true`, which discourages turning back at a via point. GraphHopper applies it only in flexible mode, so the server also sets `ch.disable`; a provider that rejects flexible mode answers `flexible_mode_unavailable`. `false` is rejected rather than ignored.
+
+Research-guided loops send both `passThrough` and preferences derived from the request (activity, plus `majorRoads` and `steepClimbs` when the user asked to avoid them). They make one provider call per proposal and do not retry without shaping.
 
 ## Success response
 

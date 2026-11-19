@@ -1,3 +1,5 @@
+import {isDeepStrictEqual} from 'node:util';
+import {buildCustomModel} from '../routing/graphHopperProvider.js';
 import {validCoordinate} from '../dynamicResearch/places.js';
 import {assertWikidataPlace} from '../dynamicResearch/wikidataPlaces.js';
 import {createDynamicItineraryRouter} from '../dynamicResearch/routing.js';
@@ -41,7 +43,16 @@ function details(d){
   }
   return structuredClone(d);
 }
-const payloadFields=['profile','points','locale','elevation','points_encoded','instructions','details','way_point_max_distance','algorithm','round_trip.distance','round_trip.seed','alternative_route.max_paths','alternative_route.max_weight_factor','alternative_route.max_share_factor','ch.disable'];
+// A private capture may contain only a complete server-generated walking model.
+const walkingModels = [];
+for (const activityType of ['hiking','trailRunning']) {
+  for (const avoid of [[],['majorRoads'],['steepClimbs'],['majorRoads','steepClimbs']]) {
+    for (const difficulty of [undefined,'easy']) {
+      walkingModels.push(buildCustomModel({activityType,avoid,difficulty}));
+    }
+  }
+}
+const payloadFields=['profile','points','locale','elevation','points_encoded','instructions','details','way_point_max_distance','algorithm','round_trip.distance','round_trip.seed','alternative_route.max_paths','alternative_route.max_weight_factor','alternative_route.max_share_factor','ch.disable','custom_model'];
 export function sanitizeCampaignReplay(event,{secrets=[]}={}){
   let out;
   if(event.type==='routing_sources'){
@@ -51,6 +62,7 @@ export function sanitizeCampaignReplay(event,{secrets=[]}={}){
   }else if(['provider_request','provider_dispatch'].includes(event.type)){
     const p=event.payload;
     if(Object.keys(p).some(k=>!payloadFields.includes(k))||!['foot','bike'].includes(p.profile)||!['en','de'].includes(p.locale)||!Array.isArray(p.points)||p.points.length>5||p.points.some(c=>!Array.isArray(c)||c.length!==2||!validCoordinate({longitude:c[0],latitude:c[1]})))fail();
+    if(p.custom_model !== undefined && (p.profile !== 'foot' || !walkingModels.some(model => isDeepStrictEqual(model, p.custom_model))))fail();
     if(event.type==='provider_dispatch'&&!/^[a-f0-9-]{36}$/.test(event.attemptId))fail();
     out={type:event.type,...(event.type==='provider_dispatch'?{attemptId:event.attemptId}:{}),payload:structuredClone(p)};
   }else if(event.type==='provider_response'){

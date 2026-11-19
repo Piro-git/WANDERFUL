@@ -34,3 +34,11 @@ Owner review on device. Not validated: VoiceOver spoken output, real device keyb
 
 Fetch this task branch, preserve existing work, inspect its commit and read this
 file before editing. Main may not include this unfinished task yet.
+
+## Consent review
+
+The Profile toggle opens the same disclosure used for renewed permission mid-plan. The consent version is written only after confirmation. Initial planning, clarification and retry check the permission in the planner, and revocation cancels ongoing planning work. A pending answer or retry resumes after explicit permission. The current disclosure version must match the saved version.
+
+The App Review notes, privacy policy, support page and privacy controls describe the same permission. The focused iOS checks cover the disclosure version, app relaunch, revocation during an unfinished plan and resumed retry and clarification.
+
+After a recording ends, the speech-language menu is available and Undo recording remains a separate action. The first focused run passed 42 simulator tests, followed by the updated clarification test. The public-site validator and eight template tests passed.

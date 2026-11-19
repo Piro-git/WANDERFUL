@@ -40,7 +40,7 @@ function privateRouteFields(value){
 }
 const TIMED_PHASES=new Set(['web','model','search','resolve','route','currentInformation','quality','access','evidence','media']);
 // Why a measured route was delivered with the application's own assessment.
-const QUALITY_FALLBACKS=new Set([...VALIDATION_REASONS].filter(r=>r.startsWith('quality_')).concat(['quality_revision_at_final_review','quality_review_failed','invalid_quality_review','research_timed_out','timed_out','rate_limited','provider_rejected','provider_unavailable','invalid_response','response_too_large','research_budget_exhausted']));
+const QUALITY_FALLBACKS=new Set([...VALIDATION_REASONS].filter(r=>r.startsWith('quality_')).concat(['quality_revision_at_final_review','revision_unfinished_previous_route','quality_review_failed','invalid_quality_review','research_timed_out','timed_out','rate_limited','provider_rejected','provider_unavailable','invalid_response','response_too_large','research_budget_exhausted']));
 export function safePrivateProgress(value) {
  const out={},attempts=value?.privatePlannerAttempts??value?.diagnosticRouteAttempts,phases=value?.privatePlannerPhaseDurations??value?.diagnosticPhaseDurations;
  if(Array.isArray(attempts)&&attempts.length<=5) {

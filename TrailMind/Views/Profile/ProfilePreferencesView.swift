@@ -7,6 +7,7 @@ struct ProfilePreferencesView: View {
     @Environment(PremiumAccessStore.self) private var premiumAccess
     @Environment(AppLanguageController.self) private var languageController
     @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
+    @State private var showsOnlinePlanningPermission = false
     @State private var isEditingTrailProfile = false
     @State private var isConfirmingReset = false
     @State private var isConfirmingDelete = false
@@ -139,7 +140,7 @@ struct ProfilePreferencesView: View {
                         accessibilityIdentifier: TrailMindAboutAccessibilityID.dataFlowSection
                     )
                 } footer: {
-                    Text(TrailMindAboutContent.dataFlowFooter)
+                    Text(LocalizedStringKey(TrailMindAboutContent.dataFlowFooter))
                         .accessibilityIdentifier("about.data.footer")
                 }
 
@@ -289,6 +290,9 @@ struct ProfilePreferencesView: View {
                 Text("This removes the local profile and its resumable draft from this iPhone. Remote sync is not active in V1. Your saved routes are not affected.")
             }
         }
+        .sheet(isPresented: $showsOnlinePlanningPermission) {
+            OnlinePlanningPermissionSheet(privacyPolicyURL: publicLinks.privacyPolicy.url)
+        }
     }
 
     private var onlinePlanningCopy: OnlinePlanningConsentCopy {
@@ -298,7 +302,13 @@ struct ProfilePreferencesView: View {
     private var onlinePlanningBinding: Binding<Bool> {
         Binding(
             get: { OnlinePlanningConsent.isGranted(storedVersion: onlinePlanningConsentVersion) },
-            set: { onlinePlanningConsentVersion = $0 ? OnlinePlanningConsent.currentVersion : 0 }
+            set: { enabled in
+                if enabled {
+                    showsOnlinePlanningPermission = true
+                } else {
+                    onlinePlanningConsentVersion = 0
+                }
+            }
         )
     }
 
@@ -350,7 +360,7 @@ struct ProfilePreferencesView: View {
             symbol: item.symbol
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.title). \(item.detail)")
+        .accessibilityLabel(Text("\(Text(LocalizedStringKey(item.title))). \(Text(LocalizedStringKey(item.detail)))"))
         .accessibilityIdentifier(item.id)
     }
 
@@ -361,8 +371,8 @@ struct ProfilePreferencesView: View {
     ) -> some View {
         rowContent(title: title, detail: detail, symbol: symbol)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(title). \(detail)")
-            .accessibilityHint("Opens \(title)")
+            .accessibilityLabel(Text("\(Text(LocalizedStringKey(title))). \(Text(LocalizedStringKey(detail)))"))
+            .accessibilityHint(Text("Opens \(Text(LocalizedStringKey(title)))"))
     }
 
     private func creditRow(_ credit: TrailMindAboutCredit) -> some View {
@@ -376,7 +386,7 @@ struct ProfilePreferencesView: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(credit.title). \(credit.detail)")
+        .accessibilityLabel(Text("\(Text(LocalizedStringKey(credit.title))). \(Text(LocalizedStringKey(credit.detail)))"))
         .accessibilityHint("Opens the provider's official attribution and licence information.")
         .accessibilityIdentifier(credit.id)
     }
@@ -395,10 +405,10 @@ struct ProfilePreferencesView: View {
                 .background(theme.mintSelected.opacity(0.58), in: Circle())
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                     .foregroundStyle(theme.ink)
-                Text(detail)
+                Text(LocalizedStringKey(detail))
                     .font(.caption)
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -440,7 +450,7 @@ private struct AboutInformationDestinationView: View {
     var body: some View {
         Form {
             Section {
-                Text(introduction)
+                Text(LocalizedStringKey(introduction))
                     .font(.body)
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -453,10 +463,10 @@ private struct AboutInformationDestinationView: View {
                         informationRow(item)
                     }
                 } header: {
-                    Text(section.title)
+                    Text(LocalizedStringKey(section.title))
                 } footer: {
                     if let footer = section.footer {
-                        Text(footer)
+                        Text(LocalizedStringKey(footer))
                     }
                 }
             }
@@ -473,10 +483,10 @@ private struct AboutInformationDestinationView: View {
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(externalLink.title)
+                                Text(LocalizedStringKey(externalLink.title))
                                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                                     .foregroundStyle(theme.ink)
-                                Text(externalLink.detail)
+                                Text(LocalizedStringKey(externalLink.detail))
                                     .font(.caption)
                                     .foregroundStyle(theme.inkSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -490,7 +500,7 @@ private struct AboutInformationDestinationView: View {
                         .padding(.vertical, 4)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(externalLink.title). \(externalLink.detail)")
+                    .accessibilityLabel(Text("\(Text(LocalizedStringKey(externalLink.title))). \(Text(LocalizedStringKey(externalLink.detail)))"))
                     .accessibilityHint("Opens in your browser")
                     .accessibilityIdentifier(externalLink.accessibilityIdentifier)
                 }
@@ -498,7 +508,7 @@ private struct AboutInformationDestinationView: View {
         }
         .wanderfulForm()
         .tint(theme.meadowText)
-        .navigationTitle(title)
+        .navigationTitle(Text(LocalizedStringKey(title)))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -512,10 +522,10 @@ private struct AboutInformationDestinationView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.title)
+                Text(LocalizedStringKey(item.title))
                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                     .foregroundStyle(theme.ink)
-                Text(item.detail)
+                Text(LocalizedStringKey(item.detail))
                     .font(.caption)
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -523,7 +533,7 @@ private struct AboutInformationDestinationView: View {
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(item.title). \(item.detail)")
+        .accessibilityLabel(Text("\(Text(LocalizedStringKey(item.title))). \(Text(LocalizedStringKey(item.detail)))"))
         .accessibilityIdentifier(item.id)
     }
 }

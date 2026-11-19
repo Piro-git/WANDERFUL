@@ -13,9 +13,10 @@ final class OnlinePlanningConsentTests: XCTestCase {
         XCTAssertFalse(OnlinePlanningConsent.isGranted(in: defaults))
     }
 
-    func testAnOlderConsentVersionAsksAgain() {
+    func testOnlyTheCurrentDisclosureVersionIsAccepted() {
         XCTAssertFalse(OnlinePlanningConsent.isGranted(storedVersion: OnlinePlanningConsent.currentVersion - 1))
         XCTAssertTrue(OnlinePlanningConsent.isGranted(storedVersion: OnlinePlanningConsent.currentVersion))
+        XCTAssertFalse(OnlinePlanningConsent.isGranted(storedVersion: OnlinePlanningConsent.currentVersion + 1))
     }
 
     func testEveryPermissionSurfaceNamesTheRecipientsInBothLanguages() {

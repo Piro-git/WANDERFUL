@@ -147,7 +147,8 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
       const safe=sanitizeCampaignReplay(event,{secrets:[configuration.providerEnv.GOOGLE_API_KEY,configuration.providerEnv.GRAPHHOPPER_API_KEY,context.headers.authorization?.slice('TrailMindRouteSession '.length)]});
       await repository.appendCampaignReplay({campaign:configuration.campaign,stage:campaignStage,event:safe});
     }:undefined;
-    const options={env:configuration.providerEnv,authorizer,intentAuthorizer:authorizer,fetchImpl:boundedFetch,publicFetchImpl,logger,...(onPrivateReplay?{onPrivateReplay}:{})};
+    // boundedFetch already sends Overpass reads through the owner failover.
+    const options={env:configuration.providerEnv,authorizer,intentAuthorizer:authorizer,fetchImpl:boundedFetch,publicFetchImpl,logger,overpassFailover:false,...(onPrivateReplay?{onPrivateReplay}:{})};
     if(intentOnly)options.parseIntent=async(input,parseOptions)=>{
       try{return await parseIntentEndpoint(input,parseOptions);}
       catch(error){
