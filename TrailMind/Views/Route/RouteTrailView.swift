@@ -14,6 +14,7 @@ struct RouteTrailView: View {
     let onOpenStop: (RouteDetailInsights.TrailStop) -> Void
     @State private var photos: [String: RouteCardGalleryPhoto] = [:]
     @State private var photosRoute: TrailRoute?
+    @State private var selectedPhoto: RouteCardGalleryPhoto?
     @State private var drawn: CGFloat = 0
 
     private var isLinear: Bool { dynamicTypeSize.isAccessibilitySize }
@@ -47,6 +48,10 @@ struct RouteTrailView: View {
             if reduceMotion { drawn = 1 } else { withAnimation(.easeInOut(duration: 1.3)) { drawn = 1 } }
         }
         .task(id: route) { await loadPhotos() }
+        .sheet(item: $selectedPhoto) { item in
+            CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("route.trail")
     }
@@ -127,21 +132,34 @@ struct RouteTrailView: View {
 
     @ViewBuilder
     private func card(_ stop: RouteDetailInsights.TrailStop, tilt: Double) -> some View {
-        let polaroid = polaroidContent(stop)
-            .frame(maxWidth: isLinear ? .infinity : 200, alignment: .leading)
-            .rotationEffect(.degrees(tilt))
-            .frame(maxWidth: .infinity, alignment: .center)
-        if stop.opensMap {
-            Button { onOpenStop(stop) } label: { polaroid.contentShape(.rect) }
+        VStack(spacing: 2) {
+            if stop.opensMap {
+                Button { onOpenStop(stop) } label: { polaroidContent(stop).contentShape(.rect) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(accessibilityLabel(stop))
+                    .accessibilityHint(copy.text("Shows this stop on the route map", "Zeigt diesen Stopp auf der Routenkarte"))
+                    .accessibilityIdentifier(stop.number.map { "route.stop.open.\($0)" } ?? "route.stop.open")
+            } else {
+                polaroidContent(stop)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(accessibilityLabel(stop))
+            }
+            if let item = photos[stop.id] {
+                Button { selectedPhoto = item } label: {
+                    Label(copy.text("Photo source", "Fotoquelle"), systemImage: "info.circle")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 44)
+                }
                 .buttonStyle(.plain)
-                .accessibilityLabel(accessibilityLabel(stop))
-                .accessibilityHint(copy.text("Shows this stop on the route map", "Zeigt diesen Stopp auf der Routenkarte"))
-                .accessibilityIdentifier(stop.number.map { "route.stop.open.\($0)" } ?? "route.stop.open")
-        } else {
-            polaroid
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(accessibilityLabel(stop))
+                .foregroundStyle(.white)
+                .accessibilityLabel(copy.text("Photo source for ", "Fotoquelle für ") + stop.name)
+                .accessibilityIdentifier("route.stop.photoSource." + stop.id)
+            }
         }
+        .frame(maxWidth: isLinear ? .infinity : 200, alignment: .leading)
+        .rotationEffect(.degrees(tilt))
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private func polaroidContent(_ stop: RouteDetailInsights.TrailStop) -> some View {

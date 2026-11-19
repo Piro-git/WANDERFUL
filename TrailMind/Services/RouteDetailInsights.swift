@@ -16,31 +16,31 @@ enum RouteDetailInsights {
     /// Landmarks need elevations on the path itself; the downsampled chart profile
     /// has no distance axis, so it is never used to place a kilometre label.
     static func elevationLandmarks(path: [GeoPoint], minimumClimbMeters: Double = 40) -> ElevationLandmarks? {
-        let points = path.compactMap { point -> (GeoPoint, Double)? in
-            guard let elevation = point.elevationMeters, elevation.isFinite,
-                  point.latitude.isFinite, point.longitude.isFinite else { return nil }
-            return (point, elevation)
+        var measured: [(vertex: Int, distance: Double, elevation: Double)] = []
+        var distance = 0.0
+        for (index, point) in path.enumerated() {
+            guard (-90...90).contains(point.latitude), (-180...180).contains(point.longitude) else { return nil }
+            if index > 0 { distance += distanceMeters(path[index - 1], point) }
+            if let elevation = point.elevationMeters, elevation.isFinite {
+                measured.append((index, distance, elevation))
+            }
         }
-        guard points.count >= 2 else { return nil }
-        var along: [Double] = [0]
-        for index in points.indices.dropFirst() {
-            along.append(along[index - 1] + distanceMeters(points[index - 1].0, points[index].0))
-        }
-        guard let total = along.last, total > 0,
-              let summit = points.indices.max(by: { points[$0].1 < points[$1].1 }) else { return nil }
+        guard measured.count >= 2, distance > 0,
+              let summit = measured.max(by: { $0.elevation < $1.elevation }) else { return nil }
 
-        var steepest: (start: Int, gain: Double)?
+        var steepest: (distance: Double, gain: Double)?
         var end = 0
-        for start in points.indices {
+        for start in measured.indices {
             end = max(end, start)
-            while end < points.count - 1, along[end] - along[start] < 1_000 { end += 1 }
-            guard along[end] - along[start] >= 500 else { break }
-            let gain = points[end].1 - points[start].1
-            if gain > (steepest?.gain ?? 0) { steepest = (start, gain) }
+            while end < measured.count - 1, measured[end].distance - measured[start].distance < 1_000 { end += 1 }
+            guard measured[end].distance - measured[start].distance >= 500 else { break }
+            // A gap in height data cannot establish a sustained climb.
+            guard measured[end].vertex - measured[start].vertex == end - start else { continue }
+            let gain = measured[end].elevation - measured[start].elevation
+            if gain > (steepest?.gain ?? 0) { steepest = (measured[start].distance, gain) }
         }
-        let climbStart = steepest.flatMap { $0.gain >= minimumClimbMeters ? along[$0.start] / 1_000 : nil }
-        return ElevationLandmarks(summitMeters: points[summit].1,
-                                  summitKilometers: along[summit] / 1_000,
+        let climbStart = steepest.flatMap { $0.gain >= minimumClimbMeters ? $0.distance / 1_000 : nil }
+        return ElevationLandmarks(summitMeters: summit.elevation, summitKilometers: summit.distance / 1_000,
                                   steepestClimbStartKilometers: climbStart)
     }
 

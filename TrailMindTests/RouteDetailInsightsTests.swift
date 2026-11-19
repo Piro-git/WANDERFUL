@@ -75,6 +75,18 @@ final class RouteDetailInsightsTests: XCTestCase {
         XCTAssertEqual(climb, 1.0, accuracy: 0.25)
     }
 
+    func testMissingHeightsKeepTheStartAndBendsInSummitDistance() throws {
+        let path = [
+            GeoPoint(latitude: 0, longitude: 0),
+            GeoPoint(latitude: 0, longitude: 0.005, elevationMeters: 10),
+            GeoPoint(latitude: 0.005, longitude: 0.005),
+            GeoPoint(latitude: 0.005, longitude: 0, elevationMeters: 120)
+        ]
+        let result = try XCTUnwrap(RouteDetailInsights.elevationLandmarks(path: path))
+        XCTAssertEqual(result.summitKilometers, 1.668, accuracy: 0.003)
+        XCTAssertNil(result.steepestClimbStartKilometers)
+    }
+
     func testFlatOrElevationlessPathsHaveNoInventedLandmarks() {
         let flat = (0..<30).map { GeoPoint(latitude: 50 + Double($0) * 0.001, longitude: 10, elevationMeters: 100 + Double($0 % 2)) }
         XCTAssertNil(RouteDetailInsights.elevationLandmarks(path: flat)?.steepestClimbStartKilometers)

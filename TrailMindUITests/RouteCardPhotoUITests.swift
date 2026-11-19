@@ -35,6 +35,12 @@ final class RouteCardPhotoUITests: XCTestCase {
             app.buttons["route.detail.photoSource"].tap()
             XCTAssertTrue(app.navigationBars[sourceTitle].waitForExistence(timeout: 5))
             app.buttons[language == "de" ? "Fertig" : "Done"].tap()
+            let stopSource = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.stop.photoSource.")).firstMatch
+            for _ in 0..<18 where !stopSource.isHittable { app.swipeUp() }
+            XCTAssertTrue(stopSource.isHittable)
+            stopSource.tap()
+            XCTAssertTrue(app.navigationBars[sourceTitle].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["route.commons.credit"].label.contains("Synthetic fixture author"))
             app.terminate()
         }
     }
@@ -142,8 +148,13 @@ final class RouteCardPhotoUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["route.stop.selected"].firstMatch.label.contains("3."))
             XCTAssertFalse(app.buttons["route.stop.marker.2"].exists)
             capture(app, "Selected stop map · " + mode)
-            app.buttons[language == "de" ? "Fertig" : "Done"].tap()
-            app.buttons["route.map.open"].tap()
+            let done = app.buttons[language == "de" ? "Fertig" : "Done"]
+            done.tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 8))
+            let openMap = app.buttons["route.map.open"]
+            for _ in 0..<6 where !openMap.isHittable { app.swipeDown() }
+            XCTAssertTrue(openMap.isHittable)
+            openMap.tap()
             let first = app.buttons["route.stop.marker.1"]
             XCTAssertTrue(first.waitForExistence(timeout: 8))
             Thread.sleep(forTimeInterval: 1) // Allow MapKit camera/annotation layout to settle.
