@@ -1,0 +1,12 @@
+{
+  "id": "yosemite-waterfall-loop",
+  "startedAt": "2026-11-19T22:58:10.054Z",
+  "httpStatus": 503,
+  "body": {
+    "error": {
+      "code": "research_unavailable",
+      "message": "Outdoor research is temporarily unavailable."
+    }
+  },
+  "elapsedMs": 13563
+}

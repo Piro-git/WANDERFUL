@@ -1,0 +1,12 @@
+{
+  "id": "stubai-waterfall-loop",
+  "startedAt": "2026-11-19T22:57:16.510Z",
+  "httpStatus": 422,
+  "body": {
+    "error": {
+      "code": "research_budget_exhausted",
+      "message": "Planning reached its request limit before a complete route could be checked."
+    }
+  },
+  "elapsedMs": 53538
+}
