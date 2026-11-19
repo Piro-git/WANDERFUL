@@ -145,6 +145,24 @@ final class VoicePlanningModelTests: XCTestCase {
         englishModel.dismiss()
     }
 
+    func testChangingLanguageAfterRecordingPreservesEditedTranscriptForNextRecording() async {
+        let service = FakeVoicePlanningService()
+        let model = VoicePlanningModel(service: service, language: .english)
+        await model.start()
+        service.send("Plan a forest loop", isFinal: true)
+        await settle()
+        XCTAssertEqual(model.state, .completed)
+
+        model.prompt += " with a view"
+        model.language = .german
+        XCTAssertEqual(model.prompt, "Plan a forest loop with a view")
+
+        await model.start()
+        XCTAssertEqual(service.requestedLanguage, .german)
+        model.cancelRecording()
+        XCTAssertEqual(model.prompt, "Plan a forest loop with a view")
+    }
+
     func testFailureAllowsRetry() async {
         let service = FakeVoicePlanningService()
         service.startError = VoicePlanningServiceError.couldNotStart

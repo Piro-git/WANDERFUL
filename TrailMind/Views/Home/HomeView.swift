@@ -1018,7 +1018,7 @@ struct PromptComposerView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if voiceModel.state.isCapturing || voiceModel.state == .completed {
+                    if voiceModel.state.isCapturing {
                         Button("Cancel") {
                             voiceModel.cancelRecording()
                         }
@@ -1027,7 +1027,17 @@ struct PromptComposerView: View {
                         languageMenu
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if voiceModel.state == .completed {
+                        Button {
+                            voiceModel.cancelRecording()
+                        } label: {
+                            Label(text("Undo recording", "Aufnahme rückgängig machen"), systemImage: "arrow.uturn.backward")
+                                .labelStyle(.iconOnly)
+                        }
+                        .accessibilityHint(text("Restores the text from before recording.",
+                                                "Stellt den Text vor der Aufnahme wieder her."))
+                    }
                     Button("Close", systemImage: "xmark") {
                         voiceModel.dismiss()
                         dismiss()
