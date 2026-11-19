@@ -29,19 +29,21 @@ function footRoutingPreferences(request) {
 // detour; every later check applies to the chosen path unchanged.
 export const TRAIL_ALTERNATIVES=Object.freeze({maxPaths:3,maxWeightFactor:1.4,maxShareFactor:0.6,maximumDetourRatio:1.25,minimumShareGain:0.05});
 const usesTrailAlternatives=(request,places)=>request.intent.routeType==='pointToPoint'&&places.length===0&&prefersTrailWays(request);
-export function selectTrailAlternative(paths) {
+// Greener alternatives first (fewest streets/paved footways), GraphHopper's first path last.
+export function trailAlternativeOrder(paths) {
   const first=paths?.[0];
-  if(!Array.isArray(paths)||paths.length<2||!(first?.distance>0))return first;
+  if(!Array.isArray(paths)||!first)return [];
+  if(paths.length<2||!(first.distance>0))return [first];
   const base=measuredWayShares(first,true),baseBuilt=base?.builtWays??base?.street;
-  if(!Number.isFinite(baseBuilt))return first;
-  let chosen=first,chosenBuilt=baseBuilt;
-  for(const path of paths.slice(1)) {
-    if(!(path?.distance>0)||path.distance>first.distance*TRAIL_ALTERNATIVES.maximumDetourRatio)continue;
+  if(!Number.isFinite(baseBuilt))return [first];
+  const greener=paths.slice(1).flatMap(path=>{
+    if(!(path?.distance>0)||path.distance>first.distance*TRAIL_ALTERNATIVES.maximumDetourRatio)return [];
     const built=measuredWayShares(path,true)?.builtWays;
-    if(Number.isFinite(built)&&built<=baseBuilt-TRAIL_ALTERNATIVES.minimumShareGain&&built<chosenBuilt){chosen=path;chosenBuilt=built;}
-  }
-  return chosen;
+    return Number.isFinite(built)&&built<=baseBuilt-TRAIL_ALTERNATIVES.minimumShareGain?[{path,built}]:[];
+  }).sort((a,b)=>a.built-b.built);
+  return [...greener.map(g=>g.path),first];
 }
+export const selectTrailAlternative=paths=>trailAlternativeOrder(paths)[0];
 
 // All geometry/statistics originate in the central routing provider; model output contains IDs only.
 export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.now}) {
@@ -89,8 +91,18 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       }
       throw error;
     }
-    if(alternatives&&Array.isArray(providerResponse?.paths)&&providerResponse.paths.length>1)
-      providerResponse={...providerResponse,paths:[selectTrailAlternative(providerResponse.paths)]};
+    // Each greener alternative runs every check below; the first path is the
+    // fallback, so a valid first path is never lost to a failing alternative.
+    if(alternatives&&Array.isArray(providerResponse?.paths)&&providerResponse.paths.length>1) {
+      const order=trailAlternativeOrder(providerResponse.paths);
+      for(const candidate of order.slice(0,-1)) {
+        const result=evaluatePath({...providerResponse,paths:[candidate]});
+        if(result.accepted)return result;
+      }
+      return evaluatePath({...providerResponse,paths:[order.at(-1)]});
+    }
+    return evaluatePath(providerResponse);
+    function evaluatePath(providerResponse) {
     const path=providerResponse?.paths?.[0];
     // Statistics are disclosed only after validating real geometry, instructions and provenance.
     const quality=evaluateLLMRouteCandidateV1({intent:{...intent,targetDistanceKm:null},routeRequest,requestedWaypoints:points,providerResponse,
@@ -156,6 +168,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
         'Mapped place categories do not verify current views, access or safety.'],
       explanation:target==null?'Gemini selected and ordered sourced places. GraphHopper calculated the route.':
         `Gemini selected and ordered sourced places. GraphHopper measured ${(path.distance/1000).toFixed(1)} km against your requested ${target} km.`};
+    }
   };
 }
 

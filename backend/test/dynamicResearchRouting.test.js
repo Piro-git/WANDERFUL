@@ -175,3 +175,14 @@ test('alternatives are not requested with stops, for bikes or for wheel-bound co
   await router({request,places});
  }
 });
+test('a greener alternative that fails a hard limit never costs the valid first path',async()=>{
+ const router=createDynamicItineraryRouter({provider:{route:async()=>({provider:'graphhopper',
+  snapped_waypoints:geom([directStart,directEnd]),paths:structuredClone([streetFirst,trailNearby])})}});
+ // The greener path is a little longer; a maximum between both lengths keeps the first path.
+ const maximumDistanceKm=(streetFirst.distance+trailNearby.distance)/2/1000;
+ assert.ok(trailNearby.distance>streetFirst.distance);
+ const kept=await router({request:directRequest('hiking',{constraints:{maximumDistanceKm}}),places:[]});
+ assert.equal(kept.accepted,true);assert.equal(kept.statistics.distanceMeters,streetFirst.distance);
+ const greener=await router({request:directRequest('hiking',{constraints:{maximumDistanceKm:trailNearby.distance/1000+1}}),places:[]});
+ assert.equal(greener.statistics.distanceMeters,trailNearby.distance);
+});

@@ -22,7 +22,7 @@ Route quality bench on production (2026-11-19, 8 cases, before this branch): med
   - Barrier nodes beyond that radius are no longer seen.
 - **Direct hikes and trail runs use GraphHopper alternatives.** For a direct trip without stops (no stroller/wheelchair), the router requests `alternative_route` (3 paths) in the same call.
   - An alternative replaces the first path only if streets plus paved footways drop by at least 5 percentage points, at most 25 % longer.
-  - All later checks apply unchanged.
+  - Each greener alternative runs every route check (hard limits, distance fit, road evidence). If none passes, GraphHopper's first path is checked as before, so a valid first path is never lost.
   - Alternatives are sent without the walking cost model: the standard graph serves them without flexible mode.
 - The way-share measurement moved to `backend/src/dynamicResearch/wayShares.js` and is shared by circuit selection and the alternative choice.
 
