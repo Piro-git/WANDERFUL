@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: Bike Route Engine / `codex/bike-route-engine-design`
-- Status: ready for review (Phase 0 done; Phase 1 and 2 backend done, merged with main 2026-11-19, not deployed)
+- Status: in progress (Phase 0–2 backend merged to main via PR #29 and deployed 2026-11-19 as `a2abc76`; Phase 3 open)
 - Last writer: local; handed off
 - Goal: cycling-specific route engine focused on output quality, reusing existing routing, circuit shaping, access and quality-engine parts.
 
@@ -33,13 +33,25 @@
   only surface, road_class and hike_rating and ignores the other keys. `npm test`: 2391 tests,
   2373 passed, 0 failed, 18 skipped. Bench dry run: 22 bike cases valid.
 
+- Post-deploy rerun 2026-11-19 (personal lane, deployed `a2abc76`), report in
+  `docs/route-quality/bike-after-phase2-20261119/`: 5/8 routed (baseline 7/8). Utrecht, Münster
+  and Salzburg failed with `research_no_acceptable_route`; the production logs show the model's
+  stops 140–660 m away from any bike-routable way (`waypoint_snap_exceeded`,
+  `waypoint_not_reached`), plus one 92 % out-and-back. That is before the bike selection runs.
+  No `malformed_geometry` appeared, so the new details pass the contracts. Guildford, Potsdam and
+  Banyoles returned the identical routes as the baseline: the bike selection did not act, as
+  expected for loops without shaping targets (Potsdam gravel: 3 % firm unpaved, 36 % retraced).
+  Dresden: streets 49 % → 22 %, smooth asphalt 97 %. One run per case cannot separate the
+  failures from model variance.
+
 ## Remaining and next action
 
 Decided: stay on the free GraphHopper plan for now; upgrade once the app has users.
 
 1. iOS: decode `bikeType`/`bikeAssist` from parse-intent and forward them in the research request
    (`DynamicResearchPlanningClient.requestBody`). Needs an Xcode build and tests; check disk space first.
-2. Review and merge, then rerun the 8 baseline cases against the deployed result (`--baseline docs/route-quality/bike-baseline-20261118/summary.json`).
+2. Done: merged, deployed and rerun (see above). Next: let bike itineraries drop or replace stops that
+   miss the bike network by more than 100 m, so a ride is not lost to an unreachable stop.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 
