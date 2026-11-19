@@ -60,3 +60,22 @@ test('the research contract accepts the bike fields and keeps older clients vali
   assert.throws(()=>validateDynamicRequest(request({bikeAssist:'yes'})));
   assert.throws(()=>validateDynamicRequest({...request({bikeType:'road'}),intent:{...request({}).intent,activityType:'hiking',bikeType:'road'}}));
 });
+
+test('a negated bike word names what the rider avoids, not the bike', () => {
+  assert.equal(bikeTypeFromPrompt('Rennradrunde ab Köln, kein Gravel'), 'road');
+  assert.equal(bikeTypeFromPrompt('Gravel tour without road bike traffic'), 'gravel');
+  assert.equal(bikeTypeFromPrompt('MTB-freie Rennradtour'), 'road');
+  assert.equal(bikeTypeFromPrompt('Radtour, keine Singletrails'), null);
+  assert.equal(bikeTypeFromPrompt('MTB Tour, kein Asphalt'), 'mtb');
+  assert.equal(promptNamesCycling('Wanderung ohne MTB-Strecken'), false);
+  assert.equal(promptNamesCycling('Trekkingrad Tour ohne Schotter'), true);
+  assert.equal(promptNamesCycling('Trekkingtour im Harz'), false);
+});
+
+test('a walk that mentions cycle paths or excludes bikes stays a walk', () => {
+  assert.equal(promptNamesCycling('Wanderung am Elberadweg, 12 km'), false);
+  assert.equal(promptNamesCycling('Spaziergang ohne Fahrradverkehr'), false);
+  assert.equal(promptNamesCycling('Radtour an der Elbe'), true);
+  assert.equal(bikeAssistFromPrompt('Radtour ohne E-Bike'), false);
+  assert.equal(bikeAssistFromPrompt('E-Bike Tour im Allgäu'), true);
+});

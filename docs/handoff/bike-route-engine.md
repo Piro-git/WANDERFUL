@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: Bike Route Engine / `codex/bike-route-engine-design`
-- Status: in progress (Phase 0 done; Phase 1 and 2 backend done, not deployed)
+- Status: ready for review (Phase 0 done; Phase 1 and 2 backend done, merged with main 2026-11-19, not deployed)
 - Last writer: local; handed off
 - Goal: cycling-specific route engine focused on output quality, reusing existing routing, circuit shaping, access and quality-engine parts.
 
@@ -24,6 +24,14 @@
 - Bike baseline, part 1: 8 cases on the personal test lane (deployed code). 7 were routed. Report in `docs/route-quality/bike-baseline-20261118/`.
   The other 14 bike cases are not run yet (lane cap of about 10 per day).
 - Phase 1 and 2 backend: `npm test`, 2383 tests, 2365 passed, 0 failed, 18 skipped (after the Phase 2 change). Earlier Phase 1 run: 2375 tests, 2357 passed, 0 failed, 18 skipped. iOS forwarding of bikeType is not done; no Xcode build was run (8.8 GB free disk).
+- 2026-11-19 pre-merge review: merged `origin/main` (44 commits, incl. trail-preference foot
+  routing). Conflicts in `circuitRouting.js`, `routing.js` and `campaignReplay.js` resolved: main's
+  builtWays/point-to-point detour stays for walks; rides keep the bike selection on loops only.
+  Bike-type words now ignore negations ("Rennrad, kein Gravel" is road; "Wanderung ohne
+  MTB-Strecken" stays a walk), "Trekkingrad" counts as cycling and "Radweg" no longer does.
+  Checked that the shipped app decodes research paths with extra bike details: its decoder reads
+  only surface, road_class and hike_rating and ignores the other keys. `npm test`: 2391 tests,
+  2373 passed, 0 failed, 18 skipped. Bench dry run: 22 bike cases valid.
 
 ## Remaining and next action
 

@@ -60,8 +60,8 @@ test('ranking follows the type: surface first for road, climb first for gentle t
 });
 
 // Circuit router with a stand-in itinerary router: every circuit is accepted with the given surface.
-async function runWithSurfaces(surfaces,bikeType,{maximum=5}={}) {
-  const f=circuitFixture();const request={...f.request,intent:{...f.request.intent,activityType:'biking',...(bikeType?{bikeType}:{})}};
+async function runWithSurfaces(surfaces,bikeType,{maximum=5,routeType='loop'}={}) {
+  const f=circuitFixture();const request={...f.request,intent:{...f.request.intent,activityType:'biking',routeType,...(bikeType?{bikeType}:{})}};
   let used=0,calls=0;
   const router=createDynamicCircuitRouter({route:async()=>({...measured(surfaces[calls++]),call:calls})});
   // Shaping targets must be bike-permitted for a ride.
@@ -84,4 +84,9 @@ test('a road ride over gravel is kept while a paved circuit is tried', async () 
 test('a gravel ride on asphalt looks for more gravel', async () => {
   const run=await runWithSurfaces([asphalt,gravel],'gravel');
   assert.equal(run.used,2);assert.equal(run.result.call,2);
+});
+
+test('a one-way ride keeps its single route: trail detours belong to walks', async () => {
+  const run=await runWithSurfaces([mixed,asphalt],'road',{routeType:'pointToPoint'});
+  assert.equal(run.used,1);assert.equal(run.result.call,1);assert.equal(run.result.accepted,true);
 });

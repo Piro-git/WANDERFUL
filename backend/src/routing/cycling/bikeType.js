@@ -14,19 +14,27 @@ const PATTERNS = [
   ['touring', /\btrekking\w*|\btourenrad\w*|\breiserad\w*|\bradreise\w*|\btouring\b/]
 ];
 const ASSIST = /\be-?bike\w*|\bebike\w*|\bpedelec\w*|\be-?mtb\w*|\be-(?:\w*rad|gravel|trekking)\w*|\bmit\s(?:dem\s)?e-?rad\b|\belectric\sbike\w*/;
-// Words that make a ride a bike ride although no generic bike word is present.
-const CYCLING = /\b(?:bike|biking|cycling|cycle\s?ride|fahrrad\w*|rad(?:tour|route|runde|weg|fahren|el)\w*|mit\s(?:dem\s)?rad|velo\w*)\b/;
+// Words that make a ride a bike ride although no generic bike word is present. "Radweg" is
+// left out: a walk along a cycle path ("am Elberadweg") is still a walk.
+const CYCLING = /\b(?:bike|biking|cycling|cycle\s?ride|fahrrad\w*|(?:trekking|touren|reise)rad\w*|rad(?:tour|route|runde|fahren|el)\w*|mit\s(?:dem\s)?rad|velo\w*)\b/;
+
+// "kein Gravel", "ohne MTB-Trails", "MTB-frei", "avoid singletrails": a negated word names
+// what the rider does not want, never the bike they ride.
+const NEGATION_BEFORE = /\b(?:kein\w*|ohne|nicht|vermeid\w*|no|not|without|avoid\w*)\W+(?:\w+\W+){0,2}$/;
+const NEGATION_AFTER = /^-?\s?(?:frei\w*|free)\b/;
+const named = (text, pattern) => [...text.matchAll(new RegExp(pattern.source, 'g'))].some((match) =>
+  !NEGATION_BEFORE.test(text.slice(0, match.index)) && !NEGATION_AFTER.test(text.slice(match.index + match[0].length)));
 
 /** Bike type the prompt names, or null when it names none. */
 export function bikeTypeFromPrompt(prompt) {
   const text = fold(prompt);
-  for (const [type, pattern] of PATTERNS) if (pattern.test(text)) return type;
+  for (const [type, pattern] of PATTERNS) if (named(text, pattern)) return type;
   return null;
 }
 
 /** True when the prompt names an e-bike or pedelec. */
 export function bikeAssistFromPrompt(prompt) {
-  return ASSIST.test(fold(prompt));
+  return named(fold(prompt), ASSIST);
 }
 
 /**
@@ -35,7 +43,7 @@ export function bikeAssistFromPrompt(prompt) {
  */
 export function promptNamesCycling(prompt) {
   const text = fold(prompt);
-  return PATTERNS.some(([type, pattern]) => type !== 'touring' && pattern.test(text)) || ASSIST.test(text) || CYCLING.test(text);
+  return PATTERNS.some(([type, pattern]) => type !== 'touring' && named(text, pattern)) || named(text, ASSIST) || named(text, CYCLING);
 }
 
 /**
