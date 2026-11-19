@@ -117,6 +117,71 @@ test('a loop along streets is kept as fallback while a distinct circuit on trail
   assert.equal((await runWithShares([1],{activityType:'biking'})).used,1,'bike routes may use quiet roads');
 });
 
+test('a slightly longer path wins over a paved footway to the same highlight', async () => {
+  const f = circuitFixture();
+  let calls = 0;
+  const router = createDynamicCircuitRouter({route:async () => {
+    const paved = ++calls === 1;
+    return {accepted:true,stopVisits:[],path:{points:{coordinates:[[10,51],[10.001,51],[10.004,51]]},
+      details:{road_class:[[0,2,'footway']],surface:[[0,1,'gravel'],[1,2,paved?'asphalt':'ground']]}},
+      statistics:{distanceMeters:(f.request.intent.targetDistanceKm + (paved?0:0.3))*1000}};
+  }});
+  const result = await router({request:f.request,places:f.places,registeredPlaces:f.places},
+    {remainingCandidates:5,reserveCandidate:()=>true});
+  assert.equal(calls,2);
+  assert.deepEqual(result.selectedPlaceIds,f.places.map(p=>p.id));
+  assert.equal(result.path.details.surface.at(-1)[2],'ground');
+
+  const path = {points:{coordinates:[[0,0],[0.001,0],[0.004,0]]},
+    details:{road_class:[[0,2,'footway']],surface:[[0,1,'gravel'],[1,2,'asphalt']]}};
+  const character = () => routeCharacter({path},f.request);
+  assert.ok(Math.abs(character().builtWays-0.75)<0.001);
+  assert.equal(character().street,0);
+  for (const surface of [[],[[1,2,'asphalt']],[[0,2,'missing']],[[0,2,'gravel'],[1,2,'asphalt']]]) {
+    path.details.surface = surface;
+    assert.equal(character().builtWays,null);
+  }
+  path.details.road_class = [[0,2,'other']];
+  assert.equal(character().street,null);
+});
+
+test('point-to-point tries one off-route trail junction and keeps the original when the detour adds little or costs too much', async () => {
+  const f = circuitFixture();
+  const end = {latitude:f.request.anchor.latitude,longitude:f.request.anchor.longitude + 0.1};
+  const request = {...f.request,end,intent:{...f.request.intent,routeType:'pointToPoint',targetDistanceKm:null}};
+  for (const [scenario,winner] of [['trail',2],['long',1],['unknown',1],['busy',1],['gap',1]]) {
+    let calls = 0;
+    const router = createDynamicCircuitRouter({route:async ({places})=>{
+      calls++;
+      if (calls===2 && scenario==='busy') throw routeError('routing_rate_limited');
+      assert.ok(places.some(p=>p.id===f.places[0].id));
+      const coordinates = [request.anchor,...places.map(p=>p.coordinate),end].map(p=>[p.longitude,p.latitude]);
+      const edges = coordinates.length-1;
+      const surface = calls===1?'asphalt':scenario==='unknown'?'missing':'ground';
+      return {accepted:true,call:calls,stopVisits:places.map(p=>({placeId:p.id})),statistics:{distanceMeters:calls===1?10000:scenario==='long'?13500:11000},
+        path:{points:{coordinates},details:{road_class:[[0,edges,'footway']],surface:[[0,edges,surface]]}}};
+    }});
+    const result = await router({request,places:f.places,registeredPlaces:scenario==='gap'?[]:f.places,
+      requiredPlaceIds:f.places.map(p=>p.id)},{remainingCandidates:5,reserveCandidate:()=>true});
+    assert.equal(calls,scenario==='gap'?1:2,scenario);
+    assert.equal(result.call,winner,scenario);
+    assert.deepEqual(result.stopVisits,[{placeId:f.places[0].id}]);
+  }
+});
+
+test('with the same shape and distance, a mapped trail junction comes first', () => {
+  const f = circuitFixture();
+  const [trail] = circuitShapingPlaces(f.places,'hiking').filter(p=>p.id==='osm:node:3');
+  assert.equal(trail.trailJunction,true);
+  const road = {...trail,id:'osm:node:19',trailJunction:false};
+  const request = f.request;
+  const first = () => buildCircuitCandidates({request,places:f.places,shapingPlaces:[road,trail]})
+    .find(c=>c.stops.length===2).stops.find(p=>p.routingRole==='shaping').id;
+  assert.equal(first(),trail.id);
+  request.understanding = {companions:['wheelchair']};
+  assert.equal(first(),road.id);
+});
+
 // Measured stand-in: every circuit is accepted on trails with the given retraced share and climb.
 async function runWithCharacter(routes,{intent={},preferences,maximum=5}={}) {
   const f=circuitFixture();const request={...f.request,intent:{...f.request.intent,...intent},...(preferences?{preferences}:{})};
