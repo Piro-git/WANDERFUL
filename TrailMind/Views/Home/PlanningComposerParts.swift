@@ -172,10 +172,6 @@ struct OnlinePlanningConsentCard: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            Text(copy.askBody)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(ComposerPalette.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
             Button {
                 withAnimation(.snappy) { isExpanded.toggle() }
             } label: {
@@ -187,7 +183,7 @@ struct OnlinePlanningConsentCard: View {
                 }
                 .font(.system(.footnote, design: .rounded, weight: .heavy))
                 .foregroundStyle(ComposerPalette.forest)
-                .frame(minHeight: 32)
+                .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -210,5 +206,68 @@ struct OnlinePlanningConsentCard: View {
         .composerSticker()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("planning.onlineConsent")
+    }
+}
+
+struct OnlinePlanningPermissionSheet: View {
+    @Environment(AppLanguageController.self) private var languageController
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
+    var privacyPolicyURL: URL? = WanderfulPublicLinks.current.privacyPolicy.url
+    var onAllow: () -> Void = {}
+
+    var body: some View {
+        let copy = OnlinePlanningConsentCopy(language: languageController.language)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(copy.permissionScope)
+                        .font(.subheadline.weight(.semibold))
+                    OnlinePlanningSteps(copy: copy)
+                    if let privacyPolicyURL {
+                        Link(copy.privacyPolicy, destination: privacyPolicyURL)
+                            .frame(minHeight: 44)
+                    }
+                }
+                .padding(TrailSpacing.page)
+            }
+            .navigationTitle(copy.settingTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .accessibilityIdentifier("planning.permissionSheet")
+            .safeAreaInset(edge: .bottom) {
+                ComposerBuildButton(title: copy.allowOnlinePlanning) {
+                    consentVersion = OnlinePlanningConsent.currentVersion
+                    onAllow()
+                    dismiss()
+                }
+                .accessibilityIdentifier("planning.permission.allow")
+                .padding(TrailSpacing.page)
+                .background(.background)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(copy.notNow) { dismiss() }
+                        .accessibilityIdentifier("planning.permission.later")
+                }
+            }
+        }
+    }
+}
+
+struct OnlinePlanningSubmitDisclosure: View {
+    let copy: OnlinePlanningConsentCopy
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(copy.askBody)
+            Text(copy.permissionScope).fontWeight(.semibold)
+        }
+        .font(.caption)
+        .foregroundStyle(.primary)
+        .multilineTextAlignment(.center)
+        .padding(8)
+        .frame(maxWidth: .infinity)
+        .background(.background, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
     }
 }

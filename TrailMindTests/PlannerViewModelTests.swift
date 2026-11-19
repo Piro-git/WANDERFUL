@@ -662,6 +662,48 @@ final class PlannerViewModelTests: XCTestCase {
         XCTAssertEqual(success.suggestions.first?.route.intentDebugMetadata?.intent.rawPrompt, prompt)
     }
 
+    func testPendingClarificationWaitsForRenewedConsentBeforeGeocoding() async throws {
+        var allowsOnlinePlanning = false
+        let prompt = "Plan a 12 km loop"
+        let intent = makeIntent(rawPrompt: prompt, activity: .trailRunning,
+                                routeType: .loop, start: nil, end: nil, distance: 12)
+        let geocoder = StubGeocodingService(coordinates: ["Ilsenburg": start])
+        let router = StubRoutingCoordinator(route: verifiedRoute(activity: .trailRunning, routeType: .loop))
+        let model = PlannerViewModel(
+            intentParsingProvider: FixedIntentParsingProvider(intent: intent),
+            geocodingService: geocoder,
+            routingCoordinator: router,
+            dynamicResearchClient: nil,
+            researchFeatureAvailable: { false },
+            allowsOnlinePlanning: { allowsOnlinePlanning }
+        )
+
+        model.startPlanning(prompt: prompt)
+        XCTAssertTrue(model.needsOnlinePlanningConsent)
+        XCTAssertNil(model.currentClarification)
+        allowsOnlinePlanning = true
+        model.resumeAfterOnlinePlanningConsent()
+        await model.generate()
+        let clarification = try XCTUnwrap(model.currentClarification)
+        XCTAssertEqual(clarification.originalPrompt, prompt)
+
+        allowsOnlinePlanning = false
+        model.onlinePlanningConsentDidChange()
+        model.submitClarification(.text("Ilsenburg"))
+        model.resumeAfterOnlinePlanningConsent()
+        await model.generate()
+        XCTAssertTrue(model.needsOnlinePlanningConsent)
+        XCTAssertEqual(model.currentClarification?.id, clarification.id)
+        XCTAssertTrue(geocoder.requests.isEmpty)
+        XCTAssertTrue(router.intents.isEmpty)
+
+        allowsOnlinePlanning = true
+        model.resumeAfterOnlinePlanningConsent()
+        await model.generate()
+        XCTAssertFalse(model.needsOnlinePlanningConsent)
+        XCTAssertEqual(router.intents.count, 1)
+    }
+
     func testPointToPointMissingOriginThenDestinationClarifiesInOrderAndGenerates() async throws {
         let prompt = "Plan a hiking route"
         let intent = makeIntent(rawPrompt: prompt, start: nil, end: nil)

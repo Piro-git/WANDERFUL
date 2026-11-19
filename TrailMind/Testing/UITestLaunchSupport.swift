@@ -62,12 +62,12 @@ struct UITestLaunchComposition {
             preconditionFailure("Unknown TrailMind UI-test scenario.")
         }
 
-        // Online planning permission persists for real users; every UI test starts
-        // without it unless the test opts in.
-        if arguments.contains("--trailmind-ui-online-planning-allowed") {
-            UserDefaults.standard.set(OnlinePlanningConsent.currentVersion, forKey: OnlinePlanningConsent.storageKey)
-        } else {
-            UserDefaults.standard.removeObject(forKey: OnlinePlanningConsent.storageKey)
+        if !arguments.contains("--trailmind-ui-keep-online-planning-consent") {
+            if arguments.contains("--trailmind-ui-online-planning-allowed") {
+                UserDefaults.standard.set(OnlinePlanningConsent.currentVersion, forKey: OnlinePlanningConsent.storageKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: OnlinePlanningConsent.storageKey)
+            }
         }
 
         let routingBehavior: UITestRoutingCoordinator.Behavior = switch scenario {
@@ -130,7 +130,8 @@ struct UITestLaunchComposition {
                     behavior: researchBehavior
                 ),
             researchFeatureAvailable: { researchEnabled },
-            operationTimeouts: .init(parserSeconds: 2, geocodingSeconds: 2, routingSeconds: arguments.contains("--trailmind-ui-hold-generation") ? 3_600 : 2)
+            operationTimeouts: .init(parserSeconds: 2, geocodingSeconds: 2, routingSeconds: arguments.contains("--trailmind-ui-hold-generation") ? 3_600 : 2),
+            allowsOnlinePlanning: { OnlinePlanningConsent.isGranted() }
         )
 
         let startDestination: StartDestination = switch scenario {

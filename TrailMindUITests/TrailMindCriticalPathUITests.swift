@@ -968,11 +968,23 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let setting = app.switches["profile.onlinePlanning"]
         XCTAssertTrue(waitUntilHittable(setting, in: app, maximumSwipes: 6))
         XCTAssertEqual(setting.value as? String, "0")
-        setting.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let toggle = setting.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
+        toggle.tap()
+        let allow = app.buttons["planning.permission.allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 5))
+        app.buttons["planning.permission.later"].tap()
+        XCTAssertTrue(allow.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(setting.value as? String, "0")
+        toggle.tap()
+        XCTAssertTrue(allow.waitForExistence(timeout: 5))
+        allow.tap()
         XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value == %@", "1"), object: setting
         )], timeout: 3) == .completed)
-        app.buttons["tab.plan"].tap()
+
+        app.terminate()
+        app.launchArguments.append("--trailmind-ui-keep-online-planning-consent")
+        app.launch()
 
         prompt = openComposer(in: app)
         XCTAssertTrue(element("planning.onlineStatus", in: app).waitForExistence(timeout: 5))
@@ -1056,6 +1068,31 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             tap(retry, until: element("planning.suggestions", in: app), timeout: 8)
         )
         XCTAssertTrue(routeAction(titled: "Ilsenburg to Schierke Route", in: app).exists)
+    }
+
+    @MainActor
+    func testRevokingOnlinePlanningBlocksRetryUntilAllowedAgain() {
+        let app = launch(.failOnce)
+        tapHomeExample("home.example.pointToPoint", in: app, until: element("planning.error", in: app))
+        app.buttons["tab.profile"].tap()
+        let setting = app.switches["profile.onlinePlanning"]
+        XCTAssertTrue(waitUntilHittable(setting, in: app, maximumSwipes: 6))
+        XCTAssertEqual(setting.value as? String, "1")
+        setting.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertEqual(setting.value as? String, "0")
+        app.buttons["tab.plan"].tap()
+
+        let retry = app.buttons["planning.retry"]
+        let allow = app.buttons["planning.permission.allow"]
+        retry.tap()
+        XCTAssertTrue(allow.waitForExistence(timeout: 5))
+        app.buttons["planning.permission.later"].tap()
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertFalse(element("planning.suggestions", in: app).exists)
+
+        retry.tap()
+        XCTAssertTrue(allow.waitForExistence(timeout: 5))
+        XCTAssertTrue(tap(allow, until: element("planning.suggestions", in: app), timeout: 8))
     }
 
     @MainActor

@@ -8,7 +8,7 @@ Wanderful is an iPhone outdoor planner. It uses backend AI-assisted planning and
 
 1. On first launch, complete optional personalization or choose **Skip personalization**.
 2. In Home, type a request with a concrete start place, activity and target distance, or choose an example and fill its places.
-3. Read the online data-sharing explanation. **Allow online planning for this request** is off by default; planning cannot submit until enabled. Close without sending is available. Permission covers clarification answers/retries in this planning session; a new composer asks again.
+3. Read the online data-sharing explanation. Online planning is off by default. Allow it in onboarding or Profile, or choose **Allow & build route** when you first send a route request. Permission lasts for later requests, including follow-up answers and retries. Turn it off in Profile or from the online planning status in the composer. After turning it off, a request, follow-up answer or retry asks for permission before sending again. You can close without sending.
 4. Build the route, answer any clarification, compare routed options and research/source limitations, and open a route detail.
 5. Save a verified result, open Saved, export GPX using the system share sheet, and exercise local deletion.
 6. In Profile, inspect Help & safety, Privacy & data, and the approved public links.

@@ -796,7 +796,7 @@ struct OnboardingOnlinePlanningContent: View {
                     .foregroundStyle(theme.meadowText)
                     .accessibilityIdentifier("onboarding.onlinePlanning.granted")
             } else {
-                Text(copy.isGerman ? "Jederzeit im Profil änderbar." : "You can change this anytime in Profile.")
+                Text(copy.permissionScope)
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(theme.inkSecondary)
             }
