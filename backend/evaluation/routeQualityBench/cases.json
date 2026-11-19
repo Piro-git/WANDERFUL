@@ -202,7 +202,7 @@
       "locale": "en",
       "anchor": { "latitude": 54.6013, "longitude": -3.1347 },
       "end": { "latitude": 54.4328, "longitude": -2.9631 },
-      "tags": ["uk", "pointToPoint", "biking"],
+      "tags": ["uk", "pointToPoint", "biking", "bike:gravel"],
       "expect": { "routeType": "pointToPoint", "activityType": "biking", "targetDistanceKm": 45, "maximumDistanceKm": 50 }
     },
     {
@@ -242,8 +242,172 @@
       "prompt": "MTB-Runde ab Braunlage, 30 km, mit Aussicht",
       "locale": "de",
       "anchor": { "latitude": 51.7265, "longitude": 10.6107 },
-      "tags": ["harz", "loop", "biking", "wish"],
+      "tags": ["harz", "loop", "biking", "wish", "bike:mtb"],
       "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 30, "wishKinds": ["viewpoint"] }
+    },
+    {
+      "id": "nl-utrecht-touring-loop-40",
+      "prompt": "40 km bike loop from Utrecht on cycle paths",
+      "locale": "en",
+      "anchor": { "latitude": 52.0907, "longitude": 5.1214 },
+      "tags": ["nl", "bike:touring", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 40 }
+    },
+    {
+      "id": "de-muenster-touring-loop-50",
+      "prompt": "Entspannte Radtour um Münster, ca. 50 km, ohne große Straßen",
+      "locale": "de",
+      "anchor": { "latitude": 51.9607, "longitude": 7.6261 },
+      "tags": ["de", "bike:touring", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 50, "avoidFeatures": ["majorRoads"] }
+    },
+    {
+      "id": "de-dresden-pirna-elbe",
+      "prompt": "Mit dem Rad von Dresden nach Pirna an der Elbe entlang",
+      "locale": "de",
+      "anchor": { "latitude": 51.0504, "longitude": 13.7373 },
+      "end": { "latitude": 50.9622, "longitude": 13.9406 },
+      "tags": ["de", "bike:touring", "noSize", "pointToPoint", "biking"],
+      "expect": { "routeType": "pointToPoint", "activityType": "biking" }
+    },
+    {
+      "id": "fr-tours-amboise-loire",
+      "prompt": "Bike ride from Tours to Amboise along the Loire",
+      "locale": "en",
+      "anchor": { "latitude": 47.3941, "longitude": 0.6848 },
+      "end": { "latitude": 47.4133, "longitude": 0.9822 },
+      "tags": ["fr", "bike:touring", "noSize", "pointToPoint", "biking"],
+      "expect": { "routeType": "pointToPoint", "activityType": "biking" }
+    },
+    {
+      "id": "de-lindau-family-25",
+      "prompt": "Familien-Radtour ab Lindau, 25 km, flach",
+      "locale": "de",
+      "anchor": { "latitude": 47.546, "longitude": 9.684 },
+      "tags": ["de", "bike:touring", "easy", "gentle", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 25, "difficulty": "easy" }
+    },
+    {
+      "id": "dk-copenhagen-touring-30",
+      "prompt": "Easy 30 km bike loop from Copenhagen",
+      "locale": "en",
+      "anchor": { "latitude": 55.6761, "longitude": 12.5683 },
+      "tags": ["dk", "bike:touring", "easy", "city", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 30, "difficulty": "easy" }
+    },
+    {
+      "id": "us-portland-touring-35",
+      "prompt": "Quiet 35 km bike loop from Portland, Oregon",
+      "locale": "en",
+      "anchor": { "latitude": 45.5152, "longitude": -122.6784 },
+      "tags": ["us", "bike:touring", "city", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 35 }
+    },
+    {
+      "id": "es-girona-road-80",
+      "prompt": "Rennradrunde ab Girona, 80 km",
+      "locale": "de",
+      "anchor": { "latitude": 41.9794, "longitude": 2.8214 },
+      "tags": ["es", "bike:road", "long", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 80 }
+    },
+    {
+      "id": "it-bergamo-road-60",
+      "prompt": "Road bike loop from Bergamo, 60 km with some climbing",
+      "locale": "en",
+      "anchor": { "latitude": 45.6983, "longitude": 9.6773 },
+      "tags": ["it", "bike:road", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 60 }
+    },
+    {
+      "id": "de-frankfurt-feldberg-road",
+      "prompt": "Rennrad von Frankfurt zum Großen Feldberg",
+      "locale": "de",
+      "anchor": { "latitude": 50.1109, "longitude": 8.6821 },
+      "end": { "latitude": 50.2325, "longitude": 8.4574 },
+      "tags": ["de", "bike:road", "noSize", "pointToPoint", "biking"],
+      "expect": { "routeType": "pointToPoint", "activityType": "biking" }
+    },
+    {
+      "id": "at-salzburg-road-70",
+      "prompt": "Rennrad-Runde 70 km ab Salzburg, wenig Verkehr",
+      "locale": "de",
+      "anchor": { "latitude": 47.8095, "longitude": 13.055 },
+      "tags": ["at", "bike:road", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 70 }
+    },
+    {
+      "id": "uk-guildford-box-hill-road",
+      "prompt": "Road ride from Guildford to Box Hill and back, about 50 km",
+      "locale": "en",
+      "anchor": { "latitude": 51.2362, "longitude": -0.5704 },
+      "tags": ["uk", "bike:road", "mustVisit", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 50, "mustVisitPlaces": ["Box Hill"] }
+    },
+    {
+      "id": "be-oudenaarde-road-60",
+      "prompt": "Rennradrunde ab Oudenaarde, 60 km",
+      "locale": "de",
+      "anchor": { "latitude": 50.8456, "longitude": 3.6047 },
+      "tags": ["be", "bike:road", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 60 }
+    },
+    {
+      "id": "us-boulder-road-60",
+      "prompt": "60 km road ride loop from Boulder",
+      "locale": "en",
+      "anchor": { "latitude": 40.015, "longitude": -105.2705 },
+      "tags": ["us", "bike:road", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 60 }
+    },
+    {
+      "id": "de-potsdam-gravel-60",
+      "prompt": "Gravel-Runde ab Potsdam, 60 km",
+      "locale": "de",
+      "anchor": { "latitude": 52.3906, "longitude": 13.0645 },
+      "tags": ["de", "bike:gravel", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 60 }
+    },
+    {
+      "id": "de-freiburg-gravel-45",
+      "prompt": "Gravel ride from Freiburg, 45 km loop",
+      "locale": "en",
+      "anchor": { "latitude": 47.999, "longitude": 7.8421 },
+      "tags": ["de", "bike:gravel", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 45 }
+    },
+    {
+      "id": "nl-arnhem-gravel-50",
+      "prompt": "Gravel loop from Arnhem through the Veluwe, 50 km",
+      "locale": "en",
+      "anchor": { "latitude": 51.9851, "longitude": 5.8987 },
+      "tags": ["nl", "bike:gravel", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 50 }
+    },
+    {
+      "id": "es-girona-banyoles-gravel",
+      "prompt": "Gravel-Tour von Girona nach Banyoles",
+      "locale": "de",
+      "anchor": { "latitude": 41.9794, "longitude": 2.8214 },
+      "end": { "latitude": 42.1167, "longitude": 2.7667 },
+      "tags": ["es", "bike:gravel", "noSize", "pointToPoint", "biking"],
+      "expect": { "routeType": "pointToPoint", "activityType": "biking" }
+    },
+    {
+      "id": "uk-hathersage-gravel-40",
+      "prompt": "Gravel loop from Hathersage, 40 km",
+      "locale": "en",
+      "anchor": { "latitude": 53.3303, "longitude": -1.655 },
+      "tags": ["uk", "bike:gravel", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 40 }
+    },
+    {
+      "id": "us-fairfax-gravel-35",
+      "prompt": "Gravel ride loop from Fairfax, California, 35 km",
+      "locale": "en",
+      "anchor": { "latitude": 37.9871, "longitude": -122.5889 },
+      "tags": ["us", "bike:gravel", "distance", "loop", "biking"],
+      "expect": { "routeType": "loop", "activityType": "biking", "targetDistanceKm": 35 }
     }
   ]
 }

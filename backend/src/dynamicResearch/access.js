@@ -171,13 +171,16 @@ async function cachedAssessment(query,{cache,now,read,assess}) {
 }
 export const NEARBY_ACCESS_LIMITS=Object.freeze({places:3,radiusMeters:300,maximumTargetMeters:800,minimumTargetMeters:100,
   targets:12,sectors:8,elements:6000,responseBytes:262144,timeoutMs:5000});
-export function buildNearbyAccessQuery(places,activityType) {
+// Cyclists look for ways that permit bicycles: a footway marked foot=designated is no
+// shaping point for a bike ride, a cycleway with bicycle=designated is.
+export function buildNearbyAccessQuery(places,{activityType='hiking'}={}) {
   if(!Array.isArray(places)||!places.length||places.length>NEARBY_ACCESS_LIMITS.places||places.some(p=>!validCoordinate(p?.coordinate)))fail();
+  const key=activityType==='biking'?'bicycle':'foot';
   // Hikes and trail runs also read untagged trails; the assessment drops restricted ones.
   const trails=activityType==='hiking'||activityType==='trailRunning';
   const around=places.map(({coordinate:c})=>{
     const area=`(around:${NEARBY_ACCESS_LIMITS.radiusMeters},${c.latitude.toFixed(7)},${c.longitude.toFixed(7)})`;
-    return `way${area}[highway][~"^(foot|access)$"~"^(yes|designated|permissive)$"];${trails?`way${area}[highway~"^(path|track|bridleway)$"];`:''}`;
+    return `way${area}[highway][~"^(${key}|access)$"~"^(yes|designated|permissive)$"];${trails?`way${area}[highway~"^(path|track|bridleway)$"];`:''}`;
   }).join('');
   // Only nodes that can become a target (within the target radius) are read; the
   // way records keep their full node lists, so shared nodes are still found.
@@ -202,7 +205,7 @@ function spreadTargets(place,junctions) {
   return out;
 }
 export function assessNearbyTargets(places,payload,{activityType='hiking',now=Date.now()}={}) {
-  buildNearbyAccessQuery(places,activityType);
+  buildNearbyAccessQuery(places,{activityType});
   const parsed=accessRecords(payload,now,NEARBY_ACCESS_LIMITS.elements);
   const junctions=documentedJunctions(parsed,evidenceOf(parsed,now,activityType),activityType);
   // Marked so loop shaping can keep a plain attempt when only such hints exist.
@@ -211,7 +214,7 @@ export function assessNearbyTargets(places,payload,{activityType='hiking',now=Da
 export function createNearbyAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
   return async({places,activityType},{signal}={})=>{
-    const query=buildNearbyAccessQuery(places,activityType);
+    const query=buildNearbyAccessQuery(places,{activityType});
     return cachedAssessment(query,{cache,now,
       read:()=>fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
         init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},

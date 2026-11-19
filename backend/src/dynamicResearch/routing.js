@@ -2,7 +2,7 @@ import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../ll
 import {safeBacktrackingFailure,measureRepeatedPath} from '../llmPlanning/backtrackingGeometry.js';
 import {validCoordinate,distanceMeters} from './places.js';
 import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
-import {validateRouteRequest} from '../routing/routeValidation.js';
+import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeValidation.js';
 import {RouteError} from '../routing/routeErrors.js';
 import {assertWikidataPlace} from './wikidataPlaces.js';
 import {measuredWayShares} from './wayShares.js';
@@ -76,7 +76,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       ...(alternatives?{algorithm:'alternative_route',alternativeRoute:{maxPaths:TRAIL_ALTERNATIVES.maxPaths,
         maxWeightFactor:TRAIL_ALTERNATIVES.maxWeightFactor,maxShareFactor:TRAIL_ALTERNATIVES.maxShareFactor}}
         :{preferences:footRoutingPreferences(request)}),
-      locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class','hike_rating']});
+      locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class',...(intent.activityType==='biking'?BIKE_ROUTE_PATH_DETAILS:['hike_rating'])]});
     if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
     let providerResponse;
     try {

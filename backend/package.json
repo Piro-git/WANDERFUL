@@ -12,6 +12,7 @@
     "eval:outdoor-adventure-quality": "node scripts/run-outdoor-adventure-quality-eval.js",
     "eval:route-quality-bench": "node --env-file=.env scripts/run-route-quality-bench.js --live",
     "eval:route-quality-bench:dry-run": "node scripts/run-route-quality-bench.js --dry-run",
+    "eval:bike-provider-capabilities": "node scripts/probe-bike-provider-capabilities.js",
     "eval:outdoor-adventure-staging-proof": "node scripts/run-outdoor-adventure-staging-proof.js",
     "eval:outdoor-adventure-server-live-proof": "node scripts/run-outdoor-adventure-server-live-proof.js",
     "eval:phone-engine-reliability-gate-v1": "node scripts/run-phone-engine-reliability-gate-v1.js",

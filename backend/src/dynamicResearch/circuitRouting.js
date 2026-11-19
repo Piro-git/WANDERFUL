@@ -2,6 +2,7 @@ import {distanceMeters,validCoordinate} from './places.js';
 import {routeApproach} from './wishCoverage.js';
 import {measuredWayShares} from './wayShares.js';
 import {prefersTrailWays,routingTargetForPlace} from './routing.js';
+import {betterBikeCharacter,bikeRouteCharacter,bikeWeaknesses} from '../routing/cycling/bikeSelection.js';
 
 export const CIRCUIT_LIMITS=Object.freeze({candidates:3,targets:12,intermediatePoints:3,reservedRouteCalls:2});
 // A hiking circuit with more than this measured share on streets is kept only as a fallback
@@ -23,18 +24,21 @@ const wantsGentle=request=>request.intent?.difficulty==='easy'||
   [...(request.preferences?.avoidFeatures??[]),...(request.constraints?.hardAvoidances??[])].some(f=>/^steep\s?climbs$/i.test(String(f).trim()))||
   (request.understanding?.companions??[]).some(c=>c==='stroller'||c==='wheelchair');
 export function routeCharacter(measured,request) {
+  // Rides are judged by surface for their bike type, traffic and pushing, not by street share.
+  if(request.intent?.activityType==='biking')return bikeRouteCharacter(measured,request);
   const meters=known(measured.statistics?.distanceMeters),gain=known(measured.statistics?.elevationGainMeters),target=known(request.intent?.targetDistanceKm);
   const ways = measuredWayShares(measured.path, prefersTrailWays(request));
   return {street:ways?.street??null,builtWays:ways?.builtWays??null,repeat:known(measured.metrics?.backtrackingRatio),
     gainPerKm:wantsGentle(request)&&meters>0&&gain!==null?gain/(meters/1000):null,
     deviation:target>0&&meters!==null?Math.abs(meters-target*1000)/(target*1000):null};
 }
-export const characterWeaknesses=c=>[c.gainPerKm!==null&&c.gainPerKm>ROUTE_CHARACTER.steepGainPerKm&&'steep',
+export const characterWeaknesses=c=>c.kind==='bike'?bikeWeaknesses(c):[c.gainPerKm!==null&&c.gainPerKm>ROUTE_CHARACTER.steepGainPerKm&&'steep',
   (c.builtWays??c.street)>STREET_HEAVY_SHARE&&'street',c.repeat!==null&&c.repeat>ROUTE_CHARACTER.repeatHeavyRatio&&'repeat'].filter(Boolean);
 // True when a is materially better than b. Compared in fixed steps so a few metres never
 // decide, in the order the user feels them: asked-for gentleness, streets, retraced path,
 // then the distance fit (both already inside the accepted range). Unknown is never a difference.
 export function betterCharacter(a,b) {
+  if(a.kind==='bike'||b.kind==='bike')return a.kind==='bike'&&b.kind==='bike'&&betterBikeCharacter(a,b);
   for(const [key,step] of [['gainPerKm',ROUTE_CHARACTER.gainStep],['builtWays',ROUTE_CHARACTER.shareStep],['street',ROUTE_CHARACTER.shareStep],['repeat',ROUTE_CHARACTER.shareStep],['deviation',ROUTE_CHARACTER.shareStep]]) {
     if(!Number.isFinite(a[key])||!Number.isFinite(b[key]))continue;
     const x=Math.floor(a[key]/step+1e-9),y=Math.floor(b[key]/step+1e-9);
@@ -214,7 +218,8 @@ export function createDynamicCircuitRouter({route}) {
         const weaknesses = characterWeaknesses(entry.character);
         if (!spare || !shaping.length) return best.result;
         if (loop) {
-          if (!prefersTrails || !weaknesses.length) return best.result;
+          // Rides use the same spare calls: on the free GraphHopper plan the bike type acts only here.
+          if (!(prefersTrails || request.intent.activityType === 'biking') || !weaknesses.length) return best.result;
         } else {
           if (candidate.shaped || !prefersTrailWays(request) || !weaknesses.includes('street')) return best.result;
           maximumDetourMeters = Math.min(measured.statistics.distanceMeters * 1.25,

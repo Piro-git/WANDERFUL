@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {compareSummaries,loadCases,markdownReport,researchRequest,routeMetrics,runBench,selectCases,summarize,understandingChecks} from '../evaluation/routeQualityBench/bench.js';
+import {bikeMetrics,compareSummaries,loadCases,markdownReport,researchRequest,routeMetrics,runBench,selectCases,summarize,understandingChecks} from '../evaluation/routeQualityBench/bench.js';
 import {planDynamicResearch} from '../src/dynamicResearch/planner.js';
 import {sanitizeIntent} from '../src/parseIntent.js';
 
@@ -96,4 +96,26 @@ test('the remote mode uses the personal test lane and never exposes its token',a
   }
   assert.deepEqual([result.state,result.failureCode],['plan_failed','research_no_acceptable_route']);
   assert.ok(!JSON.stringify(result).includes(token));
+});
+
+test('biking cases report the measured cycling character per bike type',()=>{
+  const STEP=0.000899322;
+  const path=details=>({distance:1000,ascend:20,points:{type:'LineString',coordinates:Array.from({length:11},(_,i)=>[10,50+i*STEP,100+i*2])},instructions:[{sign:2},{sign:4}],details});
+  const request={intent:{activityType:'biking',targetDistanceKm:null},preferences:{targetDurationMinutes:null}};
+  const road=routeMetrics({accepted:true,statistics:{distanceMeters:1000},path:path({road_class:[[0,3,'primary'],[3,10,'residential']],surface:[[0,10,'asphalt']]})},request);
+  const gravel=routeMetrics({accepted:true,statistics:{distanceMeters:1000},path:path({road_class:[[0,10,'track']],surface:[[0,6,'compacted'],[6,10,'ground']]})},request);
+  assert.equal(road.bike.trafficShare,0.3);assert.equal(road.bike.smoothPavedShare,1);assert.equal(road.bike.coverage.surface,1);
+  assert.equal(routeMetrics({},{intent:{activityType:'hiking',targetDistanceKm:null},preferences:{}}).bike,null);
+  assert.equal(bikeMetrics(null),null);
+  const results=[{id:'a',tags:['biking','bike:road'],state:'routed',route:road},{id:'b',tags:['biking','bike:gravel'],state:'routed',route:gravel},
+    {id:'c',tags:['biking','bike:gravel'],state:'plan_failed',failureCode:'x'},{id:'d',tags:['loop'],state:'routed',route:{...road,bike:null}}];
+  const summary=summarize(results);
+  assert.equal(summary.bike.cases,3);assert.equal(summary.bike.measured,2);
+  assert.equal(summary.bike.byType.road.medianTrafficShare,0.3);assert.equal(summary.bike.byType.road.trafficHeavyRate,1);
+  assert.equal(summary.bike.byType.gravel.medianUnpavedShare,1);assert.equal(summary.bike.byType.gravel.medianLooseUnpavedShare,0.4);
+  assert.equal(summary.bike.byType.gravel.routed,1);
+  const delta=compareSummaries({...summary,bike:{...summary.bike,medianTrafficShare:0.25,byType:{...summary.bike.byType,road:{...summary.bike.byType.road,medianTrafficShare:0.5}}}},summary);
+  assert.equal(delta['bike.byType']??null,null);assert.equal(delta['bike.road.medianTrafficShare'],-0.2);
+  assert.match(markdownReport(summary,results),/## Rad[\s\S]*\| Verkehrsreiche Straßentypen \(Median\) \| /);
+  assert.ok(!summarize([{id:'h',tags:['loop'],state:'intent_failed'}]).bike);
 });

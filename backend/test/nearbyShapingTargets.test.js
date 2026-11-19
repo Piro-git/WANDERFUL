@@ -26,7 +26,11 @@ const payload={osm3s:{timestamp_osm_base:stamp},elements};
 test('the nearby query reads paths around coordinates, so any mapped place works',()=>{
   const q=buildNearbyAccessQuery([summit,{id:'wikidata:Q1',coordinate:{latitude:47.5,longitude:11.1}}]);
   const permitted='\\[highway\\]\\[~"\\^\\(foot\\|access\\)\\$"~"\\^\\(yes\\|designated\\|permissive\\)\\$"\\];';
-  assert.match(q,new RegExp(`way\\(around:300,51\\.8000000,10\\.6000000\\)${permitted}way\\(around:300,47\\.5000000,11\\.1000000\\)${permitted}`));
+  const trails='\\[highway~"\\^\\(path\\|track\\|bridleway\\)\\$"\\];';
+  assert.match(q,new RegExp(`way\\(around:300,51\\.8000000,10\\.6000000\\)${permitted}way\\(around:300,51\\.8000000,10\\.6000000\\)${trails}`+
+    `way\\(around:300,47\\.5000000,11\\.1000000\\)${permitted}way\\(around:300,47\\.5000000,11\\.1000000\\)${trails}`));
+  // Only nodes within the target radius are read.
+  assert.match(q,/node\(w\.paths\)->\.all;\(node\.all\(around:800,51\.8000000,10\.6000000\);node\.all\(around:800,47\.5000000,11\.1000000\);\)->\.nodes;/);
   assert.match(q,/out meta 6000;$/);
   assert.throws(()=>buildNearbyAccessQuery([]));
   assert.throws(()=>buildNearbyAccessQuery([summit,summit,summit,summit]));
@@ -140,8 +144,8 @@ test('untagged trails become hints only where no tag restricts walking',()=>{
  const gated=[node(40,[0,400]),node(41,[0,500],{barrier:'gate'}),node(42,[100,500]),way(200,[40,41],{highway:'path'}),way(201,[41,42],{highway:'path'})];
  assert.equal(assessNearbyTargets([summit],{osm3s:{timestamp_osm_base:stamp},elements:gated},{now})[0].routingTargets.length,0);
  // Hikes and trail runs read untagged trails as well; bikes do not.
- assert.match(buildNearbyAccessQuery([summit],'hiking'),/\[highway~"\^\(path\|track\|bridleway\)\$"\]/);
- assert.doesNotMatch(buildNearbyAccessQuery([summit],'biking'),/path\|track/);
+ assert.match(buildNearbyAccessQuery([summit],{activityType:'hiking'}),/\[highway~"\^\(path\|track\|bridleway\)\$"\]/);
+ assert.doesNotMatch(buildNearbyAccessQuery([summit],{activityType:'biking'}),/path\|track/);
 });
 
 test('a trail hint whose cited ways are not trails, or are restricted, is never used for shaping',()=>{
@@ -155,4 +159,12 @@ test('a trail hint whose cited ways are not trails, or are restricted, is never 
  assert.equal(tamper(t=>{t.evidence[2].activityAccess='no';}),0);
  assert.equal(tamper(t=>{delete t.trailJunction;}),0);
  assert.equal(circuitShapingPlaces([{...summit,access:{state:'unknown',routingTargets:[{...implied,activityType:'biking'}]}}],'biking').length,0);
+});
+
+test('bike rides ask Overpass for ways that permit bicycles', () => {
+  const place={id:'osm:node:1',coordinate:{latitude:47.5,longitude:11.1}};
+  assert.match(buildNearbyAccessQuery([place]),/\[~"\^\(foot\|access\)\$"/);
+  const bike=buildNearbyAccessQuery([place],{activityType:'biking'});
+  assert.match(bike,/\[~"\^\(bicycle\|access\)\$"/);
+  assert.ok(!bike.includes('foot'));
 });

@@ -69,6 +69,8 @@ export const intentJsonSchema = {
     "desiredFeatures",
     "avoidFeatures",
     "transportMode",
+    "bikeType",
+    "bikeAssist",
     "rawPrompt",
     "parserSource",
     "confidence",
@@ -130,6 +132,13 @@ export const intentJsonSchema = {
         { type: "null" }
       ]
     },
+    bikeType: {
+      anyOf: [
+        { type: "string", enum: ["touring", "road", "gravel", "mtb"] },
+        { type: "null" }
+      ]
+    },
+    bikeAssist: { anyOf: [{ type: "boolean" }, { type: "null" }] },
     rawPrompt: { type: "string", maxLength: 1000 },
     parserSource: { type: "string", enum: ["remoteAI"] },
     confidence: { type: "number", minimum: 0, maximum: 1 },

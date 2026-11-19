@@ -1,5 +1,6 @@
 import {validCoordinate} from './places.js';
 import {UNDERSTANDING_COMPANIONS,WISH_KINDS} from '../intentSchema.js';
+import {BIKE_TYPES} from '../routing/cycling/bikeType.js';
 const fail=()=>{throw Object.assign(new TypeError('invalid_request'),{code:'invalid_request'});};
 function fields(value,required,optional=[]) {
   if(!value||typeof value!=='object'||Array.isArray(value)||required.some(k=>!Object.hasOwn(value,k))||Object.keys(value).some(k=>![...required,...optional].includes(k)))fail();
@@ -45,9 +46,13 @@ export function validateDynamicRequest(body) {
   }
   if(body.understanding!==undefined)understanding(body.understanding);
   coordinate(body.anchor);
-  fields(body.intent,['activityType','routeType','targetDistanceKm','difficulty']);
+  // bikeType and bikeAssist are optional so older clients stay valid; they belong to biking only.
+  fields(body.intent,['activityType','routeType','targetDistanceKm','difficulty'],['bikeType','bikeAssist']);
   if(!['hiking','trailRunning','biking'].includes(body.intent.activityType)||!['loop','pointToPoint'].includes(body.intent.routeType)||
     ![null,'easy','moderate','hard'].includes(body.intent.difficulty))fail();
+  const biking=body.intent.activityType==='biking';
+  if(body.intent.bikeType!==undefined&&body.intent.bikeType!==null&&(!biking||!BIKE_TYPES.includes(body.intent.bikeType)))fail();
+  if(body.intent.bikeAssist!==undefined&&body.intent.bikeAssist!==null&&(!biking||typeof body.intent.bikeAssist!=='boolean'))fail();
   if(body.intent.targetDistanceKm!==null&&(!Number.isFinite(body.intent.targetDistanceKm)||body.intent.targetDistanceKm<1||body.intent.targetDistanceKm>100))fail();
   if(body.intent.routeType==='pointToPoint')coordinate(body.end);else if(body.end!==null)fail();
   fields(body.constraints,['maximumDistanceKm','maximumDurationMinutes','maximumElevationGainMeters','hardAvoidances']);
