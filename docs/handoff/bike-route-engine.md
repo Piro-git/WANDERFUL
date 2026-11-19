@@ -50,8 +50,14 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
 
 1. iOS: decode `bikeType`/`bikeAssist` from parse-intent and forward them in the research request
    (`DynamicResearchPlanningClient.requestBody`). Needs an Xcode build and tests; check disk space first.
-2. Done: merged, deployed and rerun (see above). Next: let bike itineraries drop or replace stops that
-   miss the bike network by more than 100 m, so a ride is not lost to an unreachable stop.
+2. Done: merged, deployed and rerun (see above).
+   Branch `codex/bike-unreachable-stops` (not deployed): when a ride's optional stop is off the
+   bike network (`waypoint_snap_exceeded`, `waypoint_not_reached`, `place_approach_too_far`) and
+   nothing is accepted yet, the circuit router routes the same itinerary once more without it,
+   before the model is asked again. Required stops are never dropped; a loop keeps at least two
+   stops; loops with shaping targets keep their circuit candidates; walks are unchanged. Tests in
+   `backend/test/bikeUnreachableStops.test.js` (2 of 3 fail on the old code). `npm test`: 2399
+   tests, 2381 passed, 0 failed, 18 skipped. After deploy: rerun Utrecht, Münster and Salzburg.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 
