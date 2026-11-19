@@ -497,9 +497,8 @@ struct HikePreparationView: View {
                 let wind = Int(weather.maximumWindKmh.rounded())
                 parts.append(copy.text("wind up to \(wind) km/h", "Wind bis \(wind) km/h"))
             }
-            if let km = weather.rainFromKm {
-                let at = copy.number(max(1, km.rounded()))
-                parts.append(copy.text("rain from about km \(at)", "Regen ab ca. km \(at)"))
+            if let km = weather.rainFromKm, let location = copy.packingRainLocation(kilometers: km) {
+                parts.append(location)
             } else if weather.maximumPrecipitationMmPerHour >= PreparationRouteContext.rainMmPerHour {
                 parts.append(copy.text("rain possible", "Regen möglich"))
             }
@@ -910,16 +909,23 @@ struct HikePreparationView: View {
     }
     private func addItem(_ label: String) {
         state.add(label)
-        store.remember(label)
-        recentAdditions = store.recentAdditions()
+        persistRemembering(label)
+    }
+    private func persistRemembering(_ label: String, replacing oldLabel: String? = nil) {
+        guard loaded, !blocked else { return }
         persist()
+        guard error == nil else { return }
+        store.remember(label, replacing: oldLabel)
+        recentAdditions = store.recentAdditions()
     }
     private func saveItem() {
         guard let editor else { return }
         if editor.id == "new" { addItem(draft) }
         else if let index = state.customItems.firstIndex(where: { $0.id == editor.id }) {
-            state.customItems[index].label = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
-            persist()
+            let oldLabel = state.customItems[index].label
+            let newLabel = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+            state.customItems[index].label = newLabel
+            persistRemembering(newLabel, replacing: oldLabel)
         }
         self.editor = nil
     }
@@ -935,6 +941,20 @@ struct HikePreparationView: View {
     }
     private func litres(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(value.rounded() == value ? 0 : 1)).locale(languageController.language.locale)) + " l"
+    }
+}
+
+extension RouteLocalizedCopy {
+    func packingRainLocation(kilometers: Double) -> String? {
+        guard kilometers.isFinite, kilometers >= 0 else { return nil }
+        if kilometers == 0 { return text("rain at the start", "Regen am Start") }
+        if kilometers < 0.001 { return text("rain near the start", "Regen kurz nach dem Start") }
+        if kilometers < 1 {
+            let metres = number((kilometers * 1_000).rounded(.down))
+            return text("rain at about \(metres) m", "Regen bei ca. \(metres) m")
+        }
+        let km = kilometers.formatted(.number.precision(.fractionLength(0...1)).rounded(rule: .down).locale(language.locale))
+        return text("rain at about km \(km)", "Regen bei ca. km \(km)")
     }
 }
 

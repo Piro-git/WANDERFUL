@@ -224,10 +224,13 @@ nonisolated enum PreparationCatalogue {
     func recentAdditions() -> [String] {
         defaults.stringArray(forKey: Self.recentKey) ?? []
     }
-    func remember(_ label: String) {
+    func remember(_ label: String, replacing oldLabel: String? = nil) {
         let clean = String(label.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
         guard !clean.isEmpty else { return }
-        let rest = recentAdditions().filter { $0.caseInsensitiveCompare(clean) != .orderedSame }
+        let replaced = [clean, oldLabel].compactMap { $0 }
+        let rest = recentAdditions().filter { existing in
+            !replaced.contains { existing.caseInsensitiveCompare($0) == .orderedSame }
+        }
         defaults.set(Array(([clean] + rest).prefix(8)), forKey: Self.recentKey)
     }
 }

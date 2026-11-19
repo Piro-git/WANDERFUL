@@ -104,6 +104,26 @@ final class PreparationRouteContextTests: XCTestCase {
     }
 
     @MainActor
+    func testRenamingARecentItemReplacesTheOldSpellingAndKeepsUnrelatedItems() {
+        let defaults = UserDefaults(suiteName: "PreparationRename." + UUID().uuidString)!
+        let store = PreparationStore(defaults: defaults)
+        ["Camera", "Cap", "Camra"].forEach { store.remember($0) }
+        store.remember(" Camera ", replacing: "Camra")
+        XCTAssertEqual(PreparationStore(defaults: defaults).recentAdditions(), ["Camera", "Cap"])
+    }
+
+    @MainActor
+    func testRainSamplePositionStaysAtOrBeforeTheFinishInBothLanguages() {
+        let en = RouteLocalizedCopy(route: MockRoutes.luneburgLoop, language: .english)
+        let de = RouteLocalizedCopy(route: MockRoutes.luneburgLoop, language: .german)
+        XCTAssertEqual(en.packingRainLocation(kilometers: 0), "rain at the start")
+        XCTAssertEqual(de.packingRainLocation(kilometers: 0), "Regen am Start")
+        XCTAssertEqual(en.packingRainLocation(kilometers: 0.325), "rain at about 325 m")
+        XCTAssertEqual(de.packingRainLocation(kilometers: 1.789), "Regen bei ca. km 1,7")
+        XCTAssertNil(en.packingRainLocation(kilometers: .nan))
+    }
+
+    @MainActor
     func testWaterAmountPersistsAndOldRecordsStillLoad() throws {
         let defaults = UserDefaults(suiteName: "PreparationWater." + UUID().uuidString)!
         let store = PreparationStore(defaults: defaults)
