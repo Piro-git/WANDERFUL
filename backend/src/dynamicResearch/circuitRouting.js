@@ -259,7 +259,9 @@ export function createDynamicCircuitRouter({route}) {
     if(best)return best.result;
     // A failed retry still reports the stops it left out, so the model does not pick them again.
     const unreached=[...new Set([...(last.unreachedPlaceIds??[]),...trimmedOut])];
+    // The final measurement then belongs to the shorter itinerary, not to the one the model chose.
     return {...last,...(unreached.length?{unreachedPlaceIds:unreached}:{}),
+      ...(trimmedOut.size&&attempts.length?{measuredPlaceIds:[...attempts.at(-1).placeIds]}:{}),
       circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,shapingTargets:[]}};
   };
 }

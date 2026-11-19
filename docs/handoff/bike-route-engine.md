@@ -57,7 +57,8 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    before the model is asked again. Required stops are never dropped; a loop keeps at least two
    stops; loops with shaping targets keep their circuit candidates; walks are unchanged. Tests in
    `backend/test/bikeUnreachableStops.test.js` (2 of 3 fail on the old code). A retry that
-   still fails keeps reporting the left-out stop as unreached, so the model does not pick it again.
+   still fails keeps reporting the left-out stop as unreached, so the model does not pick it again,
+   and names the stops of that measurement (`measuredPlaceIds`, Greptile review).
    Merged with main after PR #32. `npm test`: 2400 tests, 2382 passed, 0 failed, 18 skipped.
    After deploy: rerun Utrecht, Münster and Salzburg.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.

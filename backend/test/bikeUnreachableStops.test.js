@@ -50,4 +50,5 @@ test('a failed retry still names the stop it left out', async () => {
   assert.equal(seen.length,2);
   assert.equal(result.accepted,false);assert.equal(result.reasonCode,'soft_distance_deviation');
   assert.deepEqual(result.unreachedPlaceIds,['osm:node:2']);
+  assert.deepEqual(result.measuredPlaceIds,['osm:node:1','osm:node:3'],'the distance belongs to the shorter itinerary');
 });
