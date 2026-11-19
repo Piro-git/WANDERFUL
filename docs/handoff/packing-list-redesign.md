@@ -48,3 +48,9 @@ Fetch this task branch, preserve existing work, inspect its commit and read this
 Integrated the current German string catalog and verified that all 21 packing-list additions and every current main translation survive the merge. Included the corrected civil-dusk date from the parent route-detail change.
 
 The merge review restored the exclusion action on promoted equipment and the visible estimate and quantity stepper when water appears as an ordinary item. The packing-toggle UI test now exercises both directions from the actual saved state in each language. Before these corrections the combined simulator run passed all 95 selected unit tests and exposed a German packing-toggle assertion on a reused list.
+
+## Rain position and personal-item edits, 2026-11-19
+
+A wet first forecast sample is labelled as rain at the start. Short distances use metres, and displayed positions never round beyond the measured sample. After a personal item is saved under a new name, the on-device suggestions replace the old spelling and deduplicate the new one. Regression tests cover zero, sub-kilometre positions, German formatting, invalid distances and renaming into an existing suggestion.
+
+Compared the branch with main after the route-detail merge. The backend, route prompt parser and hiking route quality engine are identical. Earlier routing review comments concern existing main code outside the packing-list diff.
