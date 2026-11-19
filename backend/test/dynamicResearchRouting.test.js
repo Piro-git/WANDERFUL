@@ -129,3 +129,49 @@ test('documented boundary entrance is routed without moving the POI or claiming 
  poi.access.evidence[0].nodeIds=[7,6,5,7];
  await assert.rejects(router({...input,places:selected}),{message:'invalid_access_evidence'});
 });
+
+// A direct hike: GraphHopper's own alternatives replace the first path only for a
+// measured drop in streets/paved footways within a bounded detour (synthetic paths).
+const directStart={latitude:57.2,longitude:-4.7},directEnd={latitude:57.23,longitude:-4.7};
+function directPath(via,roadClass,surface='ground') {
+ const line=[directStart,via,directEnd];
+ const distance=line.slice(1).reduce((total,p,i)=>total+distanceMeters(line[i],p),0);
+ return {distance,time:Math.round(distance/1.2*1000),ascend:50,descend:50,points:geom(line),
+  instructions:[{text:'Continue',distance,time:Math.round(distance/1.2*1000),interval:[0,2],sign:0}],
+  details:{road_class:[[0,2,roadClass]],surface:[[0,2,surface]],hike_rating:[]}};
+}
+const directRequest=(activityType='hiking',extra={})=>({anchor:directStart,end:directEnd,locale:'en',
+ intent:{activityType,routeType:'pointToPoint',targetDistanceKm:null,difficulty:null},...extra});
+const streetFirst=directPath({latitude:57.215,longitude:-4.7},'residential','asphalt');
+const trailNearby=directPath({latitude:57.215,longitude:-4.69},'track','gravel');
+const trailFarAway=directPath({latitude:57.215,longitude:-4.62},'path','ground');
+test('a direct hike chooses a GraphHopper alternative only for fewer streets within a bounded detour',async()=>{
+ const seen=[];
+ const router=paths=>createDynamicItineraryRouter({provider:{route:async validated=>{
+  seen.push(validated);
+  return {provider:'graphhopper',snapped_waypoints:geom([directStart,directEnd]),paths:structuredClone(paths)};
+ }}});
+ const chosen=await router([streetFirst,trailFarAway,trailNearby])({request:directRequest(),places:[]});
+ assert.equal(chosen.accepted,true);
+ assert.equal(seen[0].algorithm,'alternative_route');assert.equal(seen[0].alternativeRoute.maxPaths,3);
+ // No walking cost model with alternatives: the standard graph serves them without flexible mode.
+ assert.equal(seen[0].preferences,undefined);
+ assert.equal(chosen.statistics.distanceMeters,trailNearby.distance);
+ // A trail more than 25 % longer never replaces the first path.
+ const kept=await router([streetFirst,trailFarAway])({request:directRequest('trailRunning'),places:[]});
+ assert.equal(kept.statistics.distanceMeters,streetFirst.distance);
+ // Equal composition keeps GraphHopper's first path.
+ const same=await router([trailNearby,directPath({latitude:57.215,longitude:-4.695},'path')])({request:directRequest(),places:[]});
+ assert.equal(same.statistics.distanceMeters,trailNearby.distance);
+});
+test('alternatives are not requested with stops, for bikes or for wheel-bound companions',async()=>{
+ const cases=[[directRequest('biking'),[]],[directRequest('hiking',{understanding:{companions:['stroller']}}),[]],
+  [directRequest(),[{id:'osm:node:9',coordinate:{latitude:57.215,longitude:-4.69}}]]];
+ for(const [request,places] of cases) {
+  const router=createDynamicItineraryRouter({provider:{route:async validated=>{
+   assert.equal(validated.algorithm,undefined);
+   return {provider:'graphhopper',snapped_waypoints:geom(validated.points),paths:[directPath({latitude:57.215,longitude:-4.69},'track')]};
+  }}});
+  await router({request,places});
+ }
+});

@@ -5,6 +5,7 @@ import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrches
 import {validateRouteRequest} from '../routing/routeValidation.js';
 import {RouteError} from '../routing/routeErrors.js';
 import {assertWikidataPlace} from './wikidataPlaces.js';
+import {measuredWayShares} from './wayShares.js';
 
 export function prefersTrailWays(request) {
   return ['hiking','trailRunning'].includes(request.intent.activityType) &&
@@ -19,6 +20,27 @@ function footRoutingPreferences(request) {
     avoid: ['majorRoads','steepClimbs'].filter(value => requested.has(value)),
     ...(request.intent.difficulty === 'easy' ? {difficulty:'easy'} : {})
   };
+}
+
+// A direct hike or trail run asks GraphHopper for its own alternative paths in
+// the same call. The standard graph serves these without flexible mode, so the
+// walking cost model is not sent with them. An alternative replaces the first
+// path only for a measured drop in streets and paved footways and a bounded
+// detour; every later check applies to the chosen path unchanged.
+export const TRAIL_ALTERNATIVES=Object.freeze({maxPaths:3,maxWeightFactor:1.4,maxShareFactor:0.6,maximumDetourRatio:1.25,minimumShareGain:0.05});
+const usesTrailAlternatives=(request,places)=>request.intent.routeType==='pointToPoint'&&places.length===0&&prefersTrailWays(request);
+export function selectTrailAlternative(paths) {
+  const first=paths?.[0];
+  if(!Array.isArray(paths)||paths.length<2||!(first?.distance>0))return first;
+  const base=measuredWayShares(first,true),baseBuilt=base?.builtWays??base?.street;
+  if(!Number.isFinite(baseBuilt))return first;
+  let chosen=first,chosenBuilt=baseBuilt;
+  for(const path of paths.slice(1)) {
+    if(!(path?.distance>0)||path.distance>first.distance*TRAIL_ALTERNATIVES.maximumDetourRatio)continue;
+    const built=measuredWayShares(path,true)?.builtWays;
+    if(Number.isFinite(built)&&built<=baseBuilt-TRAIL_ALTERNATIVES.minimumShareGain&&built<chosenBuilt){chosen=path;chosenBuilt=built;}
+  }
+  return chosen;
 }
 
 // All geometry/statistics originate in the central routing provider; model output contains IDs only.
@@ -49,8 +71,11 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       return safeWaypointTarget({kind:entrance?'mapped_entrance':place.source?.provider==='wikidata'?'poi_entity_coordinate':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
         accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.coordinate,target),poiVisitConfirmed:false});
     };
+    const alternatives=usesTrailAlternatives(request,places);
     const routeRequest=validateRouteRequest({profile:intent.activityType==='biking'?'bike':'foot',routeType:intent.routeType,points,
-      preferences:footRoutingPreferences(request),
+      ...(alternatives?{algorithm:'alternative_route',alternativeRoute:{maxPaths:TRAIL_ALTERNATIVES.maxPaths,
+        maxWeightFactor:TRAIL_ALTERNATIVES.maxWeightFactor,maxShareFactor:TRAIL_ALTERNATIVES.maxShareFactor}}
+        :{preferences:footRoutingPreferences(request)}),
       locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class','hike_rating']});
     if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
     let providerResponse;
@@ -64,6 +89,8 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       }
       throw error;
     }
+    if(alternatives&&Array.isArray(providerResponse?.paths)&&providerResponse.paths.length>1)
+      providerResponse={...providerResponse,paths:[selectTrailAlternative(providerResponse.paths)]};
     const path=providerResponse?.paths?.[0];
     // Statistics are disclosed only after validating real geometry, instructions and provenance.
     const quality=evaluateLLMRouteCandidateV1({intent:{...intent,targetDistanceKm:null},routeRequest,requestedWaypoints:points,providerResponse,

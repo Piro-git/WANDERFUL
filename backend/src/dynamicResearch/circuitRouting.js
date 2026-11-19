@@ -1,64 +1,12 @@
 import {distanceMeters,validCoordinate} from './places.js';
 import {routeApproach} from './wishCoverage.js';
+import {measuredWayShares} from './wayShares.js';
 import {prefersTrailWays,routingTargetForPlace} from './routing.js';
 
 export const CIRCUIT_LIMITS=Object.freeze({candidates:3,targets:12,intermediatePoints:3,reservedRouteCalls:2});
 // A hiking circuit with more than this measured share on streets is kept only as a fallback
 // while a distinct sourced circuit can still be tried; the materially better accepted one wins.
 export const STREET_HEAVY_SHARE=0.4;
-const STREET_CLASSES=new Set(['motorway','trunk','primary','secondary','tertiary','unclassified','residential','living_street','service','pedestrian','road']);
-
-const NON_STREET_CLASSES = new Set(['path','track','footway','bridleway','steps','cycleway','platform','corridor']);
-const PAVED = new Set(['paved','asphalt','concrete','paving_stones','cobblestone']);
-const UNPAVED = new Set(['unpaved','compacted','fine_gravel','gravel','ground','dirt','grass','sand','wood']);
-
-// Surface and road class can change at different vertices. Keep gaps unknown.
-function surfacesByEdge(intervals, edgeCount) {
-  const surfaces = new Array(edgeCount);
-  let previousEnd = 0;
-  for (const row of Array.isArray(intervals) ? intervals : []) {
-    if (!Array.isArray(row)) return [];
-    const [from,to,surface] = row;
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from < previousEnd || to <= from || to > edgeCount) return [];
-    surfaces.fill(String(surface).toLowerCase(), from, to);
-    previousEnd = to;
-  }
-  return surfaces;
-}
-
-// The benchmark reports actual street length. Walking-circuit selection also
-// weighs paved footways, which may be sidewalks or independent paved paths.
-function measuredWayShares(path, includePavedFootways) {
-  const coordinates = path?.points?.coordinates, details = path?.details?.road_class;
-  if (!Array.isArray(coordinates) || coordinates.length < 2 || !Array.isArray(details)) return null;
-  const edgeCount = coordinates.length - 1;
-  let surfaces, covered = 0, total = 0, streetMeters = 0, pavedFootwayMeters = 0;
-  let surfaceKnown = true;
-  for (const row of details) {
-    if (!Array.isArray(row)) return null;
-    const [from,to,value] = row;
-    if (from !== covered || !Number.isInteger(to) || to <= from || to > edgeCount) return null;
-    const road = String(value).toLowerCase(), street = STREET_CLASSES.has(road);
-    if (!street && !NON_STREET_CLASSES.has(road)) return null;
-    const checkSurface = includePavedFootways && road === 'footway';
-    if (checkSurface) surfaces ??= surfacesByEdge(path.details.surface, edgeCount);
-    for (let i = from; i < to; i++) {
-      const [lon,lat] = coordinates[i], [nextLon,nextLat] = coordinates[i+1];
-      const meters = distanceMeters({latitude:lat,longitude:lon},{latitude:nextLat,longitude:nextLon});
-      if (meters === 0) continue;
-      if (street) streetMeters += meters;
-      if (checkSurface) {
-        if (PAVED.has(surfaces[i])) pavedFootwayMeters += meters;
-        else if (!UNPAVED.has(surfaces[i])) surfaceKnown = false;
-      }
-      total += meters;
-    }
-    covered = to;
-  }
-  if (covered !== edgeCount || total <= 0) return null;
-  return {street:streetMeters / total,
-    builtWays:includePavedFootways && surfaceKnown ? (streetMeters + pavedFootwayMeters) / total : null};
-}
 
 export function measuredStreetShare(path) {
   return measuredWayShares(path, false)?.street ?? null;
@@ -103,11 +51,16 @@ const cancelled=()=>Object.assign(new Error('request_cancelled'),{code:'request_
 export function circuitShapingPlaces(registered,activityType) {
   const found=new Map(),conflicting=new Set();
   const permitted=e=>['yes','designated','permissive'].includes(e.activityAccess??e.access);
+  // Untagged trails count only for walking, only as trails, and never as documented access.
+  const impliedTrail=e=>activityType!=='biking'&&['path','track','bridleway'].includes(e.highway)&&
+    [undefined,null,'yes','designated','permissive'].includes(e.activityAccess??e.access);
+  const relationships={shared_node_on_documented_paths:permitted,shared_node_on_trail_paths:impliedTrail};
   for(const place of registered)for(const t of place.access?.routingTargets??[]) {
-    const node=t.evidence?.find(e=>e.id===t.osmId);
-    const ways=t.evidence?.filter(e=>/^osm:way:[1-9]\d*$/.test(e.id)&&permitted(e)&&
-      Array.isArray(e.nodeIds)&&e.nodeIds.includes(Number(t.osmId?.split(':').at(-1))))??[];
-    if(t.activityType!==activityType||!/^osm:node:[1-9]\d*$/.test(t.osmId)||t.relationship!=='shared_node_on_documented_paths'||
+    const node=t.evidence?.find(e=>e.id===t.osmId),usable=relationships[t.relationship];
+    const ways=usable&&Array.isArray(t.evidence)?t.evidence.filter(e=>/^osm:way:[1-9]\d*$/.test(e.id)&&usable(e)&&
+      Array.isArray(e.nodeIds)&&e.nodeIds.includes(Number(t.osmId?.split(':').at(-1)))):[];
+    const implied=t.relationship==='shared_node_on_trail_paths';
+    if(t.activityType!==activityType||!/^osm:node:[1-9]\d*$/.test(t.osmId)||!usable||(implied&&!t.trailJunction)||
       !validCoordinate(t.coordinate)||!validCoordinate(node?.coordinate)||!samePoint(t.coordinate,node.coordinate)||
       ways.length<2||new Set(ways.map(w=>w.id)).size<2||
       t.evidence.some(e=>!Number.isSafeInteger(e.version)||e.version<1||!Number.isFinite(Date.parse(e.snapshotAt))))continue;
@@ -116,7 +69,8 @@ export function circuitShapingPlaces(registered,activityType) {
     if(existing&&t.origin!=='nearby_paths')delete existing.origin;
     if(!existing)found.set(t.osmId,{id:t.osmId,coordinate:structuredClone(t.coordinate),...(t.origin==='nearby_paths'?{origin:'nearby_paths'}:{}),
       source:{provider:'openstreetmap',url:node.url,version:node.version,snapshotAt:node.snapshotAt},
-      ...(t.trailJunction ? {trailJunction:true} : {}),routingRole:'shaping',access:{state:'documented',target:null,evidence:structuredClone(t.evidence)}});
+      ...(t.trailJunction ? {trailJunction:true} : {}),routingRole:'shaping',
+      access:{state:implied?'unknown':'documented',...(implied?{reason:'trail_class_without_access_tag'}:{}),target:null,evidence:structuredClone(t.evidence)}});
   }
   return [...found.values()].filter(p=>!conflicting.has(p.id));
 }
