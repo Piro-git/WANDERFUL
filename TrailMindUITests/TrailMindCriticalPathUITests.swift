@@ -1096,6 +1096,40 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testStartFromHereUsesOnlineConsentAndShowsLoopSuggestions() {
+        let app = launch(.core, extraArguments: ["--trailmind-ui-from-here"])
+        let fromHere = app.buttons["home.fromHere"]
+        XCTAssertTrue(waitUntilHittable(fromHere, in: app))
+        fromHere.tap()
+        let submit = app.buttons["home.fromHere.submit"]
+        XCTAssertTrue(waitForLabel("Allow & build route", on: submit))
+        XCTAssertTrue(tap(submit, until: element("planning.suggestions", in: app), timeout: 12))
+    }
+
+    @MainActor
+    func testClosingStartFromHereIgnoresLateLocationAndLeavesHomeUsable() {
+        let app = launch(.core, extraArguments: [
+            "--trailmind-ui-from-here", "--trailmind-ui-from-here-late-result"
+        ])
+        let fromHere = app.buttons["home.fromHere"]
+        XCTAssertTrue(waitUntilHittable(fromHere, in: app))
+        fromHere.tap()
+        let submit = app.buttons["home.fromHere.submit"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        submit.tap()
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: submit)
+        XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 5), .completed)
+        app.buttons["home.fromHere.close"].tap()
+        XCTAssertTrue(submit.waitForNonExistence(timeout: 5))
+        let unexpectedSuggestions = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true"), object: element("planning.suggestions", in: app)
+        )
+        unexpectedSuggestions.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [unexpectedSuggestions], timeout: 2), .completed)
+        XCTAssertTrue(fromHere.isHittable)
+    }
+
+    @MainActor
     func testNoRouteRecoveryOffersRetryAndEdit() {
         let app = launch(.noRoutes)
 

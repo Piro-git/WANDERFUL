@@ -134,7 +134,6 @@ struct PlanFlowView: View {
     private func startPlanningFromHere(_ prompt: String, start: LocationCandidate) {
         withAnimation(reduceMotion ? nil : .smooth) {
             planner.interfaceLanguage = languageController.language
-            planner.routeTypeChoice = .loop
             planner.startPlanning(prompt: prompt, pinnedStart: start)
         }
     }
@@ -198,6 +197,7 @@ struct HomeView: View {
         let startsListening: Bool
     }
 
+    @Environment(\.makeStartFromHereLocationProvider) private var makeStartFromHereLocationProvider
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
     @Environment(AppLanguageController.self) private var languageController
@@ -312,8 +312,9 @@ struct HomeView: View {
         .sheet(isPresented: $isPlanningFromHere) {
             StartFromHereView(
                 request: StartFromHereRequest(profile: appModel.hikingProfile),
+                locationService: makeStartFromHereLocationProvider?(),
                 onSubmit: { prompt, start in
-                    routeTypeChoice = .loop
+                    guard isPlanningFromHere else { return }
                     onPlanFromHere(prompt, start)
                 }
             )
@@ -426,7 +427,7 @@ struct HomeView: View {
         }
     }
 
-    /// One tap to three loops from the current position; the sheet asks for the distance.
+    /// The sheet asks for an activity and target distance before reading the location.
     private var fromHereButton: some View {
         Button {
             isPlanningFromHere = true
@@ -442,7 +443,7 @@ struct HomeView: View {
                     Text(isGerman ? "Von hier starten" : "Start from here")
                         .font(.system(.subheadline, design: .rounded, weight: .heavy))
                         .foregroundStyle(theme.ink)
-                    Text(isGerman ? "3 Runden ab deinem Standort" : "3 loops from your location")
+                    Text(isGerman ? "Rundtouren ab deinem Standort" : "Loops from your location")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(theme.inkSecondary)
                 }
@@ -461,8 +462,8 @@ struct HomeView: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityHint(isGerman
-            ? "Wähle eine Distanz und plane drei Rundtouren ab deinem Standort."
-            : "Choose a distance and plan three loops from your current location.")
+            ? "Wähle eine Distanz und plane Rundtouren ab deinem Standort."
+            : "Choose a distance and plan loops from your current location.")
         .accessibilityIdentifier("home.fromHere")
     }
 

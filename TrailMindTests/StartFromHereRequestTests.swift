@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 @testable import TrailMind
 
@@ -46,6 +47,20 @@ final class StartFromHereRequestTests: XCTestCase {
         XCTAssertEqual(StartFromHereRequest(activity: .hiking, distanceKm: 1).distanceKm, 3)
         XCTAssertEqual(StartFromHereRequest(activity: .biking, distanceKm: 27).distanceKm, 25)
         XCTAssertEqual(StartFromHereRequest(activity: .biking, distanceKm: 3).distanceKm, 10)
+        XCTAssertEqual(StartFromHereRequest(activity: .biking, distanceKm: Int.max).distanceKm, 100)
+    }
+
+    func testUsableLocationRequiresACurrentValidFix() {
+        let now = Date()
+        func fix(accuracy: Double, age: TimeInterval) -> CLLocation {
+            CLLocation(coordinate: CLLocationCoordinate2D(latitude: 52.3, longitude: 13.2),
+                       altitude: 0, horizontalAccuracy: accuracy, verticalAccuracy: -1,
+                       timestamp: now.addingTimeInterval(-age))
+        }
+        XCTAssertTrue(CoreLocationCurrentLocationService.isUsable(fix(accuracy: 25, age: 5), now: now))
+        XCTAssertFalse(CoreLocationCurrentLocationService.isUsable(fix(accuracy: 300, age: 5), now: now))
+        XCTAssertFalse(CoreLocationCurrentLocationService.isUsable(fix(accuracy: 25, age: 60), now: now))
+        XCTAssertFalse(CoreLocationCurrentLocationService.isUsable(fix(accuracy: -1, age: 5), now: now))
     }
 
     func testSwitchingActivityResetsToItsTypicalDistance() {

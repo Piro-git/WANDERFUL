@@ -2,7 +2,7 @@ import CoreLocation
 import MapKit
 
 /// What the user picks on the "From here" sheet. The prompt always names a
-/// distance, so the three loop suggestions do not drift when nothing was typed.
+/// target distance, so the planner can rank available loops against it.
 struct StartFromHereRequest: Equatable, Sendable {
     var activity: ActivityType
     var distanceKm: Int
@@ -53,8 +53,8 @@ struct StartFromHereRequest: Equatable, Sendable {
     static func clamped(_ distance: Int, for activity: ActivityType) -> Int {
         let range = distanceRange(for: activity)
         let step = distanceStep(for: activity)
-        let snapped = Int((Double(distance) / Double(step)).rounded()) * step
-        return min(max(snapped, range.lowerBound), range.upperBound)
+        let bounded = min(max(distance, range.lowerBound), range.upperBound)
+        return Int((Double(bounded) / Double(step)).rounded()) * step
     }
 
     mutating func selectActivity(_ newActivity: ActivityType) {
@@ -91,6 +91,7 @@ struct StartFromHereRequest: Equatable, Sendable {
 enum CurrentLocationError: Error, Equatable, Sendable {
     case permissionDenied
     case permissionRestricted
+    case reducedAccuracy
     case unavailable
     case unnamedPlace
 }
@@ -104,38 +105,68 @@ protocol CurrentLocationProviding: AnyObject {
 
 @MainActor
 final class CoreLocationCurrentLocationService: NSObject, CurrentLocationProviding {
-    private let manager = CLLocationManager()
-    private var authorizationWaiter: CheckedContinuation<CLAuthorizationStatus, Never>?
+    private var activeLookupID: UUID?
+    private var manager: CLLocationManager?
     private var locationWaiter: CheckedContinuation<CLLocation, Error>?
-
-    override init() {
-        super.init()
-        manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-    }
+    private var hasRequestedLocation = false
+    private var reverseRequest: MKReverseGeocodingRequest?
 
     func currentStart() async throws -> LocationCandidate {
-        var status = manager.authorizationStatus
-        if status == .notDetermined {
-            status = await withCheckedContinuation { continuation in
-                authorizationWaiter = continuation
-                manager.requestWhenInUseAuthorization()
-            }
-        }
-        switch status {
-        case .authorizedWhenInUse, .authorizedAlways: break
-        case .restricted: throw CurrentLocationError.permissionRestricted
-        default: throw CurrentLocationError.permissionDenied
+        try Task.checkCancellation()
+        guard activeLookupID == nil else { throw CurrentLocationError.unavailable }
+        let lookupID = UUID()
+        activeLookupID = lookupID
+        defer {
+            activeLookupID = nil
+            reverseRequest = nil
         }
 
-        let location = try await withCheckedThrowingContinuation { continuation in
-            locationWaiter?.resume(throwing: CancellationError())
-            locationWaiter = continuation
-            manager.requestLocation()
+        return try await withTaskCancellationHandler {
+            let location = try await readLocation()
+            try Task.checkCancellation()
+            let placeName = try await placeName(near: location)
+            try Task.checkCancellation()
+            return Self.candidate(for: location, placeName: placeName)
+        } onCancel: {
+            Task { @MainActor in
+                self.cancelLookup(id: lookupID)
+            }
         }
-        let placeName = await Self.placeName(near: location)
-        guard let placeName else { throw CurrentLocationError.unnamedPlace }
-        return Self.candidate(for: location, placeName: placeName)
+    }
+
+    private func cancelLookup(id: UUID) {
+        guard id == activeLookupID else { return }
+        if let manager {
+            finishLocation(.failure(CancellationError()), from: manager)
+        }
+        reverseRequest?.cancel()
+    }
+
+    private func readLocation() async throws -> CLLocation {
+        try Task.checkCancellation()
+        // A fresh manager isolates each request from late callbacks after dismissal.
+        let lookup = CLLocationManager()
+        lookup.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        return try await withCheckedThrowingContinuation { continuation in
+            manager = lookup
+            locationWaiter = continuation
+            lookup.delegate = self
+            if lookup.authorizationStatus == .notDetermined {
+                lookup.requestWhenInUseAuthorization()
+            } else {
+                locationManagerDidChangeAuthorization(lookup)
+            }
+        }
+    }
+
+    private func finishLocation(_ result: Result<CLLocation, Error>, from lookup: CLLocationManager) {
+        guard manager === lookup, let waiter = locationWaiter else { return }
+        lookup.delegate = nil
+        lookup.stopUpdatingLocation()
+        manager = nil
+        locationWaiter = nil
+        hasRequestedLocation = false
+        waiter.resume(with: result)
     }
 
     static func candidate(for location: CLLocation, placeName: String) -> LocationCandidate {
@@ -155,39 +186,57 @@ final class CoreLocationCurrentLocationService: NSObject, CurrentLocationProvidi
         )
     }
 
-    private static func placeName(near location: CLLocation) async -> String? {
-        guard let request = MKReverseGeocodingRequest(location: location),
-              let item = try? await request.mapItems.first
-        else { return nil }
-        let name = item.addressRepresentations?.cityName ?? item.name
+    private func placeName(near location: CLLocation) async throws -> String {
+        guard let request = MKReverseGeocodingRequest(location: location) else {
+            throw CurrentLocationError.unnamedPlace
+        }
+        reverseRequest = request
+        let item = try? await request.mapItems.first
+        try Task.checkCancellation()
+        let name = item?.addressRepresentations?.cityName ?? item?.name
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? nil : trimmed
+        guard !trimmed.isEmpty else { throw CurrentLocationError.unnamedPlace }
+        return trimmed
     }
 }
 
 extension CoreLocationCurrentLocationService: CLLocationManagerDelegate {
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        let status = manager.authorizationStatus
-        guard status != .notDetermined, let waiter = authorizationWaiter else { return }
-        authorizationWaiter = nil
-        waiter.resume(returning: status)
-    }
-
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let location = locations.last, location.horizontalAccuracy >= 0,
-              let waiter = locationWaiter
-        else { return }
-        locationWaiter = nil
-        waiter.resume(returning: location)
-    }
-
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        guard let waiter = locationWaiter else { return }
-        locationWaiter = nil
-        if (error as? CLError)?.code == .denied {
-            waiter.resume(throwing: CurrentLocationError.permissionDenied)
-        } else {
-            waiter.resume(throwing: CurrentLocationError.unavailable)
+    func locationManagerDidChangeAuthorization(_ lookup: CLLocationManager) {
+        guard manager === lookup else { return }
+        switch lookup.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            guard lookup.accuracyAuthorization == .fullAccuracy else {
+                finishLocation(.failure(CurrentLocationError.reducedAccuracy), from: lookup)
+                return
+            }
+            guard !hasRequestedLocation else { return }
+            hasRequestedLocation = true
+            lookup.requestLocation()
+        case .notDetermined:
+            break
+        case .restricted:
+            finishLocation(.failure(CurrentLocationError.permissionRestricted), from: lookup)
+        default:
+            finishLocation(.failure(CurrentLocationError.permissionDenied), from: lookup)
         }
+    }
+
+    func locationManager(_ lookup: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let location = locations.last, Self.isUsable(location) else {
+            finishLocation(.failure(CurrentLocationError.unavailable), from: lookup)
+            return
+        }
+        finishLocation(.success(location), from: lookup)
+    }
+
+    func locationManager(_ lookup: CLLocationManager, didFailWithError error: Error) {
+        let reason: CurrentLocationError = (error as? CLError)?.code == .denied ? .permissionDenied : .unavailable
+        finishLocation(.failure(reason), from: lookup)
+    }
+
+    static func isUsable(_ location: CLLocation, now: Date = .now) -> Bool {
+        CLLocationCoordinate2DIsValid(location.coordinate)
+            && (0...100).contains(location.horizontalAccuracy)
+            && abs(now.timeIntervalSince(location.timestamp)) <= 30
     }
 }

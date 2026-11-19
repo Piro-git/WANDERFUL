@@ -1,16 +1,25 @@
 import SwiftUI
 import UIKit
 
-/// "From here": pick an activity and a distance, then plan three loops that start
-/// at the phone's current position. The distance is always part of the request so
-/// the suggestions stay close to what the user wants.
+private struct StartFromHereLocationProviderKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> any CurrentLocationProviding)? = nil
+}
+
+extension EnvironmentValues {
+    var makeStartFromHereLocationProvider: (@MainActor () -> any CurrentLocationProviding)? {
+        get { self[StartFromHereLocationProviderKey.self] }
+        set { self[StartFromHereLocationProviderKey.self] = newValue }
+    }
+}
+
+/// Pick an activity and target distance before looking up the route's start.
 struct StartFromHereView: View {
     private enum LocationState: Equatable {
         case idle
-        case locating
         case failed(CurrentLocationError)
     }
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,6 +28,7 @@ struct StartFromHereView: View {
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     @State private var request: StartFromHereRequest
     @State private var locationState = LocationState.idle
+    @State private var locationRequest: StartFromHereRequest?
     @State private var locationService: any CurrentLocationProviding
 
     let onSubmit: (String, LocationCandidate) -> Void
@@ -34,6 +44,7 @@ struct StartFromHereView: View {
         self.onSubmit = onSubmit
     }
 
+    private var isLocating: Bool { locationRequest != nil }
     private var allowsOnlinePlanning: Bool { OnlinePlanningConsent.isGranted(storedVersion: consentVersion) }
     private var isGerman: Bool { languageController.language == .german }
     private var consentCopy: OnlinePlanningConsentCopy { OnlinePlanningConsentCopy(language: languageController.language) }
@@ -44,8 +55,11 @@ struct StartFromHereView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     greeting
-                    activityPicker
-                    distanceCard
+                    if !allowsOnlinePlanning && dynamicTypeSize.isAccessibilitySize {
+                        OnlinePlanningSubmitDisclosure(copy: consentCopy)
+                    }
+                    activityPicker.disabled(isLocating)
+                    distanceCard.disabled(isLocating)
                     locationNote
                     if allowsOnlinePlanning {
                         OnlinePlanningStatusRow()
@@ -70,11 +84,22 @@ struct StartFromHereView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+                    Button("Close", systemImage: "xmark") {
+                        locationRequest = nil
+                        dismiss()
+                    }
                         .accessibilityIdentifier("home.fromHere.close")
                 }
             }
         }
+        .task(id: locationRequest) {
+            guard let locationRequest else { return }
+            await locateStart(for: locationRequest)
+        }
+        .onChange(of: allowsOnlinePlanning) { _, allowed in
+            if !allowed { locationRequest = nil }
+        }
+        .onDisappear { locationRequest = nil }
     }
 
     // MARK: Sections
@@ -89,8 +114,8 @@ struct StartFromHereView: View {
                     .font(.system(.title3, design: .rounded, weight: .heavy))
                     .accessibilityAddTraits(.isHeader)
                 Text(text(
-                    "Pick a distance and I’ll plan three loops that start at your location.",
-                    "Wähl eine Distanz und ich plane drei Runden, die an deinem Standort starten."
+                    "Pick an activity and distance to find loops from your current location.",
+                    "Wähle eine Aktivität und Distanz, um Rundtouren ab deinem Standort zu finden."
                 ))
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(ComposerPalette.inkSecondary)
@@ -105,7 +130,10 @@ struct StartFromHereView: View {
     }
 
     private var activityPicker: some View {
-        HStack(spacing: 8) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             ForEach(ActivityType.allCases, id: \.self) { activity in
                 let isSelected = request.activity == activity
                 Button {
@@ -199,8 +227,8 @@ struct StartFromHereView: View {
             }
 
             Text(text(
-                "The three loops come as close to this as the mapped paths allow.",
-                "Die drei Runden kommen so nah ran, wie es die kartierten Wege erlauben."
+                "Available loops depend on the mapped paths nearby.",
+                "Welche Rundtouren möglich sind, hängt von den kartierten Wegen in der Nähe ab."
             ))
             .font(.caption)
             .foregroundStyle(ComposerPalette.inkSecondary)
@@ -231,21 +259,7 @@ struct StartFromHereView: View {
 
     @ViewBuilder
     private var locationNote: some View {
-        switch locationState {
-        case .idle:
-            Label {
-                Text(text(
-                    "Your location is read once when you tap the button and used as the start.",
-                    "Dein Standort wird einmal gelesen, wenn du tippst, und als Start verwendet."
-                ))
-            } icon: {
-                Image(systemName: "location.fill")
-            }
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.white)
-            .fixedSize(horizontal: false, vertical: true)
-
-        case .locating:
+        if isLocating {
             HStack(spacing: 10) {
                 ProgressView().tint(.white)
                 Text(text("Finding your location…", "Suche deinen Standort…"))
@@ -253,52 +267,65 @@ struct StartFromHereView: View {
             }
             .foregroundStyle(.white)
             .accessibilityElement(children: .combine)
-
-        case let .failed(error):
-            VStack(alignment: .leading, spacing: 8) {
-                Label {
-                    Text(message(for: error))
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "location.slash.fill")
-                }
-                .font(.footnote.weight(.semibold))
-                if error == .permissionDenied {
-                    Button(text("Open Settings", "Einstellungen öffnen")) {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
-                    .font(.system(.footnote, design: .rounded, weight: .heavy))
-                    .foregroundStyle(ComposerPalette.sun)
-                    .accessibilityIdentifier("home.fromHere.openSettings")
-                }
+            .accessibilityIdentifier("home.fromHere.locating")
+        } else if case let .failed(error) = locationState {
+            locationError(error)
+        } else {
+            Label {
+                Text(text(
+                    "Apple Maps uses a one-time precise location reading to name the start. Wanderful sends the coordinates to plan your route.",
+                    "Apple Karten verwendet einmal deinen genauen Standort, um den Startort zu benennen. Wanderful sendet die Koordinaten zur Routenplanung."
+                ))
+            } icon: {
+                Image(systemName: "location.fill")
             }
+            .font(.footnote.weight(.semibold))
             .foregroundStyle(.white)
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ComposerPalette.valley, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.18), lineWidth: 1)
-            }
-            .accessibilityIdentifier("home.fromHere.locationError")
+            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func locationError(_ error: CurrentLocationError) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label {
+                Text(message(for: error))
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "location.slash.fill")
+            }
+            .font(.footnote.weight(.semibold))
+            if error == .permissionDenied || error == .reducedAccuracy {
+                Button(text("Open Settings", "Einstellungen öffnen")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                .font(.system(.footnote, design: .rounded, weight: .heavy))
+                .foregroundStyle(ComposerPalette.sun)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("home.fromHere.openSettings")
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ComposerPalette.valley, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.18), lineWidth: 1)
+        }
+        .accessibilityIdentifier("home.fromHere.locationError")
     }
 
     private var buildBar: some View {
         VStack(spacing: 6) {
+            if !allowsOnlinePlanning && !dynamicTypeSize.isAccessibilitySize {
+                OnlinePlanningSubmitDisclosure(copy: consentCopy)
+            }
             ComposerBuildButton(
                 title: buildTitle,
-                isEnabled: locationState != .locating,
+                isEnabled: !isLocating,
                 action: submit
             )
             .accessibilityHint(allowsOnlinePlanning ? "" : consentCopy.allowAndBuildHint)
             .accessibilityIdentifier("home.fromHere.submit")
-
-            if !allowsOnlinePlanning {
-                Text(consentCopy.closeWithoutSending)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .multilineTextAlignment(.center)
-            }
         }
         .padding(.horizontal, TrailSpacing.page)
         .padding(.top, 10)
@@ -316,22 +343,25 @@ struct StartFromHereView: View {
     // MARK: Actions
 
     private func submit() {
-        guard locationState != .locating else { return }
-        // Tapping "Allow & build route" is the explicit, one-time permission.
+        guard !isLocating else { return }
         if !allowsOnlinePlanning { consentVersion = OnlinePlanningConsent.currentVersion }
-        locationState = .locating
-        let request = request
-        Task {
-            do {
-                let start = try await locationService.currentStart()
-                locationState = .idle
-                dismiss()
-                onSubmit(request.prompt(placeName: start.name), start)
-            } catch let error as CurrentLocationError {
-                locationState = .failed(error)
-            } catch {
-                locationState = .failed(.unavailable)
-            }
+        locationState = .idle
+        locationRequest = request
+    }
+
+    private func locateStart(for request: StartFromHereRequest) async {
+        do {
+            let start = try await locationService.currentStart()
+            try Task.checkCancellation()
+            guard locationRequest == request, OnlinePlanningConsent.isGranted() else { return }
+            onSubmit(request.prompt(placeName: start.name), start)
+            dismiss()
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled, locationRequest == request else { return }
+            locationState = .failed((error as? CurrentLocationError) ?? .unavailable)
+            locationRequest = nil
         }
     }
 
@@ -339,7 +369,7 @@ struct StartFromHereView: View {
 
     private var buildTitle: String {
         allowsOnlinePlanning
-            ? text("Plan 3 loops from here", "3 Runden ab hier planen")
+            ? text("Plan loops from here", "Rundtouren ab hier planen")
             : consentCopy.allowAndBuild
     }
 
@@ -373,6 +403,11 @@ struct StartFromHereView: View {
             )
         case .permissionRestricted:
             text("Location access is restricted on this device.", "Der Standortzugriff ist auf diesem Gerät eingeschränkt.")
+        case .reducedAccuracy:
+            text(
+                "Turn on Precise Location in Settings to use your location as the start, or type a start place instead.",
+                "Aktiviere in den Einstellungen „Genauer Standort“ oder gib einen Startort ein."
+            )
         case .unavailable:
             text(
                 "Your location isn’t available right now. Try again in a moment.",

@@ -197,6 +197,7 @@ struct TrailMindApp: App {
                             DynamicEvidenceUITestView()
                         } else {
                             AppShellView(planner: uiTestComposition.planner)
+                                .environment(\.makeStartFromHereLocationProvider, uiTestComposition.makeStartFromHereLocationProvider)
                         }
                     case .routeGuidance:
                         RouteGuidanceView(

@@ -473,7 +473,7 @@ final class PlannerViewModel {
     @ObservationIgnored private let researchOperationDidFinish:
         @MainActor @Sendable (UUID) -> Void
     private enum OnlinePlanningAction {
-        case start(String)
+        case start(String, pinnedStart: LocationCandidate?)
         case answer(ClarificationAnswer)
         case retry
     }
@@ -699,7 +699,7 @@ final class PlannerViewModel {
     /// route start instead of geocoding the place named in the prompt.
     func startPlanning(prompt: String, pinnedStart: LocationCandidate?) {
         invalidateActiveRequest()
-        self.pinnedStart = pinnedStart
+        self.pinnedStart = nil
         let cleanPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanPrompt.isEmpty else {
             state = .recoverableError(
@@ -713,7 +713,8 @@ final class PlannerViewModel {
             )
             return
         }
-        guard authorize(.start(cleanPrompt)) else { return }
+        guard authorize(.start(cleanPrompt, pinnedStart: pinnedStart)) else { return }
+        self.pinnedStart = pinnedStart
         beginUnderstanding(prompt: cleanPrompt)
     }
 
@@ -787,7 +788,7 @@ final class PlannerViewModel {
         guard allowsOnlinePlanning(), let action = pendingOnlinePlanningAction else { return }
         dismissOnlinePlanningConsent()
         switch action {
-        case let .start(prompt): startPlanning(prompt: prompt)
+        case let .start(prompt, start): startPlanning(prompt: prompt, pinnedStart: start)
         case let .answer(answer): answerClarification(answer)
         case .retry: retryGeneration()
         }
@@ -1118,10 +1119,13 @@ extension PlannerViewModel {
     /// can read as a loop to the summit, but a picked "Strecke" must stay point to point.
     /// A loop keeps no separate destination. A route with a destination reads a missing one
     /// from the prompt's own "von … nach/zum …" wording; validation asks if that fails too.
-    static func applying(_ choice: TrailRouteType?, to intent: AdventureIntent) -> AdventureIntent {
-        guard let choice, choice != intent.routeType else { return intent }
+    static func applying(
+        _ choice: TrailRouteType?, to intent: AdventureIntent,
+        pinnedStartName: String? = nil
+    ) -> AdventureIntent {
+        guard let choice, choice != intent.routeType || pinnedStartName != nil else { return intent }
         var preferenceExplicitness = intent.preferenceExplicitness
-        var startLocationQuery = intent.startLocationQuery
+        var startLocationQuery = pinnedStartName ?? intent.startLocationQuery
         var endLocationQuery = choice == .loop ? nil : intent.endLocationQuery
         if choice != .loop, endLocationQuery?.isEmpty ?? true,
            let local = try? RoutePromptParser().parse(intent.rawPrompt),
@@ -2365,7 +2369,8 @@ private extension PlannerViewModel {
         let understoodIntent = try await withTimeout(seconds: parsingTimeout) {
             try await self.intentParsingProvider.parseIntent(rawPrompt: attempt.originalPrompt)
         }
-        let parsedIntent = Self.applying(routeTypeChoice, to: understoodIntent)
+        let parsedIntent = Self.applying(pinnedStart == nil ? routeTypeChoice : .loop,
+                                         to: understoodIntent, pinnedStartName: pinnedStart?.name)
         try ensureActive(attempt.id)
         let parserDebugInfo: IntentParserDebugInfo?
         if let debugProvider = intentParsingProvider as? any IntentParsingDebugProviding {

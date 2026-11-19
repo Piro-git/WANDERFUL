@@ -1,28 +1,9 @@
-# Task handoff
+# Start from here
 
-- Task / branch: "From here" button on Home · `codex/home-start-from-here` (from `codex/planning-composer-redesign`, which contains current `main`)
-- Status: in progress (draft)
-- Last writer: local Mac
-- Goal: one central button that plans three loops from the phone's current position, with an intuitive distance choice so the results don't vary wildly when no distance was typed.
+Branch `codex/home-start-from-here` is the source for PR #20. It includes the current `main` and uses the online-planning consent from PR #18.
 
-## Completed and decisions
+The Home action opens an activity and distance sheet. It requests a fresh, precise device location once, then uses Apple Maps to name the start. The coordinates reach the planner only after online-planning permission. The planner keeps the chosen coordinates through clarification or a retry and still resolves typed starts normally. The number of available loops depends on the routing result.
 
-- **Home:** a "Start from here / 3 loops from your location" row sits in the prompt card right under the text field (`home.fromHere`).
-- **Sheet** (`StartFromHereView`): Trail Buddy greeting, an activity picker (hike, trail run, bike), and a distance card with a large km value, −/+ buttons, a slider and four presets for each activity. A pace hint ("about 2 h 30 min at 4 km/h") names its assumed pace, so it isn't presented as a route fact. The online-planning consent card/status and the build button work the same as in the composer.
-- **Defaults:** activity and distance come from the Trail Profile when it has them; otherwise hike 10 km, trail run 8 km, bike 25 km. Changing the activity resets the distance to that activity's typical value. Ranges: 3–30 km on foot, 10–100 km by bike (5 km steps).
-- **Location:** `CoreLocationCurrentLocationService` asks for When In Use permission, reads the position once (`requestLocation`) and names the nearest town via `MKReverseGeocodingRequest`. The town name goes into the prompt ("Plan an approximately 12 km hiking loop from Ilsenburg"), the exact coordinate is the start.
-- **Planner:** `startPlanning(prompt:pinnedStart:)` uses the pinned candidate as the start instead of geocoding the name (legacy routing, research path and online planner all receive the coordinate). A normal typed request or `reset()` clears it. The route shape is forced to loop.
-- **Privacy copy:** the When In Use string (Info.plist, release contract, `TrailMindPermissionCopy`) and the About "Device location" entry now also cover the one-time read for "From here".
-- If the position can't be named (no reverse-geocoding result), the sheet says so instead of routing from raw coordinates.
+Closing the sheet or turning off online planning cancels lookup work. The view also ignores a late result from a cancelled task. Core Location callbacks belong to the requesting manager. Stale or inaccurate readings and denied or restricted access get a recoverable message. Users can type a place instead.
 
-## Checks
-
-- `xcodebuild build-for-testing` (iPhone 17 Pro simulator, iOS 26.5): succeeded.
-- Passed: `StartFromHereRequestTests` (6), `PlannerViewModelTests/testFromHereRoutesFromTheDevicePositionWithoutGeocodingThePlaceName`, `PrivacyReleaseContentTests`.
-- Failed, environment-dependent: `testTypedRequestAfterFromHereGeocodesAgain` and the existing `testMultipleVerifiedSuggestionsRemainInOneSuccessState`, both on the geocoded path, where the stub router receives no request. The local ignored `Configuration/PersonalTest.xcconfig` turns on live research planning (see the planning-composer handoff). Rerun both without it before merging.
-- Run tests with `-parallel-testing-enabled NO` on this Mac: parallel testing clones the simulator (about 5 GB per clone) and filled the disk.
-- Not validated: real device permission prompt, reduced-accuracy location, VoiceOver, German copy on device.
-
-## Remaining and next action
-
-Owner review on device. Possible follow-ups: optional wish chips (views, forest, water) on the sheet; a UI test with a stub location provider.
+The focused simulator checks use a synthetic location, including a fixture that returns a result even after cancellation. The public-site source validator and eight template tests pass. Physical-device GPS, system permission prompts and spoken VoiceOver remain untested.

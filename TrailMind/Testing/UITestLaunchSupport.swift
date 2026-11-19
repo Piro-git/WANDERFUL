@@ -1,4 +1,5 @@
 #if DEBUG && targetEnvironment(simulator)
+import CoreLocation
 import Foundation
 import SwiftUI
 
@@ -39,6 +40,13 @@ struct UITestLaunchComposition {
     let colorScheme: ColorScheme?
     let guidanceDependencies: RouteGuidanceDependencies
     let guidanceRoute: TrailRoute
+
+    var makeStartFromHereLocationProvider: (@MainActor () -> any CurrentLocationProviding)? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("--trailmind-ui-from-here") else { return nil }
+        let waitsForCancellation = arguments.contains("--trailmind-ui-from-here-late-result")
+        return { UITestCurrentRouteStart(waitsForCancellation: waitsForCancellation) }
+    }
 
     static func resolve(arguments: [String] = ProcessInfo.processInfo.arguments) -> UITestLaunchComposition? {
         let marker = "--trailmind-ui-testing"
@@ -1004,6 +1012,24 @@ private final class UITestRouteScreenAwakeController:
 
     func setGuidanceActive(_ isActive: Bool) {
         isGuidanceActive = isActive
+    }
+}
+@MainActor
+private final class UITestCurrentRouteStart: CurrentLocationProviding {
+    let waitsForCancellation: Bool
+
+    init(waitsForCancellation: Bool) {
+        self.waitsForCancellation = waitsForCancellation
+    }
+
+    func currentStart() async throws -> LocationCandidate {
+        if waitsForCancellation {
+            // Return a late result even when the view cancels the task.
+            try? await Task.sleep(for: .seconds(90))
+        }
+        return CoreLocationCurrentLocationService.candidate(
+            for: CLLocation(latitude: 51.8702, longitude: 10.6911), placeName: "Ilsenburg"
+        )
     }
 }
 #endif
