@@ -15,6 +15,16 @@ const ERROR_DEFINITIONS = Object.freeze({
   internal_failure: [500, "Outdoor-adventure planning could not produce a valid result."]
 });
 
+const RESEARCH_FAILURE_MESSAGES=Object.freeze({
+  highlight_sources_unavailable: 'Map sources could not check nearby highlights for this loop. Try again or name a mapped stop.',
+  loop_highlights_missing: 'The map search found no usable highlights for a loop here. Try a named trailhead or a route with a destination.',
+  required_place_unresolved: 'A requested stop could not be confirmed. Check its name or choose a nearby mapped stop.',
+  route_connection_not_found: 'The routing provider found no connection between the requested points for this activity. Try a nearby mapped trailhead.',
+  route_area_outside_coverage: 'The routing provider does not cover the requested area. Choose a different start or destination.',
+  route_point_not_found: 'No routable path was found near one of the requested points for this activity. Try a nearby mapped trailhead.',
+  route_anchor_not_reached: 'The route could not start or finish close enough to the requested point. Choose a nearby mapped trailhead.'
+});
+
 export const OUTDOOR_ADVENTURE_ORCHESTRATION_ERROR_CODES_V1 =
   Object.freeze(Object.keys(ERROR_DEFINITIONS));
 
@@ -23,7 +33,9 @@ export class OutdoorAdventureOrchestrationError extends Error {
     const safeCode = Object.hasOwn(ERROR_DEFINITIONS, code)
       ? code
       : "internal_failure";
-    super(ERROR_DEFINITIONS[safeCode][1], { cause: options.cause });
+    const message = ['research_no_acceptable_route','research_unavailable'].includes(safeCode)&&
+      Object.hasOwn(RESEARCH_FAILURE_MESSAGES,options.researchReason)?RESEARCH_FAILURE_MESSAGES[options.researchReason]:ERROR_DEFINITIONS[safeCode][1];
+    super(message, { cause: options.cause });
     this.name = "OutdoorAdventureOrchestrationError";
     this.code = safeCode;
     this.statusCode = options.statusCode ?? ERROR_DEFINITIONS[safeCode][0];

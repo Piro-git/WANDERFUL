@@ -1,5 +1,5 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
-import {distanceMeters,mappedElevationFact,safeLabel,validCoordinate} from './places.js';
+import {distanceMeters,mappedElevationFact,safeLabel,validCoordinate,withinPlaceCorridor,sameNameSpelling} from './places.js';
 
 // Geoapify Places serves OpenStreetMap records worldwide. Each feature carries
 // the OSM element type, ID and tags in datasource.raw, so a record keeps the
@@ -50,9 +50,9 @@ function featureRecord(feature,request,now,kind) {
   if(feature?.type!=='Feature'||properties?.datasource?.sourcename!=='openstreetmap'||!raw||typeof raw!=='object'||Array.isArray(raw))return null;
   const type=types[raw.osm_type],osmId=raw.osm_id;
   if(!type||!Number.isSafeInteger(osmId)||osmId<=0||closed(raw))return null;
-  const name=safeLabel(raw.name);
+  const name=safeLabel(raw[`name:${request.language}`])??safeLabel(raw.name);
   const coordinate={latitude:properties.lat,longitude:properties.lon};
-  if(!name||!validCoordinate(coordinate)||distanceMeters(request.anchor,coordinate)>request.radiusMeters)return null;
+  if(!name||!validCoordinate(coordinate)||distanceMeters(request.anchor,coordinate)>request.radiusMeters||!withinPlaceCorridor(request,coordinate))return null;
   const category=kind??Object.keys(GEOAPIFY_KINDS).find(k=>GEOAPIFY_KINDS[k].admits(raw))??'named_place';
   if(kind&&!GEOAPIFY_KINDS[kind].admits(raw))return null;
   const id=`osm:${type}:${osmId}`;
@@ -94,9 +94,10 @@ export function parseGeoapifyNamedPlace(payload,request,now=Date.now()) {
   const records=new Map();
   for(const feature of list) {
     const raw=feature?.properties?.datasource?.raw;
-    if(!raw||!nameKeys.some(key=>raw[key]===request.name))continue;
+    if(!raw||!nameKeys.some(key=>typeof raw[key]==='string'&&sameNameSpelling(raw[key],request.name)))continue;
     const record=featureRecord(feature,request,now,null);
-    if(record)records.set(record.id,{...record,name:request.name});
+    if(record)records.set(record.id,nameKeys.some(key=>raw[key]===request.name)?{...record,name:request.name}:{...record,
+      nameMatch:{requestedName:request.name,kind:'spelling'},limitations:[...record.limitations,'Matched a spelling variant of the mapped name.']});
   }
   if(list.length===GEOAPIFY_LIMITS.namedCandidates||records.size>1)return {state:'ambiguous'};
   return records.size===1?{state:'resolved',place:[...records.values()][0]}:{state:'no_match_in_region'};
@@ -127,15 +128,15 @@ export function createGeoapifyPlaceSource({fetchImpl=globalThis.fetch,apiKey,now
   return {
     supports:kind=>Object.hasOwn(GEOAPIFY_KINDS,kind),
     // One request per kind so plentiful peaks cannot crowd out viewpoints.
-    async search({anchor,radiusMeters,kinds,perKind},{signal}={}) {
+    async search({kinds,perKind,...request},{signal}={}) {
       const asked=kinds.filter(k=>Object.hasOwn(GEOAPIFY_KINDS,k));
       const limit=Math.min(GEOAPIFY_LIMITS.fetchPerKind,Math.max(perKind*2,20));
       const answers=await Promise.all(asked.map(kind=>guarded(signal,async()=>{
         // Unnamed records are never admitted, so they must not use up the limit.
-        const payload=await read({categories:GEOAPIFY_KINDS[kind].categories,conditions:['named'],...area({anchor,radiusMeters}),limit},signal);
-        return parseGeoapifyPlaces(payload,{anchor,radiusMeters},kind,now()).slice(0,perKind);
+        const payload=await read({categories:GEOAPIFY_KINDS[kind].categories,conditions:['named'],...area(request),limit},signal);
+        return parseGeoapifyPlaces(payload,request,kind,now()).slice(0,perKind);
       })));
-      return {attempted:asked.length>0,answered:answers.some(a=>!a.failed),records:answers.flatMap(a=>a.value??[])};
+      return {attempted:asked.length>0,answeredKinds:asked.filter((_,index)=>!answers[index].failed),records:answers.flatMap(a=>a.value??[])};
     },
     async resolve(request,{signal}={}) {
       const answer=await guarded(signal,async()=>parseGeoapifyNamedPlace(await read({categories:allCategories,...area(request),

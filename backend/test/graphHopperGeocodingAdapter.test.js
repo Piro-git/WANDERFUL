@@ -235,3 +235,24 @@ function jsonResponse(value, encode = true) {
 function errorCode(code) {
   return (error) => error?.code === code && !error.message.includes("provider-private-detail");
 }
+
+it("keeps a qualified worldwide query independent of the device hint and checks provider country evidence", async () => {
+  const adapter = adapterWith(async url => {
+    assert.equal(url.searchParams.get("q"), "Kyōto, JP");
+    return jsonResponse({ hits: [
+      { name: "Kyoto", countrycode: "us", point: { lat: 41, lng: -95 } },
+      { name: "Kyoto", country: "Japan", countrycode: "jp", point: { lat: 35.01, lng: 135.77 } }
+    ] });
+  });
+  const results = await adapter("Kyōto, JP", { userLocationHint: "Harz, Germany" });
+  assert.deepEqual(results.map(result => result.coordinate.longitude), [135.77]);
+  assert.throws(() => parseGraphHopperGeocodingResponse({ hits: [
+    { name: "Neustift im Stubaital", countrycode: "de", point: { lat: 48, lng: 11 } }
+  ] }, "Neustift im Stubaital, Österreich"), errorCode("geocoder_low_confidence"));
+  assert.equal(parseGraphHopperGeocodingResponse({ hits: [
+    { name: "Neustift im Stubaital", countrycode: "at", point: { lat: 47.1, lng: 11.3 } }
+  ] }, "Neustift im Stubaital, Österreich")[0].coordinate.latitude, 47.1);
+  assert.equal(parseGraphHopperGeocodingResponse({ hits: [
+    { name: "京都", countrycode: "jp", point: { lat: 35.01, lng: 135.77 } }
+  ] }, "京都, Japan")[0].coordinate.longitude, 135.77);
+});

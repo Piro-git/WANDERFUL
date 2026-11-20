@@ -1,0 +1,412 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "harz-ilsenburg",
+      "prompt": "Rundwanderung ab Ilsenburg im Harz mit Aussicht",
+      "locale": "de",
+      "anchor": {
+        "latitude": 51.8667,
+        "longitude": 10.6833
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "viewpoint"
+        ]
+      },
+      "fixture": {
+        "name": "Ilsenburg",
+        "countryCode": "DE",
+        "scenario": "regional"
+      }
+    },
+    {
+      "id": "stubai-waterfalls",
+      "prompt": "Rundwanderung ab Neustift im Stubaital in Österreich mit Wasserfall",
+      "locale": "de",
+      "anchor": {
+        "latitude": 47.11,
+        "longitude": 11.31
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "waterfall"
+        ]
+      },
+      "fixture": {
+        "name": "Neustift im Stubaital",
+        "countryCode": "AT",
+        "scenario": "no_key"
+      }
+    },
+    {
+      "id": "yosemite-valley",
+      "prompt": "Hike a loop in Yosemite Valley with a waterfall",
+      "locale": "en",
+      "anchor": {
+        "latitude": 37.74,
+        "longitude": -119.59
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "waterfall"
+        ]
+      },
+      "fixture": {
+        "name": "Yosemite Valley",
+        "countryCode": "US",
+        "scenario": "overpass"
+      }
+    },
+    {
+      "id": "lisbon-river-bike",
+      "prompt": "Ride from Belém to Alcântara in Lisbon with river views",
+      "locale": "en",
+      "anchor": {
+        "latitude": 38.702,
+        "longitude": -9.179
+      },
+      "tags": [
+        "coverage",
+        "pointToPoint",
+        "biking"
+      ],
+      "expect": {
+        "routeType": "pointToPoint",
+        "activityType": "biking",
+        "wishKinds": [
+          "viewpoint",
+          "waterfall"
+        ]
+      },
+      "fixture": {
+        "name": "Lisboa",
+        "countryCode": "PT",
+        "scenario": "mixed"
+      },
+      "end": {
+        "latitude": 38.727,
+        "longitude": -9.154
+      }
+    },
+    {
+      "id": "lisbon-park-loop",
+      "prompt": "Walk a loop in Monsanto Forest Park near Lisbon with viewpoints",
+      "locale": "en",
+      "anchor": {
+        "latitude": 38.732,
+        "longitude": -9.207
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "viewpoint"
+        ]
+      },
+      "fixture": {
+        "name": "Lisboa",
+        "countryCode": "PT",
+        "scenario": "geoapify"
+      }
+    },
+    {
+      "id": "kyoto-hike",
+      "prompt": "Walk from Ginkaku-ji to Nanzen-ji in Kyoto with a viewpoint",
+      "locale": "en",
+      "anchor": {
+        "latitude": 35.013,
+        "longitude": 135.794
+      },
+      "tags": [
+        "coverage",
+        "pointToPoint",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "pointToPoint",
+        "activityType": "hiking",
+        "wishKinds": [
+          "viewpoint"
+        ]
+      },
+      "fixture": {
+        "name": "京都",
+        "countryCode": "JP",
+        "scenario": "country"
+      },
+      "end": {
+        "latitude": 35.038,
+        "longitude": 135.819
+      }
+    },
+    {
+      "id": "kyoto-bike",
+      "prompt": "Ride a loop near the Kamo River in Kyoto with views",
+      "locale": "en",
+      "anchor": {
+        "latitude": 35.024,
+        "longitude": 135.773
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "biking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "biking",
+        "wishKinds": [
+          "viewpoint"
+        ]
+      },
+      "fixture": {
+        "name": "京都",
+        "countryCode": "JP",
+        "scenario": "geoapify"
+      }
+    },
+    {
+      "id": "cape-peninsula",
+      "prompt": "Coastal hiking loop near Cape Point with a viewpoint",
+      "locale": "en",
+      "anchor": {
+        "latitude": -34.351,
+        "longitude": 18.482
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "viewpoint"
+        ]
+      },
+      "fixture": {
+        "name": "Cape Point",
+        "countryCode": "ZA",
+        "scenario": "no_key"
+      }
+    },
+    {
+      "id": "atacama-desert",
+      "prompt": "Bike from San Pedro de Atacama toward the desert with a viewpoint",
+      "locale": "en",
+      "anchor": {
+        "latitude": -22.909,
+        "longitude": -68.199
+      },
+      "tags": [
+        "coverage",
+        "pointToPoint",
+        "biking"
+      ],
+      "expect": {
+        "routeType": "pointToPoint",
+        "activityType": "biking",
+        "wishKinds": [
+          "viewpoint"
+        ]
+      },
+      "fixture": {
+        "name": "San Pedro de Atacama",
+        "countryCode": "CL",
+        "scenario": "no_path"
+      },
+      "end": {
+        "latitude": -22.884,
+        "longitude": -68.174
+      }
+    },
+    {
+      "id": "banff-trailhead",
+      "prompt": "Hike from Banff toward Tunnel Mountain with a viewpoint",
+      "locale": "en",
+      "anchor": {
+        "latitude": 51.177,
+        "longitude": -115.57
+      },
+      "tags": [
+        "coverage",
+        "pointToPoint",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "pointToPoint",
+        "activityType": "hiking",
+        "wishKinds": [
+          "viewpoint"
+        ]
+      },
+      "fixture": {
+        "name": "Banff",
+        "countryCode": "CA",
+        "scenario": "bad_snap"
+      },
+      "end": {
+        "latitude": 51.202,
+        "longitude": -115.545
+      }
+    },
+    {
+      "id": "singapore-tropical",
+      "prompt": "Walk a tropical loop near MacRitchie in Singapore with a waterfall",
+      "locale": "en",
+      "anchor": {
+        "latitude": 1.349,
+        "longitude": 103.827
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "waterfall"
+        ]
+      },
+      "fixture": {
+        "name": "Singapore",
+        "countryCode": "SG",
+        "scenario": "unavailable"
+      }
+    },
+    {
+      "id": "royal-national-park",
+      "prompt": "Coast loop near Bundeena in Royal National Park with a waterfall",
+      "locale": "en",
+      "anchor": {
+        "latitude": -34.085,
+        "longitude": 151.151
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "waterfall"
+        ]
+      },
+      "fixture": {
+        "name": "Bundeena",
+        "countryCode": "AU",
+        "scenario": "empty"
+      }
+    },
+    {
+      "id": "aysen-rural",
+      "prompt": "Rural loop near Villa Cerro Castillo in Aysén with a waterfall",
+      "locale": "en",
+      "anchor": {
+        "latitude": -46.123,
+        "longitude": -72.148
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "waterfall"
+        ]
+      },
+      "fixture": {
+        "name": "Villa Cerro Castillo",
+        "countryCode": "CL",
+        "scenario": "other_highlight"
+      }
+    },
+    {
+      "id": "glen-nevis",
+      "prompt": "Hiking loop in Glen Nevis with a waterfall",
+      "locale": "en",
+      "anchor": {
+        "latitude": 56.78,
+        "longitude": -5.05
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "waterfall"
+        ]
+      },
+      "fixture": {
+        "name": "Fort William",
+        "countryCode": "GB",
+        "scenario": "review_failure"
+      }
+    },
+    {
+      "id": "unknown-place",
+      "prompt": "Hiking loop from Fixture Unknown Place in Iceland with a viewpoint",
+      "locale": "en",
+      "anchor": {
+        "latitude": 64.148,
+        "longitude": -21.94
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "viewpoint"
+        ]
+      },
+      "fixture": {
+        "name": "Fixture Unknown Place",
+        "countryCode": "IS",
+        "scenario": "missing"
+      }
+    }
+  ]
+}

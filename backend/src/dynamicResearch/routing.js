@@ -87,7 +87,8 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       // A provider-confirmed missing connection is itinerary feedback, not a service outage.
       // The state machine may ask the model for a distinct revision inside the same route budget.
       if (!signal?.aborted && error instanceof RouteError && error.code === 'route_not_found') {
-        return {accepted:false,reasonCode:'route_connection_not_found'};
+        return {accepted:false,reasonCode:error.providerReason==='outside_coverage'?'route_area_outside_coverage':
+          error.providerReason==='point_not_found'?'route_point_not_found':'route_connection_not_found'};
       }
       throw error;
     }
@@ -118,6 +119,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       const backtrackingEvidence=quality.backtrackingEvidence&&!flatGeometryStatisticsConflict(path)?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
       const waypointFailures=safeWaypointFailures(quality.waypointFailures);
       return {accepted:false,reasonCode:quality.reasonCode,
+        ...(waypointFailures?.some(row=>row.role!=='stop'&&row.reasonCode==='waypoint_snap_exceeded')?{anchorOutOfRange:true}:{}),
         ...(waypointFailures&&!flatGeometryStatisticsConflict(path)?{waypointFailures}:{}),
         ...(Number.isFinite(quality.rejectedCandidateDistanceMeters)&&!flatGeometryStatisticsConflict(path)
           ?{rejectedCandidateDistanceMeters:quality.rejectedCandidateDistanceMeters}:{}),
@@ -125,6 +127,11 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
         ...(backtrackingEvidence?{backtrackingEvidence}:{}),
         ...(safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)?{waypointEvidence:safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)}:{}),
         ...(unreachedPlaceIds.length?{unreachedPlaceIds}:{})};
+    }
+    const coordinates=quality.path.points.coordinates;
+    const endpointDistance=(point,coordinate)=>distanceMeters(point,{longitude:coordinate[0],latitude:coordinate[1]});
+    if(endpointDistance(points[0],coordinates[0])>100||endpointDistance(points.at(-1),coordinates.at(-1))>100) {
+      return {accepted:false,reasonCode:'route_anchor_not_reached'};
     }
     if (flatGeometryStatisticsConflict(quality.path)) {
       return {accepted:false,reasonCode:'invalid_statistics'};
