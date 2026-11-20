@@ -15,7 +15,7 @@ export function osmSourceURL(id) {
  * record. It does NOT prove that every statement in the passage describes that place.
  * Other pages require independently extracted identity plus a named source passage.
  */
-export function reconcileRouteEvidence(web,{routeId,selectedPlaces,inspectedPlaces,sourceDocuments=[]}) {
+export function reconcileRouteEvidence(web,{routeId,selectedPlaces,inspectedPlaces,sourceDocuments=[],now=Date.now()}) {
   validateWebResearchEnvelope(web);
   if(typeof routeId!=='string'||!/^measured-[1-9][0-9]*$/.test(routeId)||
     !Array.isArray(selectedPlaces)||!selectedPlaces.length||selectedPlaces.length>3||
@@ -35,7 +35,7 @@ export function reconcileRouteEvidence(web,{routeId,selectedPlaces,inspectedPlac
   }
   const registry=new Map();
   for(const p of inspectedPlaces) {
-    if(p.source?.provider==='wikidata')assertWikidataPlace(p);
+    if(p.source?.provider==='wikidata')assertWikidataPlace(p,{now});
     if(registry.has(p.id)||!(p.source?.provider==='wikidata'||p.source?.provider==='openstreetmap'&&p.source.url===osmSourceURL(p.id))||
       typeof p.name!=='string'||!p.name.trim()||p.name.length>180||/[\u0000-\u001f<>]/.test(p.name))fail();
     registry.set(p.id,p);

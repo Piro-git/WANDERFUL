@@ -507,7 +507,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       const coverage=wishCoverageFor(selected,measured);
       const routeId=`measured-${counts.routes}`,finalIds=selected.map(p=>p.id);
       const inspectedPlaces=[...selected,...[...consideredIds].filter(id=>!finalIds.includes(id)).slice(-(10-selected.length)).map(id=>places.get(id))];
-      const routeEvidence=webResearch&&selected.length?reconcileRouteEvidence(webResearch,{routeId,selectedPlaces:selected,inspectedPlaces,sourceDocuments:[...sourceDocuments.values()]}):null;
+      const routeEvidence=webResearch&&selected.length?reconcileRouteEvidence(webResearch,{routeId,selectedPlaces:selected,inspectedPlaces,sourceDocuments:[...sourceDocuments.values()],now:now()}):null;
       const finalWeb=webResearch?{...webResearch,...(routeEvidence?{routeEvidence}:{})}:null;
       const sourcedPlaces=await finalPlaces(selected);
       active();
@@ -922,7 +922,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                   for(const document of lookup.documents??[])if(sourceDocuments.size<3)sourceDocuments.set(document.url,document);
                 } catch { active(); /* Failed optional sources stay unconfirmed. */ }
               }
-              const routeEvidence=webResearch&&selected.length?reconcileRouteEvidence(webResearch,{routeId,selectedPlaces:selected,inspectedPlaces,sourceDocuments:[...sourceDocuments.values()]}):null;
+              const routeEvidence=webResearch&&selected.length?reconcileRouteEvidence(webResearch,{routeId,selectedPlaces:selected,inspectedPlaces,sourceDocuments:[...sourceDocuments.values()],now:now()}):null;
               const finalWeb=webResearch?{...webResearch,...(routeEvidence?{routeEvidence}:{})}:null;
               const localConditions=measured.localConditions??evaluateConditions(conditionSnapshot,{visitTime:request.plannedStartAt??null});
               const media=startMedia(selected);
