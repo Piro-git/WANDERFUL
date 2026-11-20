@@ -1,5 +1,6 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {distanceMeters,validCoordinate,safeLabel} from './places.js';
+import {WATERFALL_APPROACH_MAX_METERS} from './waterfallApproach.js';
 
 export const ACCESS_LIMITS=Object.freeze({places:80,elements:6000,responseBytes:262144,timeoutMs:8000,snapshotAgeMs:7*86400000});
 const osmID=/^osm:(node|way|relation):([1-9][0-9]{0,15})$/;
@@ -178,8 +179,9 @@ export function buildNearbyAccessQuery(places,{activityType='hiking'}={}) {
   const key=activityType==='biking'?'bicycle':'foot';
   // Hikes and trail runs also read untagged trails; the assessment drops restricted ones.
   const trails=activityType==='hiking'||activityType==='trailRunning';
-  const around=places.map(({coordinate:c})=>{
-    const area=`(around:${NEARBY_ACCESS_LIMITS.radiusMeters},${c.latitude.toFixed(7)},${c.longitude.toFixed(7)})`;
+  const around=places.map(({coordinate:c,category})=>{
+    const radius=trails&&category==='waterfall'?WATERFALL_APPROACH_MAX_METERS:NEARBY_ACCESS_LIMITS.radiusMeters;
+    const area=`(around:${radius},${c.latitude.toFixed(7)},${c.longitude.toFixed(7)})`;
     return `way${area}[highway][~"^(${key}|access)$"~"^(yes|designated|permissive)$"];${trails?`way${area}[highway~"^(path|track|bridleway)$"];`:''}`;
   }).join('');
   // Only nodes that can become a target (within the target radius) are read; the

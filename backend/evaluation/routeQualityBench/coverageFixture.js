@@ -27,6 +27,9 @@ export async function replayCoverage(backend=localBackend) {
     const {scenario,countryCode,name}=fixture;
     const badWeb=scenario==='invalid_web', missedFalls=scenario.startsWith('unreachable_falls');
     const approachFixture=scenario.startsWith('unreachable_falls_approach');
+    const distantFalls=scenario.endsWith('_out_of_range');
+    const mixedWishes=scenario.endsWith('_approach_mixed');
+    const noAlternatives=distantFalls||scenario==='unreachable_falls_no_alternatives';
     const point=(lat=0,lon=0)=>({latitude:anchor.latitude+lat,longitude:anchor.longitude+lon});
     const coordinates=loopSteps.map(([lat,lon])=>point(lat*(missedFalls?0.96:1),lon*(missedFalls?0.96:1)));
     const oneWay=expect.routeType==='pointToPoint';
@@ -34,14 +37,16 @@ export async function replayCoverage(backend=localBackend) {
     const primaryKind=expect.wishKinds[0];
     const kind=scenario==='other_highlight'?'rock':missedFalls?'viewpoint':primaryKind;
     const stopCoordinates=oneWay?[point(0.0125,0.0125)]:[coordinates[1],coordinates[2],coordinates[3]];
-    const elements=stopCoordinates.map((p,i)=>({
+    const viewpoint=point(0.026);
+    const elements=(mixedWishes?[viewpoint]:stopCoordinates).map((p,i)=>({
       type:'node',id:i+10,version:1,timestamp,lat:p.latitude,lon:p.longitude,
       tags:{...tagsByKind[kind],name:`Fixture ${kind} ${i+1}`,
         ...(scenario==='regional'&&i===0?{image:'File:Coverage fixture.jpg'}:{})}
     }));
     const requests=[];
-    const offTrail=[point(-0.0021,0.024),point(0.024,0.0335)];
-    const junctions=stopCoordinates.map((p,i)=>({type:'node',id:100+i,version:1,timestamp,lat:p.latitude,lon:p.longitude}));
+    const offTrail=distantFalls?[point(-0.006196,0.024),point(0.024,0.033624)]:[point(-0.0021,0.024),point(0.024,0.0335)];
+    const returnJunction=point(0.004,0.024);
+    const junctions=[...stopCoordinates,returnJunction].map((p,i)=>({type:'node',id:100+i,version:1,timestamp,lat:p.latitude,lon:p.longitude}));
     const trailWays=junctions.flatMap(({id},i)=>[0,1].map((side)=>({type:'way',id:200+2*i+side,version:1,timestamp,
       nodes:[id,300+2*i+side],tags:{highway:'path'}})));
     const entityRows=offTrail.map((p,i)=>Object.fromEntries(Object.entries({
@@ -75,7 +80,7 @@ export async function replayCoverage(backend=localBackend) {
         const query=new URLSearchParams(init.body).get('data');
         if(approachFixture&&query.includes('node(w.paths)->.all'))return response([...junctions,...trailWays]);
         const requested=Object.entries(tagsByKind[kind]).every(([key,value])=>query.includes(`["${key}"="${value}"]`));
-        return response(requested&&!['empty','regional','unreachable_falls_no_alternatives'].includes(scenario)?elements:[]);
+        return response(requested&&!noAlternatives&&!['empty','regional'].includes(scenario)?elements:[]);
       }
       if(host==='query.wikidata.org') {
         if(['unavailable','mixed'].includes(scenario))return new Response(null,{status:503});
@@ -86,7 +91,7 @@ export async function replayCoverage(backend=localBackend) {
       if(host==='api.geoapify.com') {
         if(scenario==='unavailable')return new Response(null,{status:503});
         const body=JSON.parse(init.body);
-        const known=scenario!=='unreachable_falls_no_alternatives'&&kind==='viewpoint'&&body.categories.includes('tourism.attraction.viewpoint');
+        const known=!noAlternatives&&kind==='viewpoint'&&body.categories.includes('tourism.attraction.viewpoint');
         return Response.json({type:'FeatureCollection',features:known?elements.map(e=>({type:'Feature',properties:{
           lat:e.lat,lon:e.lon,datasource:{sourcename:'openstreetmap',raw:{...e.tags,osm_type:'n',osm_id:e.id}}
         }})):[]});
@@ -121,13 +126,19 @@ export async function replayCoverage(backend=localBackend) {
         let snapped=routeRequest.points;
         if(missedFalls&&routeRequest.points.some(p=>offTrail.some(q=>distanceMeters(p,q)<1))) {
           const [a,b,c]=coordinates;
-          // 234 m and 835 m snaps with a largely retraced itinerary.
+          // 234 m and 835 m snaps (689 m and 846 m in the out-of-range case).
           path=[a,point(0.006),point(0.005,0.006),a,b,c,b,a];
           snapped=[a,...routeRequest.points.slice(1,-1).map(p=>distanceMeters(p,offTrail[0])<1?b:
             distanceMeters(p,offTrail[1])<1?c:p),a];
-        } else if(approachFixture&&scenario.endsWith('_backtracking')&&distanceMeters(routeRequest.points[1],coordinates[1])<1) {
+        } else if(approachFixture&&routeRequest.points.some(p=>distanceMeters(p,returnJunction)<1)) {
+          const [a,b,c,d]=coordinates;
+          if(scenario.endsWith('_backtracking'))path=[a,b,returnJunction,c,returnJunction,b,a];
+          else path=[a,b,returnJunction,c,d,a];
+          if(distanceMeters(routeRequest.points[1],returnJunction)<1)path.reverse();
+        }
+        if(mixedWishes&&routeRequest.points.some(p=>distanceMeters(p,viewpoint)<1)) {
           const [a,b,c]=coordinates;
-          path=[a,b,c,b,a];
+          path=[a,b,returnJunction,c,viewpoint,a];
         }
         if(!oneWay&&routeRequest.points[1]?.longitude===anchor.longitude)path=[...path].reverse();
         if(scenario==='bad_snap')path=[point(-0.0011),point(0.0003,0.0003),...path.slice(1)];
@@ -142,6 +153,7 @@ export async function replayCoverage(backend=localBackend) {
       const request=researchRequest({...testCase,anchor:start.coordinate},{...expect,
         startLocationQuery:name,targetDistanceKm:badWeb||missedFalls?10:null,
         ...(badWeb||missedFalls?{desiredFeatures:['Water'],understanding:{wishes:[badWeb?'Wasserfall':'waterfalls'],
+          ...(mixedWishes?{wishKinds:expect.wishKinds}:{}),
           ...(scenario.endsWith('_required')?{mustVisitPlaces:['Fixture entity waterfall 1']}:{})}}:
           {understanding:{wishKinds:expect.wishKinds}})},
         {researchMode:badWeb||missedFalls?'web_and_map':'mapped_places'});
@@ -172,7 +184,7 @@ export async function replayCoverage(backend=localBackend) {
         interact:async history=>{
           if(badWeb&&JSON.stringify(history).includes('Fixture discovery text.'))throw new Error('unverified_web_reached_selection');
           if(turn++||scenario==='other_highlight'||!found.length)return {steps:[]};
-          const placeIds=found.map(p=>p.id).sort();
+          const placeIds=found.filter(p=>!mixedWishes||p.category==='waterfall').map(p=>p.id).sort();
           return {steps:[{type:'function_call',name:'route_itinerary',id:'fixture-route',arguments:{placeIds,
             ...(scenario.endsWith('_required')?{requiredPlaceIds:[placeIds[0]]}:{})}}]};
         }
@@ -191,6 +203,7 @@ export async function replayCoverage(backend=localBackend) {
         result.limitations=plan.limitations;
         result.stopVisits=plan.stopVisits;
         result.stopPlaces=plan.places;
+        result.shapingTargets=plan.circuitEvidence?.shapingTargets.map(p=>p.id);
       }
     } catch(error) {
       if(result.geocode==='not_run')result.geocode=error.code??'failure';

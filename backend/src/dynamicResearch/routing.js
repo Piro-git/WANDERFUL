@@ -6,6 +6,8 @@ import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeVali
 import {RouteError} from '../routing/routeErrors.js';
 import {assertWikidataPlace} from './wikidataPlaces.js';
 import {measuredWayShares} from './wayShares.js';
+import {promptLanguage} from './wishCoverage.js';
+import {WATERFALL_APPROACH_KIND,WATERFALL_APPROACH_MAX_METERS,waterfallApproachOffset,waterfallApproachText} from './waterfallApproach.js';
 
 export function prefersTrailWays(request) {
   return ['hiking','trailRunning'].includes(request.intent.activityType) &&
@@ -77,15 +79,19 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       if(constraints[key]!=null&&(!Number.isFinite(constraints[key])||constraints[key]<=0))throw new TypeError('invalid_research_constraints');
     }
     if(places.some(p=>p.access?.state==='excluded'))return {accepted:false,reasonCode:'access_excluded'};
-    for(const p of places)if(p.source?.provider==='wikidata'){assertWikidataPlace(p,{now:now()});if(p.access?.state==='documented'||p.access?.target||p.access?.evidence?.length||p.access?.routingTargets?.length)throw new TypeError('invalid_access_evidence');}
+    for(const p of places)if(p.source?.provider==='wikidata') {
+      assertWikidataPlace(p,{now:now()});
+      // Nearby OSM junctions are independent shaping evidence, not access to the entity.
+      if(p.access?.state==='documented'||p.access?.target||p.access?.evidence?.length)throw new TypeError('invalid_access_evidence');
+    }
     const targets=places.map(routingTargetForPlace);
     const points=[request.anchor,...targets,intent.routeType==='loop'?request.anchor:request.end];
     const targetEvidence=index=>{
       const place=places[index-1],target=targets[index-1];
       if(!place)return safeWaypointTarget({kind:'endpoint',accessState:'not_applicable',sourceOffsetMeters:0,poiVisitConfirmed:false});
       const entrance=place.access?.state==='documented'&&place.access?.target?.kind==='entrance';
-      return safeWaypointTarget({kind:entrance?'mapped_entrance':place.source?.provider==='wikidata'?'poi_entity_coordinate':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
-        accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.coordinate,target),poiVisitConfirmed:false});
+      return safeWaypointTarget({kind:place.waterfallApproach?WATERFALL_APPROACH_KIND:entrance?'mapped_entrance':place.source?.provider==='wikidata'?'poi_entity_coordinate':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
+        accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.waterfallApproach?.coordinate??place.coordinate,target),poiVisitConfirmed:false});
     };
     const alternatives=usesTrailAlternatives(request,places);
     const routeRequest=validateRouteRequest({profile:intent.activityType==='biking'?'bike':'foot',routeType:intent.routeType,points,
@@ -194,13 +200,29 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       if(repeated.ratio>0.02)return rejected('repeated_path_excluded');
     }
     if(target!=null&&(path.distance<target*1000*0.8||path.distance>target*1000*1.3))return rejected('soft_distance_deviation');
+    const waterfallVisits=new Map(),waterfallLimitations=[];
+    for(const [index,point] of places.entries()) {
+      const waterfall=point.waterfallApproach;
+      if(!waterfall)continue;
+      const snapped=providerSnappedPoints(path,providerResponse,points.length)?.[index+1];
+      const offset=waterfallApproachOffset(waterfall.coordinate,point.coordinate);
+      const snappedOffset=snapped?waterfallApproachOffset(waterfall.coordinate,snapped):null;
+      // The mapped junction and GraphHopper's routed approach both fit the cap,
+      // even with the ordinary waypoint-to-geometry tolerance.
+      if(offset===null||snappedOffset===null||Math.max(offset,snappedOffset)+quality.waypointChecks[index+1].routeApproachMeters>WATERFALL_APPROACH_MAX_METERS)
+        return rejected('place_approach_too_far');
+      const meters=Math.round(offset);
+      waterfallVisits.set(point.id,{placeId:point.id,waterfallId:waterfall.id,targetKind:WATERFALL_APPROACH_KIND,
+        targetReached:true,poiVisitConfirmed:false,targetCoordinate:point.coordinate,straightLineOffsetMeters:meters});
+      waterfallLimitations.push(waterfallApproachText(promptLanguage(request),waterfall.name,meters));
+    }
     const approached=places.some(p=>p.bikeApproach);
-    return {accepted:true,stopVisits:places.map(p=>p.bikeApproach
+    return {accepted:true,stopVisits:places.map(p=>waterfallVisits.get(p.id)??(p.bikeApproach
         ?{placeId:p.id,targetKind:'bike_network_point',targetReached:true,poiVisitConfirmed:false,
           targetCoordinate:{...p.bikeApproach.coordinate},straightLineOffsetMeters:p.bikeApproach.straightLineOffsetMeters}
-        :{placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false}),geometryProvider:'graphhopper',path:quality.path,statistics,waypointChecks:quality.waypointChecks,
+        :{placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false})),geometryProvider:'graphhopper',path:quality.path,statistics,waypointChecks:quality.waypointChecks,
       metrics:quality.metrics,limitations:['Routes are planning aids. Check weather, local rules, trail conditions and water availability.',
-        'Mapped place categories do not verify current views, access or safety.',...(approached?[BIKE_STOP_APPROACH.limitation]:[])],
+        'Mapped place categories do not verify current views, access or safety.',...(approached?[BIKE_STOP_APPROACH.limitation]:[]),...waterfallLimitations],
       explanation:target==null?'Gemini selected and ordered sourced places. GraphHopper calculated the route.':
         `Gemini selected and ordered sourced places. GraphHopper measured ${(path.distance/1000).toFixed(1)} km against your requested ${target} km.`};
     }
