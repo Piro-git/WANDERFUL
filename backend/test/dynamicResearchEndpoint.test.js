@@ -163,3 +163,15 @@ test('schema 3 returns a specific coverage message without exposing provider tex
  assert.deepEqual(result,{statusCode:422,payload:{error:{code:'research_no_acceptable_route',
   message:'The routing provider does not cover the requested area. Choose a different start or destination.'}}});
 });
+
+for(const [locale,message] of [
+ ['en','The checked loop routes could not reach the requested stops on this activity’s routing network. Try other stops or a nearby trailhead.'],
+ ['de','Die geprüften Rundrouten konnten die gewünschten Stopps auf dem Wegenetz für diese Aktivität nicht erreichen. Versuche andere Stopps oder einen anderen Startpunkt.']
+])test(`schema 3 explains unreachable loop stops in ${locale} after a model gives up`,async()=>{
+ const f=fixture();
+ const dependencies=f.options.dynamicResearchDependencies,interact=dependencies.interact;
+ dependencies.interact=(...args)=>f.counts().turn<2?interact(...args):{steps:[]};
+ dependencies.route=async()=>({accepted:false,reasonCode:'waypoint_snap_exceeded',unreachedPlaceIds:['osm:node:1']});
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,locale});
+ assert.deepEqual(result,{statusCode:422,payload:{error:{code:'research_no_acceptable_route',message}}});
+});

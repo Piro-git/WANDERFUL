@@ -6,8 +6,8 @@ import {routeApproach} from '../src/dynamicResearch/wishCoverage.js';
 const outcomes=new Map((await replayCoverage()).map(row=>[row.id,row]));
 
 test('worldwide replay retains the Harz control and routes sourced stops in the expected fixtures',()=>{
-  assert.equal(outcomes.size,15);
-  assert.equal([...outcomes.values()].filter(row=>row.route==='accepted').length,10);
+  assert.equal(outcomes.size,17);
+  assert.equal([...outcomes.values()].filter(row=>row.route==='accepted').length,11);
   const harz=outcomes.get('harz-ilsenburg');
   assert.deepEqual(harz.sources,['fixture.supabase.co']);
   assert.equal(harz.photo,'licensed');
@@ -21,6 +21,38 @@ test('worldwide replay retains the Harz control and routes sourced stops in the 
     assert.equal(row.review,'quality_model/complete',id);
   }
   assert.equal(outcomes.get('kyoto-hike').geocode,'resolved');
+  assert.deepEqual(outcomes.get('kyoto-hike').wishes,['viewpoint=on_route:-']);
+  assert.equal(outcomes.get('kyoto-hike').review,'quality_model/complete');
+});
+
+test('Stubai still routes mapped waterfalls when staged URL readback is invalid',()=>{
+  const row=outcomes.get('stubai-waterfalls');
+  assert.equal(row.route,'accepted');
+  assert.equal(row.webResearch,'unavailable');
+  assert.deepEqual(row.routeAttempts,['accepted']);
+  assert.deepEqual(row.wishes,['waterfall=on_route:-']);
+  assert.ok(row.stops.every(kind=>kind==='waterfall'));
+});
+
+test('Yosemite recovers with other mapped stops or explains why the waterfall loop could not be checked',()=>{
+  const recovered=outcomes.get('yosemite-unreachable-falls');
+  const rejected=outcomes.get('yosemite-unreachable-falls-no-alternatives');
+  for(const row of [recovered,rejected]) {
+    const {waypointFailures,backtrackingEvidence,targetEvidence}=row.routingEvidence;
+    assert.deepEqual(waypointFailures.map(f=>Math.round(f.distanceMeters)),[234,835]);
+    assert.ok(waypointFailures.every(f=>f.thresholdMeters===100&&f.role==='stop'));
+    assert.ok(backtrackingEvidence.ratio>=0.78&&backtrackingEvidence.ratio<=0.90);
+    assert.equal(backtrackingEvidence.threshold,0.45);
+    assert.equal(targetEvidence.kind,'poi_entity_coordinate');
+  }
+  assert.equal(recovered.route,'accepted');
+  assert.deepEqual(recovered.routeAttempts,['waypoint_snap_exceeded','accepted']);
+  assert.equal(recovered.webResearch,'initial_search_with_verified_reads');
+  assert.ok(recovered.stops.length>=2&&recovered.stops.every(kind=>kind==='viewpoint'));
+  assert.deepEqual(recovered.wishes,['waterfall=not_on_route:routing_failed']);
+  assert.equal(rejected.route,'rejected');
+  assert.deepEqual(rejected.routeAttempts,['waypoint_snap_exceeded']);
+  assert.equal(rejected.failure,'route_stops_unreachable');
 });
 
 test('coverage replay distinguishes unavailable sources, a checked miss and unusable geometry',()=>{

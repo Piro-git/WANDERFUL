@@ -50,7 +50,7 @@
       "fixture": {
         "name": "Neustift im Stubaital",
         "countryCode": "AT",
-        "scenario": "no_key"
+        "scenario": "invalid_web"
       }
     },
     {
@@ -77,6 +77,58 @@
         "name": "Yosemite Valley",
         "countryCode": "US",
         "scenario": "overpass"
+      }
+    },
+    {
+      "id": "yosemite-unreachable-falls",
+      "prompt": "Hike a loop in Yosemite Valley with a waterfall",
+      "locale": "en",
+      "anchor": {
+        "latitude": 37.74,
+        "longitude": -119.59
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "waterfall"
+        ]
+      },
+      "fixture": {
+        "name": "Yosemite Valley",
+        "countryCode": "US",
+        "scenario": "unreachable_falls"
+      }
+    },
+    {
+      "id": "yosemite-unreachable-falls-no-alternatives",
+      "prompt": "Hike a loop in Yosemite Valley with a waterfall",
+      "locale": "en",
+      "anchor": {
+        "latitude": 37.74,
+        "longitude": -119.59
+      },
+      "tags": [
+        "coverage",
+        "loop",
+        "hiking"
+      ],
+      "expect": {
+        "routeType": "loop",
+        "activityType": "hiking",
+        "wishKinds": [
+          "waterfall"
+        ]
+      },
+      "fixture": {
+        "name": "Yosemite Valley",
+        "countryCode": "US",
+        "scenario": "unreachable_falls_no_alternatives"
       }
     },
     {
