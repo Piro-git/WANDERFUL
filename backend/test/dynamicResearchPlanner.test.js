@@ -203,3 +203,22 @@ test('access cancellation and source budget exhaustion cannot bypass cancellatio
  const controller=new AbortController();controller.abort();
  await assert.rejects(planDynamicResearch(request,deps,{signal:controller.signal}),{code:'request_cancelled'});
 });
+test('a name past the resolution budget is never a made-up requirement and spent lookups are no longer offered',async()=>{
+ const named=(id,name)=>call(id,'resolve_named_place',{name,radiusMeters:5000});
+ const plan=async understanding=>{
+  const deps=dependencies([[search(),named('n1','One'),named('n2','Two'),named('n3','Three'),named('n4','Distant Tower')],[route('r',['1'])]]);
+  const offered=[];const interact=deps.interact;
+  deps.interact=async(history,options)=>{offered.push({lookups:options.allowLookups,searches:options.allowSearches});return interact(history,options);};
+  deps.resolve=async()=>({state:'no_match_in_region'});
+  const limits={...DYNAMIC_LIMITS,searches:1};
+  return {result:await planDynamicResearch({...request,...(understanding?{understanding}:{})},deps,{limits}),deps,offered};
+ };
+ const own=await plan(null);
+ assert.equal(own.result.counts.routes,1,'a model-chosen name past the budget does not block the route');
+ assert.ok(!JSON.stringify(own.result.wishCoverage??{}).includes('Distant Tower'),'never shown as a requested destination');
+ assert.deepEqual(own.offered,[{lookups:true,searches:true},{lookups:false,searches:false}]);
+ const asked=await plan({mustVisitPlaces:['Distant Tower'],companions:[],wishes:[]});
+ const item=asked.result.wishCoverage.items.find(i=>i.wish==='Distant Tower');
+ assert.equal(item.status,'not_checked');assert.equal(item.reason,'not_searched','not looked up, not a source outage');
+ assert.ok(JSON.stringify(asked.deps.seen[1]).includes('requiredDestinationUnconfirmed'));
+});

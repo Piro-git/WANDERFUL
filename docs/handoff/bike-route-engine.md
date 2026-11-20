@@ -95,8 +95,11 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    `resolve_named_place` ended the whole plan. A model lookup (search or name resolution) past its
    budget now returns `lookup_budget_exhausted` as tool feedback, with the instruction to route with
    the places already found; the diagnostic budget stays recorded if the plan still fails. A required
-   name skipped this way is reported unconfirmed (`unavailable`), never invented. `npm test`: 2414
-   tests, 2396 passed, 0 failed. Next after deploy: rerun Utrecht on the lane.
+   name skipped this way is never invented. Review fix: the model marks names required by default, so
+   only a name the user gave (`mustVisitPlaces`) stays a requirement, reported `not_checked` /
+   `not_searched` (not a source outage); a model-chosen name is simply not added and cannot block the
+   plan. With both lookup budgets spent the model is offered only `route_itinerary`. `npm test`: 2415
+   tests, 2397 passed, 0 failed. Next after deploy: rerun Utrecht on the lane.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 
