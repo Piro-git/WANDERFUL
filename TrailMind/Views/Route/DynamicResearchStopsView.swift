@@ -32,6 +32,11 @@ struct DynamicResearchStopsView: View {
                         } else {
                             Text("\(index + 1). \(stop.name)").font(.wanderfulRowTitle)
                         }
+                        if let approach = stop.bikeApproach {
+                            Text("The ride reaches the nearest rideable point, \(approach.straightLineOffsetMeters) m from this stop in a straight line. The rest is not part of the route.")
+                                .font(.caption).foregroundStyle(theme.inkSecondary)
+                                .accessibilityIdentifier("route.stop.bikeApproach.\(index + 1)")
+                        }
                         if let access = stop.access, access.state == .documented {
                             Text(LocalizedStringKey(access.target?.kind == "entrance"
                                  ? "Route to a mapped entrance. Visiting the place itself is not confirmed."

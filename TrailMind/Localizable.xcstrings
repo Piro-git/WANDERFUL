@@ -755,6 +755,7 @@
     "CURRENT ROUTE" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "AKTUELLE ROUTE" } } } },
     "Choose only what feels useful. “I don’t know yet” stays unknown." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Wähle nur, was dir hilfreich erscheint. „Weiß ich noch nicht“ bleibt offen." } } } },
     "End Route Guidance" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Routenführung beenden" } } } },
+    "The ride reaches the nearest rideable point, %lld m from this stop in a straight line. The rest is not part of the route." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Die Route führt bis zum nächsten befahrbaren Punkt, %lld m Luftlinie von diesem Stopp. Der Rest gehört nicht zur Route." } } } },
     "Entrance is " : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Eingang ist " } } } },
     "MUST-HAVE" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "MUSS DABEI SEIN" } } } },
     "Onboarding progress" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Einrichtungsfortschritt" } } } },

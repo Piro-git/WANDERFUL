@@ -49,7 +49,8 @@ export function betterCharacter(a,b) {
   return false;
 }
 const samePoint=(a,b)=>a.latitude===b.latitude&&a.longitude===b.longitude;
-const keyOf=stops=>JSON.stringify(stops.map(p=>p.id));
+// A stop routed to its bike-network point is a different measurement than the stop itself.
+const keyOf=stops=>JSON.stringify(stops.map(p=>p.bikeApproach?`${p.id}@bike_network_point`:p.id));
 const cancelled=()=>Object.assign(new Error('request_cancelled'),{code:'request_cancelled'});
 
 // This is a bounded proposal builder, not an OSM path solver. Only GraphHopper
@@ -232,6 +233,20 @@ export function createDynamicCircuitRouter({route}) {
         }
         // Mostly streets, a retraced return or more climb than asked: remember it and try a
         // distinct circuit; an accepted route is never lost.
+        continue;
+      }
+      // A ride's stop off the bike network: while nothing is accepted, route the same itinerary
+      // once more to where the provider joined each missed stop to the network, before leaving
+      // any stop out. Only when that covers every missed stop; the response then says so.
+      const approaches=new Map((measured.bikeApproaches??[]).map(a=>[a.placeId,a]));
+      const missed=measured.unreachedPlaceIds??[];
+      const endpointMissed=(measured.waypointFailures??[]).some(f=>f.role==='start'||f.role==='end')||['start','end'].includes(measured.waypointEvidence?.role);
+      if(!best&&!endpointMissed&&BIKE_TRIM_REASONS.includes(measured.reasonCode)&&missed.length&&missed.every(id=>approaches.has(id))) {
+        const approach=p=>approaches.has(p.id)&&!p.bikeApproach?{...p,bikeApproach:{coordinate:approaches.get(p.id).coordinate,
+          straightLineOffsetMeters:approaches.get(p.id).straightLineOffsetMeters}}:p;
+        places=places.map(approach);
+        const stops=pointCandidate.stops.map(approach);
+        pointCandidate={stops,key:keyOf(stops),shaped:pointCandidate.shaped};
         continue;
       }
       for(const id of measured.unreachedPlaceIds??[])failed.add(id);

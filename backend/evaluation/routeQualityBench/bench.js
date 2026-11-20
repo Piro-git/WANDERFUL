@@ -36,7 +36,7 @@ export function selectCases(cases,{ids=[],tags=[],limit}={}) {
 // The research request the app would send for this intent (DynamicResearchPlanningClient.requestBody).
 // Differences that remain: the app derives hard avoidances from its own prompt patterns and may
 // apply a saved hiking profile; the bench sends neither.
-export function researchRequest(caseDef,intent,{researchMode='web_and_map'}={}) {
+export function researchRequest(caseDef,intent,{researchMode='web_and_map',clientFeatures=[]}={}) {
   const routeType=intent.routeType??(caseDef.end?'pointToPoint':'loop');
   // The app asks for the place when the intent step names none; the bench does not guess one.
   const locationName=intent.startLocationQuery??intent.regionQuery??null;
@@ -48,6 +48,8 @@ export function researchRequest(caseDef,intent,{researchMode='web_and_map'}={}) 
     ...(u.requiredWishKinds?.length?{requiredWishKinds:u.requiredWishKinds}:{}),...(u.namedTrails?.length?{namedTrails:u.namedTrails}:{})};
   return validateDynamicRequest({schemaVersion:3,parserSource:'remoteAI',prompt:caseDef.prompt,locale:caseDef.locale,plannedStartAt:null,
     researchMode,...(researchMode==='web_and_map'?{locationName}:{}),
+    // Sent only when asked for: a deployed backend without the field rejects it.
+    ...(clientFeatures.length?{clientFeatures}:{}),
     anchor:caseDef.anchor,end:routeType==='pointToPoint'?caseDef.end??null:null,
     intent:{activityType:ACTIVITIES.has(intent.activityType)?intent.activityType:'hiking',routeType,targetDistanceKm:target,
       difficulty:['easy','moderate','hard'].includes(intent.difficulty)?intent.difficulty:null,
@@ -133,7 +135,7 @@ export function bikeMetrics(path) {
 const safeCode=error=>{const code=error?.code??error?.message;return typeof code==='string'&&/^[a-z0-9_]{2,80}$/.test(code)?code:'unclassified';};
 const safeStage=error=>typeof error?.privatePlannerStage==='string'&&/^[a-z_]{2,60}$/.test(error.privatePlannerStage)?error.privatePlannerStage:null;
 
-export async function runCase(caseDef,{parseIntent,plan,now=Date.now,researchMode='web_and_map',timeoutMs=180000}) {
+export async function runCase(caseDef,{parseIntent,plan,now=Date.now,researchMode='web_and_map',clientFeatures=[],timeoutMs=180000}) {
   const started=now(),base={id:caseDef.id,tags:caseDef.tags};
   let intent;
   try{intent=await parseIntent({prompt:caseDef.prompt,locale:caseDef.locale});}
@@ -143,7 +145,7 @@ export async function runCase(caseDef,{parseIntent,plan,now=Date.now,researchMod
   const withIntent={...base,intentMs,parserSource:intent?.parserSource??null,understanding:{passed:understanding.filter(c=>c.pass).length,total:understanding.length,
     failed:understanding.filter(c=>!c.pass)}};
   let request;
-  try{request=researchRequest(caseDef,intent,{researchMode});}
+  try{request=researchRequest(caseDef,intent,{researchMode,clientFeatures});}
   catch(error){return {...withIntent,state:'request_invalid',failureCode:safeCode(error),elapsedMs:now()-started};}
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
   const planStarted=now();
