@@ -2055,6 +2055,11 @@ struct IntentUnderstanding: Hashable, Sendable {
         case children, dog, seniors, stroller, wheelchair, beginners
     }
 
+    /// The kind of bike the user named. The backend picks the route variant that suits it.
+    enum BikeType: String, CaseIterable, Hashable, Sendable {
+        case touring, road, gravel, mtb
+    }
+
     let summary: String?
     let mustVisitPlaces: [String]
     let companions: [Companion]
@@ -2069,12 +2074,17 @@ struct IntentUnderstanding: Hashable, Sendable {
     let maximumDistanceKm: Double?
     let maximumDurationMinutes: Double?
     let maximumElevationGainMeters: Double?
+    /// Only for rides, and only when the user named a bike; nil means "not stated".
+    let bikeType: BikeType?
+    /// True for an e-bike or pedelec, false for a ride stated without one, nil when unstated.
+    let bikeAssist: Bool?
 
     init(summary: String? = nil, mustVisitPlaces: [String] = [], companions: [Companion] = [],
          wishes: [String] = [], wishKinds: [WishKind] = [], requiredWishKinds: [WishKind] = [],
          namedTrails: [String] = [],
          maximumDistanceKm: Double? = nil, maximumDurationMinutes: Double? = nil,
-         maximumElevationGainMeters: Double? = nil) {
+         maximumElevationGainMeters: Double? = nil,
+         bikeType: BikeType? = nil, bikeAssist: Bool? = nil) {
         self.summary = summary
         self.mustVisitPlaces = mustVisitPlaces
         self.companions = companions
@@ -2085,6 +2095,8 @@ struct IntentUnderstanding: Hashable, Sendable {
         self.maximumDistanceKm = maximumDistanceKm
         self.maximumDurationMinutes = maximumDurationMinutes
         self.maximumElevationGainMeters = maximumElevationGainMeters
+        self.bikeType = bikeType
+        self.bikeAssist = bikeAssist
     }
 
     var hasPlanningDetails: Bool {

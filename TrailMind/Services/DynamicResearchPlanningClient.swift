@@ -403,6 +403,14 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         // A ride may reach a stop off the bike network at its nearest rideable point; this client
         // verifies and shows that. Other activities send no field and keep the strict stop shape.
         if request.activityType == .biking { body["clientFeatures"] = ["bike_stop_approach"] }
+        // The bike the user named picks the fitting route variant (road: paved, gravel: firm
+        // unpaved). Rides only, and only when the intent step stated it; otherwise the backend
+        // reads the prompt.
+        if request.activityType == .biking, var intent = body["intent"] as? [String: Any] {
+            if let bikeType = context.understanding?.bikeType { intent["bikeType"] = bikeType.rawValue }
+            if let bikeAssist = context.understanding?.bikeAssist { intent["bikeAssist"] = bikeAssist }
+            body["intent"] = intent
+        }
         if let understanding = context.understanding {
             var restated: [String: Any] = [
                 "mustVisitPlaces": understanding.mustVisitPlaces,

@@ -100,6 +100,12 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    `not_searched` (not a source outage); a model-chosen name is simply not added and cannot block the
    plan. With both lookup budgets spent the model is offered only `route_itinerary`. `npm test`: 2415
    tests, 2397 passed, 0 failed. Next after deploy: rerun Utrecht on the lane.
+   iOS bike forwarding (branch `claude/ios-bike-type`): the app decodes `bikeType` / `bikeAssist` from
+   the intent step, keeps them in `IntentUnderstanding` (which every planning step already carries)
+   and sends them in the research `intent` for rides only. Unknown bike types are skipped; walks never
+   carry them; without a stated bike the backend keeps reading the prompt. iOS tests
+   (IntentUnderstanding, DynamicResearchPlanningClient, GlobalFixesAcceptance): 49 passed, 0 failed.
+   Measurement of PR #38 (Utrecht) plus 8 new bike cases is scheduled for 2026-11-21 08:00 CET.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 
