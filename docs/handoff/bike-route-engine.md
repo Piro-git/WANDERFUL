@@ -78,6 +78,13 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    signal trap in a cloned simulator and its serial rerun could not start (simulator service died); it
    renders condition cards this branch does not touch. After deploy: rerun Münster and Salzburg with
    the flag; Utrecht's resolution budget is a separate issue.
+   Review fixes (Greptile): wish coverage no longer counts a stop reached only at its bike-network
+   point as a met wish; it is reported `not_on_route` / `routing_failed` with its measured distance and
+   is not offered again as a repair. Saved routes re-check a stored approach: the route must be a ride
+   and the point must lie on the saved path. `npm test`: 2405 tests, 2387 passed, 0 failed. iOS
+   (DynamicResearchPlanningClient, SavedRouteStore, WikimediaCommonsPhotoResolver, RoutePlanningEvidence):
+   113 passed, 1 failed. The failure is the existing `testNativeConditionCardsRenderAtStandardAndAccessibilitySizes`,
+   which crashes on a SwiftUI environment value its host does not inject; that view is untouched here.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 

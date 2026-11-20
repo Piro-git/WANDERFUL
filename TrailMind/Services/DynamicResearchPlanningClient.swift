@@ -610,7 +610,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         return approaches
     }
 
-    static func validateStoredEvidence(_ stops: [DynamicResearchStop]) throws {
+    /// `route` is the saved route these stops belong to. Without it (photo lookups) only the
+    /// stop records are checked; a bike-network point is then never shown as on a route.
+    static func validateStoredEvidence(_ stops: [DynamicResearchStop], on route: TrailRoute? = nil) throws {
         guard stops.count <= 3, Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
@@ -618,8 +620,15 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
             try stop.access?.validate(place: stop)
-            if let approach = stop.bikeApproach, !approach.isConsistent(with: stop.coordinate) {
-                throw OutdoorAdventurePlanningClientFailure.invalidResponse
+            if let approach = stop.bikeApproach {
+                guard approach.isConsistent(with: stop.coordinate) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+                if let route {
+                    // The same rule as a fresh response: a ride, and the point lies on the saved path.
+                    guard route.activity == .biking,
+                          RouteStopGeometry.firstPosition(of: approach.coordinate, on: route.path, maximumDistanceMeters: 100) != nil else {
+                        throw OutdoorAdventurePlanningClientFailure.invalidResponse
+                    }
+                }
             }
             if let photo = stop.photo { try validatePhoto(photo, stop: stop) }
         }

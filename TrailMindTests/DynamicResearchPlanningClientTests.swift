@@ -487,6 +487,15 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(stop.routeCoordinate.latitude, latitude)
         XCTAssertEqual(stop.coordinate.latitude, latitude + 0.00225, "the stop keeps its own mapped position")
         XCTAssertNoThrow(try BackendDynamicResearchPlanningClient.validateStoredEvidence([stop]))
+        XCTAssertNoThrow(try BackendDynamicResearchPlanningClient.validateStoredEvidence([stop], on: result.suggestion.route))
+        // A saved approach must still belong to a ride and lie on the saved path.
+        let walk = try BackendDynamicResearchPlanningClient.validate(Data(contentsOf: fixtureURL),
+            request: request, start: start, end: nil, context: .unspecified, now: now)
+        XCTAssertThrowsError(try BackendDynamicResearchPlanningClient.validateStoredEvidence([stop], on: walk.suggestion.route))
+        var moved = stop
+        moved.bikeApproach = BikeStopApproach(coordinate: DynamicResearchCoordinate(latitude: latitude + 0.00225 + 0.0018, longitude: longitude),
+                                              straightLineOffsetMeters: 200)
+        XCTAssertThrowsError(try BackendDynamicResearchPlanningClient.validateStoredEvidence([moved], on: result.suggestion.route))
         // A walk, an inconsistent offset or a missing visit never accepts a stop this far away.
         for (label, data, planning) in [("walk", try envelopeData(offset: offset), request),
                                         ("offset", try envelopeData(offset: offset + 40), ride),

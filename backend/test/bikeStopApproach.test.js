@@ -67,3 +67,22 @@ test('the request accepts only known, distinct client features', () => {
   for(const clientFeatures of [['unknown'],['bike_stop_approach','bike_stop_approach'],'bike_stop_approach'])
     assert.throws(()=>validateDynamicRequest({...body,clientFeatures}),/invalid_request/);
 });
+
+test('a stop reached only at its bike-network point is no fulfilled wish', async () => {
+  const {computeWishCoverage}=await import('../src/dynamicResearch/wishCoverage.js');
+  const castle={id:'osm:node:7',name:'Synthetic castle',category:'castle',coordinate:{latitude:50.00225,longitude:10}};
+  const request={prompt:'Radtour zur Burg',intent:{activityType:'biking',routeType:'pointToPoint',targetDistanceKm:null},
+    understanding:{mustVisitPlaces:[],companions:[],wishes:[],wishKinds:['castle']},constraints:{hardAvoidances:[]}};
+  const path=[[10,49.99],[10,50],[10.01,50]];
+  const visit={placeId:castle.id,targetKind:'bike_network_point',targetReached:true,poiVisitConfirmed:false,
+    targetCoordinate:{latitude:50,longitude:10},straightLineOffsetMeters:250};
+  const item=stopVisits=>computeWishCoverage({request,selectedPlaces:[castle],path,places:[castle],stopVisits,
+    statistics:{distanceMeters:1800}}).items.find(i=>i.id==='kind:castle');
+  const short=item([visit]);
+  assert.equal(short.status,'not_on_route');
+  assert.equal(short.reason,'routing_failed');
+  assert.equal(short.place.role,'candidate');
+  assert.ok(short.place.distanceFromRouteMeters>240&&short.place.distanceFromRouteMeters<260);
+  assert.deepEqual(short.candidateIds,[],'never offered again as a repair');
+  assert.equal(item([]).status,'on_route','an ordinary stop keeps counting');
+});

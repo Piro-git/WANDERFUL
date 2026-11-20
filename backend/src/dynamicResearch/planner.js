@@ -160,7 +160,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   };
   const circuitSelection=ids=>loopCircuitSelection(request,[...places.values()],ids,failedPlaces);
   const wishCoverageFor=(selected,measured)=>computeWishCoverage({request,selectedPlaces:selected,path:measured.path?.points?.coordinates,places:[...places.values()],
-    failedPlaces,searchedKinds,resolutionOutcomes,categorySourceUnavailable:deps.placeSourceState?.()==='named_fallback',statistics:measured.statistics,attempted:wishAttempts});
+    failedPlaces,searchedKinds,resolutionOutcomes,categorySourceUnavailable:deps.placeSourceState?.()==='named_fallback',statistics:measured.statistics,attempted:wishAttempts,stopVisits:measured.stopVisits??[]});
   // One application-side repair route with the same router, budgets, deadline and
   // local-condition checks as any model itinerary. Any failure keeps the first route.
   const measureWishRepair=async(ids,{reserveCandidate,onCandidate})=>{
