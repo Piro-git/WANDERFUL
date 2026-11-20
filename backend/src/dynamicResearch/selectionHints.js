@@ -1,4 +1,5 @@
 import {distanceMeters,validCoordinate,PLACE_LIMITS,PLACE_SEARCH_KINDS} from './places.js';
+import {requestedWishKinds} from './wishCoverage.js';
 
 // Structured wishes only, never a prompt regex or regional default. Older apps send
 // display labels ("Views"), newer ones raw values ("viewpoint"); forest, quiet and
@@ -20,7 +21,7 @@ export function initialPlaceSearch(request) {
   const features=request.preferences?.desiredFeatures,wishes=request.understanding?.wishKinds;
   if(features!==undefined&&(!Array.isArray(features)||features.length>16))return null;
   // Explicit understanding first, then the app's feature chips; at most six kinds.
-  const ordered=[...(Array.isArray(wishes)?wishes.slice(0,16):[]),...(features??[])].flatMap(featureKinds);
+  const ordered=[...(Array.isArray(wishes)?wishes.slice(0,16):[]),...requestedWishKinds(request),...(features??[])].flatMap(featureKinds);
   const kinds=[...new Set(ordered)].slice(0,6).sort();
   if(!kinds.length)return null;
   const requested=[request.intent?.targetDistanceKm,request.constraints?.maximumDistanceKm].find(km=>Number.isFinite(km)&&km>=1&&km<=100)??null;

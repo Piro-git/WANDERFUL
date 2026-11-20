@@ -6,6 +6,7 @@ import {distanceMeters,validCoordinate,safeLabel} from './places.js';
 // mapped fact, never a promise of scenery, access, opening hours or safety.
 export const WISH_COVERAGE_LIMITS=Object.freeze({kinds:8,places:3,trails:3,onRouteMeters:100,candidates:3});
 const KINDS=new Set(WISH_KINDS);
+const LEGACY_WATERFALL_WISHES=new Set(['waterfall','waterfalls','wasserfall','wasserfälle']);
 // A wished kind is met by these mapped categories. Kept narrow on purpose: an
 // alpine hut is not evidence of food, so `food` needs a mapped food record.
 const SATISFIES=Object.freeze({hut:['hut','alpine_hut','wilderness_hut']});
@@ -26,7 +27,9 @@ export function requestedWishKinds(request) {
   const explicit=Array.isArray(request?.understanding?.wishKinds)?request.understanding.wishKinds:[];
   const legacy=(Array.isArray(request?.preferences?.desiredFeatures)?request.preferences.desiredFeatures:[])
     .map(f=>typeof f==='string'?f.trim().toLowerCase():'').map(f=>f==='views'?'viewpoint':f);
-  return [...new Set([...explicit,...legacy].filter(k=>KINDS.has(k)))].slice(0,WISH_COVERAGE_LIMITS.kinds);
+  const restated=request?.understanding?.wishes;
+  const hasWaterfallWish=Array.isArray(restated)&&restated.some(wish=>typeof wish==='string'&&LEGACY_WATERFALL_WISHES.has(wish.trim().toLowerCase()));
+  return [...new Set([...explicit,...legacy,...(hasWaterfallWish?['waterfall']:[])].filter(k=>KINDS.has(k)))].slice(0,WISH_COVERAGE_LIMITS.kinds);
 }
 // Kinds the user stated as a requirement: a marked subset of the wished kinds.
 export function requiredWishKinds(request) {
