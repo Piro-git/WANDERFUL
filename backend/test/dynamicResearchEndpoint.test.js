@@ -89,9 +89,8 @@ test('failed model generation produces service failure and releases lease',async
 });
 
 for (const [code,status,expected] of [
- ['rate_limited',429,'rate_limited'], ['provider_unavailable',503,'research_unavailable'],
- ['provider_rejected',503,'research_unavailable'], ['invalid_response',503,'research_unavailable'],
- ['configuration_missing',503,'feature_unavailable'], ['timed_out',504,'timed_out'], ['cancelled',499,'cancelled']
+ ['rate_limited',429,'rate_limited'], ['provider_rejected',503,'research_unavailable'],
+ ['configuration_missing',503,'feature_unavailable'], ['cancelled',499,'cancelled']
 ]) test(`grounded provider ${code} retains its native service outcome and releases authorization`,async()=>{
  const f=fixture();let searches=0,routes=0;
  f.options.env={...env,DYNAMIC_WEB_RESEARCH_ENABLED:'true'};
@@ -105,13 +104,22 @@ for (const [code,status,expected] of [
  assert.equal(f.logs.at(-1).errorCode,expected);assert.ok(!JSON.stringify(result).includes('llm_planning_adapter_'));
 });
 
-test('unverified web evidence is unavailable, never an internal failure or fallback route',async()=>{
+for(const code of ['web_research_unverified','provider_unavailable','invalid_response','timed_out'])
+test(`optional web failure ${code} permits independent map evidence and still runs review`,async()=>{
  const f=fixture();f.options.env={...env,DYNAMIC_WEB_RESEARCH_ENABLED:'true'};
- f.options.dynamicResearchDependencies.reviewPlan=async()=>({decision:'complete',summary:'Fixture assessment.',remainingWishes:[],evidenceIds:[]});
- f.options.dynamicResearchDependencies.researchWeb=async()=>{throw Object.assign(Error('private content'),{code:'web_research_unverified'});};
- const result=await createLLMFirstPlanningEndpoint(f.options)({...request,researchMode:'web_and_map',locationName:'Village'});
- assert.equal(result.statusCode,503);assert.equal(result.payload.error.code,'research_unavailable');
- assert.equal(f.counts().turn,0);assert.equal(f.counts().releases,1);assert.ok(!JSON.stringify(result).includes('private'));
+ let reviews=0;
+ f.options.dynamicResearchDependencies.reviewPlan=async context=>{
+  reviews++;assert.equal(context.webResearch,null);
+  return {decision:'complete',summary:'Fixture assessment.',remainingWishes:[],evidenceIds:[]};
+ };
+ f.options.dynamicResearchDependencies.researchWeb=async()=>{throw Object.assign(Error('private content'),{code});};
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,researchMode:'web_and_map',locationName:'Village',locale:'de'});
+ assert.equal(result.statusCode,200);assert.equal(result.payload.route.webResearch,undefined);
+ assert.equal(result.payload.route.webResearchStatus,'unavailable');
+ assert.match(result.payload.route.limitations.join(' '),/Webquellen konnten nicht bestätigt werden/);
+ assert.equal(reviews,1);assert.equal(f.counts().turn,2);assert.equal(f.counts().releases,1);
+ assert.equal(f.logs.at(-1).diagnosticCode,code);
+ assert.ok(!JSON.stringify([result,f.logs]).includes('private content'));
 });
 
 

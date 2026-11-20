@@ -27,7 +27,7 @@ export async function replayCoverage(backend=localBackend) {
     const {scenario,countryCode,name}=fixture;
     const badWeb=scenario==='invalid_web', missedFalls=scenario.startsWith('unreachable_falls');
     const point=(lat=0,lon=0)=>({latitude:anchor.latitude+lat,longitude:anchor.longitude+lon});
-    const coordinates=loopSteps.map(([lat,lon])=>point(lat,lon));
+    const coordinates=loopSteps.map(([lat,lon])=>point(lat*(missedFalls?0.96:1),lon*(missedFalls?0.96:1)));
     const oneWay=expect.routeType==='pointToPoint';
     // Test only: nodes lie on the finite synthetic circuit or one-way path.
     const primaryKind=expect.wishKinds[0];
@@ -39,7 +39,7 @@ export async function replayCoverage(backend=localBackend) {
         ...(scenario==='regional'&&i===0?{image:'File:Coverage fixture.jpg'}:{})}
     }));
     const requests=[];
-    const offTrail=[point(-0.0021,0.025),point(0.025,0.0345)];
+    const offTrail=[point(-0.0021,0.024),point(0.024,0.0335)];
     const entityRows=offTrail.map((p,i)=>Object.fromEntries(Object.entries({
       item:'http://www.wikidata.org/entity/Q'+(10+i),en:'Fixture entity waterfall '+(i+1),
       lat:String(p.latitude),lon:String(p.longitude),prec:'0.0001',globe:'http://www.wikidata.org/entity/Q2',
@@ -81,7 +81,7 @@ export async function replayCoverage(backend=localBackend) {
       if(host==='api.geoapify.com') {
         if(scenario==='unavailable')return new Response(null,{status:503});
         const body=JSON.parse(init.body);
-        const known=kind==='viewpoint'&&body.categories.includes('tourism.attraction.viewpoint');
+        const known=scenario!=='unreachable_falls_no_alternatives'&&kind==='viewpoint'&&body.categories.includes('tourism.attraction.viewpoint');
         return Response.json({type:'FeatureCollection',features:known?elements.map(e=>({type:'Feature',properties:{
           lat:e.lat,lon:e.lon,datasource:{sourcename:'openstreetmap',raw:{...e.tags,osm_type:'n',osm_id:e.id}}
         }})):[]});
@@ -131,7 +131,9 @@ export async function replayCoverage(backend=localBackend) {
       const route=createDynamicItineraryRouter({provider:mockProvider,now});
       let found=[],turn=0;
       const request=researchRequest({...testCase,anchor:start.coordinate},{...expect,
-        startLocationQuery:name,targetDistanceKm:badWeb||missedFalls?10:null,understanding:{wishKinds:expect.wishKinds}},
+        startLocationQuery:name,targetDistanceKm:badWeb||missedFalls?10:null,
+        ...(badWeb||missedFalls?{desiredFeatures:['Water'],understanding:{wishes:[badWeb?'Wasserfall':'waterfalls']}}:
+          {understanding:{wishKinds:expect.wishKinds}})},
         {researchMode:badWeb||missedFalls?'web_and_map':'mapped_places'});
       const measuredRoute=async(...args)=>{
         const measured=await route(...args);
@@ -156,7 +158,8 @@ export async function replayCoverage(backend=localBackend) {
         ...(missedFalls?{routeCandidates:createDynamicCircuitRouter({route:measuredRoute})}:{}),
         reviewPlan:async()=>scenario==='review_failure'?{unexpected:true}:
           {decision:'complete',summary:'Synthetic fixture assessment.',evidenceIds:[],remainingWishes:[]},
-        interact:async()=>{
+        interact:async history=>{
+          if(badWeb&&JSON.stringify(history).includes('Fixture discovery text.'))throw new Error('unverified_web_reached_selection');
           if(turn++||scenario==='other_highlight'||!found.length)return {steps:[]};
           return {steps:[{type:'function_call',name:'route_itinerary',id:'fixture-route',arguments:{placeIds:found.map(p=>p.id).sort()}}]};
         }
