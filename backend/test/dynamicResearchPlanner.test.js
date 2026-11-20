@@ -110,9 +110,13 @@ test('named resolution preserves mapped coordinates, requires inspection and bou
  const result=await planDynamicResearch(request,deps);
  assert.equal(lookups,1);assert.equal(routed,1);assert.equal(result.counts.resolutions,1);
  assert.ok(JSON.stringify(deps.seen[1]).includes('duplicate_resolution'));
- const capped=dependencies([[resolve('n1','One'),resolve('n2','Two'),resolve('n3','Three'),resolve('n4','Four')]]);
+ // A lookup past the budget is answered as feedback; the places already found still route.
+ const capped=dependencies([[search(),resolve('n1','One'),resolve('n2','Two'),resolve('n3','Three'),resolve('n4','Four')],[route('r',['1'])]]);
  let attempts=0;capped.resolve=async()=>{attempts++;return {state:'no_match_in_region'};};
- await assert.rejects(planDynamicResearch(request,capped),{code:'research_budget_exhausted'});assert.equal(attempts,3);
+ const cappedResult=await planDynamicResearch(request,capped);
+ assert.equal(attempts,3);assert.equal(cappedResult.counts.resolutions,3);assert.equal(cappedResult.counts.routes,1);
+ const feedback=JSON.stringify(capped.seen[1]);
+ assert.ok(feedback.includes('lookup_budget_exhausted'));assert.ok(feedback.includes('No resolve_named_place lookups remain'));
 });
 test('ambiguous names, absent names and model coordinates cannot enter a route',async()=>{
  for(const state of ['ambiguous','no_match_in_region']) {

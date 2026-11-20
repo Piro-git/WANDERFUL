@@ -102,6 +102,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const held=key=>(reviewReserved&&['qualityReviews','generations'].includes(key)?1:0)+
     (key==='generations'&&currentInformationPending?limits.currentInformationGenerations:0);
   const reserve=key=>{active();if(counts[key]+held(key)>=limits[key]){diagnosticBudget={name:key,used:counts[key],held:held(key),limit:limits[key]};fail('research_budget_exhausted');}counts[key]++;};
+  // A model lookup beyond its budget is feedback, not the end of planning: the
+  // places already found may still make a route (a fourth name ended Utrecht).
+  const lookupBudgetExhausted=(key,tool)=>{diagnosticBudget={name:key,used:counts[key],held:held(key),limit:limits[key]};
+    return {error:'lookup_budget_exhausted',budget:key,used:counts[key],limit:limits[key],
+      instruction:'No '+tool+' lookups remain. Do not call '+tool+' again. Route now with places from earlier results, or return no tool calls if none fit the request.'};};
   const reserveReview=()=>{
     active();
     if(typeof deps.reviewPlan!=='function')return;
@@ -675,6 +680,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             result={...disclosure(reused),empty:reused.length===0,reusedDiscovery:true,...(initialDiscovery.unavailableKinds?{unavailableKinds:initialDiscovery.unavailableKinds}:{})};
           }
           else if(searchKeys.has(key))result={error:'duplicate_search'};
+          else if(counts.searches>=limits.searches)result=lookupBudgetExhausted('searches','search_places');
           else {
             at('planner_lookup_budget',call.name);reserve('searches');searchKeys.add(key);
             at('planner_search',call.name);
@@ -710,6 +716,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             result={state:'resolved',required:requiredPlaceIds.has(place.id),reusedIdentity:true,
               recordsAlreadyDisclosed:modelDisclosedIds.has(place.id),place:discloseRecord(place)};
           }
+          else if(counts.resolutions>=limits.resolutions)
+            result=args.required!==false?{...unconfirmed('unavailable'),...lookupBudgetExhausted('resolutions','resolve_named_place')}:lookupBudgetExhausted('resolutions','resolve_named_place');
           else {
             if(typeof deps.resolve!=='function')fail('research_configuration_missing');
             at('planner_lookup_budget',call.name);reserve('resolutions');resolutionKeys.add(key);
