@@ -1,0 +1,12 @@
+{
+  "id": "yosemite-waterfall-loop",
+  "startedAt": "2026-11-20T13:45:45.874Z",
+  "httpStatus": 422,
+  "body": {
+    "error": {
+      "code": "research_no_acceptable_route",
+      "message": "The checked routes repeated too much of the same path to form a loop. Try a different start or route distance."
+    }
+  },
+  "elapsedMs": 34703
+}

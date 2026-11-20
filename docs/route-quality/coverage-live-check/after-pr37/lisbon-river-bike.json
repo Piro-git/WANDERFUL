@@ -1,0 +1,2014 @@
+{
+  "id": "lisbon-river-bike",
+  "startedAt": "2026-11-20T13:47:22.478Z",
+  "httpStatus": 200,
+  "body": {
+    "schemaVersion": 3,
+    "state": "routed",
+    "route": {
+      "accepted": true,
+      "stopVisits": [
+        {
+          "placeId": "osm:way:1385138192",
+          "targetKind": "poi",
+          "targetReached": true,
+          "poiVisitConfirmed": false
+        }
+      ],
+      "geometryProvider": "graphhopper",
+      "path": {
+        "distance": 2892.877,
+        "time": 835299,
+        "points": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              -9.194753,
+              38.695474,
+              3.71
+            ],
+            [
+              -9.193942,
+              38.695625,
+              3.96
+            ],
+            [
+              -9.190882,
+              38.696183,
+              3.84
+            ],
+            [
+              -9.190496,
+              38.696257,
+              3.92
+            ],
+            [
+              -9.189885,
+              38.696374,
+              3.79
+            ],
+            [
+              -9.189282,
+              38.696483,
+              3.65
+            ],
+            [
+              -9.188863,
+              38.696557,
+              3.62
+            ],
+            [
+              -9.188566,
+              38.69661,
+              3.62
+            ],
+            [
+              -9.187655,
+              38.696767,
+              3.65
+            ],
+            [
+              -9.187595,
+              38.696804,
+              3.96
+            ],
+            [
+              -9.187558,
+              38.696827,
+              3.97
+            ],
+            [
+              -9.185562,
+              38.697188,
+              3.98
+            ],
+            [
+              -9.183165,
+              38.697623,
+              4
+            ],
+            [
+              -9.182194,
+              38.697805,
+              3.91
+            ],
+            [
+              -9.182202,
+              38.697837,
+              4
+            ],
+            [
+              -9.182564,
+              38.697788,
+              4
+            ],
+            [
+              -9.182868,
+              38.697734,
+              4.01
+            ],
+            [
+              -9.18291,
+              38.697726,
+              4.01
+            ],
+            [
+              -9.182997,
+              38.697991,
+              4
+            ],
+            [
+              -9.18302,
+              38.698062,
+              4
+            ],
+            [
+              -9.18317,
+              38.698018,
+              4
+            ],
+            [
+              -9.18324,
+              38.698177,
+              4
+            ],
+            [
+              -9.183404,
+              38.698548,
+              4
+            ],
+            [
+              -9.183248,
+              38.69859,
+              4
+            ],
+            [
+              -9.183153,
+              38.698613,
+              4
+            ],
+            [
+              -9.183066,
+              38.698599,
+              4
+            ],
+            [
+              -9.182113,
+              38.698899,
+              4.05
+            ],
+            [
+              -9.182383,
+              38.699385,
+              4.44
+            ],
+            [
+              -9.182395,
+              38.699408,
+              4.47
+            ],
+            [
+              -9.182423,
+              38.699461,
+              4.91
+            ],
+            [
+              -9.182442,
+              38.699508,
+              5
+            ],
+            [
+              -9.182446,
+              38.699575,
+              5
+            ],
+            [
+              -9.182437,
+              38.699597,
+              5
+            ],
+            [
+              -9.182394,
+              38.699629,
+              4.98
+            ],
+            [
+              -9.182011,
+              38.699732,
+              4.96
+            ],
+            [
+              -9.181879,
+              38.699767,
+              4.93
+            ],
+            [
+              -9.181266,
+              38.699931,
+              4.82
+            ],
+            [
+              -9.18117,
+              38.699765,
+              4.95
+            ],
+            [
+              -9.181029,
+              38.69952,
+              4.71
+            ],
+            [
+              -9.180908,
+              38.699324,
+              4.05
+            ],
+            [
+              -9.179971,
+              38.699712,
+              4.11
+            ],
+            [
+              -9.179491,
+              38.699926,
+              4.23
+            ],
+            [
+              -9.179229,
+              38.700042,
+              4.3
+            ],
+            [
+              -9.178706,
+              38.700294,
+              4.2
+            ],
+            [
+              -9.178692,
+              38.700394,
+              4.3
+            ],
+            [
+              -9.178649,
+              38.700418,
+              4.18
+            ],
+            [
+              -9.178585,
+              38.700453,
+              4.25
+            ],
+            [
+              -9.178484,
+              38.700442,
+              4.15
+            ],
+            [
+              -9.178436,
+              38.700429,
+              4.1
+            ],
+            [
+              -9.178308,
+              38.700394,
+              4.04
+            ],
+            [
+              -9.178172,
+              38.700462,
+              4.03
+            ],
+            [
+              -9.177764,
+              38.700664,
+              4.01
+            ],
+            [
+              -9.176941,
+              38.701073,
+              4
+            ],
+            [
+              -9.176778,
+              38.701156,
+              4
+            ],
+            [
+              -9.176497,
+              38.7013,
+              4
+            ],
+            [
+              -9.176072,
+              38.701512,
+              4
+            ],
+            [
+              -9.175642,
+              38.701751,
+              4.01
+            ],
+            [
+              -9.175537,
+              38.701801,
+              4.02
+            ],
+            [
+              -9.175504,
+              38.701817,
+              4.02
+            ],
+            [
+              -9.175308,
+              38.701964,
+              3.95
+            ],
+            [
+              -9.175095,
+              38.702228,
+              4.03
+            ],
+            [
+              -9.174954,
+              38.702396,
+              4.03
+            ],
+            [
+              -9.174903,
+              38.702501,
+              3.95
+            ],
+            [
+              -9.174891,
+              38.702575,
+              4
+            ],
+            [
+              -9.174894,
+              38.702632,
+              4
+            ],
+            [
+              -9.174856,
+              38.702709,
+              4.01
+            ],
+            [
+              -9.174914,
+              38.702698,
+              4.01
+            ],
+            [
+              -9.17504,
+              38.702661,
+              4.02
+            ],
+            [
+              -9.175075,
+              38.70254,
+              4
+            ],
+            [
+              -9.175154,
+              38.702432,
+              4.02
+            ],
+            [
+              -9.175392,
+              38.702105,
+              4
+            ],
+            [
+              -9.17545,
+              38.702001,
+              4
+            ],
+            [
+              -9.175493,
+              38.7019,
+              4.05
+            ],
+            [
+              -9.175531,
+              38.701751,
+              4.05
+            ],
+            [
+              -9.175538,
+              38.70169,
+              4.05
+            ],
+            [
+              -9.175534,
+              38.701508,
+              4.1
+            ],
+            [
+              -9.175512,
+              38.701396,
+              4.1
+            ],
+            [
+              -9.175437,
+              38.701281,
+              4.12
+            ],
+            [
+              -9.175287,
+              38.70077,
+              4
+            ],
+            [
+              -9.175203,
+              38.700513,
+              4
+            ],
+            [
+              -9.175307,
+              38.700497,
+              4
+            ],
+            [
+              -9.175279,
+              38.700388,
+              4
+            ],
+            [
+              -9.175349,
+              38.700368,
+              4
+            ],
+            [
+              -9.175593,
+              38.700419,
+              4
+            ],
+            [
+              -9.175736,
+              38.700441,
+              4
+            ],
+            [
+              -9.175883,
+              38.700464,
+              4
+            ],
+            [
+              -9.175887,
+              38.700609,
+              4
+            ],
+            [
+              -9.175909,
+              38.70106,
+              4
+            ],
+            [
+              -9.176743,
+              38.700706,
+              4
+            ],
+            [
+              -9.177105,
+              38.700541,
+              4
+            ]
+          ]
+        },
+        "instructions": [
+          {
+            "text": "Continue",
+            "distance": 1121.394,
+            "time": 240361,
+            "interval": [
+              0,
+              13
+            ],
+            "sign": 0,
+            "street_name": ""
+          },
+          {
+            "text": "Turn left",
+            "distance": 3.548,
+            "time": 710,
+            "interval": [
+              13,
+              14
+            ],
+            "sign": -2,
+            "street_name": ""
+          },
+          {
+            "text": "Turn left",
+            "distance": 62.657,
+            "time": 12532,
+            "interval": [
+              14,
+              17
+            ],
+            "sign": -2,
+            "street_name": ""
+          },
+          {
+            "text": "Turn right",
+            "distance": 129.089,
+            "time": 111298,
+            "interval": [
+              17,
+              23
+            ],
+            "sign": 2,
+            "street_name": ""
+          },
+          {
+            "text": "Continue",
+            "distance": 8.627,
+            "time": 5176,
+            "interval": [
+              23,
+              24
+            ],
+            "sign": 0,
+            "street_name": ""
+          },
+          {
+            "text": "Turn slight right onto Praça das Indústrias",
+            "distance": 164.857,
+            "time": 33114,
+            "interval": [
+              24,
+              29
+            ],
+            "sign": 1,
+            "street_name": "Praça das Indústrias"
+          },
+          {
+            "text": "Continue onto Praça das Indústrias",
+            "distance": 20.628,
+            "time": 4126,
+            "interval": [
+              29,
+              33
+            ],
+            "sign": 0,
+            "street_name": "Praça das Indústrias"
+          },
+          {
+            "text": "Turn slight right onto Rua Manuel Maria Viana",
+            "distance": 103.561,
+            "time": 20713,
+            "interval": [
+              33,
+              36
+            ],
+            "sign": 1,
+            "street_name": "Rua Manuel Maria Viana"
+          },
+          {
+            "text": "Turn right onto Travessa da Galé",
+            "distance": 74.362,
+            "time": 14872,
+            "interval": [
+              36,
+              39
+            ],
+            "sign": 2,
+            "street_name": "Travessa da Galé"
+          },
+          {
+            "text": "Turn left",
+            "distance": 140.008,
+            "time": 84005,
+            "interval": [
+              39,
+              41
+            ],
+            "sign": -2,
+            "street_name": ""
+          },
+          {
+            "text": "Waypoint 1",
+            "distance": 0,
+            "time": 0,
+            "interval": [
+              41,
+              41
+            ],
+            "sign": 5,
+            "street_name": ""
+          },
+          {
+            "text": "Continue",
+            "distance": 79.482,
+            "time": 47689,
+            "interval": [
+              41,
+              43
+            ],
+            "sign": 0,
+            "street_name": ""
+          },
+          {
+            "text": "Turn left",
+            "distance": 47.519,
+            "time": 9503,
+            "interval": [
+              43,
+              49
+            ],
+            "sign": -2,
+            "street_name": ""
+          },
+          {
+            "text": "Turn left onto Avenida da Índia",
+            "distance": 186.744,
+            "time": 37349,
+            "interval": [
+              49,
+              54
+            ],
+            "sign": -2,
+            "street_name": "Avenida da Índia"
+          },
+          {
+            "text": "Continue onto Avenida da Índia",
+            "distance": 103.605,
+            "time": 20721,
+            "interval": [
+              54,
+              58
+            ],
+            "sign": 0,
+            "street_name": "Avenida da Índia"
+          },
+          {
+            "text": "Keep left",
+            "distance": 116.87,
+            "time": 23374,
+            "interval": [
+              58,
+              65
+            ],
+            "sign": -7,
+            "street_name": ""
+          },
+          {
+            "text": "Turn sharp left onto Avenida da Índia",
+            "distance": 16.786,
+            "time": 3357,
+            "interval": [
+              65,
+              67
+            ],
+            "sign": -3,
+            "street_name": "Avenida da Índia"
+          },
+          {
+            "text": "Turn left onto Viaduto de Alcântara",
+            "distance": 252.552,
+            "time": 50510,
+            "interval": [
+              67,
+              79
+            ],
+            "sign": -2,
+            "street_name": "Viaduto de Alcântara"
+          },
+          {
+            "text": "Turn right",
+            "distance": 21.509,
+            "time": 6452,
+            "interval": [
+              79,
+              81
+            ],
+            "sign": 2,
+            "street_name": ""
+          },
+          {
+            "text": "Turn right",
+            "distance": 53.984,
+            "time": 16195,
+            "interval": [
+              81,
+              85
+            ],
+            "sign": 2,
+            "street_name": ""
+          },
+          {
+            "text": "Turn right",
+            "distance": 66.336,
+            "time": 39801,
+            "interval": [
+              85,
+              87
+            ],
+            "sign": 2,
+            "street_name": ""
+          },
+          {
+            "text": "Turn sharp left",
+            "distance": 118.759,
+            "time": 53441,
+            "interval": [
+              87,
+              89
+            ],
+            "sign": -3,
+            "street_name": ""
+          },
+          {
+            "text": "Arrive at destination",
+            "distance": 0,
+            "time": 0,
+            "interval": [
+              89,
+              89
+            ],
+            "sign": 4,
+            "street_name": ""
+          }
+        ],
+        "ascend": 2.656927768072428,
+        "descend": 2.36993408203125,
+        "details": {
+          "surface": [
+            [
+              0,
+              10,
+              "paving_stones"
+            ],
+            [
+              10,
+              13,
+              "asphalt"
+            ],
+            [
+              13,
+              24,
+              "missing"
+            ],
+            [
+              24,
+              39,
+              "asphalt"
+            ],
+            [
+              39,
+              41,
+              "cobblestone"
+            ],
+            [
+              41,
+              43,
+              "cobblestone"
+            ],
+            [
+              43,
+              49,
+              "missing"
+            ],
+            [
+              49,
+              57,
+              "asphalt"
+            ],
+            [
+              57,
+              58,
+              "missing"
+            ],
+            [
+              58,
+              79,
+              "asphalt"
+            ],
+            [
+              79,
+              87,
+              "cobblestone"
+            ],
+            [
+              87,
+              89,
+              "missing"
+            ]
+          ],
+          "road_class": [
+            [
+              0,
+              14,
+              "cycleway"
+            ],
+            [
+              14,
+              17,
+              "service"
+            ],
+            [
+              17,
+              19,
+              "pedestrian"
+            ],
+            [
+              19,
+              20,
+              "steps"
+            ],
+            [
+              20,
+              22,
+              "footway"
+            ],
+            [
+              22,
+              23,
+              "steps"
+            ],
+            [
+              23,
+              24,
+              "footway"
+            ],
+            [
+              24,
+              39,
+              "residential"
+            ],
+            [
+              39,
+              41,
+              "footway"
+            ],
+            [
+              41,
+              43,
+              "footway"
+            ],
+            [
+              43,
+              49,
+              "service"
+            ],
+            [
+              49,
+              79,
+              "primary"
+            ],
+            [
+              79,
+              85,
+              "cycleway"
+            ],
+            [
+              85,
+              87,
+              "footway"
+            ],
+            [
+              87,
+              89,
+              "service"
+            ]
+          ],
+          "smoothness": [
+            [
+              0,
+              41,
+              "missing"
+            ],
+            [
+              41,
+              78,
+              "missing"
+            ],
+            [
+              78,
+              79,
+              "excellent"
+            ],
+            [
+              79,
+              80,
+              "intermediate"
+            ],
+            [
+              80,
+              85,
+              "missing"
+            ],
+            [
+              85,
+              87,
+              "intermediate"
+            ],
+            [
+              87,
+              89,
+              "missing"
+            ]
+          ],
+          "track_type": [
+            [
+              0,
+              41,
+              "missing"
+            ],
+            [
+              41,
+              89,
+              "missing"
+            ]
+          ],
+          "bike_network": [
+            [
+              0,
+              13,
+              "international"
+            ],
+            [
+              13,
+              41,
+              "missing"
+            ],
+            [
+              41,
+              79,
+              "missing"
+            ],
+            [
+              79,
+              85,
+              "international"
+            ],
+            [
+              85,
+              89,
+              "missing"
+            ]
+          ],
+          "get_off_bike": [
+            [
+              0,
+              17,
+              false
+            ],
+            [
+              17,
+              24,
+              true
+            ],
+            [
+              24,
+              39,
+              false
+            ],
+            [
+              39,
+              41,
+              true
+            ],
+            [
+              41,
+              43,
+              true
+            ],
+            [
+              43,
+              85,
+              false
+            ],
+            [
+              85,
+              87,
+              true
+            ],
+            [
+              87,
+              89,
+              false
+            ]
+          ],
+          "max_speed": [
+            [
+              0,
+              41,
+              null
+            ],
+            [
+              41,
+              89,
+              null
+            ]
+          ],
+          "urban_density": [
+            [
+              0,
+              41,
+              "city"
+            ],
+            [
+              41,
+              89,
+              "city"
+            ]
+          ]
+        }
+      },
+      "statistics": {
+        "distanceMeters": 2892.877,
+        "durationSeconds": 835.299,
+        "elevationGainMeters": 2.656927768072428
+      },
+      "waypointChecks": [
+        {
+          "waypointIndex": 0,
+          "snapDistanceMeters": 19.887,
+          "routeApproachMeters": 19.887,
+          "routePointIndex": 0
+        },
+        {
+          "waypointIndex": 1,
+          "snapDistanceMeters": 15.886,
+          "routeApproachMeters": 50.544,
+          "routePointIndex": 40
+        },
+        {
+          "waypointIndex": 2,
+          "snapDistanceMeters": 18.134,
+          "routeApproachMeters": 93.009,
+          "routePointIndex": 51
+        }
+      ],
+      "metrics": {
+        "targetDeviationRatio": null,
+        "detourRatio": 1.7620931923967529,
+        "backtrackingRatio": 0
+      },
+      "limitations": [
+        "Routes are planning aids. Check weather, local rules, trail conditions and water availability.",
+        "Mapped place categories do not verify current views, access or safety.",
+        "The route was measured and checked against available evidence. The planning review of the full request was unavailable."
+      ],
+      "explanation": "Gemini selected and ordered sourced places. GraphHopper calculated the route.",
+      "circuitEvidence": {
+        "strategy": "sourced_via_circuits_v1",
+        "candidateCount": 1,
+        "omittedPlaceIds": [],
+        "shapingTargets": []
+      },
+      "localConditions": {
+        "schemaVersion": 1,
+        "checkedAt": "2026-11-20T13:47:46.251Z",
+        "expiresAt": "2026-11-20T14:47:46.251Z",
+        "visitTime": null,
+        "scope": "route_corridor",
+        "coverage": "partial",
+        "sources": [
+          {
+            "id": "regional-coverage",
+            "name": "Other local sources",
+            "url": null,
+            "authority": "unknown",
+            "checkedAt": "2026-11-20T13:47:22.929Z",
+            "state": "not_checked",
+            "reason": "no_reviewed_adapter"
+          },
+          {
+            "id": "generic-local-research",
+            "name": "Local source research",
+            "url": null,
+            "authority": "unknown",
+            "checkedAt": "2026-11-20T13:47:46.251Z",
+            "state": "unavailable",
+            "reason": "no_readable_sources"
+          },
+          {
+            "id": "web:073b122d2ab8e209ad554a0d",
+            "name": "vertexaisearch.cloud.google.com",
+            "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+            "authority": "unknown",
+            "checkedAt": "2026-11-20T13:47:46.251Z",
+            "state": "unavailable",
+            "reason": "source_unavailable_or_invalid"
+          },
+          {
+            "id": "web:16f0ac1a81c0578b0a582115",
+            "name": "vertexaisearch.cloud.google.com",
+            "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+            "authority": "unknown",
+            "checkedAt": "2026-11-20T13:47:46.251Z",
+            "state": "unavailable",
+            "reason": "source_unavailable_or_invalid"
+          }
+        ],
+        "notices": [],
+        "researchEvidence": {
+          "provider": "google_grounding",
+          "retrievedAt": "2026-11-20T13:48:08.560Z",
+          "blocks": [
+            {
+              "text": "### Belém to Alcântara Riverside Cycling\n\nRiding eastward along the Tagus from Belém toward Alcântara follows one of Lisbon’s primary waterfront corridors, featuring continuous river views and flat terrain.\n\n#### Key Named Places Along the Route\n\n1. **Ciclovia Ribeirinha (Belém – Cais do Sodré Corridor)**  \n   *Context:* Running along the Tagus waterfront, this bidirectional cycle path connects Belém through Alcântara toward Cais do Sodré across approximately 7.4 kilometers.  \n   *Source finding:* According to *Lisboa Secreta*, the route offers \"uma vista constante sobre o rio Tejo\" (\"a constant view over the Tagus River\"). *P 06 studio* documentation notes the riverside bikeway project features dedicated surface typography and pavement signage guiding cyclists along public spaces and landmarks.\n\n2. **Ponte 25 de Abril Underpass (Alcântara Waterfront)**  \n   *Context:* As the cycle path nears Alcântara, it passes directly beneath the 25 de Abril suspension bridge (near the Pilar 7 area).  \n   *Source finding:* The architectural project overview highlights that design elements along the riverside cycleway incorporate \"os sons e vibrações da ponte 25 de Abril, reproduzidos no chão debaixo dela, na forma de onomatopeia tipográfica\" (\"the sounds and vibrations of the 25 de Abril Bridge, reproduced on the ground beneath it\").\n\n#### Access and Local Conditions\nNeither source lists active closures, construction detours, or event restrictions along the Belém–Alcântara section. However, the consulted design documentation and guide pages do not provide real-time operational status updates; short-term maintenance or event setups along the riverside docks should be confirmed locally before departure.",
+              "citations": [
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                  "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                  "scope": "source"
+                },
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                  "title": "Lisbon Bikeway · P 06 studio",
+                  "scope": "source"
+                },
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                  "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                  "scope": "source"
+                },
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                  "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                  "scope": "source"
+                },
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                  "title": "Lisbon Bikeway · P 06 studio",
+                  "scope": "source"
+                },
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                  "title": "Lisbon Bikeway · P 06 studio",
+                  "scope": "source"
+                },
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                  "title": "Lisbon Bikeway · P 06 studio",
+                  "scope": "source"
+                },
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                  "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                  "scope": "source"
+                },
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                  "title": "Lisbon Bikeway · P 06 studio",
+                  "scope": "source"
+                },
+                {
+                  "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                  "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                  "scope": "source"
+                }
+              ]
+            }
+          ],
+          "searchSuggestions": [
+            "<style>\n.container {\n  align-items: center;\n  border-radius: 8px;\n  display: flex;\n  font-family: Google Sans, Roboto, sans-serif;\n  font-size: 14px;\n  line-height: 20px;\n  padding: 8px 12px;\n}\n.chip {\n  display: inline-block;\n  border: solid 1px;\n  border-radius: 16px;\n  min-width: 14px;\n  padding: 5px 16px;\n  text-align: center;\n  user-select: none;\n  margin: 0 8px;\n  -webkit-tap-highlight-color: transparent;\n}\n.carousel {\n  overflow: auto;\n  scrollbar-width: none;\n  white-space: nowrap;\n  margin-right: -12px;\n}\n.headline {\n  display: flex;\n  margin-right: 4px;\n}\n.gradient-container {\n  position: relative;\n}\n.gradient {\n  position: absolute;\n  transform: translate(3px, -9px);\n  height: 36px;\n  width: 9px;\n}\n@media (prefers-color-scheme: light) {\n  .container {\n    background-color: #fafafa;\n    box-shadow: 0 0 0 1px #0000000f;\n  }\n  .headline-label {\n    color: #1f1f1f;\n  }\n  .chip {\n    background-color: #ffffff;\n    border-color: #d2d2d2;\n    color: #5e5e5e;\n    text-decoration: none;\n  }\n  .chip:hover {\n    background-color: #f2f2f2;\n  }\n  .chip:focus {\n    background-color: #f2f2f2;\n  }\n  .chip:active {\n    background-color: #d8d8d8;\n    border-color: #b6b6b6;\n  }\n  .logo-dark {\n    display: none;\n  }\n  .gradient {\n    background: linear-gradient(90deg, #fafafa 15%, #fafafa00 100%);\n  }\n}\n@media (prefers-color-scheme: dark) {\n  .container {\n    background-color: #1f1f1f;\n    box-shadow: 0 0 0 1px #ffffff26;\n  }\n  .headline-label {\n    color: #fff;\n  }\n  .chip {\n    background-color: #2c2c2c;\n    border-color: #3c4043;\n    color: #fff;\n    text-decoration: none;\n  }\n  .chip:hover {\n    background-color: #353536;\n  }\n  .chip:focus {\n    background-color: #353536;\n  }\n  .chip:active {\n    background-color: #464849;\n    border-color: #53575b;\n  }\n  .logo-light {\n    display: none;\n  }\n  .gradient {\n    background: linear-gradient(90deg, #1f1f1f 15%, #1f1f1f00 100%);\n  }\n}\n</style>\n<div class=\"container\">\n  <div class=\"headline\">\n    <svg class=\"logo-light\" width=\"18\" height=\"18\" viewBox=\"9 9 35 35\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M42.8622 27.0064C42.8622 25.7839 42.7525 24.6084 42.5487 23.4799H26.3109V30.1568H35.5897C35.1821 32.3041 33.9596 34.1222 32.1258 35.3448V39.6864H37.7213C40.9814 36.677 42.8622 32.2571 42.8622 27.0064V27.0064Z\" fill=\"#4285F4\"/>\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M26.3109 43.8555C30.9659 43.8555 34.8687 42.3195 37.7213 39.6863L32.1258 35.3447C30.5898 36.3792 28.6306 37.0061 26.3109 37.0061C21.8282 37.0061 18.0195 33.9811 16.6559 29.906H10.9194V34.3573C13.7563 39.9841 19.5712 43.8555 26.3109 43.8555V43.8555Z\" fill=\"#34A853\"/>\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M16.6559 29.8904C16.3111 28.8559 16.1074 27.7588 16.1074 26.6146C16.1074 25.4704 16.3111 24.3733 16.6559 23.3388V18.8875H10.9194C9.74388 21.2072 9.06992 23.8247 9.06992 26.6146C9.06992 29.4045 9.74388 32.022 10.9194 34.3417L15.3864 30.8621L16.6559 29.8904V29.8904Z\" fill=\"#FBBC05\"/>\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M26.3109 16.2386C28.85 16.2386 31.107 17.1164 32.9095 18.8091L37.8466 13.8719C34.853 11.082 30.9659 9.3736 26.3109 9.3736C19.5712 9.3736 13.7563 13.245 10.9194 18.8875L16.6559 23.3388C18.0195 19.2636 21.8282 16.2386 26.3109 16.2386V16.2386Z\" fill=\"#EA4335\"/>\n    </svg>\n    <svg class=\"logo-dark\" width=\"18\" height=\"18\" viewBox=\"0 0 48 48\" xmlns=\"http://www.w3.org/2000/svg\">\n      <circle cx=\"24\" cy=\"23\" fill=\"#FFF\" r=\"22\"/>\n      <path d=\"M33.76 34.26c2.75-2.56 4.49-6.37 4.49-11.26 0-.89-.08-1.84-.29-3H24.01v5.99h8.03c-.4 2.02-1.5 3.56-3.07 4.56v.75l3.91 2.97h.88z\" fill=\"#4285F4\"/>\n      <path d=\"M15.58 25.77A8.845 8.845 0 0 0 24 31.86c1.92 0 3.62-.46 4.97-1.31l4.79 3.71C31.14 36.7 27.65 38 24 38c-5.93 0-11.01-3.4-13.45-8.36l.17-1.01 4.06-2.85h.8z\" fill=\"#34A853\"/>\n      <path d=\"M15.59 20.21a8.864 8.864 0 0 0 0 5.58l-5.03 3.86c-.98-2-1.53-4.25-1.53-6.64 0-2.39.55-4.64 1.53-6.64l1-.22 3.81 2.98.22 1.08z\" fill=\"#FBBC05\"/>\n      <path d=\"M24 14.14c2.11 0 4.02.75 5.52 1.98l4.36-4.36C31.22 9.43 27.81 8 24 8c-5.93 0-11.01 3.4-13.45 8.36l5.03 3.85A8.86 8.86 0 0 1 24 14.14z\" fill=\"#EA4335\"/>\n    </svg>\n    <div class=\"gradient-container\"><div class=\"gradient\"></div></div>\n  </div>\n  <div class=\"carousel\">\n<a class=\"chip\" href=\"[redacted URL]\">&quot;Experiência Pilar 7&quot; horarios bilhetes ponte 25 de abril</a>\n<a class=\"chip\" href=\"[redacted URL]\">ciclovia Belem Alcantara Lisboa rio Tejo obras condicionamentos</a>\n<a class=\"chip\" href=\"[redacted URL]\">caminho ribeirinho Belem Alcantara ciclovia lisboa</a>\n  </div>\n</div>"
+          ],
+          "retrievedSourceURLs": [
+            "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+            "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA="
+          ],
+          "observedSearchQueries": 3,
+          "observedSearchCalls": null,
+          "provenance": {
+            "protocol": "gemini_generate_content",
+            "finishReason": "STOP",
+            "answerStage": "final_readback",
+            "queryStage": "initial_search",
+            "reportedQueryCount": 3,
+            "groundingSourceCount": 2,
+            "successfulReadCount": 2,
+            "readbackUsed": true
+          }
+        },
+        "blockingNoticeIds": [],
+        "limitations": [
+          "Only the listed sources were checked. No report does not mean paths are open or safe.",
+          "Current information only; no hiking date was provided."
+        ]
+      },
+      "routeId": "measured-1",
+      "places": [
+        {
+          "id": "osm:way:1385138192",
+          "name": "Pilar 7 Viewpoint",
+          "category": "viewpoint",
+          "coordinate": {
+            "latitude": 38.7000501,
+            "longitude": -9.1795817
+          },
+          "coordinateKind": "mapped_center",
+          "wikidataId": null,
+          "commonsFile": null,
+          "source": {
+            "provider": "openstreetmap",
+            "url": "https://www.openstreetmap.org/way/1385138192",
+            "license": "ODbL-1.0",
+            "attribution": "© OpenStreetMap contributors",
+            "distributor": "geoapify",
+            "distributorAttribution": "Powered by Geoapify",
+            "retrievedAt": "2026-11-20T13:47:40.801Z"
+          },
+          "facts": [
+            {
+              "code": "mapped_category",
+              "value": "viewpoint"
+            }
+          ],
+          "limitations": [
+            "Mapped identity and location delivered by Geoapify; its OSM version and data date are not published. Current access, visibility and safety are not verified."
+          ],
+          "access": {
+            "schemaVersion": 1,
+            "placeId": "osm:way:1385138192",
+            "state": "unknown",
+            "reason": "source_unavailable",
+            "checkedAt": "2026-11-20T13:47:40.802Z",
+            "evidence": [],
+            "target": null
+          },
+          "photo": null
+        }
+      ],
+      "qualityReview": {
+        "schemaVersion": 1,
+        "decision": "partial",
+        "summary": "You start in Belém, Lisbon at 4 m. The first stretch is 1.8 km. At km 1.8 you reach Pilar 7 Viewpoint at 4 m. The final stretch: 1.1 km, mostly along Avenida da Índia. After 2.9 km and 3 m of climbing and 2 m of descent in total you reach your destination, Alcântara, Lisbon at 4 m. GraphHopper estimates about 15 min of moving time, without breaks. Not checkable with map data: river views. Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start.",
+        "remainingWishes": [
+          "Not checked against map data: river views"
+        ],
+        "evidenceIds": [],
+        "reviewedBy": "application"
+      },
+      "guide": {
+        "schemaVersion": 1,
+        "language": "en",
+        "narratedBy": "application",
+        "sections": [
+          {
+            "kind": "start",
+            "text": "You start in Belém, Lisbon at 4 m. The first stretch is 1.8 km."
+          },
+          {
+            "kind": "stop",
+            "placeId": "osm:way:1385138192",
+            "text": "At km 1.8 you reach Pilar 7 Viewpoint at 4 m."
+          },
+          {
+            "kind": "finish",
+            "text": "The final stretch: 1.1 km, mostly along Avenida da Índia. After 2.9 km and 3 m of climbing and 2 m of descent in total you reach your destination, Alcântara, Lisbon at 4 m. GraphHopper estimates about 15 min of moving time, without breaks."
+          },
+          {
+            "kind": "open",
+            "text": "Not checkable with map data: river views."
+          },
+          {
+            "kind": "hints",
+            "text": "According to the map data, about 55 % of the route follows paths and tracks and 45 % roads; about 0 % is unpaved, 85 % paved. Steps are mapped along the way. Elevations without a named source come from GraphHopper's elevation model. Without a date, the weather for your day is not checked. Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start."
+          }
+        ],
+        "providers": [
+          "graphhopper",
+          "openstreetmap",
+          "geoapify"
+        ]
+      },
+      "wishCoverage": {
+        "schemaVersion": 1,
+        "language": "en",
+        "items": [
+          {
+            "id": "kind:viewpoint",
+            "type": "kind",
+            "wish": "viewpoint",
+            "status": "on_route",
+            "reason": null,
+            "place": {
+              "id": "osm:way:1385138192",
+              "name": "Pilar 7 Viewpoint",
+              "category": "viewpoint",
+              "role": "stop",
+              "alongRouteMeters": 1829,
+              "distanceFromRouteMeters": 16
+            }
+          }
+        ]
+      },
+      "webResearch": {
+        "provider": "google_grounding",
+        "retrievedAt": "2026-11-20T13:47:40.383Z",
+        "blocks": [
+          {
+            "text": "Cycling between Belém and Alcântara follows Lisbon's scenic riverfront path along the Tagus River. Key named places along this corridor include:\n\n* **Ciclovia Ribeirinha (Riverfront Cycleway):** Turismo de Lisboa highlights this waterfront cycleway as Lisbon’s premier route, noting that \"the star is the riverside cycle path, which extends for over 20 km along the Tagus between the port of Lisbon, the various docks, and the city's most important historic areas\". It is predominantly flat and scenic, though cyclists share the panoramic promenade with wandering pedestrians and runners.\n* **MAAT (Museum of Art, Architecture and Technology):** Positioned directly on the riverfront between Belém and Alcântara, this contemporary cultural hub features striking riverside architecture and serves as an easily accessible landmark on flat waterside bike rides. \n* **Docas (Dock Area) / 25 de Abril Bridge:** Approaching Alcântara, the path passes beneath the towering 25 de Abril Bridge into the lively docks (Docas de Santo Amaro). This riverside district sits right along the waterfront, offering sweeping views across the Tagus River.\n\n*Source retrieval notes:* Details on the cycle path and route landmarks were verified via the official tourism portal Turismo de Lisboa and route descriptions from Bikes & Company. Specific temporary trail closures or real-time surface conditions should be checked locally on the day of travel.",
+            "citations": [
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGD6Ta21Ja8ahp8GXNKHHDmPlhfNcwPXCLuzIhWps1LR6q1MsC[redacted]KmQl4vpY8Tp48lJnxrab7_fJWfj6yeo_6Zz-IJ1Kfd9p_FTBnz0Sb75tEQxg==",
+                "title": "Ciclovia de Lisboa | Visit Lisboa",
+                "scope": "source"
+              },
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhLtO_n10k7h--Vb4U7gUzMZSt-xt9BK0OoYDlny-d433q_Ycf9TeP7YoBTKaINLOAP8tiTjz0OUcwYypfjBAedTG4FGGdy761BdohNuKkOEgv9wkMbCqLGIpbhIJhO9b94UzRL2XaMU7QhQUaKUpHSbNAu7OmVMdemXX_r9qpFwKH",
+                "title": "Follow The River to Belém | Bikes & Company",
+                "scope": "source"
+              },
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGD6Ta21Ja8ahp8GXNKHHDmPlhfNcwPXCLuzIhWps1LR6q1MsC[redacted]KmQl4vpY8Tp48lJnxrab7_fJWfj6yeo_6Zz-IJ1Kfd9p_FTBnz0Sb75tEQxg==",
+                "title": "Ciclovia de Lisboa | Visit Lisboa",
+                "scope": "source"
+              },
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGD6Ta21Ja8ahp8GXNKHHDmPlhfNcwPXCLuzIhWps1LR6q1MsC[redacted]KmQl4vpY8Tp48lJnxrab7_fJWfj6yeo_6Zz-IJ1Kfd9p_FTBnz0Sb75tEQxg==",
+                "title": "Ciclovia de Lisboa | Visit Lisboa",
+                "scope": "source"
+              },
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhLtO_n10k7h--Vb4U7gUzMZSt-xt9BK0OoYDlny-d433q_Ycf9TeP7YoBTKaINLOAP8tiTjz0OUcwYypfjBAedTG4FGGdy761BdohNuKkOEgv9wkMbCqLGIpbhIJhO9b94UzRL2XaMU7QhQUaKUpHSbNAu7OmVMdemXX_r9qpFwKH",
+                "title": "Follow The River to Belém | Bikes & Company",
+                "scope": "source"
+              },
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhLtO_n10k7h--Vb4U7gUzMZSt-xt9BK0OoYDlny-d433q_Ycf9TeP7YoBTKaINLOAP8tiTjz0OUcwYypfjBAedTG4FGGdy761BdohNuKkOEgv9wkMbCqLGIpbhIJhO9b94UzRL2XaMU7QhQUaKUpHSbNAu7OmVMdemXX_r9qpFwKH",
+                "title": "Follow The River to Belém | Bikes & Company",
+                "scope": "source"
+              },
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGD6Ta21Ja8ahp8GXNKHHDmPlhfNcwPXCLuzIhWps1LR6q1MsC[redacted]KmQl4vpY8Tp48lJnxrab7_fJWfj6yeo_6Zz-IJ1Kfd9p_FTBnz0Sb75tEQxg==",
+                "title": "Ciclovia de Lisboa | Visit Lisboa",
+                "scope": "source"
+              },
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhLtO_n10k7h--Vb4U7gUzMZSt-xt9BK0OoYDlny-d433q_Ycf9TeP7YoBTKaINLOAP8tiTjz0OUcwYypfjBAedTG4FGGdy761BdohNuKkOEgv9wkMbCqLGIpbhIJhO9b94UzRL2XaMU7QhQUaKUpHSbNAu7OmVMdemXX_r9qpFwKH",
+                "title": "Follow The River to Belém | Bikes & Company",
+                "scope": "source"
+              },
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGD6Ta21Ja8ahp8GXNKHHDmPlhfNcwPXCLuzIhWps1LR6q1MsC[redacted]KmQl4vpY8Tp48lJnxrab7_fJWfj6yeo_6Zz-IJ1Kfd9p_FTBnz0Sb75tEQxg==",
+                "title": "Ciclovia de Lisboa | Visit Lisboa",
+                "scope": "source"
+              },
+              {
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhLtO_n10k7h--Vb4U7gUzMZSt-xt9BK0OoYDlny-d433q_Ycf9TeP7YoBTKaINLOAP8tiTjz0OUcwYypfjBAedTG4FGGdy761BdohNuKkOEgv9wkMbCqLGIpbhIJhO9b94UzRL2XaMU7QhQUaKUpHSbNAu7OmVMdemXX_r9qpFwKH",
+                "title": "Follow The River to Belém | Bikes & Company",
+                "scope": "source"
+              }
+            ]
+          }
+        ],
+        "searchSuggestions": [
+          "<style>\n.container {\n  align-items: center;\n  border-radius: 8px;\n  display: flex;\n  font-family: Google Sans, Roboto, sans-serif;\n  font-size: 14px;\n  line-height: 20px;\n  padding: 8px 12px;\n}\n.chip {\n  display: inline-block;\n  border: solid 1px;\n  border-radius: 16px;\n  min-width: 14px;\n  padding: 5px 16px;\n  text-align: center;\n  user-select: none;\n  margin: 0 8px;\n  -webkit-tap-highlight-color: transparent;\n}\n.carousel {\n  overflow: auto;\n  scrollbar-width: none;\n  white-space: nowrap;\n  margin-right: -12px;\n}\n.headline {\n  display: flex;\n  margin-right: 4px;\n}\n.gradient-container {\n  position: relative;\n}\n.gradient {\n  position: absolute;\n  transform: translate(3px, -9px);\n  height: 36px;\n  width: 9px;\n}\n@media (prefers-color-scheme: light) {\n  .container {\n    background-color: #fafafa;\n    box-shadow: 0 0 0 1px #0000000f;\n  }\n  .headline-label {\n    color: #1f1f1f;\n  }\n  .chip {\n    background-color: #ffffff;\n    border-color: #d2d2d2;\n    color: #5e5e5e;\n    text-decoration: none;\n  }\n  .chip:hover {\n    background-color: #f2f2f2;\n  }\n  .chip:focus {\n    background-color: #f2f2f2;\n  }\n  .chip:active {\n    background-color: #d8d8d8;\n    border-color: #b6b6b6;\n  }\n  .logo-dark {\n    display: none;\n  }\n  .gradient {\n    background: linear-gradient(90deg, #fafafa 15%, #fafafa00 100%);\n  }\n}\n@media (prefers-color-scheme: dark) {\n  .container {\n    background-color: #1f1f1f;\n    box-shadow: 0 0 0 1px #ffffff26;\n  }\n  .headline-label {\n    color: #fff;\n  }\n  .chip {\n    background-color: #2c2c2c;\n    border-color: #3c4043;\n    color: #fff;\n    text-decoration: none;\n  }\n  .chip:hover {\n    background-color: #353536;\n  }\n  .chip:focus {\n    background-color: #353536;\n  }\n  .chip:active {\n    background-color: #464849;\n    border-color: #53575b;\n  }\n  .logo-light {\n    display: none;\n  }\n  .gradient {\n    background: linear-gradient(90deg, #1f1f1f 15%, #1f1f1f00 100%);\n  }\n}\n</style>\n<div class=\"container\">\n  <div class=\"headline\">\n    <svg class=\"logo-light\" width=\"18\" height=\"18\" viewBox=\"9 9 35 35\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M42.8622 27.0064C42.8622 25.7839 42.7525 24.6084 42.5487 23.4799H26.3109V30.1568H35.5897C35.1821 32.3041 33.9596 34.1222 32.1258 35.3448V39.6864H37.7213C40.9814 36.677 42.8622 32.2571 42.8622 27.0064V27.0064Z\" fill=\"#4285F4\"/>\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M26.3109 43.8555C30.9659 43.8555 34.8687 42.3195 37.7213 39.6863L32.1258 35.3447C30.5898 36.3792 28.6306 37.0061 26.3109 37.0061C21.8282 37.0061 18.0195 33.9811 16.6559 29.906H10.9194V34.3573C13.7563 39.9841 19.5712 43.8555 26.3109 43.8555V43.8555Z\" fill=\"#34A853\"/>\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M16.6559 29.8904C16.3111 28.8559 16.1074 27.7588 16.1074 26.6146C16.1074 25.4704 16.3111 24.3733 16.6559 23.3388V18.8875H10.9194C9.74388 21.2072 9.06992 23.8247 9.06992 26.6146C9.06992 29.4045 9.74388 32.022 10.9194 34.3417L15.3864 30.8621L16.6559 29.8904V29.8904Z\" fill=\"#FBBC05\"/>\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M26.3109 16.2386C28.85 16.2386 31.107 17.1164 32.9095 18.8091L37.8466 13.8719C34.853 11.082 30.9659 9.3736 26.3109 9.3736C19.5712 9.3736 13.7563 13.245 10.9194 18.8875L16.6559 23.3388C18.0195 19.2636 21.8282 16.2386 26.3109 16.2386V16.2386Z\" fill=\"#EA4335\"/>\n    </svg>\n    <svg class=\"logo-dark\" width=\"18\" height=\"18\" viewBox=\"0 0 48 48\" xmlns=\"http://www.w3.org/2000/svg\">\n      <circle cx=\"24\" cy=\"23\" fill=\"#FFF\" r=\"22\"/>\n      <path d=\"M33.76 34.26c2.75-2.56 4.49-6.37 4.49-11.26 0-.89-.08-1.84-.29-3H24.01v5.99h8.03c-.4 2.02-1.5 3.56-3.07 4.56v.75l3.91 2.97h.88z\" fill=\"#4285F4\"/>\n      <path d=\"M15.58 25.77A8.845 8.845 0 0 0 24 31.86c1.92 0 3.62-.46 4.97-1.31l4.79 3.71C31.14 36.7 27.65 38 24 38c-5.93 0-11.01-3.4-13.45-8.36l.17-1.01 4.06-2.85h.8z\" fill=\"#34A853\"/>\n      <path d=\"M15.59 20.21a8.864 8.864 0 0 0 0 5.58l-5.03 3.86c-.98-2-1.53-4.25-1.53-6.64 0-2.39.55-4.64 1.53-6.64l1-.22 3.81 2.98.22 1.08z\" fill=\"#FBBC05\"/>\n      <path d=\"M24 14.14c2.11 0 4.02.75 5.52 1.98l4.36-4.36C31.22 9.43 27.81 8 24 8c-5.93 0-11.01 3.4-13.45 8.36l5.03 3.85A8.86 8.86 0 0 1 24 14.14z\" fill=\"#EA4335\"/>\n    </svg>\n    <div class=\"gradient-container\"><div class=\"gradient\"></div></div>\n  </div>\n  <div class=\"carousel\">\n<a class=\"chip\" href=\"[redacted URL]\">Belem to Alcantara bike path Lisbon river promenade ciclovia</a>\n<a class=\"chip\" href=\"[redacted URL]\">ciclovia ribeirinha belem alcantara visitlisboa</a>\n  </div>\n</div>"
+        ],
+        "retrievedSourceURLs": [
+          "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGD6Ta21Ja8ahp8GXNKHHDmPlhfNcwPXCLuzIhWps1LR6q1MsC[redacted]KmQl4vpY8Tp48lJnxrab7_fJWfj6yeo_6Zz-IJ1Kfd9p_FTBnz0Sb75tEQxg==",
+          "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhLtO_n10k7h--Vb4U7gUzMZSt-xt9BK0OoYDlny-d433q_Ycf9TeP7YoBTKaINLOAP8tiTjz0OUcwYypfjBAedTG4FGGdy761BdohNuKkOEgv9wkMbCqLGIpbhIJhO9b94UzRL2XaMU7QhQUaKUpHSbNAu7OmVMdemXX_r9qpFwKH"
+        ],
+        "observedSearchQueries": 2,
+        "observedSearchCalls": null,
+        "provenance": {
+          "protocol": "gemini_generate_content",
+          "finishReason": "STOP",
+          "answerStage": "final_readback",
+          "queryStage": "initial_search",
+          "reportedQueryCount": 2,
+          "groundingSourceCount": 2,
+          "successfulReadCount": 2,
+          "readbackUsed": true
+        },
+        "routeEvidence": {
+          "schemaVersion": 1,
+          "routeId": "measured-1",
+          "places": [
+            {
+              "placeId": "osm:way:1385138192",
+              "name": "Pilar 7 Viewpoint",
+              "sourceURL": "https://www.openstreetmap.org/way/1385138192",
+              "selection": "selected"
+            }
+          ],
+          "claims": [
+            {
+              "id": "b0-c0",
+              "blockIndex": 0,
+              "citationIndex": 0,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            },
+            {
+              "id": "b0-c1",
+              "blockIndex": 0,
+              "citationIndex": 1,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            },
+            {
+              "id": "b0-c2",
+              "blockIndex": 0,
+              "citationIndex": 2,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            },
+            {
+              "id": "b0-c3",
+              "blockIndex": 0,
+              "citationIndex": 3,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            },
+            {
+              "id": "b0-c4",
+              "blockIndex": 0,
+              "citationIndex": 4,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            },
+            {
+              "id": "b0-c5",
+              "blockIndex": 0,
+              "citationIndex": 5,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            },
+            {
+              "id": "b0-c6",
+              "blockIndex": 0,
+              "citationIndex": 6,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            },
+            {
+              "id": "b0-c7",
+              "blockIndex": 0,
+              "citationIndex": 7,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            },
+            {
+              "id": "b0-c8",
+              "blockIndex": 0,
+              "citationIndex": 8,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            },
+            {
+              "id": "b0-c9",
+              "blockIndex": 0,
+              "citationIndex": 9,
+              "placeId": null,
+              "relationship": "unconfirmed"
+            }
+          ]
+        }
+      },
+      "plannerSource": "gemini_tools",
+      "counts": {
+        "currentInformationGenerations": 2,
+        "currentInformationSources": 2,
+        "sourceDocuments": 0,
+        "qualityReviews": 1,
+        "accessChecks": 1,
+        "localSources": 0,
+        "avoidedRouteCalls": 0,
+        "generations": 7,
+        "searches": 1,
+        "resolutions": 2,
+        "enrichments": 0,
+        "photos": 0,
+        "routes": 3,
+        "toolCalls": 5
+      },
+      "labels": [],
+      "alternatives": [
+        {
+          "variantId": "variant-1",
+          "kind": "fewer_stops",
+          "labels": [
+            "shorter"
+          ],
+          "accepted": true,
+          "qualityReviewed": false,
+          "reviewState": "geometry_checked",
+          "geometryProvider": "graphhopper",
+          "statistics": {
+            "distanceMeters": 2043.169,
+            "durationSeconds": 658.839,
+            "elevationGainMeters": 1.781012240728678
+          },
+          "path": {
+            "distance": 2043.169,
+            "time": 658839,
+            "points": {
+              "type": "LineString",
+              "coordinates": [
+                [
+                  -9.194753,
+                  38.695474,
+                  3.71
+                ],
+                [
+                  -9.193942,
+                  38.695625,
+                  3.96
+                ],
+                [
+                  -9.190882,
+                  38.696183,
+                  3.84
+                ],
+                [
+                  -9.190496,
+                  38.696257,
+                  3.92
+                ],
+                [
+                  -9.189885,
+                  38.696374,
+                  3.79
+                ],
+                [
+                  -9.189282,
+                  38.696483,
+                  3.65
+                ],
+                [
+                  -9.188863,
+                  38.696557,
+                  3.62
+                ],
+                [
+                  -9.188566,
+                  38.69661,
+                  3.62
+                ],
+                [
+                  -9.187655,
+                  38.696767,
+                  3.65
+                ],
+                [
+                  -9.187595,
+                  38.696804,
+                  3.96
+                ],
+                [
+                  -9.187558,
+                  38.696827,
+                  3.97
+                ],
+                [
+                  -9.185562,
+                  38.697188,
+                  3.98
+                ],
+                [
+                  -9.183165,
+                  38.697623,
+                  4
+                ],
+                [
+                  -9.182194,
+                  38.697805,
+                  3.91
+                ],
+                [
+                  -9.178674,
+                  38.69844,
+                  4
+                ],
+                [
+                  -9.178688,
+                  38.698484,
+                  3.97
+                ],
+                [
+                  -9.178859,
+                  38.699098,
+                  3.14
+                ],
+                [
+                  -9.178968,
+                  38.69947,
+                  3.85
+                ],
+                [
+                  -9.178966,
+                  38.699492,
+                  3.9
+                ],
+                [
+                  -9.178945,
+                  38.699515,
+                  3.85
+                ],
+                [
+                  -9.178917,
+                  38.699524,
+                  3.78
+                ],
+                [
+                  -9.176326,
+                  38.700435,
+                  3.98
+                ],
+                [
+                  -9.176239,
+                  38.700435,
+                  4
+                ],
+                [
+                  -9.176133,
+                  38.70042,
+                  4
+                ],
+                [
+                  -9.175881,
+                  38.700362,
+                  3.99
+                ],
+                [
+                  -9.175883,
+                  38.700464,
+                  4
+                ],
+                [
+                  -9.175887,
+                  38.700609,
+                  4
+                ],
+                [
+                  -9.175909,
+                  38.70106,
+                  4
+                ],
+                [
+                  -9.176743,
+                  38.700706,
+                  4
+                ],
+                [
+                  -9.177105,
+                  38.700541,
+                  4
+                ]
+              ]
+            },
+            "instructions": [
+              {
+                "text": "Continue",
+                "distance": 1846.798,
+                "time": 562214,
+                "interval": [
+                  0,
+                  24
+                ],
+                "sign": 0,
+                "street_name": ""
+              },
+              {
+                "text": "Turn sharp left",
+                "distance": 11.276,
+                "time": 3383,
+                "interval": [
+                  24,
+                  25
+                ],
+                "sign": -3,
+                "street_name": ""
+              },
+              {
+                "text": "Continue",
+                "distance": 66.336,
+                "time": 39801,
+                "interval": [
+                  25,
+                  27
+                ],
+                "sign": 0,
+                "street_name": ""
+              },
+              {
+                "text": "Turn sharp left",
+                "distance": 118.759,
+                "time": 53441,
+                "interval": [
+                  27,
+                  29
+                ],
+                "sign": -3,
+                "street_name": ""
+              },
+              {
+                "text": "Arrive at destination",
+                "distance": 0,
+                "time": 0,
+                "interval": [
+                  29,
+                  29
+                ],
+                "sign": 4,
+                "street_name": ""
+              }
+            ],
+            "ascend": 1.781012240728678,
+            "descend": 1.4940185546875,
+            "details": {
+              "surface": [
+                [
+                  0,
+                  10,
+                  "paving_stones"
+                ],
+                [
+                  10,
+                  14,
+                  "asphalt"
+                ],
+                [
+                  14,
+                  21,
+                  "paving_stones"
+                ],
+                [
+                  21,
+                  24,
+                  "concrete"
+                ],
+                [
+                  24,
+                  27,
+                  "cobblestone"
+                ],
+                [
+                  27,
+                  29,
+                  "missing"
+                ]
+              ],
+              "road_class": [
+                [
+                  0,
+                  25,
+                  "cycleway"
+                ],
+                [
+                  25,
+                  27,
+                  "footway"
+                ],
+                [
+                  27,
+                  29,
+                  "service"
+                ]
+              ],
+              "smoothness": [
+                [
+                  0,
+                  21,
+                  "missing"
+                ],
+                [
+                  21,
+                  24,
+                  "good"
+                ],
+                [
+                  24,
+                  27,
+                  "intermediate"
+                ],
+                [
+                  27,
+                  29,
+                  "missing"
+                ]
+              ],
+              "track_type": [
+                [
+                  0,
+                  29,
+                  "missing"
+                ]
+              ],
+              "bike_network": [
+                [
+                  0,
+                  25,
+                  "international"
+                ],
+                [
+                  25,
+                  29,
+                  "missing"
+                ]
+              ],
+              "get_off_bike": [
+                [
+                  0,
+                  20,
+                  false
+                ],
+                [
+                  20,
+                  21,
+                  true
+                ],
+                [
+                  21,
+                  25,
+                  false
+                ],
+                [
+                  25,
+                  27,
+                  true
+                ],
+                [
+                  27,
+                  29,
+                  false
+                ]
+              ],
+              "max_speed": [
+                [
+                  0,
+                  29,
+                  null
+                ]
+              ],
+              "urban_density": [
+                [
+                  0,
+                  29,
+                  "city"
+                ]
+              ]
+            }
+          },
+          "stopVisits": [],
+          "places": [],
+          "localConditions": {
+            "schemaVersion": 1,
+            "checkedAt": "2026-11-20T13:47:46.251Z",
+            "expiresAt": "2026-11-20T14:47:46.251Z",
+            "visitTime": null,
+            "scope": "route_corridor",
+            "coverage": "partial",
+            "sources": [
+              {
+                "id": "regional-coverage",
+                "name": "Other local sources",
+                "url": null,
+                "authority": "unknown",
+                "checkedAt": "2026-11-20T13:47:22.929Z",
+                "state": "not_checked",
+                "reason": "no_reviewed_adapter"
+              },
+              {
+                "id": "generic-local-research",
+                "name": "Local source research",
+                "url": null,
+                "authority": "unknown",
+                "checkedAt": "2026-11-20T13:47:46.251Z",
+                "state": "unavailable",
+                "reason": "no_readable_sources"
+              },
+              {
+                "id": "web:073b122d2ab8e209ad554a0d",
+                "name": "vertexaisearch.cloud.google.com",
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                "authority": "unknown",
+                "checkedAt": "2026-11-20T13:47:46.251Z",
+                "state": "unavailable",
+                "reason": "source_unavailable_or_invalid"
+              },
+              {
+                "id": "web:16f0ac1a81c0578b0a582115",
+                "name": "vertexaisearch.cloud.google.com",
+                "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                "authority": "unknown",
+                "checkedAt": "2026-11-20T13:47:46.251Z",
+                "state": "unavailable",
+                "reason": "source_unavailable_or_invalid"
+              }
+            ],
+            "notices": [],
+            "researchEvidence": {
+              "provider": "google_grounding",
+              "retrievedAt": "2026-11-20T13:48:08.560Z",
+              "blocks": [
+                {
+                  "text": "### Belém to Alcântara Riverside Cycling\n\nRiding eastward along the Tagus from Belém toward Alcântara follows one of Lisbon’s primary waterfront corridors, featuring continuous river views and flat terrain.\n\n#### Key Named Places Along the Route\n\n1. **Ciclovia Ribeirinha (Belém – Cais do Sodré Corridor)**  \n   *Context:* Running along the Tagus waterfront, this bidirectional cycle path connects Belém through Alcântara toward Cais do Sodré across approximately 7.4 kilometers.  \n   *Source finding:* According to *Lisboa Secreta*, the route offers \"uma vista constante sobre o rio Tejo\" (\"a constant view over the Tagus River\"). *P 06 studio* documentation notes the riverside bikeway project features dedicated surface typography and pavement signage guiding cyclists along public spaces and landmarks.\n\n2. **Ponte 25 de Abril Underpass (Alcântara Waterfront)**  \n   *Context:* As the cycle path nears Alcântara, it passes directly beneath the 25 de Abril suspension bridge (near the Pilar 7 area).  \n   *Source finding:* The architectural project overview highlights that design elements along the riverside cycleway incorporate \"os sons e vibrações da ponte 25 de Abril, reproduzidos no chão debaixo dela, na forma de onomatopeia tipográfica\" (\"the sounds and vibrations of the 25 de Abril Bridge, reproduced on the ground beneath it\").\n\n#### Access and Local Conditions\nNeither source lists active closures, construction detours, or event restrictions along the Belém–Alcântara section. However, the consulted design documentation and guide pages do not provide real-time operational status updates; short-term maintenance or event setups along the riverside docks should be confirmed locally before departure.",
+                  "citations": [
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                      "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                      "scope": "source"
+                    },
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                      "title": "Lisbon Bikeway · P 06 studio",
+                      "scope": "source"
+                    },
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                      "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                      "scope": "source"
+                    },
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                      "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                      "scope": "source"
+                    },
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                      "title": "Lisbon Bikeway · P 06 studio",
+                      "scope": "source"
+                    },
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                      "title": "Lisbon Bikeway · P 06 studio",
+                      "scope": "source"
+                    },
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                      "title": "Lisbon Bikeway · P 06 studio",
+                      "scope": "source"
+                    },
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                      "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                      "scope": "source"
+                    },
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                      "title": "Lisbon Bikeway · P 06 studio",
+                      "scope": "source"
+                    },
+                    {
+                      "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA=",
+                      "title": "Ciclovias em Lisboa para pedalar e relaxar ao longo do rio Tejo",
+                      "scope": "source"
+                    }
+                  ]
+                }
+              ],
+              "searchSuggestions": [
+                "<style>\n.container {\n  align-items: center;\n  border-radius: 8px;\n  display: flex;\n  font-family: Google Sans, Roboto, sans-serif;\n  font-size: 14px;\n  line-height: 20px;\n  padding: 8px 12px;\n}\n.chip {\n  display: inline-block;\n  border: solid 1px;\n  border-radius: 16px;\n  min-width: 14px;\n  padding: 5px 16px;\n  text-align: center;\n  user-select: none;\n  margin: 0 8px;\n  -webkit-tap-highlight-color: transparent;\n}\n.carousel {\n  overflow: auto;\n  scrollbar-width: none;\n  white-space: nowrap;\n  margin-right: -12px;\n}\n.headline {\n  display: flex;\n  margin-right: 4px;\n}\n.gradient-container {\n  position: relative;\n}\n.gradient {\n  position: absolute;\n  transform: translate(3px, -9px);\n  height: 36px;\n  width: 9px;\n}\n@media (prefers-color-scheme: light) {\n  .container {\n    background-color: #fafafa;\n    box-shadow: 0 0 0 1px #0000000f;\n  }\n  .headline-label {\n    color: #1f1f1f;\n  }\n  .chip {\n    background-color: #ffffff;\n    border-color: #d2d2d2;\n    color: #5e5e5e;\n    text-decoration: none;\n  }\n  .chip:hover {\n    background-color: #f2f2f2;\n  }\n  .chip:focus {\n    background-color: #f2f2f2;\n  }\n  .chip:active {\n    background-color: #d8d8d8;\n    border-color: #b6b6b6;\n  }\n  .logo-dark {\n    display: none;\n  }\n  .gradient {\n    background: linear-gradient(90deg, #fafafa 15%, #fafafa00 100%);\n  }\n}\n@media (prefers-color-scheme: dark) {\n  .container {\n    background-color: #1f1f1f;\n    box-shadow: 0 0 0 1px #ffffff26;\n  }\n  .headline-label {\n    color: #fff;\n  }\n  .chip {\n    background-color: #2c2c2c;\n    border-color: #3c4043;\n    color: #fff;\n    text-decoration: none;\n  }\n  .chip:hover {\n    background-color: #353536;\n  }\n  .chip:focus {\n    background-color: #353536;\n  }\n  .chip:active {\n    background-color: #464849;\n    border-color: #53575b;\n  }\n  .logo-light {\n    display: none;\n  }\n  .gradient {\n    background: linear-gradient(90deg, #1f1f1f 15%, #1f1f1f00 100%);\n  }\n}\n</style>\n<div class=\"container\">\n  <div class=\"headline\">\n    <svg class=\"logo-light\" width=\"18\" height=\"18\" viewBox=\"9 9 35 35\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M42.8622 27.0064C42.8622 25.7839 42.7525 24.6084 42.5487 23.4799H26.3109V30.1568H35.5897C35.1821 32.3041 33.9596 34.1222 32.1258 35.3448V39.6864H37.7213C40.9814 36.677 42.8622 32.2571 42.8622 27.0064V27.0064Z\" fill=\"#4285F4\"/>\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M26.3109 43.8555C30.9659 43.8555 34.8687 42.3195 37.7213 39.6863L32.1258 35.3447C30.5898 36.3792 28.6306 37.0061 26.3109 37.0061C21.8282 37.0061 18.0195 33.9811 16.6559 29.906H10.9194V34.3573C13.7563 39.9841 19.5712 43.8555 26.3109 43.8555V43.8555Z\" fill=\"#34A853\"/>\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M16.6559 29.8904C16.3111 28.8559 16.1074 27.7588 16.1074 26.6146C16.1074 25.4704 16.3111 24.3733 16.6559 23.3388V18.8875H10.9194C9.74388 21.2072 9.06992 23.8247 9.06992 26.6146C9.06992 29.4045 9.74388 32.022 10.9194 34.3417L15.3864 30.8621L16.6559 29.8904V29.8904Z\" fill=\"#FBBC05\"/>\n      <path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M26.3109 16.2386C28.85 16.2386 31.107 17.1164 32.9095 18.8091L37.8466 13.8719C34.853 11.082 30.9659 9.3736 26.3109 9.3736C19.5712 9.3736 13.7563 13.245 10.9194 18.8875L16.6559 23.3388C18.0195 19.2636 21.8282 16.2386 26.3109 16.2386V16.2386Z\" fill=\"#EA4335\"/>\n    </svg>\n    <svg class=\"logo-dark\" width=\"18\" height=\"18\" viewBox=\"0 0 48 48\" xmlns=\"http://www.w3.org/2000/svg\">\n      <circle cx=\"24\" cy=\"23\" fill=\"#FFF\" r=\"22\"/>\n      <path d=\"M33.76 34.26c2.75-2.56 4.49-6.37 4.49-11.26 0-.89-.08-1.84-.29-3H24.01v5.99h8.03c-.4 2.02-1.5 3.56-3.07 4.56v.75l3.91 2.97h.88z\" fill=\"#4285F4\"/>\n      <path d=\"M15.58 25.77A8.845 8.845 0 0 0 24 31.86c1.92 0 3.62-.46 4.97-1.31l4.79 3.71C31.14 36.7 27.65 38 24 38c-5.93 0-11.01-3.4-13.45-8.36l.17-1.01 4.06-2.85h.8z\" fill=\"#34A853\"/>\n      <path d=\"M15.59 20.21a8.864 8.864 0 0 0 0 5.58l-5.03 3.86c-.98-2-1.53-4.25-1.53-6.64 0-2.39.55-4.64 1.53-6.64l1-.22 3.81 2.98.22 1.08z\" fill=\"#FBBC05\"/>\n      <path d=\"M24 14.14c2.11 0 4.02.75 5.52 1.98l4.36-4.36C31.22 9.43 27.81 8 24 8c-5.93 0-11.01 3.4-13.45 8.36l5.03 3.85A8.86 8.86 0 0 1 24 14.14z\" fill=\"#EA4335\"/>\n    </svg>\n    <div class=\"gradient-container\"><div class=\"gradient\"></div></div>\n  </div>\n  <div class=\"carousel\">\n<a class=\"chip\" href=\"[redacted URL]\">&quot;Experiência Pilar 7&quot; horarios bilhetes ponte 25 de abril</a>\n<a class=\"chip\" href=\"[redacted URL]\">ciclovia Belem Alcantara Lisboa rio Tejo obras condicionamentos</a>\n<a class=\"chip\" href=\"[redacted URL]\">caminho ribeirinho Belem Alcantara ciclovia lisboa</a>\n  </div>\n</div>"
+              ],
+              "retrievedSourceURLs": [
+                "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9-M_5KfeEC-BfGdfksxCBATP-0yrC0B4__0zhrbhTleDdiaT8jyZ5XcDL63wx1uExip1HwtqPHdsNnR3HwIbdrlrxFGwntsCAG8H3PNkueApVPFWt3hQnHfwCsG9mvQ==",
+                "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEhF5R5cmzvdQmP6N9F0ZVgrt-DyrEl05qZZjRifIUWS3QvlblA1ybxtn4PrKxOWiboWh0aNfrVWcnmEBnH_gMBWNBT75kFp_XK7jEwC9KOhZ3tm_oy89g138qPnyRsZNScXppEu8IwSijxiu5m3fhhqm1CDpT6V1hM_ppwquA="
+              ],
+              "observedSearchQueries": 3,
+              "observedSearchCalls": null,
+              "provenance": {
+                "protocol": "gemini_generate_content",
+                "finishReason": "STOP",
+                "answerStage": "final_readback",
+                "queryStage": "initial_search",
+                "reportedQueryCount": 3,
+                "groundingSourceCount": 2,
+                "successfulReadCount": 2,
+                "readbackUsed": true
+              }
+            },
+            "blockingNoticeIds": [],
+            "limitations": [
+              "Only the listed sources were checked. No report does not mean paths are open or safe.",
+              "Current information only; no hiking date was provided."
+            ]
+          },
+          "wishCoverage": {
+            "schemaVersion": 1,
+            "language": "en",
+            "items": [
+              {
+                "id": "kind:viewpoint",
+                "type": "kind",
+                "wish": "viewpoint",
+                "status": "on_route",
+                "reason": null,
+                "place": {
+                  "id": "osm:way:1385138192",
+                  "name": "Pilar 7 Viewpoint",
+                  "category": "viewpoint",
+                  "role": "passed",
+                  "alongRouteMeters": 1558,
+                  "distanceFromRouteMeters": 81
+                }
+              }
+            ]
+          },
+          "limitations": [
+            "Routes are planning aids. Check weather, local rules, trail conditions and water availability.",
+            "Mapped place categories do not verify current views, access or safety.",
+            "This variant was measured by GraphHopper and checked against the same limits, but it was not separately quality-reviewed."
+          ],
+          "explanation": "Gemini selected and ordered sourced places. GraphHopper calculated the route."
+        }
+      ]
+    }
+  },
+  "elapsedMs": 65686
+}
