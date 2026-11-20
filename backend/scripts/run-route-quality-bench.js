@@ -8,12 +8,13 @@ import {compareSummaries,loadCases,markdownReport,researchRequest,runBench,selec
 //   node --env-file=.env scripts/run-route-quality-bench.js --live [--case id]... [--tag harz]... [--limit 5]
 //   node scripts/run-route-quality-bench.js --remote <path to PersonalTest.xcconfig> [same selection options]
 //        [--label "nach Toleranz"] [--baseline path/to/summary.json] [--research-mode web_and_map|mapped_places]
+//        [--client-feature bike_stop_approach] (a response shape the app must opt in to)
 // --live calls the real intent model, place sources and GraphHopper for every case: it costs
 // provider quota. Keys are read from the environment and never printed or written.
 // --remote sends the same requests to the deployed backend's personal test lane instead. That
 // measures the DEPLOYED code, not this checkout, and counts against the lane's daily caps.
 const backend=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const options={ids:[],tags:[],live:false,dryRun:false,researchMode:'web_and_map'};
+const options={ids:[],tags:[],live:false,dryRun:false,researchMode:'web_and_map',clientFeatures:[]};
 const args=process.argv.slice(2);
 for(let i=0;i<args.length;i++) {
   const a=args[i],v=args[i+1];
@@ -27,6 +28,7 @@ for(let i=0;i<args.length;i++) {
   else if(a==='--baseline'&&v){options.baseline=resolve(v);i++;}
   else if(a==='--output'&&v){options.output=resolve(v);i++;}
   else if(a==='--cases'&&v){options.cases=resolve(v);i++;}
+  else if(a==='--client-feature'&&v){options.clientFeatures.push(v);i++;}
   else if(a==='--research-mode'&&['web_and_map','mapped_places'].includes(v)){options.researchMode=v;i++;}
   else {process.stderr.write(`unknown argument: ${a}\n`);process.exit(2);}
 }
@@ -43,7 +45,7 @@ if(options.dryRun) {
       targetDurationMinutes:e.targetDurationMinutes??null,difficulty:e.difficulty??null,desiredFeatures:[],avoidFeatures:[],
       understanding:{mustVisitPlaces:e.mustVisitPlaces??[],companions:e.companions??[],wishes:[],wishKinds:e.wishKinds??[],
         requiredWishKinds:e.requiredWishKinds??[],maximumDistanceKm:e.maximumDistanceKm??null,maximumElevationGainMeters:e.maximumElevationGainMeters??null}},
-      {researchMode:options.researchMode});
+      {researchMode:options.researchMode,clientFeatures:options.clientFeatures});
   }
   process.stdout.write(`dry run ok: ${cases.length} cases build valid research requests\n`);
   process.exit(0);
@@ -71,7 +73,7 @@ if(options.remote) {
 }
 const startedAt=new Date().toISOString();
 process.stdout.write(`running ${cases.length} cases sequentially (${options.researchMode})\n`);
-const results=await runBench(cases,{researchMode:options.researchMode,...clients,
+const results=await runBench(cases,{researchMode:options.researchMode,clientFeatures:options.clientFeatures,...clients,
   onResult:r=>process.stdout.write(`  ${r.id}: ${r.state}${r.failureCode?` (${r.failureCode})`:''}${r.route?` ${r.route.distanceKm} km`:''} ${Math.round((r.elapsedMs??0)/1000)} s\n`)});
 
 const summary=summarize(results,{label:options.label??(options.remote?'deployed backend':null),startedAt});

@@ -129,10 +129,12 @@ function candidateReason(request,place,{failedPlaces,allowed,attempted}) {
  * mapped / no unique match) or not_checked (not searched or not checkable).
  */
 export function computeWishCoverage({request,selectedPlaces=[],path,places=[],failedPlaces=new Map(),searchedKinds=new Set(),
-  resolutionOutcomes=new Map(),unavailableKinds=new Set(),categorySourceUnavailable=false,statistics,attempted=new Map()}) {
+  resolutionOutcomes=new Map(),unavailableKinds=new Set(),categorySourceUnavailable=false,statistics,attempted=new Map(),stopVisits=[]}) {
   const profile=pathProfile(path);
   const allowed=allowedDistanceMeters(request,statistics);
   const selectedIds=new Set(selectedPlaces.map(p=>p.id));
+  // A ride that stops at the nearest rideable point does not reach the stop itself.
+  const approached=new Set(stopVisits.filter(v=>v?.targetKind==='bike_network_point').map(v=>v.placeId));
   const stops=[];let from=0;
   for(const place of selectedPlaces) {
     const a=profile&&validCoordinate(visitTarget(place))?approach(profile,visitTarget(place),from):null;
@@ -145,10 +147,13 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
   const passed=p=>{const a=near(p);return a&&a.distance<=WISH_COVERAGE_LIMITS.onRouteMeters?a:null;};
   const byRoute=(x,y)=>(near(x)?.distance??Infinity)-(near(y)?.distance??Infinity)||x.id.localeCompare(y.id);
   const settle=(base,matching)=>{
-    const stop=stops.find(s=>matching(s.place));
+    const stop=stops.find(s=>matching(s.place)&&!approached.has(s.place.id));
     if(stop)return {...base,status:'on_route',reason:null,place:placeView(stop.place,stop.a,'stop')};
     const pass=others.filter(p=>matching(p)&&passed(p)).sort(byRoute)[0];
     if(pass)return {...base,status:'on_route',reason:null,place:placeView(pass,passed(pass),'passed')};
+    // Reported with its measured distance, never offered again as a repair candidate.
+    const short=stops.find(s=>matching(s.place)&&approached.has(s.place.id));
+    if(short)return {...base,status:'not_on_route',reason:'routing_failed',place:placeView(short.place,near(short.place),'candidate'),candidateIds:[]};
     const candidates=others.filter(matching).sort(byRoute);
     if(!candidates.length)return null;
     // Prefer a candidate that could still be included over a ruled-out one.

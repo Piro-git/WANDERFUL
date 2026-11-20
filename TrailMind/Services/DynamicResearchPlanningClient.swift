@@ -11,6 +11,22 @@ nonisolated struct DynamicResearchCoordinate: Codable, Hashable, Sendable {
     }
 }
 
+/// Where a ride leaves the bike network for a stop that no rideable way reaches: the point at
+/// which GraphHopper itself joined the stop to the network. The straight line from there to
+/// the stop is not part of the route and is not a walking distance.
+nonisolated struct BikeStopApproach: Codable, Hashable, Sendable {
+    static let maximumOffsetMeters = 400
+    let coordinate: DynamicResearchCoordinate
+    let straightLineOffsetMeters: Int
+
+    func isConsistent(with stop: DynamicResearchCoordinate) -> Bool {
+        guard coordinate.isValid, stop.isValid, (1...Self.maximumOffsetMeters).contains(straightLineOffsetMeters) else { return false }
+        let measured = CLLocation(latitude: stop.latitude, longitude: stop.longitude)
+            .distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
+        return abs(measured - Double(straightLineOffsetMeters)) <= 5
+    }
+}
+
 nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendable {
     struct Source: Codable, Hashable, Sendable {
         enum Provenance: Hashable, Sendable {
@@ -121,6 +137,11 @@ nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendabl
     let source: Source
     let photo: Photo?
     var access: RouteAccessEvidence? = nil
+    /// Set only from a verified backend stop visit of a ride, never from the place record.
+    var bikeApproach: BikeStopApproach? = nil
+
+    /// The point the route actually reaches for this stop.
+    var routeCoordinate: DynamicResearchCoordinate { bikeApproach?.coordinate ?? coordinate }
 
     init(
         id: String,
@@ -379,6 +400,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                             "maximumDurationMinutes": context.maximumDurationMinutes as Any? ?? null,
                             "maximumElevationGainMeters": (context.maximumElevationGainMeters ?? ResearchPromptConstraints(prompt: prompt).maximumElevationGainMeters) as Any? ?? null, "hardAvoidances": context.hardAvoidances]
         ]
+        // A ride may reach a stop off the bike network at its nearest rideable point; this client
+        // verifies and shows that. Other activities send no field and keep the strict stop shape.
+        if request.activityType == .biking { body["clientFeatures"] = ["bike_stop_approach"] }
         if let understanding = context.understanding {
             var restated: [String: Any] = [
                 "mustVisitPlaces": understanding.mustVisitPlaces,
@@ -438,8 +462,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         guard result["accepted"] as? Bool == true, result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
               (0...3).contains(places.count), (request.routeType != .loop || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
-        let stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
+        var stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
         guard Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        let approaches = try bikeApproaches(result["stopVisits"], stops: stops, biking: request.activityType == .biking)
+        for index in stops.indices { stops[index].bikeApproach = approaches[stops[index].id] }
         let selectedByApplication = variant == nil && result["plannerSource"] as? String == "application_selection"
         let pathData = try JSONSerialization.data(withJSONObject: ["provider": "graphhopper", "paths": [path]])
         var route = try GraphHopperClient.verifiedBackendRoute(fromSinglePathResponse: pathData,
@@ -476,7 +502,8 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             }
             try stop.access?.validate(place: stop, now: now, requireFresh: true)
             guard stop.access?.state != .excluded else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
-            let target = stop.access?.state == .documented ? stop.access?.target?.coordinate ?? stop.coordinate : stop.coordinate
+            let target = stop.bikeApproach?.coordinate ??
+                (stop.access?.state == .documented ? stop.access?.target?.coordinate ?? stop.coordinate : stop.coordinate)
             guard let position = RouteStopGeometry.firstPosition(of: target, on: route.path,
                 after: minimumPosition, maximumDistanceMeters: 100) else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
@@ -561,7 +588,31 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         return route
     }
 
-    static func validateStoredEvidence(_ stops: [DynamicResearchStop]) throws {
+    /// Stop visits the backend reached at a bike-network point instead of the stop itself.
+    /// Any such visit must name a returned stop of a ride and a consistent straight-line offset.
+    static func bikeApproaches(_ raw: Any?, stops: [DynamicResearchStop], biking: Bool) throws -> [String: BikeStopApproach] {
+        guard let visits = raw as? [[String: Any]] else { return [:] }
+        var approaches: [String: BikeStopApproach] = [:]
+        for visit in visits where visit["targetKind"] as? String == "bike_network_point" {
+            guard biking, let id = visit["placeId"] as? String, approaches[id] == nil,
+                  let stop = stops.first(where: { $0.id == id }),
+                  visit["poiVisitConfirmed"] as? Bool == false,
+                  let target = visit["targetCoordinate"] as? [String: Any],
+                  let latitude = target["latitude"] as? Double, let longitude = target["longitude"] as? Double,
+                  let offset = visit["straightLineOffsetMeters"] as? Int else {
+                throw OutdoorAdventurePlanningClientFailure.invalidResponse
+            }
+            let approach = BikeStopApproach(coordinate: DynamicResearchCoordinate(latitude: latitude, longitude: longitude),
+                                            straightLineOffsetMeters: offset)
+            guard approach.isConsistent(with: stop.coordinate) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+            approaches[id] = approach
+        }
+        return approaches
+    }
+
+    /// `route` is the saved route these stops belong to. Without it (photo lookups) only the
+    /// stop records are checked; a bike-network point is then never shown as on a route.
+    static func validateStoredEvidence(_ stops: [DynamicResearchStop], on route: TrailRoute? = nil) throws {
         guard stops.count <= 3, Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
@@ -569,6 +620,16 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
             try stop.access?.validate(place: stop)
+            if let approach = stop.bikeApproach {
+                guard approach.isConsistent(with: stop.coordinate) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+                if let route {
+                    // The same rule as a fresh response: a ride, and the point lies on the saved path.
+                    guard route.activity == .biking,
+                          RouteStopGeometry.firstPosition(of: approach.coordinate, on: route.path, maximumDistanceMeters: 100) != nil else {
+                        throw OutdoorAdventurePlanningClientFailure.invalidResponse
+                    }
+                }
+            }
             if let photo = stop.photo { try validatePhoto(photo, stop: stop) }
         }
     }

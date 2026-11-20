@@ -6,6 +6,12 @@ import XCTest
 @MainActor
 final class DynamicResearchPlanningClientTests: XCTestCase {
     private let start = Coordinate(latitude: 57.2, longitude: -4.7)
+    private var rideRequest: RoutePlanningRequest {
+        RoutePlanningRequest(routeType: .loop, startQuery: "An independently chosen village", endQuery: nil,
+            activityType: .biking, graphHopperProfile: "bike", targetDistanceKm: 6,
+            targetDurationMinutes: nil, difficulty: .moderate, desiredFeatures: [.viewpoint])
+    }
+
     private var request: RoutePlanningRequest {
         RoutePlanningRequest(routeType: .loop, startQuery: "An independently chosen village", endQuery: nil,
             activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6,
@@ -447,6 +453,66 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
             var result = rawRoute; result["webResearch"] = web; invalid["route"] = result
             XCTAssertThrowsError(try validate(invalid), relationship)
         }
+    }
+
+    func testRideReachesAStopOffTheBikeNetworkAtTheVerifiedNetworkPoint() throws {
+        let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-research-offline.json")
+        var envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        var route = try XCTUnwrap(envelope["route"] as? [String: Any])
+        var places = try XCTUnwrap(route["places"] as? [[String: Any]])
+        let id = try XCTUnwrap(places[0]["id"] as? String)
+        let onRoute = try XCTUnwrap(places[0]["coordinate"] as? [String: Any])
+        let latitude = try XCTUnwrap(onRoute["latitude"] as? Double), longitude = try XCTUnwrap(onRoute["longitude"] as? Double)
+        // The stop itself lies about 250 m north of the route; the route reaches the network point.
+        places[0]["coordinate"] = ["latitude": latitude + 0.00225, "longitude": longitude]
+        let offset = Int(CLLocation(latitude: latitude + 0.00225, longitude: longitude)
+            .distance(from: CLLocation(latitude: latitude, longitude: longitude)).rounded())
+        route["places"] = places
+        func envelopeData(offset: Int, kind: String = "bike_network_point", visits: Bool = true) throws -> Data {
+            var result = route
+            if visits {
+                result["stopVisits"] = [["placeId": id, "targetKind": kind, "targetReached": true, "poiVisitConfirmed": false,
+                                         "targetCoordinate": onRoute, "straightLineOffsetMeters": offset]]
+            }
+            var copy = envelope; copy["route"] = result
+            return try JSONSerialization.data(withJSONObject: copy)
+        }
+        let ride = rideRequest
+        let now = PlanningEvidenceDate.parse("2026-09-07T01:00:00Z")!
+        let result = try BackendDynamicResearchPlanningClient.validate(envelopeData(offset: offset),
+            request: ride, start: start, end: nil, context: .unspecified, now: now)
+        let stop = try XCTUnwrap(result.suggestion.route.dynamicResearchStops.first)
+        XCTAssertEqual(stop.bikeApproach?.straightLineOffsetMeters, offset)
+        XCTAssertEqual(stop.routeCoordinate.latitude, latitude)
+        XCTAssertEqual(stop.coordinate.latitude, latitude + 0.00225, "the stop keeps its own mapped position")
+        XCTAssertNoThrow(try BackendDynamicResearchPlanningClient.validateStoredEvidence([stop]))
+        XCTAssertNoThrow(try BackendDynamicResearchPlanningClient.validateStoredEvidence([stop], on: result.suggestion.route))
+        // A saved approach must still belong to a ride and lie on the saved path.
+        let walk = try BackendDynamicResearchPlanningClient.validate(Data(contentsOf: fixtureURL),
+            request: request, start: start, end: nil, context: .unspecified, now: now)
+        XCTAssertThrowsError(try BackendDynamicResearchPlanningClient.validateStoredEvidence([stop], on: walk.suggestion.route))
+        var moved = stop
+        moved.bikeApproach = BikeStopApproach(coordinate: DynamicResearchCoordinate(latitude: latitude + 0.00225 + 0.0018, longitude: longitude),
+                                              straightLineOffsetMeters: 200)
+        XCTAssertThrowsError(try BackendDynamicResearchPlanningClient.validateStoredEvidence([moved], on: result.suggestion.route))
+        // A walk, an inconsistent offset or a missing visit never accepts a stop this far away.
+        for (label, data, planning) in [("walk", try envelopeData(offset: offset), request),
+                                        ("offset", try envelopeData(offset: offset + 40), ride),
+                                        ("missing", try envelopeData(offset: offset, visits: false), ride)] {
+            XCTAssertThrowsError(try BackendDynamicResearchPlanningClient.validate(data,
+                request: planning, start: start, end: nil, context: .unspecified, now: now), label)
+        }
+    }
+
+    func testOnlyRidesOptInToBikeStopApproaches() throws {
+        let ride = rideRequest
+        let rideBody = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.requestBody(
+            prompt: "Radtour", request: ride, start: start, end: nil, context: .unspecified)) as? [String: Any]
+        XCTAssertEqual(rideBody?["clientFeatures"] as? [String], ["bike_stop_approach"])
+        let walkBody = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.requestBody(
+            prompt: "Wanderung", request: request, start: start, end: nil, context: .unspecified)) as? [String: Any]
+        XCTAssertNil(walkBody?["clientFeatures"])
     }
 
     func testDocumentedEntranceKeepsPOIIdentityAndRejectsUnrelatedBoundaryNode() throws {

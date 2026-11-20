@@ -45,6 +45,20 @@ export function trailAlternativeOrder(paths) {
 }
 export const selectTrailAlternative=paths=>trailAlternativeOrder(paths)[0];
 
+// Many castles and viewpoints lie off every bike-legal way. For a client that can show it,
+// a ride may stop at the point where GraphHopper itself joins such a stop to the bike network,
+// never at an invented coordinate. The stop is then not reported as reached: the response
+// names that point and its straight-line distance to the stop, which the rider covers on foot.
+export const BIKE_STOP_APPROACH=Object.freeze({minimumMeters:100,maximumMeters:400,
+  limitation:'Some stops lie off the bike network. The route goes to the nearest rideable point; the shown straight-line distance to the stop is not part of the route.'});
+const offersBikeApproach=request=>request.intent.activityType==='biking'&&(request.clientFeatures??[]).includes('bike_stop_approach');
+function providerSnappedPoints(path,response,count) {
+  const coordinates=(path?.snapped_waypoints??response?.snapped_waypoints)?.coordinates;
+  if(!Array.isArray(coordinates)||coordinates.length!==count)return null;
+  const points=coordinates.map(c=>Array.isArray(c)?{latitude:c[1],longitude:c[0]}:null);
+  return points.every(validCoordinate)?points:null;
+}
+
 // All geometry/statistics originate in the central routing provider; model output contains IDs only.
 export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.now}) {
   return async({request,places},{signal}={})=>{
@@ -105,6 +119,16 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     return evaluatePath(providerResponse);
     function evaluatePath(providerResponse) {
     const path=providerResponse?.paths?.[0];
+    // Where the provider joined each stop that is too far from a rideable way to the bike network.
+    const bikeApproaches=()=>{
+      const snapped=offersBikeApproach(request)&&path&&!flatGeometryStatisticsConflict(path)?providerSnappedPoints(path,providerResponse,points.length):null;
+      return (snapped?places:[]).flatMap((p,i)=>{
+        if(p.routingRole==='shaping'||p.bikeApproach)return [];
+        const point=snapped[i+1],offset=distanceMeters(p.coordinate,point);
+        if(distanceMeters(targets[i],point)<=BIKE_STOP_APPROACH.minimumMeters||offset<=BIKE_STOP_APPROACH.minimumMeters||offset>BIKE_STOP_APPROACH.maximumMeters)return [];
+        return [{placeId:p.id,coordinate:{latitude:point.latitude,longitude:point.longitude},straightLineOffsetMeters:Math.round(offset)}];
+      });
+    };
     // Statistics are disclosed only after validating real geometry, instructions and provenance.
     const quality=evaluateLLMRouteCandidateV1({intent:{...intent,targetDistanceKm:null},routeRequest,requestedWaypoints:points,providerResponse,
       maximumWaypointApproachMeters:100});
@@ -126,7 +150,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
         ...(quality.waypointEvidence?{targetEvidence:targetEvidence(failed)}:{}),
         ...(backtrackingEvidence?{backtrackingEvidence}:{}),
         ...(safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)?{waypointEvidence:safeWaypointFailure(quality.waypointEvidence,quality.reasonCode)}:{}),
-        ...(unreachedPlaceIds.length?{unreachedPlaceIds}:{})};
+        ...(unreachedPlaceIds.length?{unreachedPlaceIds}:{}),...withApproaches(bikeApproaches())};
     }
     const coordinates=quality.path.points.coordinates;
     const endpointDistance=(point,coordinate)=>distanceMeters(point,{longitude:coordinate[0],latitude:coordinate[1]});
@@ -149,7 +173,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
         index:c.waypointIndex,count:points.length,role:c.waypointIndex===0?'start':c.waypointIndex===points.length-1?'end':'stop',
         measurement:c.snapDistanceMeters>100?'source_to_snap':'source_to_path',distanceMeters:c.snapDistanceMeters>100?c.snapDistanceMeters:c.routeApproachMeters,thresholdMeters:100})),targetEvidence:targetEvidence(index),unreachedPlaceIds:unreached.map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
         reachedPlaceIds:quality.waypointChecks.filter(c=>c.snapDistanceMeters<=100&&c.routeApproachMeters<=100).map(c=>places[c.waypointIndex-1]?.id).filter(Boolean),
-        ...(waypointEvidence?{waypointEvidence}:{})};
+        ...(waypointEvidence?{waypointEvidence}:{}),...withApproaches(bikeApproaches())};
     }
     if((constraints.maximumDistanceKm!=null&&path.distance>constraints.maximumDistanceKm*1000)||
       (constraints.maximumDurationMinutes!=null&&path.time>constraints.maximumDurationMinutes*60000)||
@@ -170,9 +194,13 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       if(repeated.ratio>0.02)return rejected('repeated_path_excluded');
     }
     if(target!=null&&(path.distance<target*1000*0.8||path.distance>target*1000*1.3))return rejected('soft_distance_deviation');
-    return {accepted:true,stopVisits:places.map(p=>({placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false})),geometryProvider:'graphhopper',path:quality.path,statistics,waypointChecks:quality.waypointChecks,
+    const approached=places.some(p=>p.bikeApproach);
+    return {accepted:true,stopVisits:places.map(p=>p.bikeApproach
+        ?{placeId:p.id,targetKind:'bike_network_point',targetReached:true,poiVisitConfirmed:false,
+          targetCoordinate:{...p.bikeApproach.coordinate},straightLineOffsetMeters:p.bikeApproach.straightLineOffsetMeters}
+        :{placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false}),geometryProvider:'graphhopper',path:quality.path,statistics,waypointChecks:quality.waypointChecks,
       metrics:quality.metrics,limitations:['Routes are planning aids. Check weather, local rules, trail conditions and water availability.',
-        'Mapped place categories do not verify current views, access or safety.'],
+        'Mapped place categories do not verify current views, access or safety.',...(approached?[BIKE_STOP_APPROACH.limitation]:[])],
       explanation:target==null?'Gemini selected and ordered sourced places. GraphHopper calculated the route.':
         `Gemini selected and ordered sourced places. GraphHopper measured ${(path.distance/1000).toFixed(1)} km against your requested ${target} km.`};
     }
@@ -181,7 +209,10 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
 
 // Shared by proposal preflight and final provider request construction. A POI
 // center must not accidentally become a hard-limit bound for a mapped entrance.
+const withApproaches=list=>list.length?{bikeApproaches:list}:{};
 export function routingTargetForPlace(p) {
+  // Set only by the circuit router, from the provider's own snap of this stop on a bike ride.
+  if(p.bikeApproach)return p.bikeApproach.coordinate;
   const a=p.access;
   if(a?.state!=='documented'||a.target?.kind!=='entrance')return p.coordinate;
   const t=a.target,poi=a.evidence?.find(e=>e.id===p.id);

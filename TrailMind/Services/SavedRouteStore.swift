@@ -755,7 +755,7 @@ nonisolated private struct PersistedRoute: Codable {
                 }
                 route.guideStory = researchVariant == nil ? guideStory.flatMap { $0.validate(stopIDs: Set((dynamicResearchStops ?? []).map(\.id))) ? $0 : nil } : nil
             }
-            try BackendDynamicResearchPlanningClient.validateStoredEvidence(route.dynamicResearchStops)
+            try BackendDynamicResearchPlanningClient.validateStoredEvidence(route.dynamicResearchStops, on: route)
             try PersistedRouteValidator.validate(route)
             if schemaVersion == LocalSavedRouteStore.currentSchemaVersion {
                 try RouteEligibilityPolicy.validate(route, for: .persistence)
