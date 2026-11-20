@@ -60,7 +60,11 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    still fails keeps reporting the left-out stop as unreached, so the model does not pick it again,
    and names the stops of that measurement (`measuredPlaceIds`, Greptile review).
    Merged with main after PR #32. `npm test`: 2400 tests, 2382 passed, 0 failed, 18 skipped.
-   After deploy: rerun Utrecht, Münster and Salzburg.
+   Merged and deployed as `9ecd4b9`. Rerun 2026-11-20 (`docs/route-quality/bike-after-pr33-20261120/`):
+   0/3 routed. Utrecht ran out of place resolutions before routing; Münster's single stop was 139 m
+   off the bike network (a loop keeps two stops, so no trim) and then timed out; Salzburg's stops were
+   139–531 m off. Next: route a ride to the nearest bike-routable point of a stop and report the
+   remaining walk honestly, instead of rejecting stops more than 100 m away.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 
