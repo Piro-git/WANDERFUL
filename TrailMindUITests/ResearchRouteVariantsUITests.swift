@@ -18,13 +18,17 @@ final class ResearchRouteVariantsUITests: XCTestCase {
             if language == "de" { app.launchArguments.append("--trailmind-ui-accessibility-xxxl") }
             app.launch()
 
-            let disclosure = app.descendants(matching: .any).matching(identifier: "route.webResearchUnavailable").firstMatch
+            let suggestions = app.scrollViews["planning.suggestions"]
+            XCTAssertTrue(suggestions.waitForExistence(timeout: 10))
+            let disclosure = suggestions.descendants(matching: .any).matching(identifier: "route.webResearchUnavailable").firstMatch
             XCTAssertTrue(disclosure.waitForExistence(timeout: 10))
+            for _ in 0..<6 where !disclosure.isHittable { suggestions.swipeUp() }
             XCTAssertTrue(disclosure.isHittable)
             XCTAssertEqual(disclosure.label, notice)
+            capture(app, "web-unavailable-suggestions-" + language)
 
             let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
-            for _ in 0..<10 where !route.isHittable { app.swipeUp() }
+            for _ in 0..<10 where !route.isHittable { suggestions.swipeUp() }
             XCTAssertTrue(route.isHittable)
             route.tap()
 
@@ -35,6 +39,7 @@ final class ResearchRouteVariantsUITests: XCTestCase {
             XCTAssertTrue(detailDisclosure.isHittable)
             XCTAssertEqual(detailDisclosure.label, notice)
             XCTAssertTrue(app.buttons["route.exportGPX"].exists)
+            capture(app, "web-unavailable-detail-" + language)
             app.terminate()
         }
     }

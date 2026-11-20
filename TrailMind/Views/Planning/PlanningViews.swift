@@ -843,10 +843,10 @@ struct RouteSuggestionsView: View {
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(PlanningAccessibilityID.requestSummary)
-                requestChips
                 if suggestions.first?.route.dynamicWebResearchStatus == .unavailable {
                     RouteWebResearchUnavailableNotice()
                 }
+                requestChips
                 if localizedNotice != nil || requestedPreferenceDisclosure != nil || understanding?.hasPlanningDetails == true {
                     DisclosureGroup(isGerman ? "Planungshinweise" : "Planning notes", isExpanded: $showsPlanningNotes) {
                         if let understanding, understanding.hasPlanningDetails {
