@@ -85,6 +85,11 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    (DynamicResearchPlanningClient, SavedRouteStore, WikimediaCommonsPhotoResolver, RoutePlanningEvidence):
    113 passed, 1 failed. The failure is the existing `testNativeConditionCardsRenderAtStandardAndAccessibilitySizes`,
    which crashes on a SwiftUI environment value its host does not inject; that view is untouched here.
+   Merged as `4e5178b` and deployed. Rerun with the flag (`docs/route-quality/bike-after-pr34-20261120/`):
+   Münster and Salzburg both routed (55.3 km, 66.5 km). Salzburg was accepted on the network-point retry
+   of the same stops; Münster's single-stop loop retraced itself, the model then added stops.
+   Next: the iOS app needs a build with this branch's client change to get the behaviour in the app;
+   Utrecht's resolution budget; Phase 3 round-trip fan for single-stop loops.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 
