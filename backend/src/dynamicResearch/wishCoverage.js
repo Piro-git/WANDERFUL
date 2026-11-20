@@ -58,7 +58,9 @@ export function pathProfile(coordinates) {
 function segmentApproach(profile,i,target) {
   const a=profile.points[i],b=profile.points[i+1];
   const k=Math.cos(target.latitude*Math.PI/180)*111320,m=110540;
-  const ax=(a.longitude-target.longitude)*k,ay=(a.latitude-target.latitude)*m,bx=(b.longitude-target.longitude)*k,by=(b.latitude-target.latitude)*m;
+  const wrapLongitude=value=>((value+540)%360)-180;
+  const ax=wrapLongitude(a.longitude-target.longitude)*k,ay=(a.latitude-target.latitude)*m;
+  const bx=ax+wrapLongitude(b.longitude-a.longitude)*k,by=(b.latitude-target.latitude)*m;
   const dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy;
   const t=len>0?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/len)):0;
   return {distance:Math.hypot(ax+t*dx,ay+t*dy),along:profile.along[i]+t*(profile.along[i+1]-profile.along[i])};
@@ -127,7 +129,7 @@ function candidateReason(request,place,{failedPlaces,allowed,attempted}) {
  * mapped / no unique match) or not_checked (not searched or not checkable).
  */
 export function computeWishCoverage({request,selectedPlaces=[],path,places=[],failedPlaces=new Map(),searchedKinds=new Set(),
-  resolutionOutcomes=new Map(),categorySourceUnavailable=false,statistics,attempted=new Map(),stopVisits=[]}) {
+  resolutionOutcomes=new Map(),unavailableKinds=new Set(),categorySourceUnavailable=false,statistics,attempted=new Map(),stopVisits=[]}) {
   const profile=pathProfile(path);
   const allowed=allowedDistanceMeters(request,statistics);
   const selectedIds=new Set(selectedPlaces.map(p=>p.id));
@@ -168,7 +170,7 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
     const base={id:`kind:${kind}`,type:'kind',wish:kind,...(requiredKinds.has(kind)?{required:true}:{})};
     items.push(settle(base,p=>matchesKind(kind,p.category))??
       (searchedKinds.has(kind)?{...base,status:'not_found',reason:'not_mapped_in_search_area',place:null}
-        :{...base,status:'not_checked',reason:categorySourceUnavailable?'source_unavailable':'not_searched',place:null}));
+        :{...base,status:'not_checked',reason:unavailableKinds.has(kind)||categorySourceUnavailable?'source_unavailable':'not_searched',place:null}));
   }
   // Requested destinations: the user's own names, plus names the planner had to
   // treat as required but could not confirm, so a drop is never silent.

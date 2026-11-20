@@ -43,7 +43,8 @@ export function buildGraphHopperGeocodingRequest(name, context, configuration) {
   if (!new Set(["de", "en"]).has(locale)) invalid();
   const url = new URL(`${configuration.baseUrl.toString().replace(/\/+$/, "")}/geocode`);
   url.searchParams.set("key", configuration.apiKey);
-  url.searchParams.set("q", hint ? `${query}, ${hint}` : query);
+  // A named, qualified destination takes precedence over the device/location hint.
+  url.searchParams.set("q", hint && !query.includes(",") ? `${query}, ${hint}` : query);
   url.searchParams.set("locale", locale);
   url.searchParams.set("limit", String(POLICY.limits.maximumGeocoderResults));
   url.searchParams.set("reverse", "false");
@@ -101,8 +102,16 @@ function candidateFromHit(hit, query, providerRank) {
   const longitude = coordinate(hit.point.lng, -180, 180);
   const name = safeText(hit.name, 1, 120);
   const displayName = displayNameFor(hit, name);
-  const broad = isBroadRegion(hit);
-  const confidence = broad ? 0 : matchStrength(query, name, displayName, providerRank);
+  const [place, ...qualifiers] = query.split(",").map(value => value.trim()).filter(Boolean);
+  const address = [hit.city, hit.state, hit.country, ...countryNames(hit.countrycode)];
+  // Every explicit qualifier must match provider evidence. Partial token coverage
+  // previously let a high-ranked namesake in the wrong country reach routing.
+  const qualified = qualifiers.every(part => {
+    const wanted = normalizeWords(part);
+    return wanted && address.some(value => typeof value === "string" && normalizeWords(value) === wanted);
+  });
+  const confidence = isBroadRegion(hit) || !qualified ? 0 :
+    matchStrength(place ?? query, name, displayName, providerRank);
   return {
     displayName,
     coordinate: { latitude, longitude },
@@ -136,6 +145,14 @@ function isBroadRegion(hit) {
   ) > MAXIMUM_BROAD_EXTENT_DIAGONAL_METERS;
 }
 
+const countryLabels = ["en", "de"].map(locale => new Intl.DisplayNames(locale, { type: "region", fallback: "none" }));
+
+function countryNames(code) {
+  if (typeof code !== "string" || !/^[a-z]{2}$/i.test(code)) return [];
+  const region = code.toUpperCase();
+  return [region, ...countryLabels.map(labels => labels.of(region))];
+}
+
 function matchStrength(query, name, displayName, providerRank) {
   const normalizedQuery = normalizeWords(query);
   const normalizedName = normalizeWords(name);
@@ -155,7 +172,9 @@ function matchStrength(query, name, displayName, providerRank) {
 }
 
 function normalizeWords(value) {
-  return normalize(value)
+  return normalize(value).normalize("NFD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+    .normalize("NFC")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();

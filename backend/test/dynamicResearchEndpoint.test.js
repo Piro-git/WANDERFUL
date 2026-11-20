@@ -154,3 +154,12 @@ test('endpoint terminal backtracking evidence stays private and preserves resear
  assert.ok(!JSON.stringify(result.payload).includes('reverse_arc_length'));assert.ok(!JSON.stringify(result.payload).includes('PRIVATE'));
  assert.equal(f.logs.at(-1).diagnosticRouteAttempts[0].backtrackingEvidence.ratio,1);assert.ok(!JSON.stringify(f.logs).includes('PRIVATE'));
 });
+
+test('schema 3 returns a specific coverage message without exposing provider text',async()=>{
+ const f=fixture();
+ f.options.dynamicResearchDependencies.route=async()=>({accepted:false,reasonCode:'route_area_outside_coverage',
+  providerBody:'opaque detail from the upstream'});
+ const result=await createLLMFirstPlanningEndpoint(f.options)(request);
+ assert.deepEqual(result,{statusCode:422,payload:{error:{code:'research_no_acceptable_route',
+  message:'The routing provider does not cover the requested area. Choose a different start or destination.'}}});
+});
