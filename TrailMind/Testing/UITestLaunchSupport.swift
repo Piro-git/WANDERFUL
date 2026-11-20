@@ -264,13 +264,32 @@ private final class UITestPremiumStorefront: PremiumStorefront {
         ]
     }
 
-    func currentEntitlements(productIdentifiers _: Set<String>) async -> [PremiumTransactionVerification] { [] }
-    func subscriptionStatuses(productIdentifiers _: Set<String>) async throws -> [PremiumSubscriptionStatusRecord] { [] }
-    func purchase(productIdentifier _: String) async throws -> PremiumPurchaseOutcome { throw PremiumStorefrontError.unavailable }
-    func sync() async throws { throw PremiumStorefrontError.unavailable }
-    func transactionUpdates(productIdentifiers _: Set<String>) -> AsyncStream<PremiumTransactionVerification> {
+    func currentEntitlements(
+        productIdentifiers _: Set<String>
+    ) async -> [PremiumTransactionVerification] {
+        []
+    }
+
+    func subscriptionStatuses(
+        productIdentifiers _: Set<String>
+    ) async throws -> [PremiumSubscriptionStatusRecord] {
+        []
+    }
+
+    func purchase(productIdentifier _: String) async throws -> PremiumPurchaseOutcome {
+        throw PremiumStorefrontError.unavailable
+    }
+
+    func sync() async throws {
+        throw PremiumStorefrontError.unavailable
+    }
+
+    func transactionUpdates(
+        productIdentifiers _: Set<String>
+    ) -> AsyncStream<PremiumTransactionVerification> {
         AsyncStream { $0.finish() }
     }
+
     func finish(transactionIdentifier _: UInt64) async throws {}
 }
 

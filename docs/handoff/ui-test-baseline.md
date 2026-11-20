@@ -24,7 +24,11 @@ All four App Store visual paths passed the complete baseline. Home Ideas is a ve
 
 ## Verification
 
-The focused rerun and two complete post-fix runs are pending. Check disk before every build and stop at the 6 GiB floor. Both ignored local xcconfigs must be absent. Never open them. Use the offline HTTP fixture to exercise the opt-in contract and leave the two live provider evaluations unarmed.
+All eight baseline UI failures passed in focused reruns. On standard-size route detail, XCTest reported a row behind the fixed Start Route button as hittable and sent the tap to guidance. The test now scrolls the whole row above the fixed actions. The Premium checks scroll to both named products and both legal controls, whose accessibility role is Button on iOS 26.5.
+
+The signed unit rerun produced 1,141 passed, 3 failed and 2 existing live-evaluation skips. The loopback HTTP contract passed with two mocked requests. The three StoreKit runtime integration cases are the remaining failures.
+
+Two complete post-fix runs are pending. Check disk before every build and stop at the 6 GiB floor. Both ignored local xcconfigs must be absent. Never open them. Use the offline HTTP fixture to exercise the opt-in contract and leave the two live provider evaluations unarmed.
 
 ```sh
 test ! -e Configuration/Local.xcconfig &&

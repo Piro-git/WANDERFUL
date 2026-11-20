@@ -393,26 +393,35 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         )
 
         let premiumEntry = app.buttons["premium.entry"]
-        XCTAssertTrue(waitUntilHittable(premiumEntry, in: app, maximumSwipes: 18))
+        XCTAssertTrue(waitUntilHittable(
+            premiumEntry, in: app, maximumSwipes: 18, above: app.buttons["route.startGuidance"]
+        ))
         premiumEntry.tap()
 
-        XCTAssertTrue(element("premium.paywall", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(element("premium.product.weekly", in: app).waitForExistence(timeout: 8))
-        XCTAssertTrue(element("premium.product.annual", in: app).exists)
-        XCTAssertTrue(app.buttons["premium.subscribe.weekly"].exists)
-        XCTAssertTrue(app.buttons["premium.subscribe.annual"].exists)
+        let paywall = element("premium.paywall", in: app)
+        XCTAssertTrue(paywall.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntilHittable(app.buttons["premium.subscribe.weekly"], in: app))
+        XCTAssertTrue(app.staticTexts["Wanderful Premium Weekly"].exists)
+        XCTAssertTrue(waitUntilHittable(app.buttons["premium.subscribe.annual"], in: app))
+        XCTAssertTrue(app.staticTexts["Wanderful Premium Annual"].exists)
 
         let close = app.buttons["premium.close"]
         XCTAssertTrue(close.exists)
         XCTAssertTrue(waitUntilHittable(app.buttons["premium.restore"], in: app, maximumSwipes: 12))
         XCTAssertTrue(app.buttons["premium.manage"].exists)
-        XCTAssertTrue(app.links["premium.privacy"].exists)
-        XCTAssertTrue(app.links["premium.terms"].exists)
         XCTAssertTrue(element("premium.renewalDisclosure", in: app).exists)
+        for (identifier, label) in [
+            ("premium.privacy", "Privacy Policy"),
+            ("premium.terms", "Terms of Use")
+        ] {
+            let link = element(identifier, in: app)
+            XCTAssertTrue(waitUntilHittable(link, in: app))
+            XCTAssertEqual(link.label, label)
+        }
 
         close.tap()
+        XCTAssertTrue(paywall.waitForNonExistence(timeout: 5))
         XCTAssertTrue(element("route.detail", in: app).waitForExistence(timeout: 5))
-        XCTAssertFalse(element("premium.paywall", in: app).exists)
     }
 
     @MainActor
@@ -430,7 +439,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         )
         openPointToPointRoute(in: app)
         let premiumEntry = app.buttons["premium.entry"]
-        XCTAssertTrue(waitUntilHittable(premiumEntry, in: app, maximumSwipes: 24))
+        XCTAssertTrue(waitUntilHittable(
+            premiumEntry, in: app, maximumSwipes: 24, above: app.buttons["route.startGuidance"]
+        ))
         premiumEntry.tap()
 
         XCTAssertTrue(element("premium.paywall", in: app).waitForExistence(timeout: 5))
@@ -1518,7 +1529,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         title: String = "Details & sources"
     ) -> XCUIElement {
         let button = app.buttons["route.detailsSources"]
-        XCTAssertTrue(waitUntilHittable(button, in: app, maximumSwipes: 18))
+        XCTAssertTrue(waitUntilHittable(
+            button, in: app, maximumSwipes: 18, above: app.buttons["route.startGuidance"]
+        ))
         let sheet = app.navigationBars[title]
         XCTAssertTrue(tap(button, until: sheet, timeout: 8), "Route evidence should open from Details & sources")
         return sheet
@@ -1606,13 +1619,21 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     private func waitUntilHittable(
         _ element: XCUIElement,
         in app: XCUIApplication,
-        maximumSwipes: Int = 8
+        maximumSwipes: Int = 8,
+        above overlay: XCUIElement? = nil
     ) -> Bool {
-        if element.exists && element.isHittable { return true }
+        func isRevealed() -> Bool {
+            guard element.exists, element.isHittable else { return false }
+            guard let overlay, overlay.exists else { return true }
+            // XCUITest can return a hit point behind the fixed route actions.
+            return element.frame.maxY <= overlay.frame.minY
+        }
+
+        if isRevealed() { return true }
 
         for _ in 0..<maximumSwipes {
             app.swipeUp()
-            if element.exists && element.isHittable { return true }
+            if isRevealed() { return true }
         }
         return false
     }
