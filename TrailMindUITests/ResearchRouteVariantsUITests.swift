@@ -7,6 +7,38 @@ final class ResearchRouteVariantsUITests: XCTestCase {
     @MainActor func testGermanDarkVariantOpensOwnDetail() { check(language: "de", appearance: "dark") }
     @MainActor func testLargestGermanTextVariantDisclosureReflows() { check(language: "de", appearance: "dark", largest: true) }
 
+    @MainActor func testWebOutageShowsRoutedSuggestionsAndDetailInBothLanguages() {
+        for (language, notice, appearance) in [
+            ("en", "Web sources could not be verified. This route is based on map data and GraphHopper routing.", "light"),
+            ("de", "Webquellen konnten nicht bestätigt werden. Diese Route basiert auf Kartendaten und der Routenberechnung von GraphHopper.", "dark")
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailmind-ui-variants",
+                "--trailmind-ui-web-unavailable", "-wanderful.interfaceLanguage", language, "--trailmind-ui-" + appearance + "-mode"]
+            if language == "de" { app.launchArguments.append("--trailmind-ui-accessibility-xxxl") }
+            app.launch()
+
+            let disclosure = app.descendants(matching: .any).matching(identifier: "route.webResearchUnavailable").firstMatch
+            XCTAssertTrue(disclosure.waitForExistence(timeout: 10))
+            XCTAssertTrue(disclosure.isHittable)
+            XCTAssertEqual(disclosure.label, notice)
+
+            let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+            for _ in 0..<10 where !route.isHittable { app.swipeUp() }
+            XCTAssertTrue(route.isHittable)
+            route.tap()
+
+            let detail = app.scrollViews["route.detail"]
+            XCTAssertTrue(detail.waitForExistence(timeout: 5))
+            let detailDisclosure = detail.descendants(matching: .any).matching(identifier: "route.webResearchUnavailable").firstMatch
+            for _ in 0..<10 where !detailDisclosure.isHittable { detail.swipeUp() }
+            XCTAssertTrue(detailDisclosure.isHittable)
+            XCTAssertEqual(detailDisclosure.label, notice)
+            XCTAssertTrue(app.buttons["route.exportGPX"].exists)
+            app.terminate()
+        }
+    }
+
     @MainActor private func check(language: String, appearance: String, largest: Bool = false) {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailmind-ui-variants",

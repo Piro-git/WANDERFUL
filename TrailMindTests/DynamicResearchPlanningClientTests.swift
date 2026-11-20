@@ -18,6 +18,67 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
             targetDurationMinutes: nil, difficulty: .moderate, desiredFeatures: [.viewpoint])
     }
 
+    func testExplicitWebOutageKeepsMeasuredRouteAndLegacyWebResearchStillDecodes() throws {
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        let original = try validateWebAndMapFixture(envelope)
+        XCTAssertNotNil(original.dynamicWebResearch)
+
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload.removeValue(forKey: "webResearch")
+        envelope["route"] = payload
+        XCTAssertThrowsError(try validateWebAndMapFixture(envelope))
+
+        payload["webResearchStatus"] = "unavailable"
+        payload["limitations"] = ["Web sources could not be verified. This route is based on map data and GraphHopper routing."]
+        envelope["route"] = payload
+        let fallback = try validateWebAndMapFixture(envelope)
+        XCTAssertNil(fallback.dynamicWebResearch)
+        XCTAssertTrue(fallback.isVerifiedRoutedResult)
+        XCTAssertEqual(fallback.path, original.path)
+        XCTAssertEqual(fallback.distanceKilometers, original.distanceKilometers)
+        XCTAssertEqual(fallback.durationHours, original.durationHours)
+        XCTAssertEqual(fallback.elevationGainMeters, original.elevationGainMeters)
+        XCTAssertEqual(fallback.provenance, original.provenance)
+        XCTAssertEqual(fallback.dynamicResearchStops, original.dynamicResearchStops)
+    }
+
+    func testWebOutageStillRequiresValidRoutingAndIndependentStopEvidence() throws {
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        let web = try XCTUnwrap(payload.removeValue(forKey: "webResearch"))
+        payload["webResearchStatus"] = "unavailable"
+        let path = try XCTUnwrap(payload["path"] as? [String: Any])
+        var invalidPlaces = try XCTUnwrap(payload["places"] as? [[String: Any]])
+        var source = try XCTUnwrap(invalidPlaces[0]["source"] as? [String: Any])
+        source["url"] = "https://example.org/unsupported-place"
+        invalidPlaces[0]["source"] = source
+
+        let invalidFields: [(String, Any?)] = [
+            ("geometryProvider", "mock"),
+            ("plannerSource", "localParser"),
+            ("path", path.merging(["points": ["type": "LineString", "coordinates": [[-4.7, 57.2]]]]) { _, invalid in invalid }),
+            ("path", path.merging(["time": 0]) { _, invalid in invalid }),
+            ("places", []),
+            ("places", invalidPlaces),
+            ("qualityReview", nil),
+            ("webResearchStatus", "unknown"),
+            ("webResearch", web),
+            ("webResearch", "invalid")
+        ]
+        for (key, value) in invalidFields {
+            var invalid = payload
+            invalid[key] = value
+            envelope["route"] = invalid
+            XCTAssertThrowsError(try validateWebAndMapFixture(envelope), key)
+        }
+    }
+
+    private func validateWebAndMapFixture(_ envelope: [String: Any]) throws -> TrailRoute {
+        try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: start, end: nil, context: .unspecified,
+            now: WikidataPlanningFixture.now, requiresWebResearch: true).suggestion.route
+    }
+
     func testWikidataProvenanceAndWebIdentityRoundTripWithoutChangingMeasuredRoute() throws {
         let original = try WikidataPlanningFixture.envelope(wikidata: false)
         let mixed = try WikidataPlanningFixture.envelope()
