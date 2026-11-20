@@ -60,12 +60,13 @@ export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Dat
    ]);
    if(!osm)return {groups:[publicOsm??[],entities.records],
     answeredKinds:[...(publicOsm?kinds:[]),...entities.records.map(place=>place.category)]};
-   const records=[distributed.records,entities.records];
    // Wikidata is a catalog of notable entities. An empty result there alone
-   // cannot establish that the local OSM category was checked.
-   const remaining=kinds.filter(kind=>!records.some(group=>group.some(p=>p.category===kind)));
+   // cannot establish that the local OSM category was checked. For waterfalls,
+   // an entity coordinate also cannot stand in for a separately mapped stop.
+   const remaining=kinds.filter(kind=>!distributed.records.some(p=>p.category===kind)&&
+    (kind==='waterfall'||!entities.records.some(p=>p.category===kind)));
    const mapped=remaining.length?await read(overpass,'search',{...request,kinds:remaining},options,OVERPASS_PLACE_SLOT_MS):null;
-   return {groups:[...records,mapped??[]],answeredKinds:[...(distributed?.answeredKinds??[]),
+   return {groups:[distributed.records,mapped??[],entities.records],answeredKinds:[...(distributed.answeredKinds??[]),
     ...entities.records.map(place=>place.category),...(mapped?remaining:[])]};
   };
   // A healthy search wholly inside the imported region retains its exact order and results.

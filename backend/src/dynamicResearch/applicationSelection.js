@@ -17,7 +17,7 @@ const DEFAULT_KM=Object.freeze({hiking:10,trailRunning:8,biking:25});
 const chord=points=>points.slice(1).reduce((sum,p,i)=>sum+distanceMeters(points[i],p),0);
 const keyOf=stops=>JSON.stringify(stops.map(p=>p.id));
 
-export function applicationItineraries({request,places,failedPlaces=new Map(),requiredPlaceIds=new Set(),attemptedKeys=new Set()}) {
+export function applicationItineraries({request,places,failedPlaces=new Map(),requiredPlaceIds=new Set(),attemptedKeys=new Set(),minimumStops=1}) {
   const loop=request.intent?.routeType==='loop';
   const end=loop?request.anchor:request.end;
   if(!validCoordinate(request.anchor)||!validCoordinate(end))return [];
@@ -77,9 +77,9 @@ export function applicationItineraries({request,places,failedPlaces=new Map(),re
   // Without a fitting wished place, or with a much too small outline, add the
   // natural highlight that brings the outline closest to the requested size.
   const nature=pool.filter(p=>NATURE.includes(p.category));
-  while(stops.length<APPLICATION_SELECTION.stops&&(stops.length===0||outline(stops)<target*APPLICATION_SELECTION.fillBelowChordShare)) {
+  while(stops.length<APPLICATION_SELECTION.stops&&(stops.length<minimumStops||outline(stops)<target*APPLICATION_SELECTION.fillBelowChordShare)) {
     const filler=closest(stops,nature.length?nature:stops.length?[]:pool);
-    if(!filler||(stops.length&&Math.abs(outline([...stops,filler])-ideal)>=Math.abs(outline(stops)-ideal)))break;
+    if(!filler||(stops.length>=minimumStops&&Math.abs(outline([...stops,filler])-ideal)>=Math.abs(outline(stops)-ideal)))break;
     stops.push(filler);
   }
   if(!stops.length)return [];
@@ -87,7 +87,7 @@ export function applicationItineraries({request,places,failedPlaces=new Map(),re
   const seen=new Set(attemptedKeys),out=[];
   const offer=candidate=>{
     const list=ordered(candidate),key=keyOf(list),reverse=keyOf([...list].reverse());
-    if(!list.length||seen.has(key)||(loop&&seen.has(reverse)))return;
+    if(list.length<minimumStops||seen.has(key)||(loop&&seen.has(reverse)))return;
     seen.add(key);out.push(list.map(p=>p.id));
   };
   offer(stops);

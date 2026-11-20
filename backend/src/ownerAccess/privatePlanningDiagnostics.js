@@ -16,6 +16,7 @@ const PROVIDER_STATUSES=new Set(['completed','in_progress','requires_action','fa
 const FINISH_REASONS=new Set(['STOP','MAX_TOKENS','SAFETY','RECITATION','LANGUAGE','OTHER','BLOCKLIST','PROHIBITED_CONTENT','SPII','MALFORMED_FUNCTION_CALL','UNEXPECTED_TOOL_CALL','TOO_MANY_TOOL_CALLS','MISSING_THOUGHT_SIGNATURE','MALFORMED_RESPONSE','ESCALATION','MISSING','UNRECOGNIZED']);
 const QUERY_STATES=new Set(['unavailable','absent','invalid_type','over_limit','empty','invalid_entries','present']);
 const ATTRIBUTION_STATES=new Set(['absent','invalid_type','over_limit','empty','present']);
+const PAGE_RESULT_REASONS=new Set(['invalid_metadata','invalid_url','invalid_status','request_mismatch','unrequested_url','duplicate_url']);
 const RESEARCH_LIMITS=new Set(['cited_blocks','text_characters','citation_count','readback_sources']);
 const PROVIDERS=new Set(['google','graphhopper']);
 const PHASES=new Set(['intent','web_grounding','page_read','place_routing','graphhopper']);
@@ -95,6 +96,7 @@ export function safePrivateFailure(error){
  const budget=error?.privatePlannerBudget;
  if(BUDGETS.has(budget?.name)){out.diagnosticBudget=budget.name;for(const key of ['used','held','limit'])if(Number.isSafeInteger(budget[key])&&budget[key]>=0&&budget[key]<=40)out['diagnosticBudget_'+key]=budget[key];}
  if(VALIDATION_REASONS.has(error?.privateResearchValidationReason))out.diagnosticValidationReason=error.privateResearchValidationReason;
+ if(out.diagnosticValidationReason==='page_result_invalid'&&PAGE_RESULT_REASONS.has(error.privateResearchPageResultReason))out.diagnosticPageResultReason=error.privateResearchPageResultReason;
  if(RESEARCH_LIMITS.has(error?.privateResearchLimit))out.diagnosticLimit=error.privateResearchLimit;
  if(QUERY_STATES.has(error?.privateResearchQueryMetadataState))out.diagnosticQueryMetadataState=error.privateResearchQueryMetadataState;
  if(ATTRIBUTION_STATES.has(error?.privateResearchAttributionState))out.diagnosticAttributionState=error.privateResearchAttributionState;
@@ -133,6 +135,7 @@ export function createPrivatePlanningLogger(sink){
   if(CODES.has(value.diagnosticCode)||value.diagnosticCode==='unclassified')out.diagnosticCode=value.diagnosticCode;
   if(STAGES.has(value.diagnosticStage)||value.diagnosticStage==='unclassified')out.diagnosticStage=value.diagnosticStage;
   if(VALIDATION_REASONS.has(value.diagnosticValidationReason))out.diagnosticValidationReason=value.diagnosticValidationReason;
+  if(out.diagnosticValidationReason==='page_result_invalid'&&PAGE_RESULT_REASONS.has(value.diagnosticPageResultReason))out.diagnosticPageResultReason=value.diagnosticPageResultReason;
   if(RESEARCH_LIMITS.has(value.diagnosticLimit))out.diagnosticLimit=value.diagnosticLimit;
   if(QUERY_STATES.has(value.diagnosticQueryMetadataState))out.diagnosticQueryMetadataState=value.diagnosticQueryMetadataState;
   if(ATTRIBUTION_STATES.has(value.diagnosticAttributionState))out.diagnosticAttributionState=value.diagnosticAttributionState;

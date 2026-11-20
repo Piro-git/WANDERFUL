@@ -165,11 +165,11 @@ test('merging prefers versioned copies, drops linked or nearby namesakes and kee
   assert.equal(mergePlaceRecords({kinds:['peak','waterfall']},[many,[osm]]).filter(p=>p.category==='peak').length,40);
 });
 
-test('outside the copy: Geoapify and Wikidata are searched in parallel, the key stays in a header',async()=>{
+test('outside the copy: Geoapify and Wikidata search in parallel, with Overpass for unmapped waterfalls',async()=>{
   const f=recordedFetch();
   const s=sources(f.fetchImpl,{selfHosted});
   const places=await s.search({...area('yosemite'),kinds:['viewpoint','waterfall']});
-  assert.deepEqual([...new Set(f.calls.map(c=>c.host))].sort(),['api.geoapify.com','query.wikidata.org']);
+  assert.deepEqual([...new Set(f.calls.map(c=>c.host))].sort(),['api.geoapify.com','overpass-api.de','query.wikidata.org']);
   for(const call of f.calls.filter(c=>c.host==='api.geoapify.com')){
     assert.equal(call.url,'https://api.geoapify.com/v2/places');assert.ok(!call.url.includes(key));
     assert.equal(call.init.method,'POST');assert.equal(call.init.headers['x-api-key'],key);
@@ -202,6 +202,18 @@ test('a Supabase outage inside its area falls back to the worldwide sources',asy
   assert.equal(s.state(),'mapped_discovery');
   f.calls.length=0;await s.search({...area('ilsenburg'),kinds:['peak']});
   assert.ok(!f.calls.some(c=>c.host==='fixture.supabase.co'),'a failed copy is not asked again in this request');
+});
+
+test('Wikidata waterfall coordinates do not prevent discovery of a separately mapped waterfall',async()=>{
+  const {latitude:lat,longitude:lon}=at.yosemite;
+  const mapped={type:'node',id:710,version:2,timestamp:'2026-11-07T20:00:00Z',lat,lon,
+    tags:{name:'Fixture mapped waterfall',waterway:'waterfall'}};
+  const f=recordedFetch({overpass:()=>Response.json(osmPayload([mapped]))});
+  const found=await sources(f.fetchImpl).search({...area('yosemite'),kinds:['waterfall']});
+  assert.equal(found[0].id,'osm:node:710');
+  assert.deepEqual(found[0].coordinate,at.yosemite);
+  assert.ok(found.some(p=>p.source.provider==='wikidata'));
+  assert.equal(f.calls.filter(c=>c.host==='overpass-api.de').length,1);
 });
 
 test('across the border both are asked and the versioned record wins a shared identity',async()=>{

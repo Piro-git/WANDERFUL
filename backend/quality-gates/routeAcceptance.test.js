@@ -141,20 +141,20 @@ test('missing walkable graph connection stays a route failure',async()=>{
     {accepted:false,reasonCode:'route_connection_not_found'});
 });
 
-test('missing research and missing mapped identities never yield an AI route',async()=>{
-  const region=regions[0];let calls=0;
+test('a loop still requires independent mapped stops after web evidence fails',async()=>{
+  const region=regions[0];let searches=0,turn=0;
   const deps={researchWeb:async()=>({provider:'google_grounding',blocks:[]}),
-    search:async()=>{calls++;return [];},route:async()=>{calls++;throw Error('route must not run');},
-    interact:async()=>({steps:[tool('search','search_places',{radiusMeters:5000,kinds:['viewpoint']})]}),
+    search:async()=>{searches++;return [];},route:async()=>assert.fail('route must not run'),
+    interact:async()=>({steps:turn++?[]:[tool('search','search_places',{radiusMeters:5000,kinds:['viewpoint']})]}),
     reviewPlan:async()=>({decision:'complete',summary:'Synthetic',remainingWishes:[],evidenceIds:[]})};
-  await assert.rejects(planDynamicResearch(request(region,'Synthetic walk'),deps),{code:'web_research_unverified'});
-  assert.equal(calls,0);
+  await assert.rejects(planDynamicResearch(request(region,'Synthetic walk'),deps),{publicResearchReason:'web_and_map_no_route'});
+  assert.equal(searches,1);
   deps.researchWeb=async()=>webFixture(mappedPlaces(region)[0]);
-  let turn=0;deps.interact=async()=>({steps:[turn++===0?
+  turn=0;deps.interact=async()=>({steps:[turn++===0?
     tool('search','search_places',{radiusMeters:5000,kinds:['viewpoint']}):
     tool('route','route_itinerary',{placeIds:['osm:node:401']})]});
   await assert.rejects(planDynamicResearch(request(region,'Synthetic walk'),deps),{code:'unread_or_unknown_place_id'});
-  assert.equal(calls,1);
+  assert.equal(searches,2);
 });
 
 test('photo credit must bind the selected OSM File identity and exact Commons file',()=>{

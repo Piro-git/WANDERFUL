@@ -148,7 +148,8 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         const route = await planDynamicResearch(request, dependencies, {
           signal: context.signal, limits: dynamicResearchExecutionLimits(env),
           onPrivateReplay:options.onPrivateReplay,
-          onPrivateDiagnostic: value => {privateDiagnostic={...(privateDiagnostic??{}),...safePrivateProgress(value)};}
+          onPrivateDiagnostic: value => {privateDiagnostic={...(privateDiagnostic??{}),
+            ...(value.initialWebFailure?safePrivateFailure(value.initialWebFailure):{}),...safePrivateProgress(value)};}
         });
         let payload = { schemaVersion: 3, state: "routed", route };
         // Optional variants must never cost the reviewed primary route its delivery.
@@ -234,7 +235,7 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         errorCode = result.payload.error.code;
         return result;
       }
-      const safeError = normalizeEndpointError(error);
+      const safeError = normalizeEndpointError(error, body?.schemaVersion === 3 ? body.locale : undefined);
       const result = outdoorAdventureOrchestrationErrorResult(safeError);
       errorCode = result.payload.error.code;
       return result;
@@ -286,10 +287,13 @@ function resolveRateLimiter(options, env) {
   return new InMemoryRouteRateLimiter(options.rateLimit);
 }
 
-function normalizeEndpointError(error) {
+function normalizeEndpointError(error, locale) {
   if (error?.code === "research_budget_exhausted") return outdoorAdventureOrchestrationError("research_budget_exhausted");
   if (["research_no_acceptable_route", "research_unavailable"].includes(error?.code)) {
-    return outdoorAdventureOrchestrationError(error.code, { researchReason: error.publicResearchReason });
+    return outdoorAdventureOrchestrationError(error.code, { researchReason: error.publicResearchReason, locale });
+  }
+  if (error?.code === "model_did_not_finish_route" && error.publicResearchReason) {
+    return outdoorAdventureOrchestrationError("research_no_acceptable_route", { researchReason: error.publicResearchReason, locale });
   }
   if (["research_timed_out", "timed_out", "route_timed_out"].includes(error?.code)) return outdoorAdventureOrchestrationError("timed_out");
   if (["request_cancelled", "cancelled"].includes(error?.code)) return outdoorAdventureOrchestrationError("cancelled");
