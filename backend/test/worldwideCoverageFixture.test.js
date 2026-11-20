@@ -6,8 +6,8 @@ import {routeApproach} from '../src/dynamicResearch/wishCoverage.js';
 const outcomes=new Map((await replayCoverage()).map(row=>[row.id,row]));
 
 test('worldwide replay retains the Harz control and routes sourced stops in the expected fixtures',()=>{
-  assert.equal(outcomes.size,17);
-  assert.equal([...outcomes.values()].filter(row=>row.route==='accepted').length,11);
+  assert.equal(outcomes.size,20);
+  assert.equal([...outcomes.values()].filter(row=>row.route==='accepted').length,13);
   const harz=outcomes.get('harz-ilsenburg');
   assert.deepEqual(harz.sources,['fixture.supabase.co']);
   assert.equal(harz.photo,'licensed');
@@ -71,6 +71,42 @@ test('coverage replay distinguishes unavailable sources, a checked miss and unus
   assert.equal(outcomes.get('unknown-place').geocode,'no_results');
   assert.deepEqual(outcomes.get('unknown-place').sources,[]);
   assert.deepEqual(outcomes.get('unknown-place').routeAttempts,[]);
+});
+
+test('Yosemite uses the mapped trail junction near the waterfall and leaves the wish open',()=>{
+  const row=outcomes.get('yosemite-waterfall-approach');
+  assert.equal(row.route,'accepted');
+  assert.deepEqual(row.routeAttempts,['waypoint_snap_exceeded','accepted']);
+  assert.deepEqual(row.routingEvidence.waypointFailures.map(f=>Math.round(f.distanceMeters)),[234,835]);
+  assert.equal(row.routingEvidence.targetEvidence.kind,'poi_entity_coordinate');
+  assert.deepEqual(row.wishes,['waterfall=not_on_route:routing_failed']);
+  assert.equal(row.review,'quality_model/partial');
+  const [point]=row.stopPlaces;
+  assert.equal(point.id,'osm:node:100');
+  assert.equal(point.source.url,'https://www.openstreetmap.org/node/100');
+  assert.equal(point.category,'named_place');
+  assert.match(point.name,/mapped trail junction/i);
+  const [visit]=row.stopVisits;
+  assert.equal(visit.targetKind,'waterfall_approach');
+  assert.equal(visit.placeId,point.id);
+  assert.equal(visit.poiVisitConfirmed,false);
+  assert.deepEqual(visit.targetCoordinate,point.coordinate);
+  const [wish]=row.wishCoverage.items;
+  assert.equal(wish.place.id,'wikidata:Q10');
+  assert.equal(wish.place.role,'candidate');
+  assert.deepEqual(wish.approach,{reason:'nearest_reachable_point',placeId:point.id,straightLineOffsetMeters:234});
+  assert.ok(row.limitations.some(line=>/234 m.*Fixture entity waterfall 1.*waterfall itself is not on the route/.test(line)));
+});
+
+test('Yosemite rejects a retraced approach and never substitutes a named required waterfall',()=>{
+  const retraced=outcomes.get('yosemite-waterfall-approach-backtracking');
+  assert.ok(retraced.routeAttempts.includes('excessive_backtracking'));
+  assert.equal(retraced.route,'accepted');
+  assert.ok(retraced.stops.every(kind=>kind==='viewpoint'));
+  assert.ok(!retraced.wishCoverage.items[0].approach);
+  const required=outcomes.get('yosemite-waterfall-required-stop');
+  assert.equal(required.route,'rejected');
+  assert.deepEqual(required.routeAttempts,['waypoint_snap_exceeded']);
 });
 
 test('wish coverage measures the short route segment across the date line',()=>{
