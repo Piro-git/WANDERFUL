@@ -659,7 +659,7 @@ struct PlanningRecoveryView: View {
                         .font(.trailTitle)
                         .multilineTextAlignment(.center)
 
-                    Text(PlanningLocalizedCopy.string(recovery.message, locale: locale))
+                    Text(recovery.messageIsLocalized ? recovery.message : PlanningLocalizedCopy.string(recovery.message, locale: locale))
                         .font(.body)
                         .foregroundStyle(theme.secondaryText)
                         .multilineTextAlignment(.center)
@@ -844,6 +844,9 @@ struct RouteSuggestionsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(PlanningAccessibilityID.requestSummary)
                 requestChips
+                if suggestions.first?.route.dynamicWebResearchStatus == .unavailable {
+                    RouteWebResearchUnavailableNotice()
+                }
                 if localizedNotice != nil || requestedPreferenceDisclosure != nil || understanding?.hasPlanningDetails == true {
                     DisclosureGroup(isGerman ? "Planungshinweise" : "Planning notes", isExpanded: $showsPlanningNotes) {
                         if let understanding, understanding.hasPlanningDetails {
@@ -983,5 +986,21 @@ private struct PlanningNoticeView: View {
         .background(theme.sand.opacity(0.62), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(message)
+    }
+}
+
+struct RouteWebResearchUnavailableNotice: View {
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        PlanningNoticeView(
+            message: PlanningLocalizedCopy.string(
+                "Web sources could not be verified. This route is based on map data and GraphHopper routing.",
+                locale: locale
+            ),
+            symbol: "info.circle"
+        )
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("route.webResearchUnavailable")
     }
 }

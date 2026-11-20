@@ -322,6 +322,7 @@ final class PlannerViewModel {
     struct PlanningRecovery: Equatable, Sendable {
         let originalPrompt: String
         let message: String
+        let messageIsLocalized: Bool
         let stage: GenerationStage
         let kind: RecoveryKind
         let preparedAttempt: PreparedAttempt?
@@ -335,11 +336,13 @@ final class PlannerViewModel {
             kind: RecoveryKind,
             preparedAttempt: PreparedAttempt?,
             researchClarificationContext: ResearchClarificationContext? = nil,
-            researchFailureReason: ResearchPlanningContext.LegacyFallbackReason? = nil
+            researchFailureReason: ResearchPlanningContext.LegacyFallbackReason? = nil,
+            messageIsLocalized: Bool = false
         ) {
             self.researchFailureReason = researchFailureReason
             self.originalPrompt = originalPrompt
             self.message = message
+            self.messageIsLocalized = messageIsLocalized
             self.stage = stage
             self.kind = kind
             self.preparedAttempt = preparedAttempt
@@ -1168,6 +1171,7 @@ extension PlannerViewModel {
     }
 
     static func recoveryKind(for error: Error, stage: GenerationStage) -> RecoveryKind {
+        if error is DynamicResearchServiceFailure { return .routing }
         if let failure = error as? OutdoorAdventurePlanningClientFailure {
             switch failure {
             case .timedOut: return .timedOut
@@ -1224,8 +1228,9 @@ extension PlannerViewModel {
     /// GraphHopper routes instead of stopping. Ordinary builds keep the strict stop.
     static func personalTestFallsBackToStandardRouting(after error: Error) -> Bool {
         #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
-        guard OwnerPhoneTestConfiguration.load() != nil,
-              let failure = error as? OutdoorAdventurePlanningClientFailure else { return false }
+        guard OwnerPhoneTestConfiguration.load() != nil else { return false }
+        if error is DynamicResearchServiceFailure { return true }
+        guard let failure = error as? OutdoorAdventurePlanningClientFailure else { return false }
         return [.unavailable, .noAcceptableRoute, .timedOut, .rejected, .invalidResponse].contains(failure)
         #else
         return false
@@ -1233,6 +1238,9 @@ extension PlannerViewModel {
     }
 
     static func userMessage(for error: Error) -> String {
+        if let failure = error as? DynamicResearchServiceFailure {
+            return failure.message
+        }
         if let error = error as? AppAttestServiceError {
             return error.localizedDescription
         }
@@ -2613,7 +2621,8 @@ private extension PlannerViewModel {
                 preparedAttempt: preparedAttempt,
                 researchClarificationContext:
                     researchClarificationContext,
-                researchFailureReason: error as? ResearchPlanningContext.LegacyFallbackReason
+                researchFailureReason: error as? ResearchPlanningContext.LegacyFallbackReason,
+                messageIsLocalized: error is DynamicResearchServiceFailure
             )
         )
     }

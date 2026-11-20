@@ -153,6 +153,7 @@ final class DurableResearchTransportTests: XCTestCase {
     func testResearchFailuresWithoutAMessageAndOtherErrorsUseExistingCopy() async throws {
         let cases: [(Int, String, String?, OutdoorAdventurePlanningClientFailure)] = [
             (422, "research_no_acceptable_route", nil, .noAcceptableRoute),
+            (503, "research_unavailable", nil, .unavailable),
             (503, "research_unavailable", " ", .unavailable),
             (422, "unsupported", "Unrelated server text", .rejected),
             (503, "feature_unavailable", "Unrelated server text", .unavailable)
