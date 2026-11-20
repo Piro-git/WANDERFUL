@@ -338,6 +338,28 @@ test('a stale in-region copy falls through to fresh public records without reusi
   assert.equal(s.state(),'mapped_discovery');
 });
 
+test('a focused Stubai waterfall slot can answer despite a failed broader Overpass lookup',async()=>{
+  const waterfall={type:'node',id:1234,version:2,timestamp:'2024-01-01T00:00:00Z',
+    lat:47.12,lon:11.31,tags:{name:'Fixture Falls',waterway:'waterfall'}};
+  const request={...area('stubai'),kinds:['lake','waterfall']};
+  for(const records of [[waterfall],[]]) {
+    const f=recordedFetch({geoapify:()=>new Response(null,{status:503}),wikidata:()=>new Response(null,{status:503}),
+      overpass:query=>query.includes('["waterway"="waterfall"]')&&!query.includes('["water"="lake"]')
+        ?Response.json(osmPayload(records)):new Response(null,{status:503})});
+    const s=sources(f.fetchImpl,{selfHosted});
+    const found=await s.search(request,{focusWaterfall:true});
+    assert.deepEqual(found.map(p=>p.id),records.map(p=>`osm:node:${p.id}`));
+    assert.ok(!s.unavailableKinds().includes('waterfall'));
+    assert.equal(f.calls.filter(c=>c.host==='overpass-api.de').length,2);
+    await s.search(request,{focusWaterfall:true});
+    assert.equal(f.calls.filter(c=>c.host==='overpass-api.de').length,2,'the focused slot is used once per request');
+  }
+  const f=recordedFetch({overpass:()=>new Response(null,{status:503}),wikidata:()=>new Response(null,{status:503})});
+  const s=sources(f.fetchImpl,{selfHosted});
+  await s.search(request,{focusWaterfall:true});
+  assert.ok(s.unavailableKinds().includes('waterfall'),'a failed focused query supplies no coverage');
+});
+
 test('worldwide sources honor a one-way corridor and select the requested language when sourced', () => {
   const request={...area('yosemite'),language:'de',corridor:{from:{latitude:37.74,longitude:-119.60},
     to:{latitude:37.74,longitude:-119.58},widthMeters:500}};
