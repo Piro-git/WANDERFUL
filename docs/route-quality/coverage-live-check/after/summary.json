@@ -1,0 +1,251 @@
+{
+  "productionSha": "2a893de949e8669501120e06ba6a94a657961385",
+  "startedAt": "2026-11-20T08:28:22.900Z",
+  "calls": 4,
+  "cases": [
+    {
+      "id": "stubai-waterfall-loop",
+      "state": "http_response",
+      "httpStatus": 503,
+      "elapsedMs": 25319,
+      "error": {
+        "code": "research_unavailable",
+        "message": "Outdoor research is temporarily unavailable."
+      },
+      "placeResolution": "fixed_request_coordinates",
+      "route": null
+    },
+    {
+      "id": "yosemite-waterfall-loop",
+      "state": "http_response",
+      "httpStatus": 503,
+      "elapsedMs": 62448,
+      "error": {
+        "code": "research_unavailable",
+        "message": "Outdoor research is temporarily unavailable."
+      },
+      "placeResolution": "fixed_request_coordinates",
+      "route": null
+    },
+    {
+      "id": "kyoto-hike",
+      "state": "routed",
+      "httpStatus": 200,
+      "elapsedMs": 62620,
+      "error": null,
+      "placeResolution": "fixed_request_coordinates",
+      "route": {
+        "geometryProvider": "graphhopper",
+        "pathPoints": 300,
+        "start": {
+          "meters": 27.5,
+          "within100m": true
+        },
+        "end": {
+          "meters": 21,
+          "within100m": true
+        },
+        "highlights": [
+          {
+            "name": "Akamatsu Viewpoint",
+            "category": "viewpoint",
+            "mappedPointToRouteMeters": 0,
+            "routedTarget": {
+              "placeId": "osm:node:9669730629",
+              "targetKind": "poi",
+              "targetReached": true,
+              "poiVisitConfirmed": false
+            }
+          }
+        ],
+        "wishCoverage": {
+          "schemaVersion": 1,
+          "language": "en",
+          "items": [
+            {
+              "id": "kind:viewpoint",
+              "type": "kind",
+              "wish": "viewpoint",
+              "status": "on_route",
+              "reason": null,
+              "place": {
+                "id": "osm:node:9669730629",
+                "name": "Akamatsu Viewpoint",
+                "category": "viewpoint",
+                "role": "stop",
+                "alongRouteMeters": 1200,
+                "distanceFromRouteMeters": 0
+              }
+            }
+          ]
+        },
+        "qualityReview": {
+          "schemaVersion": 1,
+          "decision": "complete",
+          "summary": "You start in Ginkaku-ji, Kyoto at 91 m. The first stretch is 1.2 km with 176 m up and 14 m down. At km 1.2 you reach Akamatsu Viewpoint at 252 m. From there you retrace part of the same path. The final stretch: 2.2 km with 202 m down, mostly along 鹿ヶ谷通. After 3.4 km and 183 m of climbing and 216 m of descent in total you reach your destination, Nanzen-ji, Kyoto at 58 m. GraphHopper estimates about 1 h of moving time, without breaks. Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start.",
+          "remainingWishes": [
+            "Not checked against map data: viewpoint"
+          ],
+          "evidenceIds": [
+            "osm:node:9669730629"
+          ],
+          "reviewedBy": "quality_model"
+        },
+        "plannerSource": "gemini_tools",
+        "distanceKm": 3.42,
+        "durationMinutes": 59,
+        "elevationGainMeters": 183,
+        "gainPerKm": 53.6,
+        "targetDistanceDeviation": null,
+        "targetDurationDeviation": null,
+        "streetShare": 0.6,
+        "backtrackingRatio": 0.002,
+        "stops": 1,
+        "wishKinds": {
+          "total": 1,
+          "onRoute": 1,
+          "notOnRoute": 0,
+          "notFound": 0,
+          "notChecked": 0
+        },
+        "mustVisit": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "required": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "qualityDecision": "complete",
+        "reviewedBy": "quality_model",
+        "alternatives": 0,
+        "bike": null,
+        "calls": {
+          "generations": 7,
+          "routes": 4,
+          "searches": 1,
+          "resolutions": 0
+        }
+      }
+    },
+    {
+      "id": "lisbon-river-bike",
+      "state": "routed",
+      "httpStatus": 200,
+      "elapsedMs": 50583,
+      "error": null,
+      "placeResolution": "fixed_request_coordinates",
+      "route": {
+        "geometryProvider": "graphhopper",
+        "pathPoints": 90,
+        "start": {
+          "meters": 19.9,
+          "within100m": true
+        },
+        "end": {
+          "meters": 18.1,
+          "within100m": true
+        },
+        "highlights": [
+          {
+            "name": "Pilar 7 Viewpoint",
+            "category": "viewpoint",
+            "mappedPointToRouteMeters": 15.9,
+            "routedTarget": {
+              "placeId": "osm:way:1385138192",
+              "targetKind": "poi",
+              "targetReached": true,
+              "poiVisitConfirmed": false
+            }
+          }
+        ],
+        "wishCoverage": {
+          "schemaVersion": 1,
+          "language": "en",
+          "items": [
+            {
+              "id": "kind:viewpoint",
+              "type": "kind",
+              "wish": "viewpoint",
+              "status": "on_route",
+              "reason": null,
+              "place": {
+                "id": "osm:way:1385138192",
+                "name": "Pilar 7 Viewpoint",
+                "category": "viewpoint",
+                "role": "stop",
+                "alongRouteMeters": 1829,
+                "distanceFromRouteMeters": 16
+              }
+            }
+          ]
+        },
+        "qualityReview": {
+          "schemaVersion": 1,
+          "decision": "partial",
+          "summary": "You start in Belém, Lisbon at 4 m. The first stretch is 1.8 km. At km 1.8 you reach Pilar 7 Viewpoint at 4 m. The final stretch: 1.1 km, mostly along Avenida da Índia. After 2.9 km and 3 m of climbing and 2 m of descent in total you reach your destination, Alcântara, Lisbon at 4 m. GraphHopper estimates about 15 min of moving time, without breaks. Not checkable with map data: river views. Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start.",
+          "remainingWishes": [
+            "Not checked against map data: river views"
+          ],
+          "evidenceIds": [],
+          "reviewedBy": "application"
+        },
+        "plannerSource": "gemini_tools",
+        "distanceKm": 2.89,
+        "durationMinutes": 14,
+        "elevationGainMeters": 3,
+        "gainPerKm": 0.9,
+        "targetDistanceDeviation": null,
+        "targetDurationDeviation": null,
+        "streetShare": 0.452,
+        "backtrackingRatio": 0,
+        "stops": 1,
+        "wishKinds": {
+          "total": 1,
+          "onRoute": 1,
+          "notOnRoute": 0,
+          "notFound": 0,
+          "notChecked": 0
+        },
+        "mustVisit": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "required": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "qualityDecision": "partial",
+        "reviewedBy": "application",
+        "alternatives": 1,
+        "bike": {
+          "trafficShare": 0.234,
+          "tertiaryShare": 0,
+          "quietShare": 0.756,
+          "networkShare": 0.414,
+          "smoothPavedShare": 0.746,
+          "cobblestoneShare": 0.125,
+          "firmUnpavedShare": 0,
+          "looseUnpavedShare": 0,
+          "roughShare": 0,
+          "pushShare": 0.146,
+          "maxSustainedGradient": 0.005,
+          "climbPerKm": 0.918,
+          "turnsPerKm": 5.531,
+          "coverage": {
+            "roadClass": 1,
+            "surface": 0.871
+          }
+        },
+        "calls": {
+          "generations": 6,
+          "routes": 3,
+          "searches": 1,
+          "resolutions": 0
+        }
+      }
+    }
+  ],
+  "completedAt": "2026-11-20T08:31:43.961Z",
+  "stopReason": null
+}
