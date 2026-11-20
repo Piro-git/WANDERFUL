@@ -29,10 +29,35 @@ const overpassCacheFor=base=>{let cache=overpassCaches.get(base);if(!cache){cach
 // inside the shortest (5 s nearby) read budget. Healthy primaries answer these
 // queries well below that. Every other request passes through unchanged.
 export const OVERPASS_PRIMARY_WAIT_MS=2500;
-export function withOverpassFailover(fetchImpl) {
+// When a read finds neither instance answering, later reads through the same fetch (the
+// public lane shares one across requests) answer "unavailable" at once for a short pause
+// instead of each waiting out the same outage. The lookups are optional: routing goes on
+// without their hints, as it does after a real failed read. The first read after the
+// pause asks the source again.
+export const OVERPASS_OUTAGE_PAUSE_MS=120000;
+const OUTAGE_STATUSES=new Set([502,503,504]);
+const overpassPauses=new WeakMap();
+const overpassPauseFor=base=>{let pause=overpassPauses.get(base);if(!pause){pause={until:0};overpassPauses.set(base,pause);}return pause;};
+export function withOverpassFailover(fetchImpl,{now=Date.now}={}) {
   const overpass=createOverpassSourceFetch({fetchImpl,primaryTimeoutMs:OVERPASS_PRIMARY_WAIT_MS,totalTimeoutMs:8000});
-  return (url,init={})=>String(url)===OVERPASS_SOURCE_ENDPOINTS[0]&&init.method==='POST'&&typeof init.body==='string'
-    ?overpass(url,init):fetchImpl(url,init);
+  const pause=overpassPauseFor(fetchImpl);
+  return async(url,init={})=>{
+    if(!(String(url)===OVERPASS_SOURCE_ENDPOINTS[0]&&init.method==='POST'&&typeof init.body==='string'))return fetchImpl(url,init);
+    init.signal?.throwIfAborted();
+    if(now()<pause.until)return new Response('',{status:503});
+    const started=now();
+    try {
+      const response=await overpass(url,init);
+      // The primary's 502-504 already switched to the replica, so this status is the replica's.
+      if(OUTAGE_STATUSES.has(response?.status))pause.until=now()+OVERPASS_OUTAGE_PAUSE_MS;
+      return response;
+    } catch(error) {
+      // Past the primary's wait the replica was asked too. A caller that cancels earlier
+      // says nothing about the source.
+      if(!init.signal?.aborted||now()-started>=OVERPASS_PRIMARY_WAIT_MS)pause.until=now()+OVERPASS_OUTAGE_PAUSE_MS;
+      throw error;
+    }
+  };
 }
 import {selectedPlanningConfiguration} from '../llmPlanning/adapters/selectedIntentPlanningAdapter.js';
 
@@ -81,7 +106,8 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
       // Path access needs the full public Overpass graph. When that gateway is
       // refusing or overloaded, access stays explicitly unknown instead of
       // failing a plan whose places came from the self-hosted copy.
-      try{checked=mapped.length&&sources.state()!=='named_fallback'?await access({...input,places:mapped},options):[];}
+      // After an outage in this request, later checks stay unknown without another wait.
+      try{checked=mapped.length&&!accessOutage&&sources.state()!=='named_fallback'?await access({...input,places:mapped},options):[];}
       catch(error){if(options?.signal?.aborted||!isAccessOutage(error))throw error;accessOutage=true;}
       return input.places.map(p=>checked.find(c=>c.placeId===p.id)??unknownAccess(p,'source_unavailable'));
     },
