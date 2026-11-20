@@ -110,9 +110,13 @@ test('named resolution preserves mapped coordinates, requires inspection and bou
  const result=await planDynamicResearch(request,deps);
  assert.equal(lookups,1);assert.equal(routed,1);assert.equal(result.counts.resolutions,1);
  assert.ok(JSON.stringify(deps.seen[1]).includes('duplicate_resolution'));
- const capped=dependencies([[resolve('n1','One'),resolve('n2','Two'),resolve('n3','Three'),resolve('n4','Four')]]);
+ // A lookup past the budget is answered as feedback; the places already found still route.
+ const capped=dependencies([[search(),resolve('n1','One'),resolve('n2','Two'),resolve('n3','Three'),resolve('n4','Four')],[route('r',['1'])]]);
  let attempts=0;capped.resolve=async()=>{attempts++;return {state:'no_match_in_region'};};
- await assert.rejects(planDynamicResearch(request,capped),{code:'research_budget_exhausted'});assert.equal(attempts,3);
+ const cappedResult=await planDynamicResearch(request,capped);
+ assert.equal(attempts,3);assert.equal(cappedResult.counts.resolutions,3);assert.equal(cappedResult.counts.routes,1);
+ const feedback=JSON.stringify(capped.seen[1]);
+ assert.ok(feedback.includes('lookup_budget_exhausted'));assert.ok(feedback.includes('No resolve_named_place lookups remain'));
 });
 test('ambiguous names, absent names and model coordinates cannot enter a route',async()=>{
  for(const state of ['ambiguous','no_match_in_region']) {
@@ -198,4 +202,28 @@ test('access cancellation and source budget exhaustion cannot bypass cancellatio
  await assert.rejects(planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,deadlineMs:20}}),{code:'research_timed_out'});
  const controller=new AbortController();controller.abort();
  await assert.rejects(planDynamicResearch(request,deps,{signal:controller.signal}),{code:'request_cancelled'});
+});
+test('a name past the resolution budget is never a made-up requirement and spent lookups are no longer offered',async()=>{
+ const named=(id,name)=>call(id,'resolve_named_place',{name,radiusMeters:5000});
+ const plan=async understanding=>{
+  const deps=dependencies([[search(),named('n1','One'),named('n2','Two'),named('n3','Three'),named('n4','Distant Tower')],[route('r',['1'])]]);
+  const offered=[];const interact=deps.interact;
+  deps.interact=async(history,options)=>{offered.push({lookups:options.allowLookups,searches:options.allowSearches});return interact(history,options);};
+  deps.resolve=async()=>({state:'no_match_in_region'});
+  const limits={...DYNAMIC_LIMITS,searches:1};
+  return {result:await planDynamicResearch({...request,...(understanding?{understanding}:{})},deps,{limits}),deps,offered};
+ };
+ const own=await plan(null);
+ assert.equal(own.result.counts.routes,1,'a model-chosen name past the budget does not block the route');
+ assert.ok(!JSON.stringify(own.result.wishCoverage??{}).includes('Distant Tower'),'never shown as a requested destination');
+ assert.deepEqual(own.offered,[{lookups:true,searches:true},{lookups:false,searches:false}]);
+ const asked=await plan({mustVisitPlaces:['Distant Tower'],companions:[],wishes:[]});
+ const item=asked.result.wishCoverage.items.find(i=>i.wish==='Distant Tower');
+ assert.equal(item.status,'not_checked');assert.equal(item.reason,'not_searched','not looked up, not a source outage');
+ assert.ok(JSON.stringify(asked.deps.seen[1]).includes('requiredDestinationUnconfirmed'));
+ const {publicQualityReview}=await import('../src/dynamicResearch/quality.js');
+ const review=publicQualityReview({decision:'complete',summary:'All done.',remainingWishes:[],sourceIds:[]},
+  {statistics:asked.result.statistics,coverage:asked.result.wishCoverage,request:{...request,understanding:{mustVisitPlaces:['Distant Tower'],companions:[],wishes:[]}}});
+ assert.equal(review.decision,'partial','a requested destination that was not looked up is never complete fulfillment');
+ assert.ok(review.remainingWishes.length>0);
 });

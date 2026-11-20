@@ -9,7 +9,7 @@ import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
 import {VARIANT_LIMITS,VARIANT_REVIEW_LIMITATION,variantCandidates,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
-import {computeWishCoverage,publicWishCoverage,wishRevision} from './wishCoverage.js';
+import {computeWishCoverage,publicWishCoverage,wishRevision,sameName} from './wishCoverage.js';
 import {buildGuideFacts,routeGuide,narrationInput,GUIDE_LIMITS} from './guideStory.js';
 import {unknownAccess} from './access.js';
 import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} from './localConditions.js';
@@ -102,6 +102,13 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const held=key=>(reviewReserved&&['qualityReviews','generations'].includes(key)?1:0)+
     (key==='generations'&&currentInformationPending?limits.currentInformationGenerations:0);
   const reserve=key=>{active();if(counts[key]+held(key)>=limits[key]){diagnosticBudget={name:key,used:counts[key],held:held(key),limit:limits[key]};fail('research_budget_exhausted');}counts[key]++;};
+  // A model lookup beyond its budget is feedback, not the end of planning: the
+  // places already found may still make a route (a fourth name ended Utrecht).
+  const lookupBudgetExhausted=(key,tool)=>{diagnosticBudget={name:key,used:counts[key],held:held(key),limit:limits[key]};
+    return {error:'lookup_budget_exhausted',budget:key,used:counts[key],limit:limits[key],
+      instruction:'No '+tool+' lookups remain. Do not call '+tool+' again. Route now with places from earlier results, or return no tool calls if none fit the request.'};};
+  // With both lookup budgets spent, the model is offered only route selection.
+  const lookupsSpent=()=>counts.searches>=limits.searches&&counts.resolutions>=limits.resolutions;
   const reserveReview=()=>{
     active();
     if(typeof deps.reviewPlan!=='function')return;
@@ -618,7 +625,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           }
           Object.assign(turnMetrics,safe);
         };
-        try{response=await inCallStage('selection',()=>perform(phaseSignal=>deps.interact(history,{signal:phaseSignal,allowLookups:callContext?.allowLookups??true,allowSearches,onPrivateMetrics})));}
+        try{response=await inCallStage('selection',()=>perform(phaseSignal=>deps.interact(history,{signal:phaseSignal,allowLookups:(callContext?.allowLookups??true)&&!lookupsSpent(),allowSearches:allowSearches&&counts.searches<limits.searches,onPrivateMetrics})));}
         finally{metricsOpen=false;turnDiagnostics.push({turn:turnDiagnostics.length+1,durationMs:Math.max(0,now()-turnStarted),...safeInteractionMetrics(turnMetrics)});}
         active();
         at('planner_interaction_response');
@@ -675,6 +682,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             result={...disclosure(reused),empty:reused.length===0,reusedDiscovery:true,...(initialDiscovery.unavailableKinds?{unavailableKinds:initialDiscovery.unavailableKinds}:{})};
           }
           else if(searchKeys.has(key))result={error:'duplicate_search'};
+          else if(counts.searches>=limits.searches)result=lookupBudgetExhausted('searches','search_places');
           else {
             at('planner_lookup_budget',call.name);reserve('searches');searchKeys.add(key);
             at('planner_search',call.name);
@@ -709,6 +717,14 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             if(args.required!==false)requiredPlaceIds.add(place.id);
             result={state:'resolved',required:requiredPlaceIds.has(place.id),reusedIdentity:true,
               recordsAlreadyDisclosed:modelDisclosedIds.has(place.id),place:discloseRecord(place)};
+          }
+          else if(counts.resolutions>=limits.resolutions) {
+            // Only a destination the user named stays a requirement; it was not looked
+            // up (not_searched), which is not the same as a source being unavailable.
+            // A name the model chose itself is simply not added.
+            const userNamed=(request.understanding?.mustVisitPlaces??[]).some(m=>typeof m==='string'&&sameName(m,args.name));
+            if(userNamed&&resolutionOutcomes.get(args.name)?.state!=='resolved')resolutionOutcomes.set(args.name,{state:'not_searched',required:true});
+            result={...lookupBudgetExhausted('resolutions','resolve_named_place'),required:false,...(userNamed?{requiredDestinationUnconfirmed:true}:{})};
           }
           else {
             if(typeof deps.resolve!=='function')fail('research_configuration_missing');
