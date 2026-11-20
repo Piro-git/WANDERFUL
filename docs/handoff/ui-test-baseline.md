@@ -2,6 +2,7 @@
 
 - Branch `codex/ui-test-baseline`
 - Verification base `9ecd4b9` from GitHub main. The new main commits since the baseline touched backend and docs only.
+- Status — all eight baseline UI failures passed in focused reruns. Full verification remains blocked by disk space and the StoreKit runtime.
 - Xcode 26.5, iOS 26.5, one existing iPhone 17 Pro simulator. GitHub Actions is blocked by the billing limit, so all results here are local.
 
 ## Before fixes
@@ -28,7 +29,9 @@ All eight baseline UI failures passed in focused reruns. On standard-size route 
 
 The signed unit rerun produced 1,141 passed, 3 failed and 2 existing live-evaluation skips. The loopback HTTP contract passed with two mocked requests. The three StoreKit runtime integration cases are the remaining failures.
 
-Two complete post-fix runs are pending. Check disk before every build and stop at the 6 GiB floor. Both ignored local xcconfigs must be absent. Never open them. Use the offline HTTP fixture to exercise the opt-in contract and leave the two live provider evaluations unarmed.
+The first complete post-fix attempt started with 8.1 GiB free and stopped during the build when free space dropped to 5.86 GiB. XCTest recorded zero test starts. The second complete attempt was unrun. The test build directory and testing device set were cleaned, and the iPhone 17 Pro simulator was shut down. The draft PR is pending the green verification gate.
+
+For the next verification, check disk before every build and stop at the 6 GiB floor. Both ignored local xcconfigs must be absent. Never open them. Use the offline HTTP fixture to exercise the opt-in contract and leave the two live provider evaluations unarmed.
 
 ```sh
 test ! -e Configuration/Local.xcconfig &&
