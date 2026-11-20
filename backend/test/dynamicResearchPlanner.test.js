@@ -221,4 +221,9 @@ test('a name past the resolution budget is never a made-up requirement and spent
  const item=asked.result.wishCoverage.items.find(i=>i.wish==='Distant Tower');
  assert.equal(item.status,'not_checked');assert.equal(item.reason,'not_searched','not looked up, not a source outage');
  assert.ok(JSON.stringify(asked.deps.seen[1]).includes('requiredDestinationUnconfirmed'));
+ const {publicQualityReview}=await import('../src/dynamicResearch/quality.js');
+ const review=publicQualityReview({decision:'complete',summary:'All done.',remainingWishes:[],sourceIds:[]},
+  {statistics:asked.result.statistics,coverage:asked.result.wishCoverage,request:{...request,understanding:{mustVisitPlaces:['Distant Tower'],companions:[],wishes:[]}}});
+ assert.equal(review.decision,'partial','a requested destination that was not looked up is never complete fulfillment');
+ assert.ok(review.remainingWishes.length>0);
 });
