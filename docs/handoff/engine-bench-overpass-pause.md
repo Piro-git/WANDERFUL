@@ -57,7 +57,7 @@ Same 13 itineraries, without leg repair → with leg repair (`results/2026-11-21
 - Engine bench smoke through the personal test lane, 2 cases (Overpass still down, so no shaping hints):
   - Ilsenburg → Schierke direct: 16.4 km, 24 % streets.
   - Amelinghausen lake: 8.8 km, 36 % streets, 30 % retraced.
-- After merging main (#36–#41, incl. the waterfall approach): `npm test` 2,422 passed, 0 failed, 18 skipped; build 582 files; route acceptance 10/10. New tests in `test/legRepair.test.js`. The engine bench on the merged state gives the same results.
+- After merging main (#36–#44, incl. the waterfall approach and the ride repeat repair, which applies to rides only while leg repair applies to walks): `npm test` 2,429 passed, 0 failed, 18 skipped; build 583 files; route acceptance 10/10. New tests in `test/legRepair.test.js`. The engine bench on the merged state gives the same results.
 - Review fix: a point-to-point repair over two legs is bounded at 25 % over the unrepaired route, not over the first repair.
 - Full engine bench runs with a separate free dev key (key file outside the repository, never printed).
 
