@@ -6,6 +6,9 @@ import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeVali
 import {RouteError} from '../routing/routeErrors.js';
 import {assertWikidataPlace} from './wikidataPlaces.js';
 import {measuredWayShares} from './wayShares.js';
+import {rememberGeometry} from './legRepair.js';
+import {promptLanguage} from './wishCoverage.js';
+import {WATERFALL_APPROACH_KIND,WATERFALL_APPROACH_MAX_METERS,waterfallApproachOffset,waterfallApproachText} from './waterfallApproach.js';
 
 export function prefersTrailWays(request) {
   return ['hiking','trailRunning'].includes(request.intent.activityType) &&
@@ -59,15 +62,36 @@ function providerSnappedPoints(path,response,count) {
   return points.every(validCoordinate)?points:null;
 }
 
+// GraphHopper may also return the points it generated for a round trip. Only the start and
+// the return to it were requested, so only those snaps are checked against the start.
+function roundTripEvaluation(providerResponse,anchor) {
+  const path=providerResponse?.paths?.[0],own=path?.snapped_waypoints;
+  const coordinates=(own??providerResponse?.snapped_waypoints)?.coordinates;
+  if(!Array.isArray(coordinates)||coordinates.length<2)return {providerResponse,waypoints:[anchor]};
+  const snapped={type:'LineString',coordinates:[coordinates[0],coordinates.at(-1)]};
+  return {waypoints:[anchor,anchor],providerResponse:own
+    ?{...providerResponse,paths:[{...path,snapped_waypoints:snapped},...providerResponse.paths.slice(1)]}
+    :{...providerResponse,snapped_waypoints:snapped}};
+}
+
 // All geometry/statistics originate in the central routing provider; model output contains IDs only.
+// roundTrip ({seed}) asks GraphHopper for its own loop of the requested distance from the start,
+// without stops; every check below applies to it unchanged.
 export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.now}) {
-  return async({request,places},{signal}={})=>{
+  // insertedRoundTripMeters: internal to the circuit router's loop extension, the length of a
+  // GraphHopper round trip stitched into this itinerary. Like a round trip request, that part is
+  // exempt from the detour limit against the straight lines between the stops.
+  return async({request,places,roundTrip=null,insertedRoundTripMeters=0},{signal}={})=>{
     const {intent}=request;
     // The bounded pilot supports five provider locations including both endpoints.
     if(places.length>3)return {accepted:false,reasonCode:'too_many_places'};
     if(!['hiking','trailRunning','biking'].includes(intent?.activityType))throw new TypeError('invalid_research_activity');
     const target=intent.targetDistanceKm;
     if(target!=null&&(!Number.isFinite(target)||target<=0))throw new TypeError('invalid_research_constraints');
+    if(roundTrip&&(intent.routeType!=='loop'||places.length||target==null||!Number.isSafeInteger(roundTrip.seed)||roundTrip.seed<0))
+      throw new TypeError('invalid_round_trip');
+    if(!Number.isFinite(insertedRoundTripMeters)||insertedRoundTripMeters<0||(insertedRoundTripMeters>0&&(roundTrip||intent.routeType!=='loop')))
+      throw new TypeError('invalid_round_trip');
     const constraints=request.constraints??{};
     const hardAvoidances=constraints.hardAvoidances??[];
     if(!Array.isArray(hardAvoidances)||hardAvoidances.some(x=>!['majorRoads','repeatedPath'].includes(x))) {
@@ -77,19 +101,24 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       if(constraints[key]!=null&&(!Number.isFinite(constraints[key])||constraints[key]<=0))throw new TypeError('invalid_research_constraints');
     }
     if(places.some(p=>p.access?.state==='excluded'))return {accepted:false,reasonCode:'access_excluded'};
-    for(const p of places)if(p.source?.provider==='wikidata'){assertWikidataPlace(p,{now:now()});if(p.access?.state==='documented'||p.access?.target||p.access?.evidence?.length||p.access?.routingTargets?.length)throw new TypeError('invalid_access_evidence');}
+    for(const p of places)if(p.source?.provider==='wikidata') {
+      assertWikidataPlace(p,{now:now()});
+      // Nearby OSM junctions are independent shaping evidence, not access to the entity.
+      if(p.access?.state==='documented'||p.access?.target||p.access?.evidence?.length)throw new TypeError('invalid_access_evidence');
+    }
     const targets=places.map(routingTargetForPlace);
-    const points=[request.anchor,...targets,intent.routeType==='loop'?request.anchor:request.end];
+    const points=roundTrip?[request.anchor]:[request.anchor,...targets,intent.routeType==='loop'?request.anchor:request.end];
     const targetEvidence=index=>{
       const place=places[index-1],target=targets[index-1];
       if(!place)return safeWaypointTarget({kind:'endpoint',accessState:'not_applicable',sourceOffsetMeters:0,poiVisitConfirmed:false});
       const entrance=place.access?.state==='documented'&&place.access?.target?.kind==='entrance';
-      return safeWaypointTarget({kind:entrance?'mapped_entrance':place.source?.provider==='wikidata'?'poi_entity_coordinate':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
-        accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.coordinate,target),poiVisitConfirmed:false});
+      return safeWaypointTarget({kind:place.waterfallApproach?WATERFALL_APPROACH_KIND:entrance?'mapped_entrance':place.source?.provider==='wikidata'?'poi_entity_coordinate':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
+        accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.waterfallApproach?.coordinate??place.coordinate,target),poiVisitConfirmed:false});
     };
     const alternatives=usesTrailAlternatives(request,places);
     const routeRequest=validateRouteRequest({profile:intent.activityType==='biking'?'bike':'foot',routeType:intent.routeType,points,
-      ...(alternatives?{algorithm:'alternative_route',alternativeRoute:{maxPaths:TRAIL_ALTERNATIVES.maxPaths,
+      ...(roundTrip?{algorithm:'round_trip',roundTrip:{distanceMeters:Math.round(target*1000),seed:roundTrip.seed}}
+      :alternatives?{algorithm:'alternative_route',alternativeRoute:{maxPaths:TRAIL_ALTERNATIVES.maxPaths,
         maxWeightFactor:TRAIL_ALTERNATIVES.maxWeightFactor,maxShareFactor:TRAIL_ALTERNATIVES.maxShareFactor}}
         :{preferences:footRoutingPreferences(request)}),
       locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class',...(intent.activityType==='biking'?BIKE_ROUTE_PATH_DETAILS:['hike_rating'])]});
@@ -111,12 +140,14 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     if(alternatives&&Array.isArray(providerResponse?.paths)&&providerResponse.paths.length>1) {
       const order=trailAlternativeOrder(providerResponse.paths);
       for(const candidate of order.slice(0,-1)) {
-        const result=evaluatePath({...providerResponse,paths:[candidate]});
+        const result=evaluated({...providerResponse,paths:[candidate]});
         if(result.accepted)return result;
       }
-      return evaluatePath({...providerResponse,paths:[order.at(-1)]});
+      return evaluated({...providerResponse,paths:[order.at(-1)]});
     }
-    return evaluatePath(providerResponse);
+    return evaluated(providerResponse);
+    // The measured geometry stays with the result for the circuit router's leg repair only.
+    function evaluated(response){return rememberGeometry(evaluatePath(response),response);}
     function evaluatePath(providerResponse) {
     const path=providerResponse?.paths?.[0];
     // Where the provider joined each stop that is too far from a rideable way to the bike network.
@@ -130,8 +161,9 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       });
     };
     // Statistics are disclosed only after validating real geometry, instructions and provenance.
-    const quality=evaluateLLMRouteCandidateV1({intent:{...intent,targetDistanceKm:null},routeRequest,requestedWaypoints:points,providerResponse,
-      maximumWaypointApproachMeters:100});
+    const evaluation=roundTrip?roundTripEvaluation(providerResponse,request.anchor):{providerResponse,waypoints:points};
+    const quality=evaluateLLMRouteCandidateV1({intent:{...intent,targetDistanceKm:null},routeRequest,requestedWaypoints:evaluation.waypoints,
+      providerResponse:evaluation.providerResponse,maximumWaypointApproachMeters:100,...(insertedRoundTripMeters>0?{insertedRoundTripMeters}:{})});
     if(!quality.accepted) {
       const failed=quality.failedWaypointIndex;
       const unreachedPlaceId=Number.isInteger(failed)&&failed>0&&failed<=places.length&&
@@ -194,14 +226,31 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       if(repeated.ratio>0.02)return rejected('repeated_path_excluded');
     }
     if(target!=null&&(path.distance<target*1000*0.8||path.distance>target*1000*1.3))return rejected('soft_distance_deviation');
+    const waterfallVisits=new Map(),waterfallLimitations=[];
+    for(const [index,point] of places.entries()) {
+      const waterfall=point.waterfallApproach;
+      if(!waterfall)continue;
+      const snapped=providerSnappedPoints(path,providerResponse,points.length)?.[index+1];
+      const offset=waterfallApproachOffset(waterfall.coordinate,point.coordinate);
+      const snappedOffset=snapped?waterfallApproachOffset(waterfall.coordinate,snapped):null;
+      // The mapped junction and GraphHopper's routed approach both fit the cap,
+      // even with the ordinary waypoint-to-geometry tolerance.
+      if(offset===null||snappedOffset===null||Math.max(offset,snappedOffset)+quality.waypointChecks[index+1].routeApproachMeters>WATERFALL_APPROACH_MAX_METERS)
+        return rejected('place_approach_too_far');
+      const meters=Math.round(offset);
+      waterfallVisits.set(point.id,{placeId:point.id,waterfallId:waterfall.id,targetKind:WATERFALL_APPROACH_KIND,
+        targetReached:true,poiVisitConfirmed:false,targetCoordinate:point.coordinate,straightLineOffsetMeters:meters});
+      waterfallLimitations.push(waterfallApproachText(promptLanguage(request),waterfall.name,meters));
+    }
     const approached=places.some(p=>p.bikeApproach);
-    return {accepted:true,stopVisits:places.map(p=>p.bikeApproach
+    return {accepted:true,stopVisits:places.map(p=>waterfallVisits.get(p.id)??(p.bikeApproach
         ?{placeId:p.id,targetKind:'bike_network_point',targetReached:true,poiVisitConfirmed:false,
           targetCoordinate:{...p.bikeApproach.coordinate},straightLineOffsetMeters:p.bikeApproach.straightLineOffsetMeters}
-        :{placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false}),geometryProvider:'graphhopper',path:quality.path,statistics,waypointChecks:quality.waypointChecks,
+        :{placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false})),geometryProvider:'graphhopper',path:quality.path,statistics,waypointChecks:quality.waypointChecks,
       metrics:quality.metrics,limitations:['Routes are planning aids. Check weather, local rules, trail conditions and water availability.',
-        'Mapped place categories do not verify current views, access or safety.',...(approached?[BIKE_STOP_APPROACH.limitation]:[])],
-      explanation:target==null?'Gemini selected and ordered sourced places. GraphHopper calculated the route.':
+        'Mapped place categories do not verify current views, access or safety.',...(approached?[BIKE_STOP_APPROACH.limitation]:[]),...waterfallLimitations],
+      explanation:roundTrip?`GraphHopper calculated a ${(path.distance/1000).toFixed(1)} km round trip from your start against your requested ${target} km.`:
+        target==null?'Gemini selected and ordered sourced places. GraphHopper calculated the route.':
         `Gemini selected and ordered sourced places. GraphHopper measured ${(path.distance/1000).toFixed(1)} km against your requested ${target} km.`};
     }
   };

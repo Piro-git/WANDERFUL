@@ -165,11 +165,11 @@ test('merging prefers versioned copies, drops linked or nearby namesakes and kee
   assert.equal(mergePlaceRecords({kinds:['peak','waterfall']},[many,[osm]]).filter(p=>p.category==='peak').length,40);
 });
 
-test('outside the copy: Geoapify and Wikidata are searched in parallel, the key stays in a header',async()=>{
+test('outside the copy: Geoapify and Wikidata search in parallel, with Overpass for unmapped waterfalls',async()=>{
   const f=recordedFetch();
   const s=sources(f.fetchImpl,{selfHosted});
   const places=await s.search({...area('yosemite'),kinds:['viewpoint','waterfall']});
-  assert.deepEqual([...new Set(f.calls.map(c=>c.host))].sort(),['api.geoapify.com','query.wikidata.org']);
+  assert.deepEqual([...new Set(f.calls.map(c=>c.host))].sort(),['api.geoapify.com','overpass-api.de','query.wikidata.org']);
   for(const call of f.calls.filter(c=>c.host==='api.geoapify.com')){
     assert.equal(call.url,'https://api.geoapify.com/v2/places');assert.ok(!call.url.includes(key));
     assert.equal(call.init.method,'POST');assert.equal(call.init.headers['x-api-key'],key);
@@ -202,6 +202,18 @@ test('a Supabase outage inside its area falls back to the worldwide sources',asy
   assert.equal(s.state(),'mapped_discovery');
   f.calls.length=0;await s.search({...area('ilsenburg'),kinds:['peak']});
   assert.ok(!f.calls.some(c=>c.host==='fixture.supabase.co'),'a failed copy is not asked again in this request');
+});
+
+test('Wikidata waterfall coordinates do not prevent discovery of a separately mapped waterfall',async()=>{
+  const {latitude:lat,longitude:lon}=at.yosemite;
+  const mapped={type:'node',id:710,version:2,timestamp:'2026-11-07T20:00:00Z',lat,lon,
+    tags:{name:'Fixture mapped waterfall',waterway:'waterfall'}};
+  const f=recordedFetch({overpass:()=>Response.json(osmPayload([mapped]))});
+  const found=await sources(f.fetchImpl).search({...area('yosemite'),kinds:['waterfall']});
+  assert.equal(found[0].id,'osm:node:710');
+  assert.deepEqual(found[0].coordinate,at.yosemite);
+  assert.ok(found.some(p=>p.source.provider==='wikidata'));
+  assert.equal(f.calls.filter(c=>c.host==='overpass-api.de').length,1);
 });
 
 test('across the border both are asked and the versioned record wins a shared identity',async()=>{
@@ -324,6 +336,28 @@ test('a stale in-region copy falls through to fresh public records without reusi
   const found=await s.search({...area('ilsenburg'),kinds:['viewpoint']});
   assert.ok(found.some(p=>p.source.distributor==='geoapify'));
   assert.equal(s.state(),'mapped_discovery');
+});
+
+test('a focused Stubai waterfall slot can answer despite a failed broader Overpass lookup',async()=>{
+  const waterfall={type:'node',id:1234,version:2,timestamp:'2024-01-01T00:00:00Z',
+    lat:47.12,lon:11.31,tags:{name:'Fixture Falls',waterway:'waterfall'}};
+  const request={...area('stubai'),kinds:['lake','waterfall']};
+  for(const records of [[waterfall],[]]) {
+    const f=recordedFetch({geoapify:()=>new Response(null,{status:503}),wikidata:()=>new Response(null,{status:503}),
+      overpass:query=>query.includes('["waterway"="waterfall"]')&&!query.includes('["water"="lake"]')
+        ?Response.json(osmPayload(records)):new Response(null,{status:503})});
+    const s=sources(f.fetchImpl,{selfHosted});
+    const found=await s.search(request,{focusWaterfall:true});
+    assert.deepEqual(found.map(p=>p.id),records.map(p=>`osm:node:${p.id}`));
+    assert.ok(!s.unavailableKinds().includes('waterfall'));
+    assert.equal(f.calls.filter(c=>c.host==='overpass-api.de').length,2);
+    await s.search(request,{focusWaterfall:true});
+    assert.equal(f.calls.filter(c=>c.host==='overpass-api.de').length,2,'the focused slot is used once per request');
+  }
+  const f=recordedFetch({overpass:()=>new Response(null,{status:503}),wikidata:()=>new Response(null,{status:503})});
+  const s=sources(f.fetchImpl,{selfHosted});
+  await s.search(request,{focusWaterfall:true});
+  assert.ok(s.unavailableKinds().includes('waterfall'),'a failed focused query supplies no coverage');
 });
 
 test('worldwide sources honor a one-way corridor and select the requested language when sourced', () => {

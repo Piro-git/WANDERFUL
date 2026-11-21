@@ -93,10 +93,13 @@ test('web mode requires grounded research before mapped selection and retains th
  assert.ok(JSON.stringify(deps.seen[0]).includes('Source-backed research text.'));
  assert.ok(!JSON.stringify(deps.seen[0]).includes('<div>'));
 });
-test('web-mode failure cannot silently downgrade to mapped-only success',async()=>{
+test('web mode requires configured research and review and never bypasses a provider safety stop',async()=>{
  const deps=dependencies([[search()]]);let searches=0;deps.search=async()=>{searches++;return places;};
  await assert.rejects(planDynamicResearch({...request,researchMode:'web_and_map'},deps),{code:'web_research_unavailable'});
  deps.researchWeb=async()=>({provider:'google_grounding',blocks:[]});
+ await assert.rejects(planDynamicResearch({...request,researchMode:'web_and_map'},deps),{code:'quality_review_unavailable'});
+ deps.reviewPlan=async()=>assert.fail('review after a safety block');
+ deps.researchWeb=async()=>{throw Object.assign(Error('blocked'),{code:'web_research_unverified',privateResearchFinishReason:'SAFETY'});};
  await assert.rejects(planDynamicResearch({...request,researchMode:'web_and_map'},deps),{code:'web_research_unverified'});
  assert.equal(searches,0);assert.equal(deps.seen.length,0);
 });

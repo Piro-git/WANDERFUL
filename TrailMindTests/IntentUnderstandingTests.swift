@@ -72,6 +72,13 @@ final class IntentUnderstandingTests: XCTestCase {
         XCTAssertEqual(ride.understanding?.bikeAssist, true)
         let validated = try XCTUnwrap(IntentValidationService().validateResult(ride).validatedIntent)
         XCTAssertEqual(validated.understanding?.bikeType, .gravel, "The bike survives validation.")
+        let context = ResearchLedPlanningContext(intent: validated, distanceFromProfile: false, preferencesFromProfile: false)
+        let body = try encodedBody(request: RoutePlanningRequest(validatedIntent: validated),
+                                   start: Coordinate(latitude: 51.86, longitude: 10.68), context: context)
+        let wireIntent = try XCTUnwrap(body["intent"] as? [String: Any])
+        XCTAssertEqual(wireIntent["bikeType"] as? String, "gravel")
+        XCTAssertEqual(wireIntent["bikeAssist"] as? Bool, true)
+        XCTAssertEqual(body["clientFeatures"] as? [String], ["bike_stop_approach", "stop_free_loop"])
 
         let unknown = try await parse(response: Self.response(activityType: "\"biking\"", understanding: empty,
                                                               extra: ", \"bikeType\": \"cargo\""))

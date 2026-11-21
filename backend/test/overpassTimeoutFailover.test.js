@@ -51,3 +51,41 @@ test('health10s and normal30s are whole-read ceilings including the primary slic
   assert.deepEqual(rows.map(({durationMs,...r})=>r),[{event:'owner_source_health',endpoint:'primary',outcome:'timeout'},{event:'owner_source_health',endpoint:'replica',outcome:'timeout'}]);
  }
 });
+test('a primary read that times out after a concurrent read switched still gets its one replica attempt',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});const calls=[];let releaseSlow;
+ const source=createOverpassSourceFetch({primaryTimeoutMs:2500,totalTimeoutMs:8000,fetchImpl:async(url,input)=>{
+  calls.push(String(url));
+  if(String(url)===replica)return healthy();
+  // The first primary read stays silent; the second answers 502 at once.
+  if(calls.length===1)return new Promise(resolve=>{releaseSlow=resolve;});
+  return new Response('busy',{status:502});
+ }});
+ const slow=source(primary,init);await flush();
+ const fast=await source(primary,init);assert.equal(fast.status,200);assert.deepEqual(calls,[primary,primary,replica]);
+ await advance(t,2500);assert.equal((await slow).status,200);assert.deepEqual(calls,[primary,primary,replica,replica]);
+ releaseSlow?.(healthy());
+});
+test('a primary read that answers 502 or drops its connection after a concurrent read switched still gets its one replica attempt',async()=>{
+ for(const late of ['502','ECONNRESET']){
+  const calls=[];let releaseSlow;
+  const source=createOverpassSourceFetch({primaryTimeoutMs:2500,totalTimeoutMs:8000,fetchImpl:async(url)=>{
+   calls.push(String(url));
+   if(String(url)===replica)return healthy();
+   // The first primary read answers late; the second answers 502 at once and switches.
+   if(calls.length===1)return new Promise((resolve,reject)=>{releaseSlow=()=>late==='502'?resolve(new Response('busy',{status:502})):reject(Object.assign(TypeError('Synthetic transport failure'),{cause:{code:late}}));});
+   return new Response('busy',{status:502});
+  }});
+  const slow=source(primary,init);await flush();
+  assert.equal((await source(primary,init)).status,200);assert.deepEqual(calls,[primary,primary,replica]);
+  releaseSlow();assert.equal((await slow).status,200,late);assert.deepEqual(calls,[primary,primary,replica,replica],late);
+ }
+});
+test('a read that started on the replica after the switch never falls back to the primary',async()=>{
+ const calls=[];
+ const source=createOverpassSourceFetch({primaryTimeoutMs:2500,totalTimeoutMs:8000,fetchImpl:async(url)=>{
+  calls.push(String(url));
+  return String(url)===replica?new Response('busy',{status:503}):new Response('busy',{status:502});
+ }});
+ assert.equal((await source(primary,init)).status,503);assert.deepEqual(calls,[primary,replica]);
+ assert.equal((await source(primary,init)).status,503);assert.deepEqual(calls,[primary,replica,replica]);
+});

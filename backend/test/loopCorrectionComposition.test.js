@@ -111,7 +111,8 @@ async function run(lat,lon,mode='complete'){
  }
  const pending=planDynamicResearch(f.request,deps,{limits:{...DYNAMIC_LIMITS,routes:2},onPrivateDiagnostic:p=>{progress=p;}});
  if(['collapse','required','later_required','repeat','quality_reject','new_unchecked'].includes(mode)){
-  await assert.rejects(pending,e=>['required','later_required'].includes(mode)?e.privatePlannerReason==='required_place_unreachable':e.code===(mode==='collapse'?'model_did_not_finish_route':'research_no_acceptable_route'));
+  await assert.rejects(pending,e=>['required','later_required'].includes(mode)?e.privatePlannerReason==='required_place_unreachable':
+    e.code==='research_no_acceptable_route'&&(mode!=='collapse'||e.publicResearchReason==='route_stops_unreachable'));
   assert.equal(routes,['collapse','required','later_required'].includes(mode)?1:2);assert.equal(quality,mode==='quality_reject'?1:0);assert.equal(images,0);
  }else{
   const route=await pending;assert.equal(route.selectedStops,undefined);assert.equal(route.waypointFailures,undefined);assert.equal(route.accepted,true);assert.equal(routes,2);assert.equal(quality,1);assert.ok(conditions>=1);

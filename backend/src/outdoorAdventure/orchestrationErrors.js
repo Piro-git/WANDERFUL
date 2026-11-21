@@ -19,10 +19,28 @@ const RESEARCH_FAILURE_MESSAGES=Object.freeze({
   highlight_sources_unavailable: 'Map sources could not check nearby highlights for this loop. Try again or name a mapped stop.',
   loop_highlights_missing: 'The map search found no usable highlights for a loop here. Try a named trailhead or a route with a destination.',
   required_place_unresolved: 'A requested stop could not be confirmed. Check its name or choose a nearby mapped stop.',
+  required_place_unreachable: 'The checked routes could not reach a required stop for this activity. Try a different start or an alternative stop.',
   route_connection_not_found: 'The routing provider found no connection between the requested points for this activity. Try a nearby mapped trailhead.',
   route_area_outside_coverage: 'The routing provider does not cover the requested area. Choose a different start or destination.',
   route_point_not_found: 'No routable path was found near one of the requested points for this activity. Try a nearby mapped trailhead.',
-  route_anchor_not_reached: 'The route could not start or finish close enough to the requested point. Choose a nearby mapped trailhead.'
+  route_anchor_not_reached: 'The route could not start or finish close enough to the requested point. Choose a nearby mapped trailhead.',
+  route_stops_unreachable: 'The checked loop routes could not reach the requested stops on this activity’s routing network. Try other stops or a nearby trailhead.',
+  loop_backtracking: 'The checked routes repeated too much of the same path to form a loop. Try a different start or route distance.',
+  web_and_map_no_route: 'Web sources could not be verified, and no matching route could be confirmed from map sources. Try a named mapped stop or a nearby trailhead.'
+});
+
+const RESEARCH_FAILURE_MESSAGES_DE=Object.freeze({
+  highlight_sources_unavailable: 'Die Kartenquellen konnten keine Ziele in der Nähe für diese Rundroute prüfen. Versuche es erneut oder nenne einen kartierten Stopp.',
+  loop_highlights_missing: 'Die Kartensuche hat hier keine geeigneten Ziele für eine Rundroute gefunden. Versuche einen kartierten Startpunkt oder eine Route mit Ziel.',
+  required_place_unresolved: 'Ein gewünschter Stopp konnte nicht bestätigt werden. Prüfe den Namen oder wähle einen kartierten Stopp in der Nähe.',
+  required_place_unreachable: 'Die geprüften Routen konnten einen erforderlichen Stopp für diese Aktivität nicht erreichen. Versuche einen anderen Startpunkt oder Stopp.',
+  route_connection_not_found: 'Für diese Aktivität wurde keine Verbindung zwischen den gewünschten Punkten gefunden. Versuche einen kartierten Startpunkt in der Nähe.',
+  route_area_outside_coverage: 'Der Routenanbieter deckt dieses Gebiet nicht ab. Wähle einen anderen Start- oder Zielpunkt.',
+  route_point_not_found: 'In der Nähe eines gewünschten Punkts wurde kein passender Weg für diese Aktivität gefunden. Versuche einen kartierten Startpunkt in der Nähe.',
+  route_anchor_not_reached: 'Die Route konnte nicht nah genug am gewünschten Punkt starten oder enden. Wähle einen kartierten Startpunkt in der Nähe.',
+  route_stops_unreachable: 'Die geprüften Rundrouten konnten die gewünschten Stopps auf dem Wegenetz für diese Aktivität nicht erreichen. Versuche andere Stopps oder einen anderen Startpunkt.',
+  loop_backtracking: 'Die geprüften Routen verliefen zu oft über dieselben Wege, um eine Rundroute zu bilden. Versuche einen anderen Startpunkt oder eine andere Routendistanz.',
+  web_and_map_no_route: 'Die Webquellen konnten nicht bestätigt werden. Auch anhand der Kartendaten ließ sich keine passende Route bestätigen. Versuche einen kartierten Stopp oder Startpunkt in der Nähe.'
 });
 
 export const OUTDOOR_ADVENTURE_ORCHESTRATION_ERROR_CODES_V1 =
@@ -33,8 +51,9 @@ export class OutdoorAdventureOrchestrationError extends Error {
     const safeCode = Object.hasOwn(ERROR_DEFINITIONS, code)
       ? code
       : "internal_failure";
+    const researchMessages = options.locale === 'de' ? RESEARCH_FAILURE_MESSAGES_DE : RESEARCH_FAILURE_MESSAGES;
     const message = ['research_no_acceptable_route','research_unavailable'].includes(safeCode)&&
-      Object.hasOwn(RESEARCH_FAILURE_MESSAGES,options.researchReason)?RESEARCH_FAILURE_MESSAGES[options.researchReason]:ERROR_DEFINITIONS[safeCode][1];
+      Object.hasOwn(researchMessages,options.researchReason)?researchMessages[options.researchReason]:ERROR_DEFINITIONS[safeCode][1];
     super(message, { cause: options.cause });
     this.name = "OutdoorAdventureOrchestrationError";
     this.code = safeCode;

@@ -100,16 +100,49 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    `not_searched` (not a source outage); a model-chosen name is simply not added and cannot block the
    plan. With both lookup budgets spent the model is offered only `route_itinerary`. `npm test`: 2415
    tests, 2397 passed, 0 failed. Next after deploy: rerun Utrecht on the lane.
-   iOS bike forwarding (branch `claude/ios-bike-type`): the app decodes `bikeType` / `bikeAssist` from
-   the intent step, keeps them in `IntentUnderstanding` (which every planning step already carries)
-   and sends them in the research `intent` for rides only. Unknown bike types are skipped; walks never
-   carry them; without a stated bike the backend keeps reading the prompt. iOS tests
-   (IntentUnderstanding, DynamicResearchPlanningClient, GlobalFixesAcceptance): 49 passed, 0 failed.
-   Measurement of PR #38 (Utrecht) plus 8 new bike cases is scheduled for 2026-11-21 08:00 CET.
+   iOS bike forwarding (PR #39, branch `claude/ios-bike-type`): the app decodes `bikeType` and
+   `bikeAssist`, keeps them in `IntentUnderstanding`, and sends supported values in the research
+   intent for rides. With no supported bike type, the backend derives it from the prompt.
+   The merge with main preserves the stop-free loop capability from PR #49. The regression
+   test validates a decoded gravel e-bike intent and checks both bike fields and both cycling
+   capabilities in the encoded request. Verification on the merged branch passed 63 selected
+   iOS simulator tests and 2,437 backend tests (18 skipped). The backend build passed.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
+   Branch `claude/bike-loop-repeat` (not deployed), first step of the round-trip fan: Utrecht and
+   Copenhagen were accepted with 37 % of the ride retraced, because a ride loop has no bike-network
+   shaping targets and the circuit router kept the first accepted route. Now an accepted ride loop that
+   retraces more than 25 % uses a spare route call (same rule as before: two calls stay reserved) for
+   GraphHopper's `round_trip` from the start (seed 11, target distance), but only when the user named no
+   place, wish or required stop, because it leaves out the planner's stops, and only for a client that
+   sends `clientFeatures: ["stop_free_loop"]` (review fix: the shipped iOS app rejects a loop without
+   places, `DynamicResearchPlanningClient.swift` `!places.isEmpty`). The app needs that change and the flag
+   before riders see the round trip; the bench measures it with `--client-feature stop_free_loop`. Next comes the same stops in
+   circular order around the start, leaving and returning across the widest empty sector. A repair replaces
+   the kept ride only when it retraces at least 10 points less and surface, traffic, pushing and climb are
+   each no worse by more than one step. A failed repair never touches the kept ride. The round trip runs
+   all the usual checks; only the start and the return to it are checked as snaps, because GraphHopper
+   may also report its generated points (live count still unconfirmed). Walks are unchanged. Tests:
+   `backend/test/bikeLoopRepeatRepair.test.js` (incl. a whole-planner test with and without the flag). `npm test`: 2434 tests, 2416 passed, 0 failed, 18 skipped.
+   Not done: headings, several seeds. After deploy, rerun Utrecht and Copenhagen on the lane.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 
 ## Continuation
 
 Fetch this task branch, preserve existing work, inspect its commit and read this
 file before editing. Main may not include this unfinished task yet.
+
+## 2026-11-21: iOS opts in to stop-free ride loops
+
+- PR #49 consolidates PR #47. Bike loops send `stop_free_loop` alongside `bike_stop_approach`.
+  The client requires an explicit empty visits list for a stop-free loop and verifies the
+  geometry, endpoints and constraints. The iOS regression fixture uses the same required
+  research validation as the app request.
+- Equal bearings count as a zero-width sector when trying a circular stop order. The backend
+  planner fixture verifies that an opted-in round trip keeps both stops and stop visits empty.
+- Measurement after PR #44 with both flags: Utrecht repeat 36.6 % → 22.3 %, Copenhagen 36.6 % → 2.3 % (one run each; see `docs/route-quality/bike-after-pr44-20261121/report.md`).
+- Before consolidation, all DynamicResearchPlanningClientTests passed. The broader iOS suite
+  reported the same seven failures on this PR and its unchanged baseline (coordinator, planner
+  hiking notices, StoreKit).
+- After consolidation, the backend build passed and 2,437 tests passed with 18 skipped.
+  All 103 selected iOS simulator tests passed on Xcode 26.5 (research planning client,
+  localized route copy, saved routes).

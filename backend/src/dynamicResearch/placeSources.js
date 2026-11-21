@@ -25,11 +25,12 @@ export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Dat
  const options={fetchImpl,userAgent,now};
  const regional={search:createDynamicPlaceSearch({...options,selfHosted}),resolve:createNamedPlaceResolver({...options,selfHosted})};
  const overpass={search:createDynamicPlaceSearch(options),resolve:createNamedPlaceResolver(options)};
+ const waterfallOverpass={search:overpass.search};
  const osm=geoapify?createGeoapifyPlaceSource({fetchImpl,apiKey:geoapify.apiKey,now}):null;
  const items=createWikidataAreaSearch({fetchImpl,now});
  const wikidata=createWikidataNamedPlaceResolver({fetchImpl,now});
  const down=new Set();
- let unavailableKinds=[],discoveryUnavailable=false;
+ let unavailableKinds=[],discoveryUnavailable=false,focusedWaterfall=null;
  // Source failures are scoped to this request and never suppress a different source.
  const read=async(source,method,request,options,slotMs=MAP_SOURCE_SLOT_MS)=>{
   if(down.has(source))return null;
@@ -54,19 +55,33 @@ export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Dat
   const worldwide=async kinds=>{
    if(!kinds.length)return {groups:[],answeredKinds:[]};
    const input={...request,kinds,perKind};
-   const [distributed,entities,publicOsm]=await Promise.all([
-    osm?.search(input,options),items.search(input,options),
-    osm?null:read(overpass,'search',{...request,kinds},options,OVERPASS_PLACE_SLOT_MS)
-   ]);
-   if(!osm)return {groups:[publicOsm??[],entities.records],
-    answeredKinds:[...(publicOsm?kinds:[]),...entities.records.map(place=>place.category)]};
-   const records=[distributed.records,entities.records];
-   // Wikidata is a catalog of notable entities. An empty result there alone
-   // cannot establish that the local OSM category was checked.
-   const remaining=kinds.filter(kind=>!records.some(group=>group.some(p=>p.category===kind)));
-   const mapped=remaining.length?await read(overpass,'search',{...request,kinds:remaining},options,OVERPASS_PLACE_SLOT_MS):null;
-   return {groups:[...records,mapped??[]],answeredKinds:[...(distributed?.answeredKinds??[]),
-    ...entities.records.map(place=>place.category),...(mapped?remaining:[])]};
+   // Start a matching, small OSM category query independently of other providers.
+   // A broad Overpass timeout must not prevent this one bounded waterfall read.
+   let focused=null;
+   if(options?.focusWaterfall&&kinds.includes('waterfall')) {
+    const target={...request,kinds:['waterfall']};
+    const key=JSON.stringify([target.anchor,target.radiusMeters,target.corridor??null,target.language??null]);
+    if(!focusedWaterfall)focusedWaterfall={key,answer:read(waterfallOverpass,'search',target,options,OVERPASS_PLACE_SLOT_MS)};
+    if(focusedWaterfall.key===key)focused=focusedWaterfall.answer;
+   }
+   const generalKinds=focused?kinds.filter(kind=>kind!=='waterfall'):kinds;
+   const general=async()=>{
+    const [distributed,entities,publicOsm]=await Promise.all([
+     osm?.search(input,options),items.search(input,options),
+     osm||!generalKinds.length?null:read(overpass,'search',{...request,kinds:generalKinds},options,OVERPASS_PLACE_SLOT_MS)
+    ]);
+    if(!osm)return {groups:[publicOsm??[],entities.records],
+     answeredKinds:[...(publicOsm?generalKinds:[]),...entities.records.map(place=>place.category)]};
+    // A Wikidata record cannot stand in for checking a separately mapped waterfall.
+    const remaining=generalKinds.filter(kind=>!distributed.records.some(p=>p.category===kind)&&
+     (kind==='waterfall'||!entities.records.some(p=>p.category===kind)));
+    const mapped=remaining.length?await read(overpass,'search',{...request,kinds:remaining},options,OVERPASS_PLACE_SLOT_MS):null;
+    return {groups:[distributed.records,mapped??[],entities.records],answeredKinds:[...(distributed.answeredKinds??[]),
+     ...entities.records.map(place=>place.category),...(mapped?remaining:[])]};
+   };
+   const [other,waterfalls]=await Promise.all([general(),focused]);
+   const waterfallKinds=waterfalls?['waterfall']:[];
+   return {groups:[...other.groups,waterfalls??[]],answeredKinds:[...other.answeredKinds,...waterfallKinds]};
   };
   // A healthy search wholly inside the imported region retains its exact order and results.
   const [copy,other]=await Promise.all([copyKinds.length?read(regional,'search',{...request,kinds:copyKinds},options):null,

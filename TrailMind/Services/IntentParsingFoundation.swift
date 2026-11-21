@@ -800,11 +800,13 @@ private struct RemoteAdventureIntentResponse: Decodable {
             throw RemoteAIIntentParsingProvider.ProviderError.invalidResponse
         }
 
+        let activity = try activityTypeValue()
+        let biking = activity == .biking
         return AdventureIntent(
             rawPrompt: rawPrompt ?? fallbackRawPrompt,
             parserSource: .remoteAI,
             confidence: confidence,
-            activityType: try activityTypeValue(),
+            activityType: activity,
             routeType: try routeTypeValue(fallbackRawPrompt: fallbackRawPrompt),
             startLocationQuery: cleanOptional(startLocationQuery),
             endLocationQuery: cleanOptional(endLocationQuery),
@@ -827,17 +829,11 @@ private struct RemoteAdventureIntentResponse: Decodable {
             transportMode: transportModeValue(),
             preferenceExplicitness: RoutePromptParser()
                 .hikingPreferenceExplicitness(in: fallbackRawPrompt),
-            understanding: understanding?.intentUnderstanding(bikeType: bikeTypeValue(), bikeAssist: bikeAssistValue())
+            understanding: understanding?.intentUnderstanding(
+                bikeType: biking ? bikeType.flatMap(IntentUnderstanding.BikeType.init(rawValue:)) : nil,
+                bikeAssist: biking ? bikeAssist : nil
+            )
         )
-    }
-
-    /// Bike details belong to rides only; a hike never carries them.
-    private func bikeTypeValue() -> IntentUnderstanding.BikeType? {
-        activityType == "biking" ? bikeType.flatMap(IntentUnderstanding.BikeType.init(rawValue:)) : nil
-    }
-
-    private func bikeAssistValue() -> Bool? {
-        activityType == "biking" ? bikeAssist : nil
     }
 
     private func activityTypeValue() throws -> ActivityType {

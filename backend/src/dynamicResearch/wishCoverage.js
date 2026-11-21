@@ -1,11 +1,13 @@
 import {WISH_KINDS} from '../intentSchema.js';
 import {distanceMeters,validCoordinate,safeLabel} from './places.js';
+import {WATERFALL_APPROACH_KIND,waterfallApproachText} from './waterfallApproach.js';
 
 // Deterministic check of what the user asked to see against the measured route.
 // Only mapped source records and GraphHopper geometry are used: a category is a
 // mapped fact, never a promise of scenery, access, opening hours or safety.
 export const WISH_COVERAGE_LIMITS=Object.freeze({kinds:8,places:3,trails:3,onRouteMeters:100,candidates:3});
 const KINDS=new Set(WISH_KINDS);
+const LEGACY_WATERFALL_WISHES=new Set(['waterfall','waterfalls','wasserfall','wasserfälle']);
 // A wished kind is met by these mapped categories. Kept narrow on purpose: an
 // alpine hut is not evidence of food, so `food` needs a mapped food record.
 const SATISFIES=Object.freeze({hut:['hut','alpine_hut','wilderness_hut']});
@@ -26,7 +28,9 @@ export function requestedWishKinds(request) {
   const explicit=Array.isArray(request?.understanding?.wishKinds)?request.understanding.wishKinds:[];
   const legacy=(Array.isArray(request?.preferences?.desiredFeatures)?request.preferences.desiredFeatures:[])
     .map(f=>typeof f==='string'?f.trim().toLowerCase():'').map(f=>f==='views'?'viewpoint':f);
-  return [...new Set([...explicit,...legacy].filter(k=>KINDS.has(k)))].slice(0,WISH_COVERAGE_LIMITS.kinds);
+  const restated=request?.understanding?.wishes;
+  const hasWaterfallWish=Array.isArray(restated)&&restated.some(wish=>typeof wish==='string'&&LEGACY_WATERFALL_WISHES.has(wish.trim().toLowerCase()));
+  return [...new Set([...explicit,...legacy,...(hasWaterfallWish?['waterfall']:[])].filter(k=>KINDS.has(k)))].slice(0,WISH_COVERAGE_LIMITS.kinds);
 }
 // Kinds the user stated as a requirement: a marked subset of the wished kinds.
 export function requiredWishKinds(request) {
@@ -135,6 +139,7 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
   const selectedIds=new Set(selectedPlaces.map(p=>p.id));
   // A ride that stops at the nearest rideable point does not reach the stop itself.
   const approached=new Set(stopVisits.filter(v=>v?.targetKind==='bike_network_point').map(v=>v.placeId));
+  const waterfallApproaches=new Map(stopVisits.filter(v=>v?.targetKind===WATERFALL_APPROACH_KIND).map(v=>[v.waterfallId,v]));
   const stops=[];let from=0;
   for(const place of selectedPlaces) {
     const a=profile&&validCoordinate(visitTarget(place))?approach(profile,visitTarget(place),from):null;
@@ -149,11 +154,17 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
   const settle=(base,matching)=>{
     const stop=stops.find(s=>matching(s.place)&&!approached.has(s.place.id));
     if(stop)return {...base,status:'on_route',reason:null,place:placeView(stop.place,stop.a,'stop')};
-    const pass=others.filter(p=>matching(p)&&passed(p)).sort(byRoute)[0];
+    const pass=others.filter(p=>matching(p)&&!waterfallApproaches.has(p.id)&&passed(p)).sort(byRoute)[0];
     if(pass)return {...base,status:'on_route',reason:null,place:placeView(pass,passed(pass),'passed')};
     // Reported with its measured distance, never offered again as a repair candidate.
     const short=stops.find(s=>matching(s.place)&&approached.has(s.place.id));
     if(short)return {...base,status:'not_on_route',reason:'routing_failed',place:placeView(short.place,near(short.place),'candidate'),candidateIds:[]};
+    const waterfall=others.find(p=>matching(p)&&waterfallApproaches.has(p.id));
+    if(waterfall) {
+      const {placeId,straightLineOffsetMeters}=waterfallApproaches.get(waterfall.id);
+      return {...base,status:'not_on_route',reason:'routing_failed',place:placeView(waterfall,near(waterfall),'candidate'),
+        approach:{reason:'nearest_reachable_point',placeId,straightLineOffsetMeters},candidateIds:[]};
+    }
     const candidates=others.filter(matching).sort(byRoute);
     if(!candidates.length)return null;
     // Prefer a candidate that could still be included over a ruled-out one.
@@ -271,6 +282,7 @@ export function openWishParts(coverage) {
   const language=coverage.language==='de'?'de':'en';
   // An open requirement is named before open preferences.
   return coverage.items.filter(i=>i.status!=='on_route').sort((a,b)=>Number(b.required===true)-Number(a.required===true)).map(i=>{
+    if(i.approach)return [wishName(language,i),waterfallApproachText(language,i.place.name,i.approach.straightLineOffsetMeters)];
     const reason=REASONS[language][i.reason]??REASONS[language].not_searched;
     return [wishName(language,i),i.place&&i.type==='kind'?`${i.place.name} ${reason}`:reason];
   });

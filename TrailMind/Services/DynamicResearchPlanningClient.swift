@@ -224,6 +224,13 @@ struct DynamicResearchPlanningResult: @unchecked Sendable {
     var suggestions: [RouteSuggestion] { [suggestion] + alternatives }
 }
 
+/// User-facing copy from a recognized research failure in the planning API.
+struct DynamicResearchServiceFailure: LocalizedError {
+    let message: String
+
+    var errorDescription: String? { message }
+}
+
 protocol DynamicResearchPlanning: Sendable {
     func validateConfiguration() throws
     func recheck(route: TrailRoute, plannedStartAt: Date?) async throws -> RouteLocalConditions
@@ -291,9 +298,17 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                     throw OutdoorAdventurePlanningClientFailure.authorizationFailed
                 }
                 guard response.statusCode == 200 else {
-                    if response.statusCode == 422,
-                       (try? JSONDecoder().decode(SessionErrorEnvelope.self, from: data))?.error.code == "research_no_acceptable_route" {
-                        throw OutdoorAdventurePlanningClientFailure.noAcceptableRoute
+                    let failure = (try? JSONDecoder().decode(SessionErrorEnvelope.self, from: data))?.error
+                    let researchFallback: OutdoorAdventurePlanningClientFailure? = switch (response.statusCode, failure?.code) {
+                    case (422, "research_no_acceptable_route"): .noAcceptableRoute
+                    case (503, "research_unavailable"): .unavailable
+                    default: nil
+                    }
+                    if let researchFallback {
+                        if let message = failure?.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            throw DynamicResearchServiceFailure(message: message)
+                        }
+                        throw researchFallback
                     }
                     switch response.statusCode {
                     case 403: throw OutdoorAdventurePlanningClientFailure.authorizationFailed
@@ -365,7 +380,18 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     }
 
     private struct SessionErrorEnvelope: Decodable {
-        struct Failure: Decodable { let code: String }
+        struct Failure: Decodable {
+            let code: String
+            let message: String?
+
+            private enum CodingKeys: String, CodingKey { case code, message }
+
+            init(from decoder: Decoder) throws {
+                let values = try decoder.container(keyedBy: CodingKeys.self)
+                code = try values.decode(String.self, forKey: .code)
+                message = try? values.decode(String.self, forKey: .message)
+            }
+        }
         let error: Failure
     }
 
@@ -382,15 +408,18 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     static func requestBody(prompt: String, request: RoutePlanningRequest, start: Coordinate,
                             end: Coordinate?, context: ResearchLedPlanningContext, language: AppLanguage = .english) throws -> Data {
         let null = NSNull()
+        var intent: [String: Any] = [
+            "activityType": request.activityType == .trailRunning ? "trailRunning" : request.activityType == .biking ? "biking" : "hiking",
+            "routeType": request.routeType == .loop ? "loop" : "pointToPoint",
+            "targetDistanceKm": request.targetDistanceKm as Any? ?? null,
+            "difficulty": request.difficulty.map { $0 == .challenging ? "hard" : $0.rawValue.lowercased() } as Any? ?? null
+        ]
         var body: [String: Any] = [
             "schemaVersion": 3, "parserSource": "remoteAI", "prompt": prompt, "locale": language.rawValue,
             "plannedStartAt": request.plannedStartAt.map { ISO8601DateFormatter().string(from: $0) } as Any? ?? null,
             "researchMode": "web_and_map", "locationName": request.startQuery,
             "anchor": ["latitude": start.latitude, "longitude": start.longitude],
             "end": end.map { ["latitude": $0.latitude, "longitude": $0.longitude] as Any } ?? null,
-            "intent": ["activityType": request.activityType == .trailRunning ? "trailRunning" : request.activityType == .biking ? "biking" : "hiking", "routeType": request.routeType == .loop ? "loop" : "pointToPoint",
-                       "targetDistanceKm": request.targetDistanceKm as Any? ?? null,
-                       "difficulty": request.difficulty.map { $0 == .challenging ? "hard" : $0.rawValue.lowercased() } as Any? ?? null],
             // Stable identifiers, never display labels ("viewpoint", not "Views").
             "preferences": ["desiredFeatures": request.desiredFeatures.map(\.rawValue),
                             "avoidFeatures": request.avoidFeatures.map(\.rawValue),
@@ -400,17 +429,15 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                             "maximumDurationMinutes": context.maximumDurationMinutes as Any? ?? null,
                             "maximumElevationGainMeters": (context.maximumElevationGainMeters ?? ResearchPromptConstraints(prompt: prompt).maximumElevationGainMeters) as Any? ?? null, "hardAvoidances": context.hardAvoidances]
         ]
-        // A ride may reach a stop off the bike network at its nearest rideable point; this client
-        // verifies and shows that. Other activities send no field and keep the strict stop shape.
-        if request.activityType == .biking { body["clientFeatures"] = ["bike_stop_approach"] }
-        // The bike the user named picks the fitting route variant (road: paved, gravel: firm
-        // unpaved). Rides only, and only when the intent step stated it; otherwise the backend
-        // reads the prompt.
-        if request.activityType == .biking, var intent = body["intent"] as? [String: Any] {
+        if request.activityType == .biking {
             if let bikeType = context.understanding?.bikeType { intent["bikeType"] = bikeType.rawValue }
             if let bikeAssist = context.understanding?.bikeAssist { intent["bikeAssist"] = bikeAssist }
-            body["intent"] = intent
+
+            var features = ["bike_stop_approach"]
+            if supportsStopFreeLoop(request) { features.append("stop_free_loop") }
+            body["clientFeatures"] = features
         }
+        body["intent"] = intent
         if let understanding = context.understanding {
             var restated: [String: Any] = [
                 "mustVisitPlaces": understanding.mustVisitPlaces,
@@ -441,8 +468,17 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               ["gemini_tools", "application_selection"].contains(result["plannerSource"] as? String ?? ""),
               result["geometryProvider"] as? String == "graphhopper",
               result["path"] is [String: Any] else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        let webResearchStatus: DynamicWebResearchStatus?
+        if let rawStatus = result["webResearchStatus"] {
+            // A status contradicts delivered web evidence. A status this build does not
+            // know is ignored: it never stands in for an outage or for missing research.
+            guard result["webResearch"] == nil else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+            webResearchStatus = (rawStatus as? String).flatMap(DynamicWebResearchStatus.init(rawValue:))
+        } else {
+            webResearchStatus = nil
+        }
         let primary = try validateRoute(result, request: request, start: start, end: end, context: context,
-                                        now: now, requiresWebResearch: requiresWebResearch)
+                                        now: now, requiresWebResearch: requiresWebResearch, webResearchStatus: webResearchStatus)
         var seen = Set<String>()
         let alternatives = (result["alternatives"] as? [Any] ?? []).prefix(2).compactMap { raw -> RouteSuggestion? in
             // Decode each optional entry independently: a bad entry cannot poison its siblings or primary.
@@ -454,8 +490,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             entry.removeValue(forKey: "guide")
             entry.removeValue(forKey: "webResearch")
             entry.removeValue(forKey: "routeStays")
+            // The primary response reports the web lookup for the whole request.
             guard let route = try? validateRoute(entry, request: request, start: start, end: end,
-                context: context, now: now, requiresWebResearch: false, variant: metadata) else { return nil }
+                context: context, now: now, requiresWebResearch: false,
+                webResearchStatus: webResearchStatus, variant: metadata) else { return nil }
             seen.insert(metadata.variantId)
             return RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? "")
         }
@@ -464,12 +502,22 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             explanation: primary.dynamicResearchExplanation ?? primary.whyItMatches), alternatives: alternatives)
     }
 
+    private static func supportsStopFreeLoop(_ request: RoutePlanningRequest) -> Bool {
+        request.routeType == .loop && request.activityType == .biking
+    }
+
     private static func validateRoute(_ result: [String: Any], request: RoutePlanningRequest, start: Coordinate,
         end: Coordinate?, context: ResearchLedPlanningContext, now: Date, requiresWebResearch: Bool,
-        variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
+        webResearchStatus: DynamicWebResearchStatus?, variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
         guard result["accepted"] as? Bool == true, result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
-              (0...3).contains(places.count), (request.routeType != .loop || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+              (0...3).contains(places.count) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        if request.routeType == .loop && places.isEmpty {
+            guard supportsStopFreeLoop(request),
+                  let visits = result["stopVisits"] as? [[String: Any]], visits.isEmpty else {
+                throw OutdoorAdventurePlanningClientFailure.invalidResponse
+            }
+        }
         var stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
         guard Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let approaches = try bikeApproaches(result["stopVisits"], stops: stops, biking: request.activityType == .biking)
@@ -532,9 +580,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 try mapping.validate(research: evidence, routeId: routeID, stops: stops, now: now)
             }
             route.dynamicWebResearch = evidence.isAvailable(at: now) ? evidence : nil
-        } else if requiresWebResearch {
+        } else if requiresWebResearch && webResearchStatus != .unavailable {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
         }
+        route.dynamicWebResearchStatus = webResearchStatus
         if let conditions = result["localConditions"] as? [String: Any] {
             let evidence = try JSONDecoder().decode(RouteLocalConditions.self, from: JSONSerialization.data(withJSONObject: conditions))
             try evidence.validate()

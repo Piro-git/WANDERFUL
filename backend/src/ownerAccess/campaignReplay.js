@@ -92,6 +92,7 @@ export function sanitizeCampaignReplay(event,{secrets=[]}={}){
     /"(?:authorization|token|apiKey|signature|prompt|rawPrompt|sessionNonce)"\s*:/i.test(text)||/https?:\/\/[^\s"]*(?:\?|@)/.test(text))fail();
   return out;
 }
+const repairProbe=payload=>(payload?.algorithm==='alternative_route'&&payload.points?.length===2)||(payload?.algorithm==='round_trip'&&payload.points?.length===1);
 export async function replayCampaignCapture(events){
   const results=[];let input=null,payload=null;
   for(const event of events){
@@ -99,6 +100,9 @@ export async function replayCampaignCapture(events){
     if(event.type==='routing_sources')input=event;
     if(event.type==='provider_dispatch')payload=event.payload;
     if(event.type==='provider_response'){
+      // A repair probe (alternatives for one leg, or a round trip inserted at a stop) is not an
+      // itinerary measurement.
+      if(!input&&repairProbe(payload)){payload=null;continue;}
       if(!input||!payload)fail();
       const replay=createDynamicItineraryRouter({now:()=>Math.max(...input.places.filter(p=>p.source?.provider==='wikidata').map(p=>Date.parse(p.source.retrievedAt)),Date.parse('1970-01-01T00:00:00Z')),provider:{route:async request=>{
         if(JSON.stringify(request.points.map(p=>[p.longitude,p.latitude]))!==JSON.stringify(payload.points))fail();return structuredClone(event.response);
@@ -106,6 +110,8 @@ export async function replayCampaignCapture(events){
       const result=await replay({request:input.request,places:input.places});
       results.push({accepted:result.accepted,reasonCode:result.reasonCode??null,statistics:result.statistics??null,waypointFailures:result.waypointFailures??[],metrics:result.metrics??null});input=null;payload=null;
     }
+    // A failed repair probe leaves nothing to replay.
+    if(event.type==='provider_failure'&&!input&&repairProbe(payload))payload=null;
     if(event.type==='provider_failure'&&input&&payload){results.push({accepted:false,reasonCode:event.code==='route_not_found'?'route_connection_not_found':event.code,statistics:null});input=null;payload=null;}
   }
   return {schemaVersion:1,kind:'offline_replay_no_provider_calls',results,partialEvidence:!!input||!!payload};
