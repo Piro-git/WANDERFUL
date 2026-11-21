@@ -212,7 +212,7 @@ export function createDynamicCircuitRouter({route}) {
     const prefersTrails=['hiking','trailRunning'].includes(request.intent.activityType);
     const loop = request.intent.routeType === 'loop';
     const plainCandidate = {stops:places,key:keyOf(places),shaped:false};
-    let pointCandidate = plainCandidate, maximumDetourMeters = 0, pendingWaterfallCircuit=null;
+    let pointCandidate = plainCandidate, maximumDetourMeters = 0, pendingWaterfallCircuit=null, waterfallTried=false;
     const trimmedOut = new Set();
     const nearbyOnly=shaping.length>0&&shaping.every(p=>p.origin==='nearby_paths');
     for(let index=0;index<limit;index++) {
@@ -249,8 +249,10 @@ export function createDynamicCircuitRouter({route}) {
       attempts.push({placeIds:candidate.stops.map(p=>p.id),accepted:measured.accepted,reasonCode:measured.reasonCode??null});
       if(tryingWaterfall) {
         if(measured.accepted)return accept(measured,candidate);
-        // Keep the original waterfall failure for the existing mapped-stop recovery.
-        break;
+        // Keep the original waterfall failure and continue with distinct circuits
+        // that leave the unreachable waterfall out, as before this approach retry.
+        pendingWaterfallCircuit=null;
+        continue;
       }
       last=measured;
       if(measured.accepted) {
@@ -290,8 +292,9 @@ export function createDynamicCircuitRouter({route}) {
       const approaches=new Map((measured.bikeApproaches??[]).map(a=>[a.placeId,a]));
       const missed=measured.unreachedPlaceIds??[];
       const endpointMissed=(measured.waypointFailures??[]).some(f=>f.role==='start'||f.role==='end')||['start','end'].includes(measured.waypointEvidence?.role);
-      if(!best&&!endpointMissed&&index+1<limit&&BIKE_TRIM_REASONS.includes(measured.reasonCode)) {
+      if(!best&&!waterfallTried&&!endpointMissed&&index+1<limit&&BIKE_TRIM_REASONS.includes(measured.reasonCode)) {
         pendingWaterfallCircuit=waterfallCircuit({request,places,registeredPlaces,required,shaping,measured,attemptedKeys});
+        waterfallTried=pendingWaterfallCircuit!==null;
         if(pendingWaterfallCircuit) {
           for(const id of missed)failed.add(id);
           continue;
