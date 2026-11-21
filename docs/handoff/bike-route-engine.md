@@ -124,7 +124,16 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    may also report its generated points (live count still unconfirmed). Walks are unchanged. Tests:
    `backend/test/bikeLoopRepeatRepair.test.js` (incl. a whole-planner test with and without the flag). `npm test`: 2434 tests, 2416 passed, 0 failed, 18 skipped.
    Not done: headings, several seeds. After deploy, rerun Utrecht and Copenhagen on the lane.
-4. Run the remaining 14 bike baseline cases on the lane over the next days.
+4. Run the remaining 6 bike baseline cases on the lane (be-oudenaarde-road-60, us-boulder-road-60,
+   de-freiburg-gravel-45, nl-arnhem-gravel-50, uk-hathersage-gravel-40, us-fairfax-gravel-35).
+   2026-11-21 run on production `8ed316b` (`docs/route-quality/bike-after-pr38-20261121/`): 6/9 routed.
+   Confirmed from the original invocation that `--client-feature bike_stop_approach` was enabled
+   and the run used `web_and_map`. The offline dry run built valid requests for all nine cases.
+   Utrecht now routes (40.16 km, 37 % repeated). Failures: harz-bike-loop (MTB) rejected 5x as
+   `malformed_geometry`, likely a validation/exception on our side hidden by the catch-all in
+   `evaluateLLMRouteCandidateV1`. Keswick: stop snap 164/282 m plus `access_evidence_conflict`.
+   Bergamo: stop snap 351/272 m, soft distance, backtracking 0.47 > 0.45.
+5. Make the real cause behind `malformed_geometry` visible (Harz MTB) and fix it.
 
 ## Continuation
 
