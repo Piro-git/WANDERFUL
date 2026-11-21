@@ -40,6 +40,39 @@ instead of to the area the bench happened to cover (13 German cases, 8 in the Ha
   then misses the 100 m limit. The German cases avoid this only because they replay Overpass
   answers recorded on good days, so the earlier bench flattered Germany.
 
+## Main finding: the free GraphHopper plan cannot route mountain trails (2026-11-21)
+
+- GraphHopper's `foot` profile does not use ways tagged `sac_scale=mountain_hiking` (T2) or harder.
+  The `hike` profile, which does, is refused on this plan: "can only be one of [car, bike, foot]".
+  Custom models are not available on the free plan either.
+- Vernal Fall: the Mist Trail (T2) passes 47 m from the waterfall node. `foot` snapped the waterfall
+  715 m away; the route's `hike_rating` never exceeds 1.
+- Lac Blanc (a T3 path at the lake): `foot` snapped the lake 2,025 m away and routed 13.1 km from
+  La Flégère; `hike_rating` never exceeds 1.
+- Share of trail length within about 400 m of the bench stops that is T2 or harder, from OSM
+  (OpenStreetMap API, 147 points, path/footway/track/steps/bridleway):
+
+  | Region | T2+ trail share |
+  |---|---|
+  | europe-germany | 8 % |
+  | asia | 11 % |
+  | oceania | 12 % |
+  | europe | 15 % |
+  | africa-middle-east | 17 % |
+  | north-america | 21 % |
+  | latin-america | 22 % |
+  | europe-alps | 35 % |
+
+  The engine is therefore systematically better in low hills like the Harz, and loses trails in
+  every mountain region. This comes from the provider plan, not from the engine's rules.
+- Ways to close it (a decision for the owner):
+  1. A GraphHopper plan with the `hike` profile or custom models (paid).
+  2. A second routing provider with a hiking profile that uses `sac_scale` trails (for example
+     openrouteservice `foot-hiking`). Its quota, licence and trail limits have to be checked first.
+  3. Self-hosted GraphHopper with the `hike` profile (open source; needs a large server for the
+     whole world).
+  Each one has to show `hike_rating` honestly, because T2+ trails need sure footing.
+
 ## Next
 
 1. After GraphHopper's daily reset, run both suites with the same engine:
