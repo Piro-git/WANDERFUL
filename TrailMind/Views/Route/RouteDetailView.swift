@@ -594,10 +594,14 @@ struct RouteDetailView: View {
     @ViewBuilder
     private var notices: some View {
         let isBlocked = currentConditions?.blockingNoticeIds.isEmpty == false
-        if presentation.verificationTitle != nil || route.researchVariant != nil || isBlocked {
+        let webResearchUnavailable = route.dynamicWebResearchStatus == .unavailable
+        if presentation.verificationTitle != nil || route.researchVariant != nil || isBlocked || webResearchUnavailable {
             VStack(alignment: .leading, spacing: 12) {
                 verificationNotice
                 ResearchRouteComparisonNotice(route: route)
+                if webResearchUnavailable {
+                    RouteWebResearchUnavailableNotice()
+                }
                 if isBlocked {
                     Button { showsConditions = true } label: {
                         HStack(alignment: .top, spacing: 12) {

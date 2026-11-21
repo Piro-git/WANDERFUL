@@ -224,6 +224,13 @@ struct DynamicResearchPlanningResult: @unchecked Sendable {
     var suggestions: [RouteSuggestion] { [suggestion] + alternatives }
 }
 
+/// User-facing copy from a recognized research failure in the planning API.
+struct DynamicResearchServiceFailure: LocalizedError {
+    let message: String
+
+    var errorDescription: String? { message }
+}
+
 protocol DynamicResearchPlanning: Sendable {
     func validateConfiguration() throws
     func recheck(route: TrailRoute, plannedStartAt: Date?) async throws -> RouteLocalConditions
@@ -291,9 +298,17 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                     throw OutdoorAdventurePlanningClientFailure.authorizationFailed
                 }
                 guard response.statusCode == 200 else {
-                    if response.statusCode == 422,
-                       (try? JSONDecoder().decode(SessionErrorEnvelope.self, from: data))?.error.code == "research_no_acceptable_route" {
-                        throw OutdoorAdventurePlanningClientFailure.noAcceptableRoute
+                    let failure = (try? JSONDecoder().decode(SessionErrorEnvelope.self, from: data))?.error
+                    let researchFallback: OutdoorAdventurePlanningClientFailure? = switch (response.statusCode, failure?.code) {
+                    case (422, "research_no_acceptable_route"): .noAcceptableRoute
+                    case (503, "research_unavailable"): .unavailable
+                    default: nil
+                    }
+                    if let researchFallback {
+                        if let message = failure?.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            throw DynamicResearchServiceFailure(message: message)
+                        }
+                        throw researchFallback
                     }
                     switch response.statusCode {
                     case 403: throw OutdoorAdventurePlanningClientFailure.authorizationFailed
@@ -365,7 +380,18 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     }
 
     private struct SessionErrorEnvelope: Decodable {
-        struct Failure: Decodable { let code: String }
+        struct Failure: Decodable {
+            let code: String
+            let message: String?
+
+            private enum CodingKeys: String, CodingKey { case code, message }
+
+            init(from decoder: Decoder) throws {
+                let values = try decoder.container(keyedBy: CodingKeys.self)
+                code = try values.decode(String.self, forKey: .code)
+                message = try? values.decode(String.self, forKey: .message)
+            }
+        }
         let error: Failure
     }
 
@@ -433,8 +459,17 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               ["gemini_tools", "application_selection"].contains(result["plannerSource"] as? String ?? ""),
               result["geometryProvider"] as? String == "graphhopper",
               result["path"] is [String: Any] else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        let webResearchStatus: DynamicWebResearchStatus?
+        if let rawStatus = result["webResearchStatus"] {
+            // A status contradicts delivered web evidence. A status this build does not
+            // know is ignored: it never stands in for an outage or for missing research.
+            guard result["webResearch"] == nil else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+            webResearchStatus = (rawStatus as? String).flatMap(DynamicWebResearchStatus.init(rawValue:))
+        } else {
+            webResearchStatus = nil
+        }
         let primary = try validateRoute(result, request: request, start: start, end: end, context: context,
-                                        now: now, requiresWebResearch: requiresWebResearch)
+                                        now: now, requiresWebResearch: requiresWebResearch, webResearchStatus: webResearchStatus)
         var seen = Set<String>()
         let alternatives = (result["alternatives"] as? [Any] ?? []).prefix(2).compactMap { raw -> RouteSuggestion? in
             // Decode each optional entry independently: a bad entry cannot poison its siblings or primary.
@@ -446,8 +481,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             entry.removeValue(forKey: "guide")
             entry.removeValue(forKey: "webResearch")
             entry.removeValue(forKey: "routeStays")
+            // The primary response reports the web lookup for the whole request.
             guard let route = try? validateRoute(entry, request: request, start: start, end: end,
-                context: context, now: now, requiresWebResearch: false, variant: metadata) else { return nil }
+                context: context, now: now, requiresWebResearch: false,
+                webResearchStatus: webResearchStatus, variant: metadata) else { return nil }
             seen.insert(metadata.variantId)
             return RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? "")
         }
@@ -458,7 +495,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
 
     private static func validateRoute(_ result: [String: Any], request: RoutePlanningRequest, start: Coordinate,
         end: Coordinate?, context: ResearchLedPlanningContext, now: Date, requiresWebResearch: Bool,
-        variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
+        webResearchStatus: DynamicWebResearchStatus?, variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
         guard result["accepted"] as? Bool == true, result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
               (0...3).contains(places.count), (request.routeType != .loop || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
@@ -524,9 +561,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 try mapping.validate(research: evidence, routeId: routeID, stops: stops, now: now)
             }
             route.dynamicWebResearch = evidence.isAvailable(at: now) ? evidence : nil
-        } else if requiresWebResearch {
+        } else if requiresWebResearch && webResearchStatus != .unavailable {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
         }
+        route.dynamicWebResearchStatus = webResearchStatus
         if let conditions = result["localConditions"] as? [String: Any] {
             let evidence = try JSONDecoder().decode(RouteLocalConditions.self, from: JSONSerialization.data(withJSONObject: conditions))
             try evidence.validate()

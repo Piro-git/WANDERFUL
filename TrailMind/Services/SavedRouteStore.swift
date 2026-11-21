@@ -647,6 +647,7 @@ nonisolated private struct PersistedRoute: Codable {
     let researchComparisonLabels: [ResearchRouteVariant.Label]?
     let researchVariant: ResearchRouteVariant?
     let dynamicRouteOutcome: PersistedDynamicRouteOutcome?
+    let dynamicWebResearchStatus: DynamicWebResearchStatus?
     /// Optional additive field: mapped names, closed states and measurements only.
     let wishCoverage: RouteWishCoverage?
     /// Optional additive field: the validated guide story text from the backend.
@@ -687,6 +688,7 @@ nonisolated private struct PersistedRoute: Codable {
         researchComparisonLabels = route.researchComparisonLabels.isEmpty ? nil : route.researchComparisonLabels
         researchVariant = route.researchVariant
         dynamicRouteOutcome = route.dynamicRouteOutcome.map(PersistedDynamicRouteOutcome.init)
+        dynamicWebResearchStatus = route.dynamicWebResearchStatus
         wishCoverage = route.wishCoverage
         guideStory = route.guideStory
     }
@@ -748,6 +750,7 @@ nonisolated private struct PersistedRoute: Codable {
                 route.researchComparisonLabels = researchComparisonLabels ?? []
                 route.researchVariant = researchVariant
                 route.dynamicRouteOutcome = researchVariant == nil ? try dynamicRouteOutcome?.value : nil
+                route.dynamicWebResearchStatus = dynamicWebResearchStatus
                 // A stored check that no longer matches its route is dropped, not trusted.
                 route.wishCoverage = wishCoverage.flatMap {
                     $0.validate(routeDistanceMeters: route.distanceKilometers * 1_000,
