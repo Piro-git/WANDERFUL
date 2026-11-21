@@ -159,4 +159,25 @@ test('campaign replay also skips a round trip probe',async()=>{
     {type:'provider_dispatch',attemptId:'00000000-0000-4000-8000-000000000001',payload:{profile:'foot',points:[[S[0],S[1]]],algorithm:'round_trip'}},
     {type:'provider_response',response:{provider:'graphhopper',paths:returns.slice(0,1)}}]);
   assert.deepEqual(replay.results,[]);
+  // A probe the provider refused leaves no partial evidence either.
+  const failed=await replayCampaignCapture([
+    {type:'provider_dispatch',attemptId:'00000000-0000-4000-8000-000000000002',payload:{profile:'foot',points:[[S[0],S[1]]],algorithm:'round_trip'}},
+    {type:'provider_failure',code:'routing_rate_limited'}]);
+  assert.deepEqual(failed.results,[]);assert.equal(failed.partialEvidence,false);
+});
+
+test('a rejected loop extension still leaves the leg repair for the original itinerary',async()=>{
+  const R1=[-104.985,40.01,1560],R2=[-104.985,40.025,1600],R3=[-105,40.025,1590];
+  // A round trip of the right length, but on a major road the request rules out.
+  const roundTrip=path([S,R1,R2,R3,S],[2,4]);roundTrip.details.road_class=[[0,4,'primary']];
+  const avoiding={...request,intent:{...request.intent,targetDistanceKm:7.5},constraints:{hardAvoidances:['majorRoads']}};
+  const asked=[];let used=0;
+  const router=createDynamicCircuitRouter({route:createDynamicItineraryRouter({provider:{route:async()=>structuredClone(outAndBack)}}),
+    loopExtension:async()=>{asked.push('extension');return [roundTrip];},legAlternatives:async()=>{asked.push('leg');return returns;}});
+  const result=await router({request:avoiding,places:[stop],registeredPlaces:[stop],requiredPlaceIds:[]},
+    {remainingCandidates:5,reserveCandidate:()=>{used++;return true;}});
+  assert.deepEqual(asked,['extension','leg']);
+  // The leg repair alone leaves the loop too short, so the original rejection stands; it was tried.
+  assert.equal(result.accepted,false);assert.equal(result.reasonCode,'excessive_backtracking');assert.equal(used,3);
+  assert.equal(result.circuitEvidence?.loopExtension,undefined);
 });

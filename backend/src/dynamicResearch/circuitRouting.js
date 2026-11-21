@@ -296,7 +296,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         legRepair:{original:measured,legIndices:legs,response:{...response,paths:[path]}}};
     };
     // A walking loop far below the requested distance: a GraphHopper round trip inserted at the
-    // stop farthest from the start (then the next one), one probe per try.
+    // stop farthest from the start, one probe per try.
     let extensionTried=false;
     const planExtension=async(candidate,measured,calls)=>{
       extensionTried=true;
@@ -318,7 +318,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         catch{if(signal?.aborted)throw cancelled();break;}
         const chosen=chooseLoopExtension({request,path,at:farthest.at,loops});
         if(chosen)return {stops:candidate.stops,key:`${candidate.key}#extend:${farthest.p.id}`,shaped:false,
-          legRepair:{original:measured,legIndices:[],extendedAt:farthest.p.id,insertedMeters:chosen.insertedMeters,response:{...response,paths:[chosen.path]}}};
+          legRepair:{original:measured,baseKey:candidate.key,legIndices:[],extendedAt:farthest.p.id,insertedMeters:chosen.insertedMeters,response:{...response,paths:[chosen.path]}}};
         const got=loops[0]?.distance;
         if(got>0)ask=Math.max(LOOP_EXTENSION.minimumMeters,ask*missing/got);
       }
@@ -361,7 +361,15 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       if(signal?.aborted)throw cancelled();
       if(typeof measured?.accepted!=='boolean')throw new TypeError('invalid_route_evaluation');
       // A rejected repair says nothing about the itinerary the model chose: keep its own result.
-      if(candidate.legRepair&&!measured.accepted){if(!best)last=candidate.legRepair.original;break;}
+      if(candidate.legRepair&&!measured.accepted){
+        const {original,extendedAt,baseKey}=candidate.legRepair;
+        // A rejected extension still leaves the leg repair against retracing for the original itinerary.
+        if(extendedAt&&!best&&!repairTried&&original.reasonCode==='excessive_backtracking') {
+          repair=await planRepair({stops:candidate.stops,key:baseKey},original,'repeat',limit-used);
+          if(repair)continue;
+        }
+        if(!best)last=original;break;
+      }
       attempts.push({placeIds:candidate.stops.map(p=>p.id),accepted:measured.accepted,reasonCode:measured.reasonCode??null});
       if(tryingWaterfall) {
         if(measured.accepted)return accept(measured,candidate);

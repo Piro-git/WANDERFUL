@@ -40,10 +40,16 @@ Baseline is the merged PR #35 run (`2026-11-21T14-00-46-630Z`); with extension `
 
 ## Checks
 
-- `npm test` (copy without spaces): 2,432 passed, 0 failed, 18 skipped.
+- `npm test` (copy without spaces): 2,433 passed, 0 failed, 18 skipped.
 - Build: 583 files.
 - Route acceptance: 10/10.
-- New tests are in `test/legRepair.test.js`: the extension, the detour exemption bounds and the replay skip.
+- New tests are in `test/legRepair.test.js`: the extension, the detour exemption bounds, the replay skip (also for a refused probe) and the leg-repair fallback after a rejected extension.
+
+## Review (2026-11-21)
+
+- If an extension is rejected when it is measured, the leg repair against retracing still runs for the original itinerary. Before, the router stopped there.
+- The extension's retracing limit now comes from the route policy (`maximumLoopBacktrackingRatio`) instead of a copied 0.45.
+- Campaign replay drops a refused repair probe, so it no longer reports partial evidence.
 
 ## Risks
 

@@ -1,5 +1,6 @@
 import {measureBacktracking} from '../llmPlanning/backtrackingGeometry.js';
 import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeValidation.js';
+import {LLM_FIRST_PLANNING_POLICY_V1} from '../llmPlanning/llmFirstPlanningPolicy.js';
 import {distanceMeters} from './places.js';
 import {measuredWayShares} from './wayShares.js';
 
@@ -156,7 +157,9 @@ export function chooseLegAlternative({request,path,leg,alternatives,kind,current
 // GraphHopper round trip inserted at one stop, so the walk reaches the asked length without
 // leaving out or adding stops. The round trip starts and ends at that stop's snapped point;
 // the extended route passes every route check again.
-export const LOOP_EXTENSION=Object.freeze({shortRatio:0.8,aimRatio:0.9,minimumMeters:1000,seeds:[11,29],repeatLimit:0.45});
+// repeatLimit is the loop retracing limit every route check applies.
+export const LOOP_EXTENSION=Object.freeze({shortRatio:0.8,aimRatio:0.9,minimumMeters:1000,seeds:[11,29],
+  repeatLimit:LLM_FIRST_PLANNING_POLICY_V1.limits.maximumLoopBacktrackingRatio});
 export function createLoopExtensionProbe({provider}) {
   return async({request,at,distanceMeters,seed},{signal}={})=>{
     const routeRequest=validateRouteRequest({profile:request.intent.activityType==='biking'?'bike':'foot',routeType:'loop',points:[at],
