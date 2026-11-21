@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "note": "Fixed itineraries for the routing engine without the planner model. Stops are public OSM elements looked up on 2026-11-20; coordinates are the element's position (node) or Nominatim's center (way), as a planner would receive them. The stops illustrate typical planner choices, not verified routes.",
+  "cases": [
+    {
+      "id": "harz-ilsenburg-waterfall-15",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 15,
+      "anchor": {"latitude": 51.8668, "longitude": 10.6787},
+      "stops": [
+        {"id": "osm:node:1250209992", "name": "Ilsefälle", "category": "waterfall", "coordinate": {"latitude": 51.83126, "longitude": 10.63767}},
+        {"id": "osm:node:5926264103", "name": "Plessenburg", "category": "food", "coordinate": {"latitude": 51.8315, "longitude": 10.66816}},
+        {"id": "osm:way:531035023", "name": "Paternosterklippe", "category": "viewpoint", "coordinate": {"latitude": 51.84209, "longitude": 10.65778}}
+      ]
+    },
+    {
+      "id": "harz-thale-bodetal-12",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 12,
+      "anchor": {"latitude": 51.7497, "longitude": 11.0418},
+      "stops": [
+        {"id": "osm:node:282668243", "name": "Hexentanzplatz", "category": "viewpoint", "coordinate": {"latitude": 51.7333, "longitude": 11.02445}},
+        {"id": "osm:way:26184909", "name": "Teufelsbrücke", "category": "bridge", "coordinate": {"latitude": 51.73635, "longitude": 11.01485}},
+        {"id": "osm:node:4428816611", "name": "Rosstrappe", "category": "viewpoint", "coordinate": {"latitude": 51.73519, "longitude": 11.01818}}
+      ]
+    },
+    {
+      "id": "harz-bad-harzburg-flat-8",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 8, "difficulty": "easy", "avoidFeatures": ["steepClimbs"],
+      "anchor": {"latitude": 51.8818, "longitude": 10.5617},
+      "stops": [
+        {"id": "osm:node:365590441", "name": "Radauwasserfall", "category": "waterfall", "coordinate": {"latitude": 51.85379, "longitude": 10.54752}},
+        {"id": "osm:way:352398705", "name": "Baumwipfelpfad", "category": "attraction", "coordinate": {"latitude": 51.86997, "longitude": 10.56314}}
+      ]
+    },
+    {
+      "id": "harz-goslar-trailrun-12",
+      "activityType": "trailRunning", "routeType": "loop", "targetDistanceKm": 12,
+      "anchor": {"latitude": 51.9059, "longitude": 10.4289},
+      "stops": [
+        {"id": "osm:way:181597648", "name": "Maltermeisterturm", "category": "tower", "coordinate": {"latitude": 51.89135, "longitude": 10.42453}},
+        {"id": "osm:node:268044463", "name": "Rammelsberg", "category": "peak", "coordinate": {"latitude": 51.88755, "longitude": 10.43186}},
+        {"id": "osm:way:98942182", "name": "Herzberger Teich", "category": "lake", "coordinate": {"latitude": 51.88668, "longitude": 10.42016}}
+      ]
+    },
+    {
+      "id": "harz-schierke-quiet-forest-10",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10, "desiredFeatures": ["quiet", "forest"],
+      "anchor": {"latitude": 51.7663, "longitude": 10.6668},
+      "stops": [
+        {"id": "osm:node:460841668", "name": "Ahrensklint", "category": "viewpoint", "coordinate": {"latitude": 51.77316, "longitude": 10.66691}},
+        {"id": "osm:node:1337496044", "name": "Feuersteinklippen", "category": "rock", "coordinate": {"latitude": 51.76665, "longitude": 10.67677}},
+        {"id": "osm:way:305994323", "name": "Schnarcherklippen", "category": "rock", "coordinate": {"latitude": 51.7546, "longitude": 10.66657}}
+      ]
+    },
+    {
+      "id": "harz-schierke-brocken-18",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 16, "maximumDistanceKm": 18,
+      "anchor": {"latitude": 51.7663, "longitude": 10.6668},
+      "stops": [
+        {"id": "osm:node:26862634", "name": "Brocken", "category": "peak", "required": true, "coordinate": {"latitude": 51.79913, "longitude": 10.61564}}
+      ]
+    },
+    {
+      "id": "harz-ilsenburg-to-schierke-direct",
+      "activityType": "hiking", "routeType": "pointToPoint",
+      "anchor": {"latitude": 51.8668, "longitude": 10.6787}, "end": {"latitude": 51.7663, "longitude": 10.6668},
+      "stops": []
+    },
+    {
+      "id": "harz-ilsenburg-to-schierke-via-ilsefaelle",
+      "activityType": "hiking", "routeType": "pointToPoint",
+      "anchor": {"latitude": 51.8668, "longitude": 10.6787}, "end": {"latitude": 51.7663, "longitude": 10.6668},
+      "stops": [
+        {"id": "osm:node:1250209992", "name": "Ilsefälle", "category": "waterfall", "coordinate": {"latitude": 51.83126, "longitude": 10.63767}}
+      ]
+    },
+    {
+      "id": "heide-amelinghausen-lake-10",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
+      "anchor": {"latitude": 53.1219, "longitude": 10.2131},
+      "stops": [
+        {"id": "osm:way:28670763", "name": "Lopausee", "category": "lake", "coordinate": {"latitude": 53.13092, "longitude": 10.23132}},
+        {"id": "osm:node:314699331", "name": "Oldendorfer Totenstatt", "category": "attraction", "coordinate": {"latitude": 53.1467, "longitude": 10.22034}}
+      ]
+    },
+    {
+      "id": "heide-luneburg-loop-10",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
+      "anchor": {"latitude": 53.2464, "longitude": 10.4115},
+      "stops": [
+        {"id": "osm:node:506479169", "name": "Lüneburger Kalkberg", "category": "peak", "coordinate": {"latitude": 53.24941, "longitude": 10.39687}},
+        {"id": "osm:node:13625798694", "name": "Kurpark Lüneburg", "category": "park", "coordinate": {"latitude": 53.23997, "longitude": 10.40251}},
+        {"id": "osm:way:569389874", "name": "Lüneburger Wasserturm", "category": "tower", "coordinate": {"latitude": 53.24677, "longitude": 10.41296}}
+      ]
+    },
+    {
+      "id": "heide-undeloh-wilseder-berg-14",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 14,
+      "anchor": {"latitude": 53.1975, "longitude": 9.9783},
+      "stops": [
+        {"id": "osm:node:1799968979", "name": "Wilseder Berg", "category": "peak", "required": true, "coordinate": {"latitude": 53.16762, "longitude": 9.93979}},
+        {"id": "osm:node:413598000", "name": "Totengrund", "category": "viewpoint", "coordinate": {"latitude": 53.15486, "longitude": 9.9677}}
+      ]
+    },
+    {
+      "id": "saxony-rathen-bastei-9",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 9,
+      "anchor": {"latitude": 50.9576, "longitude": 14.0793},
+      "stops": [
+        {"id": "osm:node:30114719", "name": "Bastei", "category": "viewpoint", "required": true, "coordinate": {"latitude": 50.96175, "longitude": 14.07196}},
+        {"id": "osm:way:27102461", "name": "Amselsee", "category": "lake", "coordinate": {"latitude": 50.96595, "longitude": 14.08132}}
+      ]
+    },
+    {
+      "id": "blackforest-triberg-waterfall-7",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 7,
+      "anchor": {"latitude": 48.1309, "longitude": 8.2337},
+      "stops": [
+        {"id": "osm:node:2679501614", "name": "Triberger Wasserfälle", "category": "waterfall", "required": true, "coordinate": {"latitude": 48.12636, "longitude": 8.22765}}
+      ]
+    }
+  ]
+}

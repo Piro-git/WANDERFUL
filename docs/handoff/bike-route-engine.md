@@ -101,6 +101,22 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    plan. With both lookup budgets spent the model is offered only `route_itinerary`. `npm test`: 2415
    tests, 2397 passed, 0 failed. Next after deploy: rerun Utrecht on the lane.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
+   Branch `claude/bike-loop-repeat` (not deployed), first step of the round-trip fan: Utrecht and
+   Copenhagen were accepted with 37 % of the ride retraced, because a ride loop has no bike-network
+   shaping targets and the circuit router kept the first accepted route. Now an accepted ride loop that
+   retraces more than 25 % uses a spare route call (same rule as before: two calls stay reserved) for
+   GraphHopper's `round_trip` from the start (seed 11, target distance), but only when the user named no
+   place, wish or required stop, because it leaves out the planner's stops, and only for a client that
+   sends `clientFeatures: ["stop_free_loop"]` (review fix: the shipped iOS app rejects a loop without
+   places, `DynamicResearchPlanningClient.swift` `!places.isEmpty`). The app needs that change and the flag
+   before riders see the round trip; the bench measures it with `--client-feature stop_free_loop`. Next comes the same stops in
+   circular order around the start, leaving and returning across the widest empty sector. A repair replaces
+   the kept ride only when it retraces at least 10 points less and surface, traffic, pushing and climb are
+   each no worse by more than one step. A failed repair never touches the kept ride. The round trip runs
+   all the usual checks; only the start and the return to it are checked as snaps, because GraphHopper
+   may also report its generated points (live count still unconfirmed). Walks are unchanged. Tests:
+   `backend/test/bikeLoopRepeatRepair.test.js` (incl. a whole-planner test with and without the flag). `npm test`: 2434 tests, 2416 passed, 0 failed, 18 skipped.
+   Not done: headings, several seeds. After deploy, rerun Utrecht and Copenhagen on the lane.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 
 ## Continuation
