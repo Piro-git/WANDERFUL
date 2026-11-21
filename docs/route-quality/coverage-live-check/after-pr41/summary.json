@@ -1,0 +1,454 @@
+{
+  "productionSha": "966120f6565ff60f8ba0ced97d1a089316ddf095",
+  "startedAt": "2026-11-21T12:52:38.760Z",
+  "calls": 4,
+  "cases": [
+    {
+      "id": "stubai-waterfall-loop",
+      "state": "routed",
+      "httpStatus": 200,
+      "elapsedMs": 76604,
+      "error": null,
+      "placeResolution": "fixed_request_coordinates",
+      "route": {
+        "geometryProvider": "graphhopper",
+        "pathPoints": 634,
+        "start": {
+          "meters": 10.8,
+          "within100m": true
+        },
+        "end": {
+          "meters": 10.8,
+          "within100m": true
+        },
+        "highlights": [
+          {
+            "name": "Naturschauplatz Neustiftblick",
+            "category": "viewpoint",
+            "mappedPointToRouteMeters": 7,
+            "routedTarget": {
+              "placeId": "osm:node:12036530760",
+              "targetKind": "poi",
+              "targetReached": true,
+              "poiVisitConfirmed": false
+            }
+          },
+          {
+            "name": "naturidea Naturschauplatz Gschmitz",
+            "category": "viewpoint",
+            "mappedPointToRouteMeters": 0.3,
+            "routedTarget": {
+              "placeId": "osm:node:7884301409",
+              "targetKind": "poi",
+              "targetReached": true,
+              "poiVisitConfirmed": false
+            }
+          }
+        ],
+        "wishCoverage": {
+          "schemaVersion": 1,
+          "language": "de",
+          "items": [
+            {
+              "id": "kind:waterfall",
+              "type": "kind",
+              "wish": "waterfall",
+              "status": "not_checked",
+              "reason": "source_unavailable",
+              "place": null
+            }
+          ]
+        },
+        "qualityReview": {
+          "schemaVersion": 1,
+          "decision": "partial",
+          "summary": "Du startest in Neustift im Stubaital auf 987 m. Bis zum ersten Stopp sind es 3,6 km mit 353 m bergauf und 13 m bergab, vor allem über Sonnenweg. Bei km 3,6 erreichst du den Aussichtspunkt Naturschauplatz Neustiftblick auf 1.328 m. Von dort gehst du ein Stück auf demselben Weg zurück. Kartierte Orte sind keine Garantie für Aussicht, Zugang oder Sicherheit; prüfe vor dem Start Wetter und Wegzustand.",
+          "remainingWishes": [
+            "Wasserfall: Kartendaten waren gerade nicht verfügbar",
+            "Ohne Kartenprüfung: Wasserfall"
+          ],
+          "evidenceIds": [],
+          "reviewedBy": "application"
+        },
+        "plannerSource": "gemini_tools",
+        "distanceKm": 12.07,
+        "durationMinutes": 193,
+        "elevationGainMeters": 548,
+        "gainPerKm": 45.4,
+        "targetDistanceDeviation": 0.207,
+        "targetDurationDeviation": null,
+        "streetShare": 0.282,
+        "backtrackingRatio": 0.238,
+        "stops": 2,
+        "wishKinds": {
+          "total": 1,
+          "onRoute": 0,
+          "notOnRoute": 0,
+          "notFound": 0,
+          "notChecked": 1
+        },
+        "mustVisit": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "required": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "qualityDecision": "partial",
+        "reviewedBy": "application",
+        "alternatives": 0,
+        "bike": null,
+        "calls": {
+          "generations": 8,
+          "routes": 4,
+          "searches": 2,
+          "resolutions": 2
+        }
+      }
+    },
+    {
+      "id": "yosemite-waterfall-loop",
+      "state": "routed",
+      "httpStatus": 200,
+      "elapsedMs": 65828,
+      "error": null,
+      "placeResolution": "fixed_request_coordinates",
+      "route": {
+        "geometryProvider": "graphhopper",
+        "pathPoints": 512,
+        "start": {
+          "meters": 10.2,
+          "within100m": true
+        },
+        "end": {
+          "meters": 10.2,
+          "within100m": true
+        },
+        "highlights": [
+          {
+            "name": "Staircase Falls",
+            "category": "waterfall",
+            "mappedPointToRouteMeters": 14.7,
+            "routedTarget": {
+              "placeId": "wikidata:Q37584",
+              "targetKind": "poi",
+              "targetReached": true,
+              "poiVisitConfirmed": false
+            }
+          },
+          {
+            "name": "Yosemite Falls View",
+            "category": "viewpoint",
+            "mappedPointToRouteMeters": 4.5,
+            "routedTarget": {
+              "placeId": "osm:node:4137281190",
+              "targetKind": "poi",
+              "targetReached": true,
+              "poiVisitConfirmed": false
+            }
+          },
+          {
+            "name": "Mirror Lake",
+            "category": "lake",
+            "mappedPointToRouteMeters": 18.3,
+            "routedTarget": {
+              "placeId": "wikidata:Q6874579",
+              "targetKind": "poi",
+              "targetReached": true,
+              "poiVisitConfirmed": false
+            }
+          }
+        ],
+        "wishCoverage": {
+          "schemaVersion": 1,
+          "language": "en",
+          "items": [
+            {
+              "id": "kind:waterfall",
+              "type": "kind",
+              "wish": "waterfall",
+              "status": "on_route",
+              "reason": null,
+              "place": {
+                "id": "wikidata:Q37584",
+                "name": "Staircase Falls",
+                "category": "waterfall",
+                "role": "stop",
+                "alongRouteMeters": 1117,
+                "distanceFromRouteMeters": 15
+              }
+            }
+          ]
+        },
+        "qualityReview": {
+          "schemaVersion": 1,
+          "decision": "partial",
+          "summary": "You start in Curry Village, Yosemite at 1,216 m. The first stretch is 1.1 km with 77 m up. At km 1.1 you reach Staircase Falls (waterfall) at 1,289 m. Wikidata describes it as “waterfall in Yosemite National Park, CA”. From there you retrace part of the same path. Next comes 2.6 km with 88 m down, mostly along Valley Loop Trail and Cook's Meadow Trail. At km 3.8 you reach Yosemite Falls View (viewpoint) at 1,210 m, about 92 m off the path. From there you retrace part of the same path. Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start.",
+          "remainingWishes": [
+            "Not checked against map data: waterfalls"
+          ],
+          "evidenceIds": [
+            "wikidata:Q37584",
+            "osm:node:4137281190",
+            "wikidata:Q6874579"
+          ],
+          "reviewedBy": "quality_model"
+        },
+        "plannerSource": "gemini_tools",
+        "distanceKm": 12.58,
+        "durationMinutes": 157,
+        "elevationGainMeters": 175,
+        "gainPerKm": 13.9,
+        "targetDistanceDeviation": 0.258,
+        "targetDurationDeviation": null,
+        "streetShare": 0.09,
+        "backtrackingRatio": 0.323,
+        "stops": 3,
+        "wishKinds": {
+          "total": 1,
+          "onRoute": 1,
+          "notOnRoute": 0,
+          "notFound": 0,
+          "notChecked": 0
+        },
+        "mustVisit": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "required": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "qualityDecision": "partial",
+        "reviewedBy": "quality_model",
+        "alternatives": 0,
+        "bike": null,
+        "calls": {
+          "generations": 10,
+          "routes": 5,
+          "searches": 2,
+          "resolutions": 0
+        }
+      }
+    },
+    {
+      "id": "kyoto-hike",
+      "state": "routed",
+      "httpStatus": 200,
+      "elapsedMs": 55828,
+      "error": null,
+      "placeResolution": "fixed_request_coordinates",
+      "route": {
+        "geometryProvider": "graphhopper",
+        "pathPoints": 314,
+        "start": {
+          "meters": 27.5,
+          "within100m": true
+        },
+        "end": {
+          "meters": 21,
+          "within100m": true
+        },
+        "highlights": [
+          {
+            "name": "Daimonji Hitoko",
+            "category": "viewpoint",
+            "mappedPointToRouteMeters": 3.2,
+            "routedTarget": {
+              "placeId": "osm:node:4411125600",
+              "targetKind": "poi",
+              "targetReached": true,
+              "poiVisitConfirmed": false
+            }
+          }
+        ],
+        "wishCoverage": {
+          "schemaVersion": 1,
+          "language": "en",
+          "items": [
+            {
+              "id": "kind:viewpoint",
+              "type": "kind",
+              "wish": "viewpoint",
+              "status": "on_route",
+              "reason": null,
+              "place": {
+                "id": "osm:node:4411125600",
+                "name": "Daimonji Hitoko",
+                "category": "viewpoint",
+                "role": "stop",
+                "alongRouteMeters": 1232,
+                "distanceFromRouteMeters": 3
+              }
+            }
+          ]
+        },
+        "qualityReview": {
+          "schemaVersion": 1,
+          "decision": "partial",
+          "summary": "You start in Ginkaku-ji, Kyoto at 91 m. The first stretch is 1.2 km with 250 m up, mostly along Main Daimonji path. At km 1.2 you reach Daimonji Hitoko (viewpoint) at 336 m. From there you retrace part of the same path. The final stretch: 2.4 km with 280 m down, mostly along 鹿ヶ谷通. After 3.7 km and 252 m of climbing and 285 m of descent in total you reach your destination, Nanzen-ji, Kyoto at 58 m. GraphHopper estimates about 1 h 10 min of moving time, without breaks. Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start.",
+          "remainingWishes": [
+            "Not checked against map data: viewpoint"
+          ],
+          "evidenceIds": [],
+          "reviewedBy": "application"
+        },
+        "plannerSource": "gemini_tools",
+        "distanceKm": 3.67,
+        "durationMinutes": 69,
+        "elevationGainMeters": 252,
+        "gainPerKm": 68.7,
+        "targetDistanceDeviation": null,
+        "targetDurationDeviation": null,
+        "streetShare": 0.459,
+        "backtrackingRatio": 0.001,
+        "stops": 1,
+        "wishKinds": {
+          "total": 1,
+          "onRoute": 1,
+          "notOnRoute": 0,
+          "notFound": 0,
+          "notChecked": 0
+        },
+        "mustVisit": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "required": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "qualityDecision": "partial",
+        "reviewedBy": "application",
+        "alternatives": 0,
+        "bike": null,
+        "calls": {
+          "generations": 6,
+          "routes": 3,
+          "searches": 1,
+          "resolutions": 0
+        }
+      }
+    },
+    {
+      "id": "lisbon-river-bike",
+      "state": "routed",
+      "httpStatus": 200,
+      "elapsedMs": 58206,
+      "error": null,
+      "placeResolution": "fixed_request_coordinates",
+      "route": {
+        "geometryProvider": "graphhopper",
+        "pathPoints": 90,
+        "start": {
+          "meters": 19.9,
+          "within100m": true
+        },
+        "end": {
+          "meters": 18.1,
+          "within100m": true
+        },
+        "highlights": [
+          {
+            "name": "Pilar 7 Viewpoint",
+            "category": "viewpoint",
+            "mappedPointToRouteMeters": 15.9,
+            "routedTarget": {
+              "placeId": "osm:way:1385138192",
+              "targetKind": "poi",
+              "targetReached": true,
+              "poiVisitConfirmed": false
+            }
+          }
+        ],
+        "wishCoverage": {
+          "schemaVersion": 1,
+          "language": "en",
+          "items": [
+            {
+              "id": "kind:viewpoint",
+              "type": "kind",
+              "wish": "viewpoint",
+              "status": "on_route",
+              "reason": null,
+              "place": {
+                "id": "osm:way:1385138192",
+                "name": "Pilar 7 Viewpoint",
+                "category": "viewpoint",
+                "role": "stop",
+                "alongRouteMeters": 1829,
+                "distanceFromRouteMeters": 16
+              }
+            }
+          ]
+        },
+        "qualityReview": {
+          "schemaVersion": 1,
+          "decision": "partial",
+          "summary": "You start in Belém, Lisbon at 4 m. The first stretch is 1.8 km. At km 1.8 you reach Pilar 7 Viewpoint at 4 m. The final stretch: 1.1 km, mostly along Avenida da Índia. After 2.9 km and 3 m of climbing and 2 m of descent in total you reach your destination, Alcântara, Lisbon at 4 m. GraphHopper estimates about 15 min of moving time, without breaks. Not checkable with map data: river views. Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start.",
+          "remainingWishes": [
+            "Not checked against map data: river views"
+          ],
+          "evidenceIds": [],
+          "reviewedBy": "application"
+        },
+        "plannerSource": "gemini_tools",
+        "distanceKm": 2.89,
+        "durationMinutes": 14,
+        "elevationGainMeters": 3,
+        "gainPerKm": 0.9,
+        "targetDistanceDeviation": null,
+        "targetDurationDeviation": null,
+        "streetShare": 0.452,
+        "backtrackingRatio": 0,
+        "stops": 1,
+        "wishKinds": {
+          "total": 1,
+          "onRoute": 1,
+          "notOnRoute": 0,
+          "notFound": 0,
+          "notChecked": 0
+        },
+        "mustVisit": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "required": {
+          "total": 0,
+          "onRoute": 0
+        },
+        "qualityDecision": "partial",
+        "reviewedBy": "application",
+        "alternatives": 1,
+        "bike": {
+          "trafficShare": 0.234,
+          "tertiaryShare": 0,
+          "quietShare": 0.756,
+          "networkShare": 0.414,
+          "smoothPavedShare": 0.746,
+          "cobblestoneShare": 0.125,
+          "firmUnpavedShare": 0,
+          "looseUnpavedShare": 0,
+          "roughShare": 0,
+          "pushShare": 0.146,
+          "maxSustainedGradient": 0.005,
+          "climbPerKm": 0.918,
+          "turnsPerKm": 5.531,
+          "coverage": {
+            "roadClass": 1,
+            "surface": 0.871
+          }
+        },
+        "calls": {
+          "generations": 6,
+          "routes": 3,
+          "searches": 1,
+          "resolutions": 0
+        }
+      }
+    }
+  ],
+  "completedAt": "2026-11-21T12:56:55.304Z",
+  "stopReason": null
+}
