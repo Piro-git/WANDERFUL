@@ -2,7 +2,8 @@ import {validCoordinate} from './places.js';
 import {UNDERSTANDING_COMPANIONS,WISH_KINDS} from '../intentSchema.js';
 import {BIKE_TYPES} from '../routing/cycling/bikeType.js';
 // bike_stop_approach: a ride may reach a stop off the bike network at its nearest rideable point.
-export const CLIENT_FEATURES=Object.freeze(['bike_stop_approach']);
+// stop_free_loop: a loop may come back without stops (GraphHopper's own round trip from the start).
+export const CLIENT_FEATURES=Object.freeze(['bike_stop_approach','stop_free_loop']);
 const fail=()=>{throw Object.assign(new TypeError('invalid_request'),{code:'invalid_request'});};
 function fields(value,required,optional=[]) {
   if(!value||typeof value!=='object'||Array.isArray(value)||required.some(k=>!Object.hasOwn(value,k))||Object.keys(value).some(k=>![...required,...optional].includes(k)))fail();

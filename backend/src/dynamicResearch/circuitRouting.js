@@ -190,7 +190,9 @@ function waterfallCircuit({request,places,registeredPlaces,required,shaping,meas
 // targets gets the circuits the application can measure on its own, in this order:
 // GraphHopper's round trip from the start, which avoids ways it already used, and the same
 // stops in circular order around the start. The round trip leaves out the planner's stops, so
-// it is tried only when none of them was named, wished for or required by the user.
+// it is tried only when none of them was named, wished for or required by the user, and only for
+// a client that accepts a loop without stops (clientFeatures "stop_free_loop"): the shipped app
+// rejects such a loop.
 export const ROUND_TRIP_SEED=11;
 function circularOrder(anchor,stops) {
   // With two stops the reverse is the only other order, and a reversed loop shares its paths.
@@ -213,7 +215,8 @@ function circularOrder(anchor,stops) {
 function repeatRepairCandidates(request,stops,required) {
   const out=[],target=request.intent.targetDistanceKm;
   const named=(request.understanding?.mustVisitPlaces??[]).length>0||requestedWishKinds(request).length>0;
-  if(!required.size&&!named&&Number.isFinite(target)&&target>0)
+  const stopFree=(request.clientFeatures??[]).includes('stop_free_loop');
+  if(stopFree&&!required.size&&!named&&Number.isFinite(target)&&target>0)
     out.push({stops:[],key:`round_trip:${ROUND_TRIP_SEED}`,shaped:false,repeatRepair:true,roundTrip:{seed:ROUND_TRIP_SEED}});
   const circular=circularOrder(request.anchor,stops);
   if(circular)out.push({stops:circular,key:keyOf(circular),shaped:false,repeatRepair:true});

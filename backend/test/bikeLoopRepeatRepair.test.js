@@ -19,7 +19,7 @@ const stop=(id,latitude,longitude)=>({id,name:id,coordinate:{latitude,longitude}
 // East, north, west of the start, ordered as a zigzag (east, west, north).
 const zigzag=[stop('osm:node:1',50,10.1),stop('osm:node:2',50,9.9),stop('osm:node:3',50.1,10)];
 const rideRequest=(extra={})=>({prompt:'40 km bike loop',anchor,end:null,intent:{activityType:'biking',routeType:'loop',targetDistanceKm:40,difficulty:null},
-  constraints:{hardAvoidances:[]},preferences:{desiredFeatures:[]},...extra});
+  constraints:{hardAvoidances:[]},preferences:{desiredFeatures:[]},clientFeatures:['bike_stop_approach','stop_free_loop'],...extra});
 
 async function run(outcomes,{request=rideRequest(),places=zigzag,maximum=5,required=[]}={}) {
   const calls=[];let used=0;
@@ -56,7 +56,7 @@ test('without a better round trip the stops are tried in circular order, and the
   assert.deepEqual(kept.result.selectedPlaceIds,zigzag.map(p=>p.id));
 });
 
-test('a round trip never replaces stops the user named, wished for or required', async () => {
+test('a round trip never replaces stops the user named, wished for or required, nor reaches an app that cannot show it', async () => {
   const wished=await run([{repeat:0.37},{repeat:0.1}],{request:rideRequest({understanding:{wishKinds:['viewpoint']}})});
   assert.equal(wished.calls[1].roundTrip,undefined,'only the circular order is tried');
   assert.equal(wished.calls[1].places.length,3);
@@ -64,6 +64,9 @@ test('a round trip never replaces stops the user named, wished for or required',
   assert.equal(named.calls[1].roundTrip,undefined);
   const required=await run([{repeat:0.37},{repeat:0.1}],{required:['osm:node:1']});
   assert.equal(required.calls[1].roundTrip,undefined);
+  const shipped=await run([{repeat:0.37},{repeat:0.1}],{request:rideRequest({clientFeatures:['bike_stop_approach']})});
+  assert.equal(shipped.calls[1].roundTrip,undefined,'the shipped app rejects a loop without stops');
+  assert.equal(shipped.calls[1].places.length,3);
 });
 
 test('no extra routing for a loop that hardly retraces, without spare route calls, or for walks', async () => {
@@ -101,4 +104,47 @@ test('the itinerary router measures a round trip with the same checks and only c
   assert.match(result.explanation,/round trip from your start/);
   await assert.rejects(route({request,places:f.places,roundTrip:{seed:ROUND_TRIP_SEED}}),/invalid_round_trip/);
   await assert.rejects(route({request:{...request,intent:{...request.intent,routeType:'pointToPoint'}},places:[],roundTrip:{seed:1}}),/invalid_round_trip/);
+});
+
+// The whole planner: a retraced 40 km ride loop through three model-chosen stops. Only a client
+// that accepts a loop without stops gets GraphHopper's round trip; every other client keeps stops.
+test('the planner delivers the stop-free round trip only to a client that accepts it', async () => {
+  const {planDynamicResearch}=await import('../src/dynamicResearch/planner.js');
+  const center={latitude:52.09,longitude:5.12};
+  const source=id=>({provider:'openstreetmap',url:`https://www.openstreetmap.org/node/${id}`,version:1});
+  const sights=[[1,52.09,5.22],[2,52.09,5.02],[3,52.19,5.12]].map(([id,latitude,longitude])=>
+    ({id:`osm:node:${id}`,name:`Sight ${id}`,category:'castle',coordinate:{latitude,longitude},source:source(id)}));
+  const plan=async clientFeatures=>{
+    const routed=[];
+    const route=async({places,roundTrip})=>{
+      routed.push(roundTrip?'round_trip':places.map(p=>p.id).join(','));
+      const coordinates=[[center.longitude,center.latitude],...places.map(p=>[p.coordinate.longitude,p.coordinate.latitude]),[center.longitude+0.1,center.latitude+0.05],[center.longitude,center.latitude]];
+      const last=coordinates.length-1;
+      return {accepted:true,stopVisits:places.map(p=>({placeId:p.id,targetKind:'poi',targetReached:true,poiVisitConfirmed:false})),
+        path:{distance:40000,ascend:50,points:{type:'LineString',coordinates},instructions:[],details:{road_class:[[0,last,'cycleway']],surface:[[0,last,'asphalt']]}},
+        statistics:{distanceMeters:40000,durationSeconds:9000,elevationGainMeters:50},metrics:{backtrackingRatio:roundTrip?0.04:0.37},limitations:[]};
+    };
+    const {createDynamicCircuitRouter}=await import('../src/dynamicResearch/circuitRouting.js');
+    const request={prompt:'40 km bike loop from Utrecht on cycle paths',researchMode:'mapped_places',anchor:center,end:null,locale:'en',
+      intent:{routeType:'loop',activityType:'biking',targetDistanceKm:40,difficulty:null},
+      constraints:{maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null,hardAvoidances:[]},
+      preferences:{desiredFeatures:[],avoidFeatures:[],targetDurationMinutes:null,distanceOrigin:'prompt',preferenceOrigin:'prompt'},
+      understanding:{mustVisitPlaces:[],companions:[],wishes:[],wishKinds:[]},...(clientFeatures?{clientFeatures}:{})};
+    const result=await planDynamicResearch(request,{search:async()=>sights,
+      access:async({places})=>places.map(p=>({schemaVersion:1,placeId:p.id,state:'unknown',reason:'connection_not_documented',checkedAt:new Date().toISOString(),evidence:[],target:null,routingTargets:[]})),
+      interact:(()=>{let turns=0;return async()=>({steps:++turns===1
+        ?[{type:'function_call',id:'s',name:'search_places',arguments:{radiusMeters:15000,kinds:['castle']}}]
+        :turns===2?[{type:'function_call',id:'r',name:'route_itinerary',arguments:{placeIds:sights.map(p=>p.id)}}]:[]});})(),
+      route,routeCandidates:createDynamicCircuitRouter({route})});
+    return {result,routed};
+  };
+  const opted=await plan(['bike_stop_approach','stop_free_loop']);
+  assert.equal(opted.result.accepted,true,JSON.stringify(opted.result).slice(0,400));
+  assert.deepEqual(opted.routed,['osm:node:1,osm:node:2,osm:node:3','round_trip']);
+  assert.deepEqual(opted.result.places,[]);
+  assert.equal(opted.result.metrics.backtrackingRatio,0.04);
+  const shipped=await plan(['bike_stop_approach']);
+  assert.equal(shipped.result.accepted,true);
+  assert.ok(!shipped.routed.includes('round_trip'),'the shipped app rejects a loop without stops');
+  assert.ok(shipped.result.places.length>0);
 });
