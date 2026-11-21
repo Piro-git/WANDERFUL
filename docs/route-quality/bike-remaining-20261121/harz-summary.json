@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "label": "Harz mit Geometrie-Diagnose",
+  "startedAt": "2026-11-21T17:50:36.613Z",
+  "cases": 1,
+  "routedRate": 0,
+  "applicationSelectionRate": null,
+  "partialRate": null,
+  "understandingRate": 1,
+  "wishOnRouteRate": null,
+  "requiredOnRouteRate": null,
+  "mustVisitOnRouteRate": null,
+  "medianTargetDistanceDeviation": null,
+  "medianTargetDurationDeviation": null,
+  "medianStreetShare": null,
+  "streetHeavyRate": null,
+  "medianBacktrackingRatio": null,
+  "repeatHeavyRate": null,
+  "variantsPerRoute": null,
+  "medianPlanSeconds": 31.2,
+  "p90PlanSeconds": 31.2,
+  "medianGenerations": null,
+  "medianRouteCalls": null,
+  "bike": {
+    "cases": 1,
+    "routed": 0,
+    "measured": 0,
+    "medianTrafficShare": null,
+    "trafficHeavyRate": null,
+    "medianQuietShare": null,
+    "medianSmoothPavedShare": null,
+    "medianUnpavedShare": null,
+    "medianLooseUnpavedShare": null,
+    "medianPushShare": null,
+    "medianMaxSustainedGradient": null,
+    "medianTurnsPerKm": null,
+    "medianSurfaceCoverage": null,
+    "byType": {
+      "mtb": {
+        "cases": 1,
+        "routed": 0,
+        "measured": 0,
+        "medianTrafficShare": null,
+        "trafficHeavyRate": null,
+        "medianQuietShare": null,
+        "medianSmoothPavedShare": null,
+        "medianUnpavedShare": null,
+        "medianLooseUnpavedShare": null,
+        "medianPushShare": null,
+        "medianMaxSustainedGradient": null,
+        "medianTurnsPerKm": null,
+        "medianSurfaceCoverage": null
+      }
+    }
+  },
+  "failures": {
+    "plan_failed:research_no_acceptable_route": 1
+  }
+}
