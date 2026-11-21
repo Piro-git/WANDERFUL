@@ -1,9 +1,9 @@
 # Task handoff
 
 - Task / branch: `codex/engine-bench-overpass-pause`
-- Status: ready for review (draft PR); first full engine bench run pending a GraphHopper key
+- Status: ready for review (draft PR); engine bench baseline recorded with a separate dev key, leg repair added
 - Last writer: local; active
-- Goal: make engine changes measurable without the planner model, and stop Overpass outages from costing every research request its wait.
+- Goal: make engine changes measurable without the planner model, stop Overpass outages from costing every research request its wait, and repair walked-back loops without Overpass.
 
 ## Background
 
@@ -29,6 +29,26 @@ The route quality bench on 2026-11-20 could not judge PR #32.
   - The lookups are optional, so routing continues without their hints, as after a real failed read.
 - **No repeated waits within one request.** After an access outage, later access checks in the same request return `unknown` (`source_unavailable`) without another read. Previously each new batch of places waited again.
 
+- **Leg repair** (`src/dynamicResearch/legRepair.js`, used by `createDynamicCircuitRouter`).
+  - When no mapped trail junction is known (public Overpass has been overloaded for days), the circuit router had one attempt: a walked-back loop was rejected, a weak one kept.
+  - Now, for a walking route rejected for retracing, or accepted with a retraced share above 25 % or streets above 40 %, the router asks GraphHopper for `alternative_route` paths between the ends of the weakest leg (one probe call, 2 credits).
+  - The best alternative that lowers the weakness by at least 5 points replaces that leg between the same snapped points. A second probe may replace one more leg when calls are spare.
+  - The stitched route keeps GraphHopper's statistics: instruction sums for distance and time, ascent summed over the unsimplified 3D points (matches GraphHopper's own value, checked live). It runs the full route check again without another call.
+  - This works with three stops, where a free-plan request has no room for another via point. A via-point variant was tried first and rejected for that reason.
+  - Budget: probes come out of the router's calls. An accepted route probes only with the planner's two reserved calls left; a rejection probes with the router's remaining calls.
+  - Mapped trail junctions keep priority: with sourced shaping there is no probe. A failed or non-improving repair returns the original result unchanged.
+  - The accepted route's `circuitEvidence.legAlternatives` names the replaced legs. Campaign replay skips probe responses.
+
+## Engine bench results (dev key, 2026-11-21, Overpass overloaded, so no shaping hints)
+
+Same 13 itineraries, without leg repair → with leg repair (`results/2026-11-21T13-05-46-160Z` → `2026-11-21T13-26-07-997Z`, local only):
+
+- Routed 7 → 8 of 13. Median retraced 28 % → 13 %, median streets 33 % → 31 %.
+- Goslar trail run: retraced 44 % → 2 %, streets 41 % → 36 %.
+- Amelinghausen lake: retraced 30 % → 12 %, streets 36 % → 26 %.
+- Bad Harzburg flat: rejected → 8.0 km, retraced 13 % (streets 47 %).
+- Still failing: Thale (stop off the graph), Schierke forest (no alternative paths), Bastei and Triberg (loops far below the requested distance), Lüneburg (distance). Brocken: the good alternative exceeds the 18 km limit.
+
 ## Checks
 
 - `npm run build`: 574 files, no failures.
@@ -37,7 +57,8 @@ The route quality bench on 2026-11-20 could not judge PR #32.
 - Engine bench smoke through the personal test lane, 2 cases (Overpass still down, so no shaping hints):
   - Ilsenburg → Schierke direct: 16.4 km, 24 % streets.
   - Amelinghausen lake: 8.8 km, 36 % streets, 30 % retraced.
-- Not run: a full engine bench run. The personal lane's daily request cap is shared with the iPhone build, so a full run needs a separate free GraphHopper key.
+- With leg repair: `npm test` 2,394 passed, 0 failed, 18 skipped; build 576 files; route acceptance 10/10; research config check passed. New tests in `test/legRepair.test.js`.
+- Full engine bench runs with a separate free dev key (key file outside the repository, never printed).
 
 ## Risks
 
@@ -47,10 +68,8 @@ The route quality bench on 2026-11-20 could not judge PR #32.
 
 ## Remaining and next action
 
-1. Provide a GraphHopper key file (ideally a separate free key), then record the baseline:
-   `node scripts/run-engine-bench.js --graphhopper-key-file <file> --label baseline`
-2. Review and merge. Production deploys from `main`.
-3. Next lever: repair retraced loops instead of rejecting them (dead-end stops), measured with this bench.
+1. Review and merge. Production deploys from `main`.
+2. Next levers, measured with this bench: loops far below the requested distance (Bastei, Triberg), stops off the walking graph (Thale), and the street share of short town loops.
 
 ## Continuation
 

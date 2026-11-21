@@ -5,6 +5,7 @@ import {validateDynamicRequest} from '../../src/dynamicResearch/contract.js';
 import {createAccessLookup,createNearbyAccessLookup,unknownAccess} from '../../src/dynamicResearch/access.js';
 import {createDynamicItineraryRouter} from '../../src/dynamicResearch/routing.js';
 import {createDynamicCircuitRouter} from '../../src/dynamicResearch/circuitRouting.js';
+import {createLegAlternativeProbe} from '../../src/dynamicResearch/legRepair.js';
 import {measuredWayShares} from '../../src/dynamicResearch/wayShares.js';
 import {DYNAMIC_LIMITS} from '../../src/dynamicResearch/planner.js';
 
@@ -117,7 +118,7 @@ export async function runEngineCase(c,{provider,overpassFetch,clock=Date.now,use
   }
   const hints=places.reduce((n,p)=>n+(p.access?.routingTargets?.length??0),0);
   const route=createDynamicItineraryRouter({provider,now:clock});
-  const circuits=createDynamicCircuitRouter({route});
+  const circuits=createDynamicCircuitRouter({route,legAlternatives:createLegAlternativeProbe({provider})});
   const attempts=[];let calls=0;
   let measured,error=null;
   try {
@@ -137,7 +138,8 @@ export async function runEngineCase(c,{provider,overpassFetch,clock=Date.now,use
     streetShare:round(shares?.street??measuredWayShares(path,false)?.street),builtWaysShare:round(shares?.builtWays),
     backtrackingRatio:round(measured?.accepted?measured.metrics?.backtrackingRatio:null),
     keptStops:measured?.accepted?(measured.stopVisits?.length??null):null,stops:c.stops.length,
-    shapingTargets:measured?.circuitEvidence?.shapingTargets?.length??0,routeCalls:calls,attempts,
+    shapingTargets:measured?.circuitEvidence?.shapingTargets?.length??0,
+    legRepaired:measured?.accepted===true&&Boolean(measured.circuitEvidence?.legAlternatives),routeCalls:calls,attempts,
     lookups,shapingHints:hints,elapsedMs:Date.now()-started};
 }
 

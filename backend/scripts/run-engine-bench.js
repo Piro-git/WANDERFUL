@@ -58,6 +58,16 @@ if(options.keyFile) {
   process.stdout.write(`routing: deployed ${new URL(access.origin).hostname} /api/route (personal test lane)\n`);
 }
 
+// GraphHopper's free plan also limits credits per minute: wait and retry a rate-limited call
+// (bench only; production reports the limit).
+const direct=provider;
+provider={route:async(request,options)=>{
+  for(let attempt=0;;attempt++) {
+    try{return await direct.route(request,options);}
+    catch(error){if(error?.code!=='routing_rate_limited'||attempt>=4||options?.signal?.aborted)throw error;
+      process.stdout.write('  (rate limited, waiting 30 s)\n');await new Promise(r=>setTimeout(r,30000));}
+  }
+}};
 const {withOverpassFailover}=await import('../src/dynamicResearch/composition.js');
 const userAgent='Wanderful-engine-bench/0.1 (https://github.com/Piro-git/WANDERFUL)';
 const live=withOverpassFailover(globalThis.fetch);
@@ -68,7 +78,7 @@ const results=await runEngineBench(cases,{provider,userAgent,
   recordingFor:c=>overpassRecording({directory,caseId:c.id,mode:options.overpass,fetchImpl:live}),
   onResult:r=>process.stdout.write(`  ${r.id}: ${r.state}${r.reasonCode?` (${r.reasonCode})`:''}${r.distanceKm?` ${r.distanceKm} km`:''}`+
     `${r.streetShare!==null?`, streets ${Math.round(r.streetShare*100)} %`:''}${r.backtrackingRatio!==null?`, retraced ${Math.round(r.backtrackingRatio*100)} %`:''}`+
-    `, ${r.routeCalls} calls, Overpass ${r.lookups.overpass}/${r.lookups.access}/${r.lookups.nearby}\n`)});
+    `${r.legRepaired?', leg repaired':''}, ${r.routeCalls} calls, Overpass ${r.lookups.overpass}/${r.lookups.access}/${r.lookups.nearby}\n`)});
 const summary=summarizeEngine(results,{label:options.label??null,startedAt});
 const baseline=options.baseline?JSON.parse(readFileSync(options.baseline,'utf8')):null;
 const output=options.output??join(backend,'evaluation/engineBench/results',startedAt.replace(/[:.]/g,'-'));

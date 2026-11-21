@@ -20,6 +20,10 @@ node scripts/run-engine-bench.js --graphhopper-key-file <file with the key>
 node scripts/run-engine-bench.js --remote <path to PersonalTest.xcconfig>
 ```
 
+Route calls include the leg repair's alternative-route probes (`createLegAlternativeProbe`), which
+GraphHopper counts as 2 credits each; a plain route costs 1. The free plan also limits credits per
+minute, so the script waits and retries a rate-limited call.
+
 `--remote` sends only the route calls to the deployed `/api/route`, which counts against that lane's
 daily cap (shared with the personal iPhone build). It returns GraphHopper's simplified geometry, so
 retraced shares can differ slightly from production. A run uses at most 5 route calls per case.

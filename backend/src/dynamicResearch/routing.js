@@ -6,6 +6,7 @@ import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeVali
 import {RouteError} from '../routing/routeErrors.js';
 import {assertWikidataPlace} from './wikidataPlaces.js';
 import {measuredWayShares} from './wayShares.js';
+import {rememberGeometry} from './legRepair.js';
 
 export function prefersTrailWays(request) {
   return ['hiking','trailRunning'].includes(request.intent.activityType) &&
@@ -96,12 +97,14 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     if(alternatives&&Array.isArray(providerResponse?.paths)&&providerResponse.paths.length>1) {
       const order=trailAlternativeOrder(providerResponse.paths);
       for(const candidate of order.slice(0,-1)) {
-        const result=evaluatePath({...providerResponse,paths:[candidate]});
+        const result=evaluated({...providerResponse,paths:[candidate]});
         if(result.accepted)return result;
       }
-      return evaluatePath({...providerResponse,paths:[order.at(-1)]});
+      return evaluated({...providerResponse,paths:[order.at(-1)]});
     }
-    return evaluatePath(providerResponse);
+    return evaluated(providerResponse);
+    // The measured geometry stays with the result for the circuit router's leg repair only.
+    function evaluated(response){return rememberGeometry(evaluatePath(response),response);}
     function evaluatePath(providerResponse) {
     const path=providerResponse?.paths?.[0];
     // Statistics are disclosed only after validating real geometry, instructions and provenance.
