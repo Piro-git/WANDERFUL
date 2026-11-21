@@ -56,6 +56,17 @@ test('without a better round trip the stops are tried in circular order, and the
   assert.deepEqual(kept.result.selectedPlaceIds,zigzag.map(p=>p.id));
 });
 
+test('stops in the same direction do not hide the widest empty sector', async () => {
+  const [nearEast,,north]=zigzag;
+  const farEast=stop('osm:node:4',50,10.2);
+  const {result,calls}=await run([{repeat:0.37},{repeat:0.10}],{
+    request:rideRequest({clientFeatures:['bike_stop_approach']}),places:[nearEast,north,farEast]
+  });
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls[1].places,[nearEast,farEast,north]);
+  assert.equal(result.metrics.backtrackingRatio,0.10);
+});
+
 test('a round trip never replaces stops the user named, wished for or required, nor reaches an app that cannot show it', async () => {
   const wished=await run([{repeat:0.37},{repeat:0.1}],{request:rideRequest({understanding:{wishKinds:['viewpoint']}})});
   assert.equal(wished.calls[1].roundTrip,undefined,'only the circular order is tried');
@@ -142,6 +153,7 @@ test('the planner delivers the stop-free round trip only to a client that accept
   assert.equal(opted.result.accepted,true,JSON.stringify(opted.result).slice(0,400));
   assert.deepEqual(opted.routed,['osm:node:1,osm:node:2,osm:node:3','round_trip']);
   assert.deepEqual(opted.result.places,[]);
+  assert.deepEqual(opted.result.stopVisits,[]);
   assert.equal(opted.result.metrics.backtrackingRatio,0.04);
   const shipped=await plan(['bike_stop_approach']);
   assert.equal(shipped.result.accepted,true);

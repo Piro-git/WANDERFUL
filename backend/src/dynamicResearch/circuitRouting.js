@@ -205,9 +205,9 @@ function circularOrder(anchor,stops) {
   // Leave and return across the widest empty sector, so the way out and the way home part.
   let widest=0,gap=-1;
   for(let i=0;i<sorted.length;i++) {
-    const next=sorted[(i+1)%sorted.length];
-    const g=(next.a-sorted[i].a+2*Math.PI)%(2*Math.PI)||2*Math.PI;
-    if(g>gap+1e-12){gap=g;widest=i;}
+    const nextAngle=sorted[i+1]?.a??sorted[0].a+2*Math.PI;
+    const gapSize=nextAngle-sorted[i].a;
+    if(gapSize>gap+1e-12){gap=gapSize;widest=i;}
   }
   const order=[...sorted.slice(widest+1),...sorted.slice(0,widest+1)].map(x=>x.p);
   const key=keyOf(order),current=keyOf(stops),reverse=keyOf([...stops].reverse());

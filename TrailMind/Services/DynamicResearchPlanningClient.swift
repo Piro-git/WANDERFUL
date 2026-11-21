@@ -426,10 +426,11 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                             "maximumDurationMinutes": context.maximumDurationMinutes as Any? ?? null,
                             "maximumElevationGainMeters": (context.maximumElevationGainMeters ?? ResearchPromptConstraints(prompt: prompt).maximumElevationGainMeters) as Any? ?? null, "hardAvoidances": context.hardAvoidances]
         ]
-        // A ride may reach a stop off the bike network at its nearest rideable point, and a ride loop
-        // may come back as a round trip without stops when that retraces less; this client verifies
-        // and shows both. Other activities send no field and keep the strict stop shape.
-        if request.activityType == .biking { body["clientFeatures"] = ["bike_stop_approach", "stop_free_loop"] }
+        if request.activityType == .biking {
+            var features = ["bike_stop_approach"]
+            if supportsStopFreeLoop(request) { features.append("stop_free_loop") }
+            body["clientFeatures"] = features
+        }
         if let understanding = context.understanding {
             var restated: [String: Any] = [
                 "mustVisitPlaces": understanding.mustVisitPlaces,
@@ -494,13 +495,22 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             explanation: primary.dynamicResearchExplanation ?? primary.whyItMatches), alternatives: alternatives)
     }
 
+    private static func supportsStopFreeLoop(_ request: RoutePlanningRequest) -> Bool {
+        request.routeType == .loop && request.activityType == .biking
+    }
+
     private static func validateRoute(_ result: [String: Any], request: RoutePlanningRequest, start: Coordinate,
         end: Coordinate?, context: ResearchLedPlanningContext, now: Date, requiresWebResearch: Bool,
         webResearchStatus: DynamicWebResearchStatus?, variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
         guard result["accepted"] as? Bool == true, result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
-              (0...3).contains(places.count),
-              (request.routeType != .loop || !places.isEmpty || request.activityType == .biking) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+              (0...3).contains(places.count) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        if request.routeType == .loop && places.isEmpty {
+            guard supportsStopFreeLoop(request),
+                  let visits = result["stopVisits"] as? [[String: Any]], visits.isEmpty else {
+                throw OutdoorAdventurePlanningClientFailure.invalidResponse
+            }
+        }
         var stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
         guard Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let approaches = try bikeApproaches(result["stopVisits"], stops: stops, biking: request.activityType == .biking)
