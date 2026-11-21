@@ -1,8 +1,8 @@
 # Critical-path UI test baseline
 
 - Branch `codex/ui-test-baseline` and [draft PR #45](https://github.com/Piro-git/WANDERFUL/pull/45).
-- GitHub `main` merged at `966120f6565ff60f8ba0ced97d1a089316ddf095`, including PR #40 (web research unavailable) and PR #41 (waterfall approach).
-- Tested app and test source `5ac055882b7486dba60a0ff525063cbe7818bfa6`.
+- GitHub `main` is merged through `f7c4ea373205e282de51c266f6aa631b24df1b1f` (PR #44). The branch was initially updated to `966120f6565ff60f8ba0ced97d1a089316ddf095`, including PR #40 (web research unavailable) and PR #41 (waterfall approach).
+- The two UI runs and full unit run used the signed build from `5ac055882b7486dba60a0ff525063cbe7818bfa6`. The later update to `main` changed only backend code and docs. At merge `012ed6e6fe7b09ba724583a05c36e1c48fd26475`, the iOS app, both test targets, Xcode project and tracked configuration exactly match the tested source.
 - iPhone 17 Pro (arm64), iOS Simulator 26.5 (23F77), Xcode 26.5 (17F42), Debug with ad hoc simulator signing.
 
 ## November 21 verification
@@ -11,9 +11,11 @@
 | --- | ---: | ---: | ---: |
 | `TrailMindTests` | 1,150 | 3 | 2 |
 | Critical path and route variants, run 1 | 56 | 0 | 0 |
-| Critical path and route variants, run 2 | In progress | | |
+| Critical path and route variants, run 2 | 56 | 0 | 0 |
+| Focused StoreKit retry via the shared scheme | 1 | 3 | 0 |
+| Loopback HTTP contract after merging PR #44 | 1 | 0 | 0 |
 
-Run 1 passed all 52 critical-path cases and all four route-variant cases, including the English and German web-outage notice. The signed test build succeeded. The full unit target reported 1,155 cases. The Swift and backend HTTP contract passed against the loopback fixture, which recorded exactly two mocked GraphHopper requests. The two existing live evaluations were unarmed. The built app had no backend URL or personal-test backend URL configured.
+Both consecutive UI runs passed all 52 critical-path cases and all four route-variant cases, including the English and German web-outage notice. The signed test build succeeded. The full unit target reported 1,155 cases. Both loopback contract runs recorded exactly two mocked GraphHopper requests each. The two unit skips were the unarmed live evaluations for remote intent and route quality. The built app had no backend URL or personal-test backend URL configured.
 
 ### StoreKit unit failures
 
@@ -23,7 +25,11 @@ Run 1 passed all 52 critical-path cases and all four route-variant cases, includ
 | `StoreKitTransactionLifecycleTests.testVerifiedStoreKitPurchaseIsGrantedFinishedAndRemovedAfterExpiration` | `SKTestSession.buyProduct` threw `notEntitled`. |
 | `StoreKitTransactionLifecycleTests.testVerifiedRevocationIsProcessedAndFinishedWithoutGrantingAccess` | `SKTestSession.buyProduct` threw `notEntitled`. |
 
-All three log `[SKTestSession] Error saving configuration file: Error Domain=SKInternalErrorDomain Code=3 "(null)"` and the same domain and code when clearing transactions. The checked-in fixture validation passed and `Wanderful.storekit` was present in the signed test bundle. Both lifecycle tests stop at Apple's transaction API before constructing `PremiumAccessStore`. Apple DTS identifies the same StoreKitTest configuration failure as FB22237318, and the same runtime build has been reported with matching diagnostics. Only iOS Simulator 26.5 was installed for this run. The StoreKit tests retain their assertions and remain enabled. [Apple Developer Forums](https://developer.apple.com/forums/thread/826971), [prior signed scheme reproduction](../release/account-store-20260926/README.md#local-storekit-toolchain-blocker).
+All three log `[SKTestSession] Error saving configuration file: Error Domain=SKInternalErrorDomain Code=3 "(null)"` and the same domain and code when clearing transactions. The checked-in fixture validation passed and `Wanderful.storekit` was present in the signed test bundle. Both lifecycle tests stop at Apple's transaction API before constructing `PremiumAccessStore`. Apple DTS identifies the same StoreKitTest configuration failure as FB22237318, and the same runtime build has been reported with matching diagnostics. A focused signed `xcodebuild test` run through the shared `TrailMind` scheme reproduced all three errors and passed the fixture validation. Only iOS Simulator 26.5 was installed for this run. The StoreKit tests retain their assertions and remain enabled. [Apple Developer Forums](https://developer.apple.com/forums/thread/826971), [prior signed scheme reproduction](../release/account-store-20260926/README.md#local-storekit-toolchain-blocker).
+
+## Remaining
+
+The PR stays in draft because the full unit target fails its StoreKit integration tests. Rerun the unchanged StoreKit cases on a toolchain and simulator runtime that can load the local configuration. The GitHub Actions release-review job at the first-run checkpoint was blocked by account billing before it started.
 
 ## Repeat verification
 
