@@ -1,8 +1,8 @@
 # Critical-path UI test baseline
 
 - Branch `codex/ui-test-baseline` and [draft PR #45](https://github.com/Piro-git/WANDERFUL/pull/45).
-- GitHub `main` is merged through `f7c4ea373205e282de51c266f6aa631b24df1b1f` (PR #44). The branch was initially updated to `966120f6565ff60f8ba0ced97d1a089316ddf095`, including PR #40 (web research unavailable) and PR #41 (waterfall approach).
-- The two UI runs and full unit run used the signed build from `5ac055882b7486dba60a0ff525063cbe7818bfa6`. The later update to `main` changed only backend code and docs. At merge `012ed6e6fe7b09ba724583a05c36e1c48fd26475`, the iOS app, both test targets, Xcode project and tracked configuration exactly match the tested source.
+- GitHub `main` is merged through `674cbee0d93e51c0fb3c09e17bdca9c41a5dc831` (PR #35), including `f7c4ea373205e282de51c266f6aa631b24df1b1f` (PR #44). The branch was initially updated to `966120f6565ff60f8ba0ced97d1a089316ddf095`, including PR #40 (web research unavailable) and PR #41 (waterfall approach).
+- The two UI runs and full unit run used the signed build from `5ac055882b7486dba60a0ff525063cbe7818bfa6`. The later merges brought in backend, documentation and ignore-rule changes. At merge `b325f83d571af25b031cf96ae0cb3830eac6e6ae`, the iOS app, both test targets, Xcode project and tracked configuration exactly match the tested source.
 - iPhone 17 Pro (arm64), iOS Simulator 26.5 (23F77), Xcode 26.5 (17F42), Debug with ad hoc simulator signing.
 
 ## November 21 verification
@@ -14,8 +14,9 @@
 | Critical path and route variants, run 2 | 56 | 0 | 0 |
 | Focused StoreKit retry via the shared scheme | 1 | 3 | 0 |
 | Loopback HTTP contract after merging PR #44 | 1 | 0 | 0 |
+| Loopback HTTP contract after merging PR #35 | 1 | 0 | 0 |
 
-Both consecutive UI runs passed all 52 critical-path cases and all four route-variant cases, including the English and German web-outage notice. The signed test build succeeded. The full unit target reported 1,155 cases. Both loopback contract runs recorded exactly two mocked GraphHopper requests each. The two unit skips were the unarmed live evaluations for remote intent and route quality. The built app had no backend URL or personal-test backend URL configured.
+Both consecutive UI runs passed all 52 critical-path cases and all four route-variant cases, including the English and German web-outage notice. The signed test build succeeded. The full unit target reported 1,155 cases. All three loopback contract runs recorded exactly two mocked GraphHopper requests each. The two unit skips were the unarmed live evaluations for remote intent and route quality. The built app had no backend URL or personal-test backend URL configured.
 
 ### StoreKit unit failures
 
