@@ -87,3 +87,16 @@ export function betterBikeCharacter(a,b) {
   }
   return false;
 }
+
+// A circuit measured only because the kept ride retraces itself replaces it for a clear drop in
+// retraced share, and only when nothing else a rider feels gets worse by more than one step.
+export const REPEAT_REPAIR=Object.freeze({minimumGain:0.1});
+export function lessRepeatedBikeCharacter(a,b) {
+  if(a.kind!=='bike'||b.kind!=='bike'||a.repeat===null||b.repeat===null)return false;
+  if(b.repeat-a.repeat<REPEAT_REPAIR.minimumGain-1e-9)return false;
+  for(const key of ['surface','traffic','push','climb']) {
+    if(a[key]===null||b[key]===null)continue;
+    if(a[key]>b[key]+BIKE_SELECTION.steps[key]+1e-9)return false;
+  }
+  return true;
+}
