@@ -78,7 +78,7 @@ const results=await runEngineBench(cases,{provider,userAgent,
   recordingFor:c=>overpassRecording({directory,caseId:c.id,mode:options.overpass,fetchImpl:live}),
   onResult:r=>process.stdout.write(`  ${r.id}: ${r.state}${r.reasonCode?` (${r.reasonCode})`:''}${r.distanceKm?` ${r.distanceKm} km`:''}`+
     `${r.streetShare!==null?`, streets ${Math.round(r.streetShare*100)} %`:''}${r.backtrackingRatio!==null?`, retraced ${Math.round(r.backtrackingRatio*100)} %`:''}`+
-    `${r.legRepaired?', leg repaired':''}, ${r.routeCalls} calls, Overpass ${r.lookups.overpass}/${r.lookups.access}/${r.lookups.nearby}\n`)});
+    `${r.legRepaired?', leg repaired':''}${r.loopExtended?', extended':''}, ${r.routeCalls} calls, Overpass ${r.lookups.overpass}/${r.lookups.access}/${r.lookups.nearby}\n`)});
 const summary=summarizeEngine(results,{label:options.label??null,startedAt});
 const baseline=options.baseline?JSON.parse(readFileSync(options.baseline,'utf8')):null;
 const output=options.output??join(backend,'evaluation/engineBench/results',startedAt.replace(/[:.]/g,'-'));

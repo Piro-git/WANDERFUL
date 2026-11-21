@@ -2,7 +2,7 @@ import {distanceMeters,validCoordinate} from './places.js';
 import {promptLanguage,requestedWishKinds,routeApproach,sameName} from './wishCoverage.js';
 import {measuredWayShares} from './wayShares.js';
 import {createDynamicItineraryRouter,prefersTrailWays,routingTargetForPlace} from './routing.js';
-import {LEG_REPAIR,chooseLegAlternative,responseOf,weakestLeg} from './legRepair.js';
+import {LEG_REPAIR,LOOP_EXTENSION,chooseLegAlternative,chooseLoopExtension,extensionDistance,legBoundaries,responseOf,weakestLeg} from './legRepair.js';
 import {waterfallApproachOffset} from './waterfallApproach.js';
 import {betterBikeCharacter,bikeRouteCharacter,bikeWeaknesses,lessRepeatedBikeCharacter} from '../routing/cycling/bikeSelection.js';
 
@@ -224,7 +224,7 @@ function repeatRepairCandidates(request,stops,required) {
   return out;
 }
 
-export function createDynamicCircuitRouter({route,legAlternatives=null}) {
+export function createDynamicCircuitRouter({route,legAlternatives=null,loopExtension=null}) {
   return async({request,places,registeredPlaces,requiredPlaceIds=[]},{signal,reserveCandidate,remainingCandidates,attemptedKeys=new Set(),onCandidate}={})=>{
     if(typeof reserveCandidate!=='function'||!Number.isInteger(remainingCandidates)||remainingCandidates<1)throw new TypeError('invalid_circuit_budget');
     const shaping=circuitShapingPlaces(registeredPlaces,request.intent.activityType);
@@ -246,7 +246,8 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
           omittedPlaceIds:places.filter(p=>failed.has(p.id)&&!selectedPlaceIds.includes(p.id)).map(p=>p.id),
           shapingTargets:candidate.stops.filter(p=>p.routingRole==='shaping').map(p=>({id:p.id,coordinate:p.coordinate,source:p.source,
             pathSources:p.access.evidence.filter(e=>e.id!==p.id).map(({nodeIds,...source})=>source)})),
-          ...(candidate.legRepair?{legAlternatives:{legIndices:[...candidate.legRepair.legIndices],source:'graphhopper_alternative_route'}}:{})}};
+          ...(candidate.legRepair?.legIndices?.length?{legAlternatives:{legIndices:[...candidate.legRepair.legIndices],source:'graphhopper_alternative_route'}}:{}),
+          ...(candidate.legRepair?.extendedAt?{loopExtension:{placeId:candidate.legRepair.extendedAt,source:'graphhopper_round_trip'}}:{})}};
     };
     const prefersTrails=['hiking','trailRunning'].includes(request.intent.activityType);
     const loop = request.intent.routeType === 'loop';
@@ -294,6 +295,35 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
       return {stops:candidate.stops,key:`${candidate.key}#legs${legs.join('-')}`,shaped:false,
         legRepair:{original:measured,legIndices:legs,response:{...response,paths:[path]}}};
     };
+    // A walking loop far below the requested distance: a GraphHopper round trip inserted at the
+    // stop farthest from the start (then the next one), one probe per try.
+    let extensionTried=false;
+    const planExtension=async(candidate,measured,calls)=>{
+      extensionTried=true;
+      const response=responseOf(measured),path=response?.paths?.[0];
+      const missing=extensionDistance(request,path);
+      if(!loopExtension||shaping.length||!prefersTrailWays(request)||!candidate.stops.length||missing===null)return null;
+      const bounds=legBoundaries(path,candidate.stops.length+2);
+      if(!bounds)return null;
+      // The stop farthest from the start leaves the town behind. GraphHopper's round trip length
+      // varies with the seed, so a second try uses another seed with the asked length scaled by
+      // how far the first one missed.
+      const farthest=candidate.stops.map((p,i)=>({p,at:bounds[i+1],d:distanceMeters(request.anchor,routingTargetForPlace(p))})).sort((a,b)=>b.d-a.d)[0];
+      const [longitude,latitude]=path.points.coordinates[farthest.at];
+      let ask=missing;
+      for(let attempt=0;attempt<Math.min(LOOP_EXTENSION.seeds.length,calls)&&used<limit;attempt++) {
+        if(!reserve(candidate.stops))break;
+        let loops;
+        try{loops=await loopExtension({request,at:{latitude,longitude},distanceMeters:ask,seed:LOOP_EXTENSION.seeds[attempt]},{signal});}
+        catch{if(signal?.aborted)throw cancelled();break;}
+        const chosen=chooseLoopExtension({request,path,at:farthest.at,loops});
+        if(chosen)return {stops:candidate.stops,key:`${candidate.key}#extend:${farthest.p.id}`,shaped:false,
+          legRepair:{original:measured,legIndices:[],extendedAt:farthest.p.id,insertedMeters:chosen.insertedMeters,response:{...response,paths:[chosen.path]}}};
+        const got=loops[0]?.distance;
+        if(got>0)ask=Math.max(LOOP_EXTENSION.minimumMeters,ask*missing/got);
+      }
+      return null;
+    };
     // A planned repair is checked even when its probes used the last call.
     while(used<limit||repair) {
       if(signal?.aborted)throw cancelled();
@@ -320,7 +350,8 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
       let measured;
       // A repaired route is checked from its stitched GraphHopper pieces, without another call.
       const measure=candidate.legRepair?createDynamicItineraryRouter({provider:{route:async()=>structuredClone(candidate.legRepair.response)}}):route;
-      try{measured=await measure({request,places:candidate.stops,...(candidate.roundTrip?{roundTrip:candidate.roundTrip}:{})},{signal});}
+      try{measured=await measure({request,places:candidate.stops,...(candidate.roundTrip?{roundTrip:candidate.roundTrip}:{}),
+        ...(candidate.legRepair?.insertedMeters?{insertedRoundTripMeters:candidate.legRepair.insertedMeters}:{})},{signal});}
       catch(error) {
         if(best && !signal?.aborted && ['routing_unavailable','route_timed_out','routing_rate_limited','research_budget_exhausted'].includes(error.code))return best.result;
         if(tryingWaterfall&&!signal?.aborted&&['routing_unavailable','route_timed_out','routing_rate_limited'].includes(error.code))break;
@@ -432,6 +463,11 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
       }
       // Provider missing connection does not identify the inaccessible point.
       // Try a distinct sourced circuit, never silently delete a required stop.
+      // Too short a loop cannot be fixed by another leg; extend it first.
+      if(['excessive_backtracking','soft_distance_deviation'].includes(measured.reasonCode)&&!best&&!extensionTried&&!candidate.legRepair) {
+        repair=await planExtension(candidate,measured,limit-used);
+        if(repair)continue;
+      }
       if(measured.reasonCode==='excessive_backtracking'&&!best&&!repairTried) {
         repair=await planRepair(candidate,measured,'repeat',limit-used);
         if(repair)continue;

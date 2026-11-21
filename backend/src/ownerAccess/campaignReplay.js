@@ -99,8 +99,9 @@ export async function replayCampaignCapture(events){
     if(event.type==='routing_sources')input=event;
     if(event.type==='provider_dispatch')payload=event.payload;
     if(event.type==='provider_response'){
-      // A leg-repair probe (alternatives for one leg) is not an itinerary measurement.
-      if(!input&&payload?.algorithm==='alternative_route'&&payload.points?.length===2){payload=null;continue;}
+      // A repair probe (alternatives for one leg, or a round trip inserted at a stop) is not an
+      // itinerary measurement.
+      if(!input&&((payload?.algorithm==='alternative_route'&&payload.points?.length===2)||(payload?.algorithm==='round_trip'&&payload.points?.length===1))){payload=null;continue;}
       if(!input||!payload)fail();
       const replay=createDynamicItineraryRouter({now:()=>Math.max(...input.places.filter(p=>p.source?.provider==='wikidata').map(p=>Date.parse(p.source.retrievedAt)),Date.parse('1970-01-01T00:00:00Z')),provider:{route:async request=>{
         if(JSON.stringify(request.points.map(p=>[p.longitude,p.latitude]))!==JSON.stringify(payload.points))fail();return structuredClone(event.response);
