@@ -1,5 +1,5 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
-import {distanceMeters,safeLabel,validCoordinate} from './places.js';
+import {distanceMeters,safeLabel,validCoordinate,withinPlaceCorridor} from './places.js';
 import {WIKIDATA_PLACE_LIMITS,WIKIDATA_USER_AGENT} from './wikidataPlaces.js';
 
 // Area discovery from the Wikidata Query Service for kinds that OpenStreetMap
@@ -60,11 +60,11 @@ export function parseWikidataAreaPlaces(payload,request,kind,now=Date.now(),lang
   for(const [id,group] of items) {
     if(new Set(group.map(r=>[value(r,'lat'),value(r,'lon'),value(r,'prec')].join('|'))).size!==1)continue;
     const row=group[0];
-    const latitude=Number(value(row,'lat')),longitude=Number(value(row,'lon')),precision=Number(value(row,'prec'));
+    const latitude=Number(value(row,'lat')??NaN),longitude=Number(value(row,'lon')??NaN),precision=Number(value(row,'prec'));
     const coordinate={latitude,longitude};
     if(value(row,'globe')!=='http://www.wikidata.org/entity/Q2'||!validCoordinate(coordinate)||!Number.isFinite(precision)||precision<=0)continue;
     const precisionMeters=Math.ceil(precision*111320*Math.hypot(1,Math.cos(latitude*Math.PI/180)));
-    if(precisionMeters>WIKIDATA_PLACE_LIMITS.maximumCoordinatePrecisionMeters||distanceMeters(request.anchor,coordinate)>request.radiusMeters)continue;
+    if(precisionMeters>WIKIDATA_PLACE_LIMITS.maximumCoordinatePrecisionMeters||distanceMeters(request.anchor,coordinate)>request.radiusMeters||!withinPlaceCorridor(request,coordinate))continue;
     const types=(value(row,'types')??'').split(' ').map(t=>t.match(ENTITY)?.[1]);
     if(!types.length||types.some(t=>!t)||types.some(t=>EXCLUDED_CLASSES.has(t)))continue;
     const revision=integer(value(row,'rev')),links=integer(value(row,'links')),modified=Date.parse(value(row,'mod'));
@@ -94,13 +94,13 @@ export function createWikidataAreaSearch({fetchImpl=globalThis.fetch,now=Date.no
     maximumErrorResponseBytes:4096,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
   return {
     supports:kind=>Object.hasOwn(WIKIDATA_AREA_CLASSES,kind),
-    async search({anchor,radiusMeters,kinds,perKind,language},{signal}={}) {
+    async search({kinds,perKind,language,...request},{signal}={}) {
       const asked=kinds.filter(k=>Object.hasOwn(WIKIDATA_AREA_CLASSES,k));
       const answers=await Promise.all(asked.map(async kind=>{
         if(down)return {failed:true};
         try{
-          const payload=await read(buildWikidataAreaQuery({anchor,radiusMeters,kind}),signal);
-          return {value:parseWikidataAreaPlaces(payload,{anchor,radiusMeters},kind,now(),language==='de'?'de':'en').slice(0,perKind)};
+          const payload=await read(buildWikidataAreaQuery({...request,kind}),signal);
+          return {value:parseWikidataAreaPlaces(payload,request,kind,now(),language==='de'?'de':'en').slice(0,perKind)};
         }catch(error){
           if(signal?.aborted||!unavailable.has(error?.code))throw error;
           // A timeout or overload is a missing subset; a rate limit closes the service for this request.

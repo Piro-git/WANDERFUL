@@ -60,7 +60,46 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    still fails keeps reporting the left-out stop as unreached, so the model does not pick it again,
    and names the stops of that measurement (`measuredPlaceIds`, Greptile review).
    Merged with main after PR #32. `npm test`: 2400 tests, 2382 passed, 0 failed, 18 skipped.
-   After deploy: rerun Utrecht, Münster and Salzburg.
+   Merged and deployed as `9ecd4b9`. Rerun 2026-11-20 (`docs/route-quality/bike-after-pr33-20261120/`):
+   0/3 routed. Utrecht ran out of place resolutions before routing; Münster's single stop was 139 m
+   off the bike network (a loop keeps two stops, so no trim) and then timed out; Salzburg's stops were
+   139–531 m off. Next: route a ride to the nearest bike-routable point of a stop and report the
+   remaining walk honestly, instead of rejecting stops more than 100 m away.
+   Branch `codex/bike-stop-approach` (not deployed): a ride's stop 100–400 m off the bike network is
+   routed once more to the point where GraphHopper itself joined it to the network (`snapped_waypoints`),
+   before any stop is left out. The stop is never reported as reached: `stopVisits` names
+   `targetKind: bike_network_point`, that point and the straight-line distance, plus a limitation.
+   Opt-in only: the request field `clientFeatures: ["bike_stop_approach"]`, because the shipped app
+   rejects any stop more than 100 m from the route. The new app sends it for rides, checks the point
+   and the distance, and shows "The ride reaches the nearest rideable point, N m from this stop in a
+   straight line". Bench: `--client-feature bike_stop_approach`. `npm test`: 2404 tests, 2386 passed,
+   0 failed, 18 skipped. iOS: DynamicResearchPlanningClientTests and RoutePlanningEvidenceTests 40/41;
+   the one failure, `testNativeConditionCardsRenderAtStandardAndAccessibilitySizes`, crashed with a
+   signal trap in a cloned simulator and its serial rerun could not start (simulator service died); it
+   renders condition cards this branch does not touch. After deploy: rerun Münster and Salzburg with
+   the flag; Utrecht's resolution budget is a separate issue.
+   Review fixes (Greptile): wish coverage no longer counts a stop reached only at its bike-network
+   point as a met wish; it is reported `not_on_route` / `routing_failed` with its measured distance and
+   is not offered again as a repair. Saved routes re-check a stored approach: the route must be a ride
+   and the point must lie on the saved path. `npm test`: 2405 tests, 2387 passed, 0 failed. iOS
+   (DynamicResearchPlanningClient, SavedRouteStore, WikimediaCommonsPhotoResolver, RoutePlanningEvidence):
+   113 passed, 1 failed. The failure is the existing `testNativeConditionCardsRenderAtStandardAndAccessibilitySizes`,
+   which crashes on a SwiftUI environment value its host does not inject; that view is untouched here.
+   Merged as `4e5178b` and deployed. Rerun with the flag (`docs/route-quality/bike-after-pr34-20261120/`):
+   Münster and Salzburg both routed (55.3 km, 66.5 km). Salzburg was accepted on the network-point retry
+   of the same stops; Münster's single-stop loop retraced itself, the model then added stops.
+   Next: the iOS app needs a build with this branch's client change to get the behaviour in the app;
+   Utrecht's resolution budget; Phase 3 round-trip fan for single-stop loops.
+   Utrecht (branch `claude/utrecht-routing-budget`): the production log of the 2026-11-20 run showed
+   `diagnosticBudget: resolutions 3/3` with 2 places already found and 0 routes. A fourth
+   `resolve_named_place` ended the whole plan. A model lookup (search or name resolution) past its
+   budget now returns `lookup_budget_exhausted` as tool feedback, with the instruction to route with
+   the places already found; the diagnostic budget stays recorded if the plan still fails. A required
+   name skipped this way is never invented. Review fix: the model marks names required by default, so
+   only a name the user gave (`mustVisitPlaces`) stays a requirement, reported `not_checked` /
+   `not_searched` (not a source outage); a model-chosen name is simply not added and cannot block the
+   plan. With both lookup budgets spent the model is offered only `route_itinerary`. `npm test`: 2415
+   tests, 2397 passed, 0 failed. Next after deploy: rerun Utrecht on the lane.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
 4. Run the remaining 14 bike baseline cases on the lane over the next days.
 

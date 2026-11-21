@@ -1659,6 +1659,7 @@ enum IntentDebugFormatter {
 struct TrailRoute: Identifiable, Hashable {
     var routeStays: RouteStays? = nil
     var dynamicWebResearch: DynamicWebResearch? = nil
+    var dynamicWebResearchStatus: DynamicWebResearchStatus? = nil
     var localConditions: RouteLocalConditions? = nil
     var dynamicResearchStops: [DynamicResearchStop] = []
     var dynamicResearchExplanation: String? = nil
@@ -1791,6 +1792,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.routeStays = routeStays
         result.localConditions = localConditions
         result.dynamicWebResearch = dynamicWebResearch
+        result.dynamicWebResearchStatus = dynamicWebResearchStatus
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.researchComparisonLabels = researchComparisonLabels
@@ -1830,6 +1832,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.routeStays = routeStays
         result.localConditions = localConditions
         result.dynamicWebResearch = dynamicWebResearch
+        result.dynamicWebResearchStatus = dynamicWebResearchStatus
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.researchComparisonLabels = researchComparisonLabels
@@ -1875,6 +1878,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.routeStays = routeStays
         result.localConditions = localConditions
         result.dynamicWebResearch = dynamicWebResearch
+        result.dynamicWebResearchStatus = dynamicWebResearchStatus
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.researchComparisonLabels = researchComparisonLabels

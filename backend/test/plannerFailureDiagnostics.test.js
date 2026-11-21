@@ -75,9 +75,9 @@ test('diagnostic projection closes every new field and counters',()=>{
  assert.deepEqual(rows,[{event:'llm_first_planning_completed',diagnosticCode:'planner_unexpected_failure',diagnosticStage:'planner_search'}]);
 });
 
-test('lookup budget failures identify the bounded resource and tool',async()=>{
+test('a search past its budget is model feedback and stays visible in the failure diagnosis',async()=>{
  const turns=[response([call()]),response([call('s2','search_places',{radiusMeters:2000,kinds:['peak']})]),response([call('s3','search_places',{radiusMeters:3000,kinds:['lake']})])];
- const {d,searches}=await failure(turns);assert.equal(searches,2);assert.equal(d.diagnosticCode,'research_budget_exhausted');assert.equal(d.diagnosticStage,'planner_lookup_budget');assert.equal(d.diagnosticTool,'search_places');assert.equal(d.diagnosticBudget,'searches');assert.equal(d.diagnosticBudget_used,2);
+ const {d,searches}=await failure(turns);assert.equal(searches,2);assert.equal(d.diagnosticCode,'model_did_not_finish_route');assert.equal(d.diagnosticBudget,'searches');assert.equal(d.diagnosticBudget_used,2);assert.equal(d.diagnosticBudget_limit,2);
 });
 test('ambiguous and absent named identities remain unavailable, never routing invented IDs',async()=>{
  for(const state of ['ambiguous','no_match_in_region']){

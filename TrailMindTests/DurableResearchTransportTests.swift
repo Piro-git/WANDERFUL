@@ -128,6 +128,53 @@ final class DurableResearchTransportTests: XCTestCase {
             XCTAssertEqual(ResearchTransportProtocol.sent().count,1)
         }
     }
+
+    func testResearchFailuresShowTheLocalizedBackendMessage() async throws {
+        for (status, code, language, message) in [
+            (422, "research_no_acceptable_route", AppLanguage.german,
+             "Die geprüften Rundrouten konnten die gewünschten Stopps auf dem Wegenetz für diese Aktivität nicht erreichen. Versuche andere Stopps oder einen anderen Startpunkt."),
+            (503, "research_unavailable", .english,
+             "Map sources could not check nearby highlights for this loop. Try again or name a mapped stop.")
+        ] {
+            let data = try JSONSerialization.data(withJSONObject: ["error": ["code": code, "message": message]])
+            ResearchTransportProtocol.reset([.http(status, data)])
+            do {
+                _ = try await client(RouteSessionService(opener: ResearchSessionOpener())).plan(prompt: "Village loop",
+                    request: request, start: start, end: nil, context: .unspecified, language: language)
+                XCTFail("Expected a research failure")
+            } catch {
+                XCTAssertEqual(PlannerViewModel.userMessage(for: error), message)
+                XCTAssertEqual(PlannerViewModel.recoveryKind(for: error, stage: .routing), .routing)
+            }
+            XCTAssertEqual(ResearchTransportProtocol.sent().count, 1)
+        }
+    }
+
+    func testResearchFailuresWithoutAMessageAndOtherErrorsUseExistingCopy() async throws {
+        let cases: [(Int, String, String?, OutdoorAdventurePlanningClientFailure)] = [
+            (422, "research_no_acceptable_route", nil, .noAcceptableRoute),
+            (503, "research_unavailable", nil, .unavailable),
+            (503, "research_unavailable", " ", .unavailable),
+            (422, "unsupported", "Unrelated server text", .rejected),
+            (503, "feature_unavailable", "Unrelated server text", .unavailable)
+        ]
+        for (status, code, message, fallback) in cases {
+            var failure = ["code": code]
+            failure["message"] = message
+            let data = try JSONSerialization.data(withJSONObject: ["error": failure])
+            ResearchTransportProtocol.reset([.http(status, data)])
+            do {
+                _ = try await client(RouteSessionService(opener: ResearchSessionOpener())).plan(prompt: "Village loop",
+                    request: request, start: start, end: nil, context: .unspecified)
+                XCTFail("Expected a research failure")
+            } catch {
+                XCTAssertEqual(error as? OutdoorAdventurePlanningClientFailure, fallback)
+                XCTAssertEqual(PlannerViewModel.userMessage(for: error), PlannerViewModel.userMessage(for: fallback))
+            }
+            XCTAssertEqual(ResearchTransportProtocol.sent().count, 1)
+        }
+    }
+
     func testSavedRouteRecheckBindsExactGeometryAndPlannedDate() async throws {
         let route = try BackendDynamicResearchPlanningClient.validate(successfulFixture(), request: request,
             start: start, end: nil, context: .unspecified).suggestion.route

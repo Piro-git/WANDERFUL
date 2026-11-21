@@ -1,6 +1,8 @@
 import {validCoordinate} from './places.js';
 import {UNDERSTANDING_COMPANIONS,WISH_KINDS} from '../intentSchema.js';
 import {BIKE_TYPES} from '../routing/cycling/bikeType.js';
+// bike_stop_approach: a ride may reach a stop off the bike network at its nearest rideable point.
+export const CLIENT_FEATURES=Object.freeze(['bike_stop_approach']);
 const fail=()=>{throw Object.assign(new TypeError('invalid_request'),{code:'invalid_request'});};
 function fields(value,required,optional=[]) {
   if(!value||typeof value!=='object'||Array.isArray(value)||required.some(k=>!Object.hasOwn(value,k))||Object.keys(value).some(k=>![...required,...optional].includes(k)))fail();
@@ -29,7 +31,10 @@ function understanding(value) {
 }
 export function validateDynamicRequest(body) {
   if(Buffer.byteLength(JSON.stringify(body)??'')>16384)fail();
-  fields(body,['schemaVersion','prompt','anchor','end','intent','constraints','parserSource'],['researchMode','locationName','endLocationName','plannedStartAt','preferences','locale','understanding']);
+  fields(body,['schemaVersion','prompt','anchor','end','intent','constraints','parserSource'],['researchMode','locationName','endLocationName','plannedStartAt','preferences','locale','understanding','clientFeatures']);
+  // Response shapes a newer client can verify. Older clients omit it and keep the stricter shape.
+  if(body.clientFeatures!==undefined&&(!Array.isArray(body.clientFeatures)||body.clientFeatures.length>CLIENT_FEATURES.length||
+    new Set(body.clientFeatures).size!==body.clientFeatures.length||body.clientFeatures.some(x=>!CLIENT_FEATURES.includes(x))))fail();
   // Explicit UI language only; omitted by older clients means English instructions.
   if(body.locale!==undefined&&!['en','de'].includes(body.locale))fail();
   if(body.schemaVersion!==3||body.parserSource!=='remoteAI'||typeof body.prompt!=='string'||!body.prompt.trim()||body.prompt.length>4000||body.prompt.includes('\u0000'))fail();

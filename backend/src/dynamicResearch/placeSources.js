@@ -1,112 +1,128 @@
-import {createDynamicPlaceSearch,createNamedPlaceResolver,buildPlaceSearch,buildNamedPlaceSearch,validCoordinate,PLACE_LIMITS} from './places.js';
-import {createWikidataNamedPlaceResolver} from './wikidataPlaces.js';
+import {createDynamicPlaceSearch,createNamedPlaceResolver,buildPlaceSearch,buildNamedPlaceSearch,PLACE_LIMITS} from './places.js';
+import {createWikidataNamedPlaceResolver,WIKIDATA_PLACE_LIMITS} from './wikidataPlaces.js';
 import {assertOverpassSourceReady} from '../ownerAccess/overpassSourceFetch.js';
 import {createGeoapifyPlaceSource} from './geoapifyPlaces.js';
 import {createWikidataAreaSearch} from './wikidataAreaPlaces.js';
 import {placeCoverage} from './placeCoverage.js';
-import {ALL_PLACE_KINDS,STAY_PLACE_KINDS,mergePlaceRecords} from './worldwidePlaces.js';
+import {STAY_PLACE_KINDS,mergePlaceRecords} from './worldwidePlaces.js';
 
 export const MAP_SOURCE_SLOT_MS=3000;
-async function mapSlot(work,signal){
+export const OVERPASS_PLACE_SLOT_MS=8000;
+async function mapSlot(work,signal,slotMs=MAP_SOURCE_SLOT_MS){
  const controller=new AbortController(),abort=()=>controller.abort();
  signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
- let expired=false,stop;const timer=setTimeout(()=>{expired=true;controller.abort();},MAP_SOURCE_SLOT_MS);
+ let expired=false,stop;const timer=setTimeout(()=>{expired=true;controller.abort();},slotMs);
  const cancelled=new Promise((_,reject)=>{stop=()=>reject(Object.assign(new Error('map_source_stopped'),{code:signal?.aborted?'cancelled':expired?'timed_out':'cancelled'}));controller.signal.addEventListener('abort',stop,{once:true});if(controller.signal.aborted)stop();});
  try{return await Promise.race([Promise.resolve().then(()=>{controller.signal.throwIfAborted();return work(controller.signal);}),cancelled]);}
  finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);controller.signal.removeEventListener('abort',stop);controller.abort();}
 }
-// The public Overpass gateway also refuses shared cloud egress (403/406) while
-// overloaded. The query is built from fixed predicates only, so a refusal is a
-// source outage, not a planner error.
-const outage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
-const invalidSearch=()=>{throw Object.assign(new TypeError('invalid_place_evidence'),{code:'invalid_place_evidence'});};
+const outage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing',
+ 'invalid_response','invalid_content_type','redirect_rejected','response_too_large'].includes(error?.code)||
+ error?.code==='invalid_place_evidence'&&['planner_search_response','planner_resolve_response'].includes(error.privateResearchStage);
 const stayKinds=new Set(STAY_PLACE_KINDS);
-// The Supabase copy answers only the kinds that places.js maps to OSM tags.
-const mappedKind=kind=>{try{buildPlaceSearch({anchor:{latitude:0,longitude:0},radiusMeters:1000,kinds:[kind]});return true;}catch{return false;}};
-function validWorldwideSearch(request){
- if(!validCoordinate(request?.anchor)||!Number.isInteger(request.radiusMeters)||request.radiusMeters<250||request.radiusMeters>PLACE_LIMITS.maximumRadiusMeters||
-  !Array.isArray(request.kinds)||request.kinds.length<1||request.kinds.length>6||new Set(request.kinds).size!==request.kinds.length||
-  request.kinds.some(k=>!ALL_PLACE_KINDS.includes(k))||request.language!==undefined&&!['de','en'].includes(request.language))invalidSearch();
-}
-// A category outage is not evidence that no places exist. Only a separately
-// source-verified named record can populate the planner after that outage.
-// With a Geoapify key, the Supabase copy stays the source inside its coverage
-// (placeCoverage.js); elsewhere Geoapify's OSM records and Wikidata items are
-// searched in parallel and merged. Without the key nothing changes.
+
 export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Date.now,selfHosted=null,geoapify=null}={}){
- const search=createDynamicPlaceSearch({fetchImpl,userAgent,now,selfHosted});
- const resolve=createNamedPlaceResolver({fetchImpl,userAgent,now,selfHosted});
+ const options={fetchImpl,userAgent,now};
+ const regional={search:createDynamicPlaceSearch({...options,selfHosted}),resolve:createNamedPlaceResolver({...options,selfHosted})};
+ const overpass={search:createDynamicPlaceSearch(options),resolve:createNamedPlaceResolver(options)};
+ const waterfallOverpass={search:overpass.search};
+ const osm=geoapify?createGeoapifyPlaceSource({fetchImpl,apiKey:geoapify.apiKey,now}):null;
+ const items=createWikidataAreaSearch({fetchImpl,now});
  const wikidata=createWikidataNamedPlaceResolver({fetchImpl,now});
- const world=geoapify?{osm:createGeoapifyPlaceSource({fetchImpl,apiKey:geoapify.apiKey,now}),items:createWikidataAreaSearch({fetchImpl,now})}:null;
- let mapUnavailable=false,discoveryUnavailable=false;
- const mapped=(request,options)=>mapSlot(signal=>search(request,{...options,signal}),options?.signal)
-  .catch(error=>{if(options?.signal?.aborted||!outage(error))throw error;mapUnavailable=true;return null;});
- const coverage=request=>selfHosted&&!mapUnavailable?placeCoverage(request):'outside';
- const worldwide=async(request,kinds,options)=>{
-  const perKind=Math.floor(PLACE_LIMITS.maximumPlaces/request.kinds.length);
-  const input={anchor:request.anchor,radiusMeters:request.radiusMeters,kinds,perKind,language:request.language};
-  const [osm,items]=await Promise.all([world.osm.search(input,options),world.items.search(input,options)]);
-  return {attempted:osm.attempted||items.attempted,answered:osm.answered||items.answered,groups:[osm.records,items.records]};
+ const down=new Set();
+ let unavailableKinds=[],discoveryUnavailable=false,focusedWaterfall=null;
+ // Source failures are scoped to this request and never suppress a different source.
+ const read=async(source,method,request,options,slotMs=MAP_SOURCE_SLOT_MS)=>{
+  if(down.has(source))return null;
+  try{return await mapSlot(signal=>source[method](request,{...options,signal}),options?.signal,slotMs);}
+  catch(error){
+   if(options?.signal?.aborted||!(outage(error)||source===wikidata&&error?.code==='invalid_place_evidence'))throw error;
+   down.add(source);return null;
+  }
  };
- async function worldwideSearch(request,options){
-  validWorldwideSearch(request);
+ const coverage=request=>selfHosted?placeCoverage(request):'outside';
+ async function search(request,options){
+  buildPlaceSearch(request);
+  if(request.language!==undefined&&!['de','en'].includes(request.language))
+   throw Object.assign(new TypeError('invalid_place_evidence'),{code:'invalid_place_evidence'});
+  options?.signal?.throwIfAborted();
   const area=coverage(request);
-  const copyKinds=area==='outside'?[]:request.kinds.filter(mappedKind);
-  // Inside the copy only kinds it cannot answer go elsewhere; across its border
-  // every highlight kind is also searched outside. Stays need OSM versions.
-  const elsewhere=fallback=>request.kinds.filter(k=>!stayKinds.has(k)&&(fallback||area!=='inside'||!copyKinds.includes(k)));
-  const [copy,other]=await Promise.all([copyKinds.length?mapped({...request,kinds:copyKinds},options):null,
-   elsewhere(false).length?worldwide(request,elsewhere(false),options):null]);
-  let groups=[copy??[],...(other?.groups??[])],attempted=copyKinds.length>0||!!other?.attempted,answered=copy!==null&&copyKinds.length>0||!!other?.answered;
-  if(copyKinds.length&&copy===null&&area==='inside') {
-   // Supabase outage inside its own area: the worldwide sources cover it too.
-   const missing=elsewhere(true).filter(k=>copyKinds.includes(k));
-   if(missing.length){const late=await worldwide(request,missing,options);groups=[...groups,...late.groups];attempted||=late.attempted;answered||=late.answered;}
-  }
-  if(!attempted) {
-   // No source here holds these kinds (stays outside the copy). That is not an
-   // empty area; the caller reports the lookup as unavailable.
-   if(request.kinds.every(k=>stayKinds.has(k)))throw Object.assign(new Error('place_kinds_not_covered'),{code:'coverage_unavailable'});
-   return [];
-  }
-  discoveryUnavailable=!answered;
-  return answered?mergePlaceRecords(request,groups):[];
+  const copyKinds=area==='outside'?[]:request.kinds;
+  const highlightKinds=request.kinds.filter(k=>!stayKinds.has(k));
+  if(!highlightKinds.length&&(selfHosted||osm)&&area==='outside')
+   throw Object.assign(new Error('place_kinds_not_covered'),{code:'coverage_unavailable'});
+  const perKind=Math.floor(PLACE_LIMITS.maximumPlaces/request.kinds.length);
+  const worldwide=async kinds=>{
+   if(!kinds.length)return {groups:[],answeredKinds:[]};
+   const input={...request,kinds,perKind};
+   // Start a matching, small OSM category query independently of other providers.
+   // A broad Overpass timeout must not prevent this one bounded waterfall read.
+   let focused=null;
+   if(options?.focusWaterfall&&kinds.includes('waterfall')) {
+    const target={...request,kinds:['waterfall']};
+    const key=JSON.stringify([target.anchor,target.radiusMeters,target.corridor??null,target.language??null]);
+    if(!focusedWaterfall)focusedWaterfall={key,answer:read(waterfallOverpass,'search',target,options,OVERPASS_PLACE_SLOT_MS)};
+    if(focusedWaterfall.key===key)focused=focusedWaterfall.answer;
+   }
+   const generalKinds=focused?kinds.filter(kind=>kind!=='waterfall'):kinds;
+   const general=async()=>{
+    const [distributed,entities,publicOsm]=await Promise.all([
+     osm?.search(input,options),items.search(input,options),
+     osm||!generalKinds.length?null:read(overpass,'search',{...request,kinds:generalKinds},options,OVERPASS_PLACE_SLOT_MS)
+    ]);
+    if(!osm)return {groups:[publicOsm??[],entities.records],
+     answeredKinds:[...(publicOsm?generalKinds:[]),...entities.records.map(place=>place.category)]};
+    // A Wikidata record cannot stand in for checking a separately mapped waterfall.
+    const remaining=generalKinds.filter(kind=>!distributed.records.some(p=>p.category===kind)&&
+     (kind==='waterfall'||!entities.records.some(p=>p.category===kind)));
+    const mapped=remaining.length?await read(overpass,'search',{...request,kinds:remaining},options,OVERPASS_PLACE_SLOT_MS):null;
+    return {groups:[distributed.records,mapped??[],entities.records],answeredKinds:[...(distributed.answeredKinds??[]),
+     ...entities.records.map(place=>place.category),...(mapped?remaining:[])]};
+   };
+   const [other,waterfalls]=await Promise.all([general(),focused]);
+   const waterfallKinds=waterfalls?['waterfall']:[];
+   return {groups:[...other.groups,waterfalls??[]],answeredKinds:[...other.answeredKinds,...waterfallKinds]};
+  };
+  // A healthy search wholly inside the imported region retains its exact order and results.
+  const [copy,other]=await Promise.all([copyKinds.length?read(regional,'search',{...request,kinds:copyKinds},options):null,
+   area==='inside'?null:worldwide(highlightKinds)]);
+  const fallback=area==='inside'&&!copy?await worldwide(highlightKinds):null;
+  const publicStays=!selfHosted&&!osm?request.kinds.filter(k=>stayKinds.has(k)):[];
+  const stays=publicStays.length?await read(overpass,'search',{...request,kinds:publicStays},options,OVERPASS_PLACE_SLOT_MS):null;
+  const answered=new Set([...(copy&&area==='inside'?copyKinds:[]),...(other?.answeredKinds??[]),
+   ...(fallback?.answeredKinds??[]),...(stays?publicStays:[])]);
+  unavailableKinds=request.kinds.filter(k=>!answered.has(k));
+  discoveryUnavailable=unavailableKinds.length===request.kinds.length;
+  return area==='inside'&&copy?copy:mergePlaceRecords(request,[copy,...(other?.groups??[]),...(fallback?.groups??[]),stays]);
  }
- async function worldwideResolve(request,options){
+ async function resolve(request,options){
+  buildNamedPlaceSearch(request);
+  options?.signal?.throwIfAborted();
   const area=coverage(request);
-  if(area!=='outside') {
-   const found=await mapSlot(signal=>resolve(request,{...options,signal}),options?.signal)
-    .catch(error=>{if(options?.signal?.aborted||!outage(error))throw error;mapUnavailable=true;return null;});
-   if(found&&(area==='inside'||found.state!=='no_match_in_region'))return found;
-  }
-  const osm=await world.osm.resolve(request,options);
-  if(osm&&osm.state!=='no_match_in_region')return osm;
-  return wikidata.resolve(request,options);
+  const copy=area==='outside'?null:await read(regional,'resolve',request,options);
+  if(copy&&(area==='inside'||copy.state!=='no_match_in_region'))return copy;
+  const distributed=await osm?.resolve(request,options);
+  if(distributed?.state==='resolved')return distributed;
+  const mapped=await read(overpass,'resolve',request,options,OVERPASS_PLACE_SLOT_MS);
+  if(mapped?.state==='ambiguous'||distributed?.state==='ambiguous')return {state:'ambiguous'};
+  if(mapped?.state==='resolved')return mapped;
+  const entity=await read(wikidata,'resolve',request,options,WIKIDATA_PLACE_LIMITS.resolutionMs);
+  if(entity&&entity.state!=='no_match_in_region')return entity;
+  if(mapped)return {state:'no_match_in_region'};
+  return {state:'unavailable'};
  }
  return {
-  state:()=>(world?discoveryUnavailable:mapUnavailable)?'named_fallback':'mapped_discovery',
-  async search(request,options){
-   if(world)return worldwideSearch(request,options);
-   buildPlaceSearch(request);if(mapUnavailable)return [];
-   try{return await mapSlot(signal=>search(request,{...options,signal}),options?.signal);}
-   catch(error){if(options?.signal?.aborted||!outage(error))throw error;mapUnavailable=true;return [];}
-  },
-  async resolve(request,options){
-   buildNamedPlaceSearch(request);
-   if(world)return worldwideResolve(request,options);
-   if(!mapUnavailable){
-    try{return await mapSlot(signal=>resolve(request,{...options,signal}),options?.signal);}
-    catch(error){if(options?.signal?.aborted||!outage(error))throw error;mapUnavailable=true;}
-   }
-   return wikidata.resolve(request,options);
-  },
+  state:()=>discoveryUnavailable?'named_fallback':'mapped_discovery',
+  unavailableKinds:()=>[...unavailableKinds],
+  isOutsideCopy:request=>coverage(request)==='outside',
+  search,resolve,
   async readiness({signal,onPrivateHealth}={}){
    const controller=new AbortController(),abort=()=>controller.abort();
    signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
    const timer=setTimeout(abort,20000);
    try{
     try{await mapSlot(signal=>assertOverpassSourceReady({fetchImpl,signal,userAgent,now,onPrivateHealth}),controller.signal);return {source:'openstreetmap'};}
-    catch(error){if(controller.signal.aborted||!outage(error))throw error;mapUnavailable=true;}
+    catch(error){if(controller.signal.aborted||!outage(error))throw error;}
     await wikidata.readiness({signal:controller.signal});return {source:'wikidata'};
    }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);controller.abort();}
   }

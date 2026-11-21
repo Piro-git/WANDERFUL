@@ -1,11 +1,13 @@
 import {WISH_KINDS} from '../intentSchema.js';
 import {distanceMeters,validCoordinate,safeLabel} from './places.js';
+import {WATERFALL_APPROACH_KIND,waterfallApproachText} from './waterfallApproach.js';
 
 // Deterministic check of what the user asked to see against the measured route.
 // Only mapped source records and GraphHopper geometry are used: a category is a
 // mapped fact, never a promise of scenery, access, opening hours or safety.
 export const WISH_COVERAGE_LIMITS=Object.freeze({kinds:8,places:3,trails:3,onRouteMeters:100,candidates:3});
 const KINDS=new Set(WISH_KINDS);
+const LEGACY_WATERFALL_WISHES=new Set(['waterfall','waterfalls','wasserfall','wasserfälle']);
 // A wished kind is met by these mapped categories. Kept narrow on purpose: an
 // alpine hut is not evidence of food, so `food` needs a mapped food record.
 const SATISFIES=Object.freeze({hut:['hut','alpine_hut','wilderness_hut']});
@@ -26,7 +28,9 @@ export function requestedWishKinds(request) {
   const explicit=Array.isArray(request?.understanding?.wishKinds)?request.understanding.wishKinds:[];
   const legacy=(Array.isArray(request?.preferences?.desiredFeatures)?request.preferences.desiredFeatures:[])
     .map(f=>typeof f==='string'?f.trim().toLowerCase():'').map(f=>f==='views'?'viewpoint':f);
-  return [...new Set([...explicit,...legacy].filter(k=>KINDS.has(k)))].slice(0,WISH_COVERAGE_LIMITS.kinds);
+  const restated=request?.understanding?.wishes;
+  const hasWaterfallWish=Array.isArray(restated)&&restated.some(wish=>typeof wish==='string'&&LEGACY_WATERFALL_WISHES.has(wish.trim().toLowerCase()));
+  return [...new Set([...explicit,...legacy,...(hasWaterfallWish?['waterfall']:[])].filter(k=>KINDS.has(k)))].slice(0,WISH_COVERAGE_LIMITS.kinds);
 }
 // Kinds the user stated as a requirement: a marked subset of the wished kinds.
 export function requiredWishKinds(request) {
@@ -58,7 +62,9 @@ export function pathProfile(coordinates) {
 function segmentApproach(profile,i,target) {
   const a=profile.points[i],b=profile.points[i+1];
   const k=Math.cos(target.latitude*Math.PI/180)*111320,m=110540;
-  const ax=(a.longitude-target.longitude)*k,ay=(a.latitude-target.latitude)*m,bx=(b.longitude-target.longitude)*k,by=(b.latitude-target.latitude)*m;
+  const wrapLongitude=value=>((value+540)%360)-180;
+  const ax=wrapLongitude(a.longitude-target.longitude)*k,ay=(a.latitude-target.latitude)*m;
+  const bx=ax+wrapLongitude(b.longitude-a.longitude)*k,by=(b.latitude-target.latitude)*m;
   const dx=bx-ax,dy=by-ay,len=dx*dx+dy*dy;
   const t=len>0?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/len)):0;
   return {distance:Math.hypot(ax+t*dx,ay+t*dy),along:profile.along[i]+t*(profile.along[i+1]-profile.along[i])};
@@ -127,10 +133,13 @@ function candidateReason(request,place,{failedPlaces,allowed,attempted}) {
  * mapped / no unique match) or not_checked (not searched or not checkable).
  */
 export function computeWishCoverage({request,selectedPlaces=[],path,places=[],failedPlaces=new Map(),searchedKinds=new Set(),
-  resolutionOutcomes=new Map(),categorySourceUnavailable=false,statistics,attempted=new Map()}) {
+  resolutionOutcomes=new Map(),unavailableKinds=new Set(),categorySourceUnavailable=false,statistics,attempted=new Map(),stopVisits=[]}) {
   const profile=pathProfile(path);
   const allowed=allowedDistanceMeters(request,statistics);
   const selectedIds=new Set(selectedPlaces.map(p=>p.id));
+  // A ride that stops at the nearest rideable point does not reach the stop itself.
+  const approached=new Set(stopVisits.filter(v=>v?.targetKind==='bike_network_point').map(v=>v.placeId));
+  const waterfallApproaches=new Map(stopVisits.filter(v=>v?.targetKind===WATERFALL_APPROACH_KIND).map(v=>[v.waterfallId,v]));
   const stops=[];let from=0;
   for(const place of selectedPlaces) {
     const a=profile&&validCoordinate(visitTarget(place))?approach(profile,visitTarget(place),from):null;
@@ -143,10 +152,19 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
   const passed=p=>{const a=near(p);return a&&a.distance<=WISH_COVERAGE_LIMITS.onRouteMeters?a:null;};
   const byRoute=(x,y)=>(near(x)?.distance??Infinity)-(near(y)?.distance??Infinity)||x.id.localeCompare(y.id);
   const settle=(base,matching)=>{
-    const stop=stops.find(s=>matching(s.place));
+    const stop=stops.find(s=>matching(s.place)&&!approached.has(s.place.id));
     if(stop)return {...base,status:'on_route',reason:null,place:placeView(stop.place,stop.a,'stop')};
-    const pass=others.filter(p=>matching(p)&&passed(p)).sort(byRoute)[0];
+    const pass=others.filter(p=>matching(p)&&!waterfallApproaches.has(p.id)&&passed(p)).sort(byRoute)[0];
     if(pass)return {...base,status:'on_route',reason:null,place:placeView(pass,passed(pass),'passed')};
+    // Reported with its measured distance, never offered again as a repair candidate.
+    const short=stops.find(s=>matching(s.place)&&approached.has(s.place.id));
+    if(short)return {...base,status:'not_on_route',reason:'routing_failed',place:placeView(short.place,near(short.place),'candidate'),candidateIds:[]};
+    const waterfall=others.find(p=>matching(p)&&waterfallApproaches.has(p.id));
+    if(waterfall) {
+      const {placeId,straightLineOffsetMeters}=waterfallApproaches.get(waterfall.id);
+      return {...base,status:'not_on_route',reason:'routing_failed',place:placeView(waterfall,near(waterfall),'candidate'),
+        approach:{reason:'nearest_reachable_point',placeId,straightLineOffsetMeters},candidateIds:[]};
+    }
     const candidates=others.filter(matching).sort(byRoute);
     if(!candidates.length)return null;
     // Prefer a candidate that could still be included over a ruled-out one.
@@ -163,7 +181,7 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
     const base={id:`kind:${kind}`,type:'kind',wish:kind,...(requiredKinds.has(kind)?{required:true}:{})};
     items.push(settle(base,p=>matchesKind(kind,p.category))??
       (searchedKinds.has(kind)?{...base,status:'not_found',reason:'not_mapped_in_search_area',place:null}
-        :{...base,status:'not_checked',reason:categorySourceUnavailable?'source_unavailable':'not_searched',place:null}));
+        :{...base,status:'not_checked',reason:unavailableKinds.has(kind)||categorySourceUnavailable?'source_unavailable':'not_searched',place:null}));
   }
   // Requested destinations: the user's own names, plus names the planner had to
   // treat as required but could not confirm, so a drop is never silent.
@@ -264,6 +282,7 @@ export function openWishParts(coverage) {
   const language=coverage.language==='de'?'de':'en';
   // An open requirement is named before open preferences.
   return coverage.items.filter(i=>i.status!=='on_route').sort((a,b)=>Number(b.required===true)-Number(a.required===true)).map(i=>{
+    if(i.approach)return [wishName(language,i),waterfallApproachText(language,i.place.name,i.approach.straightLineOffsetMeters)];
     const reason=REASONS[language][i.reason]??REASONS[language].not_searched;
     return [wishName(language,i),i.place&&i.type==='kind'?`${i.place.name} ${reason}`:reason];
   });

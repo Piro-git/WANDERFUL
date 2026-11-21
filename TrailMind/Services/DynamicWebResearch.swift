@@ -1,5 +1,10 @@
 import Foundation
 
+/// Explicit status from the planning response. Older results omit it.
+nonisolated enum DynamicWebResearchStatus: String, Codable, Sendable {
+    case unavailable
+}
+
 /// Transient response for the submitting user. Deliberately absent from PersistedRoute.
 nonisolated struct DynamicWebResearch: Decodable, Hashable, Sendable {
     struct Citation: Decodable, Hashable, Sendable {

@@ -65,7 +65,7 @@ enum RouteDetailInsights {
             guard stop.access?.state != .excluded else { return nil }
             let opensMap = mapStopIDs.contains(stop.id)
             return TrailStop(id: stop.id, number: index + 1, name: stop.name, category: stop.category,
-                             alongRouteKilometers: opensMap ? alongRouteKilometers(of: stop.coordinate, on: route.path) : nil,
+                             alongRouteKilometers: opensMap ? alongRouteKilometers(of: stop.routeCoordinate, on: route.path) : nil,
                              opensMap: opensMap)
         }
         if !researched.isEmpty { return researched }
