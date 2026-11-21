@@ -119,3 +119,65 @@ test('a point-to-point walk with a street leg takes a greener alternative within
   assert.equal(detour.result.accepted,true);assert.equal(detour.result.circuitEvidence.legAlternatives,undefined);
   assert.deepEqual(detour.result.path.points.coordinates,[A,S,E]);
 });
+
+test('a loop far below the requested distance gets a GraphHopper round trip inserted at its stop',async()=>{
+  const {createLoopExtensionProbe,extensionDistance}=await import('../src/dynamicResearch/legRepair.js');
+  const R1=[-104.985,40.01,1560],R2=[-104.985,40.025,1600],R3=[-105,40.025,1590];
+  // GraphHopper's own round trip from the stop, with one generated via point of its own.
+  const roundTrip=path([S,R1,R2,R3,S],[2,4]);
+  const longRequest={...request,intent:{...request.intent,targetDistanceKm:7.5}};
+  assert.ok(Math.abs(extensionDistance(longRequest,outAndBack.paths[0])-(7500-outAndBack.paths[0].distance)*0.9)<1e-6);
+  assert.equal(extensionDistance(request,outAndBack.paths[0]),null); // 2.2 km against 2.7 km is not too short
+  let used=0;const asked=[];
+  const router=createDynamicCircuitRouter({route:createDynamicItineraryRouter({provider:{route:async()=>structuredClone(outAndBack)}}),
+    legAlternatives:async()=>[],loopExtension:async input=>{asked.push(input);return [roundTrip];}});
+  const result=await router({request:longRequest,places:[stop],registeredPlaces:[stop],requiredPlaceIds:[]},
+    {remainingCandidates:5,reserveCandidate:()=>{used++;return true;}});
+  assert.equal(result.accepted,true,JSON.stringify(result));assert.equal(used,2);
+  assert.deepEqual(asked.map(a=>[a.at,a.seed]),[[{latitude:S[1],longitude:S[0]},11]]);
+  assert.deepEqual(result.circuitEvidence.loopExtension,{placeId:stop.id,source:'graphhopper_round_trip'});
+  assert.deepEqual(result.path.points.coordinates,[A,S,R1,R2,R3,S,A]);
+  assert.ok(Math.abs(result.statistics.distanceMeters-(outAndBack.paths[0].distance+roundTrip.distance))<0.01);
+  assert.deepEqual(result.selectedPlaceIds,[stop.id]);
+  // The round trip's own via point is not a stop: only the real stop's instruction remains.
+  assert.equal(result.path.instructions.filter(i=>i.sign===5).length,1);
+  // The probe asks GraphHopper for a round trip from the stop's snapped point.
+  let sent;
+  await createLoopExtensionProbe({provider:{route:async r=>{sent=r;return {paths:[]};}}})({request:longRequest,at:{latitude:S[1],longitude:S[0]},distanceMeters:4000,seed:11});
+  assert.equal(sent.algorithm,'round_trip');assert.equal(sent.points.length,1);assert.deepEqual(sent.roundTrip,{distanceMeters:4000,seed:11});
+});
+
+test('the round-trip detour exemption is internal to loops and bounded by the route length',async()=>{
+  const route=createDynamicItineraryRouter({provider:{route:async()=>structuredClone(outAndBack)}});
+  await assert.rejects(route({request:{...request,end:request.anchor,intent:{...request.intent,routeType:'pointToPoint'}},places:[stop],insertedRoundTripMeters:100}),{message:'invalid_round_trip'});
+  await assert.rejects(route({request,places:[stop],insertedRoundTripMeters:-1}),{message:'invalid_round_trip'});
+  assert.equal((await route({request,places:[stop],insertedRoundTripMeters:1e9})).reasonCode,'invalid_statistics');
+});
+
+test('campaign replay also skips a round trip probe',async()=>{
+  const replay=await replayCampaignCapture([
+    {type:'provider_dispatch',attemptId:'00000000-0000-4000-8000-000000000001',payload:{profile:'foot',points:[[S[0],S[1]]],algorithm:'round_trip'}},
+    {type:'provider_response',response:{provider:'graphhopper',paths:returns.slice(0,1)}}]);
+  assert.deepEqual(replay.results,[]);
+  // A probe the provider refused leaves no partial evidence either.
+  const failed=await replayCampaignCapture([
+    {type:'provider_dispatch',attemptId:'00000000-0000-4000-8000-000000000002',payload:{profile:'foot',points:[[S[0],S[1]]],algorithm:'round_trip'}},
+    {type:'provider_failure',code:'routing_rate_limited'}]);
+  assert.deepEqual(failed.results,[]);assert.equal(failed.partialEvidence,false);
+});
+
+test('a rejected loop extension still leaves the leg repair for the original itinerary',async()=>{
+  const R1=[-104.985,40.01,1560],R2=[-104.985,40.025,1600],R3=[-105,40.025,1590];
+  // A round trip of the right length, but on a major road the request rules out.
+  const roundTrip=path([S,R1,R2,R3,S],[2,4]);roundTrip.details.road_class=[[0,4,'primary']];
+  const avoiding={...request,intent:{...request.intent,targetDistanceKm:7.5},constraints:{hardAvoidances:['majorRoads']}};
+  const asked=[];let used=0;
+  const router=createDynamicCircuitRouter({route:createDynamicItineraryRouter({provider:{route:async()=>structuredClone(outAndBack)}}),
+    loopExtension:async()=>{asked.push('extension');return [roundTrip];},legAlternatives:async()=>{asked.push('leg');return returns;}});
+  const result=await router({request:avoiding,places:[stop],registeredPlaces:[stop],requiredPlaceIds:[]},
+    {remainingCandidates:5,reserveCandidate:()=>{used++;return true;}});
+  assert.deepEqual(asked,['extension','leg']);
+  // The leg repair alone leaves the loop too short, so the original rejection stands; it was tried.
+  assert.equal(result.accepted,false);assert.equal(result.reasonCode,'excessive_backtracking');assert.equal(used,3);
+  assert.equal(result.circuitEvidence?.loopExtension,undefined);
+});

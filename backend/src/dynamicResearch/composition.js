@@ -14,7 +14,7 @@ import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
 import {createDynamicCircuitRouter} from './circuitRouting.js';
-import {createLegAlternativeProbe} from './legRepair.js';
+import {createLegAlternativeProbe,createLoopExtensionProbe} from './legRepair.js';
 import {createOverpassSourceFetch,OVERPASS_SOURCE_ENDPOINTS} from '../ownerAccess/overpassSourceFetch.js';
 
 // One validated-answer cache per underlying fetch, shared across requests of this
@@ -130,7 +130,7 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
     route,
-    routeCandidates:createDynamicCircuitRouter({route,legAlternatives:createLegAlternativeProbe({provider})}),
+    routeCandidates:createDynamicCircuitRouter({route,legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})}),
     // Measured variants from the same research; set to "disabled" to deliver the primary route only.
     routeVariants:env.DYNAMIC_RESEARCH_ROUTE_VARIANTS!=='disabled',
     // Opt-in: a route the application selects itself when the planning model cannot finish.
