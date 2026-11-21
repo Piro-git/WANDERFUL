@@ -9,7 +9,7 @@ import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
 import {VARIANT_LIMITS,VARIANT_REVIEW_LIMITATION,variantCandidates,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
-import {computeWishCoverage,matchesKind,publicWishCoverage,requiredWishKinds,wishRevision,sameName} from './wishCoverage.js';
+import {computeWishCoverage,matchesKind,publicWishCoverage,requestedWishKinds,requiredWishKinds,wishRevision,sameName} from './wishCoverage.js';
 import {buildGuideFacts,routeGuide,narrationInput,GUIDE_LIMITS} from './guideStory.js';
 import {unknownAccess} from './access.js';
 import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} from './localConditions.js';
@@ -17,6 +17,7 @@ import {reconcileRouteEvidence} from './evidence.js';
 import {validateWebResearchEnvelope} from './webResearch.js';
 import {validCoordinate,distanceMeters,safeLabel,PLACE_SEARCH_KINDS} from './places.js';
 import {applicationItineraries,APPLICATION_SELECTION_LIMITATION} from './applicationSelection.js';
+import {WATERFALL_APPROACH_KIND,waterfallApproachOffset} from './waterfallApproach.js';
 
 const QUALITY_REVIEW_UNAVAILABLE_LIMITATION='The route was measured and checked against available evidence. The planning review of the full request was unavailable.';
 const WEB_RESEARCH_LIMITATION=Object.freeze({
@@ -53,6 +54,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const publicWeb=web=>web?{webResearch:web}:initialWebFailure?{webResearchStatus:'unavailable'}:{};
   const routeLimitations=measured=>[...(measured.limitations??[]),...(initialWebFailure?[WEB_RESEARCH_LIMITATION[request.locale==='de'?'de':'en']]:[])];
   const footLoop=request.intent.routeType==='loop'&&['hiking','trailRunning'].includes(request.intent.activityType);
+  const focusWaterfall=footLoop&&requestedWishKinds(request).includes('waterfall');
   // The last measured, checked and reviewed itinerary whose review asked for a
   // revision. Delivered as a partial match when that revision cannot finish.
   let reviewedCandidate=null;
@@ -86,6 +88,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   };
   const isOutsideCopy=search=>deps.isOutsidePlaceCopy?.({anchor:request.anchor,...search})===true;
   const discoveryLanguage=deps.unavailablePlaceKinds?{language:request.locale??'en'}:{};
+  const discoveryOptions=signal=>focusWaterfall?{signal,focusWaterfall}:{signal};
   let lastRouteFailure=null;
   const repairableLoop=()=>footLoop&&['route_stops_unreachable','loop_backtracking','route_connection_not_found','route_point_not_found'].includes(lastRouteFailure);
   const terminalRouteReason=()=>{
@@ -196,22 +199,36 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       ...(referencedPlaceIds.length?{referencedPlaceIds,instruction:'ID-only entries reference the complete source records already disclosed earlier in this same history. Their evidence and limitations are unchanged; do not repeat this lookup.'}:{})};
   };
   const circuitSelection=ids=>loopCircuitSelection(request,[...places.values()],ids,failedPlaces);
+  const measuredPlaces=({selectedPlaceIds,approachPlaces=[]})=>selectedPlaceIds.map(id=>
+    structuredClone(approachPlaces.find(approach=>approach.selectedId===id)?.point??places.get(id)));
+  // Optional repairs can carry a measured approach forward using its original
+  // map identity. It stays a separate target on every newly measured route.
+  const carryApproaches=(selected,measured)=>{
+    const carried=new Map();
+    for(const visit of measured.stopVisits??[]) {
+      if(visit.targetKind!==WATERFALL_APPROACH_KIND)continue;
+      const point=selected.find(p=>p.id===visit.placeId),waterfall=places.get(visit.waterfallId);
+      if(point&&waterfall)carried.set(point.id,{...point,waterfallApproach:{id:waterfall.id,name:waterfall.name,coordinate:waterfall.coordinate}});
+    }
+    return carried;
+  };
   const wishCoverageFor=(selected,measured)=>computeWishCoverage({request,selectedPlaces:selected,path:measured.path?.points?.coordinates,places:[...places.values()],
     failedPlaces,searchedKinds,unavailableKinds,resolutionOutcomes,categorySourceUnavailable:!deps.unavailablePlaceKinds&&deps.placeSourceState?.()==='named_fallback',statistics:measured.statistics,attempted:wishAttempts,stopVisits:measured.stopVisits??[]});
   // One application-side repair route with the same router, budgets, deadline and
   // local-condition checks as any model itinerary. Any failure keeps the first route.
-  const measureWishRepair=async(ids,{reserveCandidate,onCandidate})=>{
-    let selected=ids.map(id=>structuredClone(places.get(id)));
+  const measureWishRepair=async(ids,{reserveCandidate,onCandidate,carried=new Map()})=>{
+    let selected=ids.map(id=>structuredClone(carried.get(id)??places.get(id)));
+    const mandatoryIds=[...requiredPlaceIds,...carried.keys()];
     try {
       at('planner_route','route_itinerary');
       let measured;
       if(typeof deps.routeCandidates==='function') {
-        measured=await perform(phaseSignal=>deps.routeCandidates({request,places:selected,registeredPlaces:[...places.values()].filter(p=>!failedPlaces.has(p.id)),requiredPlaceIds:[...requiredPlaceIds]},
+        measured=await perform(phaseSignal=>deps.routeCandidates({request,places:selected,registeredPlaces:[...places.values()].filter(p=>!failedPlaces.has(p.id)),requiredPlaceIds:mandatoryIds},
           {signal:phaseSignal,reserveCandidate:stops=>!phaseSignal.aborted&&reserveCandidate(stops),remainingCandidates:limits.routes-counts.routes,attemptedKeys:candidateKeys,onCandidate}));
         if(measured?.accepted&&Array.isArray(measured.selectedPlaceIds)) {
-          if([...requiredPlaceIds].some(id=>!measured.selectedPlaceIds.includes(id))||measured.selectedPlaceIds.some(id=>!ids.includes(id)))return {measured:{accepted:false,reasonCode:'invalid_route_evaluation'}};
-          selected=measured.selectedPlaceIds.map(id=>structuredClone(places.get(id)));
-          const {selectedPlaceIds,...publicMeasurement}=measured;measured=publicMeasurement;
+          if(mandatoryIds.some(id=>!measured.selectedPlaceIds.includes(id))||measured.selectedPlaceIds.some(id=>!ids.includes(id)))return {measured:{accepted:false,reasonCode:'invalid_route_evaluation'}};
+          selected=measuredPlaces(measured);
+          const {selectedPlaceIds,approachPlaces,...publicMeasurement}=measured;measured=publicMeasurement;
         }
       } else {
         if(!reserveCandidate(selected))return {measured:{accepted:false,reasonCode:'routes_exhausted'}};
@@ -361,8 +378,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const nearbyChecked=new Set();
   const inspectNearbyTargets=async selected=>{
     if(typeof deps.nearbyAccess!=='function'||accessUnavailable||deps.accessSourceState?.()==='unavailable'||request.intent.routeType!=='loop')return;
+    const needsNearby=p=>!p.access?.routingTargets?.length||(focusWaterfall&&p.category==='waterfall'&&
+      !p.access.routingTargets.some(t=>validCoordinate(t.coordinate)&&waterfallApproachOffset(p.coordinate,t.coordinate)!==null));
     const isolated=selected.filter(p=>p&&!nearbyChecked.has(p.id)&&p.routingRole!=='shaping'&&validCoordinate(p.coordinate)&&
-      !failedPlaces.has(p.id)&&p.access?.state!=='excluded'&&!(p.access?.routingTargets?.length));
+      !failedPlaces.has(p.id)&&p.access?.state!=='excluded'&&needsNearby(p));
     if(!isolated.length)return;
     for(const p of isolated)nearbyChecked.add(p.id);
     if(!reserveBackground('accessChecks'))return;
@@ -410,8 +429,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       Promise.resolve().then(fn).then(resolve,reject).finally(()=>variantController.signal.removeEventListener('abort',onAbort));
     });
     try {
-      const candidates=variantCandidates({request,selected,registered:[...places.values()],failedPlaces,accessChecked,
-        requiredPlaceIds,attemptedKeys:new Set([...routeKeys,...candidateKeys])}).slice(0,VARIANT_LIMITS.attempts);
+      const carried=carryApproaches(selected,primary);
+      const candidates=variantCandidates({request,selected:selected.map(p=>carried.get(p.id)??p),registered:[...places.values()],failedPlaces,accessChecked,
+        requiredPlaceIds:new Set([...requiredPlaceIds,...carried.keys()]),attemptedKeys:new Set([...routeKeys,...candidateKeys])}).slice(0,VARIANT_LIMITS.attempts);
       for(const candidate of candidates) {
         if(items.length>=VARIANT_LIMITS.alternatives||variantController.signal.aborted||counts.routes>=limits.routes)break;
         reserve('routes');variantSummary.attempted++;
@@ -422,7 +442,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         if(measured?.accepted!==true||!Array.isArray(path)||path.length<2||!measured.statistics)continue;
         // Only the area whose sources were already checked; no extra lookups.
         if(!containsBounds(conditionSnapshot.area,boundsFor(path.map(p=>({longitude:p[0],latitude:p[1]})))))continue;
-        const stops=candidate.stops.filter(p=>p.routingRole!=='shaping').map(p=>places.get(p.id));
+        const stops=candidate.stops.filter(p=>p.routingRole!=='shaping').map(p=>selected.find(s=>carried.has(s.id)&&s.id===p.id)??places.get(p.id));
         if(stops.some(p=>!p)||[...requiredPlaceIds].some(id=>!stops.some(p=>p.id===id)))continue;
         const localConditions=conditionsForRoute(path,stops);
         if(localConditions.blockingNoticeIds.length)continue;
@@ -570,7 +590,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       at('planner_lookup_budget','search_places');reserve('toolCalls');reserve('searches');
       searchKeys.add(JSON.stringify([search.radiusMeters,search.kinds]));
       at('planner_search','search_places');
-      const found=await lookup(phaseSignal=>deps.search({anchor:request.anchor,...search,...discoveryLanguage},{signal:phaseSignal}));
+      const found=await lookup(phaseSignal=>deps.search({anchor:request.anchor,...search,...discoveryLanguage},discoveryOptions(phaseSignal)));
       active();at('planner_search_result','search_places');
       if(found!==null) {
         registerFound(found);const availability=noteSearched(search.kinds);initialDiscovery={...search,...availability,ids:found.map(p=>p.id)};
@@ -738,7 +758,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           else {
             at('planner_lookup_budget',call.name);reserve('searches');searchKeys.add(key);
             at('planner_search',call.name);
-            const found=await lookup(phaseSignal=>deps.search({anchor:request.anchor,...args,...discoveryLanguage},{signal:phaseSignal}));
+            const found=await lookup(phaseSignal=>deps.search({anchor:request.anchor,...args,...discoveryLanguage},discoveryOptions(phaseSignal)));
             active();
             at('planner_search_result',call.name);
             if(found===null)result=unavailable;
@@ -861,9 +881,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 {signal:phaseSignal,reserveCandidate:stops=>!phaseSignal.aborted&&reserveCandidate(stops),remainingCandidates:limits.routes-counts.routes,attemptedKeys:candidateKeys,onCandidate}));
               if(measured.accepted&&Array.isArray(measured.selectedPlaceIds)) {
                 if([...requiredPlaceIds].some(id=>!measured.selectedPlaceIds.includes(id))||measured.selectedPlaceIds.some(id=>!args.placeIds.includes(id)))fail('invalid_route_evaluation');
-                selected=measured.selectedPlaceIds.map(id=>structuredClone(places.get(id)));
+                selected=measuredPlaces(measured);
                 for(const id of measured.circuitEvidence?.omittedPlaceIds??[])if(places.has(id))failedPlaces.set(id,'final_geometry_did_not_reach_target');
-                const {selectedPlaceIds,...publicMeasurement}=measured;measured=publicMeasurement;
+                const {selectedPlaceIds,approachPlaces,...publicMeasurement}=measured;measured=publicMeasurement;
               }
             } else {
               if(!reserveCandidate(selected))fail('research_budget_exhausted');
@@ -912,13 +932,15 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             // with the closest fitting candidate inserted (no extra model turn). The
             // accepted route is kept whenever that repair is not accepted.
             if(measured.accepted&&!wishRevisionUsed) {
-              const repair=wishRevision(wishCoverageFor(selected,measured),{request,selectedPlaces:selected,places:[...places.values()],requiredPlaceIds});
+              const carried=carryApproaches(selected,measured);
+              const repair=wishRevision(wishCoverageFor(selected,measured),{request,selectedPlaces:selected,places:[...places.values()],
+                requiredPlaceIds:new Set([...requiredPlaceIds,...carried.keys()])});
               for(const id of repair?.tooFarPlaceIds??[])wishAttempts.set(id,'outside_distance');
               const ids=repair?.suggestedPlaceIds;
               if(ids&&counts.routes<limits.routes&&!routeKeys.has(JSON.stringify(ids))) {
                 wishRevisionUsed=true;routeKeys.add(JSON.stringify(ids));
-                const repaired=await measureWishRepair(ids,{reserveCandidate,onCandidate});
-                if(repaired.measured.accepted){measured=repaired.measured;selected=repaired.selected;for(const id of ids)consideredIds.add(id);}
+                const repaired=await measureWishRepair(ids,{reserveCandidate,onCandidate,carried});
+                if(repaired.measured.accepted){measured=repaired.measured;selected=repaired.selected;for(const id of ids)if(places.has(id))consideredIds.add(id);}
                 else for(const id of repair.insertedPlaceIds)wishAttempts.set(id,['soft_distance_deviation','hard_constraint_exceeded'].includes(repaired.measured.reasonCode)?'outside_distance':
                   (repaired.measured.unreachedPlaceIds??[]).includes(id)?'routing_failed':'not_included');
               }
