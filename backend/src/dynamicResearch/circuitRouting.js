@@ -3,7 +3,7 @@ import {promptLanguage,requestedWishKinds,routeApproach,sameName} from './wishCo
 import {measuredWayShares} from './wayShares.js';
 import {prefersTrailWays,routingTargetForPlace} from './routing.js';
 import {waterfallApproachOffset} from './waterfallApproach.js';
-import {betterBikeCharacter,bikeRouteCharacter,bikeWeaknesses} from '../routing/cycling/bikeSelection.js';
+import {betterBikeCharacter,bikeRouteCharacter,bikeWeaknesses,lessRepeatedBikeCharacter} from '../routing/cycling/bikeSelection.js';
 
 // Failures that name the unreachable stop, so leaving it out is a precise repair.
 const BIKE_TRIM_REASONS=Object.freeze(['waypoint_snap_exceeded','waypoint_not_reached','place_approach_too_far']);
@@ -186,6 +186,43 @@ function waterfallCircuit({request,places,registeredPlaces,required,shaping,meas
 
 // Every candidate calls the existing single-itinerary validator. The planner
 // reserves its attempt BEFORE invocation; durable provider charging stays intact.
+// A kept ride loop that retraces more than a quarter of itself and has no bike-network shaping
+// targets gets the circuits the application can measure on its own, in this order:
+// GraphHopper's round trip from the start, which avoids ways it already used, and the same
+// stops in circular order around the start. The round trip leaves out the planner's stops, so
+// it is tried only when none of them was named, wished for or required by the user, and only for
+// a client that accepts a loop without stops (clientFeatures "stop_free_loop"): the shipped app
+// rejects such a loop.
+export const ROUND_TRIP_SEED=11;
+function circularOrder(anchor,stops) {
+  // With two stops the reverse is the only other order, and a reversed loop shares its paths.
+  if(stops.length<3)return null;
+  const rad=Math.PI/180;
+  const angle=p=>{const t=routingTargetForPlace(p);
+    return Math.atan2(t.latitude-anchor.latitude,(((t.longitude-anchor.longitude+540)%360)-180)*Math.cos(anchor.latitude*rad));};
+  const sorted=stops.map(p=>({p,a:angle(p)})).sort((x,y)=>x.a-y.a||x.p.id.localeCompare(y.p.id));
+  // Leave and return across the widest empty sector, so the way out and the way home part.
+  let widest=0,gap=-1;
+  for(let i=0;i<sorted.length;i++) {
+    const next=sorted[(i+1)%sorted.length];
+    const g=(next.a-sorted[i].a+2*Math.PI)%(2*Math.PI)||2*Math.PI;
+    if(g>gap+1e-12){gap=g;widest=i;}
+  }
+  const order=[...sorted.slice(widest+1),...sorted.slice(0,widest+1)].map(x=>x.p);
+  const key=keyOf(order),current=keyOf(stops),reverse=keyOf([...stops].reverse());
+  return key===current||key===reverse?null:order;
+}
+function repeatRepairCandidates(request,stops,required) {
+  const out=[],target=request.intent.targetDistanceKm;
+  const named=(request.understanding?.mustVisitPlaces??[]).length>0||requestedWishKinds(request).length>0;
+  const stopFree=(request.clientFeatures??[]).includes('stop_free_loop');
+  if(stopFree&&!required.size&&!named&&Number.isFinite(target)&&target>0)
+    out.push({stops:[],key:`round_trip:${ROUND_TRIP_SEED}`,shaped:false,repeatRepair:true,roundTrip:{seed:ROUND_TRIP_SEED}});
+  const circular=circularOrder(request.anchor,stops);
+  if(circular)out.push({stops:circular,key:keyOf(circular),shaped:false,repeatRepair:true});
+  return out;
+}
+
 export function createDynamicCircuitRouter({route}) {
   return async({request,places,registeredPlaces,requiredPlaceIds=[]},{signal,reserveCandidate,remainingCandidates,attemptedKeys=new Set(),onCandidate}={})=>{
     if(typeof reserveCandidate!=='function'||!Number.isInteger(remainingCandidates)||remainingCandidates<1)throw new TypeError('invalid_circuit_budget');
@@ -215,6 +252,12 @@ export function createDynamicCircuitRouter({route}) {
     let pointCandidate = plainCandidate, maximumDetourMeters = 0, pendingWaterfallCircuit=null, waterfallTried=false;
     const trimmedOut = new Set();
     const nearbyOnly=shaping.length>0&&shaping.every(p=>p.origin==='nearby_paths');
+    const ride=request.intent.activityType==='biking';
+    let repeatRepairs=null;
+    const nextRepeatRepair=()=>{
+      const spare=remainingCandidates-attempts.length>CIRCUIT_LIMITS.reservedRouteCalls;
+      return spare?repeatRepairs?.find(c=>!attemptedKeys.has(c.key))??null:null;
+    };
     for(let index=0;index<limit;index++) {
       if(signal?.aborted)throw cancelled();
       const candidates=loop&&shaping.length
@@ -237,7 +280,7 @@ export function createDynamicCircuitRouter({route}) {
       if(reserveCandidate(candidate.stops)===false)break;
       attemptedKeys.add(candidate.key);
       let measured;
-      try{measured=await route({request,places:candidate.stops},{signal});}
+      try{measured=await route({request,places:candidate.stops,...(candidate.roundTrip?{roundTrip:candidate.roundTrip}:{})},{signal});}
       catch(error) {
         if(best && !signal?.aborted && ['routing_unavailable','route_timed_out','routing_rate_limited','research_budget_exhausted'].includes(error.code))return best.result;
         if(tryingWaterfall&&!signal?.aborted&&['routing_unavailable','route_timed_out','routing_rate_limited'].includes(error.code))break;
@@ -265,8 +308,15 @@ export function createDynamicCircuitRouter({route}) {
           if (after === null || before-after < ROUTE_CHARACTER.shareStep ||
               measured.statistics.distanceMeters > maximumDetourMeters) return best.result;
         }
-        // The first accepted circuit stays unless a later one is materially better.
-        if(!best||betterCharacter(entry.character,best.character))best=entry;
+        // The first accepted circuit stays unless a later one is materially better. A circuit
+        // tried against retracing must retrace clearly less and be no worse otherwise.
+        if(candidate.repeatRepair){if(lessRepeatedBikeCharacter(entry.character,best.character))best=entry;}
+        else if(!best||betterCharacter(entry.character,best.character))best=entry;
+        if(loop&&ride&&!shaping.length&&characterWeaknesses(best.character).includes('repeat')) {
+          repeatRepairs??=repeatRepairCandidates(request,candidate.stops,required);
+          const next=nextRepeatRepair();
+          if(next){pointCandidate=next;continue;}
+        }
         // Another circuit may only use route calls the planner can spare: wish repair and
         // one model revision keep theirs.
         const spare=remainingCandidates-attempts.length>CIRCUIT_LIMITS.reservedRouteCalls;
@@ -285,6 +335,12 @@ export function createDynamicCircuitRouter({route}) {
         // Mostly streets, a retraced return or more climb than asked: remember it and try a
         // distinct circuit; an accepted route is never lost.
         continue;
+      }
+      // A failed repair against retracing never touches the kept ride.
+      if(candidate.repeatRepair) {
+        const next=nextRepeatRepair();
+        if(next){pointCandidate=next;continue;}
+        break;
       }
       // A ride's stop off the bike network: while nothing is accepted, route the same itinerary
       // once more to where the provider joined each missed stop to the network, before leaving
