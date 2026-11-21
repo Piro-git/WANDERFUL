@@ -2,7 +2,7 @@ import {safeWaypointFailure,safeWaypointFailures} from './waypointFailureEvidenc
 import {measureBacktracking,safeBacktrackingEvidence} from './backtrackingGeometry.js';
 import { createHash } from "node:crypto";
 import { outdoorAdventureOrchestrationError } from "../outdoorAdventure/orchestrationErrors.js";
-import { validateResearchGuidedRoutePathV1 } from "../routeResearch/routedAlternativesContract.js";
+import { ROUTE_PATH_FAILURE_CAUSES, diagnoseResearchGuidedRoutePathV1, validateResearchGuidedRoutePathV1 } from "../routeResearch/routedAlternativesContract.js";
 import { validateRouteRequest } from "../routing/routeValidation.js";
 import {
   safeLLMIntentV1,
@@ -136,13 +136,19 @@ export async function planLLMFirstAdventureV1(
   });
 }
 
+// Why a candidate was rejected as malformed_geometry: closed codes only, never provider text.
+export const GEOMETRY_FAILURE_CAUSES = Object.freeze([
+  "approach_limit", ...ROUTE_PATH_FAILURE_CAUSES, "unexpected_type_error", "unexpected_range_error", "unexpected_exception"
+]);
+
 export function evaluateLLMRouteCandidateV1(input) {
-  let backtrackingEvidence, rejectedCandidateDistanceMeters, unreachedWaypointIndices, waypointFailures;
+  let backtrackingEvidence, rejectedCandidateDistanceMeters, unreachedWaypointIndices, waypointFailures, geometryCause;
   try {
     const maximumWaypointApproachMeters = input.maximumWaypointApproachMeters ??
       POLICY.limits.maximumWaypointApproachMeters;
     if (!Number.isFinite(maximumWaypointApproachMeters) || maximumWaypointApproachMeters <= 0 ||
         maximumWaypointApproachMeters > POLICY.limits.maximumWaypointApproachMeters) {
+      geometryCause = "approach_limit";
       reject("malformed_geometry");
     }
     const expectedProfile = profileFor(input.intent.activityType);
@@ -156,11 +162,13 @@ export function evaluateLLMRouteCandidateV1(input) {
       reject("routing_failure");
     }
 
-    let path;
+    let path, pathInput;
     try {
-      const { snapped_waypoints: _, ...pathInput } = input.providerResponse.paths[0];
+      pathInput = { ...input.providerResponse.paths[0] };
+      delete pathInput.snapped_waypoints;
       path = validateResearchGuidedRoutePathV1(pathInput);
     } catch {
+      try { geometryCause = diagnoseResearchGuidedRoutePathV1(pathInput); } catch { geometryCause = "unclassified"; }
       reject("malformed_geometry");
     }
     const coordinates = path.points.coordinates.map(decodeCoordinate);
@@ -277,6 +285,7 @@ export function evaluateLLMRouteCandidateV1(input) {
   } catch (error) {
     if (error instanceof CandidateRejected) {
       return { accepted: false, reasonCode: error.reasonCode,
+        ...(error.reasonCode === "malformed_geometry" && geometryCause ? {geometryCause} : {}),
         ...(unreachedWaypointIndices?.length ? {unreachedWaypointIndices} : {}),
         ...(safeWaypointFailures(waypointFailures) ? {waypointFailures:safeWaypointFailures(waypointFailures)} : {}),
         ...(backtrackingEvidence && backtrackingEvidence.ratio > backtrackingEvidence.threshold ? {backtrackingEvidence} : {}),
@@ -285,7 +294,10 @@ export function evaluateLLMRouteCandidateV1(input) {
           {waypointEvidence: safeWaypointFailure(error.waypointEvidence, error.reasonCode),
             rejectedCandidateDistanceMeters} : {}) };
     }
-    return { accepted: false, reasonCode: "malformed_geometry" };
+    // An unexpected exception is still a rejection; its kind tells a bug from bad provider data.
+    return { accepted: false, reasonCode: "malformed_geometry",
+      geometryCause: error instanceof TypeError ? "unexpected_type_error"
+        : error instanceof RangeError ? "unexpected_range_error" : "unexpected_exception" };
   }
 }
 

@@ -177,6 +177,49 @@ export function validateResearchGuidedRoutePathV1(input) {
   return validatePath(input);
 }
 
+// Names the first part of a provider path that the validator above rejects, as a closed code,
+// so a malformed_geometry rejection can be diagnosed without logging provider text.
+export const ROUTE_PATH_FAILURE_CAUSES = Object.freeze([
+  "path_fields", "path_points", "path_instruction_count", "path_instruction_shape",
+  ...["text", "street_name"].flatMap((field) =>
+    ["not_string", "untrimmed", "too_long", "control_character", "angle_bracket"]
+      .map((reason) => `path_instruction_${field}_${reason}`)),
+  "path_details", "path_statistics", "unclassified"
+]);
+
+export function diagnoseResearchGuidedRoutePathV1(input) {
+  const fails = (check) => { try { check(); return false; } catch { return true; } };
+  if (fails(() => { strictObject(input, PATH_FIELDS, false);
+    requireFields(input, ["distance", "time", "points", "instructions"]); })) return "path_fields";
+  if (fails(() => validateLineString(input.points))) return "path_points";
+  const maximumCoordinateIndex = input.points.coordinates.length - 1;
+  if (fails(() => boundedArray(input.instructions, 0, POLICY.limits.maximumInstructionsPerPath))) {
+    return "path_instruction_count";
+  }
+  for (const instruction of input.instructions) {
+    if (!fails(() => validateInstruction(instruction, maximumCoordinateIndex))) continue;
+    for (const field of ["text", "street_name"]) {
+      if (field === "street_name" && instruction?.street_name === undefined) continue;
+      const reason = stringFailure(instruction?.[field], POLICY.limits.maximumStringLength);
+      if (reason) return `path_instruction_${field}_${reason}`;
+    }
+    return "path_instruction_shape";
+  }
+  if (input.details !== undefined &&
+      fails(() => validatePathDetails(input.details, maximumCoordinateIndex))) return "path_details";
+  if (fails(() => validatePath(input))) return "path_statistics";
+  return "unclassified";
+}
+
+function stringFailure(value, maximum) {
+  if (typeof value !== "string") return "not_string";
+  if (value !== value.trim()) return "untrimmed";
+  if (value.length > maximum) return "too_long";
+  if (CONTROL_CHARACTER_PATTERN.test(value)) return "control_character";
+  if (value.includes("<") || value.includes(">")) return "angle_bracket";
+  return null;
+}
+
 function validateNormalizedIntent(input) {
   let validated;
   try {

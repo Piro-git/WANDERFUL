@@ -175,6 +175,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       const backtrackingEvidence=quality.backtrackingEvidence&&!flatGeometryStatisticsConflict(path)?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
       const waypointFailures=safeWaypointFailures(quality.waypointFailures);
       return {accepted:false,reasonCode:quality.reasonCode,
+        ...(quality.geometryCause?{geometryCause:quality.geometryCause}:{}),
         ...(waypointFailures?.some(row=>row.role!=='stop'&&row.reasonCode==='waypoint_snap_exceeded')?{anchorOutOfRange:true}:{}),
         ...(waypointFailures&&!flatGeometryStatisticsConflict(path)?{waypointFailures}:{}),
         ...(Number.isFinite(quality.rejectedCandidateDistanceMeters)&&!flatGeometryStatisticsConflict(path)
