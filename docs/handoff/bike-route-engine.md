@@ -123,3 +123,19 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
 
 Fetch this task branch, preserve existing work, inspect its commit and read this
 file before editing. Main may not include this unfinished task yet.
+
+## 2026-11-21: iOS opts in to stop-free ride loops
+
+- PR #49 consolidates PR #47. Bike loops send `stop_free_loop` alongside `bike_stop_approach`.
+  The client requires an explicit empty visits list for a stop-free loop and verifies the
+  geometry, endpoints and constraints. The iOS regression fixture uses the same required
+  research validation as the app request.
+- Equal bearings count as a zero-width sector when trying a circular stop order. The backend
+  planner fixture verifies that an opted-in round trip keeps both stops and stop visits empty.
+- Measurement after PR #44 with both flags: Utrecht repeat 36.6 % → 22.3 %, Copenhagen 36.6 % → 2.3 % (one run each; see `docs/route-quality/bike-after-pr44-20261121/report.md`).
+- Before consolidation, all DynamicResearchPlanningClientTests passed. The broader iOS suite
+  reported the same seven failures on this PR and its unchanged baseline (coordinator, planner
+  hiking notices, StoreKit).
+- After consolidation, the backend build passed and 2,437 tests passed with 18 skipped.
+  All 103 selected iOS simulator tests passed on Xcode 26.5 (research planning client,
+  localized route copy, saved routes).
