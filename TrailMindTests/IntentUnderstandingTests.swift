@@ -61,6 +61,34 @@ final class IntentUnderstandingTests: XCTestCase {
         XCTAssertEqual(understanding.requiredWishKinds, [.waterfall])
     }
 
+    func testARideKeepsTheNamedBikeAndUnknownOrHikingBikesAreSkipped() async throws {
+        let empty = """
+            {"summary": null, "mustVisitPlaces": [], "companions": [], "wishes": [],
+             "maximumDistanceKm": null, "maximumDurationMinutes": null, "maximumElevationGainMeters": null}
+            """
+        let ride = try await parse(response: Self.response(activityType: "\"biking\"", understanding: empty,
+                                                           extra: ", \"bikeType\": \"gravel\", \"bikeAssist\": true"))
+        XCTAssertEqual(ride.understanding?.bikeType, .gravel)
+        XCTAssertEqual(ride.understanding?.bikeAssist, true)
+        let validated = try XCTUnwrap(IntentValidationService().validateResult(ride).validatedIntent)
+        XCTAssertEqual(validated.understanding?.bikeType, .gravel, "The bike survives validation.")
+        let context = ResearchLedPlanningContext(intent: validated, distanceFromProfile: false, preferencesFromProfile: false)
+        let body = try encodedBody(request: RoutePlanningRequest(validatedIntent: validated),
+                                   start: Coordinate(latitude: 51.86, longitude: 10.68), context: context)
+        let wireIntent = try XCTUnwrap(body["intent"] as? [String: Any])
+        XCTAssertEqual(wireIntent["bikeType"] as? String, "gravel")
+        XCTAssertEqual(wireIntent["bikeAssist"] as? Bool, true)
+        XCTAssertEqual(body["clientFeatures"] as? [String], ["bike_stop_approach", "stop_free_loop"])
+
+        let unknown = try await parse(response: Self.response(activityType: "\"biking\"", understanding: empty,
+                                                              extra: ", \"bikeType\": \"cargo\""))
+        XCTAssertNil(unknown.understanding?.bikeType, "A bike type this app does not know is skipped, never guessed.")
+        let hike = try await parse(response: Self.response(understanding: empty,
+                                                           extra: ", \"bikeType\": \"road\", \"bikeAssist\": false"))
+        XCTAssertNil(hike.understanding?.bikeType)
+        XCTAssertNil(hike.understanding?.bikeAssist)
+    }
+
     func testOlderBackendWithoutUnderstandingStillDecodes() async throws {
         let intent = try await parse(response: Self.response(understanding: nil))
         XCTAssertNil(intent.understanding)
@@ -125,6 +153,29 @@ final class IntentUnderstandingTests: XCTestCase {
         XCTAssertNil(legacy["understanding"], "Backends without the intent understanding reject unknown fields.")
     }
 
+    func testOnlyARideForwardsTheBikeTheUserNamed() throws {
+        let start = Coordinate(latitude: 51.86, longitude: 10.68)
+        let request = { (activity: ActivityType) in
+            RoutePlanningRequest(routeType: .loop, startQuery: "Ilsenburg", endQuery: nil, activityType: activity,
+                                 graphHopperProfile: activity == .biking ? "bike" : "foot", targetDistanceKm: 40,
+                                 targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [])
+        }
+        let understanding = IntentUnderstanding(bikeType: .road, bikeAssist: false)
+        let ride = ResearchLedPlanningContext(intent: validated("Rennradrunde ab Ilsenburg", understanding, activityType: .biking),
+                                              distanceFromProfile: false, preferencesFromProfile: false)
+        let intent = try XCTUnwrap(try encodedBody(request: request(.biking), start: start, context: ride)["intent"] as? [String: Any])
+        XCTAssertEqual(intent["bikeType"] as? String, "road")
+        XCTAssertEqual(intent["bikeAssist"] as? Bool, false)
+        XCTAssertEqual(intent["activityType"] as? String, "biking")
+
+        let walk = try XCTUnwrap(try encodedBody(request: request(.hiking), start: start, context: ride)["intent"] as? [String: Any])
+        XCTAssertNil(walk["bikeType"], "The backend rejects bike fields on a walk.")
+        XCTAssertNil(walk["bikeAssist"])
+        let unstated = try XCTUnwrap(try encodedBody(request: request(.biking), start: start, context: .unspecified)["intent"] as? [String: Any])
+        XCTAssertNil(unstated["bikeType"], "Without a stated bike the backend reads the prompt.")
+        XCTAssertNil(unstated["bikeAssist"])
+    }
+
     // MARK: - Helpers
 
     private func encodedBody(request: RoutePlanningRequest, start: Coordinate,
@@ -134,9 +185,10 @@ final class IntentUnderstandingTests: XCTestCase {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    private func validated(_ rawPrompt: String, _ understanding: IntentUnderstanding?) -> ValidatedAdventureIntent {
+    private func validated(_ rawPrompt: String, _ understanding: IntentUnderstanding?,
+                           activityType: ActivityType = .hiking) -> ValidatedAdventureIntent {
         ValidatedAdventureIntent(intent: AdventureIntent(
-            rawPrompt: rawPrompt, parserSource: .remoteAI, confidence: 0.9, activityType: .hiking, routeType: .loop,
+            rawPrompt: rawPrompt, parserSource: .remoteAI, confidence: 0.9, activityType: activityType, routeType: .loop,
             startLocationQuery: "Ilsenburg", endLocationQuery: nil, regionQuery: nil, targetDistanceKm: nil,
             targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [], avoidFeatures: [],
             understanding: understanding
@@ -159,7 +211,7 @@ final class IntentUnderstandingTests: XCTestCase {
 
     private nonisolated static func response(
         activityType: String = "\"hiking\"", routeType: String = "\"loop\"", start: String = "\"Ilsenburg\"",
-        end: String = "null", understanding: String?
+        end: String = "null", understanding: String?, extra: String = ""
     ) -> Data {
         Data("""
             {
@@ -167,7 +219,7 @@ final class IntentUnderstandingTests: XCTestCase {
               "startLocationQuery": \(start), "endLocationQuery": \(end), "regionQuery": null,
               "targetDistanceKm": 20, "targetDurationMinutes": null, "difficulty": null,
               "desiredFeatures": ["water"], "avoidFeatures": [], "transportMode": "walking",
-              "rawPrompt": "Rundtour", "parserSource": "remoteAI", "confidence": 0.9
+              "rawPrompt": "Rundtour", "parserSource": "remoteAI", "confidence": 0.9\(extra)
               \(understanding.map { ", \"understanding\": \($0)" } ?? "")
             }
             """.utf8)

@@ -387,10 +387,12 @@ function sanitizePath(path) {
     distance: path.distance,
     time: path.time,
     points: sanitizeGeometry(path.points),
+    // GraphHopper can pad an instruction or street name with spaces (seen on Harz MTB loops);
+    // the route validator rejects padded text, so only the padding is removed here.
     instructions: path.instructions.map((instruction) => Object.fromEntries(
       SAFE_INSTRUCTION_FIELDS
         .filter((field) => instruction[field] !== undefined)
-        .map((field) => [field, instruction[field]])
+        .map((field) => [field, typeof instruction[field] === "string" ? instruction[field].trim() : instruction[field]])
     ))
   };
   if (path.ascend !== undefined) result.ascend = path.ascend;

@@ -28,9 +28,17 @@ Both consecutive UI runs passed all 52 critical-path cases and all four route-va
 
 All three log `[SKTestSession] Error saving configuration file: Error Domain=SKInternalErrorDomain Code=3 "(null)"` and the same domain and code when clearing transactions. The checked-in fixture validation passed and `Wanderful.storekit` was present in the signed test bundle. Both lifecycle tests stop at Apple's transaction API before constructing `PremiumAccessStore`. Apple DTS identifies the same StoreKitTest configuration failure as FB22237318, and the same runtime build has been reported with matching diagnostics. A focused signed `xcodebuild test` run through the shared `TrailMind` scheme reproduced all three errors and passed the fixture validation. Only iOS Simulator 26.5 was installed for this run. The StoreKit tests retain their assertions and remain enabled. [Apple Developer Forums](https://developer.apple.com/forums/thread/826971), [prior signed scheme reproduction](../release/account-store-20260926/README.md#local-storekit-toolchain-blocker).
 
+## Updated review on main `cf9f84b`
+
+The merge with current main applied cleanly. The signed Xcode 26.5 simulator build for testing and the backend build passed. The Premium UI test taps Restore Purchases and checks the fixture's failure message before continuing to the legal controls and closing the paywall.
+
+The full unit rerun recorded 1,153 passes, the three StoreKit failures above and two opt-in skips. The voice test now waits for the final transcript to complete before changing language, addressing a scheduling-dependent failure from the first run. The offline HTTP contract passed and recorded two mocked GraphHopper requests.
+
+Six of the seven selected UI cases passed before the scroll adjustment. The Premium XXL case stalled at the Home route idea. The test helper now scrolls the Home list toward that button. Both Premium cases and the research Dynamic Type case passed in the three-test rerun.
+
 ## Remaining
 
-The PR stays in draft because the full unit target fails its StoreKit integration tests. Rerun the unchanged StoreKit cases on a toolchain and simulator runtime that can load the local configuration. The GitHub Actions release-review job at the first-run checkpoint was blocked by account billing before it started.
+The PR stays in draft because the full unit target fails its StoreKit integration tests on the installed runtime. Rerun the unchanged StoreKit cases with iOS Simulator 26.6 or newer and a compatible Xcode. Apple lists a simulator test-environment connection fix in the [iOS 26.6 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-26_6-release-notes?language=objc). The GitHub Actions release-review job at the first-run checkpoint was blocked by account billing before it started.
 
 ## Repeat verification
 

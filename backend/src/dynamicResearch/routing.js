@@ -78,7 +78,10 @@ function roundTripEvaluation(providerResponse,anchor) {
 // roundTrip ({seed}) asks GraphHopper for its own loop of the requested distance from the start,
 // without stops; every check below applies to it unchanged.
 export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.now}) {
-  return async({request,places,roundTrip=null},{signal}={})=>{
+  // insertedRoundTripMeters: internal to the circuit router's loop extension, the length of a
+  // GraphHopper round trip stitched into this itinerary. Like a round trip request, that part is
+  // exempt from the detour limit against the straight lines between the stops.
+  return async({request,places,roundTrip=null,insertedRoundTripMeters=0},{signal}={})=>{
     const {intent}=request;
     // The bounded pilot supports five provider locations including both endpoints.
     if(places.length>3)return {accepted:false,reasonCode:'too_many_places'};
@@ -86,6 +89,8 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     const target=intent.targetDistanceKm;
     if(target!=null&&(!Number.isFinite(target)||target<=0))throw new TypeError('invalid_research_constraints');
     if(roundTrip&&(intent.routeType!=='loop'||places.length||target==null||!Number.isSafeInteger(roundTrip.seed)||roundTrip.seed<0))
+      throw new TypeError('invalid_round_trip');
+    if(!Number.isFinite(insertedRoundTripMeters)||insertedRoundTripMeters<0||(insertedRoundTripMeters>0&&(roundTrip||intent.routeType!=='loop')))
       throw new TypeError('invalid_round_trip');
     const constraints=request.constraints??{};
     const hardAvoidances=constraints.hardAvoidances??[];
@@ -158,7 +163,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     // Statistics are disclosed only after validating real geometry, instructions and provenance.
     const evaluation=roundTrip?roundTripEvaluation(providerResponse,request.anchor):{providerResponse,waypoints:points};
     const quality=evaluateLLMRouteCandidateV1({intent:{...intent,targetDistanceKm:null},routeRequest,requestedWaypoints:evaluation.waypoints,
-      providerResponse:evaluation.providerResponse,maximumWaypointApproachMeters:100});
+      providerResponse:evaluation.providerResponse,maximumWaypointApproachMeters:100,...(insertedRoundTripMeters>0?{insertedRoundTripMeters}:{})});
     if(!quality.accepted) {
       const failed=quality.failedWaypointIndex;
       const unreachedPlaceId=Number.isInteger(failed)&&failed>0&&failed<=places.length&&
@@ -170,6 +175,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       const backtrackingEvidence=quality.backtrackingEvidence&&!flatGeometryStatisticsConflict(path)?safeBacktrackingFailure(quality.backtrackingEvidence,intent.routeType):null;
       const waypointFailures=safeWaypointFailures(quality.waypointFailures);
       return {accepted:false,reasonCode:quality.reasonCode,
+        ...(quality.geometryCause?{geometryCause:quality.geometryCause}:{}),
         ...(waypointFailures?.some(row=>row.role!=='stop'&&row.reasonCode==='waypoint_snap_exceeded')?{anchorOutOfRange:true}:{}),
         ...(waypointFailures&&!flatGeometryStatisticsConflict(path)?{waypointFailures}:{}),
         ...(Number.isFinite(quality.rejectedCandidateDistanceMeters)&&!flatGeometryStatisticsConflict(path)

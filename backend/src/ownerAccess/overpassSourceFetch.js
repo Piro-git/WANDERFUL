@@ -52,13 +52,16 @@ export function createOverpassSourceFetch({fetchImpl,primaryTimeoutMs=8000,total
     };
     try{
       let response;
-      try{response=await send(endpoint);}
+      // The switch is shared, but each read decides from the endpoint it actually
+      // used: a concurrent read may have switched while this one waited on the primary.
+      const used=endpoint;
+      try{response=await send(used);}
       catch(error){
-        if(endpoint!==OVERPASS_SOURCE_ENDPOINTS[0]||total.signal.aborted||init.signal?.aborted||!(primaryExpired||TRANSIENT_CONNECTION_CODES.has(error?.cause?.code??error?.code)))throw error;
+        if(used!==OVERPASS_SOURCE_ENDPOINTS[0]||total.signal.aborted||init.signal?.aborted||!(primaryExpired||TRANSIENT_CONNECTION_CODES.has(error?.cause?.code??error?.code)))throw error;
         endpoint=OVERPASS_SOURCE_ENDPOINTS[1];return await send(endpoint);
       }
       init.signal?.throwIfAborted();total.signal.throwIfAborted();
-      if(endpoint===OVERPASS_SOURCE_ENDPOINTS[0]&&[502,503,504].includes(response?.status)){
+      if(used===OVERPASS_SOURCE_ENDPOINTS[0]&&[502,503,504].includes(response?.status)){
         lastController.abort();discard(response);endpoint=OVERPASS_SOURCE_ENDPOINTS[1];return await send(endpoint);
       }
       return response;

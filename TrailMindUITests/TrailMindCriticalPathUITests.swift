@@ -407,7 +407,14 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         let close = app.buttons["premium.close"]
         XCTAssertTrue(close.exists)
-        XCTAssertTrue(waitUntilHittable(app.buttons["premium.restore"], in: app, maximumSwipes: 12))
+        let restore = app.buttons["premium.restore"]
+        XCTAssertTrue(waitUntilHittable(restore, in: app, maximumSwipes: 12))
+        restore.tap()
+        let restoreError = element("premium.restore.error", in: app)
+        XCTAssertTrue(restoreError.waitForExistence(timeout: 5))
+        XCTAssertTrue(restoreError.label.contains("The App Store is unavailable right now"))
+        XCTAssertFalse(element("premium.restore.result", in: app).exists)
+
         XCTAssertTrue(app.buttons["premium.manage"].exists)
         XCTAssertTrue(element("premium.renewalDisclosure", in: app).exists)
         for (identifier, label) in [
@@ -1424,7 +1431,19 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     ) {
         let example = app.buttons[identifier]
         XCTAssertTrue(example.waitForExistence(timeout: 5))
-        XCTAssertTrue(waitUntilHittable(example, in: app, maximumSwipes: 4))
+        if !example.isHittable {
+            let homeScroll = app.scrollViews.containing(.button, identifier: identifier).firstMatch
+            let scrollTarget = homeScroll.exists ? homeScroll : app
+            for _ in 0..<12 {
+                if example.isHittable { break }
+                if example.frame.midY < scrollTarget.frame.midY {
+                    scrollTarget.swipeDown(velocity: .slow)
+                } else {
+                    scrollTarget.swipeUp(velocity: .slow)
+                }
+            }
+        }
+        XCTAssertTrue(example.isHittable, "The selected route idea should be reachable on Home.")
         let start = app.textFields["home.example.start"]
         XCTAssertTrue(tap(example, until: start, timeout: 8))
         let submit = app.buttons["home.example.submit"]
