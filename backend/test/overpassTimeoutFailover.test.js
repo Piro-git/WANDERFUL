@@ -51,3 +51,17 @@ test('health10s and normal30s are whole-read ceilings including the primary slic
   assert.deepEqual(rows.map(({durationMs,...r})=>r),[{event:'owner_source_health',endpoint:'primary',outcome:'timeout'},{event:'owner_source_health',endpoint:'replica',outcome:'timeout'}]);
  }
 });
+test('a primary read that times out after a concurrent read switched still gets its one replica attempt',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});const calls=[];let releaseSlow;
+ const source=createOverpassSourceFetch({primaryTimeoutMs:2500,totalTimeoutMs:8000,fetchImpl:async(url,input)=>{
+  calls.push(String(url));
+  if(String(url)===replica)return healthy();
+  // The first primary read stays silent; the second answers 502 at once.
+  if(calls.length===1)return new Promise(resolve=>{releaseSlow=resolve;});
+  return new Response('busy',{status:502});
+ }});
+ const slow=source(primary,init);await flush();
+ const fast=await source(primary,init);assert.equal(fast.status,200);assert.deepEqual(calls,[primary,primary,replica]);
+ await advance(t,2500);assert.equal((await slow).status,200);assert.deepEqual(calls,[primary,primary,replica,replica]);
+ releaseSlow?.(healthy());
+});
