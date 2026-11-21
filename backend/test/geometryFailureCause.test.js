@@ -22,6 +22,10 @@ test('a rejected provider path reports which part failed', async () => {
     [p=>{p.instructions[0].street_name='Hexenstieg ';},'path_instruction_street_name_untrimmed'],
     [p=>{p.instructions[0].text='x'.repeat(600);},'path_instruction_text_too_long'],
     [p=>{p.instructions[0].interval=[3,1];},'path_instruction_shape'],
+    // Several faults in one instruction: the first one the validator checks is named.
+    [p=>{p.instructions[0].interval=[3,1];p.instructions[0].street_name='Hexenstieg ';},'path_instruction_shape'],
+    [p=>{p.instructions[0].text=' Turn';p.instructions[0].sign=1000;},'path_instruction_text_untrimmed'],
+    [p=>{p.instructions[0].sign=1000;p.instructions[0].street_name='Hexenstieg ';},'path_instruction_shape'],
     [p=>{p.details.surface=[[0,1,{}]];},'path_details'],
     [p=>{p.points.coordinates[1]=[200,40];},'path_points'],
     [p=>{p.legs=[];},'path_fields'],

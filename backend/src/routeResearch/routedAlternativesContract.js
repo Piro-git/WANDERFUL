@@ -198,12 +198,24 @@ export function diagnoseResearchGuidedRoutePathV1(input) {
   }
   for (const instruction of input.instructions) {
     if (!fails(() => validateInstruction(instruction, maximumCoordinateIndex))) continue;
-    for (const field of ["text", "street_name"]) {
-      if (field === "street_name" && instruction?.street_name === undefined) continue;
-      const reason = stringFailure(instruction?.[field], POLICY.limits.maximumStringLength);
-      if (reason) return `path_instruction_${field}_${reason}`;
-    }
-    return "path_instruction_shape";
+    // The same order as validateInstruction: shape and interval, text, numbers, street name.
+    const maximum = POLICY.limits.maximumStringLength;
+    if (fails(() => {
+      strictObject(instruction, ["text", "street_name", "distance", "time", "interval", "sign"], false);
+      requireFields(instruction, ["text", "distance", "time", "interval", "sign"]);
+      if (!Array.isArray(instruction.interval) || instruction.interval.length !== 2) invalid();
+      const interval = instruction.interval.map((item) => integer(item, 0, maximumCoordinateIndex));
+      if (interval[0] > interval[1]) invalid();
+    })) return "path_instruction_shape";
+    const text = stringFailure(instruction.text, maximum);
+    if (text) return `path_instruction_text_${text}`;
+    if (fails(() => {
+      finiteNumber(instruction.distance, 0, POLICY.limits.maximumRouteDistanceMeters);
+      integer(instruction.time, 0, POLICY.limits.maximumRouteDurationMilliseconds);
+      integer(instruction.sign, -100, 100);
+    })) return "path_instruction_shape";
+    const street = instruction.street_name === undefined ? null : stringFailure(instruction.street_name, maximum);
+    return street ? `path_instruction_street_name_${street}` : "path_instruction_shape";
   }
   if (input.details !== undefined &&
       fails(() => validatePathDetails(input.details, maximumCoordinateIndex))) return "path_details";
