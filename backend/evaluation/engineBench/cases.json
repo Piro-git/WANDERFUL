@@ -4,6 +4,7 @@
   "cases": [
     {
       "id": "harz-ilsenburg-waterfall-15",
+      "region": "europe-germany", "landscape": "upland-forest",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 15,
       "anchor": {"latitude": 51.8668, "longitude": 10.6787},
       "stops": [
@@ -14,6 +15,7 @@
     },
     {
       "id": "harz-thale-bodetal-12",
+      "region": "europe-germany", "landscape": "upland-forest",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 12,
       "anchor": {"latitude": 51.7497, "longitude": 11.0418},
       "stops": [
@@ -24,6 +26,7 @@
     },
     {
       "id": "harz-bad-harzburg-flat-8",
+      "region": "europe-germany", "landscape": "upland-forest",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 8, "difficulty": "easy", "avoidFeatures": ["steepClimbs"],
       "anchor": {"latitude": 51.8818, "longitude": 10.5617},
       "stops": [
@@ -33,6 +36,7 @@
     },
     {
       "id": "harz-goslar-trailrun-12",
+      "region": "europe-germany", "landscape": "upland-forest",
       "activityType": "trailRunning", "routeType": "loop", "targetDistanceKm": 12,
       "anchor": {"latitude": 51.9059, "longitude": 10.4289},
       "stops": [
@@ -43,6 +47,7 @@
     },
     {
       "id": "harz-schierke-quiet-forest-10",
+      "region": "europe-germany", "landscape": "upland-forest",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10, "desiredFeatures": ["quiet", "forest"],
       "anchor": {"latitude": 51.7663, "longitude": 10.6668},
       "stops": [
@@ -53,6 +58,7 @@
     },
     {
       "id": "harz-schierke-brocken-18",
+      "region": "europe-germany", "landscape": "upland-forest",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 16, "maximumDistanceKm": 18,
       "anchor": {"latitude": 51.7663, "longitude": 10.6668},
       "stops": [
@@ -61,12 +67,14 @@
     },
     {
       "id": "harz-ilsenburg-to-schierke-direct",
+      "region": "europe-germany", "landscape": "upland-forest",
       "activityType": "hiking", "routeType": "pointToPoint",
       "anchor": {"latitude": 51.8668, "longitude": 10.6787}, "end": {"latitude": 51.7663, "longitude": 10.6668},
       "stops": []
     },
     {
       "id": "harz-ilsenburg-to-schierke-via-ilsefaelle",
+      "region": "europe-germany", "landscape": "upland-forest",
       "activityType": "hiking", "routeType": "pointToPoint",
       "anchor": {"latitude": 51.8668, "longitude": 10.6787}, "end": {"latitude": 51.7663, "longitude": 10.6668},
       "stops": [
@@ -75,6 +83,7 @@
     },
     {
       "id": "heide-amelinghausen-lake-10",
+      "region": "europe-germany", "landscape": "heath-flatland",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
       "anchor": {"latitude": 53.1219, "longitude": 10.2131},
       "stops": [
@@ -84,6 +93,7 @@
     },
     {
       "id": "heide-luneburg-loop-10",
+      "region": "europe-germany", "landscape": "heath-flatland",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
       "anchor": {"latitude": 53.2464, "longitude": 10.4115},
       "stops": [
@@ -94,6 +104,7 @@
     },
     {
       "id": "heide-undeloh-wilseder-berg-14",
+      "region": "europe-germany", "landscape": "heath-flatland",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 14,
       "anchor": {"latitude": 53.1975, "longitude": 9.9783},
       "stops": [
@@ -103,6 +114,7 @@
     },
     {
       "id": "saxony-rathen-bastei-9",
+      "region": "europe-germany", "landscape": "sandstone",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 9,
       "anchor": {"latitude": 50.9576, "longitude": 14.0793},
       "stops": [
@@ -112,6 +124,7 @@
     },
     {
       "id": "blackforest-triberg-waterfall-7",
+      "region": "europe-germany", "landscape": "upland-forest",
       "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 7,
       "anchor": {"latitude": 48.1309, "longitude": 8.2337},
       "stops": [

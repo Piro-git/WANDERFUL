@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 1,
+  "note": "World suite: fixed itineraries in seven regions for comparing the engine across the world. Stops are public OSM elements looked up with Nominatim on 2026-11-21; coordinates are the element position or Nominatim's center, as a planner would receive them. Anchors are geocoded places (towns, trailhead buildings, stations), not verified trailheads. The stops illustrate typical planner choices, not verified routes.",
+  "cases": [
+    {
+      "id": "alps-grindelwald-bachalpsee-6",
+      "region": "europe-alps", "landscape": "high-alpine",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 6,
+      "anchor": {"latitude": 46.65941, "longitude": 8.05369},
+      "stops": [
+        {"id": "osm:relation:2192945", "name": "Bachalpsee", "category": "lake", "coordinate": {"latitude": 46.66958, "longitude": 8.02095}}
+      ]
+    },
+    {
+      "id": "alps-zermatt-five-lakes-9",
+      "region": "europe-alps", "landscape": "high-alpine",
+      "activityType": "hiking", "routeType": "pointToPoint", "targetDistanceKm": 9,
+      "anchor": {"latitude": 46.01685, "longitude": 7.78736},
+      "end": {"latitude": 46.01717, "longitude": 7.76976},
+      "stops": [
+        {"id": "osm:way:35329280", "name": "Stellisee", "category": "lake", "coordinate": {"latitude": 46.01344, "longitude": 7.80038}},
+        {"id": "osm:way:234985032", "name": "Grindjisee", "category": "lake", "coordinate": {"latitude": 46.01147, "longitude": 7.79158}},
+        {"id": "osm:way:32321813", "name": "Leisee", "category": "lake", "coordinate": {"latitude": 46.01497, "longitude": 7.77268}}
+      ]
+    },
+    {
+      "id": "alps-tre-cime-loop-10",
+      "region": "europe-alps", "landscape": "high-alpine",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
+      "anchor": {"latitude": 46.6122, "longitude": 12.2961},
+      "stops": [
+        {"id": "osm:way:186519282", "name": "Rifugio Lavaredo", "category": "hut", "coordinate": {"latitude": 46.61833, "longitude": 12.31209}},
+        {"id": "osm:way:84679331", "name": "Dreizinnenhütte - Rifugio Antonio Locatelli/Sepp Innerkofler", "category": "hut", "coordinate": {"latitude": 46.63692, "longitude": 12.31049}}
+      ]
+    },
+    {
+      "id": "alps-chamonix-lac-blanc-9",
+      "region": "europe-alps", "landscape": "high-alpine",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 9,
+      "anchor": {"latitude": 45.96, "longitude": 6.88729},
+      "stops": [
+        {"id": "osm:relation:107981", "name": "Lac Blanc", "category": "lake", "coordinate": {"latitude": 45.98262, "longitude": 6.88886}},
+        {"id": "osm:relation:17141086", "name": "Lacs des Chéserys", "category": "lake", "coordinate": {"latitude": 45.98492, "longitude": 6.90001}}
+      ]
+    },
+    {
+      "id": "alps-garmisch-partnachklamm-12",
+      "region": "europe-alps", "landscape": "alpine-valley",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 12,
+      "anchor": {"latitude": 47.48151, "longitude": 11.11765},
+      "stops": [
+        {"id": "osm:way:223452455", "name": "Partnach Gorge", "category": "gorge", "coordinate": {"latitude": 47.46465, "longitude": 11.12212}},
+        {"id": "osm:way:36334528", "name": "Partnachalm", "category": "food", "coordinate": {"latitude": 47.46281, "longitude": 11.11859}}
+      ]
+    },
+    {
+      "id": "alps-bled-ojstrica-8",
+      "region": "europe-alps", "landscape": "lake-hills",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 8,
+      "anchor": {"latitude": 46.36842, "longitude": 14.11006},
+      "stops": [
+        {"id": "osm:node:472502272", "name": "Ojstrica", "category": "viewpoint", "coordinate": {"latitude": 46.35963, "longitude": 14.07846}},
+        {"id": "osm:node:9621858189", "name": "Mala Osojnica", "category": "viewpoint", "coordinate": {"latitude": 46.35756, "longitude": 14.08101}}
+      ]
+    },
+    {
+      "id": "europe-keswick-catbells-12",
+      "region": "europe", "landscape": "upland",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 12,
+      "anchor": {"latitude": 54.60098, "longitude": -3.13758},
+      "stops": [
+        {"id": "osm:node:29954492", "name": "Cat Bells", "category": "peak", "coordinate": {"latitude": 54.56835, "longitude": -3.17066}}
+      ]
+    },
+    {
+      "id": "europe-edinburgh-arthurs-seat-6",
+      "region": "europe", "landscape": "urban-fringe",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 6,
+      "anchor": {"latitude": 55.95269, "longitude": -3.17161},
+      "stops": [
+        {"id": "osm:node:31209291", "name": "Arthur's Seat", "category": "peak", "coordinate": {"latitude": 55.94407, "longitude": -3.1616}}
+      ]
+    },
+    {
+      "id": "europe-preikestolen-8",
+      "region": "europe", "landscape": "fjord",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 8,
+      "anchor": {"latitude": 58.99098, "longitude": 6.13744},
+      "stops": [
+        {"id": "osm:way:712454343", "name": "Pulpit Rock", "category": "viewpoint", "coordinate": {"latitude": 58.98778, "longitude": 6.19044}}
+      ]
+    },
+    {
+      "id": "europe-tatra-morskie-oko-18",
+      "region": "europe", "landscape": "high-alpine",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 18,
+      "anchor": {"latitude": 49.25636, "longitude": 20.10342},
+      "stops": [
+        {"id": "osm:way:27952583", "name": "Eye of the Sea", "category": "lake", "coordinate": {"latitude": 49.19738, "longitude": 20.07072}},
+        {"id": "osm:way:29239539", "name": "Czarny Staw pod Rysami", "category": "lake", "coordinate": {"latitude": 49.18853, "longitude": 20.07627}}
+      ]
+    },
+    {
+      "id": "europe-sintra-pena-10",
+      "region": "europe", "landscape": "forest-hills",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
+      "anchor": {"latitude": 38.83554, "longitude": -9.35224},
+      "stops": [
+        {"id": "osm:way:612095421", "name": "Pena National Palace", "category": "castle", "coordinate": {"latitude": 38.78757, "longitude": -9.39056}},
+        {"id": "osm:relation:10347729", "name": "Castle of the Moors", "category": "castle", "coordinate": {"latitude": 38.79241, "longitude": -9.38867}},
+        {"id": "osm:node:5584337295", "name": "Cruz Alta", "category": "viewpoint", "coordinate": {"latitude": 38.78205, "longitude": -9.39133}}
+      ]
+    },
+    {
+      "id": "europe-posbank-heath-10",
+      "region": "europe", "landscape": "flatland",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
+      "anchor": {"latitude": 52.03137, "longitude": 6.0605},
+      "stops": [
+        {"id": "osm:node:1425590250", "name": "Posbank", "category": "viewpoint", "coordinate": {"latitude": 52.02848, "longitude": 6.02126}}
+      ]
+    },
+    {
+      "id": "europe-fontainebleau-apremont-10",
+      "region": "europe", "landscape": "forest",
+      "activityType": "trailRunning", "routeType": "loop", "targetDistanceKm": 10,
+      "anchor": {"latitude": 48.44474, "longitude": 2.60644},
+      "stops": [
+        {"id": "osm:node:210678179", "name": "Carrefour des Gorges d'Apremont", "category": "viewpoint", "coordinate": {"latitude": 48.43601, "longitude": 2.62568}}
+      ]
+    },
+    {
+      "id": "na-yosemite-mist-trail-11",
+      "region": "north-america", "landscape": "high-mountain",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 11,
+      "anchor": {"latitude": 37.72993, "longitude": -119.55905},
+      "stops": [
+        {"id": "osm:node:243671668", "name": "Vernal Fall", "category": "waterfall", "coordinate": {"latitude": 37.72755, "longitude": -119.54375}},
+        {"id": "osm:node:243671720", "name": "Nevada Fall", "category": "waterfall", "coordinate": {"latitude": 37.7249, "longitude": -119.53336}}
+      ]
+    },
+    {
+      "id": "na-zion-emerald-pools-5",
+      "region": "north-america", "landscape": "canyon",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 5,
+      "anchor": {"latitude": 37.24985, "longitude": -112.95709},
+      "stops": [
+        {"id": "osm:way:160976134", "name": "Upper Emerald Pool", "category": "lake", "coordinate": {"latitude": 37.25764, "longitude": -112.9666}},
+        {"id": "osm:way:160976132", "name": "Lower Emerald Pool", "category": "lake", "coordinate": {"latitude": 37.25715, "longitude": -112.96259}}
+      ]
+    },
+    {
+      "id": "na-lake-louise-agnes-10",
+      "region": "north-america", "landscape": "high-mountain",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
+      "anchor": {"latitude": 51.41768, "longitude": -116.21705},
+      "stops": [
+        {"id": "osm:way:357009021", "name": "Mirror Lake", "category": "lake", "coordinate": {"latitude": 51.41596, "longitude": -116.24018}},
+        {"id": "osm:way:263569994", "name": "Lake Agnes Tea House", "category": "food", "coordinate": {"latitude": 51.41642, "longitude": -116.24422}},
+        {"id": "osm:node:1647504623", "name": "Little Beehive", "category": "viewpoint", "coordinate": {"latitude": 51.42105, "longitude": -116.23755}}
+      ]
+    },
+    {
+      "id": "na-acadia-jordan-pond-8",
+      "region": "north-america", "landscape": "coastal-hills",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 8,
+      "anchor": {"latitude": 44.32059, "longitude": -68.25353},
+      "stops": [
+        {"id": "osm:node:358231595", "name": "South Bubble", "category": "peak", "coordinate": {"latitude": 44.33936, "longitude": -68.25371}},
+        {"id": "osm:node:3723249683", "name": "The Bubble", "category": "viewpoint", "coordinate": {"latitude": 44.3396, "longitude": -68.25311}}
+      ]
+    },
+    {
+      "id": "na-rattlesnake-ledge-7",
+      "region": "north-america", "landscape": "forest-mountain",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 7,
+      "anchor": {"latitude": 47.43053, "longitude": -121.77414},
+      "stops": [
+        {"id": "osm:node:534472312", "name": "Rattlesnake Ledge", "category": "viewpoint", "coordinate": {"latitude": 47.43604, "longitude": -121.7785}}
+      ]
+    },
+    {
+      "id": "na-boulder-royal-arch-6",
+      "region": "north-america", "landscape": "urban-fringe",
+      "activityType": "trailRunning", "routeType": "loop", "targetDistanceKm": 6,
+      "anchor": {"latitude": 39.9974, "longitude": -105.28097},
+      "stops": [
+        {"id": "osm:way:1552092195", "name": "Royal Arch", "category": "viewpoint", "coordinate": {"latitude": 39.98199, "longitude": -105.29125}}
+      ]
+    },
+    {
+      "id": "latam-el-chalten-capri-10",
+      "region": "latin-america", "landscape": "patagonia",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
+      "anchor": {"latitude": -49.33196, "longitude": -72.88604},
+      "stops": [
+        {"id": "osm:relation:2760678", "name": "Laguna Capri", "category": "lake", "coordinate": {"latitude": -49.30488, "longitude": -72.93568}},
+        {"id": "osm:node:14356888726", "name": "Mirador Cara Norte del Fitz Roy", "category": "viewpoint", "coordinate": {"latitude": -49.2412, "longitude": -72.94092}}
+      ]
+    },
+    {
+      "id": "latam-torres-base-18",
+      "region": "latin-america", "landscape": "patagonia",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 18,
+      "anchor": {"latitude": -50.97316, "longitude": -72.87498},
+      "stops": [
+        {"id": "osm:node:349097979", "name": "Viewpoint Base Torres", "category": "viewpoint", "coordinate": {"latitude": -50.94267, "longitude": -72.94966}},
+        {"id": "osm:node:4057206327", "name": "Refugio Chileno", "category": "hut", "coordinate": {"latitude": -50.95725, "longitude": -72.91065}}
+      ]
+    },
+    {
+      "id": "latam-rio-tijuca-12",
+      "region": "latin-america", "landscape": "rainforest-urban",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 12,
+      "anchor": {"latitude": -22.96131, "longitude": -43.27347},
+      "stops": [
+        {"id": "osm:node:9441342248", "name": "Cascatinha Taunay", "category": "waterfall", "coordinate": {"latitude": -22.95854, "longitude": -43.27748}},
+        {"id": "osm:node:162424448", "name": "Pico da Tijuca", "category": "peak", "coordinate": {"latitude": -22.944, "longitude": -43.28671}}
+      ]
+    },
+    {
+      "id": "latam-cusco-sacsayhuaman-6",
+      "region": "latin-america", "landscape": "high-altitude-urban",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 6,
+      "anchor": {"latitude": -13.51677, "longitude": -71.97878},
+      "stops": [
+        {"id": "osm:way:83130621", "name": "Sacsayhuamán", "category": "archaeological_site", "coordinate": {"latitude": -13.50678, "longitude": -71.98024}},
+        {"id": "osm:node:4746310711", "name": "Cristo Blanco", "category": "viewpoint", "coordinate": {"latitude": -13.50957, "longitude": -71.97809}}
+      ]
+    },
+    {
+      "id": "latam-cocora-acaime-12",
+      "region": "latin-america", "landscape": "andes-cloud-forest",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 12,
+      "anchor": {"latitude": 4.63711, "longitude": -75.47833},
+      "stops": [
+        {"id": "osm:way:1312818367", "name": "Acaime", "category": "food", "coordinate": {"latitude": 4.62492, "longitude": -75.45306}}
+      ]
+    },
+    {
+      "id": "asia-kamakura-temples-8",
+      "region": "asia", "landscape": "urban-hills",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 8,
+      "anchor": {"latitude": 35.319, "longitude": 139.55068},
+      "stops": [
+        {"id": "osm:way:34550401", "name": "Tsurugaoka Hachiman Shrine", "category": "attraction", "coordinate": {"latitude": 35.32518, "longitude": 139.55618}},
+        {"id": "osm:way:704214362", "name": "Zeniarai Benzaiten Ugafuku Shrine", "category": "attraction", "coordinate": {"latitude": 35.32576, "longitude": 139.54226}},
+        {"id": "osm:way:490003820", "name": "Kōtoku-in", "category": "attraction", "coordinate": {"latitude": 35.31684, "longitude": 139.53598}}
+      ]
+    },
+    {
+      "id": "asia-takao-summit-9",
+      "region": "asia", "landscape": "forest-mountain",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 9,
+      "anchor": {"latitude": 35.6325, "longitude": 139.26991},
+      "stops": [
+        {"id": "osm:way:180186057", "name": "Takao-san Yakuo-in Yuki-ji Temple", "category": "attraction", "coordinate": {"latitude": 35.626, "longitude": 139.25044}},
+        {"id": "osm:node:675449030", "name": "Mount Takao", "category": "peak", "coordinate": {"latitude": 35.62523, "longitude": 139.24369}}
+      ]
+    },
+    {
+      "id": "asia-dragons-back-8",
+      "region": "asia", "landscape": "coastal-ridge",
+      "activityType": "hiking", "routeType": "pointToPoint", "targetDistanceKm": 8,
+      "anchor": {"latitude": 22.22602, "longitude": 114.23567},
+      "end": {"latitude": 22.24428, "longitude": 114.24953},
+      "stops": [
+        {"id": "osm:node:1093956317", "name": "Shek O Peak", "category": "peak", "coordinate": {"latitude": 22.23575, "longitude": 114.24378}},
+        {"id": "osm:way:888752502", "name": "Dragon's Back", "category": "viewpoint", "coordinate": {"latitude": 22.23926, "longitude": 114.24199}}
+      ]
+    },
+    {
+      "id": "asia-poon-hill-5",
+      "region": "asia", "landscape": "himalaya",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 5,
+      "anchor": {"latitude": 28.40249, "longitude": 83.69993},
+      "stops": [
+        {"id": "osm:node:316997699", "name": "Poon Hill", "category": "viewpoint", "coordinate": {"latitude": 28.40004, "longitude": 83.68954}}
+      ]
+    },
+    {
+      "id": "asia-bukhansan-baegundae-9",
+      "region": "asia", "landscape": "granite-mountain",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 9,
+      "anchor": {"latitude": 37.65508, "longitude": 126.94956},
+      "stops": [
+        {"id": "osm:node:5515194671", "name": "Bukhansan (Baegundae)", "category": "peak", "coordinate": {"latitude": 37.65863, "longitude": 126.978}}
+      ]
+    },
+    {
+      "id": "asia-qixingshan-7",
+      "region": "asia", "landscape": "volcanic-hills",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 7,
+      "anchor": {"latitude": 25.17719, "longitude": 121.54731},
+      "stops": [
+        {"id": "osm:node:4254423699", "name": "Qixingshan", "category": "peak", "coordinate": {"latitude": 25.1707, "longitude": 121.55344}},
+        {"id": "osm:node:14230285301", "name": "七星山北峰", "category": "viewpoint", "coordinate": {"latitude": 25.17254, "longitude": 121.55369}}
+      ]
+    },
+    {
+      "id": "oceania-whakapapa-tama-lakes-17",
+      "region": "oceania", "landscape": "volcanic",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 17,
+      "anchor": {"latitude": -39.20113, "longitude": 175.53989},
+      "stops": [
+        {"id": "osm:node:1063574123", "name": "Taranaki Falls", "category": "waterfall", "coordinate": {"latitude": -39.1975, "longitude": 175.56436}},
+        {"id": "osm:node:1668887033", "name": "Lower Tama Lake", "category": "lake", "coordinate": {"latitude": -39.19524, "longitude": 175.60113}}
+      ]
+    },
+    {
+      "id": "oceania-wanaka-mount-iron-6",
+      "region": "oceania", "landscape": "lake-hills",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 6,
+      "anchor": {"latitude": -44.69417, "longitude": 169.13646},
+      "stops": [
+        {"id": "osm:node:2643141792", "name": "Mount Iron", "category": "peak", "coordinate": {"latitude": -44.69324, "longitude": 169.16511}}
+      ]
+    },
+    {
+      "id": "oceania-katoomba-three-sisters-8",
+      "region": "oceania", "landscape": "escarpment",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 8,
+      "anchor": {"latitude": -33.73224, "longitude": 150.31217},
+      "stops": [
+        {"id": "osm:node:25840776", "name": "Three Sisters", "category": "viewpoint", "coordinate": {"latitude": -33.73536, "longitude": 150.31496}},
+        {"id": "osm:node:783773288", "name": "Katoomba Falls", "category": "waterfall", "coordinate": {"latitude": -33.72786, "longitude": 150.30452}},
+        {"id": "osm:node:9308320084", "name": "Leura Cascades", "category": "waterfall", "coordinate": {"latitude": -33.72154, "longitude": 150.32228}}
+      ]
+    },
+    {
+      "id": "oceania-spit-to-manly-10",
+      "region": "oceania", "landscape": "coastal-urban",
+      "activityType": "hiking", "routeType": "pointToPoint", "targetDistanceKm": 10,
+      "anchor": {"latitude": -33.80258, "longitude": 151.2462},
+      "end": {"latitude": -33.79984, "longitude": 151.28439},
+      "stops": [
+        {"id": "osm:node:281356861", "name": "Grotto Point Lighthouse", "category": "viewpoint", "coordinate": {"latitude": -33.81773, "longitude": 151.26156}}
+      ]
+    },
+    {
+      "id": "oceania-dove-lake-6",
+      "region": "oceania", "landscape": "alpine-lake",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 6,
+      "anchor": {"latitude": -41.65361, "longitude": 145.95947},
+      "stops": [
+        {"id": "osm:way:368613243", "name": "Glacier Rock", "category": "viewpoint", "coordinate": {"latitude": -41.65359, "longitude": 145.96365}}
+      ]
+    },
+    {
+      "id": "africa-kirstenbosch-skeleton-gorge-12",
+      "region": "africa-middle-east", "landscape": "table-mountain",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 12,
+      "anchor": {"latitude": -33.98561, "longitude": 18.43014},
+      "stops": [
+        {"id": "osm:way:1217886695", "name": "Skeleton Gorge", "category": "gorge", "coordinate": {"latitude": -33.98568, "longitude": 18.42913}},
+        {"id": "osm:node:282699448", "name": "Table Mountain (Maclear's beacon)", "category": "peak", "coordinate": {"latitude": -33.96683, "longitude": 18.42556}}
+      ]
+    },
+    {
+      "id": "africa-cape-point-6",
+      "region": "africa-middle-east", "landscape": "coastal",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 6,
+      "anchor": {"latitude": -34.35739, "longitude": 18.49779},
+      "stops": [
+        {"id": "osm:node:3310202282", "name": "Cape of Good Hope", "category": "viewpoint", "coordinate": {"latitude": -34.35715, "longitude": 18.47396}}
+      ]
+    },
+    {
+      "id": "africa-imlil-aroumd-10",
+      "region": "africa-middle-east", "landscape": "atlas",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 10,
+      "anchor": {"latitude": 31.14389, "longitude": -7.92182},
+      "stops": [
+        {"id": "osm:way:250767881", "name": "Aroumd", "category": "village", "coordinate": {"latitude": 31.12572, "longitude": -7.91679}}
+      ]
+    },
+    {
+      "id": "africa-hells-gate-towers-16",
+      "region": "africa-middle-east", "landscape": "savanna-gorge",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 16,
+      "anchor": {"latitude": -0.85255, "longitude": 36.36903},
+      "stops": [
+        {"id": "osm:node:413574442", "name": "Fisher's Tower", "category": "viewpoint", "coordinate": {"latitude": -0.85953, "longitude": 36.36251}},
+        {"id": "osm:node:2557035846", "name": "Central Tower", "category": "viewpoint", "coordinate": {"latitude": -0.89513, "longitude": 36.3227}}
+      ]
+    },
+    {
+      "id": "africa-petra-monastery-12",
+      "region": "africa-middle-east", "landscape": "desert-canyon",
+      "activityType": "hiking", "routeType": "loop", "targetDistanceKm": 12,
+      "anchor": {"latitude": 30.3243, "longitude": 35.46785},
+      "stops": [
+        {"id": "osm:way:488848937", "name": "The Treasury (Al-Khazneh)", "category": "attraction", "coordinate": {"latitude": 30.32208, "longitude": 35.45153}},
+        {"id": "osm:way:41032088", "name": "Monastery (Ad Deir)", "category": "attraction", "coordinate": {"latitude": 30.33821, "longitude": 35.43098}}
+      ]
+    }
+  ]
+}
