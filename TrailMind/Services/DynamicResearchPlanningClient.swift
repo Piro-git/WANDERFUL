@@ -461,10 +461,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               result["path"] is [String: Any] else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let webResearchStatus: DynamicWebResearchStatus?
         if let rawStatus = result["webResearchStatus"] {
-            guard let rawStatus = rawStatus as? String,
-                  let status = DynamicWebResearchStatus(rawValue: rawStatus),
-                  result["webResearch"] == nil else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
-            webResearchStatus = status
+            // A status contradicts delivered web evidence. A status this build does not
+            // know is ignored: it never stands in for an outage or for missing research.
+            guard result["webResearch"] == nil else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+            webResearchStatus = (rawStatus as? String).flatMap(DynamicWebResearchStatus.init(rawValue:))
         } else {
             webResearchStatus = nil
         }

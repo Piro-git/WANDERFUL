@@ -103,6 +103,20 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         }
     }
 
+    func testUnknownWebResearchStatusIsIgnoredWhenWebResearchIsOptional() throws {
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload.removeValue(forKey: "webResearch")
+        payload["webResearchStatus"] = "partial"
+        envelope["route"] = payload
+        let route = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: start, end: nil, context: .unspecified,
+            now: WikidataPlanningFixture.now, requiresWebResearch: false).suggestion.route
+        XCTAssertTrue(route.isVerifiedRoutedResult)
+        XCTAssertNil(route.dynamicWebResearchStatus)
+        XCTAssertThrowsError(try validateWebAndMapFixture(envelope), "an unknown status never replaces required research")
+    }
+
     private func validateWebAndMapFixture(_ envelope: [String: Any]) throws -> TrailRoute {
         try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
             request: request, start: start, end: nil, context: .unspecified,
