@@ -426,9 +426,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                             "maximumDurationMinutes": context.maximumDurationMinutes as Any? ?? null,
                             "maximumElevationGainMeters": (context.maximumElevationGainMeters ?? ResearchPromptConstraints(prompt: prompt).maximumElevationGainMeters) as Any? ?? null, "hardAvoidances": context.hardAvoidances]
         ]
-        // A ride may reach a stop off the bike network at its nearest rideable point; this client
-        // verifies and shows that. Other activities send no field and keep the strict stop shape.
-        if request.activityType == .biking { body["clientFeatures"] = ["bike_stop_approach"] }
+        // A ride may reach a stop off the bike network at its nearest rideable point, and a ride loop
+        // may come back as a round trip without stops when that retraces less; this client verifies
+        // and shows both. Other activities send no field and keep the strict stop shape.
+        if request.activityType == .biking { body["clientFeatures"] = ["bike_stop_approach", "stop_free_loop"] }
         if let understanding = context.understanding {
             var restated: [String: Any] = [
                 "mustVisitPlaces": understanding.mustVisitPlaces,
@@ -498,7 +499,8 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         webResearchStatus: DynamicWebResearchStatus?, variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
         guard result["accepted"] as? Bool == true, result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
-              (0...3).contains(places.count), (request.routeType != .loop || !places.isEmpty) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+              (0...3).contains(places.count),
+              (request.routeType != .loop || !places.isEmpty || request.activityType == .biking) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         var stops = try JSONDecoder().decode([DynamicResearchStop].self, from: JSONSerialization.data(withJSONObject: places))
         guard Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let approaches = try bikeApproaches(result["stopVisits"], stops: stops, biking: request.activityType == .biking)

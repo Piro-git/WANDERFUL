@@ -614,10 +614,31 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         let ride = rideRequest
         let rideBody = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.requestBody(
             prompt: "Radtour", request: ride, start: start, end: nil, context: .unspecified)) as? [String: Any]
-        XCTAssertEqual(rideBody?["clientFeatures"] as? [String], ["bike_stop_approach"])
+        XCTAssertEqual(rideBody?["clientFeatures"] as? [String], ["bike_stop_approach", "stop_free_loop"])
         let walkBody = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.requestBody(
             prompt: "Wanderung", request: request, start: start, end: nil, context: .unspecified)) as? [String: Any]
         XCTAssertNil(walkBody?["clientFeatures"])
+    }
+
+    func testOnlyARideLoopMayComeBackWithoutStops() throws {
+        let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-research-offline.json")
+        var envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        var route = try XCTUnwrap(envelope["route"] as? [String: Any])
+        // The backend's round trip from the start: real GraphHopper geometry and no stops.
+        route["places"] = [[String: Any]]()
+        route.removeValue(forKey: "stopVisits")
+        route.removeValue(forKey: "webResearch")
+        envelope["route"] = route
+        let data = try JSONSerialization.data(withJSONObject: envelope)
+        let now = PlanningEvidenceDate.parse("2026-09-07T01:00:00Z")!
+        let ride = try BackendDynamicResearchPlanningClient.validate(data,
+            request: rideRequest, start: start, end: nil, context: .unspecified, now: now)
+        XCTAssertTrue(ride.suggestion.route.dynamicResearchStops.isEmpty)
+        XCTAssertFalse(ride.suggestion.route.path.isEmpty)
+        // A walk never asked for that shape and keeps requiring a stop on its loop.
+        XCTAssertThrowsError(try BackendDynamicResearchPlanningClient.validate(data,
+            request: request, start: start, end: nil, context: .unspecified, now: now))
     }
 
     func testDocumentedEntranceKeepsPOIIdentityAndRejectsUnrelatedBoundaryNode() throws {

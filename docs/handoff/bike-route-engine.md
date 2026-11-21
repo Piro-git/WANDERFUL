@@ -123,3 +123,9 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
 
 Fetch this task branch, preserve existing work, inspect its commit and read this
 file before editing. Main may not include this unfinished task yet.
+
+## 2026-11-21: iOS opts in to stop-free ride loops
+
+- Branch `claude/ios-stop-free-loop`: rides send `clientFeatures = ["bike_stop_approach", "stop_free_loop"]`, and the client accepts a ride loop with no stops (walks still need a stop on a loop).
+- Measurement after PR #44 with both flags: Utrecht repeat 36.6 % → 22.3 %, Copenhagen 36.6 % → 2.3 % (one run each; see `docs/route-quality/bike-after-pr44-20261121/report.md`).
+- iOS unit tests: DynamicResearchPlanningClientTests all pass. 7 tests (coordinator, planner hiking notice, StoreKit) fail the same way on unchanged main.
