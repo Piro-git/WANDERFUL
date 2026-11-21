@@ -100,6 +100,13 @@ Decided: stay on the free GraphHopper plan for now; upgrade once the app has use
    `not_searched` (not a source outage); a model-chosen name is simply not added and cannot block the
    plan. With both lookup budgets spent the model is offered only `route_itinerary`. `npm test`: 2415
    tests, 2397 passed, 0 failed. Next after deploy: rerun Utrecht on the lane.
+   iOS bike forwarding (PR #39, branch `claude/ios-bike-type`): the app decodes `bikeType` and
+   `bikeAssist`, keeps them in `IntentUnderstanding`, and sends supported values in the research
+   intent for rides. With no supported bike type, the backend derives it from the prompt.
+   The merge with main preserves the stop-free loop capability from PR #49. The regression
+   test validates a decoded gravel e-bike intent and checks both bike fields and both cycling
+   capabilities in the encoded request. Verification on the merged branch passed 63 selected
+   iOS simulator tests and 2,437 backend tests (18 skipped). The backend build passed.
 3. Phase 3: round-trip fan with headings for loops without shaping targets, bike-network node shaping.
    Branch `claude/bike-loop-repeat` (not deployed), first step of the round-trip fan: Utrecht and
    Copenhagen were accepted with 37 % of the ride retraced, because a ride loop has no bike-network

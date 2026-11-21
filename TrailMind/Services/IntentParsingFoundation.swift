@@ -734,6 +734,9 @@ private struct RemoteAdventureIntentResponse: Decodable {
     let parserSource: String?
     let confidence: Double?
     let understanding: RemoteUnderstanding?
+    // Optional: older backends return neither; unknown bike types are skipped, never guessed.
+    let bikeType: String?
+    let bikeAssist: Bool?
 
     /// Optional so older backends without the understanding step stay compatible.
     struct RemoteUnderstanding: Decodable {
@@ -748,7 +751,7 @@ private struct RemoteAdventureIntentResponse: Decodable {
         let maximumDurationMinutes: Double?
         let maximumElevationGainMeters: Double?
 
-        var intentUnderstanding: IntentUnderstanding {
+        func intentUnderstanding(bikeType: IntentUnderstanding.BikeType? = nil, bikeAssist: Bool? = nil) -> IntentUnderstanding {
             IntentUnderstanding(
                 summary: Self.text(summary, maximumLength: 200),
                 mustVisitPlaces: Self.texts(mustVisitPlaces, count: 3, maximumLength: 80),
@@ -760,7 +763,9 @@ private struct RemoteAdventureIntentResponse: Decodable {
                 namedTrails: Self.texts(namedTrails, count: 3, maximumLength: 80),
                 maximumDistanceKm: Self.bounded(maximumDistanceKm, 0.5...100),
                 maximumDurationMinutes: Self.bounded(maximumDurationMinutes, 10...1_440),
-                maximumElevationGainMeters: Self.bounded(maximumElevationGainMeters, 10...5_000)
+                maximumElevationGainMeters: Self.bounded(maximumElevationGainMeters, 10...5_000),
+                bikeType: bikeType,
+                bikeAssist: bikeAssist
             )
         }
 
@@ -795,11 +800,13 @@ private struct RemoteAdventureIntentResponse: Decodable {
             throw RemoteAIIntentParsingProvider.ProviderError.invalidResponse
         }
 
+        let activity = try activityTypeValue()
+        let biking = activity == .biking
         return AdventureIntent(
             rawPrompt: rawPrompt ?? fallbackRawPrompt,
             parserSource: .remoteAI,
             confidence: confidence,
-            activityType: try activityTypeValue(),
+            activityType: activity,
             routeType: try routeTypeValue(fallbackRawPrompt: fallbackRawPrompt),
             startLocationQuery: cleanOptional(startLocationQuery),
             endLocationQuery: cleanOptional(endLocationQuery),
@@ -822,7 +829,10 @@ private struct RemoteAdventureIntentResponse: Decodable {
             transportMode: transportModeValue(),
             preferenceExplicitness: RoutePromptParser()
                 .hikingPreferenceExplicitness(in: fallbackRawPrompt),
-            understanding: understanding?.intentUnderstanding
+            understanding: understanding?.intentUnderstanding(
+                bikeType: biking ? bikeType.flatMap(IntentUnderstanding.BikeType.init(rawValue:)) : nil,
+                bikeAssist: biking ? bikeAssist : nil
+            )
         )
     }
 

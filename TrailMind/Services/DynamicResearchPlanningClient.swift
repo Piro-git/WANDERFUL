@@ -408,15 +408,18 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     static func requestBody(prompt: String, request: RoutePlanningRequest, start: Coordinate,
                             end: Coordinate?, context: ResearchLedPlanningContext, language: AppLanguage = .english) throws -> Data {
         let null = NSNull()
+        var intent: [String: Any] = [
+            "activityType": request.activityType == .trailRunning ? "trailRunning" : request.activityType == .biking ? "biking" : "hiking",
+            "routeType": request.routeType == .loop ? "loop" : "pointToPoint",
+            "targetDistanceKm": request.targetDistanceKm as Any? ?? null,
+            "difficulty": request.difficulty.map { $0 == .challenging ? "hard" : $0.rawValue.lowercased() } as Any? ?? null
+        ]
         var body: [String: Any] = [
             "schemaVersion": 3, "parserSource": "remoteAI", "prompt": prompt, "locale": language.rawValue,
             "plannedStartAt": request.plannedStartAt.map { ISO8601DateFormatter().string(from: $0) } as Any? ?? null,
             "researchMode": "web_and_map", "locationName": request.startQuery,
             "anchor": ["latitude": start.latitude, "longitude": start.longitude],
             "end": end.map { ["latitude": $0.latitude, "longitude": $0.longitude] as Any } ?? null,
-            "intent": ["activityType": request.activityType == .trailRunning ? "trailRunning" : request.activityType == .biking ? "biking" : "hiking", "routeType": request.routeType == .loop ? "loop" : "pointToPoint",
-                       "targetDistanceKm": request.targetDistanceKm as Any? ?? null,
-                       "difficulty": request.difficulty.map { $0 == .challenging ? "hard" : $0.rawValue.lowercased() } as Any? ?? null],
             // Stable identifiers, never display labels ("viewpoint", not "Views").
             "preferences": ["desiredFeatures": request.desiredFeatures.map(\.rawValue),
                             "avoidFeatures": request.avoidFeatures.map(\.rawValue),
@@ -427,10 +430,14 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                             "maximumElevationGainMeters": (context.maximumElevationGainMeters ?? ResearchPromptConstraints(prompt: prompt).maximumElevationGainMeters) as Any? ?? null, "hardAvoidances": context.hardAvoidances]
         ]
         if request.activityType == .biking {
+            if let bikeType = context.understanding?.bikeType { intent["bikeType"] = bikeType.rawValue }
+            if let bikeAssist = context.understanding?.bikeAssist { intent["bikeAssist"] = bikeAssist }
+
             var features = ["bike_stop_approach"]
             if supportsStopFreeLoop(request) { features.append("stop_free_loop") }
             body["clientFeatures"] = features
         }
+        body["intent"] = intent
         if let understanding = context.understanding {
             var restated: [String: Any] = [
                 "mustVisitPlaces": understanding.mustVisitPlaces,
