@@ -24,7 +24,7 @@ const selfHosted={url:'https://fixture.supabase.co/',key:'sb_publishable_fixture
 const osmPayload=elements=>({version:0.6,osm3s:{timestamp_osm_base:'2026-11-07T20:00:00Z'},elements});
 
 // Serves the recorded answers by the place nearest to the request and its kind.
-function recordedFetch({supabase=()=>Response.json(osmPayload([])),geoapify,wikidata}={}){
+function recordedFetch({supabase=()=>Response.json(osmPayload([])),overpass=()=>Response.json(osmPayload([])),geoapify,wikidata}={}){
   const calls=[];
   const nearest=(lat,lon)=>Object.keys(at).sort((a,b)=>distanceMeters({latitude:lat,longitude:lon},at[a])-distanceMeters({latitude:lat,longitude:lon},at[b]))[0];
   const fetchImpl=async(url,init)=>{
@@ -44,7 +44,7 @@ function recordedFetch({supabase=()=>Response.json(osmPayload([])),geoapify,wiki
       const answer=recorded.wikidata[nearest(Number(lat),Number(lon))][kind]??{head:{vars:['item']},results:{bindings:[]}};
       return new Response(JSON.stringify(answer),{headers:{'content-type':'application/sparql-results+json;charset=utf-8'}});
     }
-    if(u.hostname==='overpass-api.de')return Response.json(osmPayload([]));
+    if(u.hostname==='overpass-api.de')return overpass(new URLSearchParams(init.body).get('data'));
     assert.fail(`unexpected fixture host ${u.hostname}`);
   };
   return {calls,fetchImpl};
@@ -165,11 +165,11 @@ test('merging prefers versioned copies, drops linked or nearby namesakes and kee
   assert.equal(mergePlaceRecords({kinds:['peak','waterfall']},[many,[osm]]).filter(p=>p.category==='peak').length,40);
 });
 
-test('outside the copy: Geoapify and Wikidata are searched in parallel, the key stays in a header',async()=>{
+test('outside the copy: Geoapify and Wikidata search in parallel, with Overpass for unmapped waterfalls',async()=>{
   const f=recordedFetch();
   const s=sources(f.fetchImpl,{selfHosted});
   const places=await s.search({...area('yosemite'),kinds:['viewpoint','waterfall']});
-  assert.deepEqual([...new Set(f.calls.map(c=>c.host))].sort(),['api.geoapify.com','query.wikidata.org']);
+  assert.deepEqual([...new Set(f.calls.map(c=>c.host))].sort(),['api.geoapify.com','overpass-api.de','query.wikidata.org']);
   for(const call of f.calls.filter(c=>c.host==='api.geoapify.com')){
     assert.equal(call.url,'https://api.geoapify.com/v2/places');assert.ok(!call.url.includes(key));
     assert.equal(call.init.method,'POST');assert.equal(call.init.headers['x-api-key'],key);
@@ -204,6 +204,18 @@ test('a Supabase outage inside its area falls back to the worldwide sources',asy
   assert.ok(!f.calls.some(c=>c.host==='fixture.supabase.co'),'a failed copy is not asked again in this request');
 });
 
+test('Wikidata waterfall coordinates do not prevent discovery of a separately mapped waterfall',async()=>{
+  const {latitude:lat,longitude:lon}=at.yosemite;
+  const mapped={type:'node',id:710,version:2,timestamp:'2026-11-07T20:00:00Z',lat,lon,
+    tags:{name:'Fixture mapped waterfall',waterway:'waterfall'}};
+  const f=recordedFetch({overpass:()=>Response.json(osmPayload([mapped]))});
+  const found=await sources(f.fetchImpl).search({...area('yosemite'),kinds:['waterfall']});
+  assert.equal(found[0].id,'osm:node:710');
+  assert.deepEqual(found[0].coordinate,at.yosemite);
+  assert.ok(found.some(p=>p.source.provider==='wikidata'));
+  assert.equal(f.calls.filter(c=>c.host==='overpass-api.de').length,1);
+});
+
 test('across the border both are asked and the versioned record wins a shared identity',async()=>{
   const leipzig={latitude:51.3397,longitude:12.3731};
   const feature=structuredClone(recorded.geoapify.ilsenburg.viewpoint.features[0]);
@@ -216,7 +228,7 @@ test('across the border both are asked and the versioned record wins a shared id
 });
 
 test('worldwide outages leave an empty, explicitly unavailable discovery and open the circuit',async()=>{
-  const f=recordedFetch({geoapify:()=>new Response('',{status:429}),wikidata:()=>new Response('',{status:429})});
+  const f=recordedFetch({geoapify:()=>new Response('',{status:429}),wikidata:()=>new Response('',{status:429}),overpass:()=>new Response('',{status:503})});
   const s=sources(f.fetchImpl);
   assert.deepEqual(await s.search({...area('glenNevis'),kinds:['viewpoint','waterfall']}),[]);
   assert.equal(s.state(),'named_fallback');
@@ -246,11 +258,11 @@ test('inside the copy every kind it maps, castle included, is answered by the co
   assert.equal(f.calls.filter(c=>c.host==='api.geoapify.com').length,0);
 });
 
-test('without a Geoapify key the existing sources answer everywhere',async()=>{
+test('without a Geoapify key discovery outside the copy uses public sources',async()=>{
   const f=recordedFetch();
   const legacy=createPlaceSources({fetchImpl:f.fetchImpl,userAgent:'Offline fixture',now:()=>now,selfHosted});
   assert.deepEqual(await legacy.search({...area('yosemite'),kinds:['viewpoint']}),[]);
-  assert.deepEqual(f.calls.map(c=>c.host),['fixture.supabase.co']);
+  assert.deepEqual(f.calls.map(c=>c.host),['overpass-api.de']);
   await assert.rejects(legacy.search({...area('yosemite'),kinds:['unknown_kind']}),{code:'invalid_place_evidence'});
   assert.equal(geoapifyPlaceSource({}),null);
   assert.deepEqual(geoapifyPlaceSource({GEOAPIFY_API_KEY:` ${key} `}),{apiKey:key});
@@ -297,4 +309,78 @@ test('a saved route with a Wikidata stop can be rechecked',()=>{
     routePlaces:[{name:'Yosemite Falls',coordinate:{latitude:37.75,longitude:-119.6},source:{url:'https://www.wikidata.org/wiki/Q180402'}}]};
   assert.equal(validateConditionRecheck(body).routePlaces[0].source.url,'https://www.wikidata.org/wiki/Q180402');
   assert.throws(()=>validateConditionRecheck({...body,routePlaces:[{...body.routePlaces[0],source:{url:'https://www.wikidata.org/wiki/Q180402?x=1'}}]}),{code:'invalid_request'});
+});
+
+test('Overpass fills a missing worldwide kind, while a failed kind stays distinct from a checked empty one', async () => {
+  const waterfall={type:'node',id:1234,version:2,timestamp:'2024-01-01T00:00:00Z',
+    lat:47.12,lon:11.31,tags:{name:'Fixture Falls',waterway:'waterfall'}};
+  const f=recordedFetch({overpass:query=> {
+    assert.match(query,/waterfall/);
+    return Response.json(osmPayload([waterfall]));
+  }});
+  const s=sources(f.fetchImpl,{selfHosted});
+  const found=await s.search({...area('stubai'),kinds:['waterfall','viewpoint']});
+  assert.ok(found.some(p=>p.name==='Fixture Falls'&&p.source.version===2));
+  assert.deepEqual(s.unavailableKinds(),[]);
+  assert.ok(!f.calls.some(c=>c.host==='fixture.supabase.co'));
+  const partial=recordedFetch({overpass:()=>new Response('',{status:503}),wikidata:()=>new Response('',{status:503})});
+  const t=sources(partial.fetchImpl,{selfHosted});
+  assert.ok((await t.search({...area('stubai'),kinds:['waterfall','viewpoint']})).length>0);
+  assert.deepEqual(t.unavailableKinds(),['waterfall']);
+  assert.equal(t.state(),'mapped_discovery');
+});
+
+test('a stale in-region copy falls through to fresh public records without reusing the stale result', async () => {
+  const f=recordedFetch({supabase:()=>Response.json({osm3s:{timestamp_osm_base:'2026-01-01T00:00:00Z'},elements:[]})});
+  const s=sources(f.fetchImpl,{selfHosted});
+  const found=await s.search({...area('ilsenburg'),kinds:['viewpoint']});
+  assert.ok(found.some(p=>p.source.distributor==='geoapify'));
+  assert.equal(s.state(),'mapped_discovery');
+});
+
+test('a focused Stubai waterfall slot can answer despite a failed broader Overpass lookup',async()=>{
+  const waterfall={type:'node',id:1234,version:2,timestamp:'2024-01-01T00:00:00Z',
+    lat:47.12,lon:11.31,tags:{name:'Fixture Falls',waterway:'waterfall'}};
+  const request={...area('stubai'),kinds:['lake','waterfall']};
+  for(const records of [[waterfall],[]]) {
+    const f=recordedFetch({geoapify:()=>new Response(null,{status:503}),wikidata:()=>new Response(null,{status:503}),
+      overpass:query=>query.includes('["waterway"="waterfall"]')&&!query.includes('["water"="lake"]')
+        ?Response.json(osmPayload(records)):new Response(null,{status:503})});
+    const s=sources(f.fetchImpl,{selfHosted});
+    const found=await s.search(request,{focusWaterfall:true});
+    assert.deepEqual(found.map(p=>p.id),records.map(p=>`osm:node:${p.id}`));
+    assert.ok(!s.unavailableKinds().includes('waterfall'));
+    assert.equal(f.calls.filter(c=>c.host==='overpass-api.de').length,2);
+    await s.search(request,{focusWaterfall:true});
+    assert.equal(f.calls.filter(c=>c.host==='overpass-api.de').length,2,'the focused slot is used once per request');
+  }
+  const f=recordedFetch({overpass:()=>new Response(null,{status:503}),wikidata:()=>new Response(null,{status:503})});
+  const s=sources(f.fetchImpl,{selfHosted});
+  await s.search(request,{focusWaterfall:true});
+  assert.ok(s.unavailableKinds().includes('waterfall'),'a failed focused query supplies no coverage');
+});
+
+test('worldwide sources honor a one-way corridor and select the requested language when sourced', () => {
+  const request={...area('yosemite'),language:'de',corridor:{from:{latitude:37.74,longitude:-119.60},
+    to:{latitude:37.74,longitude:-119.58},widthMeters:500}};
+  const feature=structuredClone(recorded.geoapify.yosemite.viewpoint.features[0]);
+  const raw=feature.properties.datasource.raw;
+  raw['name:de']='Aussicht im Test';
+  Object.assign(feature.properties,{lat:37.741,lon:-119.59});
+  const payload={type:'FeatureCollection',features:[feature]};
+  assert.equal(parseGeoapifyPlaces(payload,request,'viewpoint',now)[0].name,'Aussicht im Test');
+  feature.properties.lat=37.78;
+  assert.deepEqual(parseGeoapifyPlaces(payload,request,'viewpoint',now),[]);
+  const missing=structuredClone(recorded.wikidata.yosemite.waterfall.results.bindings[0]);
+  delete missing.lat;
+  delete missing.lon;
+  assert.deepEqual(parseWikidataAreaPlaces({head:{vars:['item']},results:{bindings:[missing]}},{anchor:{latitude:0,longitude:0},radiusMeters:1000},'waterfall',now),[]);
+});
+
+test('an outage during worldwide named resolution stays distinct from an answered miss', async () => {
+  const both=recordedFetch({overpass:()=>new Response('',{status:503}),geoapify:()=>new Response('',{status:503})});
+  const s=sources(both.fetchImpl,{selfHosted});
+  assert.equal((await s.resolve({...area('stubai'),name:'Fixture Falls'})).state,'unavailable');
+  const one=recordedFetch({geoapify:()=>new Response('',{status:503})});
+  assert.equal((await sources(one.fetchImpl,{selfHosted}).resolve({...area('stubai'),name:'Fixture Falls'})).state,'no_match_in_region');
 });

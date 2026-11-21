@@ -4,9 +4,13 @@ import {RESEARCH_SYSTEM_INSTRUCTION} from './researchProtocol.js';
 export const GENERATE_CONTENT_RESEARCH_URL='https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const fail=(reason='web_envelope_invalid',limit)=>{throw Object.assign(new Error('web_research_unverified'),{code:'web_research_unverified',privateResearchValidationReason:reason,...(limit?{privateResearchLimit:limit}:{})});};
+const invalidRead=reason=>{throw Object.assign(new Error('web_research_unverified'),{code:'web_research_unverified',
+ privateResearchValidationReason:'page_result_invalid',privateResearchPageResultReason:reason});};
 const finishes=new Set(['STOP','MAX_TOKENS','SAFETY','RECITATION','LANGUAGE','OTHER','BLOCKLIST','PROHIBITED_CONTENT','SPII','MALFORMED_FUNCTION_CALL','UNEXPECTED_TOOL_CALL','TOO_MANY_TOOL_CALLS','MISSING_THOUGHT_SIGNATURE','MALFORMED_RESPONSE','ESCALATION']);
 export function generateContentCandidate(payload){
- if(payload?.error!=null||payload?.promptFeedback?.blockReason!=null||!Array.isArray(payload?.candidates)||payload.candidates.length!==1)fail('provider_steps_invalid');
+ if(payload?.promptFeedback?.blockReason!=null)throw Object.assign(new Error('web_research_unverified'),{code:'web_research_unverified',
+  privateResearchValidationReason:'provider_steps_invalid',privateResearchPromptBlocked:true});
+ if(payload?.error!=null||!Array.isArray(payload?.candidates)||payload.candidates.length!==1)fail('provider_steps_invalid');
  const c=payload.candidates[0];
  if(c?.finishReason!=='STOP')throw Object.assign(new Error('web_research_unverified'),{code:'web_research_unverified',privateResearchValidationReason:'provider_not_completed',privateResearchFinishReason:finishes.has(c?.finishReason)?c.finishReason:c?.finishReason===undefined?'MISSING':'UNRECOGNIZED'});
  if(!object(c.content)||c.content.role!=='model'||!Array.isArray(c.content.parts)||c.content.parts.length<1||c.content.parts.length>16)fail('model_content_invalid');
@@ -19,11 +23,14 @@ export function generateContentCandidate(payload){
 }
 function reads(candidate){
  const raw=candidate.urlContextMetadata?.urlMetadata;
- if(candidate.urlContextMetadata!==undefined&&!object(candidate.urlContextMetadata)||raw!==undefined&&(!Array.isArray(raw)||raw.length>20))fail('page_result_invalid');
+ if(candidate.urlContextMetadata!==undefined&&!object(candidate.urlContextMetadata)||raw!==undefined&&(!Array.isArray(raw)||raw.length>20))invalidRead('invalid_metadata');
  const out=new Set();
  for(const item of raw??[]){
-  if(!object(item)||!publicSourceURL(item.retrievedUrl)||!['URL_RETRIEVAL_STATUS_UNSPECIFIED','URL_RETRIEVAL_STATUS_SUCCESS','URL_RETRIEVAL_STATUS_ERROR','URL_RETRIEVAL_STATUS_PAYWALL','URL_RETRIEVAL_STATUS_UNSAFE'].includes(item.urlRetrievalStatus))fail('page_result_invalid');
-  if(item.urlRetrievalStatus==='URL_RETRIEVAL_STATUS_SUCCESS')out.add(publicSourceURL(item.retrievedUrl));
+  if(!object(item))invalidRead('invalid_metadata');
+  const url=publicSourceURL(item.retrievedUrl);
+  if(!url)invalidRead('invalid_url');
+  if(!['URL_RETRIEVAL_STATUS_UNSPECIFIED','URL_RETRIEVAL_STATUS_SUCCESS','URL_RETRIEVAL_STATUS_ERROR','URL_RETRIEVAL_STATUS_PAYWALL','URL_RETRIEVAL_STATUS_UNSAFE'].includes(item.urlRetrievalStatus))invalidRead('invalid_status');
+  if(item.urlRetrievalStatus==='URL_RETRIEVAL_STATUS_SUCCESS')out.add(url);
  }
  return [...out];
 }
@@ -100,13 +107,15 @@ export function parseGenerateContentURLRead(searchPayload,payload,{requiredSourc
  const search=parseGenerateContentGrounding(searchPayload,{requireRead:false,now});
  const c=generateContentCandidate(payload),meta=c.groundingMetadata;
  const expected=[...new Set(search.blocks.flatMap(b=>b.citations.map(c=>c.url)))].slice(0,3);
- if(!Array.isArray(requiredSourceURLs)||JSON.stringify(requiredSourceURLs)!==JSON.stringify(expected))fail('page_result_invalid');
+ if(!Array.isArray(requiredSourceURLs)||JSON.stringify(requiredSourceURLs)!==JSON.stringify(expected))invalidRead('request_mismatch');
  const readURLs=reads(c);
  // Validate every attempted URL, including failed/unsafe URLs, against the
  // exact request. Conflicting duplicate retrieval statuses are rejected.
  const attempts=c.urlContextMetadata?.urlMetadata??[],seen=new Set();
  for(const attempt of attempts){const url=publicSourceURL(attempt.retrievedUrl);
-  if(!expected.includes(url)||seen.has(url))fail('page_result_invalid');seen.add(url);
+  if(!expected.includes(url))invalidRead('unrequested_url');
+  if(seen.has(url))invalidRead('duplicate_url');
+  seen.add(url);
  }
  if(!readURLs.length)fail('source_page_evidence_missing');
  // A readback that supplies grounding must meet the original full contract.

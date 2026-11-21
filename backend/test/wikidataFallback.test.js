@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {EventEmitter} from 'node:events';
 import {createWikidataNamedPlaceResolver,assertWikidataPlace,isWikidataPlaceAPI,WIKIDATA_USER_AGENT} from '../src/dynamicResearch/wikidataPlaces.js';
-import {createPlaceSources,MAP_SOURCE_SLOT_MS} from '../src/dynamicResearch/placeSources.js';
+import {createPlaceSources,OVERPASS_PLACE_SLOT_MS} from '../src/dynamicResearch/placeSources.js';
 import {createLinkedPlaceReader,linkedWikidataEvidence} from '../src/dynamicResearch/placeMedia.js';
 import {createDynamicItineraryRouter} from '../src/dynamicResearch/routing.js';
 import {planDynamicResearch} from '../src/dynamicResearch/planner.js';
@@ -110,11 +110,11 @@ test('preview source-only gate validates actual free fallback before pool/epoch/
  const c=httpObjects();await createVercelPrivateOwnerHandler({env:{...e,VERCEL_ENV:'production'},sourceProofReader,fetchImpl})(c.req,c.res);assert.equal(c.res.status,503);assert.equal(calls,4);
 });
 
-test('OSM source slot stops at 3s even when IO ignores abort; subsequent named fallback remains usable and caller abort is terminal',async t=>{
+test('Overpass discovery leaves room for replica failover and stops at its slot even when IO ignores abort; subsequent named fallback remains usable and caller abort is terminal',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});let mapSignal,mapCalls=0;const f=wikiFetch();
  const sources=createPlaceSources({userAgent:'Offline fixture',fetchImpl:async(u,init)=>{if(new URL(u).hostname==='overpass-api.de'){mapCalls++;mapSignal=init.signal;return new Promise(()=>{});}return f.fetchImpl(u,init);}});
  const pending=sources.search({anchor,radiusMeters:8000,kinds:['viewpoint']});await new Promise(resolve=>setImmediate(resolve));
- t.mock.timers.tick(MAP_SOURCE_SLOT_MS);assert.deepEqual(await pending,[]);assert.equal(mapSignal.aborted,true);
+ t.mock.timers.tick(OVERPASS_PLACE_SLOT_MS);assert.deepEqual(await pending,[]);assert.equal(mapSignal.aborted,true);
  assert.equal((await sources.resolve(request,{webResearch:web()})).state,'resolved');assert.equal(mapCalls,1);
  const caller=createPlaceSources({userAgent:'Offline fixture',fetchImpl:()=>assert.fail('IO after caller cancellation')});await assert.rejects(caller.search({anchor,radiusMeters:8000,kinds:['viewpoint']},{signal:AbortSignal.abort()}));assert.equal(caller.state(),'mapped_discovery');
 });

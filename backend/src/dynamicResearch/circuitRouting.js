@@ -1,8 +1,9 @@
 import {distanceMeters,validCoordinate} from './places.js';
-import {routeApproach} from './wishCoverage.js';
+import {promptLanguage,requestedWishKinds,routeApproach,sameName} from './wishCoverage.js';
 import {measuredWayShares} from './wayShares.js';
 import {createDynamicItineraryRouter,prefersTrailWays,routingTargetForPlace} from './routing.js';
 import {LEG_REPAIR,chooseLegAlternative,responseOf,weakestLeg} from './legRepair.js';
+import {waterfallApproachOffset} from './waterfallApproach.js';
 import {betterBikeCharacter,bikeRouteCharacter,bikeWeaknesses} from '../routing/cycling/bikeSelection.js';
 
 // Failures that name the unreachable stop, so leaving it out is a precise repair.
@@ -50,7 +51,8 @@ export function betterCharacter(a,b) {
   return false;
 }
 const samePoint=(a,b)=>a.latitude===b.latitude&&a.longitude===b.longitude;
-const keyOf=stops=>JSON.stringify(stops.map(p=>p.id));
+// An approach is a different measurement than routing to the original place.
+const keyOf=stops=>JSON.stringify(stops.map(p=>p.waterfallApproach?`${p.id}@${p.waterfallApproach.id}`:p.bikeApproach?`${p.id}@bike_network_point`:p.id));
 const cancelled=()=>Object.assign(new Error('request_cancelled'),{code:'request_cancelled'});
 
 // This is a bounded proposal builder, not an OSM path solver. Only GraphHopper
@@ -153,6 +155,36 @@ function pointToPointDetour(request, places, shaping, maximumMeters, originalPat
     .find(c=>routeApproach(originalPath,c.junction.coordinate)?.distance>100);
 }
 
+function waterfallCircuit({request,places,registeredPlaces,required,shaping,measured,attemptedKeys}) {
+  if(request.intent.routeType!=='loop'||!prefersTrailWays(request)||!requestedWishKinds(request).includes('waterfall'))return null;
+  const missed=new Set(measured.unreachedPlaceIds??[]);
+  const failed=places.filter(p=>missed.has(p.id));
+  // Preserve named requirements, ordinary stops and uncertain waypoint failures.
+  if(!failed.length||failed.length!==missed.size||failed.some(p=>p.category!=='waterfall'||required.has(p.id)||
+    (request.understanding?.mustVisitPlaces??[]).some(name=>sameName(name,p.name))))return null;
+  const survivors=places.filter(p=>!missed.has(p.id));
+  const reserved=new Set([...places,...registeredPlaces].map(p=>p.id));
+  const candidates=[];
+  for(const waterfall of failed)for(const junction of shaping) {
+    if(reserved.has(junction.id))continue;
+    const offset=waterfallApproachOffset(waterfall.coordinate,junction.coordinate);
+    if(offset===null)continue;
+    candidates.push({waterfall,junction,offset});
+  }
+  candidates.sort((a,b)=>a.offset-b.offset||a.junction.id.localeCompare(b.junction.id)||a.waterfall.id.localeCompare(b.waterfall.id));
+  const name=promptLanguage(request)==='de'?'Kartierter Wegknoten':'Mapped trail junction';
+  for(const {waterfall,junction} of candidates.slice(0,CIRCUIT_LIMITS.targets)) {
+    const node=junction.access.evidence.find(e=>e.id===junction.id);
+    const point={id:junction.id,name,category:'named_place',coordinate:junction.coordinate,coordinateKind:'mapped_point',
+      source:{...junction.source,license:'ODbL-1.0',attribution:'© OpenStreetMap contributors',updatedAt:node.updatedAt,retrievedAt:node.retrievedAt},
+      waterfallApproach:{id:waterfall.id,name:waterfall.name,coordinate:waterfall.coordinate}};
+    const kept=places.flatMap(p=>p===waterfall?[point]:survivors.includes(p)?[p]:[]);
+    const circuit=buildCircuitCandidates({request,places:kept,shapingPlaces:shaping}).find(c=>!attemptedKeys.has(c.key));
+    if(circuit)return circuit;
+  }
+  return null;
+}
+
 // Every candidate calls the existing single-itinerary validator. The planner
 // reserves its attempt BEFORE invocation; durable provider charging stays intact.
 export function createDynamicCircuitRouter({route,legAlternatives=null}) {
@@ -160,19 +192,29 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
     if(typeof reserveCandidate!=='function'||!Number.isInteger(remainingCandidates)||remainingCandidates<1)throw new TypeError('invalid_circuit_budget');
     const shaping=circuitShapingPlaces(registeredPlaces,request.intent.activityType);
     const failed=new Set(),attempts=[],required=new Set(requiredPlaceIds);
+    const proposedIds=new Set(places.map(p=>p.id));
     const limit=Math.min(CIRCUIT_LIMITS.candidates,remainingCandidates);
     let last={accepted:false,reasonCode:'loop_circuit_unavailable'},best=null;
-    const accept=(measured,candidate)=>({...measured,
-        stopVisits:measured.stopVisits.filter(v=>places.some(p=>p.id===v.placeId)),
-        selectedPlaceIds:candidate.stops.filter(p=>p.routingRole!=='shaping').map(p=>p.id),
-        circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,omittedPlaceIds:places.filter(p=>failed.has(p.id)).map(p=>p.id),
+    const accept=(measured,candidate)=>{
+      const stops=candidate.stops.filter(p=>p.routingRole!=='shaping');
+      const selectedId=p=>proposedIds.has(p.id)?p.id:p.waterfallApproach?.id??p.id;
+      const selectedPlaceIds=stops.map(selectedId);
+      const approachPlaces=stops.flatMap(stop=>{
+        const {waterfallApproach,...point}=stop;
+        return waterfallApproach?[{selectedId:selectedId(stop),point}]:[];
+      });
+      return {...measured,stopVisits:measured.stopVisits.filter(v=>stops.some(p=>p.id===v.placeId)),selectedPlaceIds,
+        ...(approachPlaces.length?{approachPlaces}:{}),
+        circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,
+          omittedPlaceIds:places.filter(p=>failed.has(p.id)&&!selectedPlaceIds.includes(p.id)).map(p=>p.id),
           shapingTargets:candidate.stops.filter(p=>p.routingRole==='shaping').map(p=>({id:p.id,coordinate:p.coordinate,source:p.source,
             pathSources:p.access.evidence.filter(e=>e.id!==p.id).map(({nodeIds,...source})=>source)})),
-          ...(candidate.legRepair?{legAlternatives:{legIndices:[...candidate.legRepair.legIndices],source:'graphhopper_alternative_route'}}:{})}});
+          ...(candidate.legRepair?{legAlternatives:{legIndices:[...candidate.legRepair.legIndices],source:'graphhopper_alternative_route'}}:{})}};
+    };
     const prefersTrails=['hiking','trailRunning'].includes(request.intent.activityType);
     const loop = request.intent.routeType === 'loop';
     const plainCandidate = {stops:places,key:keyOf(places),shaped:false};
-    let pointCandidate = plainCandidate, maximumDetourMeters = 0;
+    let pointCandidate = plainCandidate, maximumDetourMeters = 0, pendingWaterfallCircuit=null, waterfallTried=false;
     const trimmedOut = new Set();
     const nearbyOnly=shaping.length>0&&shaping.every(p=>p.origin==='nearby_paths');
     // Without mapped trail junctions, one leg repair from GraphHopper's own alternatives: a
@@ -200,7 +242,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
         try{alternatives=await legAlternatives({request,from:at(leg.from),to:at(leg.to)},{signal});}
         catch{if(signal?.aborted)throw cancelled();break;}
         probed.push(leg.index);
-        const next=chooseLegAlternative({request,path,leg,alternatives,kind,current});
+        const next=chooseLegAlternative({request,path,leg,alternatives,kind,current,measuredDistance:response.paths[0].distance});
         if(!next)continue;
         path=next.path;current=next.current;legs.push(leg.index);
         if(next.done)break;
@@ -223,6 +265,8 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
       const plain=nearbyOnly&&candidates.find(c=>!c.shaped&&open(c));
       if(!best&&plain&&used===limit-1)candidate=plain;
       repair=null;
+      const tryingWaterfall=pendingWaterfallCircuit!==null;
+      if(tryingWaterfall)candidate=pendingWaterfallCircuit;
       if(!candidate){
         if(!attempts.length&&candidates.length===0&&request.constraints?.maximumDistanceKm!=null)
           last={accepted:false,reasonCode:'hard_constraint_exceeded'};
@@ -236,6 +280,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
       try{measured=await measure({request,places:candidate.stops},{signal});}
       catch(error) {
         if(best && !signal?.aborted && ['routing_unavailable','route_timed_out','routing_rate_limited','research_budget_exhausted'].includes(error.code))return best.result;
+        if(tryingWaterfall&&!signal?.aborted&&['routing_unavailable','route_timed_out','routing_rate_limited'].includes(error.code))break;
         throw error;
       }
       finally{onCandidate?.(candidate.stops,measured);}
@@ -243,8 +288,15 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
       if(typeof measured?.accepted!=='boolean')throw new TypeError('invalid_route_evaluation');
       // A rejected repair says nothing about the itinerary the model chose: keep its own result.
       if(candidate.legRepair&&!measured.accepted){if(!best)last=candidate.legRepair.original;break;}
-      last=measured;
       attempts.push({placeIds:candidate.stops.map(p=>p.id),accepted:measured.accepted,reasonCode:measured.reasonCode??null});
+      if(tryingWaterfall) {
+        if(measured.accepted)return accept(measured,candidate);
+        // Keep the original waterfall failure and continue with distinct circuits
+        // that leave the unreachable waterfall out, as before this approach retry.
+        pendingWaterfallCircuit=null;
+        continue;
+      }
+      last=measured;
       if(measured.accepted) {
         const entry={result:accept(measured,candidate),character:routeCharacter(measured,request)};
         if (!loop && candidate.shaped) {
@@ -280,6 +332,28 @@ export function createDynamicCircuitRouter({route,legAlternatives=null}) {
         }
         // Mostly streets, a retraced return or more climb than asked: remember it and try a
         // distinct circuit; an accepted route is never lost.
+        continue;
+      }
+      // A ride's stop off the bike network: while nothing is accepted, route the same itinerary
+      // once more to where the provider joined each missed stop to the network, before leaving
+      // any stop out. Only when that covers every missed stop; the response then says so.
+      const approaches=new Map((measured.bikeApproaches??[]).map(a=>[a.placeId,a]));
+      const missed=measured.unreachedPlaceIds??[];
+      const endpointMissed=(measured.waypointFailures??[]).some(f=>f.role==='start'||f.role==='end')||['start','end'].includes(measured.waypointEvidence?.role);
+      if(!best&&!waterfallTried&&!endpointMissed&&used<limit&&BIKE_TRIM_REASONS.includes(measured.reasonCode)) {
+        pendingWaterfallCircuit=waterfallCircuit({request,places,registeredPlaces,required,shaping,measured,attemptedKeys});
+        waterfallTried=pendingWaterfallCircuit!==null;
+        if(pendingWaterfallCircuit) {
+          for(const id of missed)failed.add(id);
+          continue;
+        }
+      }
+      if(!best&&!endpointMissed&&BIKE_TRIM_REASONS.includes(measured.reasonCode)&&missed.length&&missed.every(id=>approaches.has(id))) {
+        const approach=p=>approaches.has(p.id)&&!p.bikeApproach?{...p,bikeApproach:{coordinate:approaches.get(p.id).coordinate,
+          straightLineOffsetMeters:approaches.get(p.id).straightLineOffsetMeters}}:p;
+        places=places.map(approach);
+        const stops=pointCandidate.stops.map(approach);
+        pointCandidate={stops,key:keyOf(stops),shaped:pointCandidate.shaped};
         continue;
       }
       for(const id of measured.unreachedPlaceIds??[])failed.add(id);

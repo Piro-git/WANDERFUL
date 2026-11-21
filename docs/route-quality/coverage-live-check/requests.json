@@ -1,0 +1,200 @@
+[
+  {
+    "id": "stubai-waterfall-loop",
+    "body": {
+      "schemaVersion": 3,
+      "parserSource": "remoteAI",
+      "plannedStartAt": null,
+      "researchMode": "web_and_map",
+      "constraints": {
+        "maximumDistanceKm": null,
+        "maximumDurationMinutes": null,
+        "maximumElevationGainMeters": null,
+        "hardAvoidances": []
+      },
+      "prompt": "10 km Rundwanderung ab Neustift im Stubaital mit Wasserfall",
+      "locale": "de",
+      "locationName": "Neustift im Stubaital",
+      "anchor": {
+        "latitude": 47.1094,
+        "longitude": 11.3073
+      },
+      "end": null,
+      "intent": {
+        "activityType": "hiking",
+        "routeType": "loop",
+        "targetDistanceKm": 10,
+        "difficulty": null
+      },
+      "preferences": {
+        "avoidFeatures": [],
+        "targetDurationMinutes": null,
+        "distanceOrigin": "prompt",
+        "preferenceOrigin": "prompt",
+        "desiredFeatures": [
+          "Water"
+        ]
+      },
+      "understanding": {
+        "summary": "Rundwanderung ab Neustift im Stubaital, 10 km, mit Wasserfall.",
+        "mustVisitPlaces": [],
+        "companions": [],
+        "wishes": [
+          "Wasserfall"
+        ]
+      }
+    }
+  },
+  {
+    "id": "yosemite-waterfall-loop",
+    "body": {
+      "schemaVersion": 3,
+      "parserSource": "remoteAI",
+      "plannedStartAt": null,
+      "researchMode": "web_and_map",
+      "constraints": {
+        "maximumDistanceKm": null,
+        "maximumDurationMinutes": null,
+        "maximumElevationGainMeters": null,
+        "hardAvoidances": []
+      },
+      "prompt": "About 10 km loop hike from Curry Village in Yosemite to see waterfalls",
+      "locale": "en",
+      "locationName": "Curry Village, Yosemite",
+      "anchor": {
+        "latitude": 37.7376,
+        "longitude": -119.5717
+      },
+      "end": null,
+      "intent": {
+        "activityType": "hiking",
+        "routeType": "loop",
+        "targetDistanceKm": 10,
+        "difficulty": null
+      },
+      "preferences": {
+        "avoidFeatures": [],
+        "targetDurationMinutes": null,
+        "distanceOrigin": "prompt",
+        "preferenceOrigin": "prompt",
+        "desiredFeatures": [
+          "Water"
+        ]
+      },
+      "understanding": {
+        "summary": "About 10 km loop hike from Curry Village to see waterfalls.",
+        "mustVisitPlaces": [],
+        "companions": [],
+        "wishes": [
+          "waterfalls"
+        ]
+      }
+    }
+  },
+  {
+    "id": "kyoto-hike",
+    "body": {
+      "schemaVersion": 3,
+      "parserSource": "remoteAI",
+      "plannedStartAt": null,
+      "researchMode": "web_and_map",
+      "constraints": {
+        "maximumDistanceKm": null,
+        "maximumDurationMinutes": null,
+        "maximumElevationGainMeters": null,
+        "hardAvoidances": []
+      },
+      "prompt": "Walk from Ginkaku-ji to Nanzen-ji in Kyoto with a viewpoint",
+      "locale": "en",
+      "locationName": "Ginkaku-ji, Kyoto",
+      "endLocationName": "Nanzen-ji, Kyoto",
+      "anchor": {
+        "latitude": 35.027,
+        "longitude": 135.7977
+      },
+      "end": {
+        "latitude": 35.0113,
+        "longitude": 135.7915
+      },
+      "intent": {
+        "activityType": "hiking",
+        "routeType": "pointToPoint",
+        "targetDistanceKm": null,
+        "difficulty": null
+      },
+      "preferences": {
+        "avoidFeatures": [],
+        "targetDurationMinutes": null,
+        "distanceOrigin": "planner_suggestion",
+        "preferenceOrigin": "prompt",
+        "desiredFeatures": [
+          "Views"
+        ]
+      },
+      "understanding": {
+        "summary": "Walk from Ginkaku-ji to Nanzen-ji in Kyoto with a viewpoint.",
+        "mustVisitPlaces": [],
+        "companions": [],
+        "wishes": [
+          "viewpoint"
+        ],
+        "wishKinds": [
+          "viewpoint"
+        ]
+      }
+    }
+  },
+  {
+    "id": "lisbon-river-bike",
+    "body": {
+      "schemaVersion": 3,
+      "parserSource": "remoteAI",
+      "plannedStartAt": null,
+      "researchMode": "web_and_map",
+      "constraints": {
+        "maximumDistanceKm": null,
+        "maximumDurationMinutes": null,
+        "maximumElevationGainMeters": null,
+        "hardAvoidances": []
+      },
+      "prompt": "Ride from Belém to Alcântara in Lisbon with river views",
+      "locale": "en",
+      "locationName": "Belém, Lisbon",
+      "endLocationName": "Alcântara, Lisbon",
+      "anchor": {
+        "latitude": 38.6953,
+        "longitude": -9.1947
+      },
+      "end": {
+        "latitude": 38.7004,
+        "longitude": -9.177
+      },
+      "intent": {
+        "activityType": "biking",
+        "routeType": "pointToPoint",
+        "targetDistanceKm": null,
+        "difficulty": null
+      },
+      "preferences": {
+        "avoidFeatures": [],
+        "targetDurationMinutes": null,
+        "distanceOrigin": "planner_suggestion",
+        "preferenceOrigin": "prompt",
+        "desiredFeatures": [
+          "Views"
+        ]
+      },
+      "understanding": {
+        "summary": "Cycle from Belém to Alcântara in Lisbon with views of the Tagus.",
+        "mustVisitPlaces": [],
+        "companions": [],
+        "wishes": [
+          "river views"
+        ],
+        "wishKinds": [
+          "viewpoint"
+        ]
+      }
+    }
+  }
+]

@@ -125,7 +125,8 @@ export function stitchLeg(path,leg,alternative) {
 // The stitched path for the alternative that measurably reduces the weakness within the
 // requested distance, with its shares, or null. `current` holds the measured shares; `done`
 // says the weakness is gone, otherwise another leg may still be replaced.
-export function chooseLegAlternative({request,path,leg,alternatives,kind,current}) {
+// `measuredDistance` is the route before any repair, so two replaced legs never add up two detours.
+export function chooseLegAlternative({request,path,leg,alternatives,kind,current,measuredDistance=path.distance}) {
   const target=request.intent.targetDistanceKm,maximum=request.constraints?.maximumDistanceKm;
   let best=null;
   for(const alternative of alternatives) {
@@ -133,7 +134,7 @@ export function chooseLegAlternative({request,path,leg,alternatives,kind,current
     if(!stitched)continue;
     const d=stitched.distance;
     if((Number.isFinite(target)&&target>0&&(d<target*800||d>target*1300))||(Number.isFinite(maximum)&&d>maximum*1000)||
-      (request.intent.routeType!=='loop'&&d>path.distance*LEG_REPAIR.maximumDetourRatio))continue;
+      (request.intent.routeType!=='loop'&&d>measuredDistance*LEG_REPAIR.maximumDetourRatio))continue;
     const repeated=repeatedMeters(stitched.points.coordinates),total=polylineMeters(stitched.points.coordinates);
     const repeat=repeated===null||!(total>0)?null:repeated/total;
     const built=builtMeters(stitched),share=Number.isFinite(built)&&total>0?built/total:null;

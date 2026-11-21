@@ -96,3 +96,26 @@ test('campaign replay skips leg-repair probes instead of failing the capture',as
     {type:'provider_response',response:{provider:'graphhopper',paths:returns}}]);
   assert.deepEqual(replay.results,[]);assert.equal(replay.partialEvidence,false);
 });
+
+test('a point-to-point walk with a street leg takes a greener alternative within the detour bound',async()=>{
+  const E=[-105,40.02,1600],near=[-104.995,40.015,1580],far=[-104.98,40.015,1580];
+  const original=path([A,S,E],[1,2]);
+  original.details={road_class:[[0,1,'path'],[1,2,'residential']],surface:[[0,1,'ground'],[1,2,'asphalt']],hike_rating:[]};
+  const response={provider:'graphhopper',snapped_waypoints:{type:'LineString',coordinates:[A,S,E].map(c=>c.slice(0,2))},paths:[original]};
+  const p2p={...request,end:{latitude:E[1],longitude:E[0]},intent:{...request.intent,routeType:'pointToPoint',targetDistanceKm:null}};
+  // GraphHopper's first alternative is the measured street leg itself.
+  const street=path([S,E],[1]);street.details={road_class:[[0,1,'residential']],surface:[[0,1,'asphalt']],hike_rating:[]};
+  const runWith=async alternative=>{
+    let used=0;
+    const router=createDynamicCircuitRouter({route:createDynamicItineraryRouter({provider:{route:async()=>structuredClone(response)}}),legAlternatives:async()=>[street,alternative]});
+    const result=await router({request:p2p,places:[stop],registeredPlaces:[stop],requiredPlaceIds:[]},{remainingCandidates:5,reserveCandidate:()=>{used++;return true;}});
+    return {result,used};
+  };
+  const green=await runWith(path([S,near,E],[2]));
+  assert.equal(green.result.accepted,true);assert.deepEqual(green.result.circuitEvidence.legAlternatives?.legIndices,[1]);
+  assert.deepEqual(green.result.path.points.coordinates,[A,S,near,E]);assert.equal(green.used,2);
+  // More than a quarter longer than the measured walk: the street leg stays.
+  const detour=await runWith(path([S,far,E],[2]));
+  assert.equal(detour.result.accepted,true);assert.equal(detour.result.circuitEvidence.legAlternatives,undefined);
+  assert.deepEqual(detour.result.path.points.coordinates,[A,S,E]);
+});

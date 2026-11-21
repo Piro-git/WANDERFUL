@@ -134,6 +134,20 @@ final class SavedRouteStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testWebOutageStatusSurvivesSavingARoutedResult() async throws {
+        var route = makeCompleteRoute()
+        route.dynamicWebResearchStatus = .unavailable
+        let directory = makeDirectoryURL()
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: .now)
+        let result = try await LocalSavedRouteStore(directoryURL: directory).load()
+        let restored = try XCTUnwrap(result.snapshots.first?.route)
+        XCTAssertEqual(restored.dynamicWebResearchStatus, .unavailable)
+        XCTAssertNil(restored.dynamicWebResearch)
+        XCTAssertEqual(restored.path, route.path)
+        XCTAssertEqual(restored.provenance, route.provenance)
+    }
+
+    @MainActor
     func testMissingOutcomeMetadataPreservesExistingNamesWithoutRewritingFile() async throws {
         let directory = makeDirectoryURL()
         let route = makeCompleteRoute()
@@ -146,6 +160,7 @@ final class SavedRouteStoreTests: XCTestCase {
         let result = try await LocalSavedRouteStore(directoryURL: directory).load()
         let restored = try XCTUnwrap(result.snapshots.first?.route)
         XCTAssertNil(restored.dynamicRouteOutcome)
+        XCTAssertNil(restored.dynamicWebResearchStatus)
         for language in AppLanguage.allCases {
             let copy = RouteLocalizedCopy(route: restored, language: language)
             XCTAssertEqual(copy.title, route.title)

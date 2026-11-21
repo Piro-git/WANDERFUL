@@ -125,6 +125,8 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
     search:sources.search,
     resolve:sources.resolve,
     placeSourceState:sources.state,
+    unavailablePlaceKinds:sources.unavailableKinds,
+    isOutsidePlaceCopy:sources.isOutsideCopy,
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
     route,

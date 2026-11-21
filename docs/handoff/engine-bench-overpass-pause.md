@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: `codex/engine-bench-overpass-pause`
-- Status: ready for review (draft PR); engine bench baseline recorded with a separate dev key, leg repair added
+- Status: reviewed, merged with main, ready to merge
 - Last writer: local; active
 - Goal: make engine changes measurable without the planner model, stop Overpass outages from costing every research request its wait, and repair walked-back loops without Overpass.
 
@@ -57,7 +57,8 @@ Same 13 itineraries, without leg repair → with leg repair (`results/2026-11-21
 - Engine bench smoke through the personal test lane, 2 cases (Overpass still down, so no shaping hints):
   - Ilsenburg → Schierke direct: 16.4 km, 24 % streets.
   - Amelinghausen lake: 8.8 km, 36 % streets, 30 % retraced.
-- With leg repair: `npm test` 2,394 passed, 0 failed, 18 skipped; build 576 files; route acceptance 10/10; research config check passed. New tests in `test/legRepair.test.js`.
+- After merging main (#36–#41, incl. the waterfall approach): `npm test` 2,422 passed, 0 failed, 18 skipped; build 582 files; route acceptance 10/10. New tests in `test/legRepair.test.js`. The engine bench on the merged state gives the same results.
+- Review fix: a point-to-point repair over two legs is bounded at 25 % over the unrepaired route, not over the first repair.
 - Full engine bench runs with a separate free dev key (key file outside the repository, never printed).
 
 ## Risks

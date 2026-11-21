@@ -53,7 +53,7 @@ export function publicQualityReview(review,{statistics,coverage,request,guide=nu
   if(!Number.isFinite(distance)||distance<=0)throw Object.assign(new TypeError('invalid_quality_review'),{code:'invalid_quality_review'});
   const language=coverage.language==='de'?'de':'en';
   const open=openWishLines(coverage);
-  const unmet=coverage.items.some(i=>i.status==='not_on_route'||i.status==='not_found');
+  const unmet=coverage.items.some(i=>i.status!=='on_route');
   const unchecked=uncheckedWishes(request,language);
   const remainingWishes=[...open];
   if(unchecked.length&&(review===null||review.remainingWishes.length))
