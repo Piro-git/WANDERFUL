@@ -246,9 +246,13 @@ export function evaluateLLMRouteCandidateV1(input) {
     else validatePointToPointShape(coordinates, input.requestedWaypoints);
 
     const requestedMinimumDistance = polylineDistance(input.requestedWaypoints);
+    // A GraphHopper round trip stitched into a loop (insertedRoundTripMeters) is exempt like a
+    // round trip request; the rest of the route keeps the detour limit.
+    const inserted = input.insertedRoundTripMeters ?? 0;
+    if (!Number.isFinite(inserted) || inserted < 0 || inserted >= path.distance) reject("invalid_statistics");
     const detourRatio = input.routeRequest.algorithm === "round_trip"
       ? 1
-      : path.distance / Math.max(requestedMinimumDistance, 1);
+      : (path.distance - inserted) / Math.max(requestedMinimumDistance, 1);
     const maximumDetour = expectedRouteType === "loop"
       ? POLICY.limits.maximumLoopDetourRatio
       : POLICY.limits.maximumPointToPointDetourRatio;

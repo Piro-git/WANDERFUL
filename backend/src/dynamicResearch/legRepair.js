@@ -1,5 +1,6 @@
 import {measureBacktracking} from '../llmPlanning/backtrackingGeometry.js';
 import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeValidation.js';
+import {LLM_FIRST_PLANNING_POLICY_V1} from '../llmPlanning/llmFirstPlanningPolicy.js';
 import {distanceMeters} from './places.js';
 import {measuredWayShares} from './wayShares.js';
 
@@ -111,8 +112,12 @@ export function stitchLeg(path,leg,alternative) {
   const altLast=alt.length-1,delta=altLast-(leg.to-leg.from);
   const joined=[...coordinates.slice(0,leg.from+1),...alt.slice(1,-1),...coordinates.slice(leg.to)];
   const before=path.instructions.filter(i=>i.interval[1]<=leg.from);
-  const after=path.instructions.filter(i=>i.interval[0]>=leg.to).map(i=>({...i,interval:[i.interval[0]+delta,i.interval[1]+delta]}));
-  const middle=alternative.instructions.filter(i=>i.sign!==4).map(i=>({...i,interval:[i.interval[0]+leg.from,i.interval[1]+leg.from]}));
+  // An inserted loop (from === to) keeps the stop's own "via reached" instruction before it.
+  const inserted=leg.from===leg.to;
+  const after=path.instructions.filter(i=>i.interval[0]>=leg.to&&!(inserted&&i.interval[1]===leg.to)).map(i=>({...i,interval:[i.interval[0]+delta,i.interval[1]+delta]}));
+  // A round trip's own generated via points are not stops of this route.
+  const middle=alternative.instructions.filter(i=>i.sign!==4&&!(i.sign===5&&i.interval[0]===i.interval[1]))
+    .map(i=>({...i,interval:[i.interval[0]+leg.from,i.interval[1]+leg.from]}));
   if(before.length+after.length+middle.length<2)return null;
   const old=stretch(path.instructions,coordinates,leg.from,leg.to),added=stretch(alternative.instructions,alt,0,altLast);
   const details=Object.fromEntries(Object.entries(path.details??{}).map(([k,rows])=>[k,stitchRows(rows,alternative.details?.[k],leg.from,leg.to,altLast)]).filter(([,rows])=>rows));
@@ -144,6 +149,46 @@ export function chooseLegAlternative({request,path,leg,alternatives,kind,current
     const score=kind==='repeat'?repeat:share;
     if(!best||score<best.score)best={score,path:stitched,current:{repeat,built:share},
       done:kind==='repeat'?repeat<=LEG_REPAIR.repeatTolerance:share<=LEG_REPAIR.streetTolerance};
+  }
+  return best;
+}
+
+// Loop extension: a loop far below the requested distance (its stops lie close together) gets a
+// GraphHopper round trip inserted at one stop, so the walk reaches the asked length without
+// leaving out or adding stops. The round trip starts and ends at that stop's snapped point;
+// the extended route passes every route check again.
+// repeatLimit is the loop retracing limit every route check applies.
+export const LOOP_EXTENSION=Object.freeze({shortRatio:0.8,aimRatio:0.9,minimumMeters:1000,seeds:[11,29],
+  repeatLimit:LLM_FIRST_PLANNING_POLICY_V1.limits.maximumLoopBacktrackingRatio});
+export function createLoopExtensionProbe({provider}) {
+  return async({request,at,distanceMeters,seed},{signal}={})=>{
+    const routeRequest=validateRouteRequest({profile:request.intent.activityType==='biking'?'bike':'foot',routeType:'loop',points:[at],
+      algorithm:'round_trip',roundTrip:{distanceMeters:Math.round(distanceMeters),seed},
+      locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class',...(request.intent.activityType==='biking'?BIKE_ROUTE_PATH_DETAILS:['hike_rating'])]});
+    const response=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true});
+    return Array.isArray(response?.paths)?response.paths:[];
+  };
+}
+// The round trip to ask for, or null when the loop is not clearly too short.
+export function extensionDistance(request,path) {
+  const target=request.intent.targetDistanceKm;
+  if(request.intent.routeType!=='loop'||!(target>0)||!(path?.distance>0)||path.distance>=target*1000*LOOP_EXTENSION.shortRatio)return null;
+  const missing=(target*1000-path.distance)*LOOP_EXTENSION.aimRatio;
+  return missing>=LOOP_EXTENSION.minimumMeters?missing:null;
+}
+// The extended path within the requested distance with the least retraced share, or null.
+export function chooseLoopExtension({request,path,at,loops}) {
+  const target=request.intent.targetDistanceKm,maximum=request.constraints?.maximumDistanceKm;
+  let best=null;
+  for(const loop of loops) {
+    const stitched=stitchLeg(path,{from:at,to:at},loop);
+    if(!stitched)continue;
+    const d=stitched.distance;
+    if(d<target*800||d>target*1300||(Number.isFinite(maximum)&&d>maximum*1000))continue;
+    const repeated=repeatedMeters(stitched.points.coordinates),total=polylineMeters(stitched.points.coordinates);
+    const repeat=repeated===null||!(total>0)?null:repeated/total;
+    if(!Number.isFinite(repeat)||repeat>=LOOP_EXTENSION.repeatLimit)continue;
+    if(!best||repeat<best.repeat)best={repeat,path:stitched,insertedMeters:stitched.distance-path.distance};
   }
   return best;
 }
