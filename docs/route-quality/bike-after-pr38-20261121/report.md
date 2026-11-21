@@ -1,6 +1,9 @@
 # Route-Qualitäts-Messung – Rad nach PR #38
 
-9 Anfragen, gestartet 2026-11-21T12:29:06.725Z.
+9 Anfragen, gestartet 2026-11-21T12:29:06.725Z. Der Benchmark lief über die persönliche Test-Lane auf Produktionsstand `8ed316b`.
+
+- Recherchemodus `web_and_map`.
+- `bike_stop_approach` war aktiv. Der Lauf setzte `--client-feature bike_stop_approach`. Die Snap-Fehler in Keswick und Bergamo wurden mit dieser Einstellung beobachtet.
 
 | Kennzahl | Wert |
 |---|---|
@@ -63,7 +66,7 @@ Alle Werte sind GraphHopper-Messungen oder Zustände der Wunsch-Prüfung. Sie sa
 
 ## Befund (2026-11-21, Produktion `8ed316b`, enthält PR #38)
 
-- **Utrecht routet jetzt**: 40,16 km bei 40 km Ziel. Vorher scheiterte der Fall mit `research_budget_exhausted` (Auflösungen 3/3). Der Fix aus PR #38 wirkt. Allerdings sind 37 % der Strecke doppelt gefahren und 40 % liegen auf Straße.
+- **Utrecht routet jetzt**: 40,16 km bei 40 km Ziel. Vorher scheiterte der Fall mit `research_budget_exhausted` (Auflösungen 3/3). Allerdings sind 37 % der Strecke doppelt gefahren und 40 % liegen auf Straße.
 - Neu gemessen und geroutet: Tours–Amboise (27,1 km), Lindau Familie (28,5 km), Kopenhagen (34,1 km), Portland (39,9 km), Frankfurt–Feldberg Rennrad (26,6 km). Kopenhagen ist zu 37 % doppelt gefahren, Lindau liegt zu 86 % auf Straße (überwiegend ruhige Straßentypen).
 - **harz-bike-loop (MTB)**: Alle 5 Routing-Versuche wurden mit `malformed_geometry` abgelehnt, auch der letzte mit nur einem Halt. Das deutet auf einen Fehler bei uns hin, nicht auf das Gelände. `evaluateLLMRouteCandidateV1` (`backend/src/llmPlanning/llmFirstPlanningOrchestrator.js`) meldet jede unerwartete Exception und jede Ablehnung durch `validateResearchGuidedRoutePathV1` als `malformed_geometry`, die eigentliche Ursache ist daher nicht sichtbar. Es ist der einzige MTB-Fall. Die Ursache ist offen. Nächster Schritt: den konkreten Validierungsfehler diagnostizierbar machen (Code-Änderung, noch nicht gemacht).
 - **uk-keswick-to-ambleside-bike**: Ein Halt lag 164 m bzw. 282 m vom Rad-Netz entfernt (`waypoint_snap_exceeded`, Grenze 150 m), dazu dreimal `access_evidence_conflict`, darunter einmal ganz ohne Halte.

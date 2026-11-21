@@ -132,6 +132,51 @@
       }
     },
     {
+      "id": "yosemite-waterfall-approach",
+      "prompt": "Hike a loop in Yosemite Valley with a waterfall",
+      "locale": "en",
+      "anchor": { "latitude": 37.74, "longitude": -119.59 },
+      "tags": ["coverage", "loop", "hiking"],
+      "expect": { "routeType": "loop", "activityType": "hiking", "wishKinds": ["waterfall"] },
+      "fixture": { "name": "Yosemite Valley", "countryCode": "US", "scenario": "unreachable_falls_approach" }
+    },
+    {
+      "id": "yosemite-waterfall-approach-with-viewpoint",
+      "prompt": "Hike a loop in Yosemite Valley with a waterfall and a viewpoint",
+      "locale": "en",
+      "anchor": { "latitude": 37.74, "longitude": -119.59 },
+      "tags": ["coverage", "loop", "hiking"],
+      "expect": { "routeType": "loop", "activityType": "hiking", "wishKinds": ["waterfall", "viewpoint"] },
+      "fixture": { "name": "Yosemite Valley", "countryCode": "US", "scenario": "unreachable_falls_approach_mixed" }
+    },
+    {
+      "id": "yosemite-waterfall-approach-backtracking",
+      "prompt": "Plane eine Rundwanderung mit einem Wasserfall im Yosemite Valley",
+      "locale": "de",
+      "anchor": { "latitude": 37.74, "longitude": -119.59 },
+      "tags": ["coverage", "loop", "hiking"],
+      "expect": { "routeType": "loop", "activityType": "hiking", "wishKinds": ["waterfall"] },
+      "fixture": { "name": "Yosemite Valley", "countryCode": "US", "scenario": "unreachable_falls_approach_backtracking" }
+    },
+    {
+      "id": "yosemite-waterfall-approach-out-of-range",
+      "prompt": "Hike a loop in Yosemite Valley with a waterfall",
+      "locale": "en",
+      "anchor": { "latitude": 37.74, "longitude": -119.59 },
+      "tags": ["coverage", "loop", "hiking"],
+      "expect": { "routeType": "loop", "activityType": "hiking", "wishKinds": ["waterfall"] },
+      "fixture": { "name": "Yosemite Valley", "countryCode": "US", "scenario": "unreachable_falls_approach_out_of_range" }
+    },
+    {
+      "id": "yosemite-waterfall-required-stop",
+      "prompt": "Hike a loop in Yosemite Valley and visit Fixture entity waterfall 1",
+      "locale": "en",
+      "anchor": { "latitude": 37.74, "longitude": -119.59 },
+      "tags": ["coverage", "loop", "hiking"],
+      "expect": { "routeType": "loop", "activityType": "hiking", "wishKinds": ["waterfall"] },
+      "fixture": { "name": "Yosemite Valley", "countryCode": "US", "scenario": "unreachable_falls_approach_required" }
+    },
+    {
       "id": "lisbon-river-bike",
       "prompt": "Ride from Belém to Alcântara in Lisbon with river views",
       "locale": "en",
