@@ -8,7 +8,7 @@ The file is a page body: the private Artifact preview wraps it in a document ske
 
 Version 3 follows a calm, Apple-style rhythm: one idea per section, centred headlines, lots of space and one interaction where it matters.
 
-1. Hero: "Your perfect day outside. Researched for you.", the home-screen scene, Trail Buddy and a "Where to today?" card with example prompts.
+1. Hero: "Your perfect day outside. Planned for you.", the home-screen scene, Trail Buddy and a "Where to today?" card with example prompts.
 2. Sound familiar?: three common planning pains and the dream outcome in one line.
 3. Along the way: the route-screen highlights timeline with credited photos and the real stats of the Stubai Alps loop.
 4. Research mode (main focus): one research card for Grindelwald, Yosemite or Zermatt. It shows wishes, places found and an honest note.
