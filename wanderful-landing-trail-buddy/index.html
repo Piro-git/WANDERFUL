@@ -373,6 +373,52 @@ footer p{flex-basis:100%;line-height:1.55}
 .built b{color:var(--ink);font-weight:900}
 .disclaim{justify-content:center;text-align:left;max-width:780px;margin:22px auto 0;font-size:.95rem}
 .faq{max-width:780px;margin:0 auto}
+/* activities */
+.waysband + .mintband{padding-top:clamp(16px,3vw,40px)}
+.waysband{background:linear-gradient(180deg,var(--page),var(--sky-bottom) 60%,var(--mint))}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;max-width:1040px;margin-inline:auto}
+.way{background:var(--card);border:2.5px solid var(--edge);border-radius:var(--r-lg);padding:28px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start;box-shadow:var(--shadow)}
+.way.main{grid-column:1/-1;padding:36px;gap:36px;align-items:center}
+.way .art{width:104px;height:104px;transition:transform .35s ease}
+.way.main .art{width:min(200px,26vw);height:auto;aspect-ratio:1}
+.way:hover .art{transform:rotate(-4deg) scale(1.03)}
+.way-body{display:grid;gap:10px;min-width:0}
+.way h3{font-size:clamp(1.35rem,2.2vw,1.7rem)}
+.way.main h3{font-size:clamp(1.7rem,3vw,2.3rem)}
+.way-body > p{color:var(--ink-2);line-height:1.55}
+.way-tag{justify-self:start;background:var(--sun);border-color:#1f2b25}
+.way ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:8px}
+.way li{display:flex;gap:10px;align-items:flex-start;font-weight:700;line-height:1.4}
+.way li svg{width:22px;height:22px;flex:none;padding:4px;border-radius:50%;background:#cde9d8;color:#1f2b25}
+.way .ex{margin-top:6px;background:var(--field);color:var(--ink);border-radius:18px;padding:12px 16px;font-weight:800;line-height:1.4}
+@media (max-width:820px){.ways{grid-template-columns:1fr;max-width:620px}.way.main{grid-template-columns:1fr;gap:20px;padding:28px}.way.main .art{width:136px}}
+@media (max-width:420px){.way{grid-template-columns:1fr;gap:16px;padding:22px}.way .art{width:88px;height:88px}}
+@media (prefers-reduced-motion: reduce){.way:hover .art{transform:none}}
+
+/* waitlist */
+.wait{display:flex;gap:8px;align-items:center;background:var(--card);border:2.5px solid var(--edge);border-radius:999px;padding:6px;max-width:500px;box-shadow:var(--shadow)}
+.wait input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-weight:700;font-size:1.04rem;color:var(--ink);padding:0 8px 0 18px;min-height:48px;border-radius:999px}
+.wait input::placeholder{color:var(--ink-2);opacity:.8}
+.wait input:focus-visible{outline:none}
+.wait:focus-within{outline:3px solid var(--sun);outline-offset:3px}
+.wait .btn{min-height:48px;box-shadow:0 3px 0 var(--ink-fixed);white-space:nowrap;padding:.55em 1.25em}
+.wait .btn[disabled]{opacity:.65;cursor:progress}
+.wait-note{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--ink-2);font-weight:700;font-size:.94rem}
+.wait-note .dot{width:10px;height:10px;border-radius:50%;background:var(--leaf);box-shadow:0 0 0 4px color-mix(in srgb,var(--leaf) 30%,transparent);flex:none;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--leaf) 12%,transparent)}}
+.wait-msg{margin-top:12px;font-weight:800;line-height:1.45}
+.wait-msg:empty{display:none}
+.wait-msg.err{color:var(--warn)}
+.wait-done{display:flex;align-items:center;gap:12px;max-width:500px;background:var(--ok-bg);border:2.5px solid var(--meadow);border-radius:24px;padding:14px 18px;font-weight:800;line-height:1.45;color:var(--ink)}
+.wait-done .tick{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--leaf);border:2px solid #1f2b25;color:#1f2b25;flex:none}
+.wait-done .tick svg{width:18px;height:18px}
+.hero .wait-wrap{margin-top:30px}
+.hero .link{margin-top:8px}
+.finale .wait-wrap{display:grid;justify-items:center;margin-top:28px}
+.finale .wait{width:100%}
+.finale .wait-note{justify-content:center}
+@media (max-width:460px){.wait{flex-direction:column;align-items:stretch;border-radius:26px;padding:8px}.wait input{padding:0 12px;text-align:center}.wait .btn{width:100%}}
+
 .valley + .forest{padding-top:clamp(8px,2vw,24px)}
 .sample .wxi{background:#f4f1e6;border-radius:50%;padding:4px;border:2px solid var(--edge)}
 .dl-msg svg{background:#f4f1e6;color:#1f2b25;border-radius:50%;padding:2px;width:24px;height:24px}
@@ -441,11 +487,10 @@ footer p{flex-basis:100%;line-height:1.55}
     <nav class="nav" aria-label="Sections">
       <a href="#along">Along the way</a>
       <a href="#research">Research</a>
-      <a href="#prepare">Before you go</a>
+      <a href="#ways">Hike, run, ride</a>
       <a href="#trust">Trust</a>
-      <a href="#faq">FAQ</a>
     </nav>
-    <a class="btn btn-sun" href="#research">See it research</a>
+    <a class="btn btn-sun" href="#waitlist">Get early access</a>
   </div>
 </header>
 
@@ -456,11 +501,17 @@ footer p{flex-basis:100%;line-height:1.55}
     <div class="hero-copy">
       <p class="eyebrow">Your trail researcher</p>
       <h1 id="hero-title">Your perfect day outside. <em>Planned</em> for you.</h1>
-      <p class="lead">Tell Trail Buddy what kind of day you want. It finds the places worth seeing and turns them into a real route on mapped trails, made for your level.</p>
-      <div class="hero-ctas">
-        <a class="btn btn-sun" href="#research">See it research</a>
-        <a class="link" href="#trust">Why you can trust it <span aria-hidden="true">›</span></a>
+      <p class="lead">Tell Trail Buddy what kind of day you want, on foot or by bike. It finds the places worth seeing and turns them into a real route on mapped paths, made for your level.</p>
+      <div class="wait-wrap">
+        <form class="wait" data-source="hero" novalidate>
+          <label class="sr" for="wl-hero">Email address</label>
+          <input id="wl-hero" type="email" name="email" placeholder="Your email" autocomplete="email" inputmode="email" required>
+          <button class="btn btn-sun" type="submit">Get early access</button>
+        </form>
+        <p class="wait-msg" role="status" aria-live="polite"></p>
+        <p class="wait-note"><span class="dot" aria-hidden="true"></span>Coming soon to iPhone. Launch news only, unsubscribe anytime.</p>
       </div>
+      <a class="link" href="#research">See Trail Buddy research a trip <span aria-hidden="true">›</span></a>
     </div>
 
     <div class="stage">
@@ -599,6 +650,103 @@ footer p{flex-basis:100%;line-height:1.55}
   </div>
 </section>
 
+<!-- ============ ACTIVITIES ============ -->
+<section class="section waysband" id="ways" aria-labelledby="ways-title">
+  <div class="wrap">
+    <div class="head-c">
+      <p class="eyebrow">Your kind of day</p>
+      <h2 class="h2" id="ways-title">Hike it. Run it. Ride it.</h2>
+      <p class="lead">Wanderful is made for hiking and walking first. When you’d rather run or ride, it plans for that too, with the real distance, climb and time.</p>
+    </div>
+
+    <div class="ways">
+      <article class="way main">
+        <svg class="art" viewBox="0 0 120 120" aria-hidden="true">
+          <defs><clipPath id="c-hike"><circle cx="60" cy="60" r="54"/></clipPath></defs>
+          <circle cx="60" cy="60" r="54" fill="#c4e8db"/>
+          <g clip-path="url(#c-hike)">
+            <circle cx="88" cy="32" r="10" fill="#ffd66b" stroke="#1f2b25" stroke-width="2.5"/>
+            <path d="M58 30q0-7 8-7 3-5 9-4 7-1 9 5 5 1 5 6Z" fill="#fff" stroke="#1f2b25" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M-4 92 38 44l18 20 16-17 52 50v40H-4Z" fill="#a6d3bd" stroke="#1f2b25" stroke-width="3" stroke-linejoin="round"/>
+            <path d="m38 44-10 12 7-2 5 5 6-7Z" fill="#fff" stroke="#1f2b25" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M18 74 26 54l8 20Z" fill="#2f6e4c" stroke="#1f2b25" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M0 96q60-18 120 0v30H0Z" fill="#5c9e7b" stroke="#1f2b25" stroke-width="3"/>
+            <path d="M46 126c3-10 18-12 16-21s9-11 12-18" fill="none" stroke="#1f2b25" stroke-width="10" stroke-linecap="round"/>
+            <path d="M46 126c3-10 18-12 16-21s9-11 12-18" fill="none" stroke="#e9d3a6" stroke-width="6" stroke-linecap="round"/>
+            <path d="M74 86V64" stroke="#1f2b25" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M74 64h13l-3.5 4.5 3.5 4.5H74Z" fill="#c0643c" stroke="#1f2b25" stroke-width="2.2" stroke-linejoin="round"/>
+          </g>
+          <circle cx="60" cy="60" r="54" fill="none" stroke="#1f2b25" stroke-width="3"/>
+        </svg>
+        <div class="way-body">
+          <span class="chip way-tag">Made for this first</span>
+          <h3>Hikes and walks</h3>
+          <p>From an easy lakeside stroll to a full day in the mountains, planned around your level.</p>
+          <ul>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Loops, A to B and trips over several days</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Viewpoints, huts and places to eat on the way</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Weather and a packing list for each trip</li>
+          </ul>
+          <p class="ex">“Easy 8 km walk around a lake near Lucerne”</p>
+        </div>
+      </article>
+
+      <article class="way">
+        <svg class="art" viewBox="0 0 120 120" aria-hidden="true">
+          <defs><clipPath id="c-run"><circle cx="60" cy="60" r="54"/></clipPath></defs>
+          <circle cx="60" cy="60" r="54" fill="#ffe7a3"/>
+          <g clip-path="url(#c-run)">
+            <path d="M0 100q30-14 60-6t60-6v40H0Z" fill="#e9d3a6" stroke="#1f2b25" stroke-width="3"/>
+            <path d="M4 108q28-10 56-4t56-4" fill="none" stroke="#1f2b25" stroke-width="2.2" stroke-dasharray="4 6" stroke-linecap="round"/>
+            <path d="M10 52h14M6 63h16M12 41h9" stroke="#c0643c" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M34 92 56 58l12 14 14-20 32 40Z" fill="#ffd66b" stroke="#1f2b25" stroke-width="2.4" stroke-linejoin="round"/>
+            <g transform="translate(11 18) scale(3.85)" stroke="#1f2b25" stroke-width=".76" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M3.4 16.3c0-1.9 1.1-3 2.7-3 1.7 0 2.5-1 3.2-2.7l.8-2.1 1.7.7c1.3.6 2.2 1.6 2.9 2.9.5 1 1.6 1.6 2.7 1.8l2.4.4c1.3.2 2.2 1.1 2.2 2.3v-.3Z" fill="#7dbb6a"/>
+              <path d="M3.4 16.3h18v1.9c0 .6-.5 1.1-1.1 1.1H4.5c-.6 0-1.1-.5-1.1-1.1Z" fill="#fff"/>
+              <path d="m11.6 10.6 1.2-1.1M12.9 12.3l1.2-1" fill="none"/>
+              <path d="M6.2 13.4c1 .5 2.1.5 3 0" fill="none"/>
+            </g>
+          </g>
+          <circle cx="60" cy="60" r="54" fill="none" stroke="#1f2b25" stroke-width="3"/>
+        </svg>
+        <div class="way-body">
+          <h3>Trail runs</h3>
+          <p>Plan by time or distance, from your door or a trailhead. Know the climb before your legs do.</p>
+          <p class="ex">“1 hour trail run loop from here, not too steep”</p>
+        </div>
+      </article>
+
+      <article class="way">
+        <svg class="art" viewBox="0 0 120 120" aria-hidden="true">
+          <defs><clipPath id="c-bike"><circle cx="60" cy="60" r="54"/></clipPath></defs>
+          <circle cx="60" cy="60" r="54" fill="#cde9d8"/>
+          <g clip-path="url(#c-bike)">
+            <path d="M-4 70 26 46l16 12 20-20 26 22 36-16v60H-4Z" fill="#a6d3bd" stroke="#1f2b25" stroke-width="2.6" stroke-linejoin="round"/>
+            <path d="M0 86q60-12 120 0v40H0Z" fill="#5c9e7b" stroke="#1f2b25" stroke-width="3"/>
+            <g stroke="#1f2b25" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="36" cy="72" r="15" fill="#fff" stroke-width="3"/>
+              <circle cx="84" cy="72" r="15" fill="#fff" stroke-width="3"/>
+              <path d="M36 62v20M26 72h20M84 62v20M74 72h20" stroke-width="1.4" stroke-opacity=".45"/>
+              <path d="M36 72 50 46h25L84 72M50 46l11 26H36M58 36h9" fill="none" stroke-width="3.2"/>
+              <path d="M75 46l-3-10h6" fill="none" stroke-width="3"/>
+              <circle cx="61" cy="72" r="3.4" fill="#ffd66b" stroke-width="2"/>
+              <path d="M60 36h-6" stroke-width="5" stroke="#c0643c"/>
+            </g>
+            <path d="M34 66 31 32" stroke="#1f2b25" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M31 32l-12 4.5 12 4.5Z" fill="#ffd66b" stroke="#1f2b25" stroke-width="2" stroke-linejoin="round"/>
+          </g>
+          <circle cx="60" cy="60" r="54" fill="none" stroke="#1f2b25" stroke-width="3"/>
+        </svg>
+        <div class="way-body">
+          <h3>Bike tours</h3>
+          <p>Day rides planned for bikes. Say what you ride, from road and gravel to touring, mountain or e-bike.</p>
+          <p class="ex">“60 km gravel ride from Munich with a lake stop”</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
 <!-- ============ BEFORE YOU GO ============ -->
 <section class="section mintband" id="prepare" aria-labelledby="prep-title">
   <div class="wrap">
@@ -691,13 +839,20 @@ footer p{flex-basis:100%;line-height:1.55}
 </section>
 
 <!-- ============ FINALE ============ -->
-<section class="finale" aria-labelledby="end-title">
+<section class="finale" id="waitlist" aria-labelledby="end-title">
   <div class="wrap">
     <p class="eyebrow">Wanderful for iPhone</p>
     <h2 id="end-title" style="margin-top:12px">Your next favourite trail is one sentence away.</h2>
-    <div class="hero-ctas">
-      <span class="soon"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.9-3.1-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.4-1-2.4-3.8ZM14.2 5.8c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3Z" fill="#f4f1e6"/></svg>Coming soon to iPhone</span>
-    </div>
+    <p class="lead">Be the first to try it. Join the early access list and we’ll let you know the day it launches.</p>
+    <div class="wait-wrap">
+        <form class="wait" data-source="finale" novalidate>
+          <label class="sr" for="wl-finale">Email address</label>
+          <input id="wl-finale" type="email" name="email" placeholder="Your email" autocomplete="email" inputmode="email" required>
+          <button class="btn btn-sun" type="submit">Get early access</button>
+        </form>
+        <p class="wait-msg" role="status" aria-live="polite"></p>
+        <p class="wait-note"><span class="dot" aria-hidden="true"></span>Coming soon to iPhone. Launch news only, unsubscribe anytime.</p>
+      </div>
   </div>
   <div class="finale-stage">
     <svg class="finale-scene" viewBox="0 0 980 260" aria-hidden="true">
@@ -719,7 +874,7 @@ footer p{flex-basis:100%;line-height:1.55}
   <div class="wrap">
     <a class="logo" href="#top"><svg aria-hidden="true"><use href="#i-plan"/></svg>WANDERFUL</a>
     <nav aria-label="Footer">
-      <a href="#along">Along the way</a><a href="#research">Research</a><a href="#prepare">Before you go</a><a href="#trust">Trust</a><a href="#faq">FAQ</a>
+      <a href="#along">Along the way</a><a href="#research">Research</a><a href="#ways">Hike, run, ride</a><a href="#prepare">Before you go</a><a href="#trust">Trust</a><a href="#faq">FAQ</a>
     </nav>
     <p>Map data © OpenStreetMap contributors. Weather data: MET Norway (CC BY 4.0). Photos on this page: Pilote2022, CC0, via Wikimedia Commons. Routes, numbers and research results shown here are illustrated examples of what the app displays.</p>
   </div>
@@ -755,7 +910,7 @@ footer p{flex-basis:100%;line-height:1.55}
 
   /* Typed prompt */
   const typedText = $('#typedText');
-  const examples = ['Easy lake hike near Grindelwald with lunch at a mountain hut', 'Half-day waterfall hike in Yosemite Valley', 'A few hours near Zermatt with Matterhorn views', '2 hour trail run loop from here'];
+  const examples = ['Easy lake hike near Grindelwald with lunch at a mountain hut', 'Half-day waterfall hike in Yosemite Valley', 'A few hours near Zermatt with Matterhorn views', '1 hour trail run loop from here', '60 km gravel ride from Munich with a lake stop'];
   let ei = 0, timer = null;
   function typeOut(text) {
     if (reduce) { typedText.textContent = text; timer = setTimeout(next, 5000); return; }
@@ -784,6 +939,46 @@ footer p{flex-basis:100%;line-height:1.55}
   const plist = $('#plist'), packed = $('#packed');
   const updatePack = () => { packed.hidden = !$$('input', plist).every(i => i.checked); };
   plist.addEventListener('change', updatePack);
+
+
+  /* Early access list */
+  const WAITLIST_ENDPOINT = ''; // On a hosted copy: a URL that accepts POST {email, source} as JSON.
+  const okEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+  async function saveEmail(email, source) {
+    if (WAITLIST_ENDPOINT) {
+      const r = await fetch(WAITLIST_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, source }) });
+      if (!r.ok) throw new Error('save failed');
+      return;
+    }
+    const c = window.claude;
+    if (!c || typeof c.use !== 'function') throw new Error('no store');
+    const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+    const id = user && await user.id();
+    if (!db || !id) throw new Error('no store');
+    await db.collection('waitlist').doc(id).set({ email, source, at: new Date().toISOString() });
+  }
+  function showJoined() {
+    $$('.wait-wrap').forEach(w => {
+      w.innerHTML = '<p class="wait-done" role="status"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span><span>You’re on the list. We’ll email you when Wanderful launches.</span></p>';
+    });
+  }
+  try { if (localStorage.getItem('wanderful-early-access') === '1') showJoined(); } catch (e) {}
+  $$('form.wait').forEach(f => f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const input = f.querySelector('input'), btn = f.querySelector('button'), msg = f.parentElement.querySelector('.wait-msg');
+    const email = input.value.trim();
+    msg.className = 'wait-msg';
+    if (!okEmail(email)) { msg.textContent = 'Please check your email address.'; msg.classList.add('err'); input.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Joining…'; msg.textContent = '';
+    try {
+      await saveEmail(email, f.dataset.source);
+      try { localStorage.setItem('wanderful-early-access', '1'); } catch (e) {}
+      showJoined();
+    } catch (err) {
+      msg.textContent = 'That didn’t work. Please try again in a moment.'; msg.classList.add('err');
+      btn.disabled = false; btn.textContent = 'Get early access';
+    }
+  }));
 
   /* Research desk */
   const RS = {
