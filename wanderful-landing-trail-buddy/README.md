@@ -10,7 +10,7 @@ Value first, trust later: what you get comes before how it works.
 
 1. Hero: "Your perfect day outside. Planned for you.", a "Coming soon to the App Store" badge with a notify-me email form, the home-screen scene and a "Where to today?" card.
 2. Sound familiar?: three pains with other trail apps (endless lists, misleading difficulty, long drives to a trailhead) and the dream outcome.
-3. Your route: personal routes instead of a list, in the same card style as the activities section. A large "Adventure from your doorstep" card holds an interactive Start from here demo (activities, distance presets and pace match the app's From here sheet), plus three small illustrated cards: fits your time, remembers how you like it, wherever you are.
+3. Your route: personal routes instead of a list, in the same card style as the activities section. The large "Adventure starts at your door" card holds an iPhone mock with one example route and its distance, time and climb; two switches change the route type (Loop, A to B, Multi-day with hut stops) and the activity (Hike, Run, Ride). Three small illustrated cards follow: fits your time, remembers how you like it, wherever you are.
 4. Along the way: the route-screen highlights timeline for the Seebensee hike below the Zugspitze, with three credited photos.
 5. Hike it. Run it. Ride it.: hikes and walks first, plus trail runs and bike tours, each with its own illustrated icon.
 6. Before you go: weather along the route, a daylight note, a packing checklist and four app features.
