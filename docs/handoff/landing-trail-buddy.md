@@ -8,6 +8,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## State
 
+- 2026-11-22 (real route screen): the phone now shows the app's current route screen (`RouteDetailView` after PR #17: map hero with ridge, valley green, pills, stats tiles, elevation landscape, Day by day, Start Route) instead of the Results list. All nine switch states are real routes around the Zugspitze, routed with BRouter on OpenStreetMap; maps drawn from OpenFreeMap vector tiles plus Terrain Tiles shading (Apple Maps imagery avoided because Apple's terms don't clearly allow it in marketing). Footer credits updated. Tools in `wanderful-landing-trail-buddy/route-maps/`.
 - 2026-11-22 (app preview): the phone mock now mirrors the app's real Results screen (from `docs/design/trail-buddy/screenshots/light-results.png`) instead of an invented layout, with labels taken from the app (Hiking, Trail running, Biking; Loop, Point to point, Multi-day; Distance, Time, Ascent). The map is an illustration, not Apple Maps.
 - 2026-11-22 (phone demo): replaced the three-loop map and distance chips with an iPhone mock and two Apple-style switches (route type and activity), so the page shows loops, A to B and multi-day trips. Route types match `RouteType` in `AdventureModels.swift` (Loop, Point to point, Multi-day).
 - 2026-11-22 (latest): "Your route" section redesigned as cards like "Hike it. Run it. Ride it.", with four new illustrated icons and much shorter copy. Card list styles are now scoped to `.way-body` so they don't leak into the embedded demo.
@@ -23,6 +24,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## Verification
 
+- 2026-11-22 (real route screen): all nine route states rendered in headless Chrome (phone at 420 px window, 2x), the section at 1440 px and inside a 375 px frame, page in dark mode; no horizontal overflow at 375 or 320 px; inline script passes `node --check`; `route-maps/inject.py` reproduces `index.html` byte for byte. Not checked: real iPhone Safari, VoiceOver.
 - 2026-11-22 (app preview): states rendered at 1440 px (light and dark) and 375 px; no horizontal overflow at 375 or 320 px; inline script passes `node --check`.
 - 2026-11-22 (phone demo): each route type and activity rendered at 1440 px (light and dark) and 375 px; no horizontal overflow at 375 or 320 px; inline script passes `node --check`.
 - 2026-11-22 (latest): rendered at 1440 px (light and dark) and 375 px; no horizontal overflow at 375 or 320 px after fixing grid minimum widths; inline script passes `node --check`.
