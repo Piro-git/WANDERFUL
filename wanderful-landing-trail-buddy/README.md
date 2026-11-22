@@ -19,7 +19,7 @@ Value first, trust later: what you get comes before how it works.
 
 ## Early access list
 
-Both forms send the email address to the Brevo sign-up form (`BREVO_FORM` in the page script), the same request Brevo's own embed makes (`POST …?isAjax=1` with `EMAIL`, the `email_address_check` trap field and `locale`). Brevo adds the contact to the early access list only after the person confirms the double opt-in email. The page then says "Check your inbox and tap the link to confirm". If Brevo's confirmation redirect points to the page with `?confirmed=1`, the page shows "You're confirmed". The URL is public, not a secret. Inside the private claude.ai preview, if the request is blocked, the sign-up falls back to the Artifact's own database.
+Both forms send the email address to the Brevo sign-up form (`BREVO_FORM` in the page script), the same request Brevo's own embed makes (`POST …?isAjax=1` with `EMAIL`, the `email_address_check` trap field and `locale`). Brevo adds the contact to the early access list only after the person confirms the double opt-in email. The page then says "Check your inbox and tap the link to confirm". If Brevo's confirmation redirect points to the page with `?confirmed=1`, the page shows "You're confirmed". The URL is public, not a secret. If Brevo can't be reached (offline, or inside the private claude.ai preview, which blocks requests to other sites), the page says so and links to the Brevo form instead of pretending to save.
 
 Before collecting real emails: verify the sending domain in Brevo, set the confirmation redirect, and add an Impressum and a privacy policy that names Brevo as the email provider.
 

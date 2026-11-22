@@ -1351,38 +1351,29 @@ footer p{flex-basis:100%;line-height:1.55}
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.success) throw new Error('brevo');
   }
-  async function toPreviewStore(email, source) {
-    const c = window.claude;
-    if (!c || typeof c.use !== 'function') throw new Error('no store');
-    const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
-    const id = user && await user.id();
-    if (!db || !id) throw new Error('no store');
-    await db.collection('waitlist').doc(id).set({ email, source, at: new Date().toISOString() });
-  }
-  // Returns 'confirm' when Brevo sent the confirmation email, 'saved' for the private preview's own store.
-  async function saveEmail(email, source, trap) {
+  // Returns 'confirm' once Brevo has accepted the address and sends the confirmation email.
+  async function saveEmail(email, trap) {
     try { await toBrevo(email, trap); return 'confirm'; }
     catch (err) {
-      // A blocked network request (e.g. inside the private preview) falls back to the preview's store.
-      if (err instanceof TypeError && window.claude) { await toPreviewStore(email, source); return 'saved'; }
+      // No connection to Brevo (offline, blocked, or inside the private claude.ai preview).
+      if (err instanceof TypeError) { const e = new Error('offline'); e.offline = true; throw e; }
       throw err;
     }
   }
   const DONE = {
     confirm: 'Almost there. Check your inbox and tap the link to confirm your email.',
-    confirmed: 'You’re confirmed. We’ll email you the day Wanderful lands in the App Store.',
-    saved: 'You’re on the list. We’ll email you the day Wanderful lands in the App Store.'
+    confirmed: 'You’re confirmed. We’ll email you the day Wanderful lands in the App Store.'
   };
   function showJoined(kind) {
     $$('.wait-wrap').forEach(w => {
-      w.innerHTML = `<p class="wait-done" role="status"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span><span>${DONE[kind] || DONE.saved}</span></p>`;
+      w.innerHTML = `<p class="wait-done" role="status"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span><span>${DONE[kind]}</span></p>`;
     });
     $$('.wait-lead, .wait-fine').forEach(el => { el.hidden = true; });
   }
   try {
     if (new URLSearchParams(location.search).get('confirmed') === '1') { localStorage.setItem('wanderful-early-access', 'confirmed'); }
     const st = localStorage.getItem('wanderful-early-access');
-    if (st) showJoined(st === '1' ? 'saved' : st);
+    if (DONE[st]) showJoined(st); else if (st) localStorage.removeItem('wanderful-early-access');
   } catch (e) {}
   $$('form.wait').forEach(f => f.addEventListener('submit', async e => {
     e.preventDefault();
@@ -1392,11 +1383,13 @@ footer p{flex-basis:100%;line-height:1.55}
     if (!okEmail(email)) { msg.textContent = 'Please check your email address.'; msg.classList.add('err'); input.focus(); return; }
     btn.disabled = true; btn.textContent = 'Sending…'; msg.textContent = '';
     try {
-      const kind = await saveEmail(email, f.dataset.source, trap && trap.value);
+      const kind = await saveEmail(email, trap && trap.value);
       try { localStorage.setItem('wanderful-early-access', kind); } catch (e) {}
       showJoined(kind);
     } catch (err) {
-      msg.textContent = 'That didn’t work. Please try again in a moment.'; msg.classList.add('err');
+      if (err.offline) msg.innerHTML = `This page can’t reach our sign-up service right now. <a href="${BREVO_FORM}" target="_blank" rel="noopener">Sign up on our Brevo form</a> instead.`;
+      else msg.textContent = 'That didn’t work. Please try again in a moment.';
+      msg.classList.add('err');
       btn.disabled = false; btn.textContent = 'Notify me';
     }
   }));
