@@ -524,6 +524,7 @@ footer p{flex-basis:100%;line-height:1.55}
 .wait input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-weight:700;font-size:1.04rem;color:var(--ink);padding:0 8px 0 18px;min-height:48px;border-radius:999px}
 .wait input::placeholder{color:var(--ink-2);opacity:.8}
 .wait input:focus-visible{outline:none}
+.wait input.hp{position:absolute;flex:none;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);opacity:0;pointer-events:none}
 .wait:focus-within{outline:3px solid var(--sun);outline-offset:3px}
 .wait .btn{min-height:48px;box-shadow:0 3px 0 var(--ink-fixed);white-space:nowrap;padding:.55em 1.25em}
 .wait .btn[disabled]{opacity:.65;cursor:progress}
@@ -634,11 +635,12 @@ footer p{flex-basis:100%;line-height:1.55}
           <form class="wait" data-source="hero" novalidate>
             <label class="sr" for="wl-hero">Email address</label>
             <input id="wl-hero" type="email" name="email" placeholder="Your email" autocomplete="email" inputmode="email" required>
+            <input class="hp" type="text" name="email_address_check" tabindex="-1" autocomplete="off" aria-hidden="true">
             <button class="btn btn-sun" type="submit">Notify me</button>
           </form>
           <p class="wait-msg" role="status" aria-live="polite"></p>
         </div>
-        <p class="wait-fine">Launch news only. Unsubscribe anytime.</p>
+        <p class="wait-fine">Launch news only. Confirm by email, unsubscribe anytime.</p>
       </div>
       <a class="link" href="#yours">See how it works <span aria-hidden="true">›</span></a>
     </div>
@@ -1157,11 +1159,12 @@ footer p{flex-basis:100%;line-height:1.55}
           <form class="wait" data-source="finale" novalidate>
             <label class="sr" for="wl-finale">Email address</label>
             <input id="wl-finale" type="email" name="email" placeholder="Your email" autocomplete="email" inputmode="email" required>
+            <input class="hp" type="text" name="email_address_check" tabindex="-1" autocomplete="off" aria-hidden="true">
             <button class="btn btn-sun" type="submit">Notify me</button>
           </form>
           <p class="wait-msg" role="status" aria-live="polite"></p>
         </div>
-        <p class="wait-fine">Launch news only. Unsubscribe anytime.</p>
+        <p class="wait-fine">Launch news only. Confirm by email, unsubscribe anytime.</p>
       </div>
   </div>
   <div class="finale-stage">
@@ -1338,15 +1341,17 @@ footer p{flex-basis:100%;line-height:1.55}
     dio.observe($('.phone'));
   }
 
-  /* Early access list */
-  const WAITLIST_ENDPOINT = ''; // On a hosted copy: a URL that accepts POST {email, source} as JSON.
+  /* Early access list: Brevo sign-up form with double opt-in */
+  const BREVO_FORM = 'https://623a490a.sibforms.com/serve/MUIFAKq514_fiJvQSzumH8y2b1qX9G5YWeObh4r2LvO0GyuNpy2FURWA0sD7vV8nYf996979NO2Jx6Wt8JmnfNNKVPRYHPsxKVptdW_JYG3uzVLrFYny9ZzfQo03olTOF-hdL94wjWDOIRWfWW4zR0I3ffMehnEHJqjDYcxo-NYXZmTAyY9ho0lKmu1Kwch6Dx-7UAMSDvQSyOscog==';
   const okEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-  async function saveEmail(email, source) {
-    if (WAITLIST_ENDPOINT) {
-      const r = await fetch(WAITLIST_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, source }) });
-      if (!r.ok) throw new Error('save failed');
-      return;
-    }
+  async function toBrevo(email, trap) {
+    const fd = new FormData();
+    fd.append('EMAIL', email); fd.append('email_address_check', trap || ''); fd.append('locale', 'en');
+    const r = await fetch(BREVO_FORM + '?isAjax=1', { method: 'POST', body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.success) throw new Error('brevo');
+  }
+  async function toPreviewStore(email, source) {
     const c = window.claude;
     if (!c || typeof c.use !== 'function') throw new Error('no store');
     const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
@@ -1354,24 +1359,42 @@ footer p{flex-basis:100%;line-height:1.55}
     if (!db || !id) throw new Error('no store');
     await db.collection('waitlist').doc(id).set({ email, source, at: new Date().toISOString() });
   }
-  function showJoined() {
+  // Returns 'confirm' when Brevo sent the confirmation email, 'saved' for the private preview's own store.
+  async function saveEmail(email, source, trap) {
+    try { await toBrevo(email, trap); return 'confirm'; }
+    catch (err) {
+      // A blocked network request (e.g. inside the private preview) falls back to the preview's store.
+      if (err instanceof TypeError && window.claude) { await toPreviewStore(email, source); return 'saved'; }
+      throw err;
+    }
+  }
+  const DONE = {
+    confirm: 'Almost there. Check your inbox and tap the link to confirm your email.',
+    confirmed: 'You’re confirmed. We’ll email you the day Wanderful lands in the App Store.',
+    saved: 'You’re on the list. We’ll email you the day Wanderful lands in the App Store.'
+  };
+  function showJoined(kind) {
     $$('.wait-wrap').forEach(w => {
-      w.innerHTML = '<p class="wait-done" role="status"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span><span>You’re on the list. We’ll email you the day Wanderful lands in the App Store.</span></p>';
+      w.innerHTML = `<p class="wait-done" role="status"><span class="tick" aria-hidden="true"><svg><use href="#i-check"/></svg></span><span>${DONE[kind] || DONE.saved}</span></p>`;
     });
     $$('.wait-lead, .wait-fine').forEach(el => { el.hidden = true; });
   }
-  try { if (localStorage.getItem('wanderful-early-access') === '1') showJoined(); } catch (e) {}
+  try {
+    if (new URLSearchParams(location.search).get('confirmed') === '1') { localStorage.setItem('wanderful-early-access', 'confirmed'); }
+    const st = localStorage.getItem('wanderful-early-access');
+    if (st) showJoined(st === '1' ? 'saved' : st);
+  } catch (e) {}
   $$('form.wait').forEach(f => f.addEventListener('submit', async e => {
     e.preventDefault();
-    const input = f.querySelector('input'), btn = f.querySelector('button'), msg = f.parentElement.querySelector('.wait-msg');
+    const input = f.querySelector('input[type="email"]'), trap = f.querySelector('input.hp'), btn = f.querySelector('button'), msg = f.parentElement.querySelector('.wait-msg');
     const email = input.value.trim();
     msg.className = 'wait-msg';
     if (!okEmail(email)) { msg.textContent = 'Please check your email address.'; msg.classList.add('err'); input.focus(); return; }
     btn.disabled = true; btn.textContent = 'Sending…'; msg.textContent = '';
     try {
-      await saveEmail(email, f.dataset.source);
-      try { localStorage.setItem('wanderful-early-access', '1'); } catch (e) {}
-      showJoined();
+      const kind = await saveEmail(email, f.dataset.source, trap && trap.value);
+      try { localStorage.setItem('wanderful-early-access', kind); } catch (e) {}
+      showJoined(kind);
     } catch (err) {
       msg.textContent = 'That didn’t work. Please try again in a moment.'; msg.classList.add('err');
       btn.disabled = false; btn.textContent = 'Notify me';

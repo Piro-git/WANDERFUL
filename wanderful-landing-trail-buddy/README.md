@@ -19,9 +19,9 @@ Value first, trust later: what you get comes before how it works.
 
 ## Early access list
 
-Both forms use the same code. In the private claude.ai preview, a sign-up is saved in the Artifact's own database (collection `waitlist`, one entry per signed-in viewer, readable only by editors). On a hosted copy, set `WAITLIST_ENDPOINT` in the page script to a URL that accepts `POST {email, source}` as JSON, for example your newsletter tool or a small backend function. Without either, the form shows a "try again" error instead of pretending to save.
+Both forms send the email address to the Brevo sign-up form (`BREVO_FORM` in the page script), the same request Brevo's own embed makes (`POST …?isAjax=1` with `EMAIL`, the `email_address_check` trap field and `locale`). Brevo adds the contact to the early access list only after the person confirms the double opt-in email. The page then says "Check your inbox and tap the link to confirm". If Brevo's confirmation redirect points to the page with `?confirmed=1`, the page shows "You're confirmed". The URL is public, not a secret. Inside the private claude.ai preview, if the request is blocked, the sign-up falls back to the Artifact's own database.
 
-Before collecting real emails: add a privacy policy link and, for EU visitors, a double opt-in confirmation email.
+Before collecting real emails: verify the sending domain in Brevo, set the confirmation redirect, and add an Impressum and a privacy policy that names Brevo as the email provider.
 
 The badge is Wanderful's own design with the app icon, not Apple's badge: third parties may not use the Apple logo or make their own App Store badges. When the app is set up for pre-order in App Store Connect, replace it with Apple's official "Pre-order on the App Store" badge, and with "Download on the App Store" once it is live.
 
