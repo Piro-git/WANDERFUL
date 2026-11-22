@@ -373,6 +373,7 @@ footer p{flex-basis:100%;line-height:1.55}
 .built b{color:var(--ink);font-weight:900}
 .disclaim{justify-content:center;text-align:left;max-width:780px;margin:22px auto 0;font-size:.95rem}
 .faq{max-width:780px;margin:0 auto}
+.valley + .forest{padding-top:clamp(8px,2vw,24px)}
 .sample .wxi{background:#f4f1e6;border-radius:50%;padding:4px;border:2px solid var(--edge)}
 .dl-msg svg{background:#f4f1e6;color:#1f2b25;border-radius:50%;padding:2px;width:24px;height:24px}
 
@@ -438,6 +439,7 @@ footer p{flex-basis:100%;line-height:1.55}
   <div class="wrap">
     <a class="logo" href="#top" aria-label="Wanderful, back to top"><svg aria-hidden="true"><use href="#i-plan"/></svg>WANDERFUL</a>
     <nav class="nav" aria-label="Sections">
+      <a href="#along">Along the way</a>
       <a href="#research">Research</a>
       <a href="#prepare">Before you go</a>
       <a href="#trust">Trust</a>
@@ -527,27 +529,6 @@ footer p{flex-basis:100%;line-height:1.55}
   </div>
 </section>
 
-<!-- ============ RESEARCH ============ -->
-<section class="section" id="research" aria-labelledby="research-title">
-  <div class="wrap">
-    <div class="head-c">
-      <p class="eyebrow">Research mode</p>
-      <h2 class="h2" id="research-title">It does the research. You just show up.</h2>
-      <p class="lead">Pick a trip and watch Trail Buddy look into it, before a single line is drawn.</p>
-    </div>
-
-    <div class="desk">
-      <div class="seg" role="tablist" aria-label="Example trips">
-        <button class="rtab" role="tab" id="rt-grindelwald" aria-controls="rcard" aria-selected="true" data-r="grindelwald">Grindelwald</button>
-        <button class="rtab" role="tab" id="rt-yosemite" aria-controls="rcard" aria-selected="false" tabindex="-1" data-r="yosemite">Yosemite</button>
-        <button class="rtab" role="tab" id="rt-zermatt" aria-controls="rcard" aria-selected="false" tabindex="-1" data-r="zermatt">Zermatt</button>
-      </div>
-      <article class="rcard" id="rcard" role="tabpanel" aria-labelledby="rt-grindelwald"></article>
-      <p class="example-note"><svg aria-hidden="true" style="color:var(--ink-2)"><use href="#i-info"/></svg><span>Illustrated example. In the app, every place links to its source.</span></p>
-    </div>
-  </div>
-</section>
-
 <!-- ============ ALONG THE WAY ============ -->
 <section class="section forest on-dark" id="along" aria-labelledby="along-title">
   <div class="wrap along">
@@ -593,6 +574,27 @@ footer p{flex-basis:100%;line-height:1.55}
           <li class="t-end"><span class="dot" data-anchor><svg aria-hidden="true"><use href="#i-flag"/></svg></span><span><strong>Back at the start</strong><span class="num">km 12.9</span></span></li>
         </ol>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESEARCH ============ -->
+<section class="section" id="research" aria-labelledby="research-title">
+  <div class="wrap">
+    <div class="head-c">
+      <p class="eyebrow">Research mode</p>
+      <h2 class="h2" id="research-title">It does the research. You just show up.</h2>
+      <p class="lead">Pick a trip and watch Trail Buddy look into it, before a single line is drawn.</p>
+    </div>
+
+    <div class="desk">
+      <div class="seg" role="tablist" aria-label="Example trips">
+        <button class="rtab" role="tab" id="rt-grindelwald" aria-controls="rcard" aria-selected="true" data-r="grindelwald">Grindelwald</button>
+        <button class="rtab" role="tab" id="rt-yosemite" aria-controls="rcard" aria-selected="false" tabindex="-1" data-r="yosemite">Yosemite</button>
+        <button class="rtab" role="tab" id="rt-zermatt" aria-controls="rcard" aria-selected="false" tabindex="-1" data-r="zermatt">Zermatt</button>
+      </div>
+      <article class="rcard" id="rcard" role="tabpanel" aria-labelledby="rt-grindelwald"></article>
+      <p class="example-note"><svg aria-hidden="true" style="color:var(--ink-2)"><use href="#i-info"/></svg><span>Illustrated example. In the app, every place links to its source.</span></p>
     </div>
   </div>
 </section>
@@ -717,7 +719,7 @@ footer p{flex-basis:100%;line-height:1.55}
   <div class="wrap">
     <a class="logo" href="#top"><svg aria-hidden="true"><use href="#i-plan"/></svg>WANDERFUL</a>
     <nav aria-label="Footer">
-      <a href="#research">Research</a><a href="#prepare">Before you go</a><a href="#trust">Trust</a><a href="#faq">FAQ</a>
+      <a href="#along">Along the way</a><a href="#research">Research</a><a href="#prepare">Before you go</a><a href="#trust">Trust</a><a href="#faq">FAQ</a>
     </nav>
     <p>Map data © OpenStreetMap contributors. Weather data: MET Norway (CC BY 4.0). Photos on this page: Pilote2022, CC0, via Wikimedia Commons. Routes, numbers and research results shown here are illustrated examples of what the app displays.</p>
   </div>

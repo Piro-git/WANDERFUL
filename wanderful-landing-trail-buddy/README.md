@@ -10,8 +10,8 @@ Version 3 follows a calm, Apple-style rhythm: one idea per section, centred head
 
 1. Hero: "Your perfect day outside. Researched for you.", the home-screen scene, Trail Buddy and a "Where to today?" card with example prompts.
 2. Sound familiar?: three common planning pains and the dream outcome in one line.
-3. Research mode (main focus): one research card for Grindelwald, Yosemite or Zermatt. It shows wishes, places found and an honest note.
-4. Along the way: the route-screen highlights timeline with credited photos and the real stats of the Stubai Alps loop.
+3. Along the way: the route-screen highlights timeline with credited photos and the real stats of the Stubai Alps loop.
+4. Research mode (main focus): one research card for Grindelwald, Yosemite or Zermatt. It shows wishes, places found and an honest note.
 5. Before you go: weather along the route, a daylight note, a packing checklist and four app features.
 6. Why you can trust it: "AI researches. The map decides." with three promises, the open data sources and the planning-aid disclaimer.
 7. FAQ and closing scene.

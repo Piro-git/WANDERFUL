@@ -8,6 +8,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## State
 
+- 2026-11-22: Along the way now comes before Research mode, as requested; nav and footer link both sections.
 - Version 3 (2026-11-18): simplified in an Apple-style direction after feedback that version 2 was overstimulating. Seven calm sections instead of eleven: three pains instead of six, one research card with three steps, Along the way with the route stats, a static weather example with a packing checklist, three trust promises and a five-question FAQ. Removed the step-by-step planner, the route compare widget, the start-time slider, the wish flips and the sources grid.
 - Version 2 (2026-11-18): rebuilt around user pains and the research mode, with examples from Grindelwald, Zermatt and Yosemite instead of lesser-known German towns.
 
