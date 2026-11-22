@@ -8,6 +8,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## State
 
+- 2026-11-22 (legal drafts): German `impressum.html` and `datenschutz.html` (with `legal.css`, system fonts, noindex, draft banner) next to the page, linked from the footer and the sign-up fine print. Privacy text built from the current app and backend: Vercel backend, Supabase Postgres (eu-central-1), Gemini API with Google Search, GraphHopper, Geoapify, Overpass/OSM, MET Norway, Wikimedia photos loaded by the app, Apple (MapKit, Speech, App Attest, Sign in with Apple, App Store), Superwall; profile sync is dormant in V1. Yellow placeholders need owner facts; not legally reviewed. Brevo list renamed to "Wanderful early access".
 - 2026-11-22 (Brevo fix): the claude.ai preview blocks requests to sibforms.com, so the earlier fallback silently stored sign-ups in the Artifact database instead of Brevo. Removed that fallback; a blocked request now shows a link to the Brevo form. Brevo allows `Origin: null`, so the page opened as a local file reaches Brevo.
 - 2026-11-22 (Brevo): both early access forms post to the owner's Brevo sign-up form with double confirmation (no API key, no backend change). Endpoint and cross-origin access checked with an invalid address only; a real sign-up still needs a test by the owner with their own address.
 - 2026-11-22 (real route screen): the phone now shows the app's current route screen (`RouteDetailView` after PR #17: map hero with ridge, valley green, pills, stats tiles, elevation landscape, Day by day, Start Route) instead of the Results list. All nine switch states are real routes around the Zugspitze, routed with BRouter on OpenStreetMap; maps drawn from OpenFreeMap vector tiles plus Terrain Tiles shading (Apple Maps imagery avoided because Apple's terms don't clearly allow it in marketing). Footer credits updated. Tools in `wanderful-landing-trail-buddy/route-maps/`.
@@ -41,6 +42,7 @@ An English landing page in the new Wanderful design language that explains what 
 ## Next
 
 - Swap the badge for Apple's official Pre-order badge once pre-order is set up in App Store Connect.
+- Fill the legal placeholders (address, phone, VAT status, Bundesland, website host, Vercel region, Gemini tier, Superwall DPA, App Attest retention, minimum age, mailbox provider), self-host the Nunito font for the hosted site, turn off Brevo open/click tracking, then have both pages reviewed.
 - Owner: verify getwanderful.app as sending domain in Brevo, set the confirmation redirect (page URL with `?confirmed=1`), test a real sign-up. Add Impressum and privacy policy (naming Brevo) before launch.
 - Replace "Coming soon to iPhone" with the App Store link when available.
 - Decide on hosting (no deployment was made).
