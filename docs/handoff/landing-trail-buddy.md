@@ -8,6 +8,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## State
 
+- 2026-11-22 (later): Reordered for value first (Your route, Along the way, Hike/run/ride, Before you go, then Behind the scenes research and Trust). New "Your route" section with a Start from here demo. Along the way now shows the Seebensee hike below the Zugspitze with three credited Commons photos instead of the Neustift test route. Pain copy rewritten around frustrations with other trail apps. Email forms now sit under a Wanderful-styled "Coming soon to the App Store" badge (no Apple logo).
 - 2026-11-22: Added the "Hike it. Run it. Ride it." section (hikes and walks first, plus trail runs and bike tours, with custom illustrated icons) and an early access email form in the hero and finale. Bike types named on the page (road, gravel, touring, mountain, e-bike) match `bikeType`/`bikeAssist` in `AdventureModels.swift` on main.
 - 2026-11-22: Along the way now comes before Research mode, as requested; nav and footer link both sections.
 - Version 3 (2026-11-18): simplified in an Apple-style direction after feedback that version 2 was overstimulating. Seven calm sections instead of eleven: three pains instead of six, one research card with three steps, Along the way with the route stats, a static weather example with a packing checklist, three trust promises and a five-question FAQ. Removed the step-by-step planner, the route compare widget, the start-time slider, the wish flips and the sources grid.
@@ -19,6 +20,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## Verification
 
+- 2026-11-22 (later): rendered at 1440 px (light and dark) and 375 px; no horizontal overflow at 375 or 320 px; inline script passes `node --check`. Fixed research-card text inheriting light colour on the new dark band.
 - 2026-11-22 version: rendered at 1440 px (light and dark) and 375 px; no horizontal overflow at 375 or 320 px; inline script passes `node --check`; the `waitlist` collection is empty and refused at the `interact` level for other people's entries. A real sign-up through the form was not tested.
 - Version 3 rendered in headless Chrome at 1440 px (light and dark) and 500 px; no horizontal overflow at 375 or 320 px content width. Dark-mode weather icons fixed after review.
 - Version 2 rendered in headless Chrome at 1440 px and 375 px (light and dark); no horizontal overflow at 360 or 315 px content width.
@@ -28,6 +30,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## Next
 
+- Swap the badge for Apple's official Pre-order badge once pre-order is set up in App Store Connect.
 - Connect the early access form to a real email tool (`WAITLIST_ENDPOINT`), add a privacy policy link and double opt-in.
 - Replace "Coming soon to iPhone" with the App Store link when available.
 - Decide on hosting (no deployment was made).

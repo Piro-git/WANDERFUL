@@ -1,23 +1,21 @@
 # Wanderful landing page (Trail Buddy edition)
 
-A single self-contained `index.html` in the current Wanderful design language: mint sky, valley green, ink outlines, sun-yellow actions and Trail Buddy as the guide. It has no build step and no runtime requests except Google Fonts (Nunito).
+A single self-contained `index.html` in the current Wanderful design language: mint sky, valley green, ink outlines, sun-yellow actions and Trail Buddy as the guide. It has no build step and no runtime requests except Google Fonts (Nunito). Photos are embedded.
 
 The file is a page body: the private Artifact preview wraps it in a document skeleton. To host it elsewhere, add `<!doctype html>`, `<html lang="en">`, a charset and a viewport meta around it.
 
 ## Sections
 
-Version 3 follows a calm, Apple-style rhythm: one idea per section, centred headlines, lots of space and one interaction where it matters.
+Value first, trust later: what you get comes before how it works.
 
-1. Hero: "Your perfect day outside. Planned for you.", an early access email form, the home-screen scene, Trail Buddy and a "Where to today?" card with example prompts.
-2. Sound familiar?: three common planning pains and the dream outcome in one line.
-3. Along the way: the route-screen highlights timeline with credited photos and the real stats of the Stubai Alps loop.
-4. Research mode (main focus): one research card for Grindelwald, Yosemite or Zermatt. It shows wishes, places found and an honest note.
-5. Hike it. Run it. Ride it.: hikes and walks as the main focus, plus trail runs and bike tours, each with its own illustrated icon and an example request.
+1. Hero: "Your perfect day outside. Planned for you.", a "Coming soon to the App Store" badge with a notify-me email form, the home-screen scene and a "Where to today?" card.
+2. Sound familiar?: three pains with other trail apps (endless lists, misleading difficulty, long drives to a trailhead) and the dream outcome.
+3. Your route: personal routes instead of a list, with an interactive Start from here demo. Activities, distance presets and pace match the app's From here sheet.
+4. Along the way: the route-screen highlights timeline for the Seebensee hike below the Zugspitze, with three credited photos.
+5. Hike it. Run it. Ride it.: hikes and walks first, plus trail runs and bike tours, each with its own illustrated icon.
 6. Before you go: weather along the route, a daylight note, a packing checklist and four app features.
-7. Why you can trust it: "AI researches. The map decides." with three promises, the open data sources and the planning-aid disclaimer.
-8. FAQ, and a closing scene with a second early access form.
-
-The pains were informed by outdoor-participation surveys (not knowing where to go, doubts about fitness and skill) and reporting on hikers misled by app difficulty ratings and time estimates.
+7. Behind the scenes: the research card for Grindelwald, Yosemite or Zermatt.
+8. Why you can trust it, FAQ, and a closing scene with a second App Store badge and form.
 
 ## Early access list
 
@@ -25,8 +23,9 @@ Both forms use the same code. In the private claude.ai preview, a sign-up is sav
 
 Before collecting real emails: add a privacy policy link and, for EU visitors, a double opt-in confirmation email.
 
+The badge is Wanderful's own design with the app icon, not Apple's badge: third parties may not use the Apple logo or make their own App Store badges. When the app is set up for pre-order in App Store Connect, replace it with Apple's official "Pre-order on the App Store" badge, and with "Download on the App Store" once it is live.
+
 ## Content notes
 
-- Research results, the forecast and the packing list are illustrated examples and are labelled as such on the page. The Stubai Alps stops, 12.9 km length and the photos come from a real route in the app.
-- The two photos are cropped from the app's Along the way screen: Pilote2022, CC0, via Wikimedia Commons.
-- The closing call to action says "Coming soon to iPhone". Replace it with the App Store link once the app is live.
+- The Seebensee route (top of the Ehrwalder Alm gondola, Seebensee, Coburger Hütte, Drachensee and back) is an example. Distance (12.6 km) and climb (about 620 m) were measured with BRouter on OpenStreetMap trails; the moving time is estimated at the app's pace. Forecast, packing list and research results are illustrated examples and labelled as such.
+- Photos, via Wikimedia Commons, cropped: Seebensee by Christian Pulfrich (CC BY-SA 4.0), Coburger Hütte by Thomas Then (CC BY 3.0), Drachensee by Tiia Monto (CC BY-SA 3.0). Credits appear on each card and in the footer with links.
