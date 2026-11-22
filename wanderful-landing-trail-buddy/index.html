@@ -383,33 +383,47 @@ footer p{flex-basis:100%;line-height:1.55}
 .yours-grid .way.main{grid-column:1/-1;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center}
 .here-main .way-body .art{width:120px;height:120px;margin-bottom:6px}
 .demo{display:grid;justify-items:center;gap:22px;min-width:0}
-.phone{width:min(292px,100%);background:#1f2b25;border-radius:48px;padding:9px;box-shadow:0 34px 60px -30px rgba(18,56,42,.6),0 0 0 2px color-mix(in srgb,var(--ink) 14%,transparent)}
-.ph-screen{position:relative;border-radius:39px;overflow:hidden;background:var(--map-bg)}
-.ph-island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:86px;height:25px;border-radius:999px;background:#0b1410;z-index:2}
-.ph-map{display:block;width:100%;height:auto}
-.ph-map .r-ink,.ph-map .r-sand{fill:none;stroke-linecap:round;stroke-linejoin:round}
-.ph-map .r-ink{stroke:#1f2b25;stroke-width:9.5}
-.ph-map .r-sand{stroke:#e9c27a;stroke-width:5.6}
-.ph-map .r-dash{fill:none;stroke:#fffaf0;stroke-width:1.3;stroke-dasharray:4 5;stroke-linecap:round}
-#phRoute.draw .r-ink,#phRoute.draw .r-sand{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1s cubic-bezier(.4,.1,.2,1) forwards}
-#phRoute.draw .r-dash{opacity:0;animation:fadein .3s .9s forwards}
+.phone{width:min(318px,100%);background:#1f2b25;border-radius:50px;padding:9px;box-shadow:0 34px 60px -30px rgba(18,56,42,.6),0 0 0 2px color-mix(in srgb,var(--ink) 14%,transparent)}
+.ph-screen{position:relative;border-radius:41px;overflow:hidden}
+.ph-island{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:84px;height:24px;border-radius:999px;background:#0b1410;z-index:2}
+.app{--route:#1b3d2c;--ico-bg:transparent;background:linear-gradient(180deg,var(--valley-top),var(--valley-bottom) 75%);padding:0 12px 14px;color:var(--ink)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .app{--route:#9fdcb2;--ico-bg:#f4f1e6}}
+:root[data-theme="dark"] .app{--route:#9fdcb2;--ico-bg:#f4f1e6}
+.app-chips svg,.app-stats small svg{background:var(--ico-bg);border-radius:50%}
+.app-sb{display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 14px 0 16px;font-weight:800;font-size:.8rem;color:var(--ink)}
+.app-sb svg{width:46px;height:11px}
+.app-title{text-align:center;font-weight:800;font-size:.95rem;margin:2px 0 10px;color:var(--ink)}
+.app-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--mint-2);border-radius:20px;padding:10px 0 0 14px;overflow:hidden}
+.app-hero > div{padding-bottom:10px;min-width:0}
+.app-hero small{display:block;font-size:.7rem;font-weight:800;color:var(--ink-2)}
+.app-hero b{display:block;font-size:1.25rem;font-weight:900;line-height:1.15}
+.app-hero svg{width:112px;height:60px;flex:none;align-self:flex-end;display:block}
+.app-prompt{position:relative;margin-top:10px;background:var(--card);border-radius:20px;padding:10px 12px 11px}
+.app-prompt::before{content:"";position:absolute;top:-6px;left:50%;width:12px;height:12px;background:var(--card);transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.app-prompt p{position:relative;font-weight:800;font-size:.8rem;line-height:1.35}
+.app-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.app-chips span{display:inline-flex;align-items:center;gap:4px;background:var(--field);border-radius:10px;padding:4px 8px;font-weight:800;font-size:.7rem;line-height:1.2}
+.app-chips svg{width:13px;height:13px;flex:none}
+.app-card{margin-top:10px;background:var(--card);border-radius:22px;overflow:hidden}
+.app-map{position:relative}
+.app-map svg{display:block;width:100%;height:auto}
+.app-map .r-line{fill:none;stroke:var(--route);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+#phRoute.draw .r-line{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1s cubic-bezier(.4,.1,.2,1) forwards}
 #phMarks.pop .mk{animation:fadein .35s ease .75s both}
 #phMarks.pop .mk.start{animation-delay:0s}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
-.ping{transform-box:fill-box;transform-origin:center;animation:ping 2.2s ease-out infinite}
-@keyframes ping{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.9);opacity:0}}
 @keyframes draw{to{stroke-dashoffset:0}}
-.ph-sheet{position:relative;margin-top:-34px;background:var(--card);border-radius:26px 26px 0 0;padding:10px 18px 22px;box-shadow:0 -10px 24px -14px rgba(0,0,0,.3)}
-.ph-handle{display:block;width:38px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 22%,transparent);margin:0 auto 12px}
-.ph-head{display:flex;align-items:center;gap:12px;min-height:46px}
-.ph-head .disc{width:42px;height:42px}
-.ph-head b{display:block;font-weight:900;font-size:1.06rem;line-height:1.2}
-.ph-head small{display:block;color:var(--ink-2);font-weight:700;font-size:.84rem;line-height:1.3}
-.ph-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:14px;padding-top:12px;border-top:1.5px solid var(--field)}
-.ph-stats b{display:block;font-weight:900;font-size:1.2rem;line-height:1.1;white-space:nowrap}
-.ph-stats small{color:var(--ink-2);font-weight:700;font-size:.78rem}
-.ph-sheet.swap .ph-head,.ph-sheet.swap .ph-stats{animation:rise .45s ease both}
-.ph-sheet.swap .ph-stats{animation-delay:.06s}
+.app-badge{position:absolute;left:8px;top:8px;display:inline-flex;align-items:center;gap:5px;background:var(--card);color:var(--meadow-text);border-radius:999px;padding:4px 9px 4px 7px;font-weight:900;font-size:.68rem;box-shadow:0 2px 8px -4px rgba(0,0,0,.3)}
+.app-badge svg{width:11px;height:11px}
+.app-body{padding:10px 14px 14px}
+.app-body > b{display:block;font-weight:900;font-size:1.05rem;line-height:1.2}
+.app-body > small{display:block;color:var(--ink-2);font-weight:700;font-size:.72rem;margin-top:2px}
+.app-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:10px}
+.app-stats small{display:flex;align-items:center;gap:3px;color:var(--ink-2);font-weight:800;font-size:.64rem}
+.app-stats small svg{width:12px;height:12px;flex:none}
+.app-stats b{display:block;font-weight:900;font-size:1.02rem;line-height:1.2;margin-top:2px;white-space:nowrap}
+.app.swap .app-prompt,.app.swap .app-body{animation:rise .45s ease both}
+.app.swap .app-hero b{animation:rise .45s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .ctrls{display:grid;gap:10px;width:min(360px,100%)}
 .seg2{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--field);border-radius:999px;padding:4px}
@@ -418,8 +432,8 @@ footer p{flex-basis:100%;line-height:1.55}
 .seg2 button:hover,.seg2 button[aria-pressed="true"]{color:var(--ink)}
 .seg2 .ico{width:24px;height:24px;padding:2px;border-radius:50%;background:#f4f1e6;flex:none}
 .demo-note{text-align:center;color:var(--ink-2);font-size:.84rem;font-weight:600}
-@media (max-width:380px){.seg2 button{font-size:.86rem;gap:4px}.seg2 .ico{width:20px;height:20px}.ph-stats b{font-size:1.05rem}}
-@media (prefers-reduced-motion: reduce){#phRoute.draw .r-ink,#phRoute.draw .r-sand{stroke-dashoffset:0}.seg2 .thumb{transition:none}}
+@media (max-width:380px){.seg2 button{font-size:.86rem;gap:4px}.seg2 .ico{width:20px;height:20px}.app-stats b{font-size:.92rem}}
+@media (prefers-reduced-motion: reduce){#phRoute.draw .r-line{stroke-dashoffset:0}.seg2 .thumb{transition:none}}
 .way.stack{grid-template-columns:1fr;gap:16px;align-content:start}
 .way.stack .art{width:96px;height:96px}
 @media (max-width:980px){.yours-grid{grid-template-columns:minmax(0,1fr);max-width:620px}.yours-grid .way.main{grid-template-columns:minmax(0,1fr)}.yours-grid .way.stack{grid-template-columns:auto minmax(0,1fr);gap:20px}}
@@ -701,32 +715,42 @@ footer p{flex-basis:100%;line-height:1.55}
 
 <div class="demo">
           <div class="phone">
-            <div class="ph-screen">
+            <div class="ph-screen app">
               <span class="ph-island" aria-hidden="true"></span>
-              <svg class="ph-map" viewBox="0 -64 280 424" role="img" aria-label="Map of the selected example route">
-                <rect y="-64" width="280" height="424" fill="var(--map-bg)"/>
-                <path d="M-14-46c30-20 84-16 94 8s-20 40-58 36-52-28-36-44Z" fill="var(--map-forest)"/>
-                <path d="M150-60c26-6 70 4 72 26s-34 30-58 22-36-42-14-48Z" fill="var(--map-forest)"/>
-                <path d="M30 304c24-16 74-12 80 10s-20 34-52 30-46-26-28-40Z" fill="var(--map-forest)"/>
-                <g fill="none" stroke="var(--contour)" stroke-width="1.2"><ellipse cx="236" cy="-20" rx="26" ry="16"/><ellipse cx="236" cy="-20" rx="48" ry="30"/><ellipse cx="200" cy="320" rx="30" ry="16"/></g>
-                <path d="M-10 40c30-26 92-24 104 10s-20 60-62 56S-36 70-10 40Z" fill="var(--map-forest)"/>
-                <path d="M190 210c30-18 96-8 98 30s-40 62-80 52-50-64-18-82Z" fill="var(--map-forest)"/>
-                <path d="M196 0c22-10 76-6 80 16s-22 34-50 30-50-36-30-46Z" fill="var(--map-forest)"/>
-                <g fill="none" stroke="var(--contour)" stroke-width="1.2"><ellipse cx="170" cy="132" rx="30" ry="20"/><ellipse cx="170" cy="132" rx="56" ry="38"/><ellipse cx="170" cy="132" rx="84" ry="58"/><ellipse cx="60" cy="196" rx="24" ry="14"/><ellipse cx="60" cy="196" rx="46" ry="27"/></g>
-                <path d="M-10 270C50 258 96 264 140 250S220 224 290 230" fill="none" stroke="var(--water)" stroke-width="7" stroke-linecap="round"/>
-                <path d="M214 104c2-14 26-20 38-10s6 26-14 28-26-4-24-18Z" fill="var(--water)"/>
-                <g fill="none" stroke="var(--map-path)" stroke-width="1.6" stroke-dasharray="4 4" stroke-linecap="round"><path d="M140 196V370M140 196 290 176M140 196-10 150M66 232-10 280M244 44 280-70M116 168 50 70 30-70M200 360 230 250"/></g>
-                <g fill="var(--card)" stroke="var(--map-path)" stroke-width="1"><rect x="86" y="238" width="8" height="7" rx="1.5"/><rect x="98" y="244" width="8" height="7" rx="1.5"/><rect x="84" y="250" width="8" height="7" rx="1.5"/><rect x="108" y="236" width="8" height="7" rx="1.5"/></g>
-                <g id="phRoute"><path class="r-ink" pathLength="1"/><path class="r-sand" pathLength="1"/><path class="r-dash"/></g>
-                <g id="phMarks"></g>
-              </svg>
-              <div class="ph-sheet" id="phSheet">
-                <span class="ph-handle" aria-hidden="true"></span>
-                <div class="ph-head" aria-live="polite"><span class="disc" id="phIco" aria-hidden="true"><svg class="ico"><use href="#i-hike"/></svg></span><div><b id="phName">Loop from your door</b><small id="phMeta">Hike · Loop</small></div></div>
-                <div class="ph-stats">
-                  <div><b class="num" id="phKm">10.4 km</b><small>Distance</small></div>
-                  <div><b class="num" id="phTime">2 h 50</b><small>Time</small></div>
-                  <div><b class="num" id="phUp">380 m</b><small>Climb</small></div>
+              <div class="app-sb" aria-hidden="true"><span>09:41</span><svg viewBox="0 0 54 12"><g fill="currentColor"><circle cx="3" cy="7" r="1.5"/><circle cx="7.5" cy="7" r="1.5"/><circle cx="12" cy="7" r="1.5"/><circle cx="16.5" cy="7" r="1.5"/><path d="M27 10.2l-2.6-2.6a3.7 3.7 0 0 1 5.2 0Z"/><path d="M22.6 5.8a6.2 6.2 0 0 1 8.8 0l-1.1 1.1a4.6 4.6 0 0 0-6.6 0Z"/><rect x="36" y="2" width="14.5" height="8" rx="2.4"/><rect x="51.2" y="4.4" width="1.6" height="3.2" rx=".8"/></g></svg></div>
+              <p class="app-title">Your routes</p>
+              <div class="app-hero">
+                <div><small id="apPlace">Near you</small><b id="apCount">3 loops</b></div>
+                <svg viewBox="0 0 120 64" aria-hidden="true"><circle cx="104" cy="13" r="7" fill="#ffd66b" stroke="#1f2b25" stroke-width="1.6"/><path d="M58 15q0-5 6-5 2-4 7-3 5-1 7 4 4 1 4 4Z" fill="#fff" stroke="#1f2b25" stroke-width="1.4"/><path d="M4 58 30 30l12 12 18-22 22 24 12-8 26 24v6H4Z" fill="#a6d3bd" stroke="#1f2b25" stroke-width="1.8" stroke-linejoin="round"/><path d="m60 20-5 6 3-1 2 3 3-4 3 2Z" fill="#fff" stroke="#1f2b25" stroke-width="1.4" stroke-linejoin="round"/><use href="#tree" transform="translate(8 34) scale(.4)"/><use href="#tree" transform="translate(22 40) scale(.3)"/><path d="M-2 60q62-14 124 0v8H-2Z" fill="#5c9e7b" stroke="#1f2b25" stroke-width="1.8"/><path d="M28 66q22-10 58-12" stroke="#e9d3a6" stroke-width="5" fill="none" stroke-linecap="round"/><use href="#buddy" x="68" y="20" width="32" height="34"/></svg>
+              </div>
+              <div class="app-prompt" aria-live="polite">
+                <p>Built around “<span id="apPrompt">10 km hiking loop from here</span>”</p>
+                <div class="app-chips" id="apChips"></div>
+              </div>
+              <div class="app-card">
+                <div class="app-map">
+                  <svg viewBox="0 0 300 176" role="img" aria-label="Map of the selected example route">
+                    <rect width="300" height="176" fill="var(--map-bg)"/>
+                    <path d="M0 0h300v26c-30 8-62-10-96 0s-64 18-104 4S20 34 0 40Z" fill="var(--map-forest)"/>
+                    <path d="M200 176c6-30 46-46 76-38 14 4 24 10 24 10v28Z" fill="var(--map-forest)"/>
+                    <path d="M0 132c26-10 58 6 84-2s30-22 54-20" fill="var(--map-forest)" opacity=".7"/>
+                    <ellipse cx="232" cy="74" rx="46" ry="22" fill="var(--card)" opacity=".35"/>
+                    <path d="M-6 150C40 140 84 158 130 150S210 128 306 134" fill="none" stroke="var(--water)" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M0 100c40-6 70 4 110-4s74-28 120-22 60 10 70 8" fill="none" stroke="var(--card)" stroke-width="2.5" opacity=".9"/>
+                    <path d="M150 0c-4 40 8 70 0 110s-10 50-6 66" fill="none" stroke="var(--card)" stroke-width="2" opacity=".75"/>
+                    <g id="phRoute"><path class="r-line" pathLength="1" vector-effect="non-scaling-stroke"/></g>
+                    <g id="phMarks"></g>
+                  </svg>
+                  <span class="app-badge"><svg aria-hidden="true"><use href="#i-check"/></svg><span id="apBadge">0.2 km over target</span></span>
+                </div>
+                <div class="app-body">
+                  <b id="phName">Forest Ridge Loop</b>
+                  <small id="phMeta">Near you · Loop · Hiking</small>
+                  <div class="app-stats">
+                    <div><small><svg aria-hidden="true"><use href="#i-ab"/></svg>Distance</small><b class="num" id="phKm">10.2 km</b></div>
+                    <div><small><svg aria-hidden="true"><use href="#i-clock"/></svg>Time</small><b class="num" id="phTime">2:50 h</b></div>
+                    <div><small><svg aria-hidden="true"><use href="#i-ascent"/></svg>Ascent</small><b class="num" id="phUp">380 m</b></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -734,7 +758,7 @@ footer p{flex-basis:100%;line-height:1.55}
           <div class="ctrls">
             <div class="seg2" role="group" aria-label="Route type" data-group="shape" style="--i:0"><span class="thumb" aria-hidden="true"></span><button type="button" data-v="loop" aria-pressed="true">Loop</button><button type="button" data-v="ab" aria-pressed="false">A to B</button><button type="button" data-v="multi" aria-pressed="false">Multi-day</button></div>
             <div class="seg2" role="group" aria-label="Activity" data-group="act" style="--i:0"><span class="thumb" aria-hidden="true"></span><button type="button" data-v="hike" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-hike"/></svg>Hike</button><button type="button" data-v="run" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-run"/></svg>Run</button><button type="button" data-v="ride" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg>Ride</button></div>
-            <p class="demo-note">Illustrated examples. Try the switches.</p>
+            <p class="demo-note">App preview with example routes.</p>
           </div>
         </div>
       </article>
@@ -1172,41 +1196,53 @@ footer p{flex-basis:100%;line-height:1.55}
 
 
 
-  /* Route demo: route type x activity (illustrated examples) */
+  /* App preview: route type x activity (illustrated example routes) */
+  const ACT = { hike: ['i-hike', 'Hiking'], run: ['i-run', 'Trail running'], ride: ['i-bike', 'Biking'] };
+  const SHAPE = { loop: ['i-loop', 'Loop'], ab: ['i-ab', 'Point to point'], multi: ['i-calendar', 'Multi-day'] };
   const RD = {
     loop: {
-      hike: { d: 'M140 196C116 168 104 124 128 100S194 82 206 116 190 176 140 196Z', s: [140, 196], h: [], name: 'Loop from your door', meta: 'Hike · Loop', km: '10.4 km', t: '2 h 50', up: '380 m' },
-      run: { d: 'M140 196C108 190 76 158 88 124S150 96 166 126 170 182 140 196Z', s: [140, 196], h: [], name: 'Run loop from your door', meta: 'Trail run · Loop', km: '8.2 km', t: '52 min', up: '210 m' },
-      ride: { d: 'M140 196C92 194 40 156 52 104S148 34 214 58 258 150 200 184 160 200 140 196Z', s: [140, 196], h: [], name: 'Ride loop from your door', meta: 'Bike · Loop', km: '31 km', t: '1 h 45', up: '420 m' }
+      hike: { d: 'M140 196C116 168 104 124 128 100S194 82 206 116 190 176 140 196Z', s: [140, 196], h: [], place: 'Near you', count: '3 loops', prompt: '10 km hiking loop from here', size: '10 km', badge: '0.2 km over target', name: 'Forest Ridge Loop', km: '10.2 km', t: '2:50 h', up: '380 m' },
+      run: { d: 'M140 196C108 190 76 158 88 124S150 96 166 126 170 182 140 196Z', s: [140, 196], h: [], place: 'Near you', count: '3 loops', prompt: '8 km trail run loop from here', size: '8 km', badge: '0.2 km over target', name: 'Quick Hill Loop', km: '8.2 km', t: '0:52 h', up: '210 m' },
+      ride: { d: 'M140 196C92 194 40 156 52 104S148 34 214 58 258 150 200 184 160 200 140 196Z', s: [140, 196], h: [], place: 'Near you', count: '3 loops', prompt: '30 km bike loop from here', size: '30 km', badge: '1 km over target', name: 'Valley Ride Loop', km: '31 km', t: '1:45 h', up: '420 m' }
     },
     ab: {
-      hike: { d: 'M66 232C90 214 82 182 112 170S162 160 170 140 202 116 218 104', s: [66, 232], e: [218, 104], h: [], name: 'Village to the lake', meta: 'Hike · A to B', km: '13.6 km', t: '4 h 05', up: '640 m' },
-      run: { d: 'M66 232C108 228 120 198 140 184S150 150 176 138 204 120 218 104', s: [66, 232], e: [218, 104], h: [], name: 'Trail run to the lake', meta: 'Trail run · A to B', km: '11.2 km', t: '1 h 30', up: '580 m' },
-      ride: { d: 'M30 254C84 248 120 230 112 196S100 130 150 118 196 120 218 104', s: [30, 254], e: [218, 104], h: [], name: 'Valley ride to the lake', meta: 'Bike · A to B', km: '48 km', t: '2 h 45', up: '520 m' }
+      hike: { d: 'M66 232C90 214 82 182 112 170S162 160 170 140 202 116 218 104', s: [66, 232], e: [218, 104], h: [], place: 'Village to lake', count: '3 routes', prompt: 'Hike from the village to the lake', size: 'Lake', badge: 'Closest match', name: 'Village to the Lake', km: '13.6 km', t: '4:05 h', up: '640 m' },
+      run: { d: 'M66 232C108 228 120 198 140 184S150 150 176 138 204 120 218 104', s: [66, 232], e: [218, 104], h: [], place: 'Village to lake', count: '3 routes', prompt: 'Trail run from the village to the lake', size: 'Lake', badge: 'Closest match', name: 'Lake Trail Run', km: '11.2 km', t: '1:30 h', up: '580 m' },
+      ride: { d: 'M30 254C84 248 120 230 112 196S100 130 150 118 196 120 218 104', s: [30, 254], e: [218, 104], h: [], place: 'Valley to lake', count: '3 routes', prompt: 'Bike ride through the valley to the lake', size: 'Lake', badge: 'Closest match', name: 'Valley to Lake Ride', km: '48 km', t: '2:45 h', up: '520 m' }
     },
     multi: {
-      hike: { d: 'M52 240C76 220 92 186 116 168S160 148 172 120 206 70 244 46', s: [52, 240], e: [244, 46], h: [[116, 168], [172, 120]], name: 'Three days, hut to hut', meta: 'Hike · 3 days', km: '41 km', t: '3 days', up: '2,350 m' },
-      run: { d: 'M52 240C90 232 104 204 130 190S178 150 190 112 226 66 246 44', s: [52, 240], e: [246, 44], h: [[130, 190]], name: 'Two-day trail run', meta: 'Trail run · 2 days', km: '46 km', t: '2 days', up: '2,600 m' },
-      ride: { d: 'M34 254C70 244 64 210 92 196S140 188 156 160 150 110 178 96 224 70 250 38', s: [34, 254], e: [250, 38], h: [[92, 196], [178, 96]], name: 'Three-day bike tour', meta: 'Bike · 3 days', km: '165 km', t: '3 days', up: '1,850 m' }
+      hike: { d: 'M52 240C76 220 92 186 116 168S160 148 172 120 206 70 244 46', s: [52, 240], e: [244, 46], h: [[116, 168], [172, 120]], place: 'Hut to hut', count: '3 tours', prompt: '3 days hut to hut', size: '3 days', badge: '2 hut nights', name: 'Three Huts Tour', km: '41 km', t: '3 days', up: '2,350 m' },
+      run: { d: 'M52 240C90 232 104 204 130 190S178 150 190 112 226 66 246 44', s: [52, 240], e: [246, 44], h: [[130, 190]], place: 'Hut to hut', count: '3 tours', prompt: '2-day trail run with a hut night', size: '2 days', badge: '1 hut night', name: 'Two-Day Hut Run', km: '46 km', t: '2 days', up: '2,600 m' },
+      ride: { d: 'M34 254C70 244 64 210 92 196S140 188 156 160 150 110 178 96 224 70 250 38', s: [34, 254], e: [250, 38], h: [[92, 196], [178, 96]], place: 'Bike tour', count: '3 tours', prompt: '3-day bike tour', size: '3 days', badge: '2 overnight stays', name: 'Three-Day Bike Tour', km: '165 km', t: '3 days', up: '1,850 m' }
     }
   };
-  const DICO = { hike: 'i-hike', run: 'i-run', ride: 'i-bike' };
   const dm = { shape: 'loop', act: 'hike' };
-  const phRoute = $('#phRoute'), phMarks = $('#phMarks'), phSheet = $('#phSheet');
-  const tag = (x, y, t) => { const w = t.length * 7 + 22; return `<g transform="translate(${x} ${y - 26})"><rect x="${-w / 2}" y="-11" width="${w}" height="21" rx="10.5" fill="#fff" stroke="#1f2b25" stroke-width="2.2"/><text y="4" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="900" font-size="11.5" fill="#1f2b25">${t}</text></g>`; };
-  const badge = (x, y, icon) => `<g class="mk" transform="translate(${x} ${y})"><circle r="12" fill="#fff" stroke="#1f2b25" stroke-width="2.6"/><use href="#${icon}" x="-8" y="-8" width="16" height="16"/></g>`;
+  const phRoute = $('#phRoute'), phMarks = $('#phMarks'), phLine = $('#phRoute .r-line'), appEl = $('.ph-screen.app');
+  const chip = (icon, text) => `<span><svg aria-hidden="true"><use href="#${icon}"/></svg>${text}</span>`;
   function renderDemo(animate) {
-    const r = RD[dm.shape][dm.act], [sx, sy] = r.s;
-    $$('path', phRoute).forEach(p => p.setAttribute('d', r.d));
-    phMarks.innerHTML = r.h.map(([x, y]) => badge(x, y, 'i-hut')).join('') + (r.e ? badge(r.e[0], r.e[1], 'i-flag') : '') +
-      `<g class="mk start"><circle class="ping" cx="${sx}" cy="${sy}" r="17" fill="#ffd66b" fill-opacity=".45"/><circle cx="${sx}" cy="${sy}" r="8.5" fill="#ffd66b" stroke="#1f2b25" stroke-width="3"/>${tag(sx, sy, dm.shape === 'loop' ? 'You' : 'Start')}</g>`;
-    $('#phIco').innerHTML = `<svg class="ico"><use href="#${DICO[dm.act]}"/></svg>`;
-    $('#phName').textContent = r.name; $('#phMeta').textContent = r.meta;
+    const r = RD[dm.shape][dm.act];
+    phLine.setAttribute('d', r.d);
+    phRoute.removeAttribute('transform');
+    const bb = phLine.getBBox(), W = 300, H = 176, padX = 26, top = 44, bottom = 16;
+    const s = Math.min((W - 2 * padX) / bb.width, (H - top - bottom) / bb.height);
+    const tx = padX + (W - 2 * padX - bb.width * s) / 2 - bb.x * s, ty = top + (H - top - bottom - bb.height * s) / 2 - bb.y * s;
+    phRoute.setAttribute('transform', `translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${s.toFixed(3)})`);
+    const P = ([x, y]) => [(tx + x * s).toFixed(1), (ty + y * s).toFixed(1)];
+    const hut = p => { const [x, y] = P(p); return `<g class="mk"><circle cx="${x}" cy="${y}" r="9" fill="var(--card)" stroke="var(--route)" stroke-width="2"/><use href="#i-hut" x="${x - 6}" y="${y - 6}" width="12" height="12"/></g>`; };
+    let m = r.h.map(hut).join('');
+    if (r.e) { const [x, y] = P(r.e); m += `<g class="mk"><circle cx="${x}" cy="${y}" r="5.5" fill="var(--card)" stroke="var(--route)" stroke-width="2.6"/></g>`; }
+    const [sx, sy] = P(r.s);
+    m += `<g class="mk start"><circle cx="${sx}" cy="${sy}" r="6" fill="var(--route)" stroke="var(--card)" stroke-width="2.4"/></g>`;
+    phMarks.innerHTML = m;
+    $('#apPlace').textContent = r.place; $('#apCount').textContent = r.count; $('#apPrompt').textContent = r.prompt;
+    $('#apChips').innerHTML = chip(ACT[dm.act][0], ACT[dm.act][1]) + chip(SHAPE[dm.shape][0], SHAPE[dm.shape][1]) + chip(dm.shape === 'loop' ? 'i-ab' : dm.shape === 'ab' ? 'i-flag' : 'i-calendar', r.size);
+    $('#apBadge').textContent = r.badge;
+    $('#phName').textContent = r.name; $('#phMeta').textContent = `${r.place} · ${SHAPE[dm.shape][1]} · ${ACT[dm.act][1]}`;
     $('#phKm').textContent = r.km; $('#phTime').textContent = r.t; $('#phUp').textContent = r.up;
     if (!animate || reduce) return;
-    [phRoute, phMarks, phSheet].forEach(el => el.classList.remove('draw', 'pop', 'swap'));
+    [phRoute, phMarks, appEl].forEach(el => el.classList.remove('draw', 'pop', 'swap'));
     void phRoute.getBoundingClientRect();
-    phRoute.classList.add('draw'); phMarks.classList.add('pop'); phSheet.classList.add('swap');
+    phRoute.classList.add('draw'); phMarks.classList.add('pop'); appEl.classList.add('swap');
   }
   $$('.seg2').forEach(g => g.addEventListener('click', e => {
     const b = e.target.closest('button');
