@@ -46,7 +46,7 @@ An English landing page in the new Wanderful design language that explains what 
 ## Next
 
 - Swap the badge for Apple's official Pre-order badge once pre-order is set up in App Store Connect.
-- Before the app launch: merge backend PR #53 and switch on its nightly retention job (12-month prune of unused App Attest installation records, stated in the live privacy policy). Owner: set the Brevo form redirect to https://getwanderful.app/?confirmed=1, accept Zoho and Superwall DPAs, keep Brevo open/click tracking off, have the legal pages reviewed.
+- (done 2026-11-23) Backend PR #53 merged and its nightly retention job runs in the production database, so the policy's 12-month App Attest promise is implemented. Owner: set the Brevo form redirect to https://getwanderful.app/?confirmed=1, accept Zoho and Superwall DPAs, keep Brevo open/click tracking off, have the legal pages reviewed.
 - (done 2026-11-22) Fill the legal placeholders (address, phone, VAT status, Bundesland, website host, Vercel region, Gemini tier, Superwall DPA, App Attest retention, minimum age, mailbox provider), self-host the Nunito font for the hosted site, turn off Brevo open/click tracking, then have both pages reviewed.
 - Owner: verify getwanderful.app as sending domain in Brevo, set the confirmation redirect (page URL with `?confirmed=1`), test a real sign-up. Add Impressum and privacy policy (naming Brevo) before launch.
 - Replace "Coming soon to iPhone" with the App Store link when available.
