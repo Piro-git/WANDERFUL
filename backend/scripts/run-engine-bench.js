@@ -1,8 +1,8 @@
-import {randomUUID} from 'node:crypto';
-import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {createHash,randomUUID} from 'node:crypto';
+import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {engineReport,loadEngineCases,overpassRecording,runEngineBench,selectEngineCases,summarizeEngine} from '../evaluation/engineBench/engineBench.js';
+import {engineReport,engineRequest,loadEngineCases,overpassRecording,runEngineBench,selectEngineCases,summarizeEngine} from '../evaluation/engineBench/engineBench.js';
 
 // Usage (from backend/):
 //   node scripts/run-engine-bench.js --graphhopper-key-file <file> [--case id]... [--overpass record|replay|live|off]
@@ -14,8 +14,8 @@ import {engineReport,loadEngineCases,overpassRecording,runEngineBench,selectEngi
 // personal test lane (its /api/route), which counts against that lane's daily route cap.
 // Overpass answers are stored per case in evaluation/engineBench/overpass/ (gitignored):
 // "record" (default) reuses stored answers and stores new ones, "replay" stays offline.
-// --suite world runs cases-world.json (seven regions). When GraphHopper's daily credits run out,
-// the run stops and keeps what it measured; --resume <results dir> continues it the next day.
+// --suite world runs cases-world.json (seven regions). --dry-run validates the selected requests.
+// Sustained routing limits pause the run. --resume uses the checkpoint and the original options.
 const backend=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const options={ids:[],regions:[],overpass:'record'};
 const args=process.argv.slice(2);
@@ -29,20 +29,81 @@ for(let i=0;i<args.length;i++) {
   else if(a==='--baseline'&&v){options.baseline=resolve(v);i++;}
   else if(a==='--output'&&v){options.output=resolve(v);i++;}
   else if(a==='--cases'&&v){options.cases=resolve(v);i++;}
-  else if(a==='--suite'&&v==='world'){options.cases=join(backend,'evaluation/engineBench/cases-world.json');i++;}
+  else if(a==='--suite'&&v==='world'){options.suite=v;i++;}
   else if(a==='--region'&&v){options.regions.push(v);i++;}
   else if(a==='--resume'&&v){options.resume=resolve(v);i++;}
   else if(a==='--overpass'&&['record','replay','live','off'].includes(v)){options.overpass=v;i++;}
+  else if(a==='--dry-run')options.dryRun=true;
   else {process.stderr.write(`unknown argument: ${a}\n`);process.exit(2);}
 }
-if(Boolean(options.keyFile)===Boolean(options.remote)){process.stderr.write('choose exactly one of --graphhopper-key-file <file> or --remote <xcconfig>\n');process.exit(2);}
-const all=selectEngineCases(loadEngineCases(options.cases??join(backend,'evaluation/engineBench/cases.json')),options)
-  .filter(c=>!options.regions.length||options.regions.includes(c.region));
-// A resumed run keeps its measured cases and routes only the rest (cases that ended in an error again).
-const previous=options.resume&&existsSync(join(options.resume,'results.json'))?JSON.parse(readFileSync(join(options.resume,'results.json'),'utf8')):[];
-const done=new Map(previous.filter(r=>r.state!=='error').map(r=>[r.id,r]));
-const cases=all.filter(c=>!done.has(c.id));
-if(!all.length){process.stderr.write('no cases selected\n');process.exit(2);}
+function fail(message) {
+  process.stderr.write(`${message}\n`);
+  process.exit(2);
+}
+
+if(options.cases&&options.suite)fail('choose either --cases or --suite');
+const defaultCases=options.suite==='world'?'cases-world.json':'cases.json';
+let all;
+try {
+  all=selectEngineCases(loadEngineCases(options.cases??join(backend,'evaluation/engineBench',defaultCases)),options);
+  all.forEach(engineRequest);
+} catch(error) {
+  fail(`invalid benchmark selection or case: ${error.message}`);
+}
+if(!all.length)fail('no cases selected');
+
+const runSettings={
+  casesSha256:createHash('sha256').update(JSON.stringify(all)).digest('hex'),
+  overpass:options.overpass,
+  provider:options.remote?'personal-test':'graphhopper'
+};
+const sameSettings=settings=>settings?.casesSha256===runSettings.casesSha256&&
+  settings.overpass===runSettings.overpass&&settings.provider===runSettings.provider;
+const ids=new Set(all.map(c=>c.id));
+let checkpoint;
+if(options.resume) {
+  try{checkpoint=JSON.parse(readFileSync(join(options.resume,'checkpoint.json'),'utf8'));}
+  catch{fail('resume requires a readable checkpoint.json from an earlier engine bench run');}
+  if(checkpoint?.schemaVersion!==1||typeof checkpoint.startedAt!=='string'||!Array.isArray(checkpoint.results))
+    fail('invalid engine bench checkpoint');
+  if(!sameSettings(checkpoint.runSettings))fail('resume requires the original case selection, Overpass mode and provider mode');
+  const previousIds=new Set(checkpoint.results.map(r=>r?.id));
+  if(previousIds.size!==checkpoint.results.length||checkpoint.results.some(r=>!ids.has(r?.id)||
+    !['routed','rejected','error'].includes(r.state)||!Number.isSafeInteger(r.routeCalls)||r.routeCalls<0))
+    fail('invalid results in engine bench checkpoint');
+}
+if(options.dryRun) {
+  process.stdout.write(`dry run ok: cases=${all.length}, regions=${new Set(all.map(c=>c.region).filter(Boolean)).size}\n`);
+  process.exit(0);
+}
+if(Boolean(options.keyFile)===Boolean(options.remote))fail('choose exactly one of --graphhopper-key-file <file> or --remote <xcconfig>');
+
+const baseline=options.baseline?JSON.parse(readFileSync(options.baseline,'utf8')):null;
+if(baseline) {
+  const baselineIds=Object.keys(baseline.perCase??{});
+  if(baseline.unfinishedCases||baselineIds.length!==ids.size||baselineIds.some(id=>!ids.has(id))||
+    (baseline.runSettings&&!sameSettings(baseline.runSettings)))fail('baseline requires the same complete case set and recorded benchmark settings');
+}
+const startedAt=checkpoint?.startedAt??new Date().toISOString();
+const label=options.label??checkpoint?.label??null;
+const output=options.output??options.resume??join(backend,'evaluation/engineBench/results',startedAt.replace(/[:.]/g,'-'));
+const checkpointPath=join(output,'checkpoint.json');
+if(output!==options.resume&&(existsSync(checkpointPath)||existsSync(join(output,'results.json'))))
+  fail('output already contains benchmark results; choose a new directory or use --resume');
+
+const byId=new Map((checkpoint?.results??[]).map(r=>[r.id,r]));
+const cases=all.filter(c=>!byId.has(c.id)||byId.get(c.id).state==='error');
+const resultsInOrder=()=>all.map(c=>byId.get(c.id)).filter(Boolean);
+function writeResult(name,contents) {
+  const path=join(output,name),temporary=`${path}.${randomUUID()}.tmp`;
+  writeFileSync(temporary,contents);
+  renameSync(temporary,path);
+}
+function saveCheckpoint() {
+  writeResult('checkpoint.json',JSON.stringify({
+    schemaVersion:1,startedAt,label,runSettings,results:resultsInOrder()
+  },null,2)+'\n');
+}
 
 let provider;
 if(options.keyFile) {
@@ -69,42 +130,42 @@ if(options.keyFile) {
   process.stdout.write(`routing: deployed ${new URL(access.origin).hostname} /api/route (personal test lane)\n`);
 }
 
-// GraphHopper's free plan also limits credits per minute: wait and retry a rate-limited call
-// (bench only; production reports the limit).
-// A call still limited after the retries means the daily credits are spent: the run stops
-// after that case, and the case (possibly measured without its repair probes) is left for --resume.
-const direct=provider;let exhausted=false;
+// Retry transient limits. A persistent 429/limit code does not tell us the quota window.
+const direct=provider;
+let providerLimited=false;
 provider={route:async(request,options)=>{
   for(let attempt=0;;attempt++) {
     try{return await direct.route(request,options);}
-    catch(error){if(error?.code==='routing_rate_limited'&&attempt>=4)exhausted=true;
-      if(error?.code!=='routing_rate_limited'||attempt>=4||options?.signal?.aborted)throw error;
-      process.stdout.write('  (rate limited, waiting 30 s)\n');await new Promise(r=>setTimeout(r,30000));}
+    catch(error) {
+      if(error?.code!=='routing_rate_limited'||options?.signal?.aborted)throw error;
+      if(attempt>=4){providerLimited=true;throw error;}
+      process.stdout.write('  (rate limited, waiting 30 s)\n');
+      await new Promise(resolve=>setTimeout(resolve,30000));
+    }
   }
 }};
 const {withOverpassFailover}=await import('../src/dynamicResearch/composition.js');
 const userAgent='Wanderful-engine-bench/0.1 (https://github.com/Piro-git/WANDERFUL)';
 const live=withOverpassFailover(globalThis.fetch);
 const directory=join(backend,'evaluation/engineBench/overpass');
-const previousSummary=options.resume&&existsSync(join(options.resume,'summary.json'))?JSON.parse(readFileSync(join(options.resume,'summary.json'),'utf8')):null;
-const startedAt=previousSummary?.startedAt??new Date().toISOString();
-process.stdout.write(`running ${cases.length} cases${done.size?` (${done.size} kept from the resumed run)`:''} (Overpass ${options.overpass})\n`);
-const measured=await runEngineBench(cases,{provider,userAgent,
-  recordingFor:c=>overpassRecording({directory,caseId:c.id,mode:options.overpass,fetchImpl:live}),
-  onResult:r=>process.stdout.write(`  ${r.id}: ${r.state}${r.reasonCode?` (${r.reasonCode})`:''}${r.distanceKm?` ${r.distanceKm} km`:''}`+
-    `${r.streetShare!==null?`, streets ${Math.round(r.streetShare*100)} %`:''}${r.backtrackingRatio!==null?`, retraced ${Math.round(r.backtrackingRatio*100)} %`:''}`+
-    `${r.legRepaired?', leg repaired':''}${r.loopExtended?', extended':''}, ${r.routeCalls} calls, Overpass ${r.lookups.overpass}/${r.lookups.access}/${r.lookups.nearby}\n`),
-  stopAfter:()=>exhausted});
-const fresh=new Map((exhausted?measured.slice(0,-1):measured).map(r=>[r.id,r]));
-// Results in suite order; a case cut off by the daily limit is left for --resume.
-const results=all.map(c=>fresh.get(c.id)??done.get(c.id)).filter(Boolean);
-const missing=all.length-results.length;
-if(exhausted)process.stdout.write(`stopped: GraphHopper's daily credits ran out, ${missing} cases left. Continue with --resume <this results dir>\n`);
-const summary={...summarizeEngine(results,{label:options.label??previousSummary?.label??null,startedAt}),...(missing?{unfinishedCases:missing}:{})};
-const baseline=options.baseline?JSON.parse(readFileSync(options.baseline,'utf8')):null;
-const output=options.output??options.resume??join(backend,'evaluation/engineBench/results',startedAt.replace(/[:.]/g,'-'));
 mkdirSync(output,{recursive:true});
-writeFileSync(join(output,'summary.json'),JSON.stringify(summary,null,2)+'\n');
-writeFileSync(join(output,'results.json'),JSON.stringify(results,null,2)+'\n');
-writeFileSync(join(output,'report.md'),engineReport(summary,results,{baseline}));
+saveCheckpoint();
+process.stdout.write(`running ${cases.length} cases${checkpoint?` (${all.length-cases.length} kept from the resumed run)`:''} (Overpass ${options.overpass})\n`);
+await runEngineBench(cases,{provider,userAgent,
+  recordingFor:c=>overpassRecording({directory,caseId:c.id,mode:options.overpass,fetchImpl:live}),
+  onResult:r=>{
+    process.stdout.write(`  ${r.id}: ${r.state}${r.reasonCode?` (${r.reasonCode})`:''}${r.distanceKm?` ${r.distanceKm} km`:''}`+
+      `${r.streetShare!==null?`, streets ${Math.round(r.streetShare*100)} %`:''}${r.backtrackingRatio!==null?`, retraced ${Math.round(r.backtrackingRatio*100)} %`:''}`+
+      `${r.legRepaired?', leg repaired':''}${r.loopExtended?', extended':''}, ${r.routeCalls} calls, Overpass ${r.lookups.overpass}/${r.lookups.access}/${r.lookups.nearby}\n`);
+    if(providerLimited)return;
+    byId.set(r.id,r);
+    saveCheckpoint();
+  },
+  stopAfter:()=>providerLimited});
+const results=resultsInOrder();
+const summary={...summarizeEngine(results,{label,startedAt,plannedCases:all.length}),runSettings};
+if(providerLimited)process.stdout.write(`paused: routing provider is still rate limiting, ${summary.unfinishedCases} cases left. Resume with the original options and --resume <this results dir>.\n`);
+writeResult('summary.json',JSON.stringify(summary,null,2)+'\n');
+writeResult('results.json',JSON.stringify(results,null,2)+'\n');
+writeResult('report.md',engineReport(summary,results,{baseline}));
 process.stdout.write(`wrote ${output}\n`);

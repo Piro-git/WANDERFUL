@@ -141,6 +141,20 @@ describe("GraphHopper provider", () => {
     assert.deepEqual(result.snapped_waypoints, snapped);
   });
 
+  it("removes only the padding around instruction text and street names", async () => {
+    // A Harz MTB loop failed malformed_geometry five times on a padded instruction text.
+    const padded = routePath({ instructions: [
+      { text: " Links abbiegen auf Hexenstieg ", street_name: "Hexenstieg\u00a0", distance: 100, time: 60_000, interval: [0, 1], sign: -2 }
+    ] });
+    const result = await providerReturning(graphHopperResponse([padded])).route(validateRouteRequest(pointToPointRequest()));
+    assert.deepEqual(result.paths[0].instructions, [
+      { text: "Links abbiegen auf Hexenstieg", street_name: "Hexenstieg", distance: 100, time: 60_000, interval: [0, 1], sign: -2 }
+    ]);
+    const { validateResearchGuidedRoutePathV1 } = await import("../src/routeResearch/routedAlternativesContract.js");
+    assert.doesNotThrow(() => validateResearchGuidedRoutePathV1(result.paths[0]));
+    assert.throws(() => validateResearchGuidedRoutePathV1(padded), "the validator itself stays strict");
+  });
+
   it("drops unexpected provider fields rather than reflecting secrets", async () => {
     const provider = providerReturning(graphHopperResponse([{ ...routePath(), debug: API_KEY }], { debug: API_KEY }));
     const result = await provider.route(validateRouteRequest(pointToPointRequest()));

@@ -177,6 +177,61 @@ export function validateResearchGuidedRoutePathV1(input) {
   return validatePath(input);
 }
 
+// Names the first part of a provider path that the validator above rejects, as a closed code,
+// so a malformed_geometry rejection can be diagnosed without logging provider text.
+export const ROUTE_PATH_FAILURE_CAUSES = Object.freeze([
+  "path_fields", "path_points", "path_instruction_count", "path_instruction_shape",
+  ...["text", "street_name"].flatMap((field) =>
+    ["not_string", "untrimmed", "too_long", "control_character", "angle_bracket"]
+      .map((reason) => `path_instruction_${field}_${reason}`)),
+  "path_details", "path_statistics", "unclassified"
+]);
+
+export function diagnoseResearchGuidedRoutePathV1(input) {
+  const fails = (check) => { try { check(); return false; } catch { return true; } };
+  if (fails(() => { strictObject(input, PATH_FIELDS, false);
+    requireFields(input, ["distance", "time", "points", "instructions"]); })) return "path_fields";
+  if (fails(() => validateLineString(input.points))) return "path_points";
+  const maximumCoordinateIndex = input.points.coordinates.length - 1;
+  if (fails(() => boundedArray(input.instructions, 0, POLICY.limits.maximumInstructionsPerPath))) {
+    return "path_instruction_count";
+  }
+  for (const instruction of input.instructions) {
+    if (!fails(() => validateInstruction(instruction, maximumCoordinateIndex))) continue;
+    // The same order as validateInstruction: shape and interval, text, numbers, street name.
+    const maximum = POLICY.limits.maximumStringLength;
+    if (fails(() => {
+      strictObject(instruction, ["text", "street_name", "distance", "time", "interval", "sign"], false);
+      requireFields(instruction, ["text", "distance", "time", "interval", "sign"]);
+      if (!Array.isArray(instruction.interval) || instruction.interval.length !== 2) invalid();
+      const interval = instruction.interval.map((item) => integer(item, 0, maximumCoordinateIndex));
+      if (interval[0] > interval[1]) invalid();
+    })) return "path_instruction_shape";
+    const text = stringFailure(instruction.text, maximum);
+    if (text) return `path_instruction_text_${text}`;
+    if (fails(() => {
+      finiteNumber(instruction.distance, 0, POLICY.limits.maximumRouteDistanceMeters);
+      integer(instruction.time, 0, POLICY.limits.maximumRouteDurationMilliseconds);
+      integer(instruction.sign, -100, 100);
+    })) return "path_instruction_shape";
+    const street = instruction.street_name === undefined ? null : stringFailure(instruction.street_name, maximum);
+    return street ? `path_instruction_street_name_${street}` : "path_instruction_shape";
+  }
+  if (input.details !== undefined &&
+      fails(() => validatePathDetails(input.details, maximumCoordinateIndex))) return "path_details";
+  if (fails(() => validatePath(input))) return "path_statistics";
+  return "unclassified";
+}
+
+function stringFailure(value, maximum) {
+  if (typeof value !== "string") return "not_string";
+  if (value !== value.trim()) return "untrimmed";
+  if (value.length > maximum) return "too_long";
+  if (CONTROL_CHARACTER_PATTERN.test(value)) return "control_character";
+  if (value.includes("<") || value.includes(">")) return "angle_bracket";
+  return null;
+}
+
 function validateNormalizedIntent(input) {
   let validated;
   try {

@@ -7,6 +7,7 @@ import {createDynamicItineraryRouter} from '../../src/dynamicResearch/routing.js
 import {createDynamicCircuitRouter} from '../../src/dynamicResearch/circuitRouting.js';
 import {createLegAlternativeProbe,createLoopExtensionProbe} from '../../src/dynamicResearch/legRepair.js';
 import {measuredWayShares} from '../../src/dynamicResearch/wayShares.js';
+import {distanceMeters} from '../../src/dynamicResearch/places.js';
 import {DYNAMIC_LIMITS} from '../../src/dynamicResearch/planner.js';
 
 // Engine bench: fixed itineraries through the real access lookups, loop shaping and
@@ -25,20 +26,23 @@ export function loadEngineCases(path) {
   if(suite?.schemaVersion!==1||!Array.isArray(suite.cases)||!suite.cases.length)throw new TypeError('invalid_engine_cases');
   const ids=new Set();
   for(const c of suite.cases) {
-    if(typeof c.id!=='string'||!/^[a-z0-9-]{3,80}$/.test(c.id)||ids.has(c.id))throw new TypeError(`invalid_engine_case_id:${c.id}`);
+    if(typeof c?.id!=='string'||!/^[a-z0-9-]{3,80}$/.test(c.id)||ids.has(c.id))throw new TypeError(`invalid_engine_case_id:${c?.id}`);
     ids.add(c.id);
     const loop=c.routeType==='loop';
     if(!['hiking','trailRunning','biking'].includes(c.activityType)||!['loop','pointToPoint'].includes(c.routeType)||!validCoordinate(c.anchor)||
       (loop?c.end!==undefined:!validCoordinate(c.end))||!Array.isArray(c.stops)||c.stops.length>3||(loop&&!c.stops.length)||
       c.stops.some(s=>!OSM_ID.test(s?.id)||typeof s.name!=='string'||!validCoordinate(s.coordinate))||
-      [c.region,c.landscape].some(v=>v!==undefined&&!LABEL.test(v)))throw new TypeError(`invalid_engine_case:${c.id}`);
+      [c.region,c.landscape].some(v=>v!==undefined&&(typeof v!=='string'||!LABEL.test(v))))throw new TypeError(`invalid_engine_case:${c.id}`);
   }
   return suite.cases;
 }
 
-export function selectEngineCases(cases,{ids=[],limit}={}) {
-  const selected=cases.filter(c=>!ids.length||ids.includes(c.id));
-  return Number.isInteger(limit)&&limit>0?selected.slice(0,limit):selected;
+export function selectEngineCases(cases,{ids=[],regions=[],limit}={}) {
+  if(ids.some(id=>!cases.some(c=>c.id===id)))throw new TypeError('unknown_engine_case');
+  if(regions.some(region=>!cases.some(c=>c.region===region)))throw new TypeError('unknown_engine_region');
+  if(limit!==undefined&&(!Number.isSafeInteger(limit)||limit<1))throw new TypeError('invalid_engine_limit');
+  const selected=cases.filter(c=>(!ids.length||ids.includes(c.id))&&(!regions.length||regions.includes(c.region)));
+  return selected.slice(0,limit);
 }
 
 export function engineRequest(c) {
@@ -71,9 +75,10 @@ export function overpassRecording({directory,caseId,mode='record',fetchImpl,now=
   const clock=()=>recording.recordedAt??now();
   const keyOf=body=>createHash('sha256').update(String(body)).digest('hex');
   const fetch=async(url,init={})=>{
-    if(init.method!=='POST'||typeof init.body!=='string')return fetchImpl(url,init);
+    const key=init.method==='POST'&&typeof init.body==='string'?keyOf(init.body):null;
+    if(key===null&&mode!=='replay'&&mode!=='off')return fetchImpl(url,init);
     state.reads++;
-    const key=keyOf(init.body),hit=recording.answers[key];
+    const hit=key===null?null:recording.answers[key];
     if(hit)return new Response(hit,{status:200,headers:{'content-type':'application/json'}});
     if(mode==='replay'||mode==='off'){state.failures++;throw Object.assign(new Error('overpass_not_recorded'),{code:'provider_unavailable'});}
     let response;
@@ -95,19 +100,23 @@ export function overpassRecording({directory,caseId,mode='record',fetchImpl,now=
 export function surfaceKnownShare(path) {
   const coordinates=path?.points?.coordinates,rows=path?.details?.surface;
   if(!Array.isArray(coordinates)||coordinates.length<2||!Array.isArray(rows))return null;
-  let known=0;
-  const length=(from,to)=>{let m=0;for(let i=from;i<to;i++)m+=edgeMeters(coordinates[i],coordinates[i+1]);return m;};
-  for(const [from,to,value] of rows) {
-    if(!Number.isInteger(from)||!Number.isInteger(to)||to<=from||to>coordinates.length-1)return null;
-    const m=length(from,to);
-    if(value!=null&&!['missing','unknown','other'].includes(String(value).toLowerCase()))known+=m;
+  const points=coordinates.map(coordinate=>Array.isArray(coordinate)
+    ?{longitude:coordinate[0],latitude:coordinate[1]}:null);
+  if(!points.every(validCoordinate))return null;
+  const cumulative=[0];
+  for(let i=1;i<points.length;i++)cumulative.push(cumulative[i-1]+distanceMeters(points[i-1],points[i]));
+
+  let known=0,previousEnd=0;
+  for(const row of rows) {
+    if(!Array.isArray(row))return null;
+    const [from,to,value]=row;
+    if(!Number.isInteger(from)||!Number.isInteger(to)||from<previousEnd||to<=from||to>=points.length)return null;
+    const surface=typeof value==='string'?value.trim().toLowerCase():'';
+    if(surface&&!['missing','unknown','other'].includes(surface))known+=cumulative[to]-cumulative[from];
+    previousEnd=to;
   }
-  const all=length(0,coordinates.length-1);
-  return all>0?known/all:null;
-}
-function edgeMeters([lon1,lat1],[lon2,lat2]) {
-  const rad=Math.PI/180,a=Math.sin((lat2-lat1)*rad/2)**2+Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin((lon2-lon1)*rad/2)**2;
-  return 2*6371000*Math.asin(Math.sqrt(a));
+  const total=cumulative.at(-1);
+  return total>0?known/total:null;
 }
 
 // One case the way the planner routes a model itinerary: access check of the stops,
@@ -167,9 +176,11 @@ export async function runEngineCase(c,{provider,overpassFetch,clock=Date.now,use
     shapingTargets:measured?.circuitEvidence?.shapingTargets?.length??0,
     legRepaired:measured?.accepted===true&&Boolean(measured.circuitEvidence?.legAlternatives),
     loopExtended:measured?.accepted===true&&Boolean(measured.circuitEvidence?.loopExtension),routeCalls:calls,attempts,
-    // Which point missed the walking network, and by how far: GraphHopper's snap distances, no coordinates.
-    waypointFailures:measured?.accepted===false?(measured.waypointFailures??[]).map(f=>({reasonCode:f.reasonCode,role:f.role??null,index:f.index??null,
-      distanceMeters:finite(f.distanceMeters)?Math.round(f.distanceMeters):null})):[],
+    // Keep the measured distance and its threshold together, with no coordinates.
+    waypointFailures:measured?.accepted===false?(measured.waypointFailures??[]).map(f=>({
+      reasonCode:f.reasonCode,role:f.role,index:f.index,measurement:f.measurement,
+      distanceMeters:f.distanceMeters,thresholdMeters:f.thresholdMeters
+    })):[],
     lookups,shapingHints:hints,elapsedMs:Date.now()-started};
 }
 
@@ -195,19 +206,28 @@ function medians(results) {
     medianSurfaceKnownShare:round(median(routed.map(r=>r.surfaceKnownShare))),
     shapingHintCases:results.filter(r=>r.shapingHints>0).length};
 }
-// Regions are compared by their weakest: the fewest routed cases, then the most street.
+// Compare routing shares before rounding. A tie needs comparable street medians.
 export function worstRegion(byRegion) {
   const entries=Object.entries(byRegion??{});
   if(entries.length<2)return null;
-  return entries.sort(([,a],[,b])=>a.routedShare-b.routedShare||(b.medianStreetShare??1)-(a.medianStreetShare??1))[0][0];
+  const share=region=>region.routed/region.cases;
+  const minimum=Math.min(...entries.map(([,region])=>share(region)));
+  const tied=entries.filter(([,region])=>share(region)===minimum);
+  if(tied.length===1)return tied[0][0];
+  if(!tied.length||tied.some(([,region])=>!finite(region.medianStreetShare)))return null;
+  const mostStreet=Math.max(...tied.map(([,region])=>region.medianStreetShare));
+  const weakest=tied.filter(([,region])=>region.medianStreetShare===mostStreet);
+  return weakest.length===1?weakest[0][0]:null;
 }
-export function summarizeEngine(results,{label=null,startedAt=new Date().toISOString()}={}) {
+export function summarizeEngine(results,{label=null,startedAt=new Date().toISOString(),plannedCases=results.length}={}) {
   const regions=[...new Set(results.map(r=>r.region).filter(Boolean))].sort();
   const byRegion=Object.fromEntries(regions.map(region=>[region,medians(results.filter(r=>r.region===region))]));
   const {cases,routed,routedShare,...overall}=medians(results);
+  const unfinishedCases=plannedCases-results.filter(r=>r.state!=='error').length;
   return {schemaVersion:ENGINE_BENCH_SCHEMA_VERSION,label,startedAt,cases,routed,...overall,
     routeCalls:results.reduce((n,r)=>n+r.routeCalls,0),
-    ...(regions.length?{byRegion,worstRegion:worstRegion(byRegion)}:{}),
+    ...(unfinishedCases?{unfinishedCases}:{}),
+    ...(regions.length?{byRegion,worstRegion:unfinishedCases?null:worstRegion(byRegion)}:{}),
     perCase:Object.fromEntries(results.map(r=>[r.id,{region:r.region??null,state:r.state,reasonCode:r.reasonCode,distanceKm:r.distanceKm,streetShare:r.streetShare,
       builtWaysShare:r.builtWaysShare,backtrackingRatio:r.backtrackingRatio,surfaceKnownShare:r.surfaceKnownShare??null,routeCalls:r.routeCalls}]))};
 }
@@ -217,7 +237,12 @@ const arrow=(a,b,f)=>a===undefined?f(b):`${f(a)} → ${f(b)}`;
 export function engineReport(summary,results,{baseline=null}={}) {
   const before=id=>baseline?.perCase?.[id];
   const lines=[`# Engine bench${summary.label?`: ${summary.label}`:''}`,'',`Started ${summary.startedAt}. ${summary.routed} of ${summary.cases} cases routed, ${summary.routeCalls} route calls.`,''];
-  if(baseline)lines.push(`Baseline: ${baseline.label??baseline.startedAt} (${baseline.routed} of ${baseline.cases} routed).`,'');
+  if(summary.unfinishedCases)lines.push(`Provisional results. ${summary.unfinishedCases} cases still need a result.`,'');
+  if(baseline) {
+    lines.push(`Baseline: ${baseline.label??baseline.startedAt} (${baseline.routed} of ${baseline.cases} routed).`);
+    if(!baseline.runSettings)lines.push('The baseline predates recorded benchmark settings.');
+    lines.push('');
+  }
   lines.push('| Median | Value |','|---|---|',
     `| streets | ${arrow(baseline?.medianStreetShare,summary.medianStreetShare,pct)} |`,
     `| streets + paved footways | ${arrow(baseline?.medianBuiltWaysShare,summary.medianBuiltWaysShare,pct)} |`,
@@ -226,7 +251,7 @@ export function engineReport(summary,results,{baseline=null}={}) {
     `| surface recorded in OSM | ${arrow(baseline?.medianSurfaceKnownShare,summary.medianSurfaceKnownShare,pct)} |`,'');
   if(summary.byRegion) {
     const b=r=>baseline?.byRegion?.[r];
-    lines.push('## By region','',`Weakest region: ${summary.worstRegion??'–'} (fewest routed, then most street).`,'',
+    lines.push('## By region','',`Weakest region: ${summary.worstRegion??'–'} (lowest routed share, then highest measured street share).`,'',
       '| Region | Routed | Streets | Streets + paved footways | Retraced | Distance deviation | Surface recorded | Cases with junction hints |','|---|---|---|---|---|---|---|---|');
     for(const [region,m] of Object.entries(summary.byRegion)) {
       const was=b(region);

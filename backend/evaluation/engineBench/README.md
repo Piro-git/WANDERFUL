@@ -20,9 +20,9 @@ node scripts/run-engine-bench.js --graphhopper-key-file <file with the key>
 node scripts/run-engine-bench.js --remote <path to PersonalTest.xcconfig>
 ```
 
-Route calls include the leg repair's alternative-route probes (`createLegAlternativeProbe`), which
-GraphHopper counts as 2 credits each; a plain route costs 1. The free plan also limits credits per
-minute, so the script waits and retries a rate-limited call.
+The route-call count includes the leg repair's alternative-route probes
+(`createLegAlternativeProbe`). Provider billing and retries can use more credits than the
+recorded probe count. The script waits and retries when the provider reports rate limiting.
 
 `--remote` sends only the route calls to the deployed `/api/route`, which counts against that lane's
 daily cap (shared with the personal iPhone build). It returns GraphHopper's simplified geometry, so
@@ -35,8 +35,13 @@ node scripts/run-engine-bench.js --graphhopper-key-file <file> --label "after ch
   --baseline evaluation/engineBench/results/<earlier run>/summary.json
 ```
 
-Options: `--case <id>` (repeatable), `--limit <n>`, `--cases <file>`, `--output <dir>`,
-`--overpass record|replay|live|off`, `--suite world`, `--region <region>` (repeatable), `--resume <results dir>`.
+Options: `--case <id>` and `--region <region>` (repeatable), `--limit <n>`, `--cases <file>`,
+`--output <dir>`, `--overpass record|replay|live|off`, `--suite world`, `--resume <results dir>`.
+The case and region filters apply before the limit. Use `--dry-run` to validate the selected
+requests without credentials or provider calls.
+
+A baseline comparison uses the same complete case set. For a baseline with recorded settings,
+the case definitions, Overpass mode and provider mode must match as well.
 
 ## World suite
 
@@ -44,12 +49,19 @@ Options: `--case <id>` (repeatable), `--limit <n>`, `--cases <file>`, `--output 
 holds 40 cases in seven regions: `europe-alps`, `europe`, `north-america`, `latin-america`, `asia`,
 `oceania` and `africa-middle-east`, at least five each, across landscapes from high alpine to desert
 canyon and urban fringe. Each case names its `region` and `landscape`; the report then compares the
-regions, and its weakest region (fewest routed cases, then the most street) is the one to improve,
-not the median.
+regions by routed share and uses a measured street share to break ties. A partial run reports
+provisional metrics. A remaining tie or unavailable tie-break data leaves the weakest region open.
 
-A world run needs up to about 400 GraphHopper credits, close to the free plan's 500 a day. When the
-daily credits run out the run stops after the case that hit the limit, keeps everything measured
-before it, and continues the next day with `--resume <results dir>`.
+The runner saves a checkpoint after each measured case. Sustained rate limiting pauses the run
+and leaves the interrupted case pending. To continue, repeat the original case selectors,
+Overpass mode and provider mode with `--resume <results dir>`:
+
+```bash
+node scripts/run-engine-bench.js --graphhopper-key-file <file> --suite world --overpass off \
+  --resume <results dir>
+```
+
+Use the same provider account or deployment for comparable measurements.
 
 For a fair comparison, run both suites with `--overpass off`: the German cases have stored Overpass
 answers from days when public Overpass worked, the world cases mostly do not, and production meets
@@ -68,6 +80,7 @@ so the shaping hints stay the same between runs:
 - `record` (default): stored answers are reused, missing ones are read and stored.
 - `replay`: offline; a missing answer counts as an outage, as in production.
 - `live`: always reads, never stores.
+- `off`: simulates an outage for every request and skips stored answers.
 
 A case recorded while Overpass was down has no stored answers and is routed without shaping hints,
 as production would. Delete its file to record it again.
@@ -75,4 +88,6 @@ as production would. Delete its file to record it again.
 ## Output
 
 Each run writes `results/<timestamp>/` (gitignored): `report.md`, `summary.json` (usable as
-`--baseline`) and `results.json` (per case, without geometry or provider bodies).
+`--baseline`), `results.json` (per case, without geometry or provider bodies) and
+`checkpoint.json` (case outcomes and benchmark settings for `--resume`). Older runs can
+serve as a baseline and a resumable run starts with the new checkpoint format.

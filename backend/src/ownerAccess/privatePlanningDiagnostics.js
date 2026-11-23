@@ -3,6 +3,8 @@ import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics
 import {safeProviderRejection} from '../llmPlanning/adapters/providerRejectionDiagnostics.js';
 import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures,safeSelectedStops} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingEvidence} from '../llmPlanning/backtrackingGeometry.js';
+import {GEOMETRY_FAILURE_CAUSES} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
+const GEOMETRY_CAUSES=new Set(GEOMETRY_FAILURE_CAUSES);
 // Private-lane diagnostics: closed enums/numbers only, no arbitrary error/message/body.
 const CODES=new Set([...INTENT_DIAGNOSTIC_CODES,'routing_unavailable','invalid_model_response','model_did_not_finish_route','invalid_tool_call','invalid_tool_arguments','invalid_place_evidence','unknown_research_tool','research_history_limit','unread_or_unknown_place_id','request_cancelled','invalid_research_request','invalid_research_limits','research_configuration_missing','invalid_access_evidence','invalid_route_evaluation','active_official_restriction','planner_unexpected_failure','configuration_missing','cancelled','timed_out','rate_limited','provider_rejected','provider_unavailable','redirect_rejected','invalid_content_type','response_too_large','invalid_response','web_research_unverified','web_research_unavailable','research_budget_exhausted','research_timed_out','invalid_route_evidence','quality_review_unavailable','invalid_quality_review','research_no_acceptable_route','invalid_request','route_session_invalid','route_session_expired','route_session_exhausted','app_attest_rate_limited']);
 const PLANNER_STAGES=new Set(['planner_search_request','planner_search_http','planner_search_response','planner_resolve_request','planner_resolve_http','planner_resolve_response','planner_context','planner_web','planner_access','planner_turn_budget','planner_history','planner_interaction_http','planner_interaction_response','planner_tool_validation','planner_tool_budget','planner_tool_arguments','planner_lookup_budget','planner_search','planner_search_result','planner_resolve','planner_resolve_result','planner_route_budget','planner_route','planner_current_information','planner_route_evidence','planner_quality','planner_finalization','planner_tool_result']);
@@ -50,6 +52,7 @@ export function safePrivateProgress(value) {
    if(!row||!Number.isInteger(row.attempt)||row.attempt<1||row.attempt>5||typeof row.accepted!=='boolean'||!Number.isFinite(row.durationMs)||row.durationMs<0||row.durationMs>150000)continue;
    const result={attempt:row.attempt,accepted:row.accepted,durationMs:Math.round(row.durationMs)};
    if(!row.accepted&&ROUTE_REASONS.has(row.reasonCode))result.reasonCode=row.reasonCode;
+   if(result.reasonCode==='malformed_geometry'&&GEOMETRY_CAUSES.has(row.geometryCause))result.geometryCause=row.geometryCause;
    const evidence=!row.accepted&&ROUTE_REASONS.has(row.reasonCode)?safeBacktrackingEvidence(row.backtrackingEvidence):null;
    if(evidence&&evidence.ratio>evidence.threshold)result.backtrackingEvidence=evidence;
    const waypoint=!row.accepted?safeWaypointFailure(row.waypointEvidence,row.reasonCode):null;
