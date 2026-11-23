@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: App Attest retention / `codex/app-attest-retention`
-- Status: ready for review
+- Status: complete (merged; nightly job live in production)
 - Last writer: local; handed off
 - Goal: keep the privacy policy's promise that App Attest installation records
   are deleted after 12 months without use, and actually expire the short-lived
@@ -40,19 +40,27 @@
 - Production database (metadata only, 2026-11-23): `pg_cron` available but not
   installed; `postgres` is a member of `trailmind_app_owner`; App Attest tables
   are empty (the live backend is not serving the public App Attest lane yet).
-- Not run: pg_cron itself (not in the local PostgreSQL build); GitHub Actions
-  (account billing blocks jobs).
+- Not run: GitHub Actions (account billing blocks jobs; the job never starts).
+- 2026-11-23, with owner approval: applied `SCHEDULE_V1.sql` to the production
+  database. pg_cron 1.6.4 installed; job `wanderful-app-attest-retention`
+  (jobid 1, `17 3 * * *`, user `postgres`, active). Its command is
+  byte-identical to the committed file (md5 of the job body). The `cron`
+  schema is usable only by `supabase_admin` and `postgres`; none of the app
+  roles (runtime, research, pruner, import, projection, auditor, owner
+  runtime) nor `anon`/`authenticated`/`service_role` can use it.
+- A temporary one-minute copy of the same command ran through pg_cron itself
+  at 11:43 UTC: `succeeded`, `DELETE 0` (tables empty), 16 ms. The copy was
+  unscheduled afterwards; only jobid 1 remains.
 
 ## Remaining and next action
 
-1. Owner review and merge of the PR.
-2. With owner approval, apply `SCHEDULE_V1.sql` to the production database,
-   then confirm `cron.job` has the job and the runtime role has no `cron` usage.
-3. After the first night, check `cron.job_run_details` for a succeeded run.
-4. Remove the to-do note in the privacy policy draft (the site build already
-   strips it).
+1. After the first night, check `cron.job_run_details` (query in the SQL file)
+   for a succeeded run of jobid 1.
+2. If the retention statements change, regenerate the SQL, re-apply it
+   (same job name replaces the job) and update the privacy policy if the
+   period changes.
 
 ## Continuation
 
-Fetch this task branch, preserve existing work, inspect its commit and read this
-file before editing. Main may not include this unfinished task yet.
+This task is merged into main. Start follow-up work from current main on a new
+branch.
