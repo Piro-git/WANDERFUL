@@ -27,7 +27,8 @@ instead of to the area the bench happened to cover (13 German cases, 8 in the Ha
   - saves an atomic checkpoint after each measured case and retries the case interrupted by
     sustained provider rate limiting when the run resumes;
   - checks the case selection, Overpass mode and provider mode before restoring a checkpoint.
-- A partial run reports its unfinished count and leaves the weakest-region ranking open.
+- A partial run reports its unfinished count. The weakest-region ranking and aggregate
+  baseline comparisons require a complete run.
 - Focused fixtures cover filtering, the outage mode, measured surfaces, and a paused CLI run
   that rejects mismatched settings and resumes the pending case.
 
@@ -90,8 +91,8 @@ instead of to the area the bench happened to cover (13 German cases, 8 in the Ha
 - Offline request validation: 40 world and 13 German cases.
 - Focused engine bench fixture suite: 11/11.
 - Route acceptance: 10/10.
-- The backend build passed (584 files). Two Python fixture tests hit URL-encoded spaces in the
-  checkout path. The full suite is being rerun in a separate worktree without spaces.
+- The backend build passed (584 files). The full suite passed 2,448 tests, with 18 skips, in a
+  worktree without spaces. Two Python fixture tests in the original checkout hit URL-encoded spaces.
 - The complete live baseline remains pending.
 
 ## Continuation

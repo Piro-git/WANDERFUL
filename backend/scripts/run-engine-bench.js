@@ -81,7 +81,8 @@ if(Boolean(options.keyFile)===Boolean(options.remote))fail('choose exactly one o
 const baseline=options.baseline?JSON.parse(readFileSync(options.baseline,'utf8')):null;
 if(baseline) {
   const baselineIds=Object.keys(baseline.perCase??{});
-  if(baseline.unfinishedCases||baselineIds.length!==ids.size||baselineIds.some(id=>!ids.has(id))||
+  if(baseline.unfinishedCases||baselineIds.length!==ids.size||
+    baselineIds.some(id=>!ids.has(id)||!['routed','rejected'].includes(baseline.perCase[id]?.state))||
     (baseline.runSettings&&!sameSettings(baseline.runSettings)))fail('baseline requires the same complete case set and recorded benchmark settings');
 }
 const startedAt=checkpoint?.startedAt??new Date().toISOString();

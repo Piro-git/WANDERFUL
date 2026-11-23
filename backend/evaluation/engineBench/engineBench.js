@@ -236,6 +236,7 @@ const pct=v=>finite(v)?`${Math.round(v*100)} %`:'–';
 const arrow=(a,b,f)=>a===undefined?f(b):`${f(a)} → ${f(b)}`;
 export function engineReport(summary,results,{baseline=null}={}) {
   const before=id=>baseline?.perCase?.[id];
+  const aggregateBaseline=summary.unfinishedCases?null:baseline;
   const lines=[`# Engine bench${summary.label?`: ${summary.label}`:''}`,'',`Started ${summary.startedAt}. ${summary.routed} of ${summary.cases} cases routed, ${summary.routeCalls} route calls.`,''];
   if(summary.unfinishedCases)lines.push(`Provisional results. ${summary.unfinishedCases} cases still need a result.`,'');
   if(baseline) {
@@ -244,13 +245,13 @@ export function engineReport(summary,results,{baseline=null}={}) {
     lines.push('');
   }
   lines.push('| Median | Value |','|---|---|',
-    `| streets | ${arrow(baseline?.medianStreetShare,summary.medianStreetShare,pct)} |`,
-    `| streets + paved footways | ${arrow(baseline?.medianBuiltWaysShare,summary.medianBuiltWaysShare,pct)} |`,
-    `| retraced (backtracking) | ${arrow(baseline?.medianBacktrackingRatio,summary.medianBacktrackingRatio,pct)} |`,
-    `| distance deviation | ${arrow(baseline?.medianTargetDeviation,summary.medianTargetDeviation,pct)} |`,
-    `| surface recorded in OSM | ${arrow(baseline?.medianSurfaceKnownShare,summary.medianSurfaceKnownShare,pct)} |`,'');
+    `| streets | ${arrow(aggregateBaseline?.medianStreetShare,summary.medianStreetShare,pct)} |`,
+    `| streets + paved footways | ${arrow(aggregateBaseline?.medianBuiltWaysShare,summary.medianBuiltWaysShare,pct)} |`,
+    `| retraced (backtracking) | ${arrow(aggregateBaseline?.medianBacktrackingRatio,summary.medianBacktrackingRatio,pct)} |`,
+    `| distance deviation | ${arrow(aggregateBaseline?.medianTargetDeviation,summary.medianTargetDeviation,pct)} |`,
+    `| surface recorded in OSM | ${arrow(aggregateBaseline?.medianSurfaceKnownShare,summary.medianSurfaceKnownShare,pct)} |`,'');
   if(summary.byRegion) {
-    const b=r=>baseline?.byRegion?.[r];
+    const b=r=>aggregateBaseline?.byRegion?.[r];
     lines.push('## By region','',`Weakest region: ${summary.worstRegion??'–'} (lowest routed share, then highest measured street share).`,'',
       '| Region | Routed | Streets | Streets + paved footways | Retraced | Distance deviation | Surface recorded | Cases with junction hints |','|---|---|---|---|---|---|---|---|');
     for(const [region,m] of Object.entries(summary.byRegion)) {

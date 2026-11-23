@@ -116,7 +116,9 @@ test('the summary compares regions by their weakest and reports recorded surface
   const partial=summarizeEngine(results,{plannedCases:5});
   assert.equal(partial.unfinishedCases,1);
   assert.equal(partial.worstRegion,null);
-  assert.match(engineReport(partial,results),/Provisional results/);
+  const partialReport=engineReport(partial,results,{baseline:summary});
+  assert.match(partialReport,/Provisional results/);
+  assert.match(partialReport,/\| streets \| 20 % \|/);
   const report=engineReport(summary,results,{baseline:{...summary,byRegion:{asia:{...summary.byRegion.asia,routed:0}}}});
   assert.match(report,/## By region/);assert.match(report,/Weakest region: asia/);assert.match(report,/\| asia \| 0\/2 → 1\/2 \|/);
   // A suite without regions keeps the old summary shape.
@@ -195,6 +197,15 @@ test('CLI checkpoints completed cases and resumes only the case interrupted by p
     assert.match(mismatch.stderr,/resume requires the original case selection, Overpass mode and provider mode/);
     assert.doesNotMatch(mismatch.stdout,/fixture route call/);
     assert.deepEqual(JSON.parse(readFileSync(join(output,'checkpoint.json'),'utf8')),checkpoint);
+
+    const baselineFile=join(directory,'baseline.json');
+    writeFileSync(baselineFile,JSON.stringify({perCase:{
+      'synthetic-loop':{state:'routed'}, 'synthetic-loop-two':{state:'error'}
+    }}));
+    const incompleteBaseline=run(['--resume',output,'--overpass','off','--baseline',baselineFile]);
+    assert.equal(incompleteBaseline.status,2);
+    assert.match(incompleteBaseline.stderr,/baseline requires the same complete case set/);
+    assert.doesNotMatch(incompleteBaseline.stdout,/fixture route call/);
 
     const resumed=run(['--resume',output,'--overpass','off']);
     assert.equal(resumed.status,0,resumed.stderr);
