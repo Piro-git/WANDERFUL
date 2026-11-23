@@ -5,6 +5,8 @@
 - turns the legal drafts into the live pages (no draft banner, no to-do notes)
 - writes vercel.json (clean URLs, security headers), robots.txt, sitemap.xml, favicon
 """
+import base64
+import json
 import os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,9 +43,15 @@ open(os.path.join(OUT, 'favicon.svg'), 'w').write(
 page = open(os.path.join(HERE, 'index.html')).read()
 head_part, rest = page.split('<style>', 1)
 style, body = rest.split('</style>', 1)
-desc = ('Your perfect day outside, planned for you. Wanderful plans hikes, trail runs and bike rides on real trails, '
-        'from your door or anywhere. Coming soon to the App Store.')
-title = 'Wanderful: your perfect day outside, planned for you'
+desc = ('Describe your ideal hike, trail run or bike ride and Wanderful plans a route on real paths. '
+        'Join the iPhone launch list.')
+title = 'Hiking Route Planner for iPhone | Wanderful'
+site_name = json.dumps({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    'name': 'Wanderful',
+    'url': f'{SITE}/',
+})
 head = f'''<!doctype html>
 <html lang="en">
 <head>
@@ -60,6 +68,7 @@ head = f'''<!doctype html>
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{SITE}/">
 <meta name="twitter:card" content="summary">
+<script type="application/ld+json">{site_name}</script>
 <link rel="preload" href="/fonts/nunito-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 {chr(10).join(faces)}
@@ -69,6 +78,21 @@ head = f'''<!doctype html>
 assert 'fonts.googleapis' not in style
 body = body.replace(' (offline, blocked, or inside the private claude.ai preview)', ' (offline or blocked)')
 body = body.replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="datenschutz.html#liste"', 'href="/datenschutz#liste"').replace('href="support.html"', 'href="/support"')
+# The private preview embeds its photos. Host them as separate files on the
+# public page so browsers can defer loading them until they approach the viewport.
+images_dir = os.path.join(OUT, 'images')
+os.makedirs(images_dir, exist_ok=True)
+
+def publish_photo(match):
+    name, encoded = match.groups()
+    filename = f'{name}.jpg'
+    with open(os.path.join(images_dir, filename), 'wb') as photo:
+        photo.write(base64.b64decode(encoded, validate=True))
+    return f'<img src="/images/{filename}" loading="lazy" decoding="async"'
+
+body = re.sub(r'<img data-photo="([a-z-]+)" src="data:image/jpeg;base64,([^"]+)"', publish_photo, body)
+assert 'data-photo=' not in body
+
 html = head + body + '\n</body>\n</html>\n'
 assert 'fonts.googleapis' not in html and 'fonts.gstatic' not in html
 assert 'impressum.html' not in html and 'datenschutz.html' not in html and 'support.html' not in html
@@ -82,6 +106,8 @@ def live(name):
     s = re.sub(r'\s*<mark>\((?:[^<]|<(?!/mark>))*?\)</mark>', '', s)
     s = s.replace(' <mark>[Bestätigen: Vertrag zur Auftragsverarbeitung mit Superwall und Grundlage der Übermittlung in die USA.]</mark>', '')
     s = s.replace('<meta name="robots" content="noindex">\n', '')
+    path = os.path.splitext(name)[0]
+    s = s.replace('</head>', f'<link rel="canonical" href="{SITE}/{path}">\n</head>')
     s = s.replace('<link rel="stylesheet" href="legal.css">', '<link rel="stylesheet" href="/legal.css">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
     s = s.replace('href="index.html"', 'href="/"').replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="support.html"', 'href="/support"')
     assert '.html"' not in s, re.findall(r'href="[^"]*\.html"', s)
