@@ -8,6 +8,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## State
 
+- 2026-11-23 (support page): English `support.html` (contact, reporting a problem, common questions taken from the app's own help texts, subscriptions and refunds via Apple, deleting data) served at https://getwanderful.app/support, linked from the homepage footer and the legal pages' navigation (which now wraps on narrow phones). It is the App Store support URL. The 12-month App Attest prune is in backend PR #53; the app's privacy and support links point to `/datenschutz` and `/support` in branch `codex/app-public-links`.
 - 2026-11-22 (live): website live at https://getwanderful.app (www redirects with 308). Vercel project `wanderful-site` (team piros-projects), Git-connected to this repo with root `wanderful-landing-trail-buddy/site`; the ignored-build command only builds this branch, and the production deployment was created from commit 04ec307 via the API. Pushes to this branch make preview deployments only; promote or redeploy to update production. Backend PR #52 merged: production backend now runs in fra1 (checked deployment regions and `x-vercel-id: fra1`, `/healthz` live). Privacy policy now says Frankfurt.
 - 2026-11-22 (legal facts): owner facts filled in (Lüneburg address, phone, Kleinunternehmer so no VAT line, LfD Niedersachsen, Zoho Mail EU per MX records, Vercel hosting, paid Gemini tier, minimum age 16). Backend production region checked: iad1 (Washington, D.C.), stated in the policy. Remaining yellow items: self-host the font, Brevo open/click tracking off, Zoho and Superwall DPAs, and a 12-month prune of unused App Attest installation records (not implemented in the backend yet).
 - 2026-11-22 (legal drafts): German `impressum.html` and `datenschutz.html` (with `legal.css`, system fonts, noindex, draft banner) next to the page, linked from the footer and the sign-up fine print. Privacy text built from the current app and backend: Vercel backend, Supabase Postgres (eu-central-1), Gemini API with Google Search, GraphHopper, Geoapify, Overpass/OSM, MET Norway, Wikimedia photos loaded by the app, Apple (MapKit, Speech, App Attest, Sign in with Apple, App Store), Superwall; profile sync is dormant in V1. Yellow placeholders need owner facts; not legally reviewed. Brevo list renamed to "Wanderful early access".
@@ -29,6 +30,7 @@ An English landing page in the new Wanderful design language that explains what 
 
 ## Verification
 
+- 2026-11-23 (support page): support and Impressum rendered at 320 and 390 px (dark) and 375 px (light) in headless Chrome; navigation wraps, no horizontal overflow. `make_site.py` asserts that no `.html` link is left in the built pages.
 - 2026-11-22 (real route screen): all nine route states rendered in headless Chrome (phone at 420 px window, 2x), the section at 1440 px and inside a 375 px frame, page in dark mode; no horizontal overflow at 375 or 320 px; inline script passes `node --check`; `route-maps/inject.py` reproduces `index.html` byte for byte. Not checked: real iPhone Safari, VoiceOver.
 - 2026-11-22 (app preview): states rendered at 1440 px (light and dark) and 375 px; no horizontal overflow at 375 or 320 px; inline script passes `node --check`.
 - 2026-11-22 (phone demo): each route type and activity rendered at 1440 px (light and dark) and 375 px; no horizontal overflow at 375 or 320 px; inline script passes `node --check`.
@@ -44,8 +46,7 @@ An English landing page in the new Wanderful design language that explains what 
 ## Next
 
 - Swap the badge for Apple's official Pre-order badge once pre-order is set up in App Store Connect.
-- Before the app launch: implement the 12-month prune of unused App Attest installation records (the live privacy policy states it). Owner: set the Brevo form redirect to https://getwanderful.app/?confirmed=1, accept Zoho and Superwall DPAs, keep Brevo open/click tracking off, have the legal pages reviewed.
+- Before the app launch: merge backend PR #53 and switch on its nightly retention job (12-month prune of unused App Attest installation records, stated in the live privacy policy). Owner: set the Brevo form redirect to https://getwanderful.app/?confirmed=1, accept Zoho and Superwall DPAs, keep Brevo open/click tracking off, have the legal pages reviewed.
 - (done 2026-11-22) Fill the legal placeholders (address, phone, VAT status, Bundesland, website host, Vercel region, Gemini tier, Superwall DPA, App Attest retention, minimum age, mailbox provider), self-host the Nunito font for the hosted site, turn off Brevo open/click tracking, then have both pages reviewed.
 - Owner: verify getwanderful.app as sending domain in Brevo, set the confirmation redirect (page URL with `?confirmed=1`), test a real sign-up. Add Impressum and privacy policy (naming Brevo) before launch.
 - Replace "Coming soon to iPhone" with the App Store link when available.
-- Decide on hosting (no deployment was made).

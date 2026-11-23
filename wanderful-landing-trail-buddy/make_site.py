@@ -68,10 +68,10 @@ head = f'''<!doctype html>
 <body>'''
 assert 'fonts.googleapis' not in style
 body = body.replace(' (offline, blocked, or inside the private claude.ai preview)', ' (offline or blocked)')
-body = body.replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="datenschutz.html#liste"', 'href="/datenschutz#liste"')
+body = body.replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="datenschutz.html#liste"', 'href="/datenschutz#liste"').replace('href="support.html"', 'href="/support"')
 html = head + body + '\n</body>\n</html>\n'
 assert 'fonts.googleapis' not in html and 'fonts.gstatic' not in html
-assert 'impressum.html' not in html and 'datenschutz.html' not in html
+assert 'impressum.html' not in html and 'datenschutz.html' not in html and 'support.html' not in html
 open(os.path.join(OUT, 'index.html'), 'w').write(html)
 
 # ---------- legal pages ----------
@@ -83,12 +83,14 @@ def live(name):
     s = s.replace(' <mark>[Bestätigen: Vertrag zur Auftragsverarbeitung mit Superwall und Grundlage der Übermittlung in die USA.]</mark>', '')
     s = s.replace('<meta name="robots" content="noindex">\n', '')
     s = s.replace('<link rel="stylesheet" href="legal.css">', '<link rel="stylesheet" href="/legal.css">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
-    s = s.replace('href="index.html"', 'href="/"').replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"')
+    s = s.replace('href="index.html"', 'href="/"').replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="support.html"', 'href="/support"')
+    assert '.html"' not in s, re.findall(r'href="[^"]*\.html"', s)
     assert '<mark' not in s, re.findall(r'<mark>.*?</mark>', s)
     assert 'Entwurf' not in s
     open(os.path.join(OUT, name), 'w').write(s)
 live('impressum.html')
 live('datenschutz.html')
+live('support.html')
 shutil.copy(os.path.join(HERE, 'legal.css'), os.path.join(OUT, 'legal.css'))
 
 # ---------- hosting config ----------
@@ -120,6 +122,7 @@ open(os.path.join(OUT, 'sitemap.xml'), 'w').write(f'''<?xml version="1.0" encodi
   <url><loc>{SITE}/</loc></url>
   <url><loc>{SITE}/impressum</loc></url>
   <url><loc>{SITE}/datenschutz</loc></url>
+  <url><loc>{SITE}/support</loc></url>
 </urlset>
 ''')
 print('site written to', OUT, sorted(os.listdir(OUT)))
