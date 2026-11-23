@@ -179,7 +179,9 @@ contract_is_valid() {
       "WANDERFUL_SUPPORT_URL",
       "WANDERFUL_TERMS_OF_USE_URL"
     ] | sort) and
-    (.public_link_configuration | all(to_entries[]; .value == "")) and
+    (.public_link_configuration | all(to_entries[];
+      .value == "" or (.value | test("^https://getwanderful\\.app/[a-z]+$")))) and
+    (.public_link_configuration.WANDERFUL_TERMS_OF_USE_URL == "") and
     (.monetization.feature_flag_info_key == "MONETIZATION_ENABLED") and
     (.monetization.superwall_flag_info_key == "SUPERWALL_ENABLED") and
     (.monetization.weekly_product_info_key == "WANDERFUL_PREMIUM_WEEKLY_PRODUCT_ID") and

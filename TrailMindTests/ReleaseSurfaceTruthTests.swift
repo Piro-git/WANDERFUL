@@ -215,13 +215,11 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
             "LOCAL_TERMS_OF_USE_URL =",
             "LOCAL_PREMIUM_WEEKLY_PRODUCT_ID =",
             "LOCAL_PREMIUM_ANNUAL_PRODUCT_ID =",
-            "STAGING_PRIVACY_POLICY_URL =",
-            "STAGING_SUPPORT_URL =",
+            "STAGING_PRIVACY_POLICY_URL =\n",
+            "STAGING_SUPPORT_URL =\n",
             "STAGING_TERMS_OF_USE_URL =",
             "STAGING_PREMIUM_WEEKLY_PRODUCT_ID =",
             "STAGING_PREMIUM_ANNUAL_PRODUCT_ID =",
-            "PRODUCTION_PRIVACY_POLICY_URL =",
-            "PRODUCTION_SUPPORT_URL =",
             "PRODUCTION_TERMS_OF_USE_URL =",
             "PRODUCTION_PREMIUM_WEEKLY_PRODUCT_ID =",
             "PRODUCTION_PREMIUM_ANNUAL_PRODUCT_ID ="
@@ -231,6 +229,24 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
                 "Missing empty-by-default public-link setting: \(emptySetting)"
             )
         }
+        // Owner-reviewed public pages for production builds only.
+        for reviewedSetting in [
+            "PRODUCTION_PRIVACY_POLICY_URL = https:/$()/getwanderful.app/datenschutz",
+            "PRODUCTION_SUPPORT_URL = https:/$()/getwanderful.app/support"
+        ] {
+            XCTAssertTrue(
+                sharedConfiguration.contains(reviewedSetting + "\n"),
+                "Missing reviewed public-link setting: \(reviewedSetting)"
+            )
+        }
+        XCTAssertEqual(
+            WanderfulPublicLinks.configuration(value: "https://getwanderful.app/datenschutz"),
+            .configured(URL(string: "https://getwanderful.app/datenschutz")!)
+        )
+        XCTAssertEqual(
+            WanderfulPublicLinks.configuration(value: "https://getwanderful.app/support"),
+            .configured(URL(string: "https://getwanderful.app/support")!)
+        )
     }
 
     func testPublicLinkXCConfigDocumentsEscapedHTTPSWithoutDestinations() throws {
