@@ -14,7 +14,8 @@ describe("App Attest pruning command", () => {
             challenges: 2,
             routeSessions: 3,
             rateWindows: 5,
-            providerLeases: 7
+            providerLeases: 7,
+            installations: 11
           };
         }
       },
@@ -26,18 +27,20 @@ describe("App Attest pruning command", () => {
       challenges: 2,
       routeSessions: 3,
       rateWindows: 5,
-      providerLeases: 7
+      providerLeases: 7,
+      installations: 11
     });
     assert.equal(
       output,
-      "App Attest prune complete: challenges=2 routeSessions=3 rateWindows=5 providerLeases=7\n"
+      "App Attest prune complete: challenges=2 routeSessions=3 rateWindows=5 " +
+        "providerLeases=7 installations=11\n"
     );
     assert.equal(closed, false);
   });
 
   it("closes a command-owned PostgreSQL pool", async () => {
     let closed = false;
-    const rowCounts = [1, 2, 3, 4];
+    const rowCounts = [1, 2, 3, 4, 5];
     const client = {
       async query(text) {
         if (text === "BEGIN" || text === "COMMIT") return { rowCount: 0, rows: [] };

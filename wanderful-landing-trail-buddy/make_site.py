@@ -1,0 +1,216 @@
+"""Build the hosted site (getwanderful.app) from the preview page and the legal drafts.
+
+- wraps the page body in a full HTML document with SEO/social meta tags
+- self-hosts the Nunito font (no request to Google)
+- turns the legal drafts into the live pages (no draft banner, no to-do notes)
+- writes vercel.json (clean URLs, security headers), robots.txt, sitemap.xml, favicon
+"""
+import base64
+import json
+from html import escape
+import os, re, shutil, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = sys.argv[1]
+SITE = 'https://getwanderful.app'
+HOME_ALTERNATES = '\n'.join(
+    f'<link rel="alternate" hreflang="{language}" href="{SITE}{path}">'
+    for language, path in (('en', '/'), ('de', '/de'), ('x-default', '/'))
+)
+
+# ---------- self-hosted fonts ----------
+bundled_fonts = os.path.join(HERE, 'site', 'fonts')
+output_fonts = os.path.join(OUT, 'fonts')
+if os.path.realpath(bundled_fonts) != os.path.realpath(output_fonts):
+    shutil.copytree(bundled_fonts, output_fonts, dirs_exist_ok=True)
+
+# Font ranges match the checked-in Latin and Latin Extended subsets.
+font_ranges = {
+    'latin-ext': 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF',
+    'latin': 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
+}
+faces = [
+    f"@font-face{{font-family:'Nunito';font-style:{style};font-weight:{weight};font-display:swap;"
+    f"src:url(/fonts/nunito-{style}-{subset}.woff2) format('woff2');unicode-range:{unicode_range}}}"
+    for style, weight in (('italic', '700'), ('normal', '400 900'))
+    for subset, unicode_range in font_ranges.items()
+]
+
+# ---------- favicon (the Wanderful mountain mark) ----------
+open(os.path.join(OUT, 'favicon.svg'), 'w').write(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#e2f3ea"/>'
+    '<g fill="none" stroke="#1f2b25" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><circle cx="18" cy="6" r="2.4" fill="#ffd66b"/>'
+    '<path d="M2.5 19.5 9 9.2l3.6 5.1 2.6-3.6 6.3 8.8Z" fill="#9fcfb7"/><path d="m9 9.2-1.9 3 1.5-.5 1.2 1 1-1.3Z" fill="#ffffff" stroke-width="1.3"/></g></svg>\n')
+
+# ---------- main page ----------
+page = open(os.path.join(HERE, 'index.html')).read()
+head_part, rest = page.split('<style>', 1)
+style, body = rest.split('</style>', 1)
+desc = ('Describe your hike, including where to start, how far to go and how much to climb. '
+        'Wanderful plans a route on mapped trails. Join the iPhone launch list.')
+title = 'AI Hiking Route Planner for iPhone | Wanderful'
+site_name = json.dumps({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    'name': 'Wanderful',
+    'url': f'{SITE}/',
+})
+head = f'''<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{title}</title>
+<meta name="description" content="{desc}">
+<link rel="canonical" href="{SITE}/">
+{HOME_ALTERNATES}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#c4e8db">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wanderful">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{desc}">
+<meta property="og:url" content="{SITE}/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">{site_name}</script>
+<link rel="preload" href="/fonts/nunito-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+{chr(10).join(faces)}
+{style}</style>
+</head>
+<body>'''
+assert 'fonts.googleapis' not in style
+body = body.replace(' (offline, blocked, or inside the private claude.ai preview)', ' (offline or blocked)')
+body = body.replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="datenschutz.html#liste"', 'href="/datenschutz#liste"').replace('href="support.html"', 'href="/support"')
+# The private preview embeds its photos. Host them as separate files on the
+# public page so browsers can defer loading them until they approach the viewport.
+images_dir = os.path.join(OUT, 'images')
+os.makedirs(images_dir, exist_ok=True)
+
+def publish_photo(match):
+    name, encoded = match.groups()
+    filename = f'{name}.jpg'
+    with open(os.path.join(images_dir, filename), 'wb') as photo:
+        photo.write(base64.b64decode(encoded, validate=True))
+    return f'<img src="/images/{filename}" loading="lazy" decoding="async"'
+
+body = re.sub(r'<img data-photo="([a-z-]+)" src="data:image/jpeg;base64,([^"]+)"', publish_photo, body)
+assert 'data-photo=' not in body
+
+html = head + body + '\n</body>\n</html>\n'
+assert 'fonts.googleapis' not in html and 'fonts.gstatic' not in html
+assert 'impressum.html' not in html and 'datenschutz.html' not in html and 'support.html' not in html
+open(os.path.join(OUT, 'index.html'), 'w').write(html)
+
+# ---------- legal pages ----------
+def live(name):
+    s = open(os.path.join(HERE, name)).read()
+    s = re.sub(r'\s*<p class="draft">.*?</p>', '', s, flags=re.S)
+    # to-do notes in parentheses inside <mark> are internal; drop them
+    s = re.sub(r'\s*<mark>\((?:[^<]|<(?!/mark>))*?\)</mark>', '', s)
+    s = s.replace(' <mark>[Bestätigen: Vertrag zur Auftragsverarbeitung mit Superwall und Grundlage der Übermittlung in die USA.]</mark>', '')
+    s = s.replace('<meta name="robots" content="noindex">\n', '')
+    path = os.path.splitext(name)[0]
+    s = s.replace('</head>', f'<link rel="canonical" href="{SITE}/{path}">\n</head>')
+    s = s.replace('<link rel="stylesheet" href="legal.css">', '<link rel="stylesheet" href="/legal.css">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
+    s = s.replace('href="index.html"', 'href="/"').replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="support.html"', 'href="/support"')
+    assert '.html"' not in s, re.findall(r'href="[^"]*\.html"', s)
+    assert '<mark' not in s, re.findall(r'<mark>.*?</mark>', s)
+    assert 'Entwurf' not in s
+    open(os.path.join(OUT, name), 'w').write(s)
+live('impressum.html')
+live('datenschutz.html')
+live('support.html')
+shutil.copy(os.path.join(HERE, 'legal.css'), os.path.join(OUT, 'legal.css'))
+
+# ---------- localized landing page and hiking guide ----------
+routes = json.loads(re.search(r'^  const RT = (.*);$', page, re.M)[1])
+eibsee = routes['loop']['hike']
+start = eibsee['marks'][0]
+with open(os.path.join(images_dir, 'eibsee-loop-map.jpg'), 'wb') as map_file:
+    map_file.write(base64.b64decode(eibsee['img'].removeprefix('data:image/jpeg;base64,'), validate=True))
+
+def publish_content(source_name, route, language, title, description, map_label, alternates=''):
+    source = open(os.path.join(HERE, source_name), encoding='utf-8').read()
+    route_map = f'''<div class="route-map" role="img" aria-label="{escape(map_label)}">
+          <img src="/images/eibsee-loop-map.jpg" alt="" width="402" height="450" loading="lazy" decoding="async">
+          <svg viewBox="0 0 402 450" aria-hidden="true">
+            <path d="{escape(eibsee['path'])}" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+            <path d="{escape(eibsee['path'])}" fill="none" stroke="#185741" stroke-width="4" stroke-linejoin="round"/>
+            <circle cx="{start['x']}" cy="{start['y']}" r="7" fill="#ffda73" stroke="#1f2b25" stroke-width="2"/>
+          </svg>
+        </div>'''
+    assert source.count('{{ROUTE_MAP}}') == 1
+    source = source.replace('{{ROUTE_MAP}}', route_map)
+    path = os.path.join(OUT, f'{route.lstrip("/")}.html')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as output:
+        output.write(f'''<!doctype html>
+<html lang="{language}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{escape(title)}</title>
+<meta name="description" content="{escape(description)}">
+<link rel="canonical" href="{SITE}{route}">
+{alternates}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/legal.css">
+<link rel="stylesheet" href="/content.css">
+</head>
+<body>
+{source}</body>
+</html>
+''')
+
+publish_content(
+    'de.html', '/de', 'de',
+    'KI-Wander-App fürs iPhone | Wanderful',
+    'Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.',
+    'Karte der Rundwanderung um den Eibsee mit markiertem Start- und Zielpunkt',
+    HOME_ALTERNATES,
+)
+publish_content(
+    'plan-a-loop-hike.html', '/guides/plan-a-loop-hike', 'en',
+    'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
+    'Plan a loop hike from a specific trailhead with a distance range and a climbing limit. See how it works with a mapped Eibsee route.',
+    'Map of the Eibsee loop with its shared start and finish marked',
+)
+shutil.copy(os.path.join(HERE, 'content.css'), os.path.join(OUT, 'content.css'))
+
+# ---------- hosting config ----------
+open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "ignoreCommand": "test -n \\"$VERCEL_GIT_PREVIOUS_SHA\\" && git diff --quiet \\"$VERCEL_GIT_PREVIOUS_SHA\\" HEAD -- .",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains" }
+      ]
+    },
+    {
+      "source": "/fonts/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ]
+}
+''')
+open(os.path.join(OUT, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
+open(os.path.join(OUT, 'sitemap.xml'), 'w').write(f'''<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>{SITE}/</loc></url>
+  <url><loc>{SITE}/impressum</loc></url>
+  <url><loc>{SITE}/datenschutz</loc></url>
+  <url><loc>{SITE}/support</loc></url>
+  <url><loc>{SITE}/de</loc></url>
+  <url><loc>{SITE}/guides/plan-a-loop-hike</loc></url>
+</urlset>
+''')
+print('site written to', OUT, sorted(os.listdir(OUT)))

@@ -113,13 +113,21 @@ The production server defaults to loopback on port 3000. Set `HOST` and `PORT` e
 
 `api/index.js` remains a bare serverless request-handler adapter. It does not execute the standalone preflight, pool composition, cached dependency readiness, or signal-driven drain contract. It is therefore not an admitted closed-beta production entry point until an independently verified platform-specific lifecycle provides equivalent guarantees.
 
-Expired App Attest challenges, sessions, rate windows, and provider leases can be pruned by an operator or scheduler after durable configuration is injected:
+Expired App Attest challenges, sessions, rate windows, and provider leases, and installation records (registered keys and receipts) unused for 12 months, can be pruned by an operator after durable configuration is injected:
 
 ```sh
 npm run ops:prune-app-attest
 ```
 
-The command reports fixed aggregate counts only. Registered keys and attestation receipts are not deleted by this command; their retention requires an explicit owner/legal decision and a separately reviewed operation.
+The command reports fixed aggregate counts only. The 12-month installation retention is the period the public privacy policy promises (`APP_ATTEST_INSTALLATION_RETENTION`); change both together. An app whose record was deleted registers again on its next route request.
+
+In production the database runs the same statements itself every night with pg_cron, as the table owner, so no pruning credential is needed anywhere else. The job is generated from `APP_ATTEST_RETENTION_STATEMENTS`:
+
+```sh
+npm run ops:app-attest-retention-sql   # rewrites docs/operations/app-attest-retention/SCHEDULE_V1.sql
+```
+
+A test fails if the committed SQL and the statements drift apart. Apply the file once to the production database; re-applying replaces the job.
 
 ## Example Request
 

@@ -7,7 +7,8 @@ const COUNT_KEYS = [
   "challenges",
   "routeSessions",
   "rateWindows",
-  "providerLeases"
+  "providerLeases",
+  "installations"
 ];
 
 export async function runAppAttestPrune(options = {}) {
@@ -38,7 +39,7 @@ export async function runAppAttestPrune(options = {}) {
   write(
     `App Attest prune complete: challenges=${counts.challenges} ` +
     `routeSessions=${counts.routeSessions} rateWindows=${counts.rateWindows} ` +
-    `providerLeases=${counts.providerLeases}\n`
+    `providerLeases=${counts.providerLeases} installations=${counts.installations}\n`
   );
   return counts;
 }

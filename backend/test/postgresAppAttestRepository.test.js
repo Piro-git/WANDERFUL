@@ -171,7 +171,7 @@ describe("PostgreSQL App Attest repository", () => {
 
   it("returns fixed aggregate counts after transactional pruning", async () => {
     const calls = [];
-    const rowCounts = [2, 3, 5, 7];
+    const rowCounts = [2, 3, 5, 7, 11];
     const client = {
       async query(text) {
         calls.push(text);
@@ -187,14 +187,19 @@ describe("PostgreSQL App Attest repository", () => {
       challenges: 2,
       routeSessions: 3,
       rateWindows: 5,
-      providerLeases: 7
+      providerLeases: 7,
+      installations: 11
     });
     assert.equal(calls[0], "BEGIN");
     assert.match(calls[1], /DELETE FROM app_attest_challenges/);
     assert.match(calls[2], /DELETE FROM app_attest_route_sessions/);
     assert.match(calls[3], /DELETE FROM app_attest_rate_windows/);
     assert.match(calls[4], /DELETE FROM app_attest_provider_leases/);
-    assert.equal(calls[5], "COMMIT");
+    assert.match(
+      calls[5],
+      /DELETE FROM app_attest_keys\s+WHERE updated_at < clock_timestamp\(\) - interval '12 months'/
+    );
+    assert.equal(calls[6], "COMMIT");
   });
 
   it("rolls a failed prune back, preserves the failure, and permits a retry", async () => {
@@ -227,7 +232,8 @@ describe("PostgreSQL App Attest repository", () => {
       challenges: 1,
       routeSessions: 1,
       rateWindows: 1,
-      providerLeases: 1
+      providerLeases: 1,
+      installations: 1
     });
   });
 });

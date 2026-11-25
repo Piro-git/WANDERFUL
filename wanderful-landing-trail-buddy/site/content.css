@@ -1,0 +1,131 @@
+.intro {
+  padding: 28px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.intro h1 {
+  max-width: 18ch;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.action {
+  display: inline-block;
+  background: #ffda73;
+  color: #1f2b25;
+  border: 2px solid #1f2b25;
+  border-radius: 16px;
+  padding: 8px 16px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.action:hover {
+  background: #ffe497;
+}
+
+.example {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.example h3:first-child {
+  margin-top: 0;
+}
+
+.example blockquote {
+  margin: 10px 0 20px;
+  padding: 8px 14px;
+  border-left: 3px solid var(--accent);
+  background: var(--card);
+}
+
+.example blockquote p {
+  margin: 0;
+}
+
+.route-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.route-stats > div {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 5px 9px;
+}
+
+.route-stats dt {
+  font-size: .8rem;
+  color: var(--ink-2);
+}
+
+.route-stats dd {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.example figure {
+  margin: 0;
+}
+
+.example figcaption {
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: .85rem;
+}
+
+.route-map {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.route-map img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.route-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.contact {
+  padding: 16px 18px;
+}
+
+.contact h2 {
+  margin-top: 0;
+}
+
+.contact .action {
+  margin-top: 12px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+@media (max-width: 620px) {
+  .example {
+    grid-template-columns: 1fr;
+  }
+}
