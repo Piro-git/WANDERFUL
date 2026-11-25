@@ -124,6 +124,7 @@ open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "ignoreCommand": "test -n \\"$VERCEL_GIT_PREVIOUS_SHA\\" && git diff --quiet \\"$VERCEL_GIT_PREVIOUS_SHA\\" HEAD -- .",
   "headers": [
     {
       "source": "/(.*)",
