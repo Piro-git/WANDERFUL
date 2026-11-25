@@ -1,7 +1,7 @@
 # Wanderful landing page SEO
 
 - Branch `codex/landing-seo`
-- Status — source ready for review, production hosting and Search Console pending
+- Status — source ready for review and Google DNS record published. Production hosting and Google account verification pending.
 - Baseline — current `origin/main` plus the existing `codex/landing-trail-buddy` website source. The live homepage and privacy page matched the existing site's generated files before this change.
 
 ## Changes
@@ -16,8 +16,11 @@
 - Checked generated titles, description, all four canonicals, sitemap, robots, JSON-LD, JPEG byte identity and JavaScript syntax. Initial HTML gzip size fell from 863,681 to 534,386 bytes in the same local test.
 - Live HTTPS checks returned 200 for all sitemap pages and both discovery files, 308 for the `www` host, and 404 for an unknown path. The new build has pending production verification.
 
+- GitHub Actions did not start the backend fixture job because of an account billing or spending-limit error. The two Vercel preview builds were skipped by their ignored-build rules.
+- The exact Google verification TXT record is published at the apex and resolves on both authoritative Vercel nameservers, Google Public DNS and Cloudflare DNS.
+
 ## Remaining
 
 1. Review the draft PR. The landing page's Vercel project currently serves a separate site branch. Coordinate enabling its reviewed Git production path from `main` and check the domain serves the new title, canonical links and images.
-2. In a signed-in [Google Search Console](https://search.google.com/search-console) session, add `getwanderful.app` as a **Domain** property. If ownership is pending, publish the exact Google-issued TXT value at the apex in Vercel DNS, verify publication on the authoritative nameservers, and select **Verify** in Search Console.
+2. In the Google account that requested the TXT record, select **Verify** for the [getwanderful.app Domain property](https://search.google.com/search-console?resource_id=sc-domain%3Agetwanderful.app).
 3. Submit `https://getwanderful.app/sitemap.xml` in **Sitemaps** and inspect the homepage using **URL Inspection**. Request indexing after the new build is live.
