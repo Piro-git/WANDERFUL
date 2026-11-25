@@ -7,31 +7,34 @@
 """
 import base64
 import json
-import os, re, shutil, subprocess, sys
+from html import escape
+import os, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1]
-FONTS_SRC = os.path.join(HERE, '.fonts-cache')  # holds nunito.css from fonts.googleapis.com (see README)
 SITE = 'https://getwanderful.app'
-os.makedirs(os.path.join(OUT, 'fonts'), exist_ok=True)
+HOME_ALTERNATES = '\n'.join(
+    f'<link rel="alternate" hreflang="{language}" href="{SITE}{path}">'
+    for language, path in (('en', '/'), ('de', '/de'), ('x-default', '/'))
+)
 
-# ---------- fonts: latin + latin-ext, normal (variable 400-900) and italic 700 ----------
-css = open(os.path.join(FONTS_SRC, 'nunito.css')).read()
-faces = []
-for block in re.findall(r'/\* ([a-z-]+) \*/\s*@font-face \{(.*?)\}', css, re.S):
-    subset, body = block
-    if subset not in ('latin', 'latin-ext'):
-        continue
-    style = re.search(r'font-style: (\w+);', body).group(1)
-    weight = re.search(r'font-weight: ([\d ]+);', body).group(1)
-    url = re.search(r'url\((https://[^)]+)\)', body).group(1)
-    rng = re.search(r'unicode-range: ([^;]+);', body).group(1)
-    name = f'nunito-{style}-{subset}.woff2'
-    dst = os.path.join(OUT, 'fonts', name)
-    if not os.path.exists(dst):
-        subprocess.run(['curl', '-s', '--max-time', '60', '-o', dst, url], check=True)
-    faces.append(f"@font-face{{font-family:'Nunito';font-style:{style};font-weight:{weight};font-display:swap;src:url(/fonts/{name}) format('woff2');unicode-range:{rng}}}")
-assert len(faces) == 4, faces
+# ---------- self-hosted fonts ----------
+bundled_fonts = os.path.join(HERE, 'site', 'fonts')
+output_fonts = os.path.join(OUT, 'fonts')
+if os.path.realpath(bundled_fonts) != os.path.realpath(output_fonts):
+    shutil.copytree(bundled_fonts, output_fonts, dirs_exist_ok=True)
+
+# Font ranges match the checked-in Latin and Latin Extended subsets.
+font_ranges = {
+    'latin-ext': 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF',
+    'latin': 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
+}
+faces = [
+    f"@font-face{{font-family:'Nunito';font-style:{style};font-weight:{weight};font-display:swap;"
+    f"src:url(/fonts/nunito-{style}-{subset}.woff2) format('woff2');unicode-range:{unicode_range}}}"
+    for style, weight in (('italic', '700'), ('normal', '400 900'))
+    for subset, unicode_range in font_ranges.items()
+]
 
 # ---------- favicon (the Wanderful mountain mark) ----------
 open(os.path.join(OUT, 'favicon.svg'), 'w').write(
@@ -60,6 +63,7 @@ head = f'''<!doctype html>
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{SITE}/">
+{HOME_ALTERNATES}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#c4e8db">
 <meta property="og:type" content="website">
@@ -119,6 +123,61 @@ live('datenschutz.html')
 live('support.html')
 shutil.copy(os.path.join(HERE, 'legal.css'), os.path.join(OUT, 'legal.css'))
 
+# ---------- localized landing page and hiking guide ----------
+routes = json.loads(re.search(r'^  const RT = (.*);$', page, re.M)[1])
+eibsee = routes['loop']['hike']
+start = eibsee['marks'][0]
+with open(os.path.join(images_dir, 'eibsee-loop-map.jpg'), 'wb') as map_file:
+    map_file.write(base64.b64decode(eibsee['img'].removeprefix('data:image/jpeg;base64,'), validate=True))
+
+def publish_content(source_name, route, language, title, description, map_label, alternates=''):
+    source = open(os.path.join(HERE, source_name), encoding='utf-8').read()
+    route_map = f'''<div class="route-map" role="img" aria-label="{escape(map_label)}">
+          <img src="/images/eibsee-loop-map.jpg" alt="" width="402" height="450" loading="lazy" decoding="async">
+          <svg viewBox="0 0 402 450" aria-hidden="true">
+            <path d="{escape(eibsee['path'])}" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+            <path d="{escape(eibsee['path'])}" fill="none" stroke="#185741" stroke-width="4" stroke-linejoin="round"/>
+            <circle cx="{start['x']}" cy="{start['y']}" r="7" fill="#ffda73" stroke="#1f2b25" stroke-width="2"/>
+          </svg>
+        </div>'''
+    assert source.count('{{ROUTE_MAP}}') == 1
+    source = source.replace('{{ROUTE_MAP}}', route_map)
+    path = os.path.join(OUT, f'{route.lstrip("/")}.html')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as output:
+        output.write(f'''<!doctype html>
+<html lang="{language}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{escape(title)}</title>
+<meta name="description" content="{escape(description)}">
+<link rel="canonical" href="{SITE}{route}">
+{alternates}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/legal.css">
+<link rel="stylesheet" href="/content.css">
+</head>
+<body>
+{source}</body>
+</html>
+''')
+
+publish_content(
+    'de.html', '/de', 'de',
+    'KI-Wander-App fürs iPhone | Wanderful',
+    'Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.',
+    'Karte der Rundwanderung um den Eibsee mit markiertem Start- und Zielpunkt',
+    HOME_ALTERNATES,
+)
+publish_content(
+    'plan-a-loop-hike.html', '/guides/plan-a-loop-hike', 'en',
+    'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
+    'Plan a loop hike from a specific trailhead with a distance range and a climbing limit. See how it works with a mapped Eibsee route.',
+    'Map of the Eibsee loop with its shared start and finish marked',
+)
+shutil.copy(os.path.join(HERE, 'content.css'), os.path.join(OUT, 'content.css'))
+
 # ---------- hosting config ----------
 open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
   "$schema": "https://openapi.vercel.sh/vercel.json",
@@ -150,6 +209,8 @@ open(os.path.join(OUT, 'sitemap.xml'), 'w').write(f'''<?xml version="1.0" encodi
   <url><loc>{SITE}/impressum</loc></url>
   <url><loc>{SITE}/datenschutz</loc></url>
   <url><loc>{SITE}/support</loc></url>
+  <url><loc>{SITE}/de</loc></url>
+  <url><loc>{SITE}/guides/plan-a-loop-hike</loc></url>
 </urlset>
 ''')
 print('site written to', OUT, sorted(os.listdir(OUT)))

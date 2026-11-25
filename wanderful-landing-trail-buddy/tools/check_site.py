@@ -1,0 +1,101 @@
+"""Check the generated pages, sitemap, internal links, and language alternates."""
+
+from html.parser import HTMLParser
+from pathlib import Path
+import sys
+from urllib.parse import unquote, urljoin, urlsplit
+from xml.etree import ElementTree
+
+ORIGIN = 'https://getwanderful.app'
+DOMAIN = 'getwanderful.app'
+
+
+class Page(HTMLParser):
+    def __init__(self, text):
+        super().__init__()
+        self.tags = []
+        self.titles = []
+        self.in_title = False
+        self.feed(text)
+
+    def handle_starttag(self, tag, attributes):
+        self.tags.append((tag, dict(attributes)))
+        if tag == 'title':
+            self.in_title = True
+            self.titles.append('')
+
+    def handle_endtag(self, tag):
+        if tag == 'title':
+            self.in_title = False
+
+    def handle_data(self, text):
+        if self.in_title:
+            self.titles[-1] += text
+
+    def find(self, tag, **attributes):
+        return [
+            values for name, values in self.tags
+            if name == tag and all(values.get(key) == value for key, value in attributes.items())
+        ]
+
+
+def artifact_path(directory, route):
+    if route == '/':
+        return directory / 'index.html'
+    path = directory / unquote(route).strip('/')
+    return path if path.suffix else path.with_suffix('.html')
+
+
+def check_site(directory):
+    sitemap = ElementTree.parse(directory / 'sitemap.xml')
+    urls = [node.text for node in sitemap.findall('.//{*}loc')]
+    assert len(urls) == len(set(urls)) and ORIGIN + '/' in urls, 'Duplicate or missing sitemap URLs'
+    assert f'Sitemap: {ORIGIN}/sitemap.xml' in (directory / 'robots.txt').read_text(), 'Missing sitemap in robots.txt'
+    pages = {}
+    titles = set()
+    for url in urls:
+        target = urlsplit(url)
+        assert target.scheme == 'https' and target.netloc == DOMAIN, f'Wrong sitemap origin: {url}'
+        assert not (target.query or target.fragment), f'Parameterized sitemap URL: {url}'
+        assert target.path == '/' or not target.path.endswith('/'), f'Non-canonical trailing slash: {url}'
+        page = Page(artifact_path(directory, target.path).read_text(encoding='utf-8'))
+        assert len(page.titles) == 1 and page.titles[0].strip(), f'Missing or ambiguous title: {url}'
+        assert page.titles[0] not in titles, f'Duplicate title: {url}'
+        titles.add(page.titles[0])
+        assert len(page.find('h1')) == 1, f'Expected one H1: {url}'
+        assert [tag.get('href') for tag in page.find('link', rel='canonical')] == [url], f'Wrong canonical: {url}'
+        assert not any('noindex' in tag.get('content', '').lower() for tag in page.find('meta', name='robots')), f'Noindex URL in sitemap: {url}'
+        pages[target.path] = page
+
+    assert set(pages) == {
+        '/' if file.relative_to(directory).as_posix() == 'index.html'
+        else '/' + file.relative_to(directory).with_suffix('').as_posix()
+        for file in directory.rglob('*.html')
+    }, 'The sitemap and generated pages differ'
+    for route, page in pages.items():
+        for tag, attribute in [('a', 'href'), ('img', 'src'), ('link', 'href')]:
+            for element in page.find(tag):
+                if not element.get(attribute):
+                    continue
+                link = urlsplit(urljoin(ORIGIN + route, element[attribute]))
+                if link.netloc != DOMAIN:
+                    continue
+                path = artifact_path(directory, link.path)
+                assert path.is_file(), f'Broken internal link from {route}: {element[attribute]}'
+                if link.fragment and link.path in pages:
+                    assert any(values.get('id') == unquote(link.fragment) for _, values in pages[link.path].tags), (
+                        f'Missing anchor from {route}: {element[attribute]}'
+                    )
+
+    expected_languages = {'en': ORIGIN + '/', 'de': ORIGIN + '/de', 'x-default': ORIGIN + '/'}
+    for route, language in [('/', 'en'), ('/de', 'de')]:
+        page = pages[route]
+        assert [tag.get('lang') for tag in page.find('html')] == [language]
+        alternates = page.find('link', rel='alternate')
+        assert len(alternates) == len(expected_languages)
+        assert {tag.get('hreflang'): tag.get('href') for tag in alternates} == expected_languages
+    print(f'Checked {len(pages)} sitemap pages, canonical URLs, internal links, assets, and reciprocal language links.')
+
+
+if __name__ == '__main__':
+    check_site(Path(sys.argv[1]))
