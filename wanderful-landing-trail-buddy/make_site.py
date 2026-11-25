@@ -173,7 +173,7 @@ publish_content(
 publish_content(
     'plan-a-loop-hike.html', '/guides/plan-a-loop-hike', 'en',
     'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
-    'Plan a loop hike from a specific trailhead with a distance range and a climbing limit. See how it works with a mapped Eibsee route.',
+    'Choose a trailhead, set a distance and climbing limit, and check your route before setting out. Follow a mapped Eibsee loop example.',
     'Map of the Eibsee loop with its shared start and finish marked',
 )
 shutil.copy(os.path.join(HERE, 'content.css'), os.path.join(OUT, 'content.css'))
