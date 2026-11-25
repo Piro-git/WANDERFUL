@@ -40,7 +40,7 @@ Start from here|Hier starten
 Adventure starts at your door|Dein Abenteuer beginnt vor der Tür
 Start where you are or choose a trailhead. Set your distance and climb targets in your own words.|Starte an deinem Standort oder wähle einen Ausgangspunkt. Strecke und Höhenmeter beschreibst du mit deinen eigenen Worten.
 Example prompt|Beispielanfrage
-Plan a loop around Eibsee, about 8 km with less than 150 m of climbing.|Plane eine Runde um den Eibsee, ungefähr 8 km und mit weniger als 150 Höhenmetern.
+Plan a 7–9 km loop around Eibsee from the trailhead on the east shore, with less than 150 m of climbing.|Plane eine 7–9 km lange Rundwanderung um den Eibsee ab dem Ausgangspunkt am Ostufer mit weniger als 150 Höhenmetern.
 Loops, A to B and multi-day|Rundtouren, A nach B und Mehrtagestouren
 Hike, run or ride|Wandern, Laufen oder Radfahren
 At home, on holiday, anywhere|Zu Hause, im Urlaub und unterwegs
@@ -131,17 +131,18 @@ It does the homework. You just show up.|Die Recherche übernehmen wir.
 Curious how it works? Pick a trip and watch Trail Buddy look into it, before a single line is drawn.|Neugierig, wie das funktioniert? Wähle ein Beispiel und sieh Trail Buddy bei der Recherche zu.
 Illustrated example. In the app, every place links to its source.|Illustriertes Beispiel. In der App führt jeder Ort zu seiner Quelle.
 Why you can trust it|So entsteht deine Route
-AI researches. The map decides.|Die KI recherchiert. Die Karte gibt den Weg vor.
-Trail Buddy finds the places worth seeing. A routing engine draws every metre on real, mapped trails. Nothing in between is made up.|Trail Buddy recherchiert interessante Orte. Eine Routing-Engine berechnet die Strecke auf kartierten Wegen.
-Real trails only|Kartierte Wege
-Every route runs on paths that exist on the map. Distance, time and climb come from that route, not from a guess.|Die Route verläuft auf kartierten Wegen. Strecke, geschätzte Dauer und Höhenmeter ergeben sich aus der Berechnung.
-Every tip has a source|Jeder Tipp mit Quelle
-Each place Trail Buddy finds links to where it was found, so you can read it yourself.|Zu jedem gefundenen Ort kannst du die Quelle selbst nachlesen.
+How Wanderful plans a route|Wie Wanderful die Route berechnet
+AI interprets your starting point, activity and preferences. A routing engine calculates a route using the available mapped paths. You can check the line and the route stats before deciding where to go.|Die KI erkennt aus deiner Anfrage den Startpunkt, deine Aktivität und deine Wünsche. Ein Routenplaner verbindet die verfügbaren kartierten Wege. Schau dir den Verlauf und die Routendaten an, bevor du dich für eine Tour entscheidest.
+Route stats you can check|Routendaten zum Nachprüfen
+Distance and climb come from the mapped route. Moving time is an estimate that you can compare with your pace and plans.|Strecke und Höhenmeter ergeben sich aus der berechneten Route. Die Gehzeit ist geschätzt. Prüfe, ob sie zu deinem Tempo und deinem Zeitplan passt.
+Sources you can follow|Quellen zum Nachlesen
+Follow the source links in your plan where available. Check local guidance for conditions, access and any changes along the way.|Öffne die Quellenlinks in deinem Plan, wenn sie verfügbar sind. Informiere dich vor Ort über den Wegzustand, den Zugang und mögliche Änderungen.
 Honest about gaps|Ehrlich bei fehlenden Daten
 A wish like “quiet paths” stays a wish until the data backs it. If something can’t be planned, you’ll be told.|Ein Wunsch wie „ruhige Wege“ bleibt ein Wunsch, solange die Daten ihn nicht belegen. Wenn etwas nicht geplant werden kann, erfährst du es.
 I’d rather tell you “I don’t know” than guess about your safety.|Bei Fragen zu deiner Sicherheit sage ich lieber „Ich weiß es nicht“, als zu raten.
 Built on open data:|Auf Basis offener Daten:
-Wanderful is a planning aid, not a guarantee. Check the weather, local rules and trail conditions before you start.|Wanderful ist eine Planungshilfe und keine Garantie. Prüfe vor dem Start Wetter, lokale Regeln und Wegzustand.
+Use Wanderful to plan. Check the weather, local rules and trail conditions before you start.|Nutze Wanderful zur Planung. Prüfe vor dem Start das Wetter, die örtlichen Regeln und den Wegzustand.
+See how to check a planned route|So prüfst du eine geplante Route (englischer Ratgeber)
 Questions|Fragen und Antworten
 Does the AI make up the route?|Erfindet die KI die Route?
 No. AI reads what you asked for and researches places. The route itself is calculated by a routing engine on mapped paths, and distance, time and climb come from that calculation.|Nein. Die KI versteht deine Anfrage und recherchiert Orte. Eine Routing-Engine berechnet die Route auf kartierten Wegen sowie Strecke, Dauer und Höhenmeter.
@@ -157,7 +158,8 @@ Wanderful for iPhone|Wanderful fürs iPhone
 Your next favourite trail is one sentence away.|Deine nächste Lieblingstour beginnt mit einem Satz.
 Be among the first to try it. Leave your email and we’ll tell you the day Wanderful lands in the App Store.|Sei bei den Ersten dabei. Hinterlasse deine E-Mail-Adresse und wir informieren dich zum Start im App Store.
 How it works|So funktioniert’s
-Hiking guide|Wanderratgeber (Englisch)
+Loop hike guide|Rundwanderung planen (Englisch)
+Check an AI hiking route|KI-Wanderroute prüfen (Englisch)
 OpenStreetMap contributors|OpenStreetMap-Mitwirkende
 '''
 TRANSLATIONS = dict(line.split('|', 1) for line in COPY.strip().splitlines())

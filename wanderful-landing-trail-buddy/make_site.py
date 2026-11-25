@@ -158,7 +158,7 @@ def translate_body(source):
     return result
 
 de_title = 'KI-Wander-App fürs iPhone | Wanderful'
-de_desc = 'Plane deine nächste Wanderung mit Wanderful: Beschreibe deinen Wunsch und entdecke eine Route auf kartierten Wegen.'
+de_desc = 'Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.'
 de_head = head.replace('<html lang="en">', '<html lang="de">').replace(title, de_title).replace(desc, de_desc).replace(f'{SITE}/">', f'{SITE}/de">', 1).replace(f'content="{SITE}/"', f'content="{SITE}/de"')
 with open(os.path.join(OUT, 'de.html'), 'w', encoding='utf-8') as output:
     output.write(de_head + translate_body(body) + '\n</body>\n</html>\n')
@@ -185,16 +185,15 @@ live('datenschutz.html')
 live('support.html')
 shutil.copy(os.path.join(HERE, 'legal.css'), os.path.join(OUT, 'legal.css'))
 
-# ---------- localized landing page and hiking guide ----------
+# ---------- localized landing page and hiking guides ----------
 routes = json.loads(re.search(r'^  const RT = (.*);$', page, re.M)[1])
 eibsee = routes['loop']['hike']
 start = eibsee['marks'][0]
 with open(os.path.join(images_dir, 'eibsee-loop-map.jpg'), 'wb') as map_file:
     map_file.write(base64.b64decode(eibsee['img'].removeprefix('data:image/jpeg;base64,'), validate=True))
 
-def publish_content(source_name, route, language, title, description, map_label, alternates=''):
-    source = open(os.path.join(HERE, source_name), encoding='utf-8').read()
-    route_map = f'''<div class="route-map" role="img" aria-label="{escape(map_label)}">
+def eibsee_route_map(map_label):
+    return f'''<div class="route-map" role="img" aria-label="{escape(map_label)}">
           <img src="/images/eibsee-loop-map.jpg" alt="" width="402" height="450" loading="lazy" decoding="async">
           <svg viewBox="0 0 402 450" aria-hidden="true">
             <path d="{escape(eibsee['path'])}" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
@@ -202,8 +201,13 @@ def publish_content(source_name, route, language, title, description, map_label,
             <circle cx="{start['x']}" cy="{start['y']}" r="7" fill="#ffda73" stroke="#1f2b25" stroke-width="2"/>
           </svg>
         </div>'''
-    assert source.count('{{ROUTE_MAP}}') == 1
-    source = source.replace('{{ROUTE_MAP}}', route_map)
+
+
+def publish_content(source_name, route, language, title, description, map_label=None, alternates=''):
+    source = open(os.path.join(HERE, source_name), encoding='utf-8').read()
+    assert source.count('{{ROUTE_MAP}}') == (1 if map_label is not None else 0)
+    if map_label is not None:
+        source = source.replace('{{ROUTE_MAP}}', eibsee_route_map(map_label))
     path = os.path.join(OUT, f'{route.lstrip("/")}.html')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as output:
@@ -228,8 +232,13 @@ def publish_content(source_name, route, language, title, description, map_label,
 publish_content(
     'plan-a-loop-hike.html', '/guides/plan-a-loop-hike', 'en',
     'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
-    'Plan a loop hike from a specific trailhead with a distance range and a climbing limit. See how it works with a mapped Eibsee route.',
+    'Choose a trailhead, set a distance and climbing limit, and check your route before setting out. Follow a mapped Eibsee loop example.',
     'Map of the Eibsee loop with its shared start and finish marked',
+)
+publish_content(
+    'check-ai-hiking-route.html', '/guides/check-ai-hiking-route', 'en',
+    'Can AI Plan a Hike? How to Check an AI-Generated Route | Wanderful',
+    'Check an AI hiking route for a misplaced start, a closed trail, and a finish time that leaves room for stops. Follow three worked examples.',
 )
 shutil.copy(os.path.join(HERE, 'content.css'), os.path.join(OUT, 'content.css'))
 
@@ -266,6 +275,7 @@ open(os.path.join(OUT, 'sitemap.xml'), 'w').write(f'''<?xml version="1.0" encodi
   <url><loc>{SITE}/support</loc></url>
   <url><loc>{SITE}/de</loc></url>
   <url><loc>{SITE}/guides/plan-a-loop-hike</loc></url>
+  <url><loc>{SITE}/guides/check-ai-hiking-route</loc></url>
 </urlset>
 ''')
 print('site written to', OUT, sorted(os.listdir(OUT)))
