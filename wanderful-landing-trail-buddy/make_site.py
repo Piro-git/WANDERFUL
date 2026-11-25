@@ -43,9 +43,9 @@ open(os.path.join(OUT, 'favicon.svg'), 'w').write(
 page = open(os.path.join(HERE, 'index.html')).read()
 head_part, rest = page.split('<style>', 1)
 style, body = rest.split('</style>', 1)
-desc = ('Describe your ideal hike, trail run or bike ride and Wanderful plans a route on real paths. '
-        'Join the iPhone launch list.')
-title = 'Hiking Route Planner for iPhone | Wanderful'
+desc = ('Describe your hike, including where to start, how far to go and how much to climb. '
+        'Wanderful plans a route on mapped trails. Join the iPhone launch list.')
+title = 'AI Hiking Route Planner for iPhone | Wanderful'
 site_name = json.dumps({
     '@context': 'https://schema.org',
     '@type': 'WebSite',
