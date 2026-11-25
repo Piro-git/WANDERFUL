@@ -191,7 +191,7 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(project.contains("CURRENT_PROJECT_VERSION = 1;"))
     }
 
-    func testReleaseUsesAdaptiveAppearanceAndEmptyPublicLinkDefaults() throws {
+    func testReleaseUsesAdaptiveAppearanceAndApprovedPublicLinks() throws {
         let repositoryURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -208,6 +208,15 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
             encoding: .utf8
         )
 
+        let contractData = try Data(
+            contentsOf: repositoryURL.appendingPathComponent("scripts/release-contract.json")
+        )
+        let contract = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: contractData) as? [String: Any]
+        )
+        let publicLinks = try XCTUnwrap(contract["public_link_configuration"] as? [String: String])
+        let settings = Set(sharedConfiguration.components(separatedBy: .newlines))
+
         XCTAssertFalse(appSource.contains(".preferredColorScheme(.light)"))
         for emptySetting in [
             "LOCAL_PRIVACY_POLICY_URL =",
@@ -215,8 +224,8 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
             "LOCAL_TERMS_OF_USE_URL =",
             "LOCAL_PREMIUM_WEEKLY_PRODUCT_ID =",
             "LOCAL_PREMIUM_ANNUAL_PRODUCT_ID =",
-            "STAGING_PRIVACY_POLICY_URL =\n",
-            "STAGING_SUPPORT_URL =\n",
+            "STAGING_PRIVACY_POLICY_URL =",
+            "STAGING_SUPPORT_URL =",
             "STAGING_TERMS_OF_USE_URL =",
             "STAGING_PREMIUM_WEEKLY_PRODUCT_ID =",
             "STAGING_PREMIUM_ANNUAL_PRODUCT_ID =",
@@ -225,28 +234,26 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
             "PRODUCTION_PREMIUM_ANNUAL_PRODUCT_ID ="
         ] {
             XCTAssertTrue(
-                sharedConfiguration.contains(emptySetting),
+                settings.contains(emptySetting),
                 "Missing empty-by-default public-link setting: \(emptySetting)"
             )
         }
-        // Owner-reviewed public pages for production builds only.
-        for reviewedSetting in [
-            "PRODUCTION_PRIVACY_POLICY_URL = https:/$()/getwanderful.app/datenschutz",
-            "PRODUCTION_SUPPORT_URL = https:/$()/getwanderful.app/support"
-        ] {
+        XCTAssertEqual(publicLinks, [
+            "WANDERFUL_PRIVACY_POLICY_URL": "https://getwanderful.app/datenschutz",
+            "WANDERFUL_SUPPORT_URL": "https://getwanderful.app/support",
+            "WANDERFUL_TERMS_OF_USE_URL": ""
+        ])
+        for kind in [PublicAppLinkKind.privacyPolicy, .support] {
+            let value = try XCTUnwrap(publicLinks[kind.rawValue])
+            let url = try XCTUnwrap(URL(string: value))
+            let setting = kind.rawValue.replacingOccurrences(of: "WANDERFUL_", with: "PRODUCTION_")
+            let escapedValue = value.replacingOccurrences(of: "https://", with: "https:/$()/")
             XCTAssertTrue(
-                sharedConfiguration.contains(reviewedSetting + "\n"),
-                "Missing reviewed public-link setting: \(reviewedSetting)"
+                settings.contains("\(setting) = \(escapedValue)"),
+                "Missing reviewed public-link setting: \(setting)"
             )
+            XCTAssertEqual(WanderfulPublicLinks.configuration(value: value), .configured(url))
         }
-        XCTAssertEqual(
-            WanderfulPublicLinks.configuration(value: "https://getwanderful.app/datenschutz"),
-            .configured(URL(string: "https://getwanderful.app/datenschutz")!)
-        )
-        XCTAssertEqual(
-            WanderfulPublicLinks.configuration(value: "https://getwanderful.app/support"),
-            .configured(URL(string: "https://getwanderful.app/support")!)
-        )
     }
 
     func testPublicLinkXCConfigDocumentsEscapedHTTPSWithoutDestinations() throws {

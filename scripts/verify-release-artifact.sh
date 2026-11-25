@@ -173,15 +173,11 @@ contract_is_valid() {
     (.feature_flags | all(to_entries[]; .value == "false")) and
     (.service_configuration | type == "object" and length == 6) and
     (.service_configuration | all(to_entries[]; .value == "")) and
-    (.public_link_configuration | type == "object" and length == 3) and
-    (.public_link_configuration | keys | sort) == ([
-      "WANDERFUL_PRIVACY_POLICY_URL",
-      "WANDERFUL_SUPPORT_URL",
-      "WANDERFUL_TERMS_OF_USE_URL"
-    ] | sort) and
-    (.public_link_configuration | all(to_entries[];
-      .value == "" or (.value | test("^https://getwanderful\\.app/[a-z]+$")))) and
-    (.public_link_configuration.WANDERFUL_TERMS_OF_USE_URL == "") and
+    (.public_link_configuration == {
+      WANDERFUL_PRIVACY_POLICY_URL: "https://getwanderful.app/datenschutz",
+      WANDERFUL_SUPPORT_URL: "https://getwanderful.app/support",
+      WANDERFUL_TERMS_OF_USE_URL: ""
+    }) and
     (.monetization.feature_flag_info_key == "MONETIZATION_ENABLED") and
     (.monetization.superwall_flag_info_key == "SUPERWALL_ENABLED") and
     (.monetization.weekly_product_info_key == "WANDERFUL_PREMIUM_WEEKLY_PRODUCT_ID") and

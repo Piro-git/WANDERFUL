@@ -34,11 +34,7 @@ LOCAL_PREMIUM_ANNUAL_PRODUCT_ID =
 // Keeping staging and production variable names separate prevents one lane's
 // values from being selected by the other lane's checked-in configuration.
 // Direct xcconfig assignments must spell HTTPS as https:/$()/… because //
-// starts a comment. Keep every tracked value empty until owner review.
-// Owner-reviewed 2026-11-23: production links to the public privacy policy
-// and support pages on getwanderful.app. Staging and local builds keep them
-// empty (UI tests cover the app without web links). Terms of use stay empty:
-// App Store Connect uses Apple's Standard EULA unless a custom one is set there.
+// starts a comment. Keep tracked defaults empty until owner review.
 STAGING_BACKEND_BASE_URL =
 STAGING_SUPABASE_PROJECT_URL =
 STAGING_SUPABASE_PUBLISHABLE_KEY =
@@ -53,6 +49,8 @@ PRODUCTION_BACKEND_BASE_URL =
 PRODUCTION_SUPABASE_PROJECT_URL =
 PRODUCTION_SUPABASE_PUBLISHABLE_KEY =
 PRODUCTION_SUPERWALL_PUBLIC_SDK_KEY =
+// Owner-reviewed public pages, 2026-11-23. Keep these aligned with the release
+// contract and App Store Connect. The app uses Apple's Standard EULA for now.
 PRODUCTION_PRIVACY_POLICY_URL = https:/$()/getwanderful.app/datenschutz
 PRODUCTION_SUPPORT_URL = https:/$()/getwanderful.app/support
 PRODUCTION_TERMS_OF_USE_URL =
