@@ -34,4 +34,25 @@ The badge is Wanderful's own design with the app icon, not Apple's badge: third 
 
 ## Hosting (getwanderful.app)
 
-`site/` is the deployable website: the page wrapped as a full HTML document with meta tags, the Nunito font self-hosted under `site/fonts/` (no request to Google), the live Impressum, Datenschutz and Support pages (draft banners and internal to-do notes removed), `vercel.json` (clean URLs, security headers), `robots.txt`, `sitemap.xml` and a favicon. Rebuild it with `python3 make_site.py site` after changing `index.html` or the legal drafts (put Google's `nunito.css` in `.fonts-cache/` first). The Vercel project `wanderful-site` serves this folder.
+Vercel project `wanderful-site` serves the generated `site/` directory from GitHub `main`. The folder contains the English and German homepages, the hiking guide, support and legal pages, the self-hosted Nunito fonts, and the sitemap.
+
+From this directory, regenerate the hosted site and check the pages before release.
+
+```sh
+python3 make_site.py site
+python3 tools/check_site.py site
+```
+
+The build uses the checked-in font files and route demo data.
+
+## Search Console brief
+
+On a Mac with the read-only `google_search_console` MCP configured in Codex, run the brief with the MCP server's Python interpreter.
+
+```sh
+seo_mcp_python=$(codex mcp get google_search_console --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["transport"]["command"])')
+"$seo_mcp_python" tools/seo_brief.py
+"$seo_mcp_python" tools/seo_brief.py --country DEU
+```
+
+The brief reports the sitemap state and the most visible landing pages and non-brand queries among Google's finalized results for the last 28 days of available reporting. Use it to choose the next article topic once relevant queries appear. Review each draft against mapped route evidence and current local sources before publication.

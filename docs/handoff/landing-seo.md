@@ -1,25 +1,24 @@
 # Wanderful landing page SEO
 
-- Branch `codex/landing-seo`
-- Status — English homepage ready for review in PR #55. Google verified the domain property and processed the live sitemap. Production release is pending.
-- Baseline — current `origin/main` with the existing `codex/landing-trail-buddy` website source. The live homepage and privacy page matched that branch's generated files before this change.
+- English release — PR #55 merged to `main`. Vercel served the updated English title from the merge commit.
+- Next release — branch `codex/seo-de-loop-guide` starts from the released English site and adds the German homepage, the first guide and repeatable SEO checks.
+- Google verified the domain property and processed the baseline live sitemap. It returned four URLs with zero errors.
 
-## Changes
+## Pages and reporting
 
-- The English homepage targets **AI Hiking Route Planner for iPhone** in its title, description and hero. A visible example prompt leads to the existing Eibsee loop demo. The checked-in BRouter fixture uses mapped OpenStreetMap paths for 7.3 km and 99 m of climbing. Moving time is an estimate.
-- The hosted build includes `WebSite` JSON-LD for the Wanderful name and self-referencing canonicals for the homepage, support and legal pages.
-- The hosted build extracts the three trail photos into crawlable JPEG URLs and lazy-loads them. The preview source embeds the original photos and preserves alt text, dimensions and credits.
+- `/` targets **AI Hiking Route Planner for iPhone**. The hero links to a visible prompt and the mapped Eibsee example.
+- `/de` introduces the product in German and links to the existing English launch list. The English and German homepages have self-referencing canonicals, reciprocal language links and an English default.
+- `/guides/plan-a-loop-hike` explains how to choose a start, set distance and climb targets, and compare a mapped route against those constraints.
+- Both new pages use the checked-in 7.3 km Eibsee loop with 99 m of climb. Its moving time is an estimate. Source attribution is shown with the map.
+- The build uses bundled Nunito fonts. `tools/check_site.py` verifies page metadata, sitemap entries, internal links, assets and language links. `tools/seo_brief.py` reads recent finalized search data through the local read-only MCP and reports when results are empty.
 
-## Checks
+## Verification
 
-- The site generator reproduced all 17 deployment files byte for byte. Verified the title, description, canonical, sitemap, crawlable prompt, route data and JavaScript syntax. The earlier photo change reduced initial HTML gzip size from 863,681 to 534,386 bytes in a like-for-like local test.
-- Playwright in Chrome checked 1440, 375 and 320 px. The hero link reached the route example, the map drew the Eibsee loop, and switching to Run changed the route and geometry. No console errors or horizontal overflow were observed.
-- The live homepage and all four sitemap URLs return HTTP 200. The `www` host permanently redirects to the apex domain. Google has indexed the live homepage.
-- Submitted `https://getwanderful.app/sitemap.xml` to the [Domain property](https://search.google.com/search-console/sitemaps?resource_id=sc-domain%3Agetwanderful.app). Search Console shows Success. Its API confirms it fetched the sitemap, found four URLs and reported zero errors or warnings.
-- GitHub Actions reported that an account billing or spending-limit issue blocked its fixture job before execution. The local equivalent exposed one trailing space in the font license. The release correction removes it and makes Vercel compare the site directory against its last successful build for the branch. A first build runs when there is no previous commit. This configuration lives only in the landing site.
+- All 21 hosted files reproduce from the source and bundled fonts. The checker validated six sitemap pages. The map image and path on the new pages match the source fixture.
+- Playwright in Chrome verified the English-to-German switch, guide link, loaded route image and launch-list CTA at 1440, 390 and 320 px. No horizontal overflow or console errors appeared. The 390 px check used dark mode.
+- The pre-release Search Console brief returned zero sitemap errors and no finalized performance rows through 2026-11-22.
+- Before the English release, the local equivalent of the skipped GitHub Actions workflow passed 2,446 backend tests plus route acceptance, deployment configuration and release verifier checks. 18 opt-in fixture cases were skipped. Hosted Actions reported an account billing or spending-limit issue before executing.
 
-## Remaining
+## Release and follow-up
 
-1. Review PR #55 and confirm the Git-based production release path for the landing site. The live site still serves the old homepage title. Run the same release checks locally if hosted Actions is unavailable, then verify the deployed title, canonical and example copy after release.
-2. After the release, request a homepage recrawl through Search Console URL Inspection.
-3. Add the localized German homepage next. Add a loop-hike guide as a separate page when it offers a useful worked example. Link each page internally and add its canonical URL to the sitemap at publication.
+Merge the new pages through Git after preview verification. Confirm the production site serves both canonical URLs, the updated six-URL sitemap and the English and German alternates. Refresh the sitemap in Search Console and request URL inspection for the updated pages after release. Use the brief next time data is available to choose a distinct guide topic.
