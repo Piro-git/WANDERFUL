@@ -1,23 +1,22 @@
-# Wanderful SEO content review
+# Wanderful SEO guides
 
 - Branch `codex/seo-content-trust`
-- Status is ready for copy review
-- Goal is to strengthen the hiking guide and landing-page claims with visible route evidence
+- Release is tracked in PR #57
+- Goal is to make the hiking guides and landing-page claims useful and verifiable
 
-## Completed and decisions
+## Completed
 
-- On November 25, 2026, Search Console URL Inspection reported the live English homepage, German homepage and loop hiking guide as submitted and indexed. The Impressum was discovered and awaiting indexing. Google reported the support and privacy URLs as unknown. The six-URL sitemap was processed with zero errors.
-- The guide now identifies its publisher and demonstrates how to compare a route against an explicit start, distance range and climbing limit. It describes the saved BRouter calculation on OpenStreetMap paths and the moving-time estimate. It links to local information and the German Alpine Club.
-- Both homepages now describe what AI interprets, what the routing engine calculates, and what hikers should check before setting out. The English homepage links directly to the guide’s route checklist.
-- The existing guide answers how to plan a loop. A companion guide can answer why AI-generated routes go wrong, using reproducible examples of an ambiguous start, stale access data and a misleading moving-time estimate.
+- Search Console URL Inspection on November 25, 2026 reported the then-live English homepage, German homepage and loop guide as submitted and indexed. The six-URL sitemap was processed with zero errors.
+- The loop guide explains how to compare a saved Eibsee route against a starting point, distance range and climbing limit. It identifies the BRouter calculation, OpenStreetMap paths, moving-time method and local sources. Both homepages explain what AI interprets and what the router calculates.
+- The companion guide at `/guides/check-ai-hiking-route` covers place ambiguity, access and finish time. It links to the loop guide and is reachable from the loop guide and homepage. It has its own canonical URL and sitemap entry.
+- The Springfield example injects two same-name matches near 39.8° N, 89.6° W and 44.0° N, 123.0° W into the GraphHopper response parser and verifies `geocoder_ambiguous`. The Yosemite example compares the park map with its August 29 to November 2, 2022 closure record. The Eibsee example reproduces 119 minutes moving and 159 minutes including the example stops and buffer.
 
 ## Checks
 
-- The static site validator passed all six sitemap URLs, canonical URLs, internal links, assets and reciprocal language links.
-- A fresh build matched all 21 checked-in site files. The Eibsee example still uses the existing route geometry and statistics.
-- Chrome checks passed at 320, 390 and 1440 px for the guide and verified the map, byline, methodology jump, homepage checklist link and German trust section.
-- This content update did not exercise the iOS app or backend.
+- The static site validator passed all seven sitemap URLs, canonical URLs, internal links, assets and reciprocal language links. All 22 site files match a fresh build.
+- Chrome checked the companion guide at 320, 390 and 1440 px and exercised section links, the homepage link, the links between articles and the iPhone waitlist link.
+- The release-review workflow on GitHub previously stopped before running tests because of the account’s billing or spending limit. The site checks and example verification ran locally.
 
-## Remaining and next action
+## Release verification
 
-Review the copy in the draft pull request before publishing it. The URL Inspection results apply to the live pages as they appeared before this branch.
+Confirm that GitHub main and the production Wanderful site agree. Verify the new guide and updated sitemap by fetching their production URLs. Use the Search Console URL Inspection report to distinguish discovery from confirmed indexing.
