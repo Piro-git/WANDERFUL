@@ -100,7 +100,7 @@ def check_site(directory):
         assert len(switches) == 1, f'Missing language switch: {route}'
         assert any(tag.get('aria-current') == 'page' and tag.get('lang') == current for tag in page.find('a')), f'Wrong selected language: {route}'
     german = (directory / 'de.html').read_text(encoding='utf-8')
-    for expected in ['Wohin geht’s heute?', 'Fragen und Antworten', 'Bitte prüfe deine E-Mail-Adresse.', 'Deine Wünsche verstanden']:
+    for expected in ['Wohin geht’s heute?', 'Fragen und Antworten', 'Bitte prüfe deine E-Mail-Adresse.', 'Deine Wünsche verstanden', 'Stationen der Seebensee-Wanderung', 'Der türkisfarbene Drachensee']:
         assert expected in german, f'Missing German landing content: {expected}'
     assert 'Deutsche Startseite' in (directory / 'guides/plan-a-loop-hike.html').read_text(encoding='utf-8')
     print(f'Checked {len(pages)} sitemap pages, canonical URLs, internal links, assets, and reciprocal language links.')

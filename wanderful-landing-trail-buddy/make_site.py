@@ -143,6 +143,16 @@ def translate_body(source):
     result = ''.join(parts)
     for en, de in [('aria-label="Language"', 'aria-label="Sprache"'), ('aria-label="Sections"', 'aria-label="Abschnitte"'), ('placeholder="Your email"', 'placeholder="Deine E-Mail-Adresse"'), ('aria-label="Route type"', 'aria-label="Routentyp"'), ('aria-label="Activity"', 'aria-label="Aktivität"'), ('aria-label="Coming soon to the App Store"', 'aria-label="Bald im App Store"'), ('aria-label="Wave hello to Trail Buddy"', 'aria-label="Trail Buddy zuwinken"'), ('aria-label="Wanderful, back to top"', 'aria-label="Wanderful, nach oben"')]:
         result = result.replace(en, de)
+    for en, de in [
+        ('Highlights along the Seebensee hike', 'Stationen der Seebensee-Wanderung'),
+        ('Seebensee with the Zugspitze massif reflected in the still water', 'Der Seebensee mit dem Spiegelbild des Zugspitzmassivs im ruhigen Wasser'),
+        ('Coburger Hütte below a pale limestone wall, with the Tyrolean flag', 'Die Coburger Hütte unter einer hellen Kalksteinwand mit Tiroler Fahne'),
+        ('Turquoise Drachensee in a green basin below rocky peaks', 'Der türkisfarbene Drachensee in einem grünen Talkessel unter felsigen Gipfeln'),
+        ('aria-label="Example trips"', 'aria-label="Beispieltouren"'),
+        ('aria-label="Footer"', 'aria-label="Fußzeile"'),
+    ]:
+        result = result.replace(en, de)
+    result = result.replace('<a href="/de" lang="de" hreflang="de">Deutsch</a>', '<a href="/" lang="en" hreflang="en">English</a>')
     result = result.replace('href="/" lang="en" hreflang="en" aria-current="page"', 'href="/" lang="en" hreflang="en"')
     result = result.replace('href="/de" lang="de" hreflang="de">DE', 'href="/de" lang="de" hreflang="de" aria-current="page">DE')
     return result
