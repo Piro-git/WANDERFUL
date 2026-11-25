@@ -124,7 +124,9 @@ button{font:inherit;color:inherit}
 .nav a{text-decoration:none;font-weight:800;font-size:.95rem;padding:.55em .85em;border-radius:999px;color:var(--ink)}
 .nav a:hover{background:color-mix(in srgb,var(--card) 70%,transparent)}
 .site-head .btn{min-height:44px;padding:.45em 1.1em;font-size:.95rem}
-@media (max-width:900px){.nav{display:none}.site-head .btn{margin-left:auto}}
+ .language-switch{display:flex;padding:3px;border-radius:999px;background:color-mix(in srgb,var(--ink) 10%,transparent);gap:2px;flex-shrink:0}.language-switch a{display:grid;place-items:center;min-width:38px;min-height:38px;border-radius:999px;text-decoration:none;font-size:.78rem;font-weight:900;color:var(--ink);transition:background .2s,box-shadow .2s}.language-switch a[aria-current]{background:var(--card);box-shadow:0 1px 4px #0002}.language-switch a:focus-visible{outline:2px solid currentColor;outline-offset:2px}@media (prefers-reduced-motion:reduce){.language-switch a{transition:none}}
+@media (max-width:900px){.nav{display:none}.language-switch{margin-left:auto}.site-head .btn{margin-left:0}}
+@media (max-width:480px){.site-head .btn{display:none}}
 @media (max-width:400px){.site-head .wrap{gap:10px}.logo{font-size:1rem;letter-spacing:.1em;gap:8px}.logo svg{width:28px;height:28px}.site-head .btn{font-size:.85rem;padding:.4em .85em}}
 
 /* ---------- hero ---------- */
@@ -637,8 +639,8 @@ footer p{flex-basis:100%;line-height:1.55}
       <a href="#along">Along the way</a>
       <a href="#ways">Hike, run, ride</a>
       <a href="#trust">Trust</a>
-      <a href="/de" lang="de" hreflang="de">Deutsch</a>
     </nav>
+    <nav class="language-switch" aria-label="Language"><a href="/" lang="en" hreflang="en" aria-current="page">EN</a><a href="/de" lang="de" hreflang="de">DE</a></nav>
     <a class="btn btn-sun" href="#waitlist">Get notified</a>
   </div>
 </header>

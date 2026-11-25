@@ -7,7 +7,8 @@
 """
 import base64
 import json
-from html import escape
+from html import escape, unescape
+from german import TRANSLATIONS, SCRIPT_TRANSLATIONS
 import os, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -102,6 +103,57 @@ assert 'fonts.googleapis' not in html and 'fonts.gstatic' not in html
 assert 'impressum.html' not in html and 'datenschutz.html' not in html and 'support.html' not in html
 open(os.path.join(OUT, 'index.html'), 'w').write(html)
 
+# The German homepage shares the complete layout and interactions with English.
+# Translate text nodes independently, leaving markup, SVGs and route data intact.
+def german_text(match):
+    text = match.group(0)
+    key = unescape(text.strip())
+    if key not in TRANSLATIONS:
+        return text
+    return text[:len(text) - len(text.lstrip())] + escape(TRANSLATIONS[key], quote=False) + text[len(text.rstrip()):]
+
+def translate_body(source):
+    parts = re.split(r'(<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>|<svg\b[^>]*>.*?</svg>|<[^>]+>)', source, flags=re.S | re.I)
+    for i, part in enumerate(parts):
+        if part.startswith('<script'):
+            # Keep the large route-data literal intact and localize UI script strings.
+            before, marker, after = part.partition('  const RT = ')
+            if marker:
+                data, newline, script = after.partition('\n')
+                route_data = json.loads(data.removesuffix(';'))
+                for shape in route_data.values():
+                    for route in shape.values():
+                        route['name'] = (route['name'].replace(' Loop', '-Runde').replace(' Ride', '-Radtour').replace('Hut Tour', 'Hüttentour').replace('Reintal Crossing', 'Reintal-Durchquerung').replace('Around the Wetterstein', 'Rund ums Wetterstein').replace(' to ', ' nach '))
+                        route['km'] = route['km'].replace('.', ',')
+                        route['place'] = route['place'].replace('Germany', 'Deutschland').replace('Austria', 'Österreich')
+                        route['cap'] = route['cap'].replace('Highest point', 'Höchster Punkt').replace(' at km ', ' bei km ').replace('steepest climb from km', 'steilster Anstieg ab km')
+                        for mark in route['marks']:
+                            mark['t'] = mark['t'].replace('Start/Finish', 'Start/Ziel').replace('Finish', 'Ziel')
+                        for day in route['days']:
+                            day['t'] = day['t'].replace(' to ', ' nach ')
+                            day['s'] = { 'Up past Ehrwalder Alm and Seebensee. Night at the hut.': 'Über Ehrwalder Alm und Seebensee. Übernachtung auf der Hütte.', 'Back past Seebensee, then over the Gatterl pass.': 'Zurück am Seebensee vorbei und über das Gatterl.', 'Down the Reintal and through the Partnach Gorge.': 'Durch das Reintal und die Partnachklamm hinab.', 'Through the Partnach Gorge and up the Reintal.': 'Durch die Partnachklamm und das Reintal hinauf.', 'Up to Knorrhütte, over the Gatterl, down past Ehrwalder Alm.': 'Zur Knorrhütte und über das Gatterl hinab zur Ehrwalder Alm.', 'Via Garmisch-Partenkirchen. Night in Mittenwald.': 'Über Garmisch-Partenkirchen. Übernachtung in Mittenwald.', 'Via Leutasch and the Gaistal valley.': 'Über Leutasch und das Gaistal.' }.get(day['s'], day['s'])
+                data = json.dumps(route_data, ensure_ascii=False, separators=(',', ':')) + ';'
+                for en, de in sorted(SCRIPT_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True):
+                    before = before.replace(en, de)
+                    script = script.replace(en, de)
+                part = before + marker + data + newline + script
+            parts[i] = part
+        elif not part.startswith('<'):
+            parts[i] = german_text(re.match(r'.*', part, re.S))
+    result = ''.join(parts)
+    for en, de in [('aria-label="Language"', 'aria-label="Sprache"'), ('aria-label="Sections"', 'aria-label="Abschnitte"'), ('placeholder="Your email"', 'placeholder="Deine E-Mail-Adresse"'), ('aria-label="Route type"', 'aria-label="Routentyp"'), ('aria-label="Activity"', 'aria-label="Aktivität"'), ('aria-label="Coming soon to the App Store"', 'aria-label="Bald im App Store"'), ('aria-label="Wave hello to Trail Buddy"', 'aria-label="Trail Buddy zuwinken"'), ('aria-label="Wanderful, back to top"', 'aria-label="Wanderful, nach oben"')]:
+        result = result.replace(en, de)
+    result = result.replace('href="/" lang="en" hreflang="en" aria-current="page"', 'href="/" lang="en" hreflang="en"')
+    result = result.replace('href="/de" lang="de" hreflang="de">DE', 'href="/de" lang="de" hreflang="de" aria-current="page">DE')
+    return result
+
+de_title = 'KI-Wander-App fürs iPhone | Wanderful'
+de_desc = 'Plane deine nächste Wanderung mit Wanderful: Beschreibe deinen Wunsch und entdecke eine Route auf kartierten Wegen.'
+de_head = head.replace('<html lang="en">', '<html lang="de">').replace(title, de_title).replace(desc, de_desc).replace(f'{SITE}/">', f'{SITE}/de">', 1).replace(f'content="{SITE}/"', f'content="{SITE}/de"')
+with open(os.path.join(OUT, 'de.html'), 'w', encoding='utf-8') as output:
+    output.write(de_head + translate_body(body) + '\n</body>\n</html>\n')
+
+
 # ---------- legal pages ----------
 def live(name):
     s = open(os.path.join(HERE, name)).read()
@@ -163,13 +215,6 @@ def publish_content(source_name, route, language, title, description, map_label,
 </html>
 ''')
 
-publish_content(
-    'de.html', '/de', 'de',
-    'KI-Wander-App fürs iPhone | Wanderful',
-    'Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.',
-    'Karte der Rundwanderung um den Eibsee mit markiertem Start- und Zielpunkt',
-    HOME_ALTERNATES,
-)
 publish_content(
     'plan-a-loop-hike.html', '/guides/plan-a-loop-hike', 'en',
     'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
