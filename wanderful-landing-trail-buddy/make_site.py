@@ -158,7 +158,7 @@ def translate_body(source):
     return result
 
 de_title = 'KI-Wander-App fürs iPhone | Wanderful'
-de_desc = 'Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.'
+de_desc = 'Wanderrouten mit KI planen: Sag, wo du startest, wie weit du gehen willst und wie viele Höhenmeter passen. Wanderful plant die Route auf echten Wegen. Fürs iPhone.'
 de_head = head.replace('<html lang="en">', '<html lang="de">').replace(title, de_title).replace(desc, de_desc).replace(f'{SITE}/">', f'{SITE}/de">', 1).replace(f'content="{SITE}/"', f'content="{SITE}/de"')
 with open(os.path.join(OUT, 'de.html'), 'w', encoding='utf-8') as output:
     output.write(de_head + translate_body(body) + '\n</body>\n</html>\n')
