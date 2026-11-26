@@ -99,11 +99,30 @@ def check_site(directory):
         switches = page.find('nav', **{'class': 'language-switch'})
         assert len(switches) == 1, f'Missing language switch: {route}'
         assert any(tag.get('aria-current') == 'page' and tag.get('lang') == current for tag in page.find('a')), f'Wrong selected language: {route}'
+    # Social previews, analytics and page weight on the pages people share and land on.
+    shared = ['/', '/de'] + [route for route in pages if route.startswith('/guides/')]
+    for route in shared:
+        page = pages[route]
+        images = [tag.get('content', '') for tag in page.find('meta', property='og:image')]
+        assert len(images) == 1 and images[0].startswith(ORIGIN + '/images/'), f'Missing share image: {route}'
+        assert artifact_path(directory, urlsplit(images[0]).path).is_file(), f'Share image file missing: {route}'
+        assert [tag.get('content') for tag in page.find('meta', property='og:url')] == [ORIGIN + route], f'Wrong og:url: {route}'
+        assert [tag.get('content') for tag in page.find('meta', name='twitter:card')] == ['summary_large_image'], f'Wrong card: {route}'
+    for route in pages:
+        assert pages[route].find('script', src='/_vercel/insights/script.js'), f'Missing analytics: {route}'
+    for route in ['/', '/de']:
+        html = artifact_path(directory, route).read_text(encoding='utf-8')
+        assert 'data:image/' not in html, f'Embedded image data on {route}'
+        assert len(html.encode()) < 400_000, f'Homepage HTML too large: {route}'
+    assert 'og-de.jpg' in (directory / 'de.html').read_text(encoding='utf-8')
+    keys = [file for file in directory.glob('*.txt') if file.stem == file.read_text().strip() and len(file.stem) == 32]
+    assert len(keys) == 1, 'Missing IndexNow key file'
+
     german = (directory / 'de.html').read_text(encoding='utf-8')
     for expected in ['Wohin geht’s heute?', 'Fragen und Antworten', 'Bitte prüfe deine E-Mail-Adresse.', 'Deine Wünsche verstanden', 'Stationen der Seebensee-Wanderung', 'Der türkisfarbene Drachensee']:
         assert expected in german, f'Missing German landing content: {expected}'
     assert 'Deutsche Startseite' in (directory / 'guides/plan-a-loop-hike.html').read_text(encoding='utf-8')
-    print(f'Checked {len(pages)} sitemap pages, canonical URLs, internal links, assets, and reciprocal language links.')
+    print(f'Checked {len(pages)} sitemap pages, canonical URLs, internal links, assets, language links, share images, analytics and page weight.')
 
 
 if __name__ == '__main__':
