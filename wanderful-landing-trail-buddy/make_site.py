@@ -14,6 +14,35 @@ import os, re, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1]
 SITE = 'https://getwanderful.app'
+# Vercel Web Analytics (cookieless). The project must have Web Analytics enabled in Vercel.
+ANALYTICS = ('<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>\n'
+             '<script defer src="/_vercel/insights/script.js"></script>')
+SOCIAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'social')
+# IndexNow lets Bing and other participating engines learn about new or changed URLs.
+# The key is public by design: engines verify it by fetching /<key>.txt from this site.
+INDEXNOW_KEY = '6f1d2c9a4b8e47d3a5c0e9f27b14d8a6'
+
+
+def social_meta(kind, title, description, url, language):
+    image = 'og-de.jpg' if language == 'de' else 'og-en.jpg'
+    alt = ('Wanderful: KI-Routenplaner fürs iPhone, mit Trail Buddy vor Bergen' if language == 'de'
+           else 'Wanderful: AI hiking route planner for iPhone, with Trail Buddy in front of mountains')
+    locale, other = ('de_DE', 'en_US') if language == 'de' else ('en_US', 'de_DE')
+    # Only the homepages exist in both languages.
+    alternate = f'<meta property="og:locale:alternate" content="{other}">\n' if kind == 'website' else ''
+    return f'''<meta property="og:type" content="{kind}">
+<meta property="og:site_name" content="Wanderful">
+<meta property="og:locale" content="{locale}">
+{alternate}<meta property="og:title" content="{escape(title)}">
+<meta property="og:description" content="{escape(description)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}/images/{image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{escape(alt)}">
+<meta name="twitter:card" content="summary_large_image">'''
+
+
 HOME_ALTERNATES = '\n'.join(
     f'<link rel="alternate" hreflang="{language}" href="{SITE}{path}">'
     for language, path in (('en', '/'), ('de', '/de'), ('x-default', '/'))
@@ -52,10 +81,13 @@ desc = ('Describe your hike, including where to start, how far to go and how muc
 title = 'AI Hiking Route Planner for iPhone | Wanderful'
 site_name = json.dumps({
     '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    'name': 'Wanderful',
-    'url': f'{SITE}/',
-})
+    '@graph': [
+        {'@type': 'WebSite', '@id': f'{SITE}/#website', 'name': 'Wanderful', 'url': f'{SITE}/',
+         'publisher': {'@id': f'{SITE}/#organization'}},
+        {'@type': 'Organization', '@id': f'{SITE}/#organization', 'name': 'Wanderful', 'url': f'{SITE}/',
+         'logo': f'{SITE}/images/wanderful-logo.png'},
+    ],
+}, ensure_ascii=False)
 head = f'''<!doctype html>
 <html lang="en">
 <head>
@@ -67,13 +99,9 @@ head = f'''<!doctype html>
 {HOME_ALTERNATES}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#c4e8db">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Wanderful">
-<meta property="og:title" content="{title}">
-<meta property="og:description" content="{desc}">
-<meta property="og:url" content="{SITE}/">
-<meta name="twitter:card" content="summary">
+{social_meta('website', title, desc, f'{SITE}/', 'en')}
 <script type="application/ld+json">{site_name}</script>
+{ANALYTICS}
 <link rel="preload" href="/fonts/nunito-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 {chr(10).join(faces)}
@@ -87,6 +115,8 @@ body = body.replace('href="impressum.html"', 'href="/impressum"').replace('href=
 # public page so browsers can defer loading them until they approach the viewport.
 images_dir = os.path.join(OUT, 'images')
 os.makedirs(images_dir, exist_ok=True)
+for source_name, published_name in (('og-en.jpg', 'og-en.jpg'), ('og-de.jpg', 'og-de.jpg'), ('logo-512.png', 'wanderful-logo.png')):
+    shutil.copyfile(os.path.join(SOCIAL, source_name), os.path.join(images_dir, published_name))
 
 def publish_photo(match):
     name, encoded = match.groups()
@@ -97,6 +127,36 @@ def publish_photo(match):
 
 body = re.sub(r'<img data-photo="([a-z-]+)" src="data:image/jpeg;base64,([^"]+)"', publish_photo, body)
 assert 'data-photo=' not in body
+
+# The app preview embeds nine route maps but shows one at a time. Publish them as
+# files so the page downloads only the visible map, and fetch the rest once a
+# visitor reaches for the route or activity switches.
+route_dir = os.path.join(images_dir, 'routes')
+os.makedirs(route_dir, exist_ok=True)
+
+def publish_route_maps(match):
+    route_data = json.loads(match.group(1))
+    for shape, activities in route_data.items():
+        for activity, route in activities.items():
+            filename = f'{shape}-{activity}.jpg'
+            with open(os.path.join(route_dir, filename), 'wb') as route_map:
+                route_map.write(base64.b64decode(route['img'].removeprefix('data:image/jpeg;base64,'), validate=True))
+            route['img'] = f'/images/routes/{filename}'
+    return '  const RT = ' + json.dumps(route_data, ensure_ascii=False, separators=(',', ':')) + ';'
+
+body, route_tables = re.subn(r'^  const RT = (.*);$', publish_route_maps, body, flags=re.M)
+assert route_tables == 1 and 'data:image/' not in body
+warm_maps = '''  renderDemo(false);
+  let mapsWarm = false;
+  const warmMaps = () => {
+    if (mapsWarm || !RT) return;
+    mapsWarm = true;
+    Object.values(RT).forEach(shape => Object.values(shape).forEach(route => { new Image().src = route.img; }));
+  };
+  $$('.seg2').forEach(g => ['pointerenter', 'focusin', 'touchstart'].forEach(t => g.addEventListener(t, warmMaps, { once: true, passive: true })));
+'''
+assert body.count('  renderDemo(false);\n') == 1 and body.count('<img id="dtMap" alt=""') == 1
+body = body.replace('  renderDemo(false);\n', warm_maps).replace('<img id="dtMap" alt=""', '<img id="dtMap" alt="" loading="lazy"')
 
 html = head + body + '\n</body>\n</html>\n'
 assert 'fonts.googleapis' not in html and 'fonts.gstatic' not in html
@@ -159,7 +219,10 @@ def translate_body(source):
 
 de_title = 'KI-Wander-App fürs iPhone | Wanderful'
 de_desc = 'Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.'
-de_head = head.replace('<html lang="en">', '<html lang="de">').replace(title, de_title).replace(desc, de_desc).replace(f'{SITE}/">', f'{SITE}/de">', 1).replace(f'content="{SITE}/"', f'content="{SITE}/de"')
+de_head = (head.replace(social_meta('website', title, desc, f'{SITE}/', 'en'), social_meta('website', de_title, de_desc, f'{SITE}/de', 'de'))
+           .replace('<html lang="en">', '<html lang="de">').replace(title, de_title).replace(desc, de_desc)
+           .replace(f'{SITE}/">', f'{SITE}/de">', 1))
+assert 'og-de.jpg' in de_head and 'og-en.jpg' not in de_head and f'content="{SITE}/"' not in de_head
 with open(os.path.join(OUT, 'de.html'), 'w', encoding='utf-8') as output:
     output.write(de_head + translate_body(body) + '\n</body>\n</html>\n')
 
@@ -173,7 +236,7 @@ def live(name):
     s = s.replace(' <mark>[Bestätigen: Vertrag zur Auftragsverarbeitung mit Superwall und Grundlage der Übermittlung in die USA.]</mark>', '')
     s = s.replace('<meta name="robots" content="noindex">\n', '')
     path = os.path.splitext(name)[0]
-    s = s.replace('</head>', f'<link rel="canonical" href="{SITE}/{path}">\n</head>')
+    s = s.replace('</head>', f'<link rel="canonical" href="{SITE}/{path}">\n{ANALYTICS}\n</head>')
     s = s.replace('<link rel="stylesheet" href="legal.css">', '<link rel="stylesheet" href="/legal.css">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
     s = s.replace('href="index.html"', 'href="/"').replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="support.html"', 'href="/support"')
     assert '.html"' not in s, re.findall(r'href="[^"]*\.html"', s)
@@ -220,7 +283,9 @@ def publish_content(source_name, route, language, title, description, map_label=
 <meta name="description" content="{escape(description)}">
 <link rel="canonical" href="{SITE}{route}">
 {alternates}
+{social_meta('article', title, description, SITE + route, language)}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{ANALYTICS}
 <link rel="stylesheet" href="/legal.css">
 <link rel="stylesheet" href="/content.css">
 </head>
@@ -266,6 +331,7 @@ open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
   ]
 }
 ''')
+open(os.path.join(OUT, f'{INDEXNOW_KEY}.txt'), 'w').write(INDEXNOW_KEY + '\n')
 open(os.path.join(OUT, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
 open(os.path.join(OUT, 'sitemap.xml'), 'w').write(f'''<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
