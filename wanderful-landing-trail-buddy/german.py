@@ -61,7 +61,7 @@ Hike|Wandern
 Run|Laufen
 Ride|Radfahren
 The preview starts with a mapped Eibsee loop. Switch the route type or activity to see more examples on OpenStreetMap paths. Moving times are estimates.|Die Vorschau zeigt zunächst eine Eibsee-Runde. Wähle Routentyp oder Aktivität für weitere Beispiele auf OpenStreetMap-Wegen. Die Gehzeiten sind geschätzt.
-Learn how to plan a loop hike|Im englischen Ratgeber mehr über die Planung von Rundtouren erfahren
+Learn how to plan a loop hike|So planst du eine Rundwanderung
 Fits the time you have|Passt in deinen Tag
 An hour before dinner or a whole Saturday. Your route fits your day.|Eine Stunde vor dem Abendessen oder ein ganzer Samstag: Plane passend zu deiner Zeit.
 Remembers how you like it|Merkt sich deine Vorlieben
@@ -142,7 +142,7 @@ A wish like “quiet paths” stays a wish until the data backs it. If something
 I’d rather tell you “I don’t know” than guess about your safety.|Bei Fragen zu deiner Sicherheit sage ich lieber „Ich weiß es nicht“, als zu raten.
 Built on open data:|Auf Basis offener Daten:
 Use Wanderful to plan. Check the weather, local rules and trail conditions before you start.|Nutze Wanderful zur Planung. Prüfe vor dem Start das Wetter, die örtlichen Regeln und den Wegzustand.
-See how to check a planned route|So prüfst du eine geplante Route (englischer Ratgeber)
+See how to check a planned route|So prüfst du eine geplante Route
 Questions|Fragen und Antworten
 Does the AI make up the route?|Erfindet die KI die Route?
 No. AI reads what you asked for and researches places. The route itself is calculated by a routing engine on mapped paths, and distance, time and climb come from that calculation.|Nein. Die KI versteht deine Anfrage und recherchiert Orte. Eine Routing-Engine berechnet die Route auf kartierten Wegen sowie Strecke, Dauer und Höhenmeter.
@@ -158,8 +158,9 @@ Wanderful for iPhone|Wanderful fürs iPhone
 Your next favourite trail is one sentence away.|Deine nächste Lieblingstour beginnt mit einem Satz.
 Be among the first to try it. Leave your email and we’ll tell you the day Wanderful lands in the App Store.|Sei bei den Ersten dabei. Hinterlasse deine E-Mail-Adresse und wir informieren dich zum Start im App Store.
 How it works|So funktioniert’s
-Loop hike guide|Rundwanderung planen (Englisch)
-Check an AI hiking route|KI-Wanderroute prüfen (Englisch)
+Loop hike guide|Rundwanderung planen
+Komoot and AllTrails AI|Komoot und AllTrails mit KI
+Check an AI hiking route|KI-Wanderroute prüfen
 OpenStreetMap contributors|OpenStreetMap-Mitwirkende
 '''
 TRANSLATIONS = dict(line.split('|', 1) for line in COPY.strip().splitlines())

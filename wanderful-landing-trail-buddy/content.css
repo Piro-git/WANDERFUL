@@ -129,3 +129,32 @@
     grid-template-columns: 1fr;
   }
 }
+
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.compare > div {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+
+.compare h3 {
+  margin-top: 0;
+}
+
+.compare dt {
+  margin-top: 10px;
+  font-size: .8rem;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+
+.compare dd {
+  margin: 2px 0 0;
+}

@@ -212,6 +212,10 @@ def translate_body(source):
         ('aria-label="Footer"', 'aria-label="Fußzeile"'),
     ]:
         result = result.replace(en, de)
+    for en_route, de_route in (('/guides/plan-a-loop-hike', '/ratgeber/rundwanderung-planen'),
+                               ('/guides/check-ai-hiking-route', '/ratgeber/ki-wanderroute-pruefen'),
+                               ('/guides/komoot-alltrails-ai', '/ratgeber/komoot-alltrails-ki')):
+        result = result.replace(f'href="{en_route}', f'href="{de_route}')
     result = result.replace('<a href="/de" lang="de" hreflang="de">Deutsch</a>', '<a href="/" lang="en" hreflang="en">English</a>')
     result = result.replace('href="/" lang="en" hreflang="en" aria-current="page"', 'href="/" lang="en" hreflang="en"')
     result = result.replace('href="/de" lang="de" hreflang="de">DE', 'href="/de" lang="de" hreflang="de" aria-current="page">DE')
@@ -294,17 +298,41 @@ def publish_content(source_name, route, language, title, description, map_label=
 </html>
 ''')
 
-publish_content(
-    'plan-a-loop-hike.html', '/guides/plan-a-loop-hike', 'en',
-    'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
-    'Choose a trailhead, set a distance and climbing limit, and check your route before setting out. Follow a mapped Eibsee loop example.',
-    'Map of the Eibsee loop with its shared start and finish marked',
-)
-publish_content(
-    'check-ai-hiking-route.html', '/guides/check-ai-hiking-route', 'en',
-    'Can AI Plan a Hike? How to Check an AI-Generated Route | Wanderful',
-    'Check an AI hiking route for a misplaced start, a closed trail, and a finish time that leaves room for stops. Follow three worked examples.',
-)
+# Each guide exists in English and German; the pairs link to each other as language versions.
+GUIDES = [
+    {'en': ('plan-a-loop-hike.html', '/guides/plan-a-loop-hike',
+            'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
+            'Choose a trailhead, set a distance and climbing limit, and check your route before setting out. Follow a mapped Eibsee loop example.',
+            'Map of the Eibsee loop with its shared start and finish marked'),
+     'de': ('rundwanderung-planen.html', '/ratgeber/rundwanderung-planen',
+            'Rundwanderung planen: nach Strecke und Höhenmetern | Wanderful',
+            'Wähle einen Startpunkt, leg Streckenbereich und Höhenmeter-Grenze fest und prüfe die Route vor dem Start. Mit kartiertem Beispiel am Eibsee.',
+            'Karte der Eibsee-Runde mit gemeinsamem Start- und Zielpunkt')},
+    {'en': ('check-ai-hiking-route.html', '/guides/check-ai-hiking-route',
+            'Can AI Plan a Hike? How to Check an AI-Generated Route | Wanderful',
+            'Check an AI hiking route for a misplaced start, a closed trail, and a finish time that leaves room for stops. Follow three worked examples.',
+            None),
+     'de': ('ki-wanderroute-pruefen.html', '/ratgeber/ki-wanderroute-pruefen',
+            'Kann KI eine Wanderung planen? KI-Wanderroute prüfen | Wanderful',
+            'Prüfe eine KI-Wanderroute auf einen falschen Startpunkt, gesperrte Wege und eine zu knappe Zeitplanung. Mit drei durchgerechneten Beispielen.',
+            None)},
+    {'en': ('komoot-alltrails-ai.html', '/guides/komoot-alltrails-ai',
+            'Komoot in ChatGPT vs AllTrails in Claude: AI Hike Planning | Wanderful',
+            'What Komoot’s ChatGPT app and AllTrails in Claude do with a hiking request, where their routes come from, and when to calculate your own.',
+            None),
+     'de': ('komoot-alltrails-ki.html', '/ratgeber/komoot-alltrails-ki',
+            'Komoot mit ChatGPT, AllTrails mit Claude: KI-Wanderplanung | Wanderful',
+            'Was Komoots ChatGPT-App und AllTrails in Claude aus einer Wanderanfrage machen, woher die Routen kommen und wann du besser selbst berechnest.',
+            None)},
+]
+for guide in GUIDES:
+    alternates = '\n'.join(
+        f'<link rel="alternate" hreflang="{language}" href="{SITE}{guide[source][1]}">'
+        for language, source in (('en', 'en'), ('de', 'de'), ('x-default', 'en'))
+    )
+    for language in ('en', 'de'):
+        source_name, route, page_title, description, map_label = guide[language]
+        publish_content(source_name, route, language, page_title, description, map_label, alternates)
 shutil.copy(os.path.join(HERE, 'content.css'), os.path.join(OUT, 'content.css'))
 
 # ---------- hosting config ----------
@@ -342,6 +370,10 @@ open(os.path.join(OUT, 'sitemap.xml'), 'w').write(f'''<?xml version="1.0" encodi
   <url><loc>{SITE}/de</loc></url>
   <url><loc>{SITE}/guides/plan-a-loop-hike</loc></url>
   <url><loc>{SITE}/guides/check-ai-hiking-route</loc></url>
+  <url><loc>{SITE}/guides/komoot-alltrails-ai</loc></url>
+  <url><loc>{SITE}/ratgeber/rundwanderung-planen</loc></url>
+  <url><loc>{SITE}/ratgeber/ki-wanderroute-pruefen</loc></url>
+  <url><loc>{SITE}/ratgeber/komoot-alltrails-ki</loc></url>
 </urlset>
 ''')
 print('site written to', OUT, sorted(os.listdir(OUT)))
