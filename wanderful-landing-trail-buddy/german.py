@@ -160,6 +160,7 @@ Be among the first to try it. Leave your email and we’ll tell you the day Wand
 How it works|So funktioniert’s
 Loop hike guide|Rundwanderung planen
 Komoot and AllTrails AI|Komoot und AllTrails mit KI
+All guides|Alle Ratgeber
 Check an AI hiking route|KI-Wanderroute prüfen
 OpenStreetMap contributors|OpenStreetMap-Mitwirkende
 '''
