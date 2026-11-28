@@ -1,6 +1,7 @@
 # Handoff: world engine bench
 
-Branch: `codex/global-engine-bench` (reviewed against `main` at `c5415c9`).
+Branch: `codex/global-engine-bench` (reviewed against `main` at `c5415c9`; `main` at `c6cf50c`
+merged in for the final review on 2026-11-28).
 
 ## Goal
 
@@ -69,7 +70,8 @@ instead of to the area the bench happened to cover (13 German cases, 8 in the Ha
   These are measurements around the selected stops. Retry the same itineraries under another
   profile or provider to measure how much of the observed difference comes from the routing profile.
 - Options to evaluate (a decision for the owner):
-  1. A GraphHopper plan with the `hike` profile or custom models (paid).
+  1. A GraphHopper plan or setup that offers the `hike` profile or custom models (check
+     availability, cost and terms; not measured here).
   2. A second routing provider with a hiking profile that uses `sac_scale` trails (for example
      openrouteservice `foot-hiking`). Its quota, licence and trail limits have to be checked first.
   3. Self-hosted GraphHopper with the `hike` profile (open source; needs a large server for the
@@ -93,6 +95,12 @@ instead of to the area the bench happened to cover (13 German cases, 8 in the Ha
 - Route acceptance: 10/10.
 - The backend build passed (584 files). The full suite passed 2,448 tests, with 18 skips, in a
   worktree without spaces. Two Python fixture tests in the original checkout hit URL-encoded spaces.
+- Final review on 2026-11-28 after merging `main` `c6cf50c` (Node 22, no credentials, no provider
+  calls): build 586 files without failures; full backend suite 2,453 passed, 0 failed, 18 skipped
+  (the same `main` alone: 2,446 passed, 0 failed, 18 skipped); engine bench fixtures 11/11; route
+  acceptance 10/10; `configure-research-app.js --check` passed; `--dry-run` for both suites passed.
+- The PR changes only bench files, its test and this handoff. The deployed API does not import
+  them, and `vercel.json`, `package.json` and the lockfile are unchanged.
 - The complete live baseline remains pending.
 
 ## Continuation

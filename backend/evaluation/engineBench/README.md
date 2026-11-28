@@ -52,6 +52,10 @@ canyon and urban fringe. Each case names its `region` and `landscape`; the repor
 regions by routed share and uses a measured street share to break ties. A partial run reports
 provisional metrics. A remaining tie or unavailable tie-break data leaves the weakest region open.
 
+The stop names, OSM ids and coordinates in both case files come from OpenStreetMap
+(© OpenStreetMap contributors, ODbL) via Nominatim. They are fixed benchmark inputs, not verified
+routes, trailheads or access claims.
+
 The runner saves a checkpoint after each measured case. Sustained rate limiting pauses the run
 and leaves the interrupted case pending. To continue, repeat the original case selectors,
 Overpass mode and provider mode with `--resume <results dir>`:
