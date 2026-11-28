@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: route weather UX / `claude/route-weather-ux` (based on `claude/launch-v1-scope`)
-- Status: ready for review; feature flag still off
+- Status: merged onto current main through `codex/route-weatherkit-v1` (2026-11-28); see `docs/handoff/route-weatherkit-v1.md`. The notes below describe the original branch, before main's route detail redesign.
 - Last writer: local; handed off
 - Goal: make route weather part of the trip plan instead of an on-demand widget.
 

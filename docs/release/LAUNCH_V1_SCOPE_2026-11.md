@@ -1,7 +1,8 @@
-# Launch V1 scope — owner decision 2026-11-01
+# Launch V1 scope — owner decision 2026-11-01, updated 2026-11-28
 
 Status: **scope decided; release NO-GO until every gate below closes.**
-Base reviewed: `main` @ `81ef09b`. This document supersedes the feature-boundary
+Base reviewed: `main` @ `81ef09b`; the route weather section was re-checked against
+`main` @ `1a45d4e` when it was merged (2026-11-28). This document supersedes the feature-boundary
 parts of `CURRENT_RELEASE_CHECKLIST_2026-09-15.md`, `RELEASE_GATE_MATRIX.md` and
 `RELEASE_BLOCKERS_V1.json` (their "keep disabled" dispositions described an earlier
 reduced V1). Their evidence rules still apply.
@@ -114,27 +115,36 @@ Decided 2026-11-01: route weather uses **Apple WeatherKit on the device**
 (`backend/src/weather`) is no longer called by the app; its PostgreSQL cache was
 not admissible for public load (`docs/handoffs/route-weather-fleet-20260930.md`).
 
+- On `main`'s redesigned route detail the weather is the "Weather" tile under
+  "Before you go"; it opens a sheet with the weather card. The card loads the forecast
+  when it opens and a start exists; it makes no request before that.
 - One start time per route: the Home "Plan for a date" choice is carried to the route
   detail and saved with the route; without one, the card offers Today / Tomorrow /
-  next weekend day / Other time. Weather and local reports use the same start.
-- The forecast loads automatically for that start. WeatherKit samples start, halfway
+  next weekend day / Other time. Weather, local reports and the sunset tile use the
+  same start; a forecast for another start is discarded.
+- The forecast is for that start. WeatherKit samples start, halfway
   and finish by route distance; each trip hour uses the point the mapped pace reaches
   then. The card leads with one plain sentence (rain likely from about …, dry,
   showers possible), temperature range, notable gusts and high UV, then an hourly
   strip, sunset versus the planned finish, and per-point details. Thresholds describe
   forecast numbers only (likely ≥ 50 %, possible ≥ 25 %, gusts ≥ 40/60 km/h, UV ≥ 6).
-- With a fresh forecast, the packing list shows forecast reminders (rain shell,
-  warm layer, extra water, windproof layer, headlamp after dark, sun protection);
-  it adds no list items.
+- With a fresh forecast, `main`'s packing list (`PreparationRouteContext`) reads
+  the WeatherKit hours: temperature range, sustained wind, hourly precipitation and
+  where rain starts along the route. The branch's separate packing-hint section was
+  dropped as redundant.
 - Apple Weather mark and legal link are shown next to the data, as WeatherKit's
   attribution rules require.
 - Only the three sampled coordinates, the trip window and a sunrise/sunset request
-  for the start point reach Apple; the About data-flow list discloses this.
+  for the start point reach Apple; the About data-flow list discloses this, and
+  lists it only while `ROUTE_WEATHER_ENABLED` is on.
 - `routeWeatherAvailable` now depends only on `ROUTE_WEATHER_ENABLED`, not on the
   backend. The flag stays `false` in tracked configuration until the paid team's
   App ID has the WeatherKit capability and App Service enabled; the Debug and
   Release entitlements already request `com.apple.developer.weatherkit`. The free
   Personal Team lane cannot use WeatherKit.
+- Open review point before switching on: the tile shows a temperature range and
+  rain or wind from WeatherKit without the Apple Weather mark; the mark and legal
+  link are in the sheet. Check Apple's current attribution rules then.
 - Acceptance: live forecast on a signed device build, light and dark attribution
   mark, offline/error state, App Privacy reconciliation (location sent to Apple
   for the forecast). Decide later whether to remove the unused backend weather
@@ -164,6 +174,20 @@ auto-pause).
 3. `claude/onboarding-v2` becomes the V1 onboarding, with the Sign in with Apple
    step hidden while accounts are deferred and the avatar step resolved before
    release (final artwork or no avatar step).
+
+## Owner decisions 2026-11-28
+
+1. Route weather stays in V1 but is switched on only after the paid Apple Developer
+   account exists (WeatherKit capability on the App ID). Until then the code ships
+   behind `ROUTE_WEATHER_ENABLED=false`.
+2. Everything that costs money is bought shortly before launch: Apple Developer
+   Program, a GraphHopper plan that allows commercial production use (the free plan
+   is not cleared for it), and the paid hosting tiers above.
+3. GitHub stays on the free plan; changes are tested locally before each merge
+   (`AGENTS.md`, "Test locally before every merge"). CI now runs on Linux.
+4. Expanding the self-hosted OSM place copy beyond Lower Saxony, Saxony-Anhalt and
+   Thuringia can wait until after launch; outside it the planner falls back to
+   Geoapify, Wikidata and Overpass. The launch bar is "it works", not "complete".
 
 ## Findings to fix outside this scope
 

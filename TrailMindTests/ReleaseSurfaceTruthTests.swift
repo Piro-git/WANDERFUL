@@ -141,8 +141,7 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         let view = try String(contentsOf: repository.appendingPathComponent("TrailMind/Views/Route/RouteDetailView.swift"), encoding: .utf8)
         // The weather tile and its forecast sheet are both behind the validated release gate.
         XCTAssertTrue(view.contains("showsWeather: TrailMindBackendConfiguration.routeWeatherEnabled(),"))
-        XCTAssertTrue(view.contains("if TrailMindBackendConfiguration.routeWeatherEnabled() {
-                    RouteWeatherCard(route: route, start: $tripStart"))
+        XCTAssertTrue(view.contains("if TrailMindBackendConfiguration.routeWeatherEnabled() {\n                    RouteWeatherCard(route: route, start: $tripStart"))
         let security = try String(contentsOf: repository.appendingPathComponent("TrailMind/Services/AppAttestService.swift"), encoding: .utf8)
         // WeatherKit runs on the device: the gate is the signed flag alone.
         XCTAssertTrue(security.contains("configuration(bundle: bundle)?.routeWeatherAvailable == true"))

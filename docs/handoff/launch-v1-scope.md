@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: launch V1 scope / `claude/launch-v1-scope`
-- Status: in progress
+- Status: merged onto current main through `codex/route-weatherkit-v1` (2026-11-28); see `docs/handoff/route-weatherkit-v1.md`. The notes below describe the original branch, before main's route detail redesign.
 - Last writer: local; handed off
 - Goal: record the owner's V1 feature decisions and implement the resulting launch work.
 
@@ -33,11 +33,10 @@
 
 ## Remaining and next action
 
-1. Integrate `claude/onboarding-v2`: hide the Apple sign-in step, resolve the
-   avatar step, update the location purpose string and privacy copy for near-me planning.
-2. Superwall: restore/manage subscription outside the paywall, offline behavior
-   of the route gate.
-3. Fix red CI planner tests, the accessibility test above and the OSM refresh token.
+Status 2026-11-28: onboarding v2 (`codex/onboarding-v2-launch`) and the
+Superwall restore/manage and offline work (`codex/superwall-profile-restore`) are
+separate task branches. The CI planner tests were fixed on main; the OSM refresh
+waits for the GitHub Actions minutes to reset.
 
 ## Continuation
 
