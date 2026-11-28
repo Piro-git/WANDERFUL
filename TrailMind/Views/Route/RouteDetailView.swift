@@ -256,7 +256,8 @@ struct RouteDetailView: View {
     @State private var checkedConditions: RouteLocalConditions?
     @State private var recheckTask: Task<Void, Never>?
     @State private var recheckError: String?
-    @State private var recheckDate = Date.now
+    /// One planned start shared by the weather forecast, local reports and daylight.
+    @State private var tripStart: Date?
     @State private var exportFlow = GPXExportFlow()
     @State private var activeGuidance: ActiveRouteGuidance?
     @State private var showsTerrainPreview = false
@@ -285,12 +286,15 @@ struct RouteDetailView: View {
     init(
         route: TrailRoute,
         researchPresentation: ResearchRoutePresentation? = nil,
+        plannedStartAt: Date? = nil,
         gpxService: any GPXService = DefaultGPXService(),
         photoService: RouteCardStopPhotoService = .shared
     ) {
         self.route = route
         self.photoService = photoService
-        _recheckDate = State(initialValue: PlanningEvidenceDate.parse(route.localConditions?.visitTime) ?? .now)
+        // One start for the trip: the saved route's, the planner's, or the reports' visit time.
+        _tripStart = State(initialValue: route.plannedStartAt ?? plannedStartAt
+            ?? PlanningEvidenceDate.parse(route.localConditions?.visitTime))
         self.researchPresentation = researchPresentation
         self.gpxService = gpxService
         presentation = RouteDetailPresentation(route: route)
@@ -331,7 +335,7 @@ struct RouteDetailView: View {
             if presentation.allowsProductionActions {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        Task { await appModel.savedRoutes.toggle(route) }
+                        Task { await appModel.savedRoutes.toggle(routeWithTripStart) }
                     } label: {
                         if appModel.savedRoutes.pendingRouteIDs.contains(route.id) {
                             ProgressView()
@@ -407,6 +411,14 @@ struct RouteDetailView: View {
             }
             .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
+        .task(id: tripStart) {
+            // A forecast for another start must not feed the weather tile or the packing list.
+            if let forecast = weatherForecast, forecast.plannedStartAt != tripStart { weatherForecast = nil }
+            // Keep a saved route's planned start; the pause coalesces date picker changes.
+            guard tripStart != route.plannedStartAt, appModel.savedRoutes.isSaved(route) else { return }
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            await appModel.savedRoutes.save(routeWithTripStart)
+        }
         .fullScreenCover(isPresented: $showsTerrainPreview) {
             RouteTerrainPreviewView(route: route)
         }
@@ -433,7 +445,8 @@ struct RouteDetailView: View {
         .sheet(isPresented: $showsWeather) {
             detailSheet(title: copy.text("Weather", "Wetter"), isPresented: $showsWeather) {
                 if TrailMindBackendConfiguration.routeWeatherEnabled() {
-                    RouteWeatherCard(route: route, initialForecast: weatherForecast, onForecast: { weatherForecast = $0 })
+                    RouteWeatherCard(route: route, start: $tripStart, initialForecast: weatherForecast,
+                                     onForecast: { weatherForecast = $0 })
                 }
             }
         }
@@ -446,6 +459,12 @@ struct RouteDetailView: View {
             premiumAccess.recordVerifiedRouteViewed(route)
         }
         .task(id: route.path.first) { await resolveRouteTimeZone() }
+    }
+
+    private var routeWithTripStart: TrailRoute {
+        var updated = route
+        updated.plannedStartAt = tripStart
+        return updated
     }
 
     private var guidanceEligibility: RouteGuidanceEligibility {
@@ -754,7 +773,8 @@ struct RouteDetailView: View {
     private var localConditionsCheck: some View {
         VStack(alignment: .leading, spacing: 12) {
             RouteLocalConditionsView(conditions: currentConditions)
-            DatePicker("Check for", selection: $recheckDate, displayedComponents: [.date, .hourAndMinute])
+            DatePicker("Check for", selection: Binding(get: { tripStart ?? .now }, set: { tripStart = $0 }),
+                       displayedComponents: [.date, .hourAndMinute])
                 .accessibilityIdentifier("route.conditions.date")
             Button(recheckTask == nil ? "Check local reports again" : "Checking local reports…") {
                 recheckTask = Task {
@@ -762,10 +782,10 @@ struct RouteDetailView: View {
                     do {
                         guard let client = DynamicResearchPlanningClientFactory.makeDefault() else { throw OutdoorAdventurePlanningClientFailure.unavailable }
                         try client.validateConfiguration()
-                        let evidence = try await client.recheck(route: route, plannedStartAt: recheckDate)
+                        let evidence = try await client.recheck(route: route, plannedStartAt: tripStart ?? .now)
                         checkedConditions = evidence; recheckError = nil
                         if appModel.savedRoutes.isSaved(route) {
-                            var updated = route; updated.localConditions = evidence
+                            var updated = routeWithTripStart; updated.localConditions = evidence
                             await appModel.savedRoutes.save(updated)
                         }
                     } catch is CancellationError { }
@@ -805,8 +825,7 @@ struct RouteDetailView: View {
     /// Sunset at the route start on the planned day, or today when no day is set.
     private var daylightSummary: RouteDaylightSummary? {
         guard let start = route.path.first else { return nil }
-        let planned = weatherForecast.flatMap { PlanningEvidenceDate.parse($0.plannedStartAt) }
-            ?? PlanningEvidenceDate.parse(currentConditions?.visitTime)
+        let planned = tripStart ?? PlanningEvidenceDate.parse(currentConditions?.visitTime)
         let date = planned ?? .now
         guard let resolved = routeTimeZone, resolved.start == start else { return nil }
         let zone = resolved.zone

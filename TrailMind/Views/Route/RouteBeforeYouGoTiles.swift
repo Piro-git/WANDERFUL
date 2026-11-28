@@ -137,15 +137,18 @@ struct RouteWeatherTile: View {
     let action: () -> Void
 
     private var available: RouteWeather? {
-        guard let forecast, forecast.state == .available, forecast.isFresh(at: .now), !forecast.samples.isEmpty else { return nil }
+        guard let forecast, forecast.state == .available, forecast.isFresh(at: .now), !forecast.hours.isEmpty else { return nil }
         return forecast
     }
+
+    /// Hourly values along the route, each at the point the mapped pace reaches in that hour.
+    private func conditions(_ forecast: RouteWeather) -> [RouteWeather.Conditions] { forecast.hours.map(\.conditions) }
 
     private var tone: RouteDetailInsights.WeatherTone {
         guard let available else { return .fair }
         return RouteDetailInsights.weatherTone(
-            maximumPrecipitationMmPerHour: available.samples.map(\.precipitationMaxMmPerHour).max() ?? 0,
-            maximumWindKmh: available.samples.map(\.windMaxKmh).max() ?? 0)
+            maximumPrecipitationMmPerHour: conditions(available).map(\.precipitationMm).max() ?? 0,
+            maximumWindKmh: conditions(available).map(\.windKmh).max() ?? 0)
     }
 
     private var colors: [Color] {
@@ -169,8 +172,8 @@ struct RouteWeatherTile: View {
             VStack(alignment: .leading, spacing: 6) {
                 TileLabel(text: title)
                 if let available {
-                    let low = available.samples.map(\.temperatureMinC).min() ?? 0
-                    let high = available.samples.map(\.temperatureMaxC).max() ?? 0
+                    let low = conditions(available).map(\.temperatureC).min() ?? 0
+                    let high = conditions(available).map(\.temperatureC).max() ?? 0
                     Text("\(Int(low.rounded()))–\(Int(high.rounded()))°")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                         .monospacedDigit()
@@ -210,7 +213,7 @@ struct RouteWeatherTile: View {
     }
 
     private var title: String {
-        guard let available, let start = PlanningEvidenceDate.parse(available.plannedStartAt) else {
+        guard let available, let start = available.plannedStartAt else {
             return copy.text("Weather", "Wetter")
         }
         let day = start.formatted(.dateTime.weekday(.abbreviated).locale(copy.language.locale))
@@ -218,8 +221,8 @@ struct RouteWeatherTile: View {
     }
 
     private func detail(_ forecast: RouteWeather) -> String {
-        let rain = forecast.samples.map(\.precipitationMaxMmPerHour).max() ?? 0
-        let wind = forecast.samples.map(\.windMaxKmh).max() ?? 0
+        let rain = conditions(forecast).map(\.precipitationMm).max() ?? 0
+        let wind = conditions(forecast).map(\.windKmh).max() ?? 0
         if rain >= 0.1 {
             return copy.text("Rain up to ", "Regen bis ")
                 + rain.formatted(.number.precision(.fractionLength(1)).locale(copy.language.locale)) + " mm/h"

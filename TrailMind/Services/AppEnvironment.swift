@@ -259,7 +259,8 @@ nonisolated struct WanderfulAppConfiguration: Equatable, Sendable {
         signedIdentity.appAttestEnvironment
     }
 
-    var routeWeatherAvailable: Bool { features.routeWeather && backend.isAvailable }
+    /// Route weather comes from Apple WeatherKit on the device, so it needs only its flag.
+    var routeWeatherAvailable: Bool { features.routeWeather }
 
     var diagnostics: WanderfulEnvironmentDiagnostics {
         let backendAvailable = backend.isAvailable

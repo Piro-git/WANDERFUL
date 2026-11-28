@@ -353,11 +353,11 @@ enum TrailMindBackendConfiguration {
         #endif
     }
 
-    /// Route weather needs the signed flag and a backend the weather client can
-    /// reach. The owner phone lane reaches its backend outside `backend`.
+    /// Route weather comes from Apple WeatherKit on the device, so it needs only the
+    /// signed flag, not a backend. Live forecasts also need the App ID's WeatherKit
+    /// capability, which requires the paid developer account.
     nonisolated static func routeWeatherEnabled(bundle: Bundle = .main) -> Bool {
-        guard let configuration = configuration(bundle: bundle), configuration.features.routeWeather else { return false }
-        return configuration.backend.isAvailable || baseURL(bundle: bundle) != nil
+        configuration(bundle: bundle)?.routeWeatherAvailable == true
     }
 
     nonisolated static func outdoorEvidenceEnabled(bundle: Bundle = .main) -> Bool {

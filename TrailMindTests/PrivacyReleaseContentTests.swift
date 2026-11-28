@@ -340,7 +340,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
             TrailMindAboutAccessibilityID.creditsSection,
             "about.data.footer"
         ] + TrailMindAboutContent.currentCapabilityItems.map(\.id)
-            + TrailMindAboutContent.dataFlowItems.map(\.id)
+            + TrailMindAboutContent.allDataFlowItems.map(\.id)
             + TrailMindAboutContent.planningBoundaryItems.map(\.id)
             + [TrailMindAboutContent.mapDisplayItem.id]
             + TrailMindAboutContent.credits.map(\.id)
@@ -351,7 +351,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
     }
 
     private func dataFlowDetail(id: String) throws -> String {
-        try XCTUnwrap(TrailMindAboutContent.dataFlowItems.first { $0.id == id }).detail
+        try XCTUnwrap(TrailMindAboutContent.allDataFlowItems.first { $0.id == id }).detail
     }
 
     private func currentCapabilityDetail(id: String) throws -> String {
