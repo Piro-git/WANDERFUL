@@ -1,5 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "fra1"
+  ],
   "buildCommand": "npm run build && mkdir -p public && printf '%s\\n' 'User-agent: *' 'Disallow: /' > public/robots.txt",
   "outputDirectory": "public",
   "functions": {
