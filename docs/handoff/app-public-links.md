@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: in-app privacy and support links / `codex/app-public-links`
-- Status: reviewed against `main` at `2ec4f71`
+- Status: reviewed and verified locally against `main` at `a9b9c60`; ready to merge
 - Goal: point the app's Privacy Policy and Support links to the owner's live
   pages, so production builds and App Store Connect use the same URLs.
 
@@ -39,10 +39,39 @@
   billing. The original Vercel preview predated the landing-site root directory
   added to `main`, which is now present on the PR branch.
 
+## Review before merge (2026-11-28)
+
+GitHub Actions cannot run on this private repository right now (account billing),
+so the red PR check never executed. All checks were run locally instead:
+
+- Merged current `main` (`a9b9c60`) into the branch without conflicts. Main's
+  new commits touch only the landing site and the backend engine bench.
+- Both URLs return HTTP 200 without redirects (`Datenschutz · Wanderful`,
+  `Support · Wanderful`).
+- Release simulator build: the Info.plist holds both production URLs, an empty
+  terms URL, and Monetization and Superwall stay `false`. Debug and Staging resolve
+  the `LOCAL_`/`STAGING_` values, which stay empty.
+- Built-artifact verifier on the unsigned Release simulator app: 40 passed, 5 failed,
+  the same as `main`. The four signature checks fail because the build is unsigned.
+  `release_composition_markers` also fails on `main`: the Release binary contains
+  `--trailmind-ui-testing` from production views (separate follow-up, not caused here).
+- Full `TrailMindTests` (Xcode 26.5, iPhone 17 Pro, iOS 26.5): 8 failures on both
+  `main` and this branch, the same 8 cases (3 StoreKit runtime, 4 research-planning
+  expectations, 1 condition-card render, all addressed or documented in PR #45).
+  A ninth, timing-based photo test failed once under parallel clones. It passed
+  in a serial rerun together with `ReleaseSurfaceTruthTests` and `PublicAppLinksTests`
+  (50/50).
+- Backend: 2,446 passed, 18 skipped, 0 failed. Route acceptance 10/10. Research
+  deployment configuration check passed. Verifier self-tests: 63 cases plus stale-report recovery passed.
+- `backend/src/operations/releasePackage.js` still expects archived Apple audit
+  packages to record empty tracked links. That validates dated evidence packages,
+  not this configuration, so a future release package must record the new values.
+
 ## Remaining and next action
 
-1. Verify the GitHub and Vercel checks for the updated branch before merging.
-2. In App Store Connect, set Privacy Policy URL and Support URL to the same values.
+1. In App Store Connect, set Privacy Policy URL and Support URL to the same values.
+2. Before a future dated Apple release package, update its public-link audit
+   expectations to the approved URLs.
 
 ## Continuation
 
