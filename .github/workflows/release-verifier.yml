@@ -1,0 +1,41 @@
+name: Release verifier
+
+# The verifier self-tests use macOS tools (plutil, PlistBuddy, BSD date), so
+# they need a macOS runner. A macOS minute counts ten times against the free
+# plan, so this runs only when the verifier or its contract changes, or by hand.
+on:
+  pull_request:
+    paths:
+      - 'scripts/verify-release-artifact.sh'
+      - 'scripts/test-release-artifact-verifier.sh'
+      - 'scripts/release-contract.json'
+      - '.github/workflows/release-verifier.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/verify-release-artifact.sh'
+      - 'scripts/test-release-artifact-verifier.sh'
+      - 'scripts/release-contract.json'
+      - '.github/workflows/release-verifier.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-verifier-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Release verifier self-tests
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - name: Check out reviewed source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Run release verifier self-tests (synthetic artifacts)
+        run: zsh scripts/test-release-artifact-verifier.sh
