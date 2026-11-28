@@ -28,7 +28,7 @@ def social_meta(kind, title, description, url, language):
     alt = ('Wanderful: KI-Routenplaner fürs iPhone, mit Trail Buddy vor Bergen' if language == 'de'
            else 'Wanderful: AI hiking route planner for iPhone, with Trail Buddy in front of mountains')
     locale, other = ('de_DE', 'en_US') if language == 'de' else ('en_US', 'de_DE')
-    # Only the homepages exist in both languages.
+    # Both the homepages and the guide hubs use the website Open Graph type.
     alternate = f'<meta property="og:locale:alternate" content="{other}">\n' if kind == 'website' else ''
     return f'''<meta property="og:type" content="{kind}">
 <meta property="og:site_name" content="Wanderful">
@@ -41,6 +41,34 @@ def social_meta(kind, title, description, url, language):
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{escape(alt)}">
 <meta name="twitter:card" content="summary_large_image">'''
+
+
+ORGANIZATION = {'@type': 'Organization', '@id': f'{SITE}/#organization', 'name': 'Wanderful', 'url': f'{SITE}/',
+                'logo': f'{SITE}/images/wanderful-logo.png'}
+WEBSITE = {'@type': 'WebSite', '@id': f'{SITE}/#website', 'name': 'Wanderful', 'url': f'{SITE}/',
+           'publisher': {'@id': ORGANIZATION['@id']}}
+# Guide hubs per language: (hub route, hub name, homepage route, breadcrumb label).
+HUBS = {'en': ('/guides', 'Guides', '/', 'Breadcrumb'), 'de': ('/ratgeber', 'Ratgeber', '/de', 'Pfadnavigation')}
+
+
+def json_ld(*nodes):
+    """One JSON-LD block; every page names the same site and publisher so search engines can join them."""
+    data = json.dumps({'@context': 'https://schema.org', '@graph': [WEBSITE, ORGANIZATION, *nodes]},
+                      ensure_ascii=False, separators=(',', ':'))
+    assert '</' not in data
+    return f'<script type="application/ld+json">{data}</script>'
+
+
+def breadcrumbs(language, page=None):
+    """Visible breadcrumb links and the matching BreadcrumbList: Wanderful › Guides (› page)."""
+    hub, hub_name, home, label = HUBS[language]
+    trail = [('Wanderful', home), (hub_name, hub)] + ([page] if page else [])
+    node = {'@type': 'BreadcrumbList', 'itemListElement': [
+        {'@type': 'ListItem', 'position': position, 'name': name, 'item': SITE + route}
+        for position, (name, route) in enumerate(trail, 1)]}
+    # The page itself is the H1 right below, so the visible trail stops at its parent.
+    links = ' <span aria-hidden="true">›</span> '.join(f'<a href="{route}">{escape(name)}</a>' for name, route in trail[:-1])
+    return f'<nav class="crumbs" aria-label="{label}">{links}</nav>', node
 
 
 HOME_ALTERNATES = '\n'.join(
@@ -79,15 +107,6 @@ style, body = rest.split('</style>', 1)
 desc = ('Describe your hike, including where to start, how far to go and how much to climb. '
         'Wanderful plans a route on mapped trails. Join the iPhone launch list.')
 title = 'AI Hiking Route Planner for iPhone | Wanderful'
-site_name = json.dumps({
-    '@context': 'https://schema.org',
-    '@graph': [
-        {'@type': 'WebSite', '@id': f'{SITE}/#website', 'name': 'Wanderful', 'url': f'{SITE}/',
-         'publisher': {'@id': f'{SITE}/#organization'}},
-        {'@type': 'Organization', '@id': f'{SITE}/#organization', 'name': 'Wanderful', 'url': f'{SITE}/',
-         'logo': f'{SITE}/images/wanderful-logo.png'},
-    ],
-}, ensure_ascii=False)
 head = f'''<!doctype html>
 <html lang="en">
 <head>
@@ -100,7 +119,7 @@ head = f'''<!doctype html>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#c4e8db">
 {social_meta('website', title, desc, f'{SITE}/', 'en')}
-<script type="application/ld+json">{site_name}</script>
+{json_ld()}
 {ANALYTICS}
 <link rel="preload" href="/fonts/nunito-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -216,6 +235,7 @@ def translate_body(source):
                                ('/guides/check-ai-hiking-route', '/ratgeber/ki-wanderroute-pruefen'),
                                ('/guides/komoot-alltrails-ai', '/ratgeber/komoot-alltrails-ki')):
         result = result.replace(f'href="{en_route}', f'href="{de_route}')
+    result = result.replace('href="/guides"', 'href="/ratgeber"')
     result = result.replace('<a href="/de" lang="de" hreflang="de">Deutsch</a>', '<a href="/" lang="en" hreflang="en">English</a>')
     result = result.replace('href="/" lang="en" hreflang="en" aria-current="page"', 'href="/" lang="en" hreflang="en"')
     result = result.replace('href="/de" lang="de" hreflang="de">DE', 'href="/de" lang="de" hreflang="de" aria-current="page">DE')
@@ -270,13 +290,16 @@ def eibsee_route_map(map_label):
         </div>'''
 
 
-def publish_content(source_name, route, language, title, description, map_label=None, alternates=''):
-    source = open(os.path.join(HERE, source_name), encoding='utf-8').read()
-    assert source.count('{{ROUTE_MAP}}') == (1 if map_label is not None else 0)
-    if map_label is not None:
-        source = source.replace('{{ROUTE_MAP}}', eibsee_route_map(map_label))
+FOOTER = {
+    'en': '<a href="/support">Support</a>\n  <a href="/impressum">Impressum</a>\n  <a href="/datenschutz">Privacy</a>',
+    'de': '<a href="/support">Support</a>\n  <a href="/impressum">Impressum</a>\n  <a href="/datenschutz">Datenschutz</a>',
+}
+
+
+def write_page(route, language, title, description, body, alternates='', ld='', kind='article', robots=''):
     path = os.path.join(OUT, f'{route.lstrip("/")}.html')
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    canonical = f'<link rel="canonical" href="{SITE}{route}">\n{alternates}\n{social_meta(kind, title, description, SITE + route, language)}\n' if not robots else ''
     with open(path, 'w', encoding='utf-8') as output:
         output.write(f'''<!doctype html>
 <html lang="{language}">
@@ -285,55 +308,193 @@ def publish_content(source_name, route, language, title, description, map_label=
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{escape(title)}</title>
 <meta name="description" content="{escape(description)}">
-<link rel="canonical" href="{SITE}{route}">
-{alternates}
-{social_meta('article', title, description, SITE + route, language)}
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-{ANALYTICS}
+{robots}{canonical}<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{ld}{ANALYTICS}
 <link rel="stylesheet" href="/legal.css">
 <link rel="stylesheet" href="/content.css">
 </head>
 <body>
-{source}</body>
+{body}</body>
 </html>
 ''')
 
+
+def guide_headline(source):
+    headline = unescape(re.sub(r'<[^>]+>', '', re.search(r'<h1>(.*?)</h1>', source, re.S)[1])).strip()
+    assert 10 < len(headline) <= 110, headline
+    return headline
+
+
+def publish_content(source_name, route, language, title, description, published, modified,
+                    map_label=None, alternates=''):
+    source = open(os.path.join(HERE, source_name), encoding='utf-8').read()
+    assert source.count('{{ROUTE_MAP}}') == (1 if map_label is not None else 0)
+    if map_label is not None:
+        source = source.replace('{{ROUTE_MAP}}', eibsee_route_map(map_label))
+    headline = guide_headline(source)
+    crumbs, trail = breadcrumbs(language, (headline, route))
+    intro, footer = '<header class="intro">\n      <h1>', '<footer class="foot">\n  '
+    assert source.count(intro) == 1 and source.count(footer) == 1, source_name
+    hub, hub_name = HUBS[language][:2]
+    source = source.replace(intro, f'<header class="intro">\n      {crumbs}\n      <h1>')
+    source = source.replace(footer, f'{footer}<a href="{hub}">{hub_name}</a>\n  ')
+    image = f'{SITE}/images/og-{"de" if language == "de" else "en"}.jpg'
+    article = {'@type': 'Article', '@id': f'{SITE}{route}#article', 'headline': headline, 'description': description,
+               'inLanguage': language, 'datePublished': published, 'dateModified': modified, 'image': image,
+               'mainEntityOfPage': f'{SITE}{route}', 'isPartOf': {'@id': WEBSITE['@id']},
+               'author': {'@id': ORGANIZATION['@id']}, 'publisher': {'@id': ORGANIZATION['@id']}}
+    write_page(route, language, title, description, source, alternates, json_ld(article, trail) + '\n')
+    return headline
+
 # Each guide exists in English and German; the pairs link to each other as language versions.
+# Dates are when the guide first went live and when its content last changed (not link or layout edits).
 GUIDES = [
     {'en': ('plan-a-loop-hike.html', '/guides/plan-a-loop-hike',
             'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
             'Choose a trailhead, set a distance and climbing limit, and check your route before setting out. Follow a mapped Eibsee loop example.',
-            'Map of the Eibsee loop with its shared start and finish marked'),
+            '2026-11-25', '2026-11-25', 'Map of the Eibsee loop with its shared start and finish marked'),
      'de': ('rundwanderung-planen.html', '/ratgeber/rundwanderung-planen',
             'Rundwanderung planen: nach Strecke und Höhenmetern | Wanderful',
             'Wähle einen Startpunkt, leg Streckenbereich und Höhenmeter-Grenze fest und prüfe die Route vor dem Start. Mit kartiertem Beispiel am Eibsee.',
-            'Karte der Eibsee-Runde mit gemeinsamem Start- und Zielpunkt')},
+            '2026-11-27', '2026-11-27', 'Karte der Eibsee-Runde mit gemeinsamem Start- und Zielpunkt')},
     {'en': ('check-ai-hiking-route.html', '/guides/check-ai-hiking-route',
             'Can AI Plan a Hike? How to Check an AI-Generated Route | Wanderful',
             'Check an AI hiking route for a misplaced start, a closed trail, and a finish time that leaves room for stops. Follow three worked examples.',
-            None),
+            '2026-11-25', '2026-11-25', None),
      'de': ('ki-wanderroute-pruefen.html', '/ratgeber/ki-wanderroute-pruefen',
             'Kann KI eine Wanderung planen? KI-Wanderroute prüfen | Wanderful',
             'Prüfe eine KI-Wanderroute auf einen falschen Startpunkt, gesperrte Wege und eine zu knappe Zeitplanung. Mit drei durchgerechneten Beispielen.',
-            None)},
+            '2026-11-27', '2026-11-27', None)},
     {'en': ('komoot-alltrails-ai.html', '/guides/komoot-alltrails-ai',
             'Komoot in ChatGPT vs AllTrails in Claude: AI Hike Planning | Wanderful',
             'What Komoot’s ChatGPT app and AllTrails in Claude do with a hiking request, where their routes come from, and when to calculate your own.',
-            None),
+            '2026-11-27', '2026-11-27', None),
      'de': ('komoot-alltrails-ki.html', '/ratgeber/komoot-alltrails-ki',
             'Komoot mit ChatGPT, AllTrails mit Claude: KI-Wanderplanung | Wanderful',
             'Was Komoots ChatGPT-App und AllTrails in Claude aus einer Wanderanfrage machen, woher die Routen kommen und wann du besser selbst berechnest.',
-            None)},
+            '2026-11-27', '2026-11-27', None)},
 ]
+
+
+def alternate_links(english, german):
+    return '\n'.join(f'<link rel="alternate" hreflang="{language}" href="{SITE}{route}">'
+                     for language, route in (('en', english), ('de', german), ('x-default', english)))
+
+
+lastmod = {}
+listing = {'en': [], 'de': []}
 for guide in GUIDES:
-    alternates = '\n'.join(
-        f'<link rel="alternate" hreflang="{language}" href="{SITE}{guide[source][1]}">'
-        for language, source in (('en', 'en'), ('de', 'de'), ('x-default', 'en'))
-    )
+    alternates = alternate_links(guide['en'][1], guide['de'][1])
     for language in ('en', 'de'):
-        source_name, route, page_title, description, map_label = guide[language]
-        publish_content(source_name, route, language, page_title, description, map_label, alternates)
+        source_name, route, page_title, description, published, modified, map_label = guide[language]
+        headline = publish_content(source_name, route, language, page_title, description, published, modified,
+                                   map_label, alternates)
+        lastmod[route] = modified
+        listing[language].append((route, headline, description))
 shutil.copy(os.path.join(HERE, 'content.css'), os.path.join(OUT, 'content.css'))
+
+# ---------- guide hubs: one page per language that lists every guide ----------
+HUB_COPY = {
+    'en': {'title': 'Hiking Route Planning Guides | Wanderful',
+           'h1': 'Guides to planning a hiking route',
+           'description': 'Worked examples for planning a loop hike by distance and elevation, checking a route an AI planned, and comparing AI hiking tools.',
+           'nav': 'Main navigation', 'switch': ('/ratgeber', 'de', 'Deutsch'),
+           'cta_h2': 'Plan from your own starting point',
+           'cta': '<a href="/">Wanderful’s AI hiking route planner</a> takes a starting point, distance and climb in plain language and maps a route on real paths.',
+           'action': ('/#waitlist', 'Join the iPhone launch list')},
+    'de': {'title': 'Ratgeber: Wanderrouten planen und prüfen | Wanderful',
+           'h1': 'Ratgeber: Wanderrouten planen und prüfen',
+           'description': 'Durchgerechnete Beispiele zum Planen einer Rundwanderung nach Strecke und Höhenmetern, zum Prüfen einer KI-Route und zum Vergleich von KI-Wander-Apps.',
+           'nav': 'Hauptnavigation', 'switch': ('/guides', 'en', 'English'),
+           'cta_h2': 'Plane ab deinem eigenen Startpunkt',
+           'cta': '<a href="/de">Wanderfuls KI-Routenplaner fürs Wandern</a> versteht Startpunkt, Strecke und Höhenmeter in normaler Sprache und plant eine Route auf echten Wegen.',
+           'action': ('/de#waitlist', 'Zum iPhone-Start benachrichtigen lassen')},
+}
+hub_alternates = alternate_links(HUBS['en'][0], HUBS['de'][0])
+for language, copy in HUB_COPY.items():
+    hub, _, home, _ = HUBS[language]
+    crumbs, trail = breadcrumbs(language)
+    switch_route, switch_language, switch_name = copy['switch']
+    items = '\n'.join(f'''      <li>
+        <h2><a href="{route}">{escape(headline)}</a></h2>
+        <p>{escape(description)}</p>
+      </li>''' for route, headline, description in listing[language])
+    body = f'''<header class="top">
+  <a class="brand" href="{home}">Wanderful</a>
+  <nav aria-label="{copy['nav']}">
+    <a href="{switch_route}" lang="{switch_language}" hreflang="{switch_language}">{switch_name}</a>
+  </nav>
+</header>
+<main>
+  <article>
+    <header class="intro">
+      {crumbs}
+      <h1>{escape(copy['h1'])}</h1>
+      <p class="lead">{escape(copy['description'])}</p>
+    </header>
+    <ul class="guide-list">
+{items}
+    </ul>
+    <div class="contact">
+      <h2>{escape(copy['cta_h2'])}</h2>
+      <p>{copy['cta']}</p>
+      <a class="action" href="{copy['action'][0]}">{escape(copy['action'][1])}</a>
+    </div>
+  </article>
+</main>
+<footer class="foot">
+  {FOOTER[language]}
+</footer>
+'''
+    collection = {'@type': 'CollectionPage', '@id': f'{SITE}{hub}', 'name': copy['h1'], 'description': copy['description'],
+                  'inLanguage': language, 'isPartOf': {'@id': WEBSITE['@id']},
+                  'hasPart': [{'@id': f'{SITE}{route}#article'} for route, _, _ in listing[language]]}
+    write_page(hub, language, copy['title'], copy['description'], body, hub_alternates,
+               json_ld(collection, trail) + '\n', kind='website')
+    lastmod[hub] = max(lastmod[route] for route, _, _ in listing[language])
+
+# ---------- not-found page (Vercel serves /404.html for unknown paths) ----------
+write_page('/404', 'en', 'Page not found | Wanderful', 'This page doesn’t exist or has moved.', f'''<header class="top">
+  <a class="brand" href="/">Wanderful</a>
+</header>
+<main>
+  <article>
+    <header class="intro">
+      <h1>Page not found</h1>
+      <p class="lead">This page doesn’t exist or has moved.</p>
+    </header>
+    <ul>
+      <li><a href="/">Wanderful homepage</a></li>
+      <li><a href="/guides">Hiking route guides</a></li>
+    </ul>
+    <section lang="de">
+      <h2>Seite nicht gefunden</h2>
+      <p>Diese Seite gibt es nicht oder sie ist umgezogen.</p>
+      <ul>
+        <li><a href="/de">Zur deutschen Startseite</a></li>
+        <li><a href="/ratgeber">Zu den Ratgebern</a></li>
+      </ul>
+    </section>
+  </article>
+</main>
+<footer class="foot">
+  {FOOTER['en']}
+</footer>
+''', robots='<meta name="robots" content="noindex">\n')
+
+# ---------- llms.txt: a plain-text map of the site for AI assistants ----------
+llms = ['# Wanderful', '',
+        '> Wanderful is an iPhone app for planning hiking routes from a plain-language request. It is not released yet; '
+        'visitors can join the launch list. AI interprets the start, distance and climb you describe, and a routing engine '
+        'calculates the route on OpenStreetMap paths. Routes are planning aids: check access, weather and conditions before you go.',
+        '', '## Guides', '', f'- [All hiking route guides]({SITE}/guides)']
+llms += [f'- [{headline}]({SITE}{route}): {description}' for route, headline, description in listing['en']]
+llms += ['', '## Auf Deutsch', '', f'- [Wanderful auf Deutsch]({SITE}/de): KI-Routenplaner fürs Wandern auf dem iPhone',
+         f'- [Alle Ratgeber zur Wanderplanung]({SITE}/ratgeber)']
+llms += [f'- [{headline}]({SITE}{route}): {description}' for route, headline, description in listing['de']]
+llms += ['', '## About', '', f'- [Homepage]({SITE}/): what Wanderful does and the launch list',
+         f'- [Support]({SITE}/support): contact', f'- [Privacy policy, in German]({SITE}/datenschutz)', '']
+open(os.path.join(OUT, 'llms.txt'), 'w', encoding='utf-8').write('\n'.join(llms))
 
 # ---------- hosting config ----------
 open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
@@ -355,25 +516,29 @@ open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
     {
       "source": "/fonts/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/images/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
+    },
+    {
+      "source": "/(legal|content).css",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }]
     }
   ]
 }
 ''')
 open(os.path.join(OUT, f'{INDEXNOW_KEY}.txt'), 'w').write(INDEXNOW_KEY + '\n')
 open(os.path.join(OUT, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
+# lastmod only where the date is known: the guides and their hubs.
+sitemap_routes = ['/', '/impressum', '/datenschutz', '/support', '/de', HUBS['en'][0], *(r for r, _, _ in listing['en']),
+                  HUBS['de'][0], *(r for r, _, _ in listing['de'])]
+sitemap_urls = '\n'.join(
+    f'  <url><loc>{SITE}{route}</loc>' + (f'<lastmod>{lastmod[route]}</lastmod>' if route in lastmod else '') + '</url>'
+    for route in sitemap_routes)
 open(os.path.join(OUT, 'sitemap.xml'), 'w').write(f'''<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>{SITE}/</loc></url>
-  <url><loc>{SITE}/impressum</loc></url>
-  <url><loc>{SITE}/datenschutz</loc></url>
-  <url><loc>{SITE}/support</loc></url>
-  <url><loc>{SITE}/de</loc></url>
-  <url><loc>{SITE}/guides/plan-a-loop-hike</loc></url>
-  <url><loc>{SITE}/guides/check-ai-hiking-route</loc></url>
-  <url><loc>{SITE}/guides/komoot-alltrails-ai</loc></url>
-  <url><loc>{SITE}/ratgeber/rundwanderung-planen</loc></url>
-  <url><loc>{SITE}/ratgeber/ki-wanderroute-pruefen</loc></url>
-  <url><loc>{SITE}/ratgeber/komoot-alltrails-ki</loc></url>
+{sitemap_urls}
 </urlset>
 ''')
 print('site written to', OUT, sorted(os.listdir(OUT)))

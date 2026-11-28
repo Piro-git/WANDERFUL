@@ -158,3 +158,42 @@
 .compare dd {
   margin: 2px 0 0;
 }
+
+.crumbs {
+  margin-bottom: 10px;
+  color: var(--ink-2);
+  font-size: .9rem;
+}
+
+.crumbs a {
+  color: var(--ink-2);
+}
+
+.guide-list {
+  list-style: none;
+  margin: 18px 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.guide-list li {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+
+.guide-list h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.guide-list h2 a {
+  text-decoration: none;
+}
+
+.guide-list p {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+}
