@@ -258,6 +258,9 @@ struct RouteDetailView: View {
     @State private var recheckError: String?
     /// One planned start shared by the weather forecast, local reports and daylight.
     @State private var tripStart: Date?
+    /// The start as last written (or as opened); only a change from it is saved, because
+    /// saving refreshes the route's saved date and its place in Saved.
+    @State private var persistedTripStart: Date?
     @State private var exportFlow = GPXExportFlow()
     @State private var activeGuidance: ActiveRouteGuidance?
     @State private var showsTerrainPreview = false
@@ -293,8 +296,9 @@ struct RouteDetailView: View {
         self.route = route
         self.photoService = photoService
         // One start for the trip: the saved route's, the planner's, or the reports' visit time.
-        _tripStart = State(initialValue: route.plannedStartAt ?? plannedStartAt
-            ?? PlanningEvidenceDate.parse(route.localConditions?.visitTime))
+        let start = route.plannedStartAt ?? plannedStartAt ?? PlanningEvidenceDate.parse(route.localConditions?.visitTime)
+        _tripStart = State(initialValue: start)
+        _persistedTripStart = State(initialValue: start)
         self.researchPresentation = researchPresentation
         self.gpxService = gpxService
         presentation = RouteDetailPresentation(route: route)
@@ -414,9 +418,11 @@ struct RouteDetailView: View {
         .task(id: tripStart) {
             // A forecast for another start must not feed the weather tile or the packing list.
             if let forecast = weatherForecast, forecast.plannedStartAt != tripStart { weatherForecast = nil }
-            // Keep a saved route's planned start; the pause coalesces date picker changes.
-            guard tripStart != route.plannedStartAt, appModel.savedRoutes.isSaved(route) else { return }
+            // Keep a saved route's planned start; opening the route alone never rewrites it.
+            // The pause coalesces date picker changes.
+            guard tripStart != persistedTripStart, appModel.savedRoutes.isSaved(route) else { return }
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            persistedTripStart = tripStart
             await appModel.savedRoutes.save(routeWithTripStart)
         }
         .fullScreenCover(isPresented: $showsTerrainPreview) {

@@ -459,6 +459,22 @@ final class SavedRouteStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testPlannedStartSurvivesSavingAndOlderRecordsHaveNone() async throws {
+        let directory = makeDirectoryURL()
+        var route = makeCompleteRoute()
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: Date(timeIntervalSince1970: 100))
+        let first = try await LocalSavedRouteStore(directoryURL: directory).load()
+        var restored = try XCTUnwrap(first.snapshots.first?.route)
+        XCTAssertNil(restored.plannedStartAt, "A route saved without a start has none after loading.")
+
+        route.plannedStartAt = Date(timeIntervalSince1970: 1_800_000_000)
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: Date(timeIntervalSince1970: 200))
+        let second = try await LocalSavedRouteStore(directoryURL: directory).load()
+        restored = try XCTUnwrap(second.snapshots.first?.route)
+        XCTAssertEqual(restored.plannedStartAt, route.plannedStartAt)
+    }
+
+    @MainActor
     func testRemovingRoutePersistsAcrossStoreRecreation() async throws {
         let directory = makeDirectoryURL()
         let route = makeCompleteRoute()
