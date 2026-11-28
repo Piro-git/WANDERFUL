@@ -46,8 +46,12 @@ class Page(HTMLParser):
     def nodes(self):
         """Every JSON-LD node on the page, keyed by @type."""
         assert len(self.structured) == 1, 'Expected one JSON-LD block'
-        graph = json.loads(self.structured[0])['@graph']
-        return {node['@type']: node for node in graph}
+        structured = json.loads(self.structured[0])
+        assert structured['@context'] == 'https://schema.org', 'Wrong structured data context'
+        graph = structured['@graph']
+        nodes = {node['@type']: node for node in graph}
+        assert len(nodes) == len(graph), 'Duplicate structured data type'
+        return nodes
 
     def find(self, tag, **attributes):
         return [
@@ -92,7 +96,9 @@ def check_site(directory):
         else '/' + file.relative_to(directory).with_suffix('').as_posix()
         for file in directory.rglob('*.html') if file.name != '404.html'
     }, 'The sitemap and generated pages differ'
-    for route, page in pages.items():
+    missing = Page((directory / '404.html').read_text(encoding='utf-8'))
+    link_pages = {**pages, '/404': missing}
+    for route, page in link_pages.items():
         for tag, attribute in [('a', 'href'), ('img', 'src'), ('link', 'href')]:
             for element in page.find(tag):
                 if not element.get(attribute):
@@ -102,8 +108,8 @@ def check_site(directory):
                     continue
                 path = artifact_path(directory, link.path)
                 assert path.is_file(), f'Broken internal link from {route}: {element[attribute]}'
-                if link.fragment and link.path in pages:
-                    assert any(values.get('id') == unquote(link.fragment) for _, values in pages[link.path].tags), (
+                if link.fragment and link.path in link_pages:
+                    assert any(values.get('id') == unquote(link.fragment) for _, values in link_pages[link.path].tags), (
                         f'Missing anchor from {route}: {element[attribute]}'
                     )
 
@@ -193,7 +199,6 @@ def check_site(directory):
         assert {'WebSite', 'Organization'} <= set(pages[route].nodes()), f'Missing site identity: {route}'
 
     # Unknown paths get a branded page that stays out of the index.
-    missing = Page((directory / '404.html').read_text(encoding='utf-8'))
     assert any('noindex' in tag.get('content', '') for tag in missing.find('meta', name='robots')), '404 page is indexable'
     assert not missing.find('link', rel='canonical'), '404 page has a canonical URL'
     # llms.txt only points at pages that exist and are in the sitemap.

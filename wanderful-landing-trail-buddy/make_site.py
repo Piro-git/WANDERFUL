@@ -28,7 +28,7 @@ def social_meta(kind, title, description, url, language):
     alt = ('Wanderful: KI-Routenplaner fürs iPhone, mit Trail Buddy vor Bergen' if language == 'de'
            else 'Wanderful: AI hiking route planner for iPhone, with Trail Buddy in front of mountains')
     locale, other = ('de_DE', 'en_US') if language == 'de' else ('en_US', 'de_DE')
-    # Only the homepages exist in both languages.
+    # Both the homepages and the guide hubs use the website Open Graph type.
     alternate = f'<meta property="og:locale:alternate" content="{other}">\n' if kind == 'website' else ''
     return f'''<meta property="og:type" content="{kind}">
 <meta property="og:site_name" content="Wanderful">
@@ -408,7 +408,7 @@ HUB_COPY = {
            'nav': 'Hauptnavigation', 'switch': ('/guides', 'en', 'English'),
            'cta_h2': 'Plane ab deinem eigenen Startpunkt',
            'cta': '<a href="/de">Wanderfuls KI-Routenplaner fürs Wandern</a> versteht Startpunkt, Strecke und Höhenmeter in normaler Sprache und plant eine Route auf echten Wegen.',
-           'action': ('/de#waitlist', 'Für die iPhone-Startliste eintragen')},
+           'action': ('/de#waitlist', 'Zum iPhone-Start benachrichtigen lassen')},
 }
 hub_alternates = alternate_links(HUBS['en'][0], HUBS['de'][0])
 for language, copy in HUB_COPY.items():
@@ -487,9 +487,10 @@ llms = ['# Wanderful', '',
         '> Wanderful is an iPhone app for planning hiking routes from a plain-language request. It is not released yet; '
         'visitors can join the launch list. AI interprets the start, distance and climb you describe, and a routing engine '
         'calculates the route on OpenStreetMap paths. Routes are planning aids: check access, weather and conditions before you go.',
-        '', '## Guides', '']
+        '', '## Guides', '', f'- [All hiking route guides]({SITE}/guides)']
 llms += [f'- [{headline}]({SITE}{route}): {description}' for route, headline, description in listing['en']]
-llms += ['', '## Auf Deutsch', '', f'- [Wanderful auf Deutsch]({SITE}/de): KI-Routenplaner fürs Wandern auf dem iPhone']
+llms += ['', '## Auf Deutsch', '', f'- [Wanderful auf Deutsch]({SITE}/de): KI-Routenplaner fürs Wandern auf dem iPhone',
+         f'- [Alle Ratgeber zur Wanderplanung]({SITE}/ratgeber)']
 llms += [f'- [{headline}]({SITE}{route}): {description}' for route, headline, description in listing['de']]
 llms += ['', '## About', '', f'- [Homepage]({SITE}/): what Wanderful does and the launch list',
          f'- [Support]({SITE}/support): contact', f'- [Privacy policy, in German]({SITE}/datenschutz)', '']

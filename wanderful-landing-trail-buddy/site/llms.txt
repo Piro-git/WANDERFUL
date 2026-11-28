@@ -4,6 +4,7 @@
 
 ## Guides
 
+- [All hiking route guides](https://getwanderful.app/guides)
 - [How to Plan a Loop Hike by Distance and Elevation](https://getwanderful.app/guides/plan-a-loop-hike): Choose a trailhead, set a distance and climbing limit, and check your route before setting out. Follow a mapped Eibsee loop example.
 - [Can AI Plan a Hike? How to Check an AI-Generated Route](https://getwanderful.app/guides/check-ai-hiking-route): Check an AI hiking route for a misplaced start, a closed trail, and a finish time that leaves room for stops. Follow three worked examples.
 - [Komoot in ChatGPT and AllTrails in Claude: What the AI Does With a Hiking Request](https://getwanderful.app/guides/komoot-alltrails-ai): What Komoot’s ChatGPT app and AllTrails in Claude do with a hiking request, where their routes come from, and when to calculate your own.
@@ -11,6 +12,7 @@
 ## Auf Deutsch
 
 - [Wanderful auf Deutsch](https://getwanderful.app/de): KI-Routenplaner fürs Wandern auf dem iPhone
+- [Alle Ratgeber zur Wanderplanung](https://getwanderful.app/ratgeber)
 - [Rundwanderung planen: nach Strecke und Höhenmetern](https://getwanderful.app/ratgeber/rundwanderung-planen): Wähle einen Startpunkt, leg Streckenbereich und Höhenmeter-Grenze fest und prüfe die Route vor dem Start. Mit kartiertem Beispiel am Eibsee.
 - [Kann KI eine Wanderung planen? So prüfst du eine KI-Wanderroute](https://getwanderful.app/ratgeber/ki-wanderroute-pruefen): Prüfe eine KI-Wanderroute auf einen falschen Startpunkt, gesperrte Wege und eine zu knappe Zeitplanung. Mit drei durchgerechneten Beispielen.
 - [Komoot in ChatGPT und AllTrails in Claude: Was die KI aus einer Wanderanfrage macht](https://getwanderful.app/ratgeber/komoot-alltrails-ki): Was Komoots ChatGPT-App und AllTrails in Claude aus einer Wanderanfrage machen, woher die Routen kommen und wann du besser selbst berechnest.

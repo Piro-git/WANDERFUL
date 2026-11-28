@@ -17,7 +17,9 @@
 
 - `make_site.py site` and `check_site.py site` pass.
 - Chrome screenshots of the German hub (390 px, light), English hub (1280 px, dark), a guide with breadcrumb (390 px) and the 404 page (390 px, dark) render correctly.
-- To verify on the Vercel preview: `/guides` serves `guides.html` next to the `guides/` folder, unknown paths return HTTP 404 with the branded page, and the new cache headers apply.
+- Merge review for PR #63: `origin/main` was already an ancestor. A clean regeneration matched `site/` byte for byte. The sitemap validated against the sitemap XSD with 13 URLs. JSON-LD types and references, reciprocal language alternates, assets, anchors, 404 `noindex` and the IndexNow dry run passed. The checker now catches broken 404 recovery links and invalid JSON-LD contexts. Both hubs are listed in `llms.txt`.
+- The local browser served both homepages, all six guides, both hubs and the bilingual HTTP 404. CSS loaded and these pages fit 320, 390 and 1440 px. The hub language switch worked. The three legal/support pages and their CSS matched `main` byte for byte. The privacy page has pre-existing overflow at 320 px and fit at 390 px.
+- Hosted Actions did not start due to billing. The local release workflow passed: backend syntax for 586 files, 2,446 fixtures passed with 18 opt-in skips, 10 route contracts, deployment config, and 60 release-verifier cases plus recovery. The Vercel preview required authentication. Verify the extensionless hubs, branded HTTP 404 and cache headers on production after the Git merge builds.
 
 ## Next
 
