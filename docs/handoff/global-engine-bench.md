@@ -1,6 +1,6 @@
 # Handoff: world engine bench
 
-Branch: `codex/global-engine-bench` (reviewed against `main` at `c5415c9`; `main` at `c6cf50c`
+Branch: `codex/global-engine-bench` (reviewed against `main` at `c5415c9`; `main` at `1582f05`
 merged in for the final review on 2026-11-28).
 
 ## Goal
@@ -95,7 +95,7 @@ instead of to the area the bench happened to cover (13 German cases, 8 in the Ha
 - Route acceptance: 10/10.
 - The backend build passed (584 files). The full suite passed 2,448 tests, with 18 skips, in a
   worktree without spaces. Two Python fixture tests in the original checkout hit URL-encoded spaces.
-- Final review on 2026-11-28 after merging `main` `c6cf50c` (Node 22, no credentials, no provider
+- Final review on 2026-11-28 after merging `main` `1582f05` (Node 22, no credentials, no provider
   calls): build 586 files without failures; full backend suite 2,453 passed, 0 failed, 18 skipped
   (the same `main` alone: 2,446 passed, 0 failed, 18 skipped); engine bench fixtures 11/11; route
   acceptance 10/10; `configure-research-app.js --check` passed; `--dry-run` for both suites passed.
