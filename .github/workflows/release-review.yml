@@ -1,13 +1,26 @@
 name: Release review
 
+# Runs on Linux: these checks need only Node, git, python3 and openssl, and a
+# Linux minute costs a tenth of a macOS minute on the private repo's free plan.
+# The release verifier self-tests need macOS tools (plutil, PlistBuddy, BSD
+# date) and run in release-verifier.yml only when the verifier changes.
+# Landing-site-only and output-only changes skip this workflow. docs/ and
+# Markdown files are not skipped: backend tests read SQL setups, helper
+# scripts and release proofs under docs/.
 on:
   pull_request:
+    paths-ignore:
+      - 'wanderful-landing-trail-buddy/**'
+      - 'output/**'
   push:
     branches:
       - main
       - 'codex/source-review-*'
       - 'codex/release-recovery-*'
       - 'codex/latest-*'
+    paths-ignore:
+      - 'wanderful-landing-trail-buddy/**'
+      - 'output/**'
   workflow_dispatch:
 
 permissions:
@@ -18,9 +31,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend-and-verifier:
-    name: Backend fixtures and release verifier self-tests
-    runs-on: macos-15
+  backend:
+    name: Backend fixtures
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out complete history for provenance tests
@@ -45,13 +58,11 @@ jobs:
         run: node --test backend/quality-gates/routeAcceptance.test.js
       - name: Check generated deployment configuration
         run: node backend/scripts/configure-research-app.js --check
-      - name: Run release verifier self-tests (synthetic artifacts)
-        run: zsh scripts/test-release-artifact-verifier.sh
       - name: Record coverage limits
         if: always()
         run: |
           cat >> "$GITHUB_STEP_SUMMARY" <<'SUMMARY'
-          These checks cover backend fixtures and the release verifier itself.
+          These checks cover backend fixtures; release-verifier.yml covers the verifier.
           Opt-in database/performance suites are not activated. No live provider
           traffic, iOS build, signing, physical-device acceptance, StoreKit purchase,
           deployment or App Store approval is established by this workflow.
