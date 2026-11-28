@@ -145,13 +145,20 @@ final class VoicePlanningModelTests: XCTestCase {
         englishModel.dismiss()
     }
 
-    func testChangingLanguageAfterRecordingPreservesEditedTranscriptForNextRecording() async {
+    func testChangingLanguageAfterRecordingPreservesEditedTranscriptForNextRecording() async throws {
         let service = FakeVoicePlanningService()
         let model = VoicePlanningModel(service: service, language: .english)
+        defer { model.dismiss() }
         await model.start()
         service.send("Plan a forest loop", isFinal: true)
-        await settle()
-        XCTAssertEqual(model.state, .completed)
+
+        let deadline = ContinuousClock.now + .seconds(2)
+        while model.state != .completed, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        guard model.state == .completed else {
+            return XCTFail("The voice model should complete after receiving the final transcript.")
+        }
 
         model.prompt += " with a view"
         model.language = .german

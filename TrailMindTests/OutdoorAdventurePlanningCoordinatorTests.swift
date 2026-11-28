@@ -155,7 +155,7 @@ final class OutdoorAdventurePlanningCoordinatorTests: XCTestCase {
         XCTAssertNil(result.routeSelection)
         XCTAssertEqual(
             client.capturedRequests(),
-            [OutdoorAdventurePlanningRequestV1(intent: requestIntent)]
+            [OutdoorAdventurePlanningRequestV1(intent: requestIntent, planningContext: .unspecified)]
         )
     }
 
@@ -508,6 +508,12 @@ final class OutdoorAdventurePlanningCoordinatorTests: XCTestCase {
 
     func testCoordinatorInvokesClientExactlyOnce() async throws {
         let intent = try validIntent()
+        let planningContext = ResearchLedPlanningContext(
+            maximumDistanceKm: 16,
+            maximumDurationMinutes: nil,
+            distanceOrigin: "prompt",
+            preferenceOrigin: "prompt"
+        )
         let context = OutdoorAdventurePlanningNonRoutedStateV1(
             state: .unsupported,
             normalizedIntent: intent,
@@ -518,11 +524,14 @@ final class OutdoorAdventurePlanningCoordinatorTests: XCTestCase {
             outcome: .result(.unsupported(context))
         )
 
-        _ = try await makeCoordinator(client: client).plan(intent: intent)
+        _ = try await makeCoordinator(client: client).plan(
+            intent: intent,
+            planningContext: planningContext
+        )
 
         XCTAssertEqual(
             client.capturedRequests(),
-            [OutdoorAdventurePlanningRequestV1(intent: intent)]
+            [OutdoorAdventurePlanningRequestV1(intent: intent, planningContext: planningContext)]
         )
     }
 

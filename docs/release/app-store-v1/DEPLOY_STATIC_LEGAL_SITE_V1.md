@@ -73,6 +73,8 @@ The terms page is public at `https://OWNER-APPROVED-ORIGIN/terms/`, but App Stor
 
 Only after production acceptance should a separately authorized release change configure the iOS values `WANDERFUL_PRIVACY_POLICY_URL` and `WANDERFUL_SUPPORT_URL` and update App Store Connect. Those actions are outside this package.
 
+Update 2026-11-23: the owner published the site at `https://getwanderful.app` and approved the production values `https://getwanderful.app/datenschutz` (privacy policy, German) and `https://getwanderful.app/support`. They are set in `Configuration/Shared.xcconfig` for production builds and pinned in `scripts/release-contract.json`. Enter the same two URLs in App Store Connect.
+
 ## 7. Rollback and change control
 
 - Keep the last legally approved render and its hash in the owner's release evidence system.

@@ -84,7 +84,10 @@ final class RoutePlanningEvidenceTests: XCTestCase {
         for size in [DynamicTypeSize.large, .accessibility3] {
             let root = ScrollView {
                 RouteLocalConditionsView(conditions: report).padding()
-            }.environment(\.dynamicTypeSize, size).environment(\.colorScheme, .light)
+            }
+            .environment(TrailTheme())
+            .environment(\.dynamicTypeSize, size)
+            .environment(\.colorScheme, .light)
             let host = UIHostingController(rootView: root)
             let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
             let window = UIWindow(windowScene: scene)

@@ -733,24 +733,26 @@ final class RouteGuidanceModelTests: XCTestCase {
         harness.model.shutdown()
     }
 
-    func testBackgroundContinuesProgressWithoutRestartingStream() async {
+    func testBackgroundContinuesProgressWithoutRestartingStream() async throws {
         let harness = makeHarness(authorization: .authorized)
+        defer { harness.model.end() }
         await harness.model.start()
-        await sendAndDrain(sample(point(0, 0.0002)), through: harness)
-        let before = harness.model.snapshot?.metrics.progressFraction ?? 0
+        await sendAndWaitForLocation(sample(point(0, 0.0002)), through: harness)
+        let before = try XCTUnwrap(harness.model.snapshot).metrics.progressFraction
         let starts = harness.location.startCount
         let stops = harness.location.stopCount
         harness.model.appDidEnterBackground()
-        await sendAndDrain(sample(point(0, 0.0006), seconds: 1), through: harness)
+        let backgroundFix = sample(point(0, 0.0006), seconds: 1)
+        harness.clock.date = backgroundFix.timestamp
+        await sendAndWaitForLocation(backgroundFix, through: harness)
         XCTAssertEqual(harness.model.phase, .guiding)
-        XCTAssertGreaterThan(harness.model.snapshot?.metrics.progressFraction ?? 0, before)
+        XCTAssertGreaterThan(try XCTUnwrap(harness.model.snapshot).metrics.progressFraction, before)
         XCTAssertEqual(harness.location.startCount, starts)
         XCTAssertEqual(harness.location.stopCount, stops)
         harness.model.pause()
         await harness.model.appDidBecomeActive()
         XCTAssertEqual(harness.model.phase, .paused(.user))
         XCTAssertFalse(harness.awake.isGuidanceActive)
-        harness.model.end()
     }
 
     func testPermissionRevokedDuringBackgroundStopsSession() async {
@@ -959,6 +961,19 @@ private func sendAndDrain(
 ) async {
     harness.location.send(sample)
     await drainTasks()
+}
+
+@MainActor
+private func sendAndWaitForLocation(
+    _ sample: RouteLocationSample,
+    through harness: RouteGuidanceHarness
+) async {
+    harness.location.send(sample)
+    let deadline = ContinuousClock.now + .seconds(1)
+    while harness.model.latestLocation != sample, ContinuousClock.now < deadline {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    XCTAssertEqual(harness.model.latestLocation, sample, "Guidance should process the submitted fix")
 }
 
 @MainActor

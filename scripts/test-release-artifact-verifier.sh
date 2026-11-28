@@ -547,6 +547,27 @@ fabricated_public_url_app="$(clone_simulator_fixture fabricated-public-url)"
 expect_status 1 "$VERIFIER" simulator-app "$fabricated_public_url_app"
 assert_report '.final_status == "failed" and (.failed_check_ids | index("public_link_configuration_contract") != null)'
 
+swapped_public_urls_app="$(clone_simulator_fixture swapped-public-urls)"
+/usr/libexec/PlistBuddy -c 'Set :WANDERFUL_PRIVACY_POLICY_URL https://getwanderful.app/support' "$swapped_public_urls_app/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :WANDERFUL_SUPPORT_URL https://getwanderful.app/datenschutz' "$swapped_public_urls_app/Info.plist"
+expect_status 1 "$VERIFIER" simulator-app "$swapped_public_urls_app"
+assert_report '.final_status == "failed" and (.failed_check_ids | index("public_link_configuration_contract") != null)'
+
+swapped_contract_dir="${work_directory}/swapped-contract"
+mkdir -p -- "$swapped_contract_dir"
+cp "$VERIFIER" "$swapped_contract_dir/verify-release-artifact.sh"
+jq '
+  .public_link_configuration.WANDERFUL_PRIVACY_POLICY_URL = "https://getwanderful.app/support" |
+  .public_link_configuration.WANDERFUL_SUPPORT_URL = "https://getwanderful.app/datenschutz"
+' "$CONTRACT" > "$swapped_contract_dir/release-contract.json"
+expect_status 1 "$swapped_contract_dir/verify-release-artifact.sh" simulator-app "$swapped_public_urls_app"
+assert_report '.final_status == "infrastructure_failed" and (.failed_check_ids | index("release_contract") != null)'
+
+empty_public_url_app="$(clone_simulator_fixture empty-public-url)"
+/usr/libexec/PlistBuddy -c 'Set :WANDERFUL_SUPPORT_URL ""' "$empty_public_url_app/Info.plist"
+expect_status 1 "$VERIFIER" simulator-app "$empty_public_url_app"
+assert_report '.final_status == "failed" and (.failed_check_ids | index("public_link_configuration_contract") != null)'
+
 missing_public_url_key_app="$(clone_simulator_fixture missing-public-url-key)"
 /usr/libexec/PlistBuddy -c 'Delete :WANDERFUL_SUPPORT_URL' "$missing_public_url_key_app/Info.plist"
 expect_status 1 "$VERIFIER" simulator-app "$missing_public_url_key_app"

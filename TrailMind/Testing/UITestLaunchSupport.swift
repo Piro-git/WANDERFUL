@@ -133,11 +133,13 @@ struct UITestLaunchComposition {
             ),
             geocodingService: UITestGeocodingService(),
             routingCoordinator: UITestRoutingCoordinator(behavior: routingBehavior),
+            dynamicResearchClient: nil,
             researchPlanningCoordinator:
                 UITestResearchPlanningCoordinator(
                     behavior: researchBehavior
                 ),
             researchFeatureAvailable: { researchEnabled },
+            outdoorEvidenceProvider: NoOpOutdoorRouteEvidenceProvider(),
             operationTimeouts: .init(parserSeconds: 2, geocodingSeconds: 2, routingSeconds: arguments.contains("--trailmind-ui-hold-generation") ? 3_600 : 2),
             allowsOnlinePlanning: { OnlinePlanningConsent.isGranted() }
         )
@@ -200,7 +202,7 @@ struct UITestLaunchComposition {
             appModel: appModel,
             planner: planner,
             premiumAccess: scenario == .premium
-                ? PremiumAccessFactory.makeStoreKitTest()
+                ? UITestPremiumStorefront.makeAccessStore()
                 : PremiumAccessFactory.makeProduction(appConfiguration: nil),
             dynamicTypeSize: arguments.contains("--trailmind-ui-accessibility-xxxl")
                 ? .accessibility5
@@ -212,6 +214,83 @@ struct UITestLaunchComposition {
             guidanceRoute: guidanceRoute
         )
     }
+}
+
+/// Supplies a local catalog for the UI scenarios. The StoreKit integration tests
+/// exercise Apple's catalog and transactions separately.
+@MainActor
+private final class UITestPremiumStorefront: PremiumStorefront {
+    static func makeAccessStore() -> PremiumAccessStore {
+        PremiumAccessStore(
+            configuration: WanderfulPremiumConfiguration(
+                weeklyProductIdentifier: "test.app.wanderful.premium.weekly",
+                annualProductIdentifier: "test.app.wanderful.premium.annual",
+                privacyPolicyURL: URL(string: "https://local.storekit.test/privacy")!,
+                termsOfUseURL: URL(string: "https://local.storekit.test/terms")!
+            ),
+            storefront: UITestPremiumStorefront(),
+            cache: InMemoryPremiumEntitlementCache()
+        )
+    }
+
+    let canMakePayments = true
+
+    func loadProducts(configuration: WanderfulPremiumConfiguration) async throws -> [PremiumProduct] {
+        [
+            PremiumProduct(
+                id: configuration.weeklyProductIdentifier,
+                tier: .weekly,
+                displayName: "Wanderful Premium Weekly",
+                description: "Local UI test subscription.",
+                displayPrice: "€3.99",
+                periodDescription: "week",
+                introductoryOffer: nil
+            ),
+            PremiumProduct(
+                id: configuration.annualProductIdentifier,
+                tier: .annual,
+                displayName: "Wanderful Premium Annual",
+                description: "Local UI test subscription.",
+                displayPrice: "€39.99",
+                periodDescription: "year",
+                introductoryOffer: PremiumIntroductoryOffer(
+                    paymentMode: .freeTrial,
+                    displayPrice: "€0.00",
+                    periodDescription: "week",
+                    periodCount: 1,
+                    isEligible: true
+                )
+            )
+        ]
+    }
+
+    func currentEntitlements(
+        productIdentifiers _: Set<String>
+    ) async -> [PremiumTransactionVerification] {
+        []
+    }
+
+    func subscriptionStatuses(
+        productIdentifiers _: Set<String>
+    ) async throws -> [PremiumSubscriptionStatusRecord] {
+        []
+    }
+
+    func purchase(productIdentifier _: String) async throws -> PremiumPurchaseOutcome {
+        throw PremiumStorefrontError.unavailable
+    }
+
+    func sync() async throws {
+        throw PremiumStorefrontError.unavailable
+    }
+
+    func transactionUpdates(
+        productIdentifiers _: Set<String>
+    ) -> AsyncStream<PremiumTransactionVerification> {
+        AsyncStream { $0.finish() }
+    }
+
+    func finish(transactionIdentifier _: UInt64) async throws {}
 }
 
 private struct UITestIntentParsingProvider: IntentParsingProvider {
