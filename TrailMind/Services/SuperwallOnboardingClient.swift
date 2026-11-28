@@ -34,7 +34,7 @@ enum SuperwallConfiguration {
 
     static func isAutomation(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
 #if DEBUG
-        arguments.contains("--trailmind-ui-testing") ||
+        arguments.contains(UITestLaunchArguments.marker) ||
             arguments.contains("--trailmind-staging-proof")
 #else
         false

@@ -93,7 +93,7 @@ actor RouteCardStopPhotoService {
     private static var usesNearbySearch: Bool {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        return !arguments.contains("--trailmind-ui-testing") || arguments.contains("--card-photo-live")
+        return !arguments.contains(UITestLaunchArguments.marker) || arguments.contains("--card-photo-live")
         #else
         true
         #endif
