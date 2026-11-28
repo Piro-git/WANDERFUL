@@ -4,12 +4,12 @@ name: Release review
 # Linux minute costs a tenth of a macOS minute on the private repo's free plan.
 # The release verifier self-tests need macOS tools (plutil, PlistBuddy, BSD
 # date) and run in release-verifier.yml only when the verifier changes.
-# Documentation-only and landing-site-only changes skip this workflow.
+# Landing-site-only and output-only changes skip this workflow. docs/ and
+# Markdown files are not skipped: backend tests read SQL setups, helper
+# scripts and release proofs under docs/.
 on:
   pull_request:
     paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
       - 'wanderful-landing-trail-buddy/**'
       - 'output/**'
   push:
@@ -19,8 +19,6 @@ on:
       - 'codex/release-recovery-*'
       - 'codex/latest-*'
     paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
       - 'wanderful-landing-trail-buddy/**'
       - 'output/**'
   workflow_dispatch:

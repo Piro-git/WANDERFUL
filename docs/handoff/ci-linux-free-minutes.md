@@ -12,8 +12,11 @@
   or spending limit as exhausted. In November "Release review" ran about 200
   times (October: 15), on `macos-15`, where a minute counts ten times.
 - `release-review.yml` now runs on `ubuntu-latest` (Node, git, python3 and
-  openssl only) and skips changes limited to `docs/`, Markdown files,
-  `wanderful-landing-trail-buddy/` and `output/`. The job id is now `backend`.
+  openssl only) and skips changes limited to `wanderful-landing-trail-buddy/`
+  and `output/`. The job id is now `backend`. It does not skip `docs/` or
+  Markdown changes, because backend tests read files there (SQL setups under
+  `docs/operations/`, helper `.mjs` scripts, release proofs and summaries under
+  `docs/release/`), so a docs-only change can break them.
 - The release verifier self-tests need macOS tools (`/usr/bin/plutil`,
   PlistBuddy, BSD `date -j`), so they moved to the new `release-verifier.yml`
   on `macos-15`. It runs only when the verifier scripts, `scripts/release-contract.json`
@@ -39,9 +42,15 @@
   real Linux check; if a test turns out to be macOS-specific, fix that test or
   move only it to the macOS workflow.
 
+- Review 2026-11-28: the first version also skipped `docs/**` and `**/*.md`;
+  narrowed after finding backend tests that read those paths. The xcresult
+  extraction in `iosRuntimeReceipt.js` calls `xcrun`, but no test calls it.
+  The checks on the PR's first push show "failure" with no steps: the jobs never
+  started because of the billing block, not because of the change.
+
 ## Remaining and next action
 
-Owner review, then merge. After the monthly minutes reset, confirm that the first
+Merged after review. After the monthly minutes reset, confirm that the first
 "Release review" run on Linux is green and that the nightly OSM places refresh
 runs again.
 
