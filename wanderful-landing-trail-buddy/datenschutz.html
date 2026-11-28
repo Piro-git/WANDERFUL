@@ -66,25 +66,25 @@
   <p>Mein Server läuft bei Vercel Inc. (USA) in deren Rechenzentrum in Frankfurt am Main. Die Datenbank des Servers betreibt Supabase Inc. ebenfalls auf Servern in Frankfurt am Main.</p>
 
   <h3>KI-gestützte Recherche</h3>
-  <p>Um deinen Wunsch zu verstehen und passende Orte, Hinweise und Beschreibungen zu finden, schickt mein Server deinen Routenwunsch und Angaben zum Gebiet an die Gemini API von Google (Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA). Dabei kann auch eine Google-Suche ausgeführt werden. Deine IP-Adresse, deinen Namen oder dein Konto schickt mein Server dabei nicht mit. Ich nutze einen kostenpflichtigen Zugang; dabei verwendet Google die Inhalte nach eigenen Angaben nicht, um seine Modelle zu trainieren.</p>
+  <p>Um deinen Wunsch zu verstehen und passende Orte, Hinweise und Beschreibungen zu finden, schickt mein Server deinen Routenwunsch und Angaben zum Gebiet an die Gemini API von Google (Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA). Dabei kann auch eine Google-Suche ausgeführt werden. Deine IP-Adresse, deinen Namen oder dein Konto schickt mein Server dabei nicht mit. Ich nutze einen kostenpflichtigen Zugang; dabei verwendet Google die Inhalte nach eigenen Angaben nicht, um seine Modelle zu trainieren. <mark>(Vor dem Start den kostenpflichtigen Gemini-Zugang aktivieren; bis dahin stimmt dieser Satz nicht.)</mark></p>
 
   <h3>Wege, Orte, Wetter und Fotos</h3>
   <ul>
     <li><b>Routing:</b> GraphHopper GmbH (München) berechnet die Wege. Mein Server übermittelt dafür Koordinaten von Start, Ziel und Zwischenpunkten.</li>
     <li><b>Orte und Wegdaten:</b> Mein Server fragt Orte entlang der Route bei Geoapify GmbH (Deutschland) sowie Wegdaten aus OpenStreetMap über öffentliche Overpass-Server ab. Dabei werden nur Gebiete und Koordinaten übermittelt, keine Angaben zu deiner Person.</li>
-    <li><b>Wetter:</b> Wetterdaten kommen vom Norwegischen Meteorologischen Institut (MET Norway). Mein Server übermittelt dafür Punkte entlang der Route.</li>
-    <li><b>Fotos:</b> Fotos von Orten stammen von Wikimedia Commons. Die App lädt sie direkt von den Servern der Wikimedia Foundation Inc. (USA). Dabei erhält Wikimedia deine IP-Adresse und technische Angaben deines Geräts.</li>
-    <li><b>Karten:</b> Die Karten in der App stammen von Apple Maps. Dafür gilt die Datenschutzerklärung von Apple.</li>
+    <li><b>Wetter:</b> Wenn du für eine Route mit geplanter Startzeit das Wetter öffnest, fragt die App direkt bei Apple Weather (WeatherKit) eine stündliche Vorhersage für Start, Mitte und Ziel der Route sowie Sonnenauf- und Sonnenuntergang am Start ab. Apple erhält dafür diese drei Punkte und den Zeitraum deiner Tour, nicht aber deinen Routenwunsch oder dein Profil. Es gilt die Datenschutzerklärung von Apple. <mark>(Wetter ist erst nach dem Kauf des Apple-Entwicklerkontos aktiv. Wird die App ohne Wetter veröffentlicht, diesen Punkt bis dahin entfernen.)</mark></li>
+    <li><b>Fotos:</b> Fotos von Orten stammen von Wikimedia Commons und Wikidata. Wenn du Stopps einer Route ansiehst, fragt die App dort direkt nach passenden Bildern: mit der Kennung des Ortes, dem Dateinamen des Fotos oder, für Fotos in der Nähe, mit einigen Punkten entlang der Route, die vorher auf etwa 100 m gerundet werden. Die Bilder lädt die App von den Servern der Wikimedia Foundation Inc. (USA). Dabei erhält Wikimedia deine IP-Adresse und technische Angaben deines Geräts.</li>
+    <li><b>Karten:</b> Die Karten in der App stammen von Apple Maps. Um Sonnenuntergang und Uhrzeiten in der Ortszeit zu zeigen, fragt die App bei Apple ab, in welcher Zeitzone der Startpunkt einer Route liegt. Dafür gilt die Datenschutzerklärung von Apple.</li>
   </ul>
 
   <h3>Standort</h3>
-  <p>Die App fragt deinen Standort nur mit deiner Erlaubnis ab. Wenn du eine Route „von hier“ planst, nutzt sie deinen Standort einmal als Startpunkt und schickt ihn dafür an meinen Server. Während der Routenführung nutzt sie deinen genauen Standort fortlaufend, auch bei gesperrtem Bildschirm, um deine Position und deinen Fortschritt zu zeigen. Diese Positionen bleiben auf deinem Gerät. Sie werden weder gespeichert noch an mich gesendet. Du kannst die Erlaubnis jederzeit in den iOS-Einstellungen ändern.</p>
+  <p>Die App fragt deinen Standort nur mit deiner Erlaubnis ab. Wenn du eine Route „von hier“ oder „in deiner Nähe“ planst, auch bei der ersten Route nach der Einrichtung, nutzt sie deinen Standort einmal als Startpunkt und schickt ihn dafür an meinen Server. Während der Routenführung nutzt sie deinen genauen Standort fortlaufend, auch bei gesperrtem Bildschirm, um deine Position und deinen Fortschritt zu zeigen. Diese Positionen bleiben auf deinem Gerät. Sie werden weder gespeichert noch an mich gesendet. Du kannst die Erlaubnis jederzeit in den iOS-Einstellungen ändern.</p>
 
   <h3>Spracheingabe</h3>
   <p>Wenn du deinen Wunsch einsprichst, wandelt Apples Spracherkennung die Aufnahme in Text um. Dabei kann Apple die Aufnahme auf eigenen Servern verarbeiten. Ich erhalte und speichere keine Tonaufnahmen, nur den Text, den du abschickst.</p>
 
-  <h3>Konto (freiwillig)</h3>
-  <p>Du kannst die App ohne Konto nutzen. Wenn du dich mit „Mit Apple anmelden“ anmeldest, speichere ich eine verschlüsselte bzw. gehashte Apple-Kennung, deine E-Mail-Adresse verschlüsselt (wenn du sie freigibst, auch als private Relay-Adresse von Apple) sowie Sitzungsdaten. Du kannst dein Konto jederzeit in der App löschen. Dann lösche ich diese Daten und widerrufe die Anmeldung bei Apple.</p>
+  <h3>Kein Konto nötig</h3>
+  <p>Die App braucht kein Konto und keine Anmeldung. Ich erhalte weder deinen Namen noch deine E-Mail-Adresse, es sei denn, du schreibst mir.</p>
 
   <h3>Schutz vor Missbrauch</h3>
   <p>Damit nur echte Installationen der App meinen Server nutzen, verwendet die App Apples App Attest. Mein Server speichert dafür einen Installationsdatensatz mit gehashten Kennungen und kryptografischen Prüfdaten. Für eine Begrenzung der Anfragen speichert er kurzzeitig einen nicht umkehrbaren Hashwert der IP-Adresse. Das ist kein Nutzerkonto und dient nicht der Werbung oder dem Tracking (Art. 6 Abs. 1 lit. f DSGVO).</p>
@@ -99,7 +99,7 @@
   <p>Ich setze Dienstleister nur ein, soweit es für die beschriebenen Zwecke nötig ist, und schließe mit ihnen, wo erforderlich, Verträge zur Auftragsverarbeitung. Einige Anbieter haben ihren Sitz in den USA (Vercel, Google, Superwall, Wikimedia) oder nutzen dort Unterauftragnehmer. Die Übermittlung erfolgt auf Grundlage des Angemessenheitsbeschlusses der EU-Kommission für das EU-US Data Privacy Framework, soweit der Anbieter danach zertifiziert ist, und im Übrigen auf Grundlage der EU-Standardvertragsklauseln (Art. 46 DSGVO). Ich verkaufe keine Daten und gebe sie nicht zu Werbezwecken weiter.</p>
 
   <h2 id="speicherdauer">8. Speicherdauer</h2>
-  <p>Ich speichere Daten nur so lange, wie es für den jeweiligen Zweck nötig ist oder das Gesetz es verlangt. Kurzlebige technische Daten des Servers (z. B. Sitzungen, Prüf- und Zähldaten) laufen automatisch ab. Installationsdatensätze von App Attest werden gelöscht, wenn die Installation 12 Monate lang nicht genutzt wurde. Kontodaten lösche ich, wenn du dein Konto löschst.</p>
+  <p>Ich speichere Daten nur so lange, wie es für den jeweiligen Zweck nötig ist oder das Gesetz es verlangt. Kurzlebige technische Daten des Servers (z. B. Sitzungen, Prüf- und Zähldaten) laufen automatisch ab. Installationsdatensätze von App Attest werden gelöscht, wenn die Installation 12 Monate lang nicht genutzt wurde.</p>
 
   <h2 id="sonstiges">9. Sonstiges</h2>
   <p><b>Mindestalter:</b> Die App richtet sich an Personen ab 16 Jahren. Jüngere nutzen sie bitte nur gemeinsam mit einem Erziehungsberechtigten.</p>
