@@ -1,6 +1,6 @@
 # Task handoff: onboarding v2 as the V1 onboarding
 
-- Task / branch: `codex/onboarding-v2-launch` (from `main` at `d323b6e`)
+- Task / branch: `codex/onboarding-v2-launch` (from `main` at `d323b6e`, later merged with `main` at `1a45d4e`)
 - Status: ready for owner review (PR open, not merged)
 - Last writer: local Mac agent; handed off to the owner for review
 - Goal: Re-implement the unfinished `claude/onboarding-v2` work on current `main`
@@ -64,7 +64,8 @@ Simulator iPhone 17 Pro, iOS 26.5, Xcode 26.5, Debug.
 | Debug build-for-testing | succeeded | succeeded |
 | Unit tests (`TrailMindTests`) | 1,169 run: 1,163 passed, 3 skipped, 3 failed | 1,158 run: 1,153 passed, 2 skipped, 3 failed |
 | Critical-path UI (`TrailMindCriticalPathUITests`) | 50/50 passed | 52/52 passed |
-| Release simulator build | see PR | — |
+| Release simulator build (unsigned, generic simulator) | succeeded | succeeded (PR #45) |
+| Release verifier self-tests (`scripts/test-release-artifact-verifier.sh`) | passed (63 cases) | — |
 
 - The 3 unit failures are the known StoreKit simulator failures
   (`StoreKitCatalogTests`, two `StoreKitTransactionLifecycleTests`), same as main.
@@ -75,6 +76,7 @@ Simulator iPhone 17 Pro, iOS 26.5, Xcode 26.5, Debug.
   were replaced by five for the new flow, including a full run that plans the first
   route to suggestions and a German run.
 - The main baseline numbers come from PR #45 on the same head; main was not re-run.
+- After the tests, `origin/main` (`1a45d4e`, CI workflow and AGENTS.md changes only, no iOS files) was merged in; the Release build ran on that merge. Backend tests were not run: the PR touches no backend file.
 - Not run: `TrailBuddyRemainingScreensUITests` (visual capture suite; screen list
   updated), physical-device check of the location prompt and near-me first route.
 
