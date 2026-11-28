@@ -675,8 +675,9 @@ final class PlannerViewModel {
                 geocodingService: geocodingService
             )
         } else {
-            self.locationResolver = LocationResolutionService(
-                provider: NativeGeocodingService()
+            // Typed "near me" starts use the device position instead of geocoding "me".
+            self.locationResolver = CurrentLocationAwareResolver(
+                base: LocationResolutionService(provider: NativeGeocodingService())
             )
         }
         self.routingCoordinator = routingCoordinator

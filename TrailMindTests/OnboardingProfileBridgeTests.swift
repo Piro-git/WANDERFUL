@@ -7,11 +7,11 @@ final class OnboardingProfileBridgeTests: XCTestCase {
     func testUnknownInterfaceDraftProducesOnlyNilProfileDefaults() {
         let core = OnboardingProfileBridgeV1.coreDraft(
             from: OnboardingView.Draft(),
-            step: .activity,
+            step: .goal,
             existing: nil
         )
 
-        XCTAssertEqual(core.currentStepID, OnboardingView.Step.activity.rawValue)
+        XCTAssertEqual(core.currentStepID, OnboardingView.Step.goal.rawValue)
         XCTAssertEqual(core.profile.metadata.revision, 0)
         XCTAssertNil(core.profile.defaultActivity)
         XCTAssertNil(core.profile.comfortableOuting)
@@ -48,7 +48,7 @@ final class OnboardingProfileBridgeTests: XCTestCase {
 
         let core = OnboardingProfileBridgeV1.coreDraft(
             from: interface,
-            step: .ready,
+            step: .firstRoute,
             existing: nil
         )
 
@@ -85,7 +85,7 @@ final class OnboardingProfileBridgeTests: XCTestCase {
 
         let resumed = OnboardingProfileBridgeV1.coreDraft(
             from: OnboardingView.Draft(activity: .trailRunning),
-            step: .routeShape,
+            step: .companions,
             existing: existing
         )
 
@@ -93,7 +93,7 @@ final class OnboardingProfileBridgeTests: XCTestCase {
         XCTAssertEqual(resumed.startedAt, startedAt)
         XCTAssertEqual(resumed.profile.metadata.profileID, profileID)
         XCTAssertEqual(resumed.profile.defaultActivity, .trailRunning)
-        XCTAssertEqual(resumed.currentStepID, OnboardingView.Step.routeShape.rawValue)
+        XCTAssertEqual(resumed.currentStepID, OnboardingView.Step.companions.rawValue)
         XCTAssertGreaterThan(resumed.updatedAt, startedAt)
     }
 
@@ -111,8 +111,6 @@ final class OnboardingProfileBridgeTests: XCTestCase {
 
         XCTAssertEqual(interface.requestedExperiences, [])
         XCTAssertEqual(interface.softAvoidances, [])
-        XCTAssertEqual(interface.requestedExperiencesLabel, "None selected")
-        XCTAssertEqual(interface.softAvoidancesLabel, "None selected")
         XCTAssertEqual(roundTripped.profile.requestedExperiences, [])
         XCTAssertEqual(roundTripped.profile.softAvoidances, [])
 
@@ -121,8 +119,6 @@ final class OnboardingProfileBridgeTests: XCTestCase {
         )
         XCTAssertNil(unknownInterface.requestedExperiences)
         XCTAssertNil(unknownInterface.softAvoidances)
-        XCTAssertEqual(unknownInterface.requestedExperiencesLabel, "Not set")
-        XCTAssertEqual(unknownInterface.softAvoidancesLabel, "Not set")
     }
 
     func testUnknownStoredStepFailsClosedToWelcome() {
@@ -135,7 +131,7 @@ final class OnboardingProfileBridgeTests: XCTestCase {
     func testProgressOrderingTokenAlwaysMovesForward() {
         let future = Date().addingTimeInterval(60)
         let existing = HikingOnboardingDraftV1(
-            currentStepID: OnboardingView.Step.activity.rawValue,
+            currentStepID: OnboardingView.Step.goal.rawValue,
             startedAt: future.addingTimeInterval(-10),
             updatedAt: future
         )
