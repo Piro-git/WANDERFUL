@@ -5,98 +5,163 @@ import Observation
 import SuperwallKit
 #endif
 
-/// Opening a planned route is the paywalled moment. Planning and the route cards stay
-/// free, so people see their own routes (with photos) before they are asked to pay.
-///
-/// Whether a paywall appears is decided by the Superwall campaign for
-/// `personal_route_preview`: a gated paywall opens the route only after a purchase or
-/// with an active subscription; without a matching campaign the route opens directly.
+/// Planning and route cards stay free. Opening a planned route can trigger a
+/// paywall through the Superwall campaign for `personal_route_preview`.
 @MainActor
 @Observable
 final class RouteAccessGate {
     static let placement = "personal_route_preview"
 
     enum Failure: Equatable {
-        /// The paywall could not be loaded, for example while offline.
         case paywallUnavailable
     }
 
-    /// False when Superwall is disabled, unconfigured, or under UI automation.
-    let isEnforced: Bool
+    enum PresentationResult {
+        case granted
+        case dismissed
+        case unavailable
+    }
+
+    enum RestoreResult: Equatable {
+        case restored
+        case noActivePurchase
+        case unavailable
+    }
+
+    struct Paywall {
+        let hasActiveEntitlement: @MainActor () -> Bool
+        let register: @MainActor (
+            TrailRoute, @escaping @MainActor (PresentationResult) -> Void
+        ) -> Void
+        let restore: @MainActor () async -> RestoreResult
+    }
+
+    var isEnforced: Bool { paywall != nil }
     var failure: Failure?
-    private(set) var isPresenting = false
-    private var pendingRetry: (() -> Void)?
+    var isPresenting: Bool { activeAttempt != nil }
 
-    #if canImport(SuperwallKit)
-    private var activeHandler: PaywallPresentationHandler?
-    #endif
+    private let paywall: Paywall?
+    private var activeAttempt: UUID?
+    @ObservationIgnored private var pendingRetry: (() -> Void)?
 
-    init(publicAPIKey: String? = SuperwallConfiguration.publicAPIKey(),
-         isAutomation: Bool = SuperwallConfiguration.isAutomation()) {
+    convenience init(publicAPIKey: String? = SuperwallConfiguration.publicAPIKey(),
+                     isAutomation: Bool = SuperwallConfiguration.isAutomation()) {
         #if canImport(SuperwallKit)
         if let publicAPIKey, !isAutomation {
             Superwall.configure(apiKey: publicAPIKey)
-            isEnforced = true
-        } else {
-            isEnforced = false
+            self.init(paywall: Self.superwallPaywall)
+            return
         }
-        #else
-        isEnforced = false
         #endif
+        self.init(paywall: nil)
+    }
+
+    init(paywall: Paywall?) {
+        self.paywall = paywall
     }
 
     static func unenforced() -> RouteAccessGate {
-        RouteAccessGate(publicAPIKey: nil, isAutomation: true)
+        RouteAccessGate(paywall: nil)
     }
 
     func open(_ route: TrailRoute, onGranted: @escaping @MainActor @Sendable () -> Void) {
-        guard isEnforced else {
+        guard !isPresenting else { return }
+        cancelRetry()
+        guard let paywall, !paywall.hasActiveEntitlement() else {
             onGranted()
             return
         }
-        guard !isPresenting else { return }
-        failure = nil
-        pendingRetry = { [weak self] in self?.open(route, onGranted: onGranted) }
 
-        #if canImport(SuperwallKit)
-        isPresenting = true
-        let handler = PaywallPresentationHandler()
-        handler.onError { [weak self] _ in
-            Task { @MainActor in self?.finish(failure: .paywallUnavailable) }
-        }
-        handler.onSkip { [weak self] _ in
-            Task { @MainActor in self?.finish(failure: nil) }
-        }
-        handler.onDismiss { [weak self] _, _ in
-            Task { @MainActor in self?.finish(failure: nil) }
-        }
-        activeHandler = handler
-        Superwall.shared.register(
-            placement: Self.placement,
-            params: ["route_type": route.routeType.rawValue, "distance_km": route.distanceKilometers],
-            handler: handler
-        ) { @Sendable [weak self] in
-            Task { @MainActor in
-                self?.finish(failure: nil)
+        let attempt = UUID()
+        activeAttempt = attempt
+        paywall.register(route) { [weak self] result in
+            guard let self, self.activeAttempt == attempt else { return }
+            self.activeAttempt = nil
+            switch result {
+            case .granted:
                 onGranted()
+            case .dismissed:
+                break
+            case .unavailable:
+                if paywall.hasActiveEntitlement() {
+                    onGranted()
+                } else {
+                    self.pendingRetry = { [weak self] in self?.open(route, onGranted: onGranted) }
+                    self.failure = .paywallUnavailable
+                }
             }
         }
-        #else
-        onGranted()
-        #endif
     }
 
     func retry() {
         let retry = pendingRetry
-        failure = nil
+        cancelRetry()
         retry?()
     }
 
-    private func finish(failure: Failure?) {
-        isPresenting = false
-        #if canImport(SuperwallKit)
-        activeHandler = nil
-        #endif
-        if let failure { self.failure = failure }
+    func cancelRetry() {
+        failure = nil
+        pendingRetry = nil
     }
+
+    func restorePurchases() async -> RestoreResult {
+        guard let paywall else { return .unavailable }
+        return await paywall.restore()
+    }
+
+    #if canImport(SuperwallKit)
+    private static var superwallPaywall: Paywall {
+        Paywall(
+            hasActiveEntitlement: { hasActiveSuperwallEntitlement() },
+            register: { route, complete in
+                let handler = PaywallPresentationHandler()
+                // The SDK delivers presentation callbacks on the main queue, in order.
+                handler.onError { _ in
+                    MainActor.assumeIsolated { complete(.unavailable) }
+                }
+                handler.onDismiss { info, result in
+                    MainActor.assumeIsolated {
+                        if info.closeReason == .webViewFailedToLoad {
+                            complete(.unavailable)
+                        } else if result == .declined, info.featureGatingBehavior == .gated,
+                                  info.closeReason != .forNextPaywall {
+                            complete(.dismissed)
+                        }
+                    }
+                }
+                // Superwall calls the feature block for purchases, valid skips and non-gated dismissals.
+                Superwall.shared.register(
+                    placement: placement,
+                    params: ["route_type": route.routeType.rawValue, "distance_km": route.distanceKilometers],
+                    handler: handler
+                ) {
+                    MainActor.assumeIsolated { complete(.granted) }
+                }
+            },
+            restore: {
+                let sdk = Superwall.shared
+                guard sdk.configurationStatus != .failed else { return .unavailable }
+                let result = await sdk.restorePurchases()
+                let hasAccess = hasActiveSuperwallEntitlement()
+                if result == .restored, hasAccess { return .restored }
+
+                guard sdk.configurationStatus == .configured, !hasAccess else { return .unavailable }
+                switch result {
+                case .restored, .failed(nil): return .noActivePurchase
+                case .failed: return .unavailable
+                }
+            }
+        )
+    }
+
+    private static func hasActiveSuperwallEntitlement() -> Bool {
+        // The SDK loads its last subscription status from disk during configuration.
+        guard case let .active(entitlements) = Superwall.shared.subscriptionStatus else { return false }
+        let now = Date()
+        return entitlements.contains { entitlement in
+            entitlement.isActive && entitlement.isRevoked != true &&
+                (entitlement.expiresAt.map { $0 > now } ?? true)
+        }
+    }
+    #endif
 }
