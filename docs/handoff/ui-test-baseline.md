@@ -36,9 +36,36 @@ The full unit rerun recorded 1,153 passes, the three StoreKit failures above and
 
 Six of the seven selected UI cases passed before the scroll adjustment. The Premium XXL case stalled at the Home route idea. The test helper now scrolls the Home list toward that button. Both Premium cases and the research Dynamic Type case passed in the three-test rerun.
 
+## Review before merge (2026-11-28)
+
+Merged current `main` (`17f24a3`, including PR #54) without conflicts. GitHub Actions
+cannot run on this private repository right now (account billing), so all checks
+ran locally: Xcode 26.5, iPhone 17 Pro, iOS Simulator 26.5 (the only installed runtime),
+Debug, parallel testing off.
+
+| Suite | `main` 17f24a3 | This branch |
+| --- | --- | --- |
+| `TrailMindTests` | 1,147 passed, 8 failed, 3 skipped | 1,152 passed, 3 failed, 3 skipped |
+| Critical path and route variants (UI) | 47 passed, 9 failed | 56 passed, 0 failed |
+
+- The branch fixes all five non-StoreKit unit failures on `main` and all nine UI failures.
+- The three remaining unit failures are the StoreKit cases above. They fail the same
+  way on `main` and log `SKTestSession … SKInternalErrorDomain Code=3`: a StoreKitTest
+  runtime problem on iOS Simulator 26.5, not a code failure. They stay enabled
+  with their assertions.
+- Release is unchanged. The removed `PremiumAccessFactory.makeStoreKitTest()` was
+  compiled only for `DEBUG && targetEnvironment(simulator)`, and its replacement
+  `UITestPremiumStorefront` is in `UITestLaunchSupport.swift` under the same guard.
+  The Release simulator binary contains no UI-test launch symbols. Its built-artifact verifier result
+  (40 passed, 5 failed: 4 unsigned-build signature checks plus the pre-existing
+  `--trailmind-ui-testing` marker in production views) matches `main` exactly.
+  The Superwall route gate and the native StoreKit paywall code are not touched.
+- The Premium UI cases now use a local simulator catalog instead of the StoreKit
+  configuration. StoreKit itself stays covered by the StoreKit integration tests.
+
 ## Remaining
 
-The PR stays in draft because the full unit target fails its StoreKit integration tests on the installed runtime. Rerun the unchanged StoreKit cases with iOS Simulator 26.6 or newer and a compatible Xcode. Apple lists a simulator test-environment connection fix in the [iOS 26.6 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-26_6-release-notes?language=objc). The GitHub Actions release-review job at the first-run checkpoint was blocked by account billing before it started.
+Rerun the unchanged StoreKit cases with iOS Simulator 26.6 or newer and a compatible Xcode. Apple lists a simulator test-environment connection fix in the [iOS 26.6 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-26_6-release-notes?language=objc). Separately, the Release binary still contains the `--trailmind-ui-testing` string from production views (`SuperwallOnboardingClient`, `RouteCardStopPhoto`, `RouteDetailView`), so the verifier's `release_composition_markers` check fails on `main` as well.
 
 ## Repeat verification
 
