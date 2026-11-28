@@ -97,7 +97,7 @@ Optionale Zeile, sobald das Routenwetter im eingereichten Build an ist (unter EC
 | --- | --- | --- |
 | Primary category | Navigation | Alternative: Travel. Secondary: Health & Fitness. Owner choice. |
 | Age rating | 4+ expected | No violence, mature content, gambling, messaging between users, user-generated content or unrestricted web view. Answer the current questionnaire honestly, including any question on AI-generated content; the app shows AI-written route descriptions. |
-| Export compliance | Uses only exempt encryption (HTTPS and Apple frameworks) | Add `ITSAppUsesNonExemptEncryption = NO` to `Configuration/TrailMind-Info.plist` so uploads do not ask each time. |
+| Export compliance | Decide from the signed archive (Phase B) | The app uses HTTPS and CryptoKit (hashing, App Attest signatures) plus SDKs such as Superwall; that is likely exempt, but `CURRENT_RELEASE_CHECKLIST_2026-09-15.md` requires assessing the archive and its linked libraries before setting `ITSAppUsesNonExemptEncryption` or claiming an exemption. |
 | Price | Free with in-app subscription | Products `com.trailmind.app.premium.annual` (USD 39.99, 7-day trial) and `.weekly` (USD 3.99), same amounts in EUR. |
 | Support URL | https://getwanderful.app/support | |
 | Privacy Policy URL | https://getwanderful.app/datenschutz | An English page is still missing (see PR #67). |
