@@ -937,23 +937,4 @@ enum PremiumAccessFactory {
             cache: UserDefaultsPremiumEntitlementCache()
         )
     }
-
-    #if DEBUG && targetEnvironment(simulator)
-    static func makeStoreKitTest() -> PremiumAccessStore {
-        PremiumAccessStore(
-            configuration: WanderfulPremiumConfiguration(
-                weeklyProductIdentifier: "test.app.wanderful.premium.weekly",
-                annualProductIdentifier: "test.app.wanderful.premium.annual",
-                privacyPolicyURL: URL(
-                    string: "https://local.storekit.test/privacy"
-                )!,
-                termsOfUseURL: URL(
-                    string: "https://local.storekit.test/terms"
-                )!
-            ),
-            storefront: StoreKitPremiumStorefront(),
-            cache: InMemoryPremiumEntitlementCache()
-        )
-    }
-    #endif
 }
