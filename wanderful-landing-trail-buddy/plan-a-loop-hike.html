@@ -1,0 +1,82 @@
+<header class="top">
+  <a class="brand" href="/">Wanderful</a>
+  <nav aria-label="Main navigation">
+    <a href="/#yours">Route preview</a>
+    <a href="/ratgeber/rundwanderung-planen" lang="de" hreflang="de">Deutsch</a>
+  </nav>
+</header>
+<main>
+  <article>
+    <header class="intro">
+      <h1>How to Plan a Loop Hike by Distance and Elevation</h1>
+      <p class="lead">Choose a starting point, set a distance range and a climbing limit, then check the route against all three. The Eibsee example shows how to compare what you asked for with what the map gives you.</p>
+      <p class="note">By <a href="/support" rel="author">Wanderful</a> · <a href="#route-method">How we checked the example</a></p>
+    </header>
+
+    <section aria-labelledby="start">
+      <h2 id="start">1. Choose the spot you want to return to</h2>
+      <p>Start with an exact point, such as a trailhead, station, or car park. A request like “around Eibsee” gives the planner an area. Check the start pin and name your actual meeting point if it’s different. Include the walk from a station or car park in your distance budget.</p>
+      <p>On the map, follow the line from start to finish. A loop should bring you back to the chosen point along a circuit. Check how much of the route it retraces if you want to see different places on the way back.</p>
+    </section>
+
+    <section aria-labelledby="targets">
+      <h2 id="targets">2. Set a distance range and a climbing limit</h2>
+      <p>Separate your preference from your limit. If 8 km sounds right, you might accept 7–9 km so the planner can use the paths that connect. If you need to stay under 150 m of climbing, make that a clear condition and check the returned numbers against it.</p>
+      <p>Total climb is the sum of the uphill sections. A loop finishes at its starting elevation and can still involve a lot of climbing. Use the elevation profile to see where that climb happens. The same total climb can feel different on one sustained ascent and on several short hills.</p>
+    </section>
+
+    <section aria-labelledby="example-title">
+      <h2 id="example-title">Worked example around Eibsee</h2>
+      <div class="example">
+        <div>
+          <h3>Example prompt for Wanderful</h3>
+          <blockquote><p>“Plan a 7–9 km loop around Eibsee from the trailhead on the east shore, with less than 150 m of climbing.”</p></blockquote>
+          <h3>Saved Eibsee loop</h3>
+          <dl class="route-stats">
+            <div><dt>Distance</dt><dd>7.3 km</dd></div>
+            <div><dt>Total climb</dt><dd>99 m</dd></div>
+            <div><dt>Moving time</dt><dd>About 2 hr</dd></div>
+          </dl>
+          <p>The map shows the start and finish as one point on the east shore. At 7.3 km it sits inside the 7–9 km range, and its 99 m of climb leaves 51 m under the cap.</p>
+          <p>The highest point in the route data is 1,023 m above sea level about 5 km into the loop. The <a href="/#yours">elevation profile in the preview</a> shows how the route rises and falls along the way. The 99 m figure adds the uphill sections across the whole loop.</p>
+        </div>
+        <figure>
+          {{ROUTE_MAP}}
+          <figcaption>The yellow dot marks the start and finish. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. <a href="/#map-credits">Map credits</a>.</figcaption>
+        </figure>
+      </div>
+      <div>
+        <h3 id="route-method">How we checked the example</h3>
+        <p>We used <a href="https://web.brouter.de/brouter/online.html">BRouter</a> to calculate a loop through selected points around Eibsee on OpenStreetMap paths. We compared the distance and total ascent in the route data with the sample request above. The prompt is an example for Wanderful. The map shows the saved BRouter calculation.</p>
+        <p>We estimated about two hours of moving time at 4 km/h, with an extra hour per 600 m of climb. Treat it as a starting estimate and allow time for breaks, footing and the pace of your group.</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="compare">
+      <h2 id="compare">3. Know what to change when the route misses your target</h2>
+      <p>If the route has more climb than you’re comfortable with, keep the climbing limit and widen the distance range or try a different start. If it finishes away from your start, check the end pin before relying on it as a loop. When several options fit, compare where the uphill sections fall and how much of each route retraces the same path.</p>
+    </section>
+
+    <section aria-labelledby="check-route">
+      <h2 id="check-route">What to check before you follow an AI-planned route</h2>
+      <p>Wanderful uses AI to interpret the request and a routing engine to draw the line from available map data. A mapped connection shows how paths join in that data. Current access and conditions need their own check.</p>
+      <ul>
+        <li><strong>Match the line to the map.</strong> Look closely at junctions, crossings and any section where the line appears to leave the path. If you can’t explain a connection, check a local trail map or choose a different route.</li>
+        <li><strong>Check access and conditions.</strong> Consult the relevant park or land manager for closures and restrictions. For this example, start with <a href="https://www.grainau.de/eibsee/">Grainau’s Eibsee information</a> and follow current signs at the trailhead.</li>
+        <li><strong>Leave time to change plans.</strong> Check the weather, daylight and likely footing. Allow time for your group’s pace and breaks. The <a href="https://www.alpenverein.de/artikel/tourenplanung-so-planst-du-deine-bergwanderung_33b4c02b-bb81-492e-be09-8213b2d00649">German Alpine Club’s planning guide</a> explains how to assess a mountain route before leaving.</li>
+      </ul>
+      <p>For worked examples of an ambiguous start, a closure and an optimistic finish time, see <a href="/guides/check-ai-hiking-route">how to check an AI-generated route</a>.</p>
+    </section>
+
+    <div class="contact">
+      <h2>Try this with a starting point of your own</h2>
+      <p><a href="/">Wanderful’s AI hiking route planner</a> takes a starting point, distance, and climb in plain language and maps a route on real paths.</p>
+      <a class="action" href="/#waitlist">Join the iPhone launch list</a>
+    </div>
+  </article>
+</main>
+<footer class="foot">
+  <a href="/support">Support</a>
+  <a href="/impressum">Impressum</a>
+  <a href="/datenschutz">Privacy</a>
+</footer>

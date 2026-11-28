@@ -24,6 +24,7 @@
     "test:dormant-supabase-hardening": "node scripts/disposable/run-dormant-supabase-hardening-v1.js",
     "ops:preflight": "node src/operations/preflight.js",
     "ops:prune-app-attest": "node src/appAttest/pruneExpired.js",
+    "ops:app-attest-retention-sql": "node src/appAttest/retentionSchedule.js > ../docs/operations/app-attest-retention/SCHEDULE_V1.sql",
     "ops:validate-release-package": "node src/operations/validateReleasePackage.js",
     "outdoor-evidence:import": "node scripts/import-outdoor-evidence.js",
     "outdoor-evidence:retire-generation": "node scripts/retire-outdoor-evidence-generation.js",

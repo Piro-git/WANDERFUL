@@ -384,12 +384,38 @@ describe("PostgreSQL App Attest integration", { skip: !connectionString }, () =>
       [oldLease, oldReleasedLease, recentLease, futureLease]
     );
 
+    const unusedInstallation = `unused-installation-${randomUUID()}`;
+    const recentlyUsedInstallation = `recently-used-installation-${randomUUID()}`;
+    const longRegisteredInstallation = `long-registered-installation-${randomUUID()}`;
+    await pool.query(
+      `INSERT INTO app_attest_keys
+         (environment, key_id_hash, installation_id, public_key_pem, receipt,
+          assertion_counter, validation_category, bundle_version, created_at, updated_at)
+       VALUES
+         ('production', $1, $1, 'pem', $4, 1, 1, '1',
+          clock_timestamp() - interval '13 months', clock_timestamp() - interval '12 months 1 day'),
+         ('production', $2, $2, 'pem', $4, 1, 1, '1',
+          clock_timestamp() - interval '11 months', clock_timestamp() - interval '11 months'),
+         ('production', $3, $3, 'pem', $4, 9, 1, '1',
+          clock_timestamp() - interval '3 years', clock_timestamp() - interval '1 day')`,
+      [unusedInstallation, recentlyUsedInstallation, longRegisteredInstallation, Buffer.alloc(8, 1)]
+    );
+
     assert.deepEqual(await repository.pruneExpired(), {
       challenges: 1,
       routeSessions: 1,
       rateWindows: 1,
-      providerLeases: 2
+      providerLeases: 2,
+      installations: 1
     });
+    const retainedInstallations = await pool.query(
+      "SELECT installation_id FROM app_attest_keys WHERE installation_id = ANY($1::text[])",
+      [[unusedInstallation, recentlyUsedInstallation, longRegisteredInstallation]]
+    );
+    assert.deepEqual(
+      retainedInstallations.rows.map((row) => row.installation_id).sort(),
+      [recentlyUsedInstallation, longRegisteredInstallation].sort()
+    );
     const retainedChallenges = await pool.query(
       "SELECT challenge_id FROM app_attest_challenges WHERE challenge_id = ANY($1::text[])",
       [[oldChallenge, recentChallenge, futureChallenge]]

@@ -6,6 +6,26 @@ import { AppAttestRepository } from "./appAttestRepository.js";
 
 const { Pool } = pg;
 
+// Installations that have not registered or opened a route session for this
+// long are deleted. The privacy policy promises this period; change both together.
+export const APP_ATTEST_INSTALLATION_RETENTION = "12 months";
+
+// Everything that expires, in one place: the prune command and the scheduled
+// database job (retentionSchedule.js) run exactly these statements.
+// Replay IDs go with their route session (ON DELETE CASCADE).
+export const APP_ATTEST_RETENTION_STATEMENTS = Object.freeze({
+  challenges: `DELETE FROM app_attest_challenges
+          WHERE expires_at < clock_timestamp() - interval '10 minutes'`,
+  routeSessions: `DELETE FROM app_attest_route_sessions
+          WHERE expires_at < clock_timestamp() - interval '10 minutes'`,
+  rateWindows: "DELETE FROM app_attest_rate_windows WHERE reset_at < clock_timestamp()",
+  providerLeases: `DELETE FROM app_attest_provider_leases
+          WHERE expires_at < clock_timestamp() - interval '10 minutes'
+             OR released_at < clock_timestamp() - interval '10 minutes'`,
+  installations: `DELETE FROM app_attest_keys
+          WHERE updated_at < clock_timestamp() - interval '${APP_ATTEST_INSTALLATION_RETENTION}'`
+});
+
 export class PostgresAppAttestRepository extends AppAttestRepository {
   isDurable = true;
 
@@ -275,28 +295,11 @@ export class PostgresAppAttestRepository extends AppAttestRepository {
 
   async pruneExpired() {
     return this.transaction(async (client) => {
-      const challenges = await client.query(
-        `DELETE FROM app_attest_challenges
-          WHERE expires_at < clock_timestamp() - interval '10 minutes'`
-      );
-      const routeSessions = await client.query(
-        `DELETE FROM app_attest_route_sessions
-          WHERE expires_at < clock_timestamp() - interval '10 minutes'`
-      );
-      const rateWindows = await client.query(
-        "DELETE FROM app_attest_rate_windows WHERE reset_at < clock_timestamp()"
-      );
-      const providerLeases = await client.query(
-        `DELETE FROM app_attest_provider_leases
-          WHERE expires_at < clock_timestamp() - interval '10 minutes'
-             OR released_at < clock_timestamp() - interval '10 minutes'`
-      );
-      return {
-        challenges: challenges.rowCount,
-        routeSessions: routeSessions.rowCount,
-        rateWindows: rateWindows.rowCount,
-        providerLeases: providerLeases.rowCount
-      };
+      const counts = {};
+      for (const [key, statement] of Object.entries(APP_ATTEST_RETENTION_STATEMENTS)) {
+        counts[key] = (await client.query(statement)).rowCount;
+      }
+      return counts;
     });
   }
 
