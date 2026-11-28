@@ -262,13 +262,14 @@ def live(name):
     path = os.path.splitext(name)[0]
     s = s.replace('</head>', f'<link rel="canonical" href="{SITE}/{path}">\n{ANALYTICS}\n</head>')
     s = s.replace('<link rel="stylesheet" href="legal.css">', '<link rel="stylesheet" href="/legal.css">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
-    s = s.replace('href="index.html"', 'href="/"').replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="support.html"', 'href="/support"')
+    s = s.replace('href="index.html"', 'href="/"').replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="privacy.html"', 'href="/privacy"').replace('href="support.html"', 'href="/support"')
     assert '.html"' not in s, re.findall(r'href="[^"]*\.html"', s)
     assert '<mark' not in s, re.findall(r'<mark>.*?</mark>', s)
-    assert 'Entwurf' not in s
+    assert 'Entwurf' not in s and '<p class="draft">' not in s
     open(os.path.join(OUT, name), 'w').write(s)
 live('impressum.html')
 live('datenschutz.html')
+live('privacy.html')
 live('support.html')
 shutil.copy(os.path.join(HERE, 'legal.css'), os.path.join(OUT, 'legal.css'))
 
@@ -291,7 +292,7 @@ def eibsee_route_map(map_label):
 
 
 FOOTER = {
-    'en': '<a href="/support">Support</a>\n  <a href="/impressum">Impressum</a>\n  <a href="/datenschutz">Privacy</a>',
+    'en': '<a href="/support">Support</a>\n  <a href="/impressum">Impressum</a>\n  <a href="/privacy">Privacy</a>',
     'de': '<a href="/support">Support</a>\n  <a href="/impressum">Impressum</a>\n  <a href="/datenschutz">Datenschutz</a>',
 }
 
@@ -493,7 +494,7 @@ llms += ['', '## Auf Deutsch', '', f'- [Wanderful auf Deutsch]({SITE}/de): KI-Ro
          f'- [Alle Ratgeber zur Wanderplanung]({SITE}/ratgeber)']
 llms += [f'- [{headline}]({SITE}{route}): {description}' for route, headline, description in listing['de']]
 llms += ['', '## About', '', f'- [Homepage]({SITE}/): what Wanderful does and the launch list',
-         f'- [Support]({SITE}/support): contact', f'- [Privacy policy, in German]({SITE}/datenschutz)', '']
+         f'- [Support]({SITE}/support): contact', f'- [Privacy policy]({SITE}/privacy)', f'- [Datenschutzerklärung, German original]({SITE}/datenschutz)', '']
 open(os.path.join(OUT, 'llms.txt'), 'w', encoding='utf-8').write('\n'.join(llms))
 
 # ---------- hosting config ----------
@@ -531,7 +532,7 @@ open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
 open(os.path.join(OUT, f'{INDEXNOW_KEY}.txt'), 'w').write(INDEXNOW_KEY + '\n')
 open(os.path.join(OUT, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
 # lastmod only where the date is known: the guides and their hubs.
-sitemap_routes = ['/', '/impressum', '/datenschutz', '/support', '/de', HUBS['en'][0], *(r for r, _, _ in listing['en']),
+sitemap_routes = ['/', '/impressum', '/datenschutz', '/privacy', '/support', '/de', HUBS['en'][0], *(r for r, _, _ in listing['en']),
                   HUBS['de'][0], *(r for r, _, _ in listing['de'])]
 sitemap_urls = '\n'.join(
     f'  <url><loc>{SITE}{route}</loc>' + (f'<lastmod>{lastmod[route]}</lastmod>' if route in lastmod else '') + '</url>'

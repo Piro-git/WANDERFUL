@@ -22,6 +22,12 @@
 - Gemini: to-do note that the paid tier must be active before launch, because
   the text already says it is.
 
+- English translation `privacy.html` → getwanderful.app/privacy (German version
+  applies if they differ); the English footer "Privacy" link, sitemap and
+  `llms.txt` point to it; the pages link to each other.
+- Legal headings may wrap and hyphenate (`legal.css`): "Datenschutzerklärung" in
+  the 32 px heading was wider than a 320 px screen. Not checked in a browser.
+
 To-do notes (`<mark>`) are removed from the live page by `make_site.py`.
 
 ## Checks
@@ -34,8 +40,6 @@ To-do notes (`<mark>`) are removed from the live page by `make_site.py`.
 
 - Legal review by a qualified person; owner to-dos still marked: Brevo tracking
   off, Zoho DPA, Superwall DPA and US transfer basis, Gemini paid tier.
-- English privacy page for international users (today the footer "Privacy" link
-  opens the German page).
 
 ## Continuation
 
