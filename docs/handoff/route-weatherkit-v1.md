@@ -48,8 +48,12 @@
 - Saving fix found in review: opening a saved route no longer re-saves it (that
   refreshed its saved date and order); only a changed start is saved. New test
   `testPlannedStartSurvivesSavingAndOlderRecordsHaveNone`.
+- UI suite: a full run without parallel testing was stopped at the 60-minute
+  limit before it finished; its result bundle was incomplete, so there is no UI
+  result yet. Next: run the route detail, preparation, saved route and profile
+  UI tests on their own.
 - Not run: live WeatherKit (needs the paid team's App ID capability), Release
-  build, UI tests on the merged route detail.
+  build.
 
 ## Open before switching weather on
 
