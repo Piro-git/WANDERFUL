@@ -43,7 +43,16 @@ python3 make_site.py site
 python3 tools/check_site.py site
 ```
 
-The build uses the checked-in font files and route demo data.
+The build uses the checked-in font files and route demo data. It publishes the nine embedded route maps as `images/routes/*.jpg`, so the homepage downloads only the visible map and fetches the others when a visitor reaches for the route or activity switches.
+
+### Share images, analytics and IndexNow
+
+- `social/og-en.jpg`, `social/og-de.jpg` (1200×630) and `social/logo-512.png` are checked in. After changing `social/card.html` or the copy in `tools/make_social.py`, run `python3 tools/make_social.py` on a Mac with Chrome installed.
+- Every page loads Vercel Web Analytics from `/_vercel/insights/script.js`. It records data only after Web Analytics is enabled for the `wanderful-site` project in Vercel. A successful sign-up sends a `Signup` event with the form, language and visit source (UTM parameters or referrer host). Custom events may require a paid Vercel plan; page views and UTM breakdowns work without them.
+- To store the visit source with each Brevo contact, add a hidden text attribute to the Brevo form, then set its name in `BREVO_SOURCE_FIELD` in `index.html`. Update section 4 of the privacy policy at the same time.
+- Guides are listed in `GUIDES` in `make_site.py` with the date each went live and the date its content last changed. Change the second date only for content edits, not link or layout changes; it feeds the Article structured data and the sitemap `lastmod`. Hub pages (`/guides`, `/ratgeber`), breadcrumbs and `llms.txt` are generated from the same list, so a new guide needs only a new entry there and in `check_site.py`'s `guide_pairs`.
+- `404.html` is the not-found page Vercel serves for unknown paths. It is `noindex` and stays out of the sitemap.
+- After a release, run `python3 tools/indexnow.py --submit` to notify Bing and other IndexNow engines. Without `--submit`, it only lists the URLs.
 
 ## Search Console brief
 

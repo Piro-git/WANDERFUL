@@ -1,8 +1,10 @@
 # German landing page copy
 
 - Goal: make the German homepage (`/de`) read like native German startup copy focused on conversion, with the same pain points and dream outcome as the English page, instead of a literal translation.
-- Changed: German strings in `wanderful-landing-trail-buddy/german.py` (hero, pains, dream outcome, value sections, trust section, FAQ, sign-up messages, interactive examples), the German meta description in `make_site.py`, and the regenerated `site/de.html`. The English page is unchanged.
+- Changed: German strings in `wanderful-landing-trail-buddy/german.py` (hero, benefits, trust section, FAQ, sign-up messages and interactive examples), and the 145-character German meta description in `make_site.py`. Both homepages were regenerated. Both now frame the weather panel as an example because route weather is disabled in the release configuration.
 - Fixed: tapping Trail Buddy on `/de` cycled back to the English greeting; the greeting is now in the script translations.
-- Kept honest: no new claims beyond the English page; wishes stay wishes, coverage limits and safety checks are still stated.
-- Checks: `python3 make_site.py site`, `python3 tools/check_site.py site`, `node --check` on the German script, `git diff --check`, scan for untranslated English text, and Chrome screenshots at 390 px and 1440 px.
-- Next: owner reviews the wording; merging to main deploys getwanderful.app/de.
+- Merge review for PR #59: merged current `origin/main` after #63, resolved conflicts in the generator sources and regenerated the HTML. The guide hubs, breadcrumbs, alternates, structured data, 404, sitemap and legal/support pages match `main`. German guide links and labels point to the German versions.
+- Claims review retained mapped-path coverage limits and safety checks, identified durations as estimates, and qualified highlight photos and source links by availability.
+- Checks passed: reproducible `make_site.py` build, `tools/check_site.py`, sitemap XSD (13 URLs), IndexNow dry run, both homepages' inline JavaScript syntax, and `git diff --check`. Local browser checks covered both homepages, both hubs, six guides and the branded 404 at 320 and 1440 px. At 390 px, all nine route previews, three research tabs, German invalid-email feedback and the Trail Buddy greeting loop worked. The mobile language switch worked in both directions. A live waitlist submission was outside this check. The unchanged privacy page has pre-existing overflow at 320 px.
+- Hosted Actions did not start due to billing. The local release workflow passed: backend syntax, 2,446 fixtures with 18 opt-in skips, 10 route contracts, deployment config, and 60 release-verifier cases plus recovery.
+- Next: after the Git merge, verify that Vercel serves the reviewed `/de` and the existing SEO routes on getwanderful.app.
