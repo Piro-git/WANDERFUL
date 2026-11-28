@@ -104,7 +104,9 @@ button{font:inherit;color:inherit}
 .nav a{text-decoration:none;font-weight:800;font-size:.95rem;padding:.55em .85em;border-radius:999px;color:var(--ink)}
 .nav a:hover{background:color-mix(in srgb,var(--card) 70%,transparent)}
 .site-head .btn{min-height:44px;padding:.45em 1.1em;font-size:.95rem}
-@media (max-width:900px){.nav{display:none}.site-head .btn{margin-left:auto}}
+ .language-switch{display:flex;padding:3px;border-radius:999px;background:color-mix(in srgb,var(--ink) 10%,transparent);gap:2px;flex-shrink:0}.language-switch a{display:grid;place-items:center;min-width:38px;min-height:38px;border-radius:999px;text-decoration:none;font-size:.78rem;font-weight:900;color:var(--ink);transition:background .2s,box-shadow .2s}.language-switch a[aria-current]{background:var(--card);box-shadow:0 1px 4px #0002}.language-switch a:focus-visible{outline:2px solid currentColor;outline-offset:2px}@media (prefers-reduced-motion:reduce){.language-switch a{transition:none}}
+@media (max-width:900px){.nav{display:none}.language-switch{margin-left:auto}.site-head .btn{margin-left:0}}
+@media (max-width:480px){.site-head .btn{display:none}}
 @media (max-width:400px){.site-head .wrap{gap:10px}.logo{font-size:1rem;letter-spacing:.1em;gap:8px}.logo svg{width:28px;height:28px}.site-head .btn{font-size:.85rem;padding:.4em .85em}}
 
 /* ---------- hero ---------- */
@@ -615,8 +617,8 @@ footer p{flex-basis:100%;line-height:1.55}
       <a href="#along">Along the way</a>
       <a href="#ways">Hike, run, ride</a>
       <a href="#trust">Trust</a>
-      <a href="/de" lang="de" hreflang="de">Deutsch</a>
     </nav>
+    <nav class="language-switch" aria-label="Language"><a href="/" lang="en" hreflang="en" aria-current="page">EN</a><a href="/de" lang="de" hreflang="de">DE</a></nav>
     <a class="btn btn-sun" href="#waitlist">Get notified</a>
   </div>
 </header>
@@ -742,7 +744,7 @@ footer p{flex-basis:100%;line-height:1.55}
           <span class="chip way-tag">Start from here</span>
           <h3>Adventure starts at your door</h3>
           <p>Start where you are or choose a trailhead. Set your distance and climb targets in your own words.</p>
-          <p><strong>Example prompt</strong> <q>Plan a loop around Eibsee, about 8 km with less than 150 m of climbing.</q></p>
+          <p><strong>Example prompt</strong> <q>Plan a 7–9 km loop around Eibsee from the trailhead on the east shore, with less than 150 m of climbing.</q></p>
           <ul>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg>Loops, A to B and multi-day</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg>Hike, run or ride</li>
@@ -1115,13 +1117,13 @@ footer p{flex-basis:100%;line-height:1.55}
   <div class="wrap">
     <div class="head-c">
       <p class="eyebrow">Why you can trust it</p>
-      <h2 class="h2" id="trust-title">AI researches. The map decides.</h2>
-      <p class="lead">Trail Buddy finds the places worth seeing. A routing engine draws every metre on real, mapped trails. Nothing in between is made up.</p>
+      <h2 class="h2" id="trust-title">How Wanderful plans a route</h2>
+      <p class="lead">AI interprets your starting point, activity and preferences. A routing engine calculates a route using the available mapped paths. You can check the line and the route stats before deciding where to go.</p>
     </div>
 
     <ul class="pillars">
-      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-map"/></svg></span><h3>Real trails only</h3><p>Every route runs on paths that exist on the map. Distance, time and climb come from that route, not from a guess.</p></li>
-      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-binoc"/></svg></span><h3>Every tip has a source</h3><p>Each place Trail Buddy finds links to where it was found, so you can read it yourself.</p></li>
+      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-map"/></svg></span><h3>Route stats you can check</h3><p>Distance and climb come from the mapped route. Moving time is an estimate that you can compare with your pace and plans.</p></li>
+      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-binoc"/></svg></span><h3>Sources you can follow</h3><p>Follow the source links in your plan where available. Check local guidance for conditions, access and any changes along the way.</p></li>
       <li><span class="disc sun" aria-hidden="true"><svg class="ico"><use href="#i-shield"/></svg></span><h3>Honest about gaps</h3><p>A wish like “quiet paths” stays a wish until the data backs it. If something can’t be planned, you’ll be told.</p></li>
     </ul>
 
@@ -1131,7 +1133,7 @@ footer p{flex-basis:100%;line-height:1.55}
     </div>
 
     <p class="built">Built on open data: <b>OpenStreetMap</b> · <b>GraphHopper</b> · <b>MET Norway</b> · <b>Wikidata</b> · <b>Wikimedia Commons</b></p>
-    <div class="disclaim"><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-shield"/></svg></span><span>Wanderful is a planning aid, not a guarantee. Check the weather, local rules and trail conditions before you start.</span></div>
+    <div class="disclaim"><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-shield"/></svg></span><span>Use Wanderful to plan. Check the weather, local rules and trail conditions before you start. <a href="/guides/plan-a-loop-hike#check-route">See how to check a planned route</a>.</span></div>
   </div>
 </section>
 
@@ -1189,7 +1191,7 @@ footer p{flex-basis:100%;line-height:1.55}
   <div class="wrap">
     <a class="logo" href="#top"><svg aria-hidden="true"><use href="#i-plan"/></svg>WANDERFUL</a>
     <nav aria-label="Footer">
-      <a href="#yours">Your route</a><a href="#along">Along the way</a><a href="#ways">Hike, run, ride</a><a href="#prepare">Before you go</a><a href="#research">How it works</a><a href="#trust">Trust</a><a href="#faq">FAQ</a><a href="/guides/plan-a-loop-hike">Hiking guide</a><a href="/de" lang="de" hreflang="de">Deutsch</a><a href="support.html">Support</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a>
+      <a href="#yours">Your route</a><a href="#along">Along the way</a><a href="#ways">Hike, run, ride</a><a href="#prepare">Before you go</a><a href="#research">How it works</a><a href="#trust">Trust</a><a href="#faq">FAQ</a><a href="/guides/plan-a-loop-hike">Loop hike guide</a><a href="/guides/check-ai-hiking-route">Check an AI hiking route</a><a href="/guides/komoot-alltrails-ai">Komoot and AllTrails AI</a><a href="/de" lang="de" hreflang="de">Deutsch</a><a href="support.html">Support</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a>
     </nav>
     <p id="map-credits">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, vector tiles by OpenFreeMap and OpenMapTiles; example routes calculated with BRouter. Terrain shading: Terrain Tiles on AWS; Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM); EU-DEM produced using Copernicus data and information funded by the European Union; SRTM data courtesy of the U.S. Geological Survey. Weather data: MET Norway (CC BY 4.0). Photos via Wikimedia Commons, cropped: <a href="https://commons.wikimedia.org/wiki/File:Seebensee_mit_Wettersteingebirge.jpg">Seebensee</a> by Christian Pulfrich (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Coburger_Huette_1.jpg">Coburger Hütte</a> by Thomas Then (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Drachensee_4.jpg">Drachensee</a> by Tiia Monto (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>). The example routes were measured on OpenStreetMap trails; times are estimates. Forecasts and research results shown here are illustrated examples of what the app displays. App Store is a service mark of Apple Inc.</p>
   </div>
@@ -1345,10 +1347,27 @@ footer p{flex-basis:100%;line-height:1.55}
 
   /* Early access list: Brevo sign-up form with double opt-in */
   const BREVO_FORM = 'https://623a490a.sibforms.com/serve/MUIFAKq514_fiJvQSzumH8y2b1qX9G5YWeObh4r2LvO0GyuNpy2FURWA0sD7vV8nYf996979NO2Jx6Wt8JmnfNNKVPRYHPsxKVptdW_JYG3uzVLrFYny9ZzfQo03olTOF-hdL94wjWDOIRWfWW4zR0I3ffMehnEHJqjDYcxo-NYXZmTAyY9ho0lKmu1Kwch6Dx-7UAMSDvQSyOscog==';
+  // Name of a hidden text attribute in the Brevo form that stores where a sign-up came from.
+  // Leave empty until that attribute exists in Brevo, so the form never sends an unknown field.
+  const BREVO_SOURCE_FIELD = '';
   const okEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+  // Where this visit came from, read from the current URL and referrer only (nothing is stored).
+  function visitSource() {
+    const q = new URLSearchParams(location.search);
+    const utm = ['utm_source', 'utm_medium', 'utm_campaign'].map(k => (q.get(k) || '').trim().slice(0, 60)).filter(Boolean).join('/');
+    if (utm) return utm;
+    try {
+      const ref = new URL(document.referrer);
+      return ref.hostname === location.hostname ? 'site:' + ref.pathname.slice(0, 60) : ref.hostname;
+    } catch (e) { return 'direct'; }
+  }
+  function countSignup(form) {
+    try { if (window.va) window.va('event', { name: 'Signup', data: { form: form.dataset.source || '', lang: document.documentElement.lang || '', source: visitSource() } }); } catch (e) {}
+  }
   async function toBrevo(email, trap) {
     const fd = new FormData();
     fd.append('EMAIL', email); fd.append('email_address_check', trap || ''); fd.append('locale', 'en');
+    if (BREVO_SOURCE_FIELD) fd.append(BREVO_SOURCE_FIELD, visitSource());
     const r = await fetch(BREVO_FORM + '?isAjax=1', { method: 'POST', body: fd });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.success) throw new Error('brevo');
@@ -1386,6 +1405,7 @@ footer p{flex-basis:100%;line-height:1.55}
     btn.disabled = true; btn.textContent = 'Sending…'; msg.textContent = '';
     try {
       const kind = await saveEmail(email, trap && trap.value);
+      countSignup(f);
       try { localStorage.setItem('wanderful-early-access', kind); } catch (e) {}
       showJoined(kind);
     } catch (err) {

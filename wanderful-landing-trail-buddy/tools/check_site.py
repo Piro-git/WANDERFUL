@@ -94,7 +94,52 @@ def check_site(directory):
         alternates = page.find('link', rel='alternate')
         assert len(alternates) == len(expected_languages)
         assert {tag.get('hreflang'): tag.get('href') for tag in alternates} == expected_languages
-    print(f'Checked {len(pages)} sitemap pages, canonical URLs, internal links, assets, and reciprocal language links.')
+    for route, current in [('/', 'en'), ('/de', 'de')]:
+        page = pages[route]
+        switches = page.find('nav', **{'class': 'language-switch'})
+        assert len(switches) == 1, f'Missing language switch: {route}'
+        assert any(tag.get('aria-current') == 'page' and tag.get('lang') == current for tag in page.find('a')), f'Wrong selected language: {route}'
+    # Social previews, analytics and page weight on the pages people share and land on.
+    shared = ['/', '/de'] + [route for route in pages if route.startswith(('/guides/', '/ratgeber/'))]
+    for route in shared:
+        page = pages[route]
+        images = [tag.get('content', '') for tag in page.find('meta', property='og:image')]
+        assert len(images) == 1 and images[0].startswith(ORIGIN + '/images/'), f'Missing share image: {route}'
+        assert artifact_path(directory, urlsplit(images[0]).path).is_file(), f'Share image file missing: {route}'
+        assert [tag.get('content') for tag in page.find('meta', property='og:url')] == [ORIGIN + route], f'Wrong og:url: {route}'
+        assert [tag.get('content') for tag in page.find('meta', name='twitter:card')] == ['summary_large_image'], f'Wrong card: {route}'
+    for route in pages:
+        assert pages[route].find('script', src='/_vercel/insights/script.js'), f'Missing analytics: {route}'
+    for route in ['/', '/de']:
+        html = artifact_path(directory, route).read_text(encoding='utf-8')
+        assert 'data:image/' not in html, f'Embedded image data on {route}'
+        assert len(html.encode()) < 400_000, f'Homepage HTML too large: {route}'
+    assert 'og-de.jpg' in (directory / 'de.html').read_text(encoding='utf-8')
+    keys = [file for file in directory.glob('*.txt') if file.stem == file.read_text().strip() and len(file.stem) == 32]
+    assert len(keys) == 1, 'Missing IndexNow key file'
+
+    german = (directory / 'de.html').read_text(encoding='utf-8')
+    for expected in ['Wohin geht’s heute?', 'Fragen und Antworten', 'Bitte prüfe deine E-Mail-Adresse.', 'Deine Wünsche verstanden', 'Stationen der Seebensee-Wanderung', 'Der türkisfarbene Drachensee']:
+        assert expected in german, f'Missing German landing content: {expected}'
+    # Guides come in English and German pairs that name each other as language versions.
+    guide_pairs = [
+        ('/guides/plan-a-loop-hike', '/ratgeber/rundwanderung-planen'),
+        ('/guides/check-ai-hiking-route', '/ratgeber/ki-wanderroute-pruefen'),
+        ('/guides/komoot-alltrails-ai', '/ratgeber/komoot-alltrails-ki'),
+    ]
+    for english, german_route in guide_pairs:
+        expected = {'en': ORIGIN + english, 'de': ORIGIN + german_route, 'x-default': ORIGIN + english}
+        for route, language in ((english, 'en'), (german_route, 'de')):
+            page = pages[route]
+            assert [tag.get('lang') for tag in page.find('html')] == [language], f'Wrong language: {route}'
+            alternates = {tag.get('hreflang'): tag.get('href') for tag in page.find('link', rel='alternate')}
+            assert alternates == expected, f'Wrong language alternates: {route}'
+            other = german_route if language == 'en' else english
+            assert page.find('a', href=other), f'Missing link to the other language: {route}'
+    guide_routes = {route for pair in guide_pairs for route in pair}
+    assert guide_routes == {route for route in pages if route.startswith(('/guides/', '/ratgeber/'))}, 'Unpaired guide'
+    assert 'href="/guides/' not in german, 'German homepage links to English guides'
+    print(f'Checked {len(pages)} sitemap pages, canonical URLs, internal links, assets, language links, share images, analytics and page weight.')
 
 
 if __name__ == '__main__':

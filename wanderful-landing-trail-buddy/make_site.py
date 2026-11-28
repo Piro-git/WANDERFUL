@@ -7,12 +7,42 @@
 """
 import base64
 import json
-from html import escape
+from html import escape, unescape
+from german import TRANSLATIONS, SCRIPT_TRANSLATIONS
 import os, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1]
 SITE = 'https://getwanderful.app'
+# Vercel Web Analytics (cookieless). The project must have Web Analytics enabled in Vercel.
+ANALYTICS = ('<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>\n'
+             '<script defer src="/_vercel/insights/script.js"></script>')
+SOCIAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'social')
+# IndexNow lets Bing and other participating engines learn about new or changed URLs.
+# The key is public by design: engines verify it by fetching /<key>.txt from this site.
+INDEXNOW_KEY = '6f1d2c9a4b8e47d3a5c0e9f27b14d8a6'
+
+
+def social_meta(kind, title, description, url, language):
+    image = 'og-de.jpg' if language == 'de' else 'og-en.jpg'
+    alt = ('Wanderful: KI-Routenplaner fürs iPhone, mit Trail Buddy vor Bergen' if language == 'de'
+           else 'Wanderful: AI hiking route planner for iPhone, with Trail Buddy in front of mountains')
+    locale, other = ('de_DE', 'en_US') if language == 'de' else ('en_US', 'de_DE')
+    # Only the homepages exist in both languages.
+    alternate = f'<meta property="og:locale:alternate" content="{other}">\n' if kind == 'website' else ''
+    return f'''<meta property="og:type" content="{kind}">
+<meta property="og:site_name" content="Wanderful">
+<meta property="og:locale" content="{locale}">
+{alternate}<meta property="og:title" content="{escape(title)}">
+<meta property="og:description" content="{escape(description)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}/images/{image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{escape(alt)}">
+<meta name="twitter:card" content="summary_large_image">'''
+
+
 HOME_ALTERNATES = '\n'.join(
     f'<link rel="alternate" hreflang="{language}" href="{SITE}{path}">'
     for language, path in (('en', '/'), ('de', '/de'), ('x-default', '/'))
@@ -51,10 +81,13 @@ desc = ('Describe your hike, including where to start, how far to go and how muc
 title = 'AI Hiking Route Planner for iPhone | Wanderful'
 site_name = json.dumps({
     '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    'name': 'Wanderful',
-    'url': f'{SITE}/',
-})
+    '@graph': [
+        {'@type': 'WebSite', '@id': f'{SITE}/#website', 'name': 'Wanderful', 'url': f'{SITE}/',
+         'publisher': {'@id': f'{SITE}/#organization'}},
+        {'@type': 'Organization', '@id': f'{SITE}/#organization', 'name': 'Wanderful', 'url': f'{SITE}/',
+         'logo': f'{SITE}/images/wanderful-logo.png'},
+    ],
+}, ensure_ascii=False)
 head = f'''<!doctype html>
 <html lang="en">
 <head>
@@ -66,13 +99,9 @@ head = f'''<!doctype html>
 {HOME_ALTERNATES}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#c4e8db">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Wanderful">
-<meta property="og:title" content="{title}">
-<meta property="og:description" content="{desc}">
-<meta property="og:url" content="{SITE}/">
-<meta name="twitter:card" content="summary">
+{social_meta('website', title, desc, f'{SITE}/', 'en')}
 <script type="application/ld+json">{site_name}</script>
+{ANALYTICS}
 <link rel="preload" href="/fonts/nunito-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 {chr(10).join(faces)}
@@ -86,6 +115,8 @@ body = body.replace('href="impressum.html"', 'href="/impressum"').replace('href=
 # public page so browsers can defer loading them until they approach the viewport.
 images_dir = os.path.join(OUT, 'images')
 os.makedirs(images_dir, exist_ok=True)
+for source_name, published_name in (('og-en.jpg', 'og-en.jpg'), ('og-de.jpg', 'og-de.jpg'), ('logo-512.png', 'wanderful-logo.png')):
+    shutil.copyfile(os.path.join(SOCIAL, source_name), os.path.join(images_dir, published_name))
 
 def publish_photo(match):
     name, encoded = match.groups()
@@ -97,10 +128,108 @@ def publish_photo(match):
 body = re.sub(r'<img data-photo="([a-z-]+)" src="data:image/jpeg;base64,([^"]+)"', publish_photo, body)
 assert 'data-photo=' not in body
 
+# The app preview embeds nine route maps but shows one at a time. Publish them as
+# files so the page downloads only the visible map, and fetch the rest once a
+# visitor reaches for the route or activity switches.
+route_dir = os.path.join(images_dir, 'routes')
+os.makedirs(route_dir, exist_ok=True)
+
+def publish_route_maps(match):
+    route_data = json.loads(match.group(1))
+    for shape, activities in route_data.items():
+        for activity, route in activities.items():
+            filename = f'{shape}-{activity}.jpg'
+            with open(os.path.join(route_dir, filename), 'wb') as route_map:
+                route_map.write(base64.b64decode(route['img'].removeprefix('data:image/jpeg;base64,'), validate=True))
+            route['img'] = f'/images/routes/{filename}'
+    return '  const RT = ' + json.dumps(route_data, ensure_ascii=False, separators=(',', ':')) + ';'
+
+body, route_tables = re.subn(r'^  const RT = (.*);$', publish_route_maps, body, flags=re.M)
+assert route_tables == 1 and 'data:image/' not in body
+warm_maps = '''  renderDemo(false);
+  let mapsWarm = false;
+  const warmMaps = () => {
+    if (mapsWarm || !RT) return;
+    mapsWarm = true;
+    Object.values(RT).forEach(shape => Object.values(shape).forEach(route => { new Image().src = route.img; }));
+  };
+  $$('.seg2').forEach(g => ['pointerenter', 'focusin', 'touchstart'].forEach(t => g.addEventListener(t, warmMaps, { once: true, passive: true })));
+'''
+assert body.count('  renderDemo(false);\n') == 1 and body.count('<img id="dtMap" alt=""') == 1
+body = body.replace('  renderDemo(false);\n', warm_maps).replace('<img id="dtMap" alt=""', '<img id="dtMap" alt="" loading="lazy"')
+
 html = head + body + '\n</body>\n</html>\n'
 assert 'fonts.googleapis' not in html and 'fonts.gstatic' not in html
 assert 'impressum.html' not in html and 'datenschutz.html' not in html and 'support.html' not in html
 open(os.path.join(OUT, 'index.html'), 'w').write(html)
+
+# The German homepage shares the complete layout and interactions with English.
+# Translate text nodes independently, leaving markup, SVGs and route data intact.
+def german_text(match):
+    text = match.group(0)
+    key = unescape(text.strip())
+    if key not in TRANSLATIONS:
+        return text
+    return text[:len(text) - len(text.lstrip())] + escape(TRANSLATIONS[key], quote=False) + text[len(text.rstrip()):]
+
+def translate_body(source):
+    parts = re.split(r'(<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>|<svg\b[^>]*>.*?</svg>|<[^>]+>)', source, flags=re.S | re.I)
+    for i, part in enumerate(parts):
+        if part.startswith('<script'):
+            # Keep the large route-data literal intact and localize UI script strings.
+            before, marker, after = part.partition('  const RT = ')
+            if marker:
+                data, newline, script = after.partition('\n')
+                route_data = json.loads(data.removesuffix(';'))
+                for shape in route_data.values():
+                    for route in shape.values():
+                        route['name'] = (route['name'].replace(' Loop', '-Runde').replace(' Ride', '-Radtour').replace('Hut Tour', 'Hüttentour').replace('Reintal Crossing', 'Reintal-Durchquerung').replace('Around the Wetterstein', 'Rund ums Wetterstein').replace(' to ', ' nach '))
+                        route['km'] = route['km'].replace('.', ',')
+                        route['place'] = route['place'].replace('Germany', 'Deutschland').replace('Austria', 'Österreich')
+                        route['cap'] = route['cap'].replace('Highest point', 'Höchster Punkt').replace(' at km ', ' bei km ').replace('steepest climb from km', 'steilster Anstieg ab km')
+                        for mark in route['marks']:
+                            mark['t'] = mark['t'].replace('Start/Finish', 'Start/Ziel').replace('Finish', 'Ziel')
+                        for day in route['days']:
+                            day['t'] = day['t'].replace(' to ', ' nach ')
+                            day['s'] = { 'Up past Ehrwalder Alm and Seebensee. Night at the hut.': 'Über Ehrwalder Alm und Seebensee. Übernachtung auf der Hütte.', 'Back past Seebensee, then over the Gatterl pass.': 'Zurück am Seebensee vorbei und über das Gatterl.', 'Down the Reintal and through the Partnach Gorge.': 'Durch das Reintal und die Partnachklamm hinab.', 'Through the Partnach Gorge and up the Reintal.': 'Durch die Partnachklamm und das Reintal hinauf.', 'Up to Knorrhütte, over the Gatterl, down past Ehrwalder Alm.': 'Zur Knorrhütte und über das Gatterl hinab zur Ehrwalder Alm.', 'Via Garmisch-Partenkirchen. Night in Mittenwald.': 'Über Garmisch-Partenkirchen. Übernachtung in Mittenwald.', 'Via Leutasch and the Gaistal valley.': 'Über Leutasch und das Gaistal.' }.get(day['s'], day['s'])
+                data = json.dumps(route_data, ensure_ascii=False, separators=(',', ':')) + ';'
+                for en, de in sorted(SCRIPT_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True):
+                    before = before.replace(en, de)
+                    script = script.replace(en, de)
+                part = before + marker + data + newline + script
+            parts[i] = part
+        elif not part.startswith('<'):
+            parts[i] = german_text(re.match(r'.*', part, re.S))
+    result = ''.join(parts)
+    for en, de in [('aria-label="Language"', 'aria-label="Sprache"'), ('aria-label="Sections"', 'aria-label="Abschnitte"'), ('placeholder="Your email"', 'placeholder="Deine E-Mail-Adresse"'), ('aria-label="Route type"', 'aria-label="Routentyp"'), ('aria-label="Activity"', 'aria-label="Aktivität"'), ('aria-label="Coming soon to the App Store"', 'aria-label="Bald im App Store"'), ('aria-label="Wave hello to Trail Buddy"', 'aria-label="Trail Buddy zuwinken"'), ('aria-label="Wanderful, back to top"', 'aria-label="Wanderful, nach oben"')]:
+        result = result.replace(en, de)
+    for en, de in [
+        ('Highlights along the Seebensee hike', 'Stationen der Seebensee-Wanderung'),
+        ('Seebensee with the Zugspitze massif reflected in the still water', 'Der Seebensee mit dem Spiegelbild des Zugspitzmassivs im ruhigen Wasser'),
+        ('Coburger Hütte below a pale limestone wall, with the Tyrolean flag', 'Die Coburger Hütte unter einer hellen Kalksteinwand mit Tiroler Fahne'),
+        ('Turquoise Drachensee in a green basin below rocky peaks', 'Der türkisfarbene Drachensee in einem grünen Talkessel unter felsigen Gipfeln'),
+        ('aria-label="Example trips"', 'aria-label="Beispieltouren"'),
+        ('aria-label="Footer"', 'aria-label="Fußzeile"'),
+    ]:
+        result = result.replace(en, de)
+    for en_route, de_route in (('/guides/plan-a-loop-hike', '/ratgeber/rundwanderung-planen'),
+                               ('/guides/check-ai-hiking-route', '/ratgeber/ki-wanderroute-pruefen'),
+                               ('/guides/komoot-alltrails-ai', '/ratgeber/komoot-alltrails-ki')):
+        result = result.replace(f'href="{en_route}', f'href="{de_route}')
+    result = result.replace('<a href="/de" lang="de" hreflang="de">Deutsch</a>', '<a href="/" lang="en" hreflang="en">English</a>')
+    result = result.replace('href="/" lang="en" hreflang="en" aria-current="page"', 'href="/" lang="en" hreflang="en"')
+    result = result.replace('href="/de" lang="de" hreflang="de">DE', 'href="/de" lang="de" hreflang="de" aria-current="page">DE')
+    return result
+
+de_title = 'KI-Wander-App fürs iPhone | Wanderful'
+de_desc = 'Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.'
+de_head = (head.replace(social_meta('website', title, desc, f'{SITE}/', 'en'), social_meta('website', de_title, de_desc, f'{SITE}/de', 'de'))
+           .replace('<html lang="en">', '<html lang="de">').replace(title, de_title).replace(desc, de_desc)
+           .replace(f'{SITE}/">', f'{SITE}/de">', 1))
+assert 'og-de.jpg' in de_head and 'og-en.jpg' not in de_head and f'content="{SITE}/"' not in de_head
+with open(os.path.join(OUT, 'de.html'), 'w', encoding='utf-8') as output:
+    output.write(de_head + translate_body(body) + '\n</body>\n</html>\n')
+
 
 # ---------- legal pages ----------
 def live(name):
@@ -111,7 +240,7 @@ def live(name):
     s = s.replace(' <mark>[Bestätigen: Vertrag zur Auftragsverarbeitung mit Superwall und Grundlage der Übermittlung in die USA.]</mark>', '')
     s = s.replace('<meta name="robots" content="noindex">\n', '')
     path = os.path.splitext(name)[0]
-    s = s.replace('</head>', f'<link rel="canonical" href="{SITE}/{path}">\n</head>')
+    s = s.replace('</head>', f'<link rel="canonical" href="{SITE}/{path}">\n{ANALYTICS}\n</head>')
     s = s.replace('<link rel="stylesheet" href="legal.css">', '<link rel="stylesheet" href="/legal.css">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
     s = s.replace('href="index.html"', 'href="/"').replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="support.html"', 'href="/support"')
     assert '.html"' not in s, re.findall(r'href="[^"]*\.html"', s)
@@ -123,16 +252,15 @@ live('datenschutz.html')
 live('support.html')
 shutil.copy(os.path.join(HERE, 'legal.css'), os.path.join(OUT, 'legal.css'))
 
-# ---------- localized landing page and hiking guide ----------
+# ---------- localized landing page and hiking guides ----------
 routes = json.loads(re.search(r'^  const RT = (.*);$', page, re.M)[1])
 eibsee = routes['loop']['hike']
 start = eibsee['marks'][0]
 with open(os.path.join(images_dir, 'eibsee-loop-map.jpg'), 'wb') as map_file:
     map_file.write(base64.b64decode(eibsee['img'].removeprefix('data:image/jpeg;base64,'), validate=True))
 
-def publish_content(source_name, route, language, title, description, map_label, alternates=''):
-    source = open(os.path.join(HERE, source_name), encoding='utf-8').read()
-    route_map = f'''<div class="route-map" role="img" aria-label="{escape(map_label)}">
+def eibsee_route_map(map_label):
+    return f'''<div class="route-map" role="img" aria-label="{escape(map_label)}">
           <img src="/images/eibsee-loop-map.jpg" alt="" width="402" height="450" loading="lazy" decoding="async">
           <svg viewBox="0 0 402 450" aria-hidden="true">
             <path d="{escape(eibsee['path'])}" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
@@ -140,8 +268,13 @@ def publish_content(source_name, route, language, title, description, map_label,
             <circle cx="{start['x']}" cy="{start['y']}" r="7" fill="#ffda73" stroke="#1f2b25" stroke-width="2"/>
           </svg>
         </div>'''
-    assert source.count('{{ROUTE_MAP}}') == 1
-    source = source.replace('{{ROUTE_MAP}}', route_map)
+
+
+def publish_content(source_name, route, language, title, description, map_label=None, alternates=''):
+    source = open(os.path.join(HERE, source_name), encoding='utf-8').read()
+    assert source.count('{{ROUTE_MAP}}') == (1 if map_label is not None else 0)
+    if map_label is not None:
+        source = source.replace('{{ROUTE_MAP}}', eibsee_route_map(map_label))
     path = os.path.join(OUT, f'{route.lstrip("/")}.html')
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8') as output:
@@ -154,7 +287,9 @@ def publish_content(source_name, route, language, title, description, map_label,
 <meta name="description" content="{escape(description)}">
 <link rel="canonical" href="{SITE}{route}">
 {alternates}
+{social_meta('article', title, description, SITE + route, language)}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{ANALYTICS}
 <link rel="stylesheet" href="/legal.css">
 <link rel="stylesheet" href="/content.css">
 </head>
@@ -163,19 +298,41 @@ def publish_content(source_name, route, language, title, description, map_label,
 </html>
 ''')
 
-publish_content(
-    'de.html', '/de', 'de',
-    'KI-Wander-App fürs iPhone | Wanderful',
-    'Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.',
-    'Karte der Rundwanderung um den Eibsee mit markiertem Start- und Zielpunkt',
-    HOME_ALTERNATES,
-)
-publish_content(
-    'plan-a-loop-hike.html', '/guides/plan-a-loop-hike', 'en',
-    'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
-    'Plan a loop hike from a specific trailhead with a distance range and a climbing limit. See how it works with a mapped Eibsee route.',
-    'Map of the Eibsee loop with its shared start and finish marked',
-)
+# Each guide exists in English and German; the pairs link to each other as language versions.
+GUIDES = [
+    {'en': ('plan-a-loop-hike.html', '/guides/plan-a-loop-hike',
+            'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
+            'Choose a trailhead, set a distance and climbing limit, and check your route before setting out. Follow a mapped Eibsee loop example.',
+            'Map of the Eibsee loop with its shared start and finish marked'),
+     'de': ('rundwanderung-planen.html', '/ratgeber/rundwanderung-planen',
+            'Rundwanderung planen: nach Strecke und Höhenmetern | Wanderful',
+            'Wähle einen Startpunkt, leg Streckenbereich und Höhenmeter-Grenze fest und prüfe die Route vor dem Start. Mit kartiertem Beispiel am Eibsee.',
+            'Karte der Eibsee-Runde mit gemeinsamem Start- und Zielpunkt')},
+    {'en': ('check-ai-hiking-route.html', '/guides/check-ai-hiking-route',
+            'Can AI Plan a Hike? How to Check an AI-Generated Route | Wanderful',
+            'Check an AI hiking route for a misplaced start, a closed trail, and a finish time that leaves room for stops. Follow three worked examples.',
+            None),
+     'de': ('ki-wanderroute-pruefen.html', '/ratgeber/ki-wanderroute-pruefen',
+            'Kann KI eine Wanderung planen? KI-Wanderroute prüfen | Wanderful',
+            'Prüfe eine KI-Wanderroute auf einen falschen Startpunkt, gesperrte Wege und eine zu knappe Zeitplanung. Mit drei durchgerechneten Beispielen.',
+            None)},
+    {'en': ('komoot-alltrails-ai.html', '/guides/komoot-alltrails-ai',
+            'Komoot in ChatGPT vs AllTrails in Claude: AI Hike Planning | Wanderful',
+            'What Komoot’s ChatGPT app and AllTrails in Claude do with a hiking request, where their routes come from, and when to calculate your own.',
+            None),
+     'de': ('komoot-alltrails-ki.html', '/ratgeber/komoot-alltrails-ki',
+            'Komoot mit ChatGPT, AllTrails mit Claude: KI-Wanderplanung | Wanderful',
+            'Was Komoots ChatGPT-App und AllTrails in Claude aus einer Wanderanfrage machen, woher die Routen kommen und wann du besser selbst berechnest.',
+            None)},
+]
+for guide in GUIDES:
+    alternates = '\n'.join(
+        f'<link rel="alternate" hreflang="{language}" href="{SITE}{guide[source][1]}">'
+        for language, source in (('en', 'en'), ('de', 'de'), ('x-default', 'en'))
+    )
+    for language in ('en', 'de'):
+        source_name, route, page_title, description, map_label = guide[language]
+        publish_content(source_name, route, language, page_title, description, map_label, alternates)
 shutil.copy(os.path.join(HERE, 'content.css'), os.path.join(OUT, 'content.css'))
 
 # ---------- hosting config ----------
@@ -183,7 +340,7 @@ open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
-  "ignoreCommand": "test -n \\"$VERCEL_GIT_PREVIOUS_SHA\\" && git diff --quiet \\"$VERCEL_GIT_PREVIOUS_SHA\\" HEAD -- .",
+  "ignoreCommand": "test -n \\"$VERCEL_GIT_PREVIOUS_SHA\\" && test \\"$VERCEL_GIT_PREVIOUS_SHA\\" != \\"$VERCEL_GIT_COMMIT_SHA\\" && git diff --quiet \\"$VERCEL_GIT_PREVIOUS_SHA\\" HEAD -- .",
   "headers": [
     {
       "source": "/(.*)",
@@ -202,6 +359,7 @@ open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
   ]
 }
 ''')
+open(os.path.join(OUT, f'{INDEXNOW_KEY}.txt'), 'w').write(INDEXNOW_KEY + '\n')
 open(os.path.join(OUT, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
 open(os.path.join(OUT, 'sitemap.xml'), 'w').write(f'''<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -211,6 +369,11 @@ open(os.path.join(OUT, 'sitemap.xml'), 'w').write(f'''<?xml version="1.0" encodi
   <url><loc>{SITE}/support</loc></url>
   <url><loc>{SITE}/de</loc></url>
   <url><loc>{SITE}/guides/plan-a-loop-hike</loc></url>
+  <url><loc>{SITE}/guides/check-ai-hiking-route</loc></url>
+  <url><loc>{SITE}/guides/komoot-alltrails-ai</loc></url>
+  <url><loc>{SITE}/ratgeber/rundwanderung-planen</loc></url>
+  <url><loc>{SITE}/ratgeber/ki-wanderroute-pruefen</loc></url>
+  <url><loc>{SITE}/ratgeber/komoot-alltrails-ki</loc></url>
 </urlset>
 ''')
 print('site written to', OUT, sorted(os.listdir(OUT)))
