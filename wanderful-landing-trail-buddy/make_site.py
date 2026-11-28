@@ -242,7 +242,7 @@ def translate_body(source):
     return result
 
 de_title = 'KI-Wander-App fürs iPhone | Wanderful'
-de_desc = 'Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.'
+de_desc = 'KI-Wanderplaner fürs iPhone. Sag, wo du startest, wie weit du gehen willst und wie viele Höhenmeter passen. Wanderful plant auf kartierten Wegen.'
 de_head = (head.replace(social_meta('website', title, desc, f'{SITE}/', 'en'), social_meta('website', de_title, de_desc, f'{SITE}/de', 'de'))
            .replace('<html lang="en">', '<html lang="de">').replace(title, de_title).replace(desc, de_desc)
            .replace(f'{SITE}/">', f'{SITE}/de">', 1))

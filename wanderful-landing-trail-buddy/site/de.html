@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KI-Wander-App fürs iPhone | Wanderful</title>
-<meta name="description" content="Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.">
+<meta name="description" content="KI-Wanderplaner fürs iPhone. Sag, wo du startest, wie weit du gehen willst und wie viele Höhenmeter passen. Wanderful plant auf kartierten Wegen.">
 <link rel="canonical" href="https://getwanderful.app/de">
 <link rel="alternate" hreflang="en" href="https://getwanderful.app/">
 <link rel="alternate" hreflang="de" href="https://getwanderful.app/de">
@@ -16,7 +16,7 @@
 <meta property="og:locale" content="de_DE">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:title" content="KI-Wander-App fürs iPhone | Wanderful">
-<meta property="og:description" content="Plane Wanderrouten mit KI. Beschreibe Startpunkt, Strecke und Höhenmeter. Wanderful zeigt dir die Route auf der Karte. Für iPhone.">
+<meta property="og:description" content="KI-Wanderplaner fürs iPhone. Sag, wo du startest, wie weit du gehen willst und wie viele Höhenmeter passen. Wanderful plant auf kartierten Wegen.">
 <meta property="og:url" content="https://getwanderful.app/de">
 <meta property="og:image" content="https://getwanderful.app/images/og-de.jpg">
 <meta property="og:image:width" content="1200">
@@ -646,10 +646,10 @@ footer p{flex-basis:100%;line-height:1.55}
       <a href="#yours">Deine Route</a>
       <a href="#along">Unterwegs</a>
       <a href="#ways">Wandern, Laufen, Radfahren</a>
-      <a href="#trust">Vertrauen</a>
+      <a href="#trust">Transparenz</a>
     </nav>
     <nav class="language-switch" aria-label="Sprache"><a href="/" lang="en" hreflang="en">EN</a><a href="/de" lang="de" hreflang="de" aria-current="page">DE</a></nav>
-    <a class="btn btn-sun" href="#waitlist">Zum Start benachrichtigen</a>
+    <a class="btn btn-sun" href="#waitlist">Vormerken</a>
   </div>
 </header>
 
@@ -658,22 +658,22 @@ footer p{flex-basis:100%;line-height:1.55}
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow">KI-Routenplaner fürs iPhone</p>
-      <h1 id="hero-title">Dein nächster Tag draußen. <em>Ganz einfach</em> geplant.</h1>
-      <p class="lead">Sag, wo du starten möchtest, wie weit du wandern willst und wie viele Höhenmeter passen. Wanderful versteht deinen Wunsch und plant eine Route auf kartierten Wegen.</p>
+      <p class="eyebrow">Der KI-Wanderplaner fürs iPhone</p>
+      <h1 id="hero-title">Dein perfekter Tag in der Natur. <em>Für dich</em> geplant.</h1>
+      <p class="lead">Sag einfach, wo du startest, wie weit du gehen willst und wie viele Höhenmeter es sein dürfen. Wanderful versteht deinen Wunsch und plant dir eine Route auf echten Wegen.</p>
       <div class="launch">
         <p class="store" role="img" aria-label="Bald im App Store"><span class="app-ico" aria-hidden="true"><svg viewBox="0 0 200 210"><use href="#buddy"/></svg></span><span><small>Bald im</small><b>App Store</b></span></p>
-        <p class="wait-lead">Sei von Anfang an dabei. Wir schreiben dir, sobald die App erscheint.</p>
+        <p class="wait-lead">Sei vom ersten Tag an dabei. Wir schreiben dir, sobald Wanderful im App Store ist.</p>
         <div class="wait-wrap">
           <form class="wait" data-source="hero" novalidate>
             <label class="sr" for="wl-hero">E-Mail-Adresse</label>
             <input id="wl-hero" type="email" name="email" placeholder="Deine E-Mail-Adresse" autocomplete="email" inputmode="email" required>
             <input class="hp" type="text" name="email_address_check" tabindex="-1" autocomplete="off" aria-hidden="true">
-            <button class="btn btn-sun" type="submit">Benachrichtige mich</button>
+            <button class="btn btn-sun" type="submit">Jetzt vormerken</button>
           </form>
           <p class="wait-msg" role="status" aria-live="polite"></p>
         </div>
-        <p class="wait-fine">Nur Neuigkeiten zum Start. Bitte bestätige deine Anmeldung per E-Mail. Abmelden kannst du dich jederzeit. <a href="/datenschutz#liste">Datenschutz</a></p>
+        <p class="wait-fine">Nur Infos zum Launch. Du bestätigst per E-Mail und kannst dich jederzeit abmelden. <a href="/datenschutz#liste">Datenschutz</a></p>
       </div>
       <a class="link" href="#yours">Beispielroute ansehen <span aria-hidden="true">›</span></a>
     </div>
@@ -712,16 +712,16 @@ footer p{flex-basis:100%;line-height:1.55}
           <path d="M88 119q12 13 24 0" fill="none" stroke="#1f2b25" stroke-width="3.6" stroke-linecap="round"/>
         </svg>
       </button>
-      <p class="bubble hello" id="hello" aria-live="polite">Hi, ich bin Trail Buddy. Ich recherchiere, du gehst wandern.</p>
+      <p class="bubble hello" id="hello" aria-live="polite">Hi, ich bin Trail Buddy. Ich recherchiere, du wanderst.</p>
       </div>
 
       <div class="prompt-card">
         <h2>Wohin geht’s heute?</h2>
         <div class="field">
-          <div class="typed" id="typed" aria-live="off"><span id="typedText">Leichte Wanderung an einem See bei Grindelwald mit Einkehr</span><span class="caret" aria-hidden="true"></span></div>
+          <div class="typed" id="typed" aria-live="off"><span id="typedText">Leichte Seewanderung bei Grindelwald mit Einkehr auf einer Hütte</span><span class="caret" aria-hidden="true"></span></div>
           <span class="mic" aria-hidden="true"><svg viewBox="0 0 24 24"><g fill="none" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3.2" width="6" height="11.2" rx="3" fill="#1f2b25" stroke="#1f2b25"/><path d="M5.7 11.6a6.3 6.3 0 0 0 12.6 0M12 17.9v3" stroke="#1f2b25"/></g></svg></span>
         </div>
-        <p class="prompt-foot">Beispiele für deine Anfrage. Schreib oder sag uns deinen Wunsch.</p>
+        <p class="prompt-foot">Nur Beispiele – schreib oder sag einfach deinen eigenen Wunsch.</p>
       </div>
     </div>
   </div>
@@ -732,15 +732,15 @@ footer p{flex-basis:100%;line-height:1.55}
 <section class="valley on-dark" id="pains" aria-labelledby="pains-title">
   <div class="wrap">
     <div class="head-c">
-      <p class="eyebrow">Kommt dir das bekannt vor?</p>
-      <h2 class="h2" id="pains-title">Ein Tag draußen sollte sich nicht wie Hausaufgaben anfühlen.</h2>
+      <p class="eyebrow">Kennst du das?</p>
+      <h2 class="h2" id="pains-title">Die Planung sollte nicht anstrengender sein als die Tour.</h2>
     </div>
     <ul class="pains">
-      <li><q>Ich scrolle ewig durch Touren und kann mich nicht entscheiden.</q><p>Endlose Listen mit Touren für andere. Wanderful plant stattdessen eine Route für dich.</p></li>
-      <li><q>„Ganz leicht“, hieß es. Meine Beine fanden das anders.</q><p>Deine Route richtet sich nach deinem Können. Strecke, Höhenmeter und geschätzte Dauer siehst du vor dem Start.</p></li>
-      <li><q>Für jede schöne Wanderung erst mal eine Stunde fahren?</q><p>Starte an deinem Standort – zu Hause, im Urlaub oder an einem neuen Ort, sofern dort Wege verfügbar sind.</p></li>
+      <li><q>Ich scrolle ewig durch Wander-Apps und weiß am Ende immer noch nicht, wohin.</q><p>Endlose Listen mit Touren, die zu jemand anderem gepasst haben. Wanderful spart dir die Liste und plant die eine Route, die zu dir passt.</p></li>
+      <li><q>„Ganz leicht“, hieß es. Meine Beine sahen das anders.</q><p>Wanderful berücksichtigt deine Kondition. Höhenmeter und geschätzte Gehzeit siehst du schon vor dem Start.</p></li>
+      <li><q>Die schönen Touren? Immer eine Stunde Autofahrt entfernt.</q><p>Tipp auf „Hier starten“ und plane ab deinem Standort – zu Hause oder im Urlaub, wo kartierte Wege verfügbar sind.</p></li>
     </ul>
-    <p class="dream">Stell dir vor, du beschreibst einfach deinen perfekten Tag – <b>und musst nur noch die Schuhe schnüren.</b></p>
+    <p class="dream">Stell dir vor, du sagst einfach, worauf du Lust hast, <b>und musst nur noch die Wanderschuhe schnüren.</b></p>
   </div>
   <svg class="edge-down" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60Q360 0 720 36t720 8V90H0Z" fill="var(--page)"/><path d="M0 60Q360 0 720 36t720 8" fill="none" stroke="var(--line)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
 </section>
@@ -749,9 +749,9 @@ footer p{flex-basis:100%;line-height:1.55}
 <section class="section" id="yours" aria-labelledby="yours-title">
   <div class="wrap">
     <div class="head-c">
-      <p class="eyebrow">Für dich gemacht</p>
+      <p class="eyebrow">Persönlich geplant</p>
       <h2 class="h2" id="yours-title">Keine Tour von der Stange. <em class="hl">Deine</em> Route.</h2>
-      <p class="lead">Statt dich durch unzählige Touren suchen zu lassen, plant Wanderful passend zu deinen Wünschen.</p>
+      <p class="lead">Andere Apps zeigen dir Tausende Touren und lassen dich mit der Auswahl allein. Wanderful plant die eine, die zu dir passt.</p>
     </div>
 
     <div class="yours-grid">
@@ -772,13 +772,13 @@ footer p{flex-basis:100%;line-height:1.55}
             <circle cx="60" cy="60" r="54" fill="none" stroke="#1f2b25" stroke-width="3"/>
           </svg>
           <span class="chip way-tag">Hier starten</span>
-          <h3>Dein Abenteuer beginnt vor der Tür</h3>
-          <p>Starte an deinem Standort oder wähle einen Ausgangspunkt. Strecke und Höhenmeter beschreibst du mit deinen eigenen Worten.</p>
-          <p><strong>Beispielanfrage</strong> <q>Plane eine 7–9 km lange Rundwanderung um den Eibsee ab dem Ausgangspunkt am Ostufer mit weniger als 150 Höhenmetern.</q></p>
+          <h3>Das Abenteuer beginnt vor deiner Haustür</h3>
+          <p>Starte, wo du gerade bist, oder wähle einen Startpunkt. Strecke und Höhenmeter sagst du einfach in deinen eigenen Worten.</p>
+          <p><strong>Beispiel</strong> <q>Plan mir eine 7–9 km lange Runde um den Eibsee, Start am Ostufer, mit weniger als 150 Höhenmetern.</q></p>
           <ul>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Rundtouren, A nach B und Mehrtagestouren</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Rundtouren, Streckentouren und Mehrtagestouren</li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg>Wandern, Laufen oder Radfahren</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Zu Hause, im Urlaub und unterwegs</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Zu Hause, im Urlaub, unterwegs</li>
           </ul>
         </div>
 
@@ -825,7 +825,7 @@ footer p{flex-basis:100%;line-height:1.55}
                       <div><span class="disc"><svg aria-hidden="true"><use href="#i-clock"/></svg></span><b id="dtTime">2:00 h</b><small>Dauer</small></div>
                       <div><span class="disc"><svg aria-hidden="true"><use href="#i-ascent"/></svg></span><b id="dtUp">99 m</b><small>Aufstieg</small></div>
                     </div>
-                    <div class="det-sec"><b>Das Höhenprofil</b><span>Details</span></div>
+                    <div class="det-sec"><b>Höhenprofil</b><span>Details</span></div>
                     <svg class="det-prof" id="dtProf" viewBox="0 0 366 153" aria-hidden="true"></svg>
                     <p class="det-cap" id="dtCap"></p>
                     <div id="dtDays"></div>
@@ -850,7 +850,7 @@ footer p{flex-basis:100%;line-height:1.55}
           <div class="ctrls">
             <div class="seg2" role="group" aria-label="Routentyp" data-group="shape" style="--i:0"><span class="thumb" aria-hidden="true"></span><button type="button" data-v="loop" aria-pressed="true">Rundtour</button><button type="button" data-v="ab" aria-pressed="false">A nach B</button><button type="button" data-v="multi" aria-pressed="false">Mehrtagestour</button></div>
             <div class="seg2" role="group" aria-label="Aktivität" data-group="act" style="--i:0"><span class="thumb" aria-hidden="true"></span><button type="button" data-v="hike" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-hike"/></svg>Wandern</button><button type="button" data-v="run" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-run"/></svg>Laufen</button><button type="button" data-v="ride" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg>Radfahren</button></div>
-            <p class="demo-note">Die Vorschau zeigt zunächst eine Eibsee-Runde. Wähle Routentyp oder Aktivität für weitere Beispiele auf OpenStreetMap-Wegen. Die Gehzeiten sind geschätzt. <a href="/ratgeber/rundwanderung-planen">So planst du eine Rundwanderung</a>.</p>
+            <p class="demo-note">Die Vorschau startet mit einer Runde um den Eibsee. Wechsle Routentyp oder Aktivität, um weitere Beispiele auf OpenStreetMap-Wegen zu sehen. Die Zeiten sind Schätzungen. <a href="/ratgeber/rundwanderung-planen">So planst du eine Rundwanderung</a>.</p>
           </div>
         </div>
       </article>
@@ -873,7 +873,7 @@ footer p{flex-basis:100%;line-height:1.55}
         </svg>
         <div class="way-body">
           <h3>Passt in deinen Tag</h3>
-          <p>Eine Stunde vor dem Abendessen oder ein ganzer Samstag: Plane passend zu deiner Zeit.</p>
+          <p>Eine Stunde vor dem Abendessen oder der ganze Samstag – deine Route passt sich deinem Tag an.</p>
         </div>
       </article>
 
@@ -895,8 +895,8 @@ footer p{flex-basis:100%;line-height:1.55}
           <circle cx="60" cy="60" r="54" fill="none" stroke="#1f2b25" stroke-width="3"/>
         </svg>
         <div class="way-body">
-          <h3>Merkt sich deine Vorlieben</h3>
-          <p>Dein Können, deine Lieblingsaktivität und was du lieber vermeidest – als Ausgangspunkt für deine Planung.</p>
+          <h3>Merkt sich, was du magst</h3>
+          <p>Deine Kondition, deine Lieblingsaktivität und was du lieber auslässt. Jede neue Route baut darauf auf.</p>
         </div>
       </article>
 
@@ -915,8 +915,8 @@ footer p{flex-basis:100%;line-height:1.55}
           <circle cx="60" cy="60" r="54" fill="none" stroke="#1f2b25" stroke-width="3"/>
         </svg>
         <div class="way-body">
-          <h3>Wo auch immer du bist</h3>
-          <p>Vor deiner Haustür oder an einem neuen Ort: Entdecke, was sich auf verfügbaren Wegen planen lässt.</p>
+          <h3>Wo immer du bist</h3>
+          <p>Deine Straße, dein Urlaubsort, eine neue Stadt. Wo es kartierte Wege gibt, wartet ein Abenteuer.</p>
         </div>
       </article>
     </div>
@@ -928,14 +928,14 @@ footer p{flex-basis:100%;line-height:1.55}
   <div class="wrap along">
     <div class="along-copy">
       <p class="eyebrow">Unterwegs</p>
-      <h2 class="h2" id="along-title" style="margin-top:12px">Entdecke unterwegs mehr.</h2>
-      <p class="lead" style="margin-top:18px">See, Hütte oder Aussichtspunkt: Entdecke Orte entlang der Route und sieh, wo sie liegen. Mit echten Fotos und Quellenangaben.</p>
+      <h2 class="h2" id="along-title" style="margin-top:12px">Entdecke Orte entlang deiner Route.</h2>
+      <p class="lead" style="margin-top:18px">Sieh auf der Route, wo Seen, Hütten oder Aussichtspunkte liegen. Wenn Fotos verfügbar sind, siehst du auch, von wem sie stammen.</p>
       <div class="bigstats">
         <div><b class="num">12,6 km</b><small>Strecke</small></div>
         <div><b class="num">4 h 10</b><small>Gehzeit</small></div>
         <div><b class="num">620 m</b><small>Aufstieg</small></div>
       </div>
-      <p class="route-cap">Seebensee und Coburger Hütte unterhalb der Zugspitze in Tirol. Eine Beispielroute auf kartierten Wegen ab der Bergstation der Ehrwalder Almbahn.</p>
+      <p class="route-cap">Seebensee und Coburger Hütte, direkt unter der Zugspitze in Tirol. Eine Beispielroute auf kartierten Wegen, Start an der Bergstation der Ehrwalder Almbahn.</p>
     </div>
 
     <div>
@@ -978,7 +978,7 @@ footer p{flex-basis:100%;line-height:1.55}
     <div class="head-c">
       <p class="eyebrow">Dein Tag, dein Tempo</p>
       <h2 class="h2" id="ways-title">Wandern. Laufen. Radfahren.</h2>
-      <p class="lead">Wanderful ist vor allem fürs Wandern gemacht. Du kannst aber auch Lauf- und Radtouren planen – mit Strecke, Höhenmetern und geschätzter Dauer.</p>
+      <p class="lead">Wanderful ist vor allem fürs Wandern gemacht. Für Lauf- und Radtouren siehst du ebenfalls Strecke, Höhenmeter und geschätzte Dauer.</p>
     </div>
 
     <div class="ways">
@@ -1001,15 +1001,15 @@ footer p{flex-basis:100%;line-height:1.55}
           <circle cx="60" cy="60" r="54" fill="none" stroke="#1f2b25" stroke-width="3"/>
         </svg>
         <div class="way-body">
-          <span class="chip way-tag">Dafür gemacht</span>
+          <span class="chip way-tag">Dafür gebaut</span>
           <h3>Wanderungen und Spaziergänge</h3>
-          <p>Vom Spaziergang am See bis zum Tag in den Bergen – passend zu deinem Können geplant.</p>
+          <p>Vom gemütlichen Spaziergang am See bis zum ganzen Tag in den Bergen – passend zu deiner Kondition.</p>
           <ul>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Rundtouren, Strecken von A nach B und Mehrtagestouren</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Aussichtspunkte, Hütten und Einkehrmöglichkeiten unterwegs</li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Wetter und Packliste für deine Tour</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Rundtouren, Streckentouren und Touren über mehrere Tage</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Aussichtspunkte, Hütten und Einkehrmöglichkeiten am Weg</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Packliste für deine Tour</li>
           </ul>
-          <p class="ex">„Leichte 8-km-Wanderung um einen See bei Luzern“</p>
+          <p class="ex">„Entspannte 8 km um einen See bei Luzern“</p>
         </div>
       </article>
 
@@ -1032,9 +1032,9 @@ footer p{flex-basis:100%;line-height:1.55}
           <circle cx="60" cy="60" r="54" fill="none" stroke="#1f2b25" stroke-width="3"/>
         </svg>
         <div class="way-body">
-          <h3>Trailläufe</h3>
-          <p>Plane nach Zeit oder Strecke, von zu Hause oder einem Startpunkt deiner Wahl. Die Höhenmeter siehst du vorab.</p>
-          <p class="ex">„Eine Stunde Trailrunning ab hier, nicht zu steil“</p>
+          <h3>Trailruns</h3>
+          <p>Plane nach Zeit oder Distanz, ab Haustür oder Startpunkt. Du kennst die Höhenmeter, bevor deine Beine sie spüren.</p>
+          <p class="ex">„1 Stunde Trailrun-Runde ab hier, nicht zu steil“</p>
         </div>
       </article>
 
@@ -1061,8 +1061,8 @@ footer p{flex-basis:100%;line-height:1.55}
         </svg>
         <div class="way-body">
           <h3>Radtouren</h3>
-          <p>Plane deine Tagestour passend zu deinem Rad – vom Rennrad oder Gravelbike bis zum Tourenrad, Mountainbike oder E-Bike.</p>
-          <p class="ex">„60 km Gravelrunde ab München mit Halt an einem See“</p>
+          <p>Tagestouren, geplant fürs Rad. Sag einfach, was du fährst: Rennrad, Gravelbike, Trekkingrad, Mountainbike oder E-Bike.</p>
+          <p class="ex">„60 km Gravelrunde ab München mit Pause an einem See“</p>
         </div>
       </article>
     </div>
@@ -1075,7 +1075,7 @@ footer p{flex-basis:100%;line-height:1.55}
     <div class="head-c">
       <p class="eyebrow">Vor dem Start</p>
       <h2 class="h2" id="prep-title">Gut vorbereitet losziehen.</h2>
-      <p class="lead">Wetter entlang deiner Route, Tageslicht und eine passende Packliste auf einen Blick.</p>
+      <p class="lead">Die Beispieltour zeigt dir, wie Wetter, Tageslicht und eine Packliste bei der Planung helfen.</p>
     </div>
 
     <div class="duo">
@@ -1089,33 +1089,33 @@ footer p{flex-basis:100%;line-height:1.55}
           <div class="sample"><small>Hütte · km 6,2</small><svg class="wxi" aria-hidden="true"><use href="#i-cloudsun"/></svg><b class="num">11°</b><span class="num">11:10 · 1.915 m</span><span>Wind bis 20 km/h</span></div>
           <div class="sample"><small>Ziel · km 12,6</small><svg class="wxi" aria-hidden="true"><use href="#i-sun"/></svg><b class="num">15°</b><span class="num">13:10 · 1.500 m</span><span>Leichter Wind · trocken</span></div>
         </div>
-        <p class="dl-msg"><svg aria-hidden="true"><use href="#i-sun"/></svg><span>Zurück gegen 13:10 Uhr – mit mehr als sechs Stunden Tageslicht übrig.</span></p>
+        <p class="dl-msg"><svg aria-hidden="true"><use href="#i-sun"/></svg><span>Zurück gegen 13:10 Uhr – mit über sechs Stunden Tageslicht als Puffer.</span></p>
       </article>
 
       <article class="tile" aria-labelledby="pack-title">
         <div class="tile-head">
           <span class="disc sun" aria-hidden="true"><svg class="ico"><use href="#i-saved"/></svg></span>
-          <h3 id="pack-title">Für diese Tour gepackt</h3>
+          <h3 id="pack-title">Gepackt für diese Tour</h3>
         </div>
         <ul class="plist" id="plist">
-          <li><label for="pk-water"><input type="checkbox" id="pk-water"><span><b>Wasser · ca. 2 l</b><small>Nachfüllmöglichkeiten unterwegs sind nicht geprüft.</small></span></label></li>
-          <li><label for="pk-layer"><input type="checkbox" id="pk-layer"><span><b>Warme Kleidung</b><small>Zum Start etwa 9 °C.</small></span></label></li>
-          <li><label for="pk-jacket"><input type="checkbox" id="pk-jacket"><span><b>Regenjacke</b><small>In den Bergen kann das Wetter schnell umschlagen.</small></span></label></li>
+          <li><label for="pk-water"><input type="checkbox" id="pk-water"><span><b>Wasser · ca. 2 l</b><small>Ob du unterwegs nachfüllen kannst, ist nicht geprüft.</small></span></label></li>
+          <li><label for="pk-layer"><input type="checkbox" id="pk-layer"><span><b>Warme Kleidung</b><small>Beim Start rund 9 °C.</small></span></label></li>
+          <li><label for="pk-jacket"><input type="checkbox" id="pk-jacket"><span><b>Regenjacke</b><small>In den Bergen schlägt das Wetter schnell um.</small></span></label></li>
           <li><label for="pk-boots"><input type="checkbox" id="pk-boots" checked><span><b>Wanderschuhe</b></span></label></li>
           <li><label for="pk-phone"><input type="checkbox" id="pk-phone" checked><span><b>Handy &amp; Powerbank</b></span></label></li>
         </ul>
         <div class="packed" id="packed" hidden>
           <svg class="buddy-mini" aria-hidden="true"><use href="#buddy"/></svg>
-          <p class="bubble">Alles gepackt. Viel Freude bei deiner Wanderung!</p>
+          <p class="bubble">Alles dabei. Viel Spaß beim Wandern!</p>
         </div>
       </article>
     </div>
-    <p class="fine">Beispiel für die Seebensee-Wanderung an einem Tag Anfang September. In der App stammt die Vorhersage für drei Punkte entlang der Route von MET Norway. Prüfe vor dem Start offizielle Warnungen.</p>
+    <p class="fine">Die Wetterwerte sind ein Beispiel für die Seebensee-Wanderung Anfang September. Prüfe vor dem Start die aktuelle Vorhersage und offizielle Warnungen.</p>
 
     <ul class="feats">
-      <li><span class="disc sun" aria-hidden="true"><svg class="ico"><use href="#i-loop"/></svg></span><b>Rundtour, A nach B oder mehrere Tage</b><p>Rundtouren, Strecken und Mehrtagestouren.</p></li>
-      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-mic"/></svg></span><b>Sagen oder schreiben</b><p>Plane mündlich oder schriftlich.</p></li>
-      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-map"/></svg></span><b>Der Route folgen</b><p>GPS-Führung entlang deiner Route.</p></li>
+      <li><span class="disc sun" aria-hidden="true"><svg class="ico"><use href="#i-loop"/></svg></span><b>Runde, Strecke oder mehrere Tage</b><p>Rundtouren, Streckentouren oder mehrere Tage am Stück.</p></li>
+      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-mic"/></svg></span><b>Sprechen oder tippen</b><p>Plane per Sprache oder per Text.</p></li>
+      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-map"/></svg></span><b>Der Linie folgen</b><p>GPS-Führung entlang deiner Route.</p></li>
       <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-saved"/></svg></span><b>Speichern und exportieren</b><p>Routen speichern und als GPX exportieren.</p></li>
     </ul>
   </div>
@@ -1126,8 +1126,8 @@ footer p{flex-basis:100%;line-height:1.55}
   <div class="wrap">
     <div class="head-c">
       <p class="eyebrow">Hinter den Kulissen</p>
-      <h2 class="h2" id="research-title">Die Recherche übernehmen wir.</h2>
-      <p class="lead">Neugierig, wie das funktioniert? Wähle ein Beispiel und sieh Trail Buddy bei der Recherche zu.</p>
+      <h2 class="h2" id="research-title">Wanderful macht die Hausaufgaben. Du gehst einfach los.</h2>
+      <p class="lead">Neugierig, wie das funktioniert? Wähl eine Tour und schau Trail Buddy bei der Recherche zu – noch bevor die erste Linie auf der Karte steht.</p>
     </div>
 
     <div class="desk">
@@ -1137,7 +1137,7 @@ footer p{flex-basis:100%;line-height:1.55}
         <button class="rtab" role="tab" id="rt-zermatt" aria-controls="rcard" aria-selected="false" tabindex="-1" data-r="zermatt">Zermatt</button>
       </div>
       <article class="rcard" id="rcard" role="tabpanel" aria-labelledby="rt-grindelwald"></article>
-      <p class="example-note"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Illustriertes Beispiel. In der App führt jeder Ort zu seiner Quelle.</span></p>
+      <p class="example-note"><svg aria-hidden="true"><use href="#i-info"/></svg><span>Illustriertes Beispiel. In der App findest du die Quellenlinks, wenn sie verfügbar sind.</span></p>
     </div>
   </div>
 </section>
@@ -1146,24 +1146,24 @@ footer p{flex-basis:100%;line-height:1.55}
 <section class="section" id="trust" aria-labelledby="trust-title">
   <div class="wrap">
     <div class="head-c">
-      <p class="eyebrow">So entsteht deine Route</p>
-      <h2 class="h2" id="trust-title">Wie Wanderful die Route berechnet</h2>
-      <p class="lead">Die KI erkennt aus deiner Anfrage den Startpunkt, deine Aktivität und deine Wünsche. Ein Routenplaner verbindet die verfügbaren kartierten Wege. Schau dir den Verlauf und die Routendaten an, bevor du dich für eine Tour entscheidest.</p>
+      <p class="eyebrow">Transparent geplant</p>
+      <h2 class="h2" id="trust-title">So plant Wanderful deine Route</h2>
+      <p class="lead">Die KI versteht deinen Startpunkt, deine Aktivität und deine Wünsche. Eine Routing-Engine berechnet daraus eine Route auf kartierten Wegen. Verlauf und Routendaten kannst du prüfen, bevor du dich entscheidest.</p>
     </div>
 
     <ul class="pillars">
-      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-map"/></svg></span><h3>Routendaten zum Nachprüfen</h3><p>Strecke und Höhenmeter ergeben sich aus der berechneten Route. Die Gehzeit ist geschätzt. Prüfe, ob sie zu deinem Tempo und deinem Zeitplan passt.</p></li>
-      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-binoc"/></svg></span><h3>Quellen zum Nachlesen</h3><p>Öffne die Quellenlinks in deinem Plan, wenn sie verfügbar sind. Informiere dich vor Ort über den Wegzustand, den Zugang und mögliche Änderungen.</p></li>
-      <li><span class="disc sun" aria-hidden="true"><svg class="ico"><use href="#i-shield"/></svg></span><h3>Ehrlich bei fehlenden Daten</h3><p>Ein Wunsch wie „ruhige Wege“ bleibt ein Wunsch, solange die Daten ihn nicht belegen. Wenn etwas nicht geplant werden kann, erfährst du es.</p></li>
+      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-map"/></svg></span><h3>Nachprüfbare Routendaten</h3><p>Strecke und Höhenmeter stammen aus der berechneten Route. Die Gehzeit ist geschätzt. Prüfe, ob sie zu deinem Tempo und deinem Zeitplan passt.</p></li>
+      <li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-binoc"/></svg></span><h3>Quellen zum Nachlesen</h3><p>Wo verfügbar, führen Links in deinem Plan direkt zur Quelle. Informiere dich vor Ort über Wegzustand, Zugang und aktuelle Änderungen.</p></li>
+      <li><span class="disc sun" aria-hidden="true"><svg class="ico"><use href="#i-shield"/></svg></span><h3>Ehrlich, wenn Daten fehlen</h3><p>Ein Wunsch wie „ruhige Wege“ bleibt ein Wunsch, bis die Daten ihn bestätigen. Wenn sich etwas nicht planen lässt, sagen wir es dir.</p></li>
     </ul>
 
     <div class="says trust-quote">
       <svg class="buddy-mini" aria-hidden="true"><use href="#buddy"/></svg>
-      <p class="bubble">Bei Fragen zu deiner Sicherheit sage ich lieber „Ich weiß es nicht“, als zu raten.</p>
+      <p class="bubble">Wenn es um deine Sicherheit geht, sage ich lieber „Weiß ich nicht“, als zu raten.</p>
     </div>
 
-    <p class="built">Auf Basis offener Daten: <b>OpenStreetMap</b> · <b>GraphHopper</b> · <b>MET Norway</b> · <b>Wikidata</b> · <b>Wikimedia Commons</b></p>
-    <div class="disclaim"><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-shield"/></svg></span><span>Nutze Wanderful zur Planung. Prüfe vor dem Start das Wetter, die örtlichen Regeln und den Wegzustand. <a href="/ratgeber/rundwanderung-planen#check-route">So prüfst du eine geplante Route</a>.</span></div>
+    <p class="built">Basiert auf offenen Daten: <b>OpenStreetMap</b> · <b>GraphHopper</b> · <b>MET Norway</b> · <b>Wikidata</b> · <b>Wikimedia Commons</b></p>
+    <div class="disclaim"><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-shield"/></svg></span><span>Wanderful hilft dir beim Planen. Prüfe vor dem Start Wetter, örtliche Regeln und Wegzustand. <a href="/ratgeber/rundwanderung-planen#check-route">So prüfst du eine geplante Route</a>.</span></div>
   </div>
 </section>
 
@@ -1172,11 +1172,11 @@ footer p{flex-basis:100%;line-height:1.55}
   <div class="wrap">
     <div class="head-c" style="margin-bottom:36px"><h2 class="h2" id="faq-title">Fragen und Antworten</h2></div>
     <div class="faq">
-      <details><summary>Erfindet die KI die Route?</summary><p>Nein. Die KI versteht deine Anfrage und recherchiert Orte. Eine Routing-Engine berechnet die Route auf kartierten Wegen sowie Strecke, Dauer und Höhenmeter.</p></details>
-      <details><summary>Passt die Route zu meinem Können?</summary><p>Nenne dein Können und was du vermeiden möchtest, etwa steile Anstiege oder lange Straßenabschnitte. Wanderful berücksichtigt deine Wünsche und zeigt dir Strecke, Höhenmeter und geschätzte Dauer. Wie anspruchsvoll ein Weg ist, hängt auch von dir und den Bedingungen ab. Prüfe deshalb die Details selbst.</p></details>
-      <details><summary>Wo funktioniert Wanderful?</summary><p>Überall dort, wo Wanderful deinen Ort finden und auf verfügbaren Wegen eine Route berechnen kann. Die Kartenabdeckung ist unterschiedlich. Wenn eine Planung nicht möglich ist, erfährst du es.</p></details>
-      <details><summary>Kann ich die App ohne Empfang nutzen?</summary><p>Eine gespeicherte Route behält Verlauf und Hinweise; GPS kann ihr auch ohne Internet folgen. Der Kartenhintergrund braucht eine Verbindung. Nimm in abgelegenen Gebieten eine weitere verlässliche Karte mit.</p></details>
-      <details><summary>Zeichnet Wanderful meine Wege auf?</summary><p>Während der Routenführung wird dein Standort verwendet. Wanderful speichert keine Aufzeichnung deines zurückgelegten Weges.</p></details>
+      <details><summary>Denkt sich die KI die Route aus?</summary><p>Nein. Die KI versteht, was du dir wünschst, und recherchiert passende Orte. Ein Routenplaner berechnet den Verlauf auf kartierten Wegen sowie Strecke, Höhenmeter und die geschätzte Dauer.</p></details>
+      <details><summary>Passt die Route zu meiner Kondition?</summary><p>Sag Wanderful, wie fit du bist und was du vermeiden willst, etwa steile Anstiege oder lange Straßenabschnitte. Vor dem Start siehst du Strecke, Höhenmeter und geschätzte Dauer. Wie anspruchsvoll der Weg ist, hängt auch von dir und den Bedingungen ab. Schau dir die Details an und entscheide selbst.</p></details>
+      <details><summary>Wo funktioniert Wanderful?</summary><p>Von den Schweizer Alpen bis zu den Nationalparks der USA: überall, wo Wanderful deinen Ort findet und es dort kartierte Wege gibt. Die Kartenabdeckung ist nicht überall gleich gut, deshalb klappt es an manchen Orten besser als an anderen. Wenn sich etwas nicht planen lässt, sagt dir Wanderful das, statt zu raten.</p></details>
+      <details><summary>Funktioniert die App auch ohne Netz?</summary><p>Eine gespeicherte Route behält Verlauf und Hinweise, und GPS kann ihr auch ohne Internet folgen. Für die Hintergrundkarte brauchst du eine Verbindung – nimm in abgelegenen Gegenden deshalb zusätzlich eine verlässliche Karte mit.</p></details>
+      <details><summary>Zeichnet Wanderful auf, wo ich unterwegs bin?</summary><p>Während der Routenführung nutzt die App deinen Standort. Einen Verlauf deiner Wege speichert Wanderful nicht.</p></details>
     </div>
   </div>
 </section>
@@ -1185,8 +1185,8 @@ footer p{flex-basis:100%;line-height:1.55}
 <section class="finale" id="waitlist" aria-labelledby="end-title">
   <div class="wrap">
     <p class="eyebrow">Wanderful fürs iPhone</p>
-    <h2 id="end-title" style="margin-top:12px">Deine nächste Lieblingstour beginnt mit einem Satz.</h2>
-    <p class="lead">Sei bei den Ersten dabei. Hinterlasse deine E-Mail-Adresse und wir informieren dich zum Start im App Store.</p>
+    <h2 id="end-title" style="margin-top:12px">Deine nächste Lieblingstour ist nur einen Satz entfernt.</h2>
+    <p class="lead">Gehör zu den Ersten, die Wanderful ausprobieren. Trag deine E-Mail-Adresse ein – wir melden uns an dem Tag, an dem die App im App Store erscheint.</p>
     <div class="launch">
         <p class="store" role="img" aria-label="Bald im App Store"><span class="app-ico" aria-hidden="true"><svg viewBox="0 0 200 210"><use href="#buddy"/></svg></span><span><small>Bald im</small><b>App Store</b></span></p>
         <div class="wait-wrap">
@@ -1194,11 +1194,11 @@ footer p{flex-basis:100%;line-height:1.55}
             <label class="sr" for="wl-finale">E-Mail-Adresse</label>
             <input id="wl-finale" type="email" name="email" placeholder="Deine E-Mail-Adresse" autocomplete="email" inputmode="email" required>
             <input class="hp" type="text" name="email_address_check" tabindex="-1" autocomplete="off" aria-hidden="true">
-            <button class="btn btn-sun" type="submit">Benachrichtige mich</button>
+            <button class="btn btn-sun" type="submit">Jetzt vormerken</button>
           </form>
           <p class="wait-msg" role="status" aria-live="polite"></p>
         </div>
-        <p class="wait-fine">Nur Neuigkeiten zum Start. Bitte bestätige deine Anmeldung per E-Mail. Abmelden kannst du dich jederzeit. <a href="/datenschutz#liste">Datenschutz</a></p>
+        <p class="wait-fine">Nur Infos zum Launch. Du bestätigst per E-Mail und kannst dich jederzeit abmelden. <a href="/datenschutz#liste">Datenschutz</a></p>
       </div>
   </div>
   <div class="finale-stage">
@@ -1221,9 +1221,9 @@ footer p{flex-basis:100%;line-height:1.55}
   <div class="wrap">
     <a class="logo" href="#top"><svg aria-hidden="true"><use href="#i-plan"/></svg>WANDERFUL</a>
     <nav aria-label="Fußzeile">
-      <a href="#yours">Deine Route</a><a href="#along">Unterwegs</a><a href="#ways">Wandern, Laufen, Radfahren</a><a href="#prepare">Vor dem Start</a><a href="#research">So funktioniert’s</a><a href="#trust">Vertrauen</a><a href="#faq">FAQ</a><a href="/ratgeber/rundwanderung-planen">Rundwanderung planen</a><a href="/ratgeber/ki-wanderroute-pruefen">KI-Wanderroute prüfen</a><a href="/ratgeber/komoot-alltrails-ki">Komoot und AllTrails mit KI</a><a href="/ratgeber">Alle Ratgeber</a><a href="/" lang="en" hreflang="en">English</a><a href="/support">Support</a><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a>
+      <a href="#yours">Deine Route</a><a href="#along">Unterwegs</a><a href="#ways">Wandern, Laufen, Radfahren</a><a href="#prepare">Vor dem Start</a><a href="#research">So funktioniert’s</a><a href="#trust">Transparenz</a><a href="#faq">FAQ</a><a href="/ratgeber/rundwanderung-planen">Rundwanderung planen</a><a href="/ratgeber/ki-wanderroute-pruefen">KI-Wanderroute prüfen</a><a href="/ratgeber/komoot-alltrails-ki">Komoot und AllTrails mit KI</a><a href="/ratgeber">Alle Ratgeber</a><a href="/" lang="en" hreflang="en">English</a><a href="/support">Support</a><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a>
     </nav>
-    <p id="map-credits">Kartendaten © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, Vektorkacheln von OpenFreeMap und OpenMapTiles; Beispielrouten berechnet mit BRouter. Geländeschattierung: Terrain Tiles auf AWS; Geländedaten Österreich © offene Daten Österreichs – Digitales Geländemodell (DGM); EU-DEM erstellt mit Copernicus-Daten und Informationen, finanziert von der Europäischen Union; SRTM-Daten vom U.S. Geological Survey. Wetterdaten: MET Norway (CC BY 4.0). Fotos über Wikimedia Commons, zugeschnitten: <a href="https://commons.wikimedia.org/wiki/File:Seebensee_mit_Wettersteingebirge.jpg">Seebensee</a> von Christian Pulfrich (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Coburger_Huette_1.jpg">Coburger Hütte</a> von Thomas Then (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Drachensee_4.jpg">Drachensee</a> von Tiia Monto (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>). Die Beispielrouten wurden auf OpenStreetMap-Wegen vermessen; Zeiten sind geschätzt. Wetter und Rechercheergebnisse sind illustrierte Beispiele der App-Anzeige. App Store ist eine Dienstleistungsmarke von Apple Inc.</p>
+    <p id="map-credits">Kartendaten © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, Vektorkacheln von OpenFreeMap und OpenMapTiles; Beispielrouten berechnet mit BRouter. Geländeschattierung: Terrain Tiles auf AWS; Geländedaten Österreich © offene Daten Österreichs – Digitales Geländemodell (DGM); EU-DEM erstellt mit Copernicus-Daten und Informationen, finanziert von der Europäischen Union; SRTM-Daten vom U.S. Geological Survey. Wetterdaten: MET Norway (CC BY 4.0). Fotos über Wikimedia Commons, zugeschnitten: <a href="https://commons.wikimedia.org/wiki/File:Seebensee_mit_Wettersteingebirge.jpg">Seebensee</a> von Christian Pulfrich (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Coburger_Huette_1.jpg">Coburger Hütte</a> von Thomas Then (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Drachensee_4.jpg">Drachensee</a> von Tiia Monto (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>). Die Beispielrouten wurden auf OpenStreetMap-Wegen vermessen; Zeiten sind geschätzt. Wetter und Rechercheergebnisse sind Beispiele. App Store ist eine Dienstleistungsmarke von Apple Inc.</p>
   </div>
 </footer>
 
@@ -1236,9 +1236,9 @@ footer p{flex-basis:100%;line-height:1.55}
   /* Trail Buddy (hero) */
   const buddy = $('#heroBuddy'), hello = $('#hello'), look = $('#look');
   const lines = [
-    'Hi, I’m Trail Buddy. I do the research, you do the hiking.',
-    'Sag mir, was du magst: Seen, Gipfel, Wasserfälle oder eine Einkehr.',
-    'Jede Route verläuft auf kartierten Wegen.'
+    'Hi, ich bin Trail Buddy. Ich recherchiere, du wanderst.',
+    'Sag mir, was du liebst: Seen, Gipfel, Wasserfälle, eine Einkehr auf der Hütte.',
+    'Jede Route von mir verläuft auf echten, kartierten Wegen.'
   ];
   let li = 0;
   const wave = () => { if (reduce) return; buddy.classList.remove('waving'); void buddy.offsetWidth; buddy.classList.add('waving'); };
@@ -1257,7 +1257,7 @@ footer p{flex-basis:100%;line-height:1.55}
 
   /* Typed prompt */
   const typedText = $('#typedText');
-  const examples = ['Leichte Wanderung an einem See bei Grindelwald mit Einkehr', 'Wanderung zum Seebensee mit Blick auf die Zugspitze', 'Halbtageswanderung zu Wasserfällen im Yosemite Valley', 'Ein paar Stunden bei Zermatt mit Blick aufs Matterhorn', 'Eine Stunde Trailrunning ab hier', '60 km Gravelrunde ab München mit Halt am See'];
+  const examples = ['Leichte Seewanderung bei Grindelwald mit Einkehr auf einer Hütte', 'Wanderung zum Seebensee mit Blick auf die Zugspitze', 'Halbtageswanderung zu den Wasserfällen im Yosemite Valley', 'Ein paar Stunden bei Zermatt mit Matterhorn-Blick', '1 Stunde Trailrun-Runde ab hier', '60 km Gravelrunde ab München mit Pause an einem See'];
   let ei = 0, timer = null;
   function typeOut(text) {
     if (reduce) { typedText.textContent = text; timer = setTimeout(next, 5000); return; }
@@ -1291,7 +1291,7 @@ footer p{flex-basis:100%;line-height:1.55}
 
   /* App-Vorschau: the real route screen with real example routes (OpenStreetMap trails) */
   const RT = {"loop":{"hike":{"name":"Eibsee-Runde","place":"Grainau, Deutschland","loop":true,"km":"7,3 km","time":"2:00 h","up":"99 m","img":"/images/routes/loop-hike.jpg","path":"M352.0 248.4L351.2 246.9L352.2 246.2L355.8 244.7L357.3 244.9L360.5 243.8L361.7 241.9L367.7 240.8L368.0 240.2L367.3 236.0L365.7 234.6L357.1 231.5L354.0 229.8L349.4 225.7L349.0 216.2L345.5 211.7L343.8 207.1L336.7 200.0L333.5 192.1L321.6 197.0L317.6 197.2L309.5 195.5L305.3 193.3L301.9 192.5L299.5 193.4L296.6 198.3L289.4 199.9L286.3 198.8L275.0 191.3L267.7 184.9L262.2 184.4L254.2 180.3L237.3 181.5L233.0 180.4L228.0 176.8L223.5 176.4L217.9 174.1L200.5 174.5L195.1 172.9L192.7 173.8L189.7 178.1L187.4 177.3L185.1 175.1L184.1 172.9L183.5 168.0L182.2 164.5L183.5 168.0L184.1 172.9L185.1 175.1L187.4 177.3L187.7 179.3L183.6 180.7L178.7 180.1L172.1 176.1L170.3 175.8L165.4 176.5L161.6 178.4L157.1 177.8L149.6 173.0L144.2 170.5L129.7 168.7L117.9 164.0L108.2 161.6L106.3 162.1L103.6 166.8L97.8 171.5L88.8 172.7L83.7 174.6L78.9 185.4L77.3 187.6L74.9 189.3L72.8 189.3L70.0 188.2L65.7 185.5L55.4 183.6L37.1 184.3L34.7 185.7L34.0 187.3L34.0 188.9L34.7 190.1L38.8 192.1L40.2 193.4L42.9 200.4L43.9 201.7L55.5 209.7L67.0 223.6L73.1 229.1L74.3 231.9L73.0 237.6L75.5 246.7L77.5 249.2L79.7 253.8L84.7 256.0L87.1 258.0L88.3 260.4L90.4 262.0L91.3 267.8L92.4 270.8L94.8 274.0L95.4 276.3L100.3 281.4L103.8 288.8L105.9 291.5L109.1 294.3L114.5 297.4L115.9 299.0L117.0 300.7L118.7 305.6L121.7 309.5L123.8 311.9L129.2 313.7L131.3 316.9L135.6 318.6L138.9 322.0L143.0 324.9L145.2 324.8L148.0 322.8L151.6 321.5L159.0 320.7L160.5 322.9L160.4 327.4L162.7 334.3L163.8 335.9L166.5 338.0L168.5 337.8L171.1 335.9L173.4 336.2L176.7 338.4L181.8 336.7L184.8 334.4L186.1 328.7L187.5 327.8L202.6 330.6L207.9 329.5L212.7 327.5L226.5 319.9L237.6 321.4L247.0 320.4L249.0 319.2L250.4 316.8L251.0 314.5L250.6 310.1L251.1 304.8L251.7 302.5L256.6 294.0L260.3 290.4L262.5 289.1L265.7 288.9L271.7 290.7L274.8 290.2L278.5 288.7L287.9 283.3L290.4 275.7L290.6 272.6L294.0 266.6L295.8 265.1L297.6 264.5L304.6 265.1L310.3 263.6L317.8 266.9L320.7 266.9L343.2 251.5L345.7 248.9L349.0 246.6L351.7 245.0L355.8 244.7L351.2 246.9L352.0 248.4","marks":[{"x":352.0,"y":248.4,"k":"sf","t":"Start/Ziel"}],"labels":[{"x":191.2,"y":262.6,"t":"Eibsee","k":"water"}],"prof":[981,984,991,990,981,979,975,977,978,982,982,978,985,980,978,988,994,1007,1011,998,997,992,994,991,990,989,989,989,990,990,984,981,984,983,986,981,983,981,985,990,998,1005,1013,1022,1019,1015,1017,1020,1018,1006,996,987,984,976,976,976,980,978,978,980,978,977,981,981],"cap":"Höchster Punkt 1,023 m bei km 5.0 · steilster Anstieg ab km 4.0","days":[]},"run":{"name":"Seebensee-Runde","place":"Ehrwald, Österreich","loop":true,"km":"12,6 km","time":"2:17 h","up":"621 m","img":"/images/routes/loop-run.jpg","path":"M291.7 140.2L294.8 140.0L298.0 142.9L304.1 142.7L315.1 148.4L311.2 153.7L304.5 156.7L303.8 158.2L304.4 159.5L304.1 161.2L306.5 168.7L312.8 173.3L310.4 175.3L309.6 177.2L303.4 178.3L298.5 180.8L292.5 181.6L289.2 184.0L285.9 185.0L284.9 185.8L284.3 186.8L284.4 188.7L282.8 189.9L282.4 192.3L284.5 195.4L289.2 198.4L288.8 200.8L290.1 206.1L289.3 210.2L287.7 213.1L287.5 215.4L285.1 219.9L282.5 222.5L281.7 224.3L278.5 226.9L276.9 231.3L269.2 240.5L267.1 241.1L260.9 237.5L258.0 236.7L251.4 231.0L243.2 229.9L237.8 231.6L232.3 232.3L221.2 230.6L218.0 229.7L215.1 226.7L210.2 226.5L206.5 225.0L203.9 222.9L201.0 224.5L193.8 223.9L191.4 224.9L187.4 225.6L182.5 229.1L179.5 228.6L177.9 228.9L175.9 229.9L171.7 234.2L167.3 236.5L164.6 236.7L161.0 236.0L156.8 236.6L149.0 242.5L145.3 242.8L133.6 247.4L130.5 251.3L128.9 250.2L128.5 251.3L125.5 251.8L123.9 256.2L121.3 258.2L116.8 265.3L115.7 272.1L113.7 274.5L114.1 275.9L113.5 278.1L112.4 279.4L107.4 282.5L103.9 287.3L103.3 290.2L99.7 298.2L99.1 301.4L95.2 308.0L93.4 318.2L93.8 320.6L93.2 321.7L93.9 322.0L94.0 323.0L92.6 324.0L94.1 325.9L91.7 325.6L92.8 327.3L92.2 327.7L92.8 328.4L91.9 329.0L92.1 329.5L89.1 328.4L91.2 331.6L92.3 332.3L90.3 333.1L90.8 333.9L90.4 335.0L91.6 335.6L92.6 337.5L91.2 338.7L92.9 339.5L94.3 341.1L91.4 342.1L88.2 341.1L89.8 343.7L86.9 343.1L88.5 345.3L86.9 345.1L88.6 347.1L88.0 347.5L90.1 348.1L90.0 350.7L91.4 353.2L90.9 353.7L92.1 354.7L92.1 355.5L92.8 354.6L93.3 356.0L94.5 357.0L96.6 358.0L99.4 357.8L101.7 360.0L99.4 357.8L96.6 358.0L93.3 356.0L92.2 352.6L90.0 350.7L90.1 348.1L88.0 347.5L88.6 347.1L86.9 345.1L88.5 345.3L87.0 343.0L89.8 343.7L88.2 341.1L91.4 342.1L94.3 341.1L92.9 339.5L91.2 338.7L92.6 337.5L91.6 335.6L90.4 335.0L90.8 333.9L90.3 333.1L92.3 332.3L91.2 331.6L89.1 328.4L92.1 329.5L91.9 329.0L92.8 328.4L92.2 327.7L92.8 327.3L91.7 325.6L94.1 325.9L92.6 324.0L94.0 323.0L93.9 322.0L93.2 321.7L93.8 320.6L93.4 318.2L95.2 308.0L99.1 301.4L99.7 298.2L103.3 290.2L103.9 287.3L107.4 282.5L112.4 279.4L113.5 278.1L114.1 275.9L113.7 274.5L115.7 272.1L116.8 265.3L121.3 258.2L123.9 256.2L125.5 251.8L128.5 251.3L128.9 250.2L130.5 251.3L133.6 247.4L145.3 242.8L149.0 242.5L156.8 236.6L161.0 236.0L164.6 236.7L167.3 236.5L171.7 234.2L175.9 229.9L177.9 228.9L179.5 228.6L182.5 229.1L187.4 225.6L191.4 224.9L193.8 223.9L201.0 224.5L203.9 222.9L206.5 225.0L210.2 226.5L215.1 226.7L218.0 229.7L221.2 230.6L232.3 232.3L237.8 231.6L243.2 229.9L251.4 231.0L258.0 236.7L260.9 237.5L267.1 241.1L269.2 240.5L276.9 231.3L278.5 226.9L281.7 224.3L282.5 222.5L285.1 219.9L287.5 215.4L287.7 213.1L289.3 210.2L290.1 206.1L288.8 200.8L289.2 198.4L284.5 195.4L282.4 192.3L282.8 189.9L284.4 188.7L284.3 186.8L284.9 185.8L285.9 185.0L289.2 184.0L292.5 181.6L298.5 180.8L303.4 178.3L309.6 177.2L310.4 175.3L312.8 173.3L306.5 168.7L304.1 161.2L304.4 159.5L303.8 158.2L304.5 156.7L311.2 153.7L315.1 148.4L304.1 142.7L298.0 142.9L294.8 140.0L291.7 140.2","marks":[{"x":291.7,"y":140.2,"k":"sf","t":"Start/Ziel"}],"labels":[{"x":177.2,"y":311.1,"t":"Vorderer Tajakopf","k":"peak","e":"2,450"},{"x":178.6,"y":353.2,"t":"Hinterer Tajakopf","k":"peak","e":"2,407"},{"x":303.3,"y":304.7,"t":"Vorderer Igelskopf","k":"peak","e":"2,224"}],"prof":[1497,1511,1513,1496,1488,1523,1577,1583,1581,1578,1576,1576,1573,1564,1566,1581,1607,1606,1580,1573,1602,1633,1650,1660,1658,1670,1687,1739,1787,1834,1887,1901,1895,1887,1834,1787,1739,1687,1670,1658,1660,1650,1633,1602,1573,1580,1606,1607,1581,1566,1564,1573,1576,1576,1578,1581,1583,1577,1523,1488,1496,1513,1511,1494],"cap":"Höchster Punkt 1,915 m bei km 6.1 · steilster Anstieg ab km 5.1","days":[]},"ride":{"name":"Eibsee-Radtour","place":"Garmisch-Partenkirchen, Deutschland","loop":true,"km":"22,3 km","time":"1:48 h","up":"341 m","img":"/images/routes/loop-ride.jpg","path":"M367.9 172.1L362.5 174.3L361.4 172.0L359.3 172.9L361.5 177.9L357.7 179.6L350.6 181.3L353.8 188.1L354.3 193.6L356.9 199.1L358.4 203.8L350.6 208.0L344.0 210.1L333.3 215.6L318.7 216.1L314.7 216.5L312.5 217.4L308.4 217.0L294.3 218.9L281.3 224.8L271.9 226.6L265.1 230.0L266.0 228.8L265.9 227.0L261.3 220.5L251.8 227.3L246.0 233.8L239.9 236.4L239.1 238.4L231.6 242.1L227.5 245.4L223.4 247.6L217.7 252.3L214.9 253.2L210.7 256.0L205.4 258.1L202.2 260.3L190.9 263.8L188.1 265.3L184.2 265.2L177.9 266.6L174.6 266.2L167.9 269.6L160.9 268.6L156.4 269.5L155.2 268.5L154.7 265.4L148.1 265.1L146.7 265.4L145.8 267.0L129.6 269.6L124.6 271.7L120.4 274.3L100.9 279.8L94.1 281.1L92.3 280.6L84.1 285.5L80.5 290.9L79.9 290.9L78.6 288.8L75.5 288.7L66.6 292.5L63.1 300.8L63.6 302.2L66.3 304.3L66.6 305.6L65.0 309.0L59.3 315.1L58.7 318.8L57.4 319.1L57.0 320.0L53.5 318.7L53.4 322.0L50.8 324.8L40.8 325.9L34.0 327.5L34.3 328.0L34.0 327.5L35.5 326.8L36.5 327.7L37.6 326.4L50.8 324.8L53.4 322.0L53.5 318.7L57.0 320.0L57.4 319.1L58.7 318.8L59.3 315.1L65.0 309.0L66.6 305.6L66.3 304.3L63.6 302.2L63.1 300.8L66.2 293.1L67.6 291.9L75.5 288.7L78.6 288.8L79.9 290.9L80.5 290.9L84.1 285.5L92.3 280.6L94.1 281.1L100.9 279.8L120.4 274.3L124.6 271.7L129.6 269.6L145.8 267.0L146.7 265.4L148.1 265.1L154.7 265.4L155.2 268.5L156.4 269.5L160.9 268.6L167.9 269.6L169.2 269.1L173.5 269.2L176.3 270.4L180.4 270.3L183.6 271.1L186.4 273.0L191.0 277.7L194.6 283.2L199.4 288.5L201.9 289.7L203.3 291.0L205.0 291.0L214.1 285.1L217.4 281.1L217.5 280.2L227.8 270.8L241.5 256.4L247.4 251.0L250.6 245.3L262.0 232.1L268.6 228.0L272.8 226.4L281.3 224.8L294.3 218.9L308.4 217.0L312.5 217.4L314.7 216.5L318.7 216.1L333.3 215.6L344.0 210.1L350.6 208.0L358.4 203.8L356.9 199.1L354.3 193.6L353.8 188.1L349.5 178.7L360.3 175.1L359.3 172.9L361.4 172.0L362.5 174.3L367.9 172.1","marks":[{"x":367.9,"y":172.1,"k":"sf","t":"Start/Ziel"}],"labels":[{"x":145.0,"y":244.3,"t":"Grainau","k":"vil"},{"x":205.6,"y":290.3,"t":"Hammersbach","k":"vil"},{"x":170.1,"y":361.6,"t":"Manndl","k":"peak","e":"1,889"},{"x":74.9,"y":125.0,"t":"Hoher Ziegspitz","k":"peak","e":"1,864"},{"x":312.7,"y":348.5,"t":"Kreuzjoch","k":"peak","e":"1,719"}],"prof":[708,705,705,712,718,712,711,713,718,718,726,723,726,731,734,742,747,751,751,751,748,758,768,787,809,838,862,878,923,960,1002,980,999,965,928,884,866,842,813,790,770,759,749,750,751,756,768,767,755,746,738,735,727,726,718,718,713,711,712,718,713,705,704,708],"cap":"Höchster Punkt 1,002 m bei km 10.6 · steilster Anstieg ab km 9.5","days":[]}},"ab":{"hike":{"name":"Ehrwalder Alm nach Leutasch","place":"Ehrwald, Österreich","loop":false,"km":"14,4 km","time":"3:56 h","up":"201 m","img":"/images/routes/ab-hike.jpg","path":"M34.0 210.2L35.1 210.1L36.3 211.2L38.6 211.1L42.6 213.3L44.3 212.4L46.4 213.1L51.4 216.5L55.7 220.6L58.0 224.0L59.3 224.8L65.1 226.5L68.2 226.4L72.9 229.6L74.1 230.0L75.9 229.5L76.6 230.5L81.1 233.2L85.3 233.7L87.9 232.9L94.8 233.6L99.1 233.1L98.1 234.4L98.5 235.5L99.4 235.3L98.5 237.0L100.5 237.5L99.3 239.9L101.2 241.5L103.4 241.7L106.4 242.9L108.8 242.6L114.8 243.6L117.3 243.1L121.2 245.2L126.7 244.3L132.7 246.1L136.9 244.7L139.9 244.6L142.5 246.6L147.8 248.9L150.0 249.4L153.3 249.0L161.8 251.0L166.3 250.6L168.4 251.9L173.2 253.1L176.8 255.4L181.7 256.4L180.3 254.4L182.2 252.7L182.6 251.6L183.9 251.2L185.5 251.3L187.9 252.7L187.8 253.3L190.0 253.0L192.2 254.4L194.1 254.7L196.4 255.1L198.9 254.0L200.7 254.0L202.9 256.0L206.0 257.4L206.5 259.1L207.6 259.1L206.5 259.1L205.3 260.5L205.0 263.7L207.6 265.1L214.1 266.5L219.9 265.2L235.4 266.5L241.2 268.7L242.6 270.8L244.5 271.5L248.0 272.6L251.4 271.9L252.6 275.2L255.2 272.6L258.2 272.7L259.2 273.2L260.7 275.0L268.5 277.8L271.8 276.8L277.6 276.8L283.4 278.4L284.4 277.7L284.7 276.3L287.9 274.6L291.2 274.2L293.2 275.0L297.0 275.3L300.3 274.1L301.6 274.3L302.3 275.2L302.1 275.8L302.8 275.8L303.3 278.5L306.3 278.3L309.1 280.0L310.6 280.1L312.9 278.9L315.6 278.9L317.8 280.2L321.5 281.5L322.5 280.6L323.9 280.5L326.4 278.5L330.8 278.2L334.7 275.9L337.1 276.0L340.9 277.5L341.6 276.7L343.2 279.1L342.7 279.4L342.8 280.5L344.6 282.6L349.6 283.6L355.0 286.4L361.8 285.7L363.5 286.5L364.1 287.7L367.1 288.7L368.0 289.9","marks":[{"x":34.0,"y":210.2,"k":"start","t":"Start"},{"x":368.0,"y":289.9,"k":"finish","t":"Ziel"}],"labels":[{"x":43.0,"y":107.7,"t":"Zugspitzeck","k":"peak","e":"2,815"},{"x":77.3,"y":311.3,"t":"Hochplattig","k":"peak","e":"2,768"},{"x":220.6,"y":176.0,"t":"Hochwanner","k":"peak","e":"2,744"}],"prof":[1497,1514,1536,1558,1582,1603,1617,1627,1632,1600,1570,1539,1515,1483,1456,1435,1417,1413,1403,1395,1388,1387,1377,1372,1367,1365,1359,1357,1376,1382,1381,1390,1369,1354,1335,1322,1316,1310,1308,1301,1298,1301,1314,1324,1319,1310,1302,1302,1285,1265,1247,1223,1218,1213,1208,1205,1202,1197,1198,1184,1180,1176,1170,1172],"cap":"Höchster Punkt 1,637 m bei km 1.7 · steilster Anstieg ab km 0.1","days":[]},"run":{"name":"Ehrwald nach Eibsee","place":"Ehrwald, Österreich","loop":false,"km":"11,0 km","time":"1:56 h","up":"498 m","img":"/images/routes/ab-run.jpg","path":"M113.2 358.0L112.7 358.9L113.7 359.7L114.5 360.0L115.2 359.2L116.9 353.0L118.1 351.7L119.6 346.7L118.9 345.3L121.1 344.4L121.3 342.5L122.8 341.1L122.5 339.2L123.2 337.3L123.1 334.7L123.5 334.5L122.6 329.6L123.1 328.5L120.0 324.0L122.6 322.1L122.3 320.0L120.9 316.6L123.9 311.6L125.1 311.2L125.5 306.0L132.3 292.0L132.8 289.1L132.6 282.4L133.0 281.4L136.2 277.9L138.6 274.1L141.3 271.5L152.3 264.0L161.8 258.7L163.8 258.4L165.9 256.9L168.2 256.4L170.1 257.5L172.1 257.5L173.0 257.0L175.2 253.3L177.3 254.2L180.1 254.5L180.6 250.8L182.6 247.6L182.9 246.0L184.0 245.0L185.0 245.3L185.9 244.1L186.4 242.1L188.6 240.3L188.9 236.0L187.7 234.9L187.7 233.9L192.0 232.0L193.6 229.1L192.1 227.0L193.2 226.8L193.1 226.1L193.8 225.5L196.6 225.3L197.3 224.8L196.5 222.6L197.8 222.2L198.2 221.1L199.4 220.5L201.3 216.0L205.6 211.9L207.4 208.0L209.1 206.7L209.8 204.7L211.1 204.9L213.3 204.0L223.9 195.3L226.0 195.1L229.9 192.7L229.3 191.5L236.5 191.9L240.0 191.0L241.7 188.7L245.5 189.2L247.0 189.6L249.3 192.2L250.9 192.3L251.2 193.1L253.7 194.8L255.8 196.9L257.0 199.4L257.9 199.0L259.3 197.5L260.4 194.8L261.6 193.2L260.7 192.7L262.0 191.8L261.8 190.9L262.9 189.9L263.0 189.3L261.6 187.8L263.0 187.3L261.4 186.5L261.7 185.5L262.7 185.0L262.2 184.1L262.9 183.8L262.7 181.4L263.1 180.8L263.6 181.4L265.0 180.9L268.2 176.1L268.3 172.1L270.8 170.5L273.7 165.9L275.4 164.5L278.4 163.4L280.0 161.3L280.4 159.3L283.6 152.5L282.9 149.1L281.1 147.4L281.7 145.1L287.5 140.6L289.3 140.0L288.1 140.6L288.3 141.0","marks":[{"x":113.2,"y":358.0,"k":"start","t":"Start"},{"x":288.3,"y":141.0,"k":"finish","t":"Ziel"}],"labels":[{"x":278.7,"y":274.1,"t":"Zugspitze","k":"peak","e":"2,962"},{"x":237.6,"y":317.3,"t":"Schneefernerkopf","k":"peak","e":"2,874"},{"x":238.6,"y":350.0,"t":"Südliche Wetterspitze","k":"peak","e":"2,746"}],"prof":[995,997,995,998,1005,1013,1018,1020,1025,1041,1049,1058,1072,1087,1104,1120,1127,1137,1147,1162,1177,1190,1202,1215,1229,1238,1263,1290,1321,1329,1337,1341,1353,1376,1397,1407,1423,1443,1455,1481,1491,1485,1476,1451,1421,1391,1370,1362,1338,1323,1290,1249,1220,1181,1144,1109,1075,1048,1023,1008,995,981,981,981],"cap":"Höchster Punkt 1,492 m bei km 6.9 · steilster Anstieg ab km 3.9","days":[]},"ride":{"name":"Ehrwald nach Garmisch","place":"Ehrwald, Österreich","loop":false,"km":"25,2 km","time":"1:26 h","up":"21 m","img":"/images/routes/ab-ride.jpg","path":"M65.8 359.3L65.2 360.0L62.0 357.3L64.6 352.7L64.4 349.0L62.9 344.1L60.1 341.2L57.4 339.5L51.6 337.9L51.4 335.4L53.7 329.9L54.6 322.0L55.7 318.4L61.1 306.6L62.0 300.8L61.7 291.8L61.9 291.4L64.0 292.4L63.8 285.6L64.5 281.0L64.4 278.8L65.4 278.1L65.2 276.9L66.7 275.4L67.4 272.2L69.8 268.1L68.6 265.3L67.7 260.1L67.1 252.4L70.8 241.1L71.8 239.7L71.2 239.3L71.6 230.1L70.3 224.8L70.0 220.7L70.4 219.9L67.5 216.5L66.6 213.7L67.7 212.0L70.1 210.4L70.6 206.7L69.7 204.8L69.9 203.3L71.6 201.4L78.3 197.1L80.9 192.2L82.2 191.3L83.0 189.5L86.7 187.4L89.8 183.9L90.0 183.2L89.0 182.4L93.7 178.3L96.9 172.4L101.5 171.4L102.6 173.4L104.1 173.0L108.0 170.9L112.5 166.9L115.4 165.9L137.9 166.3L139.8 165.7L147.1 165.1L152.0 162.5L155.4 157.2L157.6 155.9L160.4 155.6L169.9 157.1L172.2 158.3L174.3 160.4L176.3 161.6L180.6 161.7L187.3 161.0L192.0 162.6L197.7 163.1L210.6 162.3L213.9 163.1L224.9 163.2L232.2 162.2L234.0 161.3L236.0 161.4L240.2 159.3L242.9 158.6L253.1 157.9L257.3 159.7L261.5 164.2L261.4 164.7L262.7 165.5L263.8 165.4L264.7 166.7L269.2 167.8L270.3 169.7L272.1 171.0L273.9 169.7L276.1 169.5L279.8 167.1L283.3 166.4L287.2 166.4L291.5 164.7L292.8 163.3L294.3 160.2L294.2 163.8L297.6 168.6L297.2 170.1L300.7 168.4L305.6 167.4L312.4 164.4L325.0 162.9L332.6 162.6L345.6 156.5L343.5 151.2L343.3 148.4L341.0 143.5L346.6 141.6L346.1 140.5L347.2 140.0L347.8 141.2L350.5 140.1","marks":[{"x":65.8,"y":359.3,"k":"start","t":"Start"},{"x":350.5,"y":140.1,"k":"finish","t":"Ziel"}],"labels":[{"x":152.6,"y":223.6,"t":"Eibsee","k":"water"},{"x":234.8,"y":177.5,"t":"Grainau","k":"vil"},{"x":100.6,"y":172.2,"t":"Griesen","k":"vil"},{"x":266.3,"y":201.5,"t":"Hammersbach","k":"vil"},{"x":171.2,"y":305.8,"t":"Zugspitze","k":"peak","e":"2,962"},{"x":145.1,"y":333.4,"t":"Schneefernerkopf","k":"peak","e":"2,874"}],"prof":[995,984,976,971,965,964,956,946,940,933,919,917,904,896,889,882,875,869,855,850,846,843,838,831,827,823,820,821,815,812,810,806,803,802,799,796,796,794,794,786,776,766,763,760,753,744,746,740,739,738,721,717,717,721,726,718,717,712,710,715,716,707,704,708],"cap":"Höchster Punkt 995 m bei km 0.0","days":[]}},"multi":{"hike":{"name":"Zugspitze Hüttentour","place":"Ehrwald, Österreich","loop":false,"km":"42,0 km","time":"13:43 h","up":"1,940 m","img":"/images/routes/multi-hike.jpg","path":"M75.8 289.9L75.5 290.4L79.6 295.6L83.1 296.4L83.9 298.2L84.8 299.4L86.1 300.0L86.7 301.4L92.0 304.9L95.6 308.3L98.2 309.7L98.4 310.8L101.4 313.2L102.8 313.1L104.3 313.8L108.9 313.8L110.7 315.2L114.0 315.8L120.5 314.5L122.9 315.0L124.6 313.9L125.6 313.9L126.2 312.4L126.8 312.4L127.3 314.1L131.0 314.3L133.4 315.1L134.1 315.1L133.8 314.4L134.9 314.4L139.2 316.2L136.8 318.2L137.4 320.4L138.7 321.5L138.0 322.2L134.4 323.2L132.7 324.3L132.3 325.4L133.7 326.7L133.7 329.2L132.8 331.3L129.4 335.7L127.1 334.9L125.7 333.6L119.3 333.6L115.6 331.9L110.1 333.2L107.9 334.8L105.7 334.8L104.0 336.1L99.0 338.0L97.2 340.9L96.5 343.6L94.5 345.6L92.6 350.0L92.4 353.7L91.9 353.7L92.0 354.5L91.3 354.3L92.0 355.1L91.6 355.3L91.8 356.4L92.4 357.0L90.9 357.4L92.0 360.0M92.0 360.0L90.9 357.4L92.4 357.0L91.8 356.4L91.6 355.3L92.0 355.1L91.3 354.3L92.0 354.5L91.9 353.7L92.4 353.7L92.6 350.0L94.5 345.6L96.5 343.6L97.2 340.9L99.0 338.0L104.0 336.1L105.7 334.8L107.9 334.8L110.1 333.2L115.6 331.9L119.3 333.6L125.7 333.6L127.1 334.9L129.5 335.7L132.8 331.3L133.7 329.2L133.7 326.7L132.3 325.4L132.8 324.1L138.0 322.2L138.7 321.4L137.4 320.4L136.8 318.2L139.2 316.2L136.9 315.0L134.2 314.4L136.9 315.0L139.2 316.2L140.4 315.7L142.0 316.4L146.7 320.4L148.2 322.5L151.9 323.7L153.7 321.2L154.9 321.9L154.9 321.2L156.5 321.3L157.0 320.6L158.4 320.7L159.8 319.6L162.1 313.3L162.0 311.8L162.9 310.9L165.7 310.0L168.2 310.0L171.0 307.8L171.8 307.8L173.7 306.8L176.9 306.8L182.2 305.5L184.4 306.3L185.1 306.1L185.1 303.8L186.1 301.3L188.3 299.8L191.5 300.3L193.7 294.1L191.8 292.2L186.6 290.7L186.6 288.9L185.5 287.0L186.0 285.7L184.1 282.8L184.6 280.8L184.3 278.4L183.2 277.6L182.7 276.0L183.4 272.9L188.2 269.4M189.3 269.2L189.9 269.9L188.6 271.6L189.0 272.0L188.5 272.5L189.1 272.7L187.8 273.8L189.6 275.8L190.0 277.5L191.6 277.3L193.1 278.2L197.1 279.2L198.2 281.4L198.8 281.2L198.7 281.7L199.9 282.1L199.4 283.3L200.8 284.5L202.7 282.7L206.3 281.3L209.3 283.1L210.9 281.7L212.3 282.0L215.3 278.0L218.5 278.2L219.5 276.5L221.1 275.6L224.5 275.8L226.7 275.3L226.7 273.2L227.3 272.8L230.4 272.1L232.9 272.0L233.9 272.5L237.2 271.6L238.9 272.1L247.0 269.5L252.0 269.1L255.6 267.7L257.9 267.9L263.4 264.3L265.3 262.2L267.7 261.9L268.9 261.0L271.0 261.9L276.9 257.2L278.7 257.6L282.4 257.0L285.2 255.4L289.0 254.7L289.7 255.3L292.0 254.0L294.5 251.2L294.8 249.5L295.8 248.2L298.5 241.0L299.4 240.7L300.3 239.5L300.1 238.4L301.5 237.4L300.8 236.4L300.7 234.2L299.8 232.9L301.0 232.1L301.6 229.7L304.1 227.0L304.1 224.5L302.7 223.1L304.6 220.4L303.0 215.4L303.4 213.1L305.0 212.1L306.0 214.3L308.9 211.8L309.3 208.7L308.9 207.2L311.0 204.1L311.4 201.4L312.9 198.5L315.6 195.2L315.8 193.3L316.6 192.1L316.5 189.8L322.0 185.5L323.1 182.2L323.3 179.9L323.8 179.2L325.2 178.9L325.3 177.0L326.5 175.3L326.1 173.5L324.0 171.8L323.0 168.9L321.4 167.6L321.1 165.4L319.9 163.3L320.0 160.8L317.7 157.9L313.8 150.5L311.7 148.0L312.4 144.9L315.8 141.5L316.4 140.2L317.1 140.2","marks":[{"x":75.8,"y":289.9,"k":"start","t":"Start"},{"x":317.1,"y":140.2,"k":"finish","t":"Ziel"},{"x":92.0,"y":360.0,"k":"stay","t":"Coburger Hütte"},{"x":188.2,"y":269.4,"k":"stay","t":"Knorrhütte"}],"labels":[{"x":40.1,"y":319.4,"t":"Biberwier","k":"vil"},{"x":205.3,"y":150.6,"t":"Grainau","k":"vil"},{"x":348.4,"y":341.4,"t":"Leutasch","k":"vil"},{"x":102.4,"y":146.5,"t":"Griesen","k":"vil"},{"x":229.5,"y":169.0,"t":"Hammersbach","k":"vil"},{"x":320.7,"y":292.8,"t":"Schüsselkarspitze","k":"peak","e":"2,553"}],"prof":[995,1018,1046,1114,1199,1297,1412,1500,1496,1584,1579,1564,1606,1610,1659,1735,1898,1775,1661,1635,1583,1569,1576,1581,1498,1514,1534,1600,1704,1795,1918,2044,2070,1983,1999,1992,2033,1974,1775,1599,1448,1388,1350,1299,1235,1215,1170,1104,1077,1058,1047,1003,1018,993,947,882,856,848,810,798,791,754,742,732],"cap":"Höchster Punkt 2,123 m bei km 21.0 · steilster Anstieg ab km 19.8","days":[{"t":"Ehrwald nach Coburger Hütte","s":"Über Ehrwalder Alm und Seebensee. Übernachtung auf der Hütte.","m":"10.8 km · +1,010 m"},{"t":"Coburger Hütte nach Knorrhütte","s":"Zurück am Seebensee vorbei und über das Gatterl.","m":"13.6 km · +809 m"},{"t":"Knorrhütte nach Garmisch","s":"Durch das Reintal und die Partnachklamm hinab.","m":"17.6 km · +121 m"}]},"run":{"name":"Reintal-Durchquerung","place":"Garmisch-Partenkirchen, Deutschland","loop":false,"km":"29,9 km","time":"5:38 h","up":"1,616 m","img":"/images/routes/multi-run.jpg","path":"M340.0 140.3L339.2 140.2L338.5 141.8L334.5 145.9L333.6 149.6L336.1 152.6L336.5 154.3L340.7 161.5L342.4 163.0L343.5 165.0L343.4 167.8L344.9 170.4L345.2 173.0L347.1 174.6L348.3 178.1L350.8 180.1L351.3 182.3L349.9 184.3L349.8 186.5L348.1 186.9L347.4 187.8L347.3 190.5L345.9 194.5L340.5 198.1L339.3 199.6L339.4 202.4L338.5 203.8L338.2 206.1L336.5 207.6L335.0 210.0L333.2 213.5L332.7 216.8L330.7 219.0L330.2 220.5L330.7 222.3L330.3 226.0L326.8 229.0L325.5 226.3L323.6 227.5L323.2 230.3L325.0 236.3L322.8 239.5L324.5 241.2L324.5 244.2L321.5 247.4L320.8 250.3L319.3 251.3L320.4 252.8L320.5 255.4L321.3 256.6L319.7 257.9L319.9 259.1L318.8 260.6L317.7 261.0L314.5 269.6L313.3 271.1L313.0 273.2L311.6 274.1L309.9 276.5L307.2 278.1L306.0 277.4L301.8 278.1L298.5 280.2L294.0 280.9L291.9 280.4L289.3 283.0L284.8 286.0L282.3 285.0L280.9 285.9L278.0 286.3L275.8 288.9L270.2 292.0L269.1 293.2L266.4 292.9L265.0 293.9L262.0 294.6L256.1 295.0L250.3 297.3L246.4 298.2L244.3 297.6L240.4 298.7L239.2 298.1L238.4 298.5L236.2 298.2L232.5 299.0L231.8 299.5L231.8 302.0L229.2 302.6L225.1 302.4L224.4 303.2L223.2 303.5L222.1 305.4L220.5 305.2M220.5 305.2L218.1 305.2L215.8 309.0L214.6 310.0L212.9 309.7L210.9 311.3L207.3 309.2L203.1 310.9L200.7 313.1L199.1 311.6L199.7 310.2L199.0 310.3L199.3 309.7L198.6 309.8L198.7 309.5L198.3 309.7L198.4 309.1L197.7 309.3L196.4 306.7L191.5 305.5L189.8 304.4L187.9 304.7L187.4 302.6L185.2 300.3L185.6 299.4L186.7 298.9L186.1 298.7L186.7 298.1L186.2 297.6L187.7 295.5L186.9 294.5L182.7 296.7L179.9 299.1L179.1 302.9L179.6 304.7L181.0 305.8L181.3 308.6L180.8 311.0L183.0 314.5L182.5 316.0L183.7 318.3L183.8 320.5L184.9 321.2L190.0 322.2L192.3 324.5L189.6 332.0L185.8 331.4L183.2 333.1L182.0 336.1L182.0 338.9L181.2 339.2L178.5 338.2L172.1 339.7L168.3 339.7L166.7 340.2L166.0 341.0L165.0 340.9L161.7 343.6L158.7 343.6L156.7 344.7L155.4 344.7L154.3 345.7L154.4 347.6L152.5 351.6L152.6 353.1L151.6 355.1L150.0 356.4L148.3 356.3L147.7 357.2L145.8 357.0L145.8 357.8L144.3 357.0L142.2 360.0L137.8 358.5L136.0 356.0L133.0 353.2L128.8 350.5L127.0 351.0L124.0 349.5L122.6 349.6L121.8 348.8L120.6 348.9L120.9 349.7L120.0 349.7L117.2 348.7L112.8 348.5L112.2 346.5L111.4 346.5L110.7 348.2L109.5 348.3L107.5 349.6L104.6 348.9L96.8 350.5L92.9 349.9L90.7 348.1L85.2 348.1L83.4 347.3L81.9 347.5L78.1 344.5L76.1 344.4L75.8 345.2L72.8 343.2L67.3 337.7L64.1 335.4L56.3 332.0L54.6 330.4L53.9 328.7L55.3 325.6L50.7 320.1L51.0 319.5","marks":[{"x":340.0,"y":140.3,"k":"start","t":"Start"},{"x":51.0,"y":319.5,"k":"finish","t":"Ziel"},{"x":220.5,"y":305.2,"k":"stay","t":"Reintalangerhütte"}],"labels":[{"x":130.7,"y":195.0,"t":"Eibsee","k":"water"},{"x":206.1,"y":152.7,"t":"Grainau","k":"vil"},{"x":82.9,"y":147.9,"t":"Griesen","k":"vil"},{"x":235.0,"y":174.7,"t":"Hammersbach","k":"vil"},{"x":147.8,"y":270.5,"t":"Zugspitze","k":"peak","e":"2,962"},{"x":123.8,"y":295.7,"t":"Schneefernerkopf","k":"peak","e":"2,874"}],"prof":[731,739,747,757,777,837,797,809,838,871,859,873,916,965,994,1010,1025,1004,1032,1051,1062,1077,1093,1114,1179,1188,1240,1257,1290,1342,1365,1393,1439,1514,1640,1769,1905,2038,2030,1992,1987,1996,1992,2055,2103,2040,1945,1847,1783,1716,1624,1582,1534,1494,1429,1350,1274,1201,1129,1084,1042,1022,1010,995],"cap":"Höchster Punkt 2,123 m bei km 21.0 · steilster Anstieg ab km 16.0","days":[{"t":"Garmisch nach Reintalangerhütte","s":"Durch die Partnachklamm und das Reintal hinauf.","m":"14.3 km · +758 m"},{"t":"Reintalangerhütte nach Ehrwald","s":"Zur Knorrhütte und über das Gatterl hinab zur Ehrwalder Alm.","m":"15.6 km · +858 m"}]},"ride":{"name":"Rund ums Wetterstein","place":"Ehrwald, Österreich","loop":true,"km":"77,7 km","time":"6:10 h","up":"1,112 m","img":"/images/routes/multi-ride.jpg","path":"M42.3 290.7L42.0 291.1L40.2 289.6L41.7 286.9L40.7 281.9L37.5 279.2L34.1 278.3L34.0 276.8L35.4 273.7L36.5 267.0L39.6 260.2L40.2 256.8L40.0 251.6L41.3 251.9L41.5 244.0L44.7 237.8L43.5 233.1L43.1 228.7L45.8 221.3L45.7 215.7L45.0 212.6L45.0 209.8L43.4 207.8L42.8 206.3L44.9 204.3L45.2 202.2L44.7 200.3L45.7 199.1L49.6 196.6L52.4 192.2L54.5 190.9L56.3 188.9L55.9 188.1L58.6 185.7L60.4 182.2L63.1 181.7L63.7 182.8L64.6 182.6L69.5 179.1L71.2 178.4L84.2 178.7L89.5 178.0L92.1 176.8L94.1 173.6L96.1 172.6L102.5 173.2L106.5 176.0L112.9 175.6L115.7 176.6L118.9 176.9L126.4 176.4L134.7 176.9L141.2 175.9L145.2 174.2L151.1 173.8L153.5 174.9L155.9 177.8L157.3 178.2L157.8 178.9L160.4 179.6L162.1 181.4L166.6 179.2L170.9 178.8L173.4 177.8L175.0 175.1L175.0 177.2L176.9 180.0L176.7 180.9L185.5 177.6L197.2 176.6L204.8 173.0L202.1 165.4L205.4 164.4L205.1 163.7L205.7 163.4L206.0 164.1L208.1 163.5L207.8 162.9L217.7 157.8L221.8 162.1L222.8 164.1L225.6 166.2L233.0 168.4L240.4 169.1L251.8 168.7L258.8 166.9L266.8 167.4L276.6 165.7L284.8 168.0L290.6 168.4L293.8 167.7L301.6 167.2L304.8 165.6L306.8 165.6L307.2 164.7L310.2 164.0L315.5 164.1L317.8 166.0L320.8 166.3L323.0 167.2L328.4 171.0L337.4 174.9L338.6 176.0L342.8 175.8L344.2 176.3L345.8 178.6L350.6 182.5L353.5 186.0L355.6 190.7L356.1 194.0L357.5 195.2L357.9 197.7L359.1 198.8L359.0 200.1L360.5 201.1L362.1 204.5L363.5 209.8L368.0 214.3L367.5 215.8L364.3 219.7L364.2 221.8L360.1 228.8L359.6 231.4M359.6 231.4L360.2 232.0L358.4 236.1L357.8 239.4L358.1 241.7L354.3 240.1L356.4 241.3L356.9 242.4L356.2 243.6L354.0 245.2L351.8 248.4L346.4 248.2L345.0 249.0L341.3 247.6L339.1 248.9L336.1 249.2L334.9 250.1L330.9 255.4L327.9 260.9L323.7 261.3L317.2 263.3L313.6 267.0L308.9 270.0L297.9 282.2L294.0 285.7L290.0 286.3L284.9 287.9L283.5 290.3L280.1 293.9L279.1 297.6L279.3 303.5L273.5 312.3L269.1 314.5L267.1 314.2L265.8 317.2L263.7 319.4L260.8 320.9L255.9 325.0L254.9 324.7L252.6 326.8L249.0 328.7L248.9 331.5L248.2 333.1L248.8 334.0L247.7 335.3L247.1 337.7L244.3 340.5L239.8 341.0L239.0 340.5L233.5 342.2L227.8 341.8L222.4 340.5L220.5 338.2L217.6 336.7L215.7 338.1L213.3 338.0L211.2 339.6L208.6 338.5L206.1 339.2L203.5 336.5L203.1 337.2L201.1 337.6L197.1 337.3L195.2 339.0L192.7 338.2L188.7 338.7L185.3 337.5L184.2 336.5L182.9 336.4L181.8 337.5L181.3 336.1L179.8 336.4L178.3 336.0L176.8 334.7L174.3 333.8L167.5 333.2L165.0 333.8L162.2 333.2L161.0 332.6L161.2 331.2L162.1 330.5L160.8 332.3L156.9 332.1L144.3 326.9L136.0 326.1L133.0 324.3L131.3 324.2L130.5 323.0L128.5 322.7L127.2 321.5L125.0 321.1L123.8 320.3L123.6 320.8L121.6 319.6L119.2 320.0L118.9 319.4L118.0 319.9L115.3 319.2L107.1 319.3L104.9 317.7L103.6 317.7L101.5 316.3L97.6 315.6L94.2 312.0L91.5 310.3L90.4 310.6L88.5 309.7L86.0 309.7L82.8 307.1L82.8 306.4L82.0 305.7L82.6 304.5L81.8 304.0L81.4 305.2L79.2 303.4L76.4 304.5L76.4 305.2L75.5 304.6L75.1 303.7L74.2 304.0L74.2 304.7L72.2 304.9L71.5 304.4L69.4 305.1L68.8 304.8L64.9 305.5L63.0 306.4L59.2 305.7L50.6 299.4L47.9 295.7L45.2 295.0L42.3 291.4L42.3 290.7","marks":[{"x":42.3,"y":290.7,"k":"sf","t":"Start/Ziel"},{"x":359.6,"y":231.4,"k":"stay","t":"Mittenwald"}],"labels":[{"x":205.9,"y":161.7,"t":"Garmisch-Partenkirchen","k":"town"},{"x":103.6,"y":259.7,"t":"Zugspitze","k":"peak","e":"2,962"},{"x":105.5,"y":353.3,"t":"Hochplattig","k":"peak","e":"2,768"},{"x":167.8,"y":294.4,"t":"Hochwanner","k":"peak","e":"2,744"}],"prof":[995,969,953,928,900,879,851,844,823,816,807,799,794,774,758,743,734,719,719,712,703,708,759,843,890,872,862,890,924,922,934,946,948,952,908,915,967,1035,1024,1032,1045,1058,1072,1082,1100,1119,1134,1155,1176,1208,1251,1316,1301,1342,1354,1378,1460,1562,1599,1480,1350,1180,1038,995],"cap":"Höchster Punkt 1,637 m bei km 70.8 · steilster Anstieg ab km 69.7","days":[{"t":"Ehrwald nach Mittenwald","s":"Über Garmisch-Partenkirchen. Übernachtung in Mittenwald.","m":"42.7 km · +328 m"},{"t":"Mittenwald nach Ehrwald","s":"Über Leutasch und das Gaistal.","m":"35.0 km · +784 m"}]}}};
-  const ACT = { hike: ['i-hike', 'g-hike', 'Wandern'], run: ['i-run', 'g-run', 'Traillauf'], ride: ['i-bike', 'g-ride', 'Radfahren'] };
+  const ACT = { hike: ['i-hike', 'g-hike', 'Wandern'], run: ['i-run', 'g-run', 'Trailrunning'], ride: ['i-bike', 'g-ride', 'Radfahren'] };
   const SHAPE = { loop: 'Rundtour', ab: 'Strecke', multi: 'Mehrtagestour' };
   const dm = { shape: 'loop', act: 'hike' };
   const det = $('#det'), dtRoute = $('#dtRoute'), dtMarks = $('#dtMarks');
@@ -1419,8 +1419,8 @@ footer p{flex-basis:100%;line-height:1.55}
     }
   }
   const DONE = {
-    confirm: 'Fast geschafft. Bitte bestätige deine Anmeldung über den Link in deiner E-Mail.',
-    confirmed: 'Deine Anmeldung ist bestätigt. Wir schreiben dir zum Start im App Store.'
+    confirm: 'Fast geschafft! Schau in dein Postfach und bestätige deine E-Mail-Adresse über den Link.',
+    confirmed: 'Du bist dabei! Wir schreiben dir, sobald Wanderful im App Store ist.'
   };
   function showJoined(kind) {
     $$('.wait-wrap').forEach(w => {
@@ -1446,27 +1446,27 @@ footer p{flex-basis:100%;line-height:1.55}
       try { localStorage.setItem('wanderful-early-access', kind); } catch (e) {}
       showJoined(kind);
     } catch (err) {
-      if (err.offline) msg.innerHTML = `Der Anmeldedienst ist gerade nicht erreichbar. <a href="${BREVO_FORM}" target="_blank" rel="noopener">Zum Brevo-Anmeldeformular</a>.`;
-      else msg.textContent = 'Das hat nicht geklappt. Bitte versuche es gleich noch einmal.';
+      if (err.offline) msg.innerHTML = `Unser Anmeldedienst ist gerade nicht erreichbar. <a href="${BREVO_FORM}" target="_blank" rel="noopener">Melde dich direkt über unser Brevo-Formular an</a>.`;
+      else msg.textContent = 'Das hat leider nicht geklappt. Bitte versuch es gleich noch einmal.';
       msg.classList.add('err');
-      btn.disabled = false; btn.textContent = 'Benachrichtige mich';
+      btn.disabled = false; btn.textContent = 'Jetzt vormerken';
     }
   }));
 
   /* Research desk */
   const RS = {
-    grindelwald: { place: 'Grindelwald · Schweizer Alpen', prompt: 'Leichte Wanderung an einem See bei Grindelwald mit Einkehr. Ich bin Anfänger.',
-      wishes: ['See', 'Einkehr', 'Für Anfänger'],
-      found: [['Bachalpsee', 'Bergsee', 'i-lake'], ['Berghaus Waldspitz', 'Berggasthaus zur Einkehr', 'i-eat'], ['First Cliff Walk', 'Aussichtspunkt nahe dem Start', 'i-binoc']],
-      honest: 'Wanderführer beschreiben einen breiten, gut markierten Weg. Wanderful hat das nicht überprüft. Die Route beginnt an einer Seilbahn – prüfe deren Fahrplan.' },
-    yosemite: { place: 'Yosemite National Park · USA', prompt: 'Halbtageswanderung zu Wasserfällen im Yosemite Valley. Ich bin fit, aber kein Kletterer.',
-      wishes: ['Wasserfälle', 'Ein halber Tag', 'Mittleres Niveau'],
-      found: [['Vernal Fall', 'Wasserfall', 'i-fall'], ['Vernal Fall Footbridge', 'Aussichtspunkt', 'i-binoc'], ['Emerald Pool', 'Wasserbecken oberhalb des Falls', 'i-lake']],
-      honest: 'Wanderführer erwähnen steile, oft nasse Granitstufen. Prüfe aktuelle Parkhinweise und Wegbedingungen.' },
-    zermatt: { place: 'Zermatt · Schweizer Alpen', prompt: 'Ein paar Stunden bei Zermatt mit Blick aufs Matterhorn und einem See.',
-      wishes: ['Blick aufs Matterhorn', 'See', 'Ein paar Stunden'],
-      found: [['Rotenboden', 'Bahnhaltestelle am Start', 'i-flag'], ['Riffelsee', 'See mit Blick auf das Matterhorn', 'i-lake'], ['Riffelberg', 'Berghotel und Restaurant', 'i-eat']],
-      honest: 'Quellen loben den Blick aufs Matterhorn. Wolken können den Gipfel verdecken und Schnee kann bis in den Frühsommer liegen.' }
+    grindelwald: { place: 'Grindelwald · Schweizer Alpen', prompt: 'Leichte Seewanderung bei Grindelwald mit Einkehr auf einer Hütte. Ich fange gerade erst mit dem Wandern an.',
+      wishes: ['See', 'Einkehr', 'Für Einsteiger'],
+      found: [['Bachalpsee', 'Bergsee', 'i-lake'], ['Berghaus Waldspitz', 'Berggasthaus fürs Mittagessen', 'i-eat'], ['First Cliff Walk', 'Aussichtspunkt nahe dem Start', 'i-binoc']],
+      honest: 'Wanderführer beschreiben einen breiten, gut markierten Weg. Geprüft hat Wanderful das nicht. Die Route startet an einer Seilbahn – schau vorher in den Fahrplan.' },
+    yosemite: { place: 'Yosemite National Park · USA', prompt: 'Halbtageswanderung zu den Wasserfällen im Yosemite Valley. Ich bin fit, will aber nicht klettern.',
+      wishes: ['Wasserfälle', 'Ein halber Tag', 'Mittelschwer'],
+      found: [['Vernal Fall', 'Wasserfall', 'i-fall'], ['Vernal Fall Footbridge', 'Aussichtspunkt', 'i-binoc'], ['Emerald Pool', 'Becken oberhalb des Wasserfalls', 'i-lake']],
+      honest: 'Wanderführer erwähnen steile Granitstufen, die oft nass sind. Prüfe am Tag selbst die Hinweise des Parks und den Wegzustand.' },
+    zermatt: { place: 'Zermatt · Schweizer Alpen', prompt: 'Ein paar Stunden bei Zermatt mit dem schönsten Matterhorn-Blick und einem See.',
+      wishes: ['Matterhorn-Blick', 'See', 'Ein paar Stunden'],
+      found: [['Rotenboden', 'Bahnhaltestelle direkt am Start', 'i-flag'], ['Riffelsee', 'See, in dem sich das Matterhorn spiegelt', 'i-lake'], ['Riffelberg', 'Berghotel mit Restaurant', 'i-eat']],
+      honest: 'Quellen loben den Matterhorn-Blick. Wolken können den Gipfel aber verdecken, und bis in den Frühsommer kann noch Schnee liegen.' }
   };
   const rcard = $('#rcard');
   let rTimer = null;
@@ -1474,8 +1474,8 @@ footer p{flex-basis:100%;line-height:1.55}
     const r = RS[key];
     const rows = [
       { t: 'Deine Wünsche verstanden', body: `<div class="chips" style="margin:0">${r.wishes.map(w => `<span class="chip dashed">${w}</span>`).join('')}</div>` },
-      { t: 'Interessante Orte gefunden', body: `<ul class="places">${r.found.map(([n, ty, ic]) => `<li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#${ic}"/></svg></span><span><b>${n}</b><small>${ty}</small></span><span class="on">✓ an deiner Route</span></li>`).join('')}</ul>` },
-      { t: 'Auf kartierten Wegen geplant', body: `<p class="honest"><svg aria-hidden="true"><use href="#i-info"/></svg><span>${r.honest}</span></p>` }
+      { t: 'Lohnende Orte gefunden', body: `<ul class="places">${r.found.map(([n, ty, ic]) => `<li><span class="disc" aria-hidden="true"><svg class="ico"><use href="#${ic}"/></svg></span><span><b>${n}</b><small>${ty}</small></span><span class="on">✓ an deiner Route</span></li>`).join('')}</ul>` },
+      { t: 'Echte Route auf kartierten Wegen', body: `<p class="honest"><svg aria-hidden="true"><use href="#i-info"/></svg><span>${r.honest}</span></p>` }
     ];
     rcard.innerHTML = `<div class="rhead"><svg class="rb" viewBox="0 0 240 210" aria-hidden="true"><use href="#buddy" width="200" height="210"/><g class="glass"><path d="M200 152l22 28" stroke="#8a5a3b" stroke-width="10" stroke-linecap="round"/><circle cx="184" cy="128" r="27" fill="#cfeaf5" fill-opacity=".75" stroke="#1f2b25" stroke-width="6"/><path d="M171 117q8-9 19-7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></g></svg><div class="top"><span class="eyebrow">${r.place}</span><span class="chip rstatus">Recherche läuft</span></div><q>${r.prompt}</q></div><ol class="rlog">${rows.map(x => `<li class="rrow pending"><span class="st" aria-hidden="true"><svg><use href="#i-check"/></svg></span><div><h4>${x.t}</h4><div class="body">${x.body}</div></div></li>`).join('')}</ol>`;
     const lis = $$('.rrow', rcard), status = $('.rstatus', rcard);
