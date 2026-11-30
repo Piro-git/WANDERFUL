@@ -366,13 +366,13 @@ GUIDES = [
             'Prüfe eine KI-Wanderroute auf einen falschen Startpunkt, gesperrte Wege und eine zu knappe Zeitplanung. Mit drei durchgerechneten Beispielen.',
             '2026-11-27', '2026-11-27', None)},
     {'en': ('komoot-alltrails-ai.html', '/guides/komoot-alltrails-ai',
-            'Komoot in ChatGPT vs AllTrails in Claude: AI Hike Planning | Wanderful',
-            'What Komoot’s ChatGPT app and AllTrails in Claude do with a hiking request, where their routes come from, and when to calculate your own.',
-            '2026-11-27', '2026-11-27', None),
+            'Komoot and AllTrails in ChatGPT: Finding and Planning Hikes | Wanderful',
+            'Find hikes in chat with Komoot or AllTrails. See how to change the start, build a custom route, and check distance and ascent before you go.',
+            '2026-11-27', '2026-11-30', None),
      'de': ('komoot-alltrails-ki.html', '/ratgeber/komoot-alltrails-ki',
-            'Komoot mit ChatGPT, AllTrails mit Claude: KI-Wanderplanung | Wanderful',
-            'Was Komoots ChatGPT-App und AllTrails in Claude aus einer Wanderanfrage machen, woher die Routen kommen und wann du besser selbst berechnest.',
-            '2026-11-27', '2026-11-27', None)},
+            'Wandern mit Komoot und AllTrails in ChatGPT | Wanderful',
+            'Finde Wanderungen mit Komoot oder AllTrails im Chat. So passt du den Startpunkt an, planst eine eigene Route und prüfst Strecke und Höhenmeter.',
+            '2026-11-27', '2026-11-30', None)},
 ]
 
 
