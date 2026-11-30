@@ -48,12 +48,19 @@
 - Saving fix found in review: opening a saved route no longer re-saves it (that
   refreshed its saved date and order); only a changed start is saved. New test
   `testPlannedStartSurvivesSavingAndOlderRecordsHaveNone`.
-- UI suite: a full run without parallel testing was stopped at the 60-minute
-  limit before it finished; its result bundle was incomplete, so there is no UI
-  result yet. Next: run the route detail, preparation, saved route and profile
-  UI tests on their own.
-- Not run: live WeatherKit (needs the paid team's App ID capability), Release
-  build.
+- UI, 2026-11-30, after a Mac restart: all 52 `TrailMindCriticalPathUITests`
+  passed on head `57c6605` (iPhone 17 Pro simulator, iOS 26.5, no parallel
+  testing, about 29 minutes). The staging-proof UI tests were not run; they
+  need a staging setup.
+- Release simulator build: succeeded. `scripts/verify-release-artifact.sh
+  simulator-app` reported 44 of 45 passed. The only failure is
+  `release_composition_markers`: the UI-test marker that is also in Release on
+  current main and that PR #66 removes. Built together with PR #66 (local merge,
+  not pushed): 45 of 45 passed. The WeatherKit entitlement passed the
+  entitlement check. The simulator app is ad-hoc signed, so this says nothing
+  about device signing.
+- No merge conflicts with PRs #65, #66, #67 or #69.
+- Not run: live WeatherKit (needs the paid team's App ID capability).
 
 ## Open before switching weather on
 
