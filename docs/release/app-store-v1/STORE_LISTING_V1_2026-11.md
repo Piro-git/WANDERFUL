@@ -4,10 +4,14 @@ Status: **draft for owner review; not entered in App Store Connect.** Replaces t
 English-only `APP_STORE_METADATA_V1.md` (2026-09) for the V1 scope in
 `docs/release/LAUNCH_V1_SCOPE_2026-11.md`. Every claim must match the signed build
 that is submitted; remove a line if its feature is off in that build.
+The Premium text follows the owner decision of 2026-11-30 (first route free
+including Route Guidance, Premium from the second route); that gate is being built
+separately and must be in the submitted build before this text is used.
 
 Limits (App Store Connect): name 30 characters, subtitle 30, promotional text 170,
 keywords 100 bytes (comma-separated, no spaces needed), description 4,000. Lengths
-below were counted by script; descriptions are about 1,800 (EN) and 1,900 (DE).
+below were counted by script (2026-11-30); descriptions are about 2,000 (EN) and 2,150 (DE),
+including the Terms and Privacy lines.
 
 ## English (primary)
 
@@ -42,10 +46,10 @@ PLAN WITH CARE
 Routes are planning aids, not guarantees of safety, access, scenery or water. AI and source information can be incomplete or wrong. Check signs, weather, trail conditions, closures and local rules before you start. Planning needs an internet connection; coverage depends on available map and place data.
 
 WANDERFUL PREMIUM
-Planning and comparing routes is free. Opening your planned routes in full can require Wanderful Premium, an auto-renewing subscription (yearly with a free trial, or weekly). Payment is charged to your Apple Account at confirmation of purchase. The subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel it in your Apple Account settings.
+Your first route is completely free, including Route Guidance. From your second route on, opening a route needs Wanderful Premium, an auto-renewing subscription: yearly at USD 39.99 with a 7-day free trial, or weekly at USD 3.99. Prices in your currency are shown in the purchase sheet before you buy. Payment is charged to your Apple Account at confirmation of purchase; after the free trial, the yearly subscription is charged unless cancelled at least 24 hours before the trial ends. The subscription renews automatically unless cancelled at least 24 hours before the end of the current period. Manage or cancel it in your Apple Account settings.
 
 Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
-Privacy Policy: https://getwanderful.app/datenschutz
+Privacy Policy: https://getwanderful.app/privacy
 
 Optional line once route weather is on in the submitted build (add under COMPARE REAL ROUTES):
 • Hour-by-hour weather along the route for your start time, with sunset
@@ -83,7 +87,7 @@ MIT BEDACHT PLANEN
 Routen sind eine Planungshilfe, keine Garantie für Sicherheit, Zugang, Aussicht oder Wasser. KI und Quellen können unvollständig oder falsch sein. Prüfe vor dem Start Beschilderung, Wetter, Wegzustand, Sperrungen und lokale Regeln. Die Planung braucht eine Internetverbindung; die Abdeckung hängt von verfügbaren Karten- und Ortsdaten ab.
 
 WANDERFUL PREMIUM
-Routen planen und vergleichen ist kostenlos. Um deine geplanten Routen vollständig zu öffnen, kann Wanderful Premium nötig sein, ein sich automatisch verlängerndes Abo (jährlich mit kostenlosem Testzeitraum oder wöchentlich). Die Zahlung wird bei Bestätigung des Kaufs über deinen Apple Account abgerechnet. Das Abo verlängert sich automatisch, wenn es nicht mindestens 24 Stunden vor Ende des Zeitraums gekündigt wird. Verwalten und kündigen kannst du es in den Einstellungen deines Apple Accounts.
+Deine erste Route ist komplett kostenlos, einschließlich Routenführung. Ab der zweiten Route brauchst du zum Öffnen einer Route Wanderful Premium, ein sich automatisch verlängerndes Abo: jährlich für 39,99 USD mit 7 Tagen kostenlosem Test oder wöchentlich für 3,99 USD. Den Preis in deiner Währung zeigt das Kauffenster vor dem Kauf. Die Zahlung wird bei Bestätigung des Kaufs über deinen Apple Account abgerechnet; nach dem kostenlosen Test wird das Jahresabo berechnet, wenn es nicht mindestens 24 Stunden vor Ende des Tests gekündigt wird. Das Abo verlängert sich automatisch, wenn es nicht mindestens 24 Stunden vor Ende des Zeitraums gekündigt wird. Verwalten und kündigen kannst du es in den Einstellungen deines Apple Accounts.
 
 Nutzungsbedingungen: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Datenschutz: https://getwanderful.app/datenschutz
@@ -100,7 +104,7 @@ Optionale Zeile, sobald das Routenwetter im eingereichten Build an ist (unter EC
 | Export compliance | Decide from the signed archive (Phase B) | The app uses HTTPS and CryptoKit (hashing, App Attest signatures) plus SDKs such as Superwall; that is likely exempt, but `CURRENT_RELEASE_CHECKLIST_2026-09-15.md` requires assessing the archive and its linked libraries before setting `ITSAppUsesNonExemptEncryption` or claiming an exemption. |
 | Price | Free with in-app subscription | Products `com.trailmind.app.premium.annual` (USD 39.99, 7-day trial) and `.weekly` (USD 3.99), same amounts in EUR. |
 | Support URL | https://getwanderful.app/support | |
-| Privacy Policy URL | https://getwanderful.app/datenschutz | An English page is still missing (see PR #67). |
+| Privacy Policy URL | EN: https://getwanderful.app/privacy · DE: https://getwanderful.app/datenschutz | Set per localization. The German page applies if the two differ. |
 | Terms of Use | Apple standard EULA (link above) | Also required on the paywall (Guideline 3.1.2). |
 | Copyright | 2026 Piro Scheibe | Owner to confirm the exact holder name. |
 | Languages | English, German | |

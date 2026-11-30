@@ -1,47 +1,101 @@
 # Task handoff
 
-- Task / branch: privacy policy for the V1 app / `codex/privacy-policy-v1`
-- Status: in review; merging publishes getwanderful.app/datenschutz
-- Last writer: local Mac, 2026-11-28
-- Goal: make the German privacy policy match the V1 app's real data flows.
+- Task / branch: privacy policy for the V1 app / `codex/privacy-policy-v1` (PR #67)
+- Status: review findings fixed; draft PR, not merged. Merging publishes
+  getwanderful.app/datenschutz and /privacy from `site/`.
+- Last writer: local Mac (Claude), 2026-11-30
+- Goal: every sentence on the live legal pages is true for the app as it would
+  ship today (main plus open PRs). Sentences that become true only after an owner
+  action live in draft markup with a to-do and are stripped from the live pages.
 
-## Changes (`wanderful-landing-trail-buddy/datenschutz.html`, regenerated `site/`)
+## How drafts work
 
-- Weather: Apple WeatherKit on the device (three route points and the trip
-  window, sunrise/sunset at the start) instead of MET Norway via the server.
-  To-do note: remove the item if the app ships before weather is switched on.
-- Photos: Wikidata and Wikimedia Commons are queried directly by the app with
-  place IDs, file names and, for nearby photos, route points rounded to about
-  100 m (`WikimediaCommonsNearbyPhotoSearch`).
-- Maps: the app asks Apple for the time zone of the route start
-  (`RouteDetailView.resolveRouteTimeZone`).
-- Location: also used once for "near you" and the first route after onboarding
-  (onboarding v2, `codex/onboarding-v2-launch`).
-- Accounts: V1 has none, so the Sign in with Apple section is replaced by
-  "Kein Konto nötig" and account retention is removed.
-- Gemini: to-do note that the paid tier must be active before launch, because
-  the text already says it is.
+`make_site.py` removes `<p class="draft">…</p>` and `<li class="draft">…</li>`
+(new) plus `<mark>(…)</mark>` notes. It then fails if a live legal page still
+contains `<mark`, `class="draft"`, "kostenpflichtigen Zugang", "WeatherKit" or
+"paid tier". `tools/check_site.py` repeats these checks on the generated
+`/datenschutz`, `/privacy`, `/impressum` and `/support`, and fails if an English
+page links to `/datenschutz` (except explicit `lang="de"` language links).
 
-- English translation `privacy.html` → getwanderful.app/privacy (German version
-  applies if they differ); the English footer "Privacy" link, sitemap and
-  `llms.txt` point to it; the pages link to each other.
-- Legal headings may wrap and hyphenate (`legal.css`): "Datenschutzerklärung" in
-  the 32 px heading was wider than a 320 px screen. Not checked in a browser.
+## Changes 2026-11-30 (German `datenschutz.html` authoritative, `privacy.html` kept identical in meaning)
 
-To-do notes (`<mark>`) are removed from the live page by `make_site.py`.
+1. Gemini: live text says Google processes the content to produce the answer and
+   points to the Gemini API terms; the "paid tier, no training" sentence is a
+   draft (to-do: activate paid tier, then publish).
+2. Weather (WeatherKit) item is a draft list item; heading is now "Wege, Orte und
+   Fotos" (to-do: publish when weather is on, rename heading back).
+3. Brevo "no open/click tracking", Zoho DPA + EU data centre, Superwall DPA +
+   transfer basis, and the transfer basis for Supabase/Superwall in section 7 are
+   drafts with to-dos. Section 7 live text applies the DPF/SCC sentence only to
+   Vercel, Google and Wikimedia (wording otherwise unchanged).
+4. Apple as recipient: typed place names via MapKit local search
+   (`NativeGeocodingService`), and the current position for naming the start
+   (`MKReverseGeocodingRequest` in `StartFromHere.swift`). Location section fixed.
+5. Server lookups verified on `origin/main` and added: Wikidata SPARQL/API and
+   Wikimedia Commons (`wikidataAreaPlaces.js`, `wikidataPlaces.js`,
+   `placeMedia.js`), GraphHopper geocoding with place names
+   (`graphHopperGeocodingAdapter.js`), condition recheck (`conditionSources.js`,
+   `regionalConditions.js`): DWD WFS and Nationalpark Harz ArcGIS (Esri) with the
+   route bbox; Harz news and Innsbruck pages fetched without route data.
+6. Google search suggestions: `DynamicWebResearchView` loads images from
+   www.google.com / www.gstatic.com in a WKWebView, so the device IP reaches
+   Google. Disclosed; the "my server does not send your IP" sentence stays (true).
+7. Superwall onboarding attributes: `SuperwallOnboardingClient` is never
+   instantiated on `main` or `codex/onboarding-v2-launch` (onboarding v2 is native;
+   `ReleaseSurfaceTruthTests` asserts it), so no onboarding attributes reach
+   Superwall. Instead disclosed the route-gate placement params `route_type` and
+   `distance_km` (`RouteAccessGate.swift`, same in PR #65).
+8. Supabase added to the US provider list.
+9. Trail Profile: "not stored by me"; preferences are sent with each route request.
+10. English links: homepage footer and both sign-up consent links → `/privacy`,
+    `/privacy#list` (German homepage swaps to `/datenschutz`, `/datenschutz#liste`
+    in `translate_body`); `support.html` nav, footer and body link; the three
+    English guides. Fixed in sources/generator, `site/` regenerated.
+11. Added Art. 13(2)(e) (providing data is voluntary; without it no route
+    planning) and (f) (no automated decision-making incl. profiling), a separate
+    boxed Art. 21 objection paragraph (`.notice` in `legal.css`), Brevo list
+    retention "until you unsubscribe".
+12. Store listing: English privacy URL `/privacy`; Premium text EN/DE now says
+    first route free incl. Route Guidance, Premium from the second route, USD
+    39.99/year with 7-day free trial, USD 3.99/week, purchase-sheet price,
+    trial/auto-renew/cancel. Field lengths re-counted by script (all within limits).
+13. Generator safety check as described above.
 
 ## Checks
 
-- `python3 make_site.py site`: only `datenschutz.html` changes.
-- `python3 tools/check_site.py site`: passed.
-- The live page contains no `<mark>` notes.
+- `python3 make_site.py site` and `python3 tools/check_site.py site`: pass
+  (14 sitemap pages). Only legal pages, support, English homepage and English
+  guides changed in `site/`; `de.html` unchanged.
+- Live pages contain no `<mark`, `class="draft"`, "WeatherKit", "kostenpflichtig"
+  or "paid tier"; English pages link `/datenschutz` only via `lang="de"` links.
+- Negative tests: injecting "kostenpflichtigen Zugang" into the live
+  `/datenschutz` and a `class="draft"` paragraph into `/privacy` make
+  `check_site.py` fail.
+- Not checked in a browser. No app build (HTML/Markdown/Python only).
 
-## Open
+## Open — owner
 
-- Legal review by a qualified person; owner to-dos still marked: Brevo tracking
-  off, Zoho DPA, Superwall DPA and US transfer basis, Gemini paid tier.
+- Before merging: turn off Brevo open/click tracking or accept that the lead
+  sentence "kein Tracking / no tracking" is not fully true for list emails.
+- Activate the Gemini paid tier, then publish its draft paragraph.
+- Conclude Zoho DPA and confirm EU storage; conclude Superwall DPA and confirm the
+  transfer basis; confirm Supabase DPA/transfer basis. Then publish the drafts.
+- Weather: publish the draft item when `ROUTE_WEATHER_ENABLED` is on.
+- Store listing Premium text requires the first-route-free gate in the build.
+
+## Open — lawyer (not changed here, as instructed)
+
+- Legal basis for in-app online planning: Art. 6(1)(a) consent vs (b) contract.
+- § 25 TDDDG analysis for Superwall SDK and App Attest.
+- Wikimedia transfer basis wording (app loads images directly; not a processor).
+- Retention periods for Gemini, Vercel and Superwall.
+- Age statement 16+ in the policy vs expected 4+ App Store rating.
+- OpenRouter production setting (if used, it must be named).
+- Which entity signs the Brevo DPA.
+- Whether the free Gemini tier's product-improvement use needs explicit
+  disclosure while the paid tier is not active.
 
 ## Continuation
 
 Fetch this task branch, preserve existing work, inspect its commit and read this
-file before editing. Main may not include this unfinished task yet.
+file before editing. Main is ahead by PR #66 (unrelated); not merged in.

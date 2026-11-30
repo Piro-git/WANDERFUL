@@ -129,7 +129,7 @@ head = f'''<!doctype html>
 <body>'''
 assert 'fonts.googleapis' not in style
 body = body.replace(' (offline, blocked, or inside the private claude.ai preview)', ' (offline or blocked)')
-body = body.replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="datenschutz.html#liste"', 'href="/datenschutz#liste"').replace('href="support.html"', 'href="/support"')
+body = body.replace('href="impressum.html"', 'href="/impressum"').replace('href="privacy.html"', 'href="/privacy"').replace('href="privacy.html#list"', 'href="/privacy#list"').replace('href="support.html"', 'href="/support"')
 # The private preview embeds its photos. Host them as separate files on the
 # public page so browsers can defer loading them until they approach the viewport.
 images_dir = os.path.join(OUT, 'images')
@@ -179,7 +179,9 @@ body = body.replace('  renderDemo(false);\n', warm_maps).replace('<img id="dtMap
 
 html = head + body + '\n</body>\n</html>\n'
 assert 'fonts.googleapis' not in html and 'fonts.gstatic' not in html
-assert 'impressum.html' not in html and 'datenschutz.html' not in html and 'support.html' not in html
+assert 'impressum.html' not in html and 'privacy.html' not in html and 'support.html' not in html
+# The English homepage links to the English privacy policy; the German one swaps these below.
+assert 'href="/datenschutz' not in html and html.count('href="/privacy#list"') == 2 and html.count('href="/privacy"') == 1
 open(os.path.join(OUT, 'index.html'), 'w').write(html)
 
 # The German homepage shares the complete layout and interactions with English.
@@ -236,6 +238,8 @@ def translate_body(source):
                                ('/guides/komoot-alltrails-ai', '/ratgeber/komoot-alltrails-ki')):
         result = result.replace(f'href="{en_route}', f'href="{de_route}')
     result = result.replace('href="/guides"', 'href="/ratgeber"')
+    result = result.replace('href="/privacy#list"', 'href="/datenschutz#liste"').replace('href="/privacy"', 'href="/datenschutz"')
+    assert 'href="/privacy' not in result
     result = result.replace('<a href="/de" lang="de" hreflang="de">Deutsch</a>', '<a href="/" lang="en" hreflang="en">English</a>')
     result = result.replace('href="/" lang="en" hreflang="en" aria-current="page"', 'href="/" lang="en" hreflang="en"')
     result = result.replace('href="/de" lang="de" hreflang="de">DE', 'href="/de" lang="de" hreflang="de" aria-current="page">DE')
@@ -252,12 +256,17 @@ with open(os.path.join(OUT, 'de.html'), 'w', encoding='utf-8') as output:
 
 
 # ---------- legal pages ----------
+# Claims that are true only after an owner action (paid Gemini tier, weather on).
+LIVE_LEGAL_FORBIDDEN = ('kostenpflichtigen Zugang', 'WeatherKit', 'paid tier')
+
+
 def live(name):
     s = open(os.path.join(HERE, name)).read()
-    s = re.sub(r'\s*<p class="draft">.*?</p>', '', s, flags=re.S)
+    # Draft paragraphs and list items hold sentences that are true only after an
+    # owner action; they and their to-do notes never reach the live page.
+    s = re.sub(r'\s*<(p|li) class="draft">.*?</\1>', '', s, flags=re.S)
     # to-do notes in parentheses inside <mark> are internal; drop them
     s = re.sub(r'\s*<mark>\((?:[^<]|<(?!/mark>))*?\)</mark>', '', s)
-    s = s.replace(' <mark>[Bestätigen: Vertrag zur Auftragsverarbeitung mit Superwall und Grundlage der Übermittlung in die USA.]</mark>', '')
     s = s.replace('<meta name="robots" content="noindex">\n', '')
     path = os.path.splitext(name)[0]
     s = s.replace('</head>', f'<link rel="canonical" href="{SITE}/{path}">\n{ANALYTICS}\n</head>')
@@ -265,7 +274,10 @@ def live(name):
     s = s.replace('href="index.html"', 'href="/"').replace('href="impressum.html"', 'href="/impressum"').replace('href="datenschutz.html"', 'href="/datenschutz"').replace('href="privacy.html"', 'href="/privacy"').replace('href="support.html"', 'href="/support"')
     assert '.html"' not in s, re.findall(r'href="[^"]*\.html"', s)
     assert '<mark' not in s, re.findall(r'<mark>.*?</mark>', s)
-    assert 'Entwurf' not in s and '<p class="draft">' not in s
+    assert 'Entwurf' not in s and 'class="draft"' not in s
+    # A stripped note must not leave the sentence it qualified on the live page.
+    for phrase in LIVE_LEGAL_FORBIDDEN:
+        assert phrase.lower() not in s.lower(), (name, phrase)
     open(os.path.join(OUT, name), 'w').write(s)
 live('impressum.html')
 live('datenschutz.html')

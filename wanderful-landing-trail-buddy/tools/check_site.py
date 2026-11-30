@@ -198,6 +198,22 @@ def check_site(directory):
     for route in ['/', '/de']:
         assert {'WebSite', 'Organization'} <= set(pages[route].nodes()), f'Missing site identity: {route}'
 
+    # English pages link to the English privacy policy. Only an explicitly German
+    # link (the language switch on /privacy) may point to /datenschutz.
+    for route, page in link_pages.items():
+        if [tag.get('lang') for tag in page.find('html')] != ['en']:
+            continue
+        for element in page.find('a'):
+            href = element.get('href') or ''
+            if urlsplit(urljoin(ORIGIN + route, href)).path == '/datenschutz':
+                assert element.get('lang') == 'de', f'English page links to the German privacy policy: {route}'
+    # Draft-only sentences (owner to-dos) never reach the live legal pages.
+    for route in ['/datenschutz', '/privacy', '/impressum', '/support']:
+        html = artifact_path(directory, route).read_text(encoding='utf-8')
+        assert '<mark' not in html and 'class="draft"' not in html, f'Draft markup on live page: {route}'
+        for phrase in ['kostenpflichtigen Zugang', 'WeatherKit', 'paid tier']:
+            assert phrase.lower() not in html.lower(), f'Unreleased claim "{phrase}" on live page: {route}'
+
     # Unknown paths get a branded page that stays out of the index.
     assert any('noindex' in tag.get('content', '') for tag in missing.find('meta', name='robots')), '404 page is indexable'
     assert not missing.find('link', rel='canonical'), '404 page has a canonical URL'

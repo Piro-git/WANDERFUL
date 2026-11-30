@@ -24,6 +24,7 @@ li{margin:6px 0}
 .toc a{text-decoration:none}
 mark{background:var(--mark);color:inherit;border-radius:4px;padding:0 3px}
 .draft{background:var(--draft);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:.95rem}
+.notice{border:2px solid var(--accent);border-radius:14px;padding:10px 14px}
 .contact{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:22px 0 8px}
 .contact p{margin:6px 0 0;color:var(--ink-2)}
 .mail{font-weight:800;font-size:1.15rem;overflow-wrap:anywhere}
