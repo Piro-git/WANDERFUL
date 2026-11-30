@@ -7,6 +7,10 @@
 - Before touching production by any other route, compare the live deployment with `main` and stop if they differ.
 - Keep work on GitHub: push branches and commit work in progress instead of leaving it only on one Mac.
 
+## Launch V1 scope — decided 2026-11-01, updated 2026-11-28
+
+V1 ships AI planning, subscriptions, background Route Guidance, route weather and voice input; accounts / Sign in with Apple come later. `docs/release/LAUNCH_V1_SCOPE_2026-11.md` lists the gates and open owner decisions for each feature. It supersedes the "What Not To Add" list and the earlier reduced-V1 release dispositions for these features. Route weather (WeatherKit) is in V1 but stays off (`ROUTE_WEATHER_ENABLED=false`) until the paid Apple Developer account and the App ID's WeatherKit capability exist. Paid services (Apple Developer, GraphHopper plan and other paid tiers) are bought only shortly before launch.
+
 ## Test locally before every merge — added 2026-11-28
 
 GitHub Actions is only a safety net. The repository is private on the free plan, so its minutes run out (macOS minutes count ten times), and a red or missing check may mean "did not run", not "failed". A merge to `main` goes live (backend on Vercel, site on getwanderful.app), so never merge on the strength of CI alone, and never merge untested because CI is unavailable.

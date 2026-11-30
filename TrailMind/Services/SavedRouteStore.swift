@@ -652,6 +652,8 @@ nonisolated private struct PersistedRoute: Codable {
     let wishCoverage: RouteWishCoverage?
     /// Optional additive field: the validated guide story text from the backend.
     let guideStory: RouteGuideStory?
+    /// Optional additive field; older records have no planned start.
+    let plannedStartAt: Date?
 
     @MainActor init(route: TrailRoute, createdAt: Date, savedAt: Date) {
         schemaVersion = LocalSavedRouteStore.currentSchemaVersion
@@ -691,6 +693,7 @@ nonisolated private struct PersistedRoute: Codable {
         dynamicWebResearchStatus = route.dynamicWebResearchStatus
         wishCoverage = route.wishCoverage
         guideStory = route.guideStory
+        plannedStartAt = route.plannedStartAt
     }
 
     @MainActor var snapshot: SavedRouteSnapshot {
@@ -746,6 +749,7 @@ nonisolated private struct PersistedRoute: Codable {
             try route.localConditions?.validate()
             route.dynamicResearchStops = dynamicResearchStops ?? []
             route.dynamicResearchExplanation = dynamicResearchExplanation
+            route.plannedStartAt = plannedStartAt
             if schemaVersion == LocalSavedRouteStore.currentSchemaVersion {
                 route.researchComparisonLabels = researchComparisonLabels ?? []
                 route.researchVariant = researchVariant

@@ -35,19 +35,20 @@ nonisolated struct PreparationRouteContext: Equatable {
         var context = PreparationRouteContext()
         if let timeZone { context.timeZone = timeZone }
         guard let forecast, forecast.state == .available, forecast.isFresh(at: now),
-              let start = PlanningEvidenceDate.parse(forecast.plannedStartAt) else { return context }
+              let start = forecast.plannedStartAt else { return context }
         context.plannedStart = start
         context.dark = dark
-        let samples = forecast.samples
-        let rain = samples.sorted { $0.fraction < $1.fraction }
-            .first { $0.precipitationMaxMmPerHour >= rainMmPerHour }
+        // Each hour is taken at the sampled point the mapped pace reaches in that hour.
+        let hours = forecast.hours.sorted { $0.conditions.date < $1.conditions.date }
+        let conditions = hours.map(\.conditions)
+        let rain = hours.first { $0.conditions.precipitationMm >= rainMmPerHour }
         context.weather = Weather(
-            minimumC: samples.map(\.temperatureMinC).min() ?? 0,
-            maximumC: samples.map(\.temperatureMaxC).max() ?? 0,
-            maximumWindKmh: samples.map(\.windMaxKmh).max() ?? 0,
-            maximumPrecipitationMmPerHour: samples.map(\.precipitationMaxMmPerHour).max() ?? 0,
-            rainFromKm: rain.map { $0.fraction * distanceKM },
-            checkedAt: PlanningEvidenceDate.parse(forecast.checkedAt))
+            minimumC: conditions.map(\.temperatureC).min() ?? 0,
+            maximumC: conditions.map(\.temperatureC).max() ?? 0,
+            maximumWindKmh: conditions.map(\.windKmh).max() ?? 0,
+            maximumPrecipitationMmPerHour: conditions.map(\.precipitationMm).max() ?? 0,
+            rainFromKm: rain.map { $0.pointFraction * distanceKM },
+            checkedAt: forecast.checkedAt)
         return context
     }
 }

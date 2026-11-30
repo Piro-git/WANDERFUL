@@ -72,7 +72,17 @@ enum TrailMindAboutContent {
         )
     ]
 
-    static let dataFlowItems = [
+    /// Lists the weather flow only while route weather is switched on, so About never
+    /// describes a request the app does not make.
+    static var dataFlowItems: [TrailMindAboutItem] {
+        TrailMindBackendConfiguration.routeWeatherEnabled()
+            ? allDataFlowItems
+            : allDataFlowItems.filter { $0.id != routeWeatherDataFlowID }
+    }
+
+    static let routeWeatherDataFlowID = "about.data.weather"
+
+    static let allDataFlowItems = [
         TrailMindAboutItem(
             id: "about.data.promptParsing",
             title: "Your route request",
@@ -96,6 +106,12 @@ enum TrailMindAboutContent {
             title: "Place photos",
             detail: "Opening route stops can send mapped place identifiers and photo file names to Wikidata and Wikimedia Commons. Images load from Wikimedia servers; these services receive your network address. Photos do not confirm current access or route conditions.",
             symbol: "photo"
+        ),
+        TrailMindAboutItem(
+            id: routeWeatherDataFlowID,
+            title: "Route weather",
+            detail: "When you open the weather for a route with a planned start, Wanderful asks Apple Weather for an hourly forecast at the start, halfway point and finish of the route for your trip window, and for sunrise and sunset at the start. Apple receives those coordinates and times; your request text and profile are not sent. Forecasts can change; check official warnings before setting off.",
+            symbol: "cloud.sun.fill"
         ),
         TrailMindAboutItem(
             id: "about.data.savedRoutes",

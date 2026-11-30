@@ -141,13 +141,18 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         let view = try String(contentsOf: repository.appendingPathComponent("TrailMind/Views/Route/RouteDetailView.swift"), encoding: .utf8)
         // The weather tile and its forecast sheet are both behind the validated release gate.
         XCTAssertTrue(view.contains("showsWeather: TrailMindBackendConfiguration.routeWeatherEnabled(),"))
-        XCTAssertTrue(view.contains("if TrailMindBackendConfiguration.routeWeatherEnabled() {\n                    RouteWeatherCard(route: route"))
+        XCTAssertTrue(view.contains("if TrailMindBackendConfiguration.routeWeatherEnabled() {\n                    RouteWeatherCard(route: route, start: $tripStart"))
         let security = try String(contentsOf: repository.appendingPathComponent("TrailMind/Services/AppAttestService.swift"), encoding: .utf8)
-        XCTAssertTrue(security.contains("guard let configuration = configuration(bundle: bundle), configuration.features.routeWeather else { return false }"))
+        // WeatherKit runs on the device: the gate is the signed flag alone.
+        XCTAssertTrue(security.contains("configuration(bundle: bundle)?.routeWeatherAvailable == true"))
         let plist = try String(contentsOf: repository.appendingPathComponent("Configuration/TrailMind-Info.plist"), encoding: .utf8)
         XCTAssertTrue(plist.contains("<key>ROUTE_WEATHER_ENABLED</key>\n\t<string>$(ROUTE_WEATHER_ENABLED)</string>"))
         let development = try String(contentsOf: repository.appendingPathComponent("Configuration/Development.xcconfig"), encoding: .utf8)
         XCTAssertTrue(development.contains("ROUTE_WEATHER_ENABLED = false"))
+        // While weather is off, About does not describe the WeatherKit request.
+        XCTAssertFalse(TrailMindBackendConfiguration.routeWeatherEnabled())
+        XCTAssertFalse(TrailMindAboutContent.dataFlowItems.contains { $0.id == TrailMindAboutContent.routeWeatherDataFlowID })
+        XCTAssertTrue(TrailMindAboutContent.allDataFlowItems.contains { $0.id == TrailMindAboutContent.routeWeatherDataFlowID })
     }
 
     func testShippingIdentityUsesWanderfulPublicNameAndCurrentVersion() throws {

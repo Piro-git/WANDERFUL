@@ -103,7 +103,8 @@ struct PlanFlowView: View {
             }
             .animation(reduceMotion ? nil : .smooth, value: planner.phase)
             .navigationDestination(item: $openedRoute) { opened in
-                RouteDetailView(route: opened.suggestion.route, researchPresentation: opened.researchPresentation)
+                RouteDetailView(route: opened.suggestion.route, researchPresentation: opened.researchPresentation,
+                                plannedStartAt: planner.plannedStartAt)
             }
         }
         .sheet(isPresented: Binding(
@@ -659,9 +660,12 @@ struct HomeView: View {
     private var recentTitle: String { isGerman ? "Zuletzt" : "Recent" }
 
     private var scheduleDateNote: String {
-        isGerman
-            ? "Lokale Hinweise werden mit diesem Datum abgeglichen. Prüfe sie vor dem Start noch einmal."
-            : "Local reports will be compared with this date. Check again before starting."
+        return switch (isGerman, TrailMindBackendConfiguration.routeWeatherEnabled()) {
+        case (true, true): "Wetter und lokale Hinweise nutzen diese Startzeit. Prüfe sie vor dem Start noch einmal."
+        case (true, false): "Lokale Hinweise werden mit diesem Datum abgeglichen. Prüfe sie vor dem Start noch einmal."
+        case (false, true): "Weather and local reports use this start time. Check again before starting."
+        case (false, false): "Local reports will be compared with this date. Check again before starting."
+        }
     }
 
     private var routeIdeasTitle: String {

@@ -459,6 +459,22 @@ final class SavedRouteStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testPlannedStartSurvivesSavingAndOlderRecordsHaveNone() async throws {
+        let directory = makeDirectoryURL()
+        var route = makeCompleteRoute()
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: Date(timeIntervalSince1970: 100))
+        let first = try await LocalSavedRouteStore(directoryURL: directory).load()
+        var restored = try XCTUnwrap(first.snapshots.first?.route)
+        XCTAssertNil(restored.plannedStartAt, "A route saved without a start has none after loading.")
+
+        route.plannedStartAt = Date(timeIntervalSince1970: 1_800_000_000)
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: Date(timeIntervalSince1970: 200))
+        let second = try await LocalSavedRouteStore(directoryURL: directory).load()
+        restored = try XCTUnwrap(second.snapshots.first?.route)
+        XCTAssertEqual(restored.plannedStartAt, route.plannedStartAt)
+    }
+
+    @MainActor
     func testRemovingRoutePersistsAcrossStoreRecreation() async throws {
         let directory = makeDirectoryURL()
         let route = makeCompleteRoute()
@@ -670,6 +686,31 @@ final class SavedRouteStoreTests: XCTestCase {
         XCTAssertFalse(model.isSaved(route))
         XCTAssertTrue(model.routes.isEmpty)
         XCTAssertNotNil(model.errorMessage)
+    }
+
+    @MainActor
+    func testUpdatingASavedRouteKeepsItsPlaceAndNeverReAddsARemovedRoute() async throws {
+        let model = SavedRoutesModel(store: InMemorySavedRouteStore())
+        let older = makeCompleteRoute()
+        let newer = makeCompleteRoute()
+        await model.loadIfNeeded()
+        await model.save(older)
+        await model.save(newer)
+        XCTAssertEqual(model.routes.map(\.id), [newer.id, older.id])
+        let savedAt = try XCTUnwrap(model.recentSnapshots.first { $0.id == older.id }).savedAt
+
+        var updated = older
+        updated.plannedStartAt = Date(timeIntervalSince1970: 1_800_000_000)
+        await model.updateSaved(updated)
+
+        XCTAssertEqual(model.routes.map(\.id), [newer.id, older.id])
+        XCTAssertEqual(model.routes.last?.plannedStartAt, updated.plannedStartAt)
+        XCTAssertEqual(model.recentSnapshots.first { $0.id == older.id }?.savedAt, savedAt)
+
+        await model.remove(routeID: older.id)
+        await model.updateSaved(updated)
+        XCTAssertFalse(model.isSaved(older))
+        XCTAssertEqual(model.routes.map(\.id), [newer.id])
     }
 
     @MainActor
