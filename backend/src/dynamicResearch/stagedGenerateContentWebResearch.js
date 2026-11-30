@@ -48,7 +48,7 @@ async function stage(name,operation,payload){
   throw error;
  }
 }
-export function createStagedGenerateContentWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse}){
+export function createStagedGenerateContentWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse,discoveryOnly=false}){
  if(typeof apiKey!=='string'||!apiKey.trim()||model!=='gemini-3.8-flash')throw new TypeError('research_configuration_missing');
  return async(request,{signal,reserveGeneration=()=>true}={})=>{
   const original={role:'user',parts:[{text:buildWebResearchInput(request)}]};
@@ -63,6 +63,9 @@ export function createStagedGenerateContentWebResearch({apiKey,model,fetchImpl=g
   // A fresh URL-only request needs the original task and exact validated URLs,
   // not search-tool model state, thought signatures or unrelated source text.
   const urls=[...new Set(partial.blocks.flatMap(b=>b.citations.map(c=>c.url)))].slice(0,3);
+  // Current-information extraction reads the exact cited pages itself. Give it
+  // only validated discovery URLs, never search snippets as condition evidence.
+  if(discoveryOnly)return urls;
   const readContents=[{role:'user',parts:[original.parts[0],{text:JSON.stringify({instruction:READ_SOURCES,urls})}]}];
   validateStagedGenerateContentRequest(stagedGenerateContentBody(readContents,{readOnly:true}));
   if(signal?.aborted)throw Object.assign(Error('cancelled'),{code:'cancelled'});

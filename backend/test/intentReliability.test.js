@@ -53,7 +53,7 @@ describe("intent provider reliability", () => {
         assert.equal(intent.parserSource, "remoteAI");
         assert.equal(intent.routeType, "loop");
         assert.ok(upstreamSignal instanceof AbortSignal);
-        assert.equal(timer.delay, 15_000);
+        assert.equal(timer.delay, 24_000);
         assert.equal(timer.clearCount, 1);
         caller.abort();
         assert.equal(upstreamSignal.aborted, false);
@@ -789,6 +789,50 @@ function parseFor(provider, options = {}) {
     }
   });
 }
+
+it("retries one early Gemini gateway failure under the original timer", async () => {
+  const timer = manualTimer();
+  const provider = PROVIDERS[1];
+  const signals = [];
+  const intent = await parseFor(provider, {
+    ...timer.options,
+    fetchImpl: async (_url, init) => {
+      signals.push(init.signal);
+      return signals.length === 1 ? new Response("gateway unavailable", { status: 503 })
+        : jsonResponse(provider.responsePayload());
+    }
+  });
+  assert.equal(intent.parserSource, "remoteAI");
+  assert.equal(signals.length, 2);
+  assert.equal(signals[0], signals[1]);
+  assert.equal(timer.delay, 24_000);
+  assert.equal(timer.clearCount, 1);
+});
+
+it("does not dispatch a third Gemini attempt after a network error and gateway failure", async () => {
+  let calls = 0;
+  await rejectsWithIntentCode(parseFor(PROVIDERS[1], {
+    fetchImpl: async () => {
+      if (++calls === 1) throw new TypeError("mock network failure");
+      return new Response(null, { status: 504 });
+    }
+  }), "intent_unavailable", 503);
+  assert.equal(calls, 2);
+});
+
+it("keeps the explicit current location while stripping the misread visit time", async () => {
+  const provider = PROVIDERS[1];
+  const result = await parseIntentEndpoint({ prompt: "Hike near me tomorrow morning", locale: "en" }, {
+    env: { ...provider.env, GOOGLE_MODEL: " gemini-3.8-flash " },
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      assert.equal(body.model, "gemini-3.8-flash");
+      assert.deepEqual(body.generation_config, { thinking_level: "low" });
+      return jsonResponse(provider.responsePayload({ ...validIntent(), startLocationQuery: "me tomorrow morning" }));
+    }
+  });
+  assert.equal(result.startLocationQuery, "near me");
+});
 
 function validIntent() {
   return {

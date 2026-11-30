@@ -11,6 +11,7 @@ import {
   outdoorAdventureOrchestrationConfigurationV1
 } from "../outdoorAdventure/orchestrationPolicy.js";
 import { providerConfiguration } from "../routing/graphHopperProvider.js";
+import { DEFAULT_INTENT_PROVIDER_TIMEOUT_MS, MAX_INTENT_PROVIDER_TIMEOUT_MS } from "../intentSchema.js";
 
 const CONTRACT_VERSION = "backend-production-configuration-v1";
 const RELEASE_STAGES = new Set(["staging", "closed_beta", "public"]);
@@ -260,7 +261,7 @@ function validateReleaseSurface(env) {
 }
 
 function validateIntentProvider(env) {
-  const timeoutMs = integer(env.INTENT_PROVIDER_TIMEOUT_MS, 15_000, 1_000, 60_000);
+  const timeoutMs = integer(env.INTENT_PROVIDER_TIMEOUT_MS, DEFAULT_INTENT_PROVIDER_TIMEOUT_MS, 1_000, MAX_INTENT_PROVIDER_TIMEOUT_MS);
   integer(env.INTENT_PROVIDER_MAX_RESPONSE_BYTES, 65_536, 1_024, 262_144);
   const leaseTtlMs = integer(env.INTENT_GLOBAL_LEASE_TTL_SECONDS, 60, 10, 600) * 1_000;
   if (timeoutMs > leaseTtlMs - 1_000) invalid();

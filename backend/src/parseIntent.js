@@ -4,6 +4,8 @@ import {
   UNDERSTANDING_COMPANIONS,
   WISH_KINDS,
   DEFAULT_GOOGLE_MODEL,
+  DEFAULT_INTENT_PROVIDER_TIMEOUT_MS,
+  MAX_INTENT_PROVIDER_TIMEOUT_MS,
   DEFAULT_OPENROUTER_MODEL,
   EXPERIENCE_VALUES,
   GOOGLE_INTERACTIONS_URL,
@@ -27,6 +29,7 @@ Core fields
   - "pointToPoint" for a journey from one place to a different end point: "von A nach B", "von A zum/zur B", "von A auf den B", "A nach B", "A to B", "from A to B", "A → B", "bis nach B", one-way, Streckenwanderung, or a return by train/bus. A start plus a different goal is a journey unless the user asks for a Runde/Rundtour/loop or says hin und zurück.
   - null when nothing tells you where the outing happens.
 - startLocationQuery: the town, village, trailhead or station where the outing starts, written so a map search finds it (add the region or country the user mentioned, e.g. "Ilsenburg, Harz"). Never put adjectives, activities or wishes into a location field. A goal is never the start: "zum Brocken wandern" without a named start means startLocationQuery null (the app asks) and the Brocken in mustVisitPlaces.
+  For "near me" / "bei mir", keep the location as "near me" / "bei mir". A visit time such as "tomorrow morning" is never part of a place name.
 - endLocationQuery: only for pointToPoint.
 - regionQuery: a broader area when no concrete start is given ("Harz", "Sächsische Schweiz", "Lake District").
 - Never invent a place. "Near me", "bei mir", "in meiner Nähe" without a known place means null locations.
@@ -142,9 +145,8 @@ const FORBIDDEN_OUTPUT_KEYS = new Set([
   "trailStatus"
 ]);
 
-const DEFAULT_PROVIDER_TIMEOUT_MS = 15_000;
 const MIN_PROVIDER_TIMEOUT_MS = 1_000;
-const MAX_PROVIDER_TIMEOUT_MS = 30_000;
+const EARLY_GOOGLE_RETRY_MS = 4_000;
 const DEFAULT_PROVIDER_MAX_RESPONSE_BYTES = 65_536;
 const MIN_PROVIDER_MAX_RESPONSE_BYTES = 1_024;
 const MAX_PROVIDER_MAX_RESPONSE_BYTES = 262_144;
@@ -265,12 +267,13 @@ async function parseWithOpenRouter(request, env, options = {}) {
 
 async function parseWithGoogle(request, env, options = {}) {
   const apiKey = credential(env.GOOGLE_API_KEY);
-  const model = env.GOOGLE_MODEL || DEFAULT_GOOGLE_MODEL;
+  const model = env.GOOGLE_MODEL?.trim() || DEFAULT_GOOGLE_MODEL;
   return executeProviderRequest({
     request,
     env,
     options,
     url: GOOGLE_INTERACTIONS_URL,
+    retryEarlyFailure: options.retryIntentEarlyFailure !== false,
     init: {
       method: "POST",
       redirect: "manual",
@@ -280,7 +283,7 @@ async function parseWithGoogle(request, env, options = {}) {
       },
       body: JSON.stringify({
         model,
-        ...(model==='gemini-3.8-flash'?{generation_config:{thinking_level:'low'}}:{}),
+        ...(model===DEFAULT_GOOGLE_MODEL?{generation_config:{thinking_level:'low'}}:{}),
         input: `${SYSTEM_PROMPT}\n\nInput:\n${userPrompt(request)}`,
         response_format: googleResponseFormat
       })
@@ -289,7 +292,7 @@ async function parseWithGoogle(request, env, options = {}) {
   });
 }
 
-async function executeProviderRequest({ request, env, options, url, init, responseText }) {
+async function executeProviderRequest({ request, env, options, url, init, responseText, retryEarlyFailure = false }) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const setTimeoutImpl = options.setTimeoutImpl ?? setTimeout;
   const clearTimeoutImpl = options.clearTimeoutImpl ?? clearTimeout;
@@ -329,7 +332,24 @@ async function executeProviderRequest({ request, env, options, url, init, respon
     );
     throwIfAborted();
 
-    const response = await fetchImpl(url, { ...init, signal: controller.signal });
+    const started = performance.now();
+    const fetchProvider = () => fetchImpl(url, { ...init, signal: controller.signal });
+    const canRetry = () => retryEarlyFailure && !controller.signal.aborted &&
+      performance.now() - started < Math.min(EARLY_GOOGLE_RETRY_MS, configuration.timeoutMs / 2);
+    let response;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      throwIfAborted();
+      try {
+        response = await fetchProvider();
+      } catch (error) {
+        // Fetch uses TypeError for network failures. Admission and application
+        // failures do not spend a second provider call.
+        if (attempt > 0 || !(error instanceof TypeError) || !canRetry()) throw error;
+        continue;
+      }
+      if (attempt > 0 || ![502, 503, 504].includes(response?.status) || !canRetry()) break;
+      cancelProviderBody(response);
+    }
     throwIfAborted();
     if (!isProviderResponse(response)) throw invalidIntent('intent_http','response_shape');
     metrics.httpStatus=response.status;
@@ -437,9 +457,9 @@ function completedGoogleIntentText(payload) {
 function providerExecutionConfiguration(env) {
   const timeoutMs = boundedInteger(
     env.INTENT_PROVIDER_TIMEOUT_MS,
-    DEFAULT_PROVIDER_TIMEOUT_MS,
+    DEFAULT_INTENT_PROVIDER_TIMEOUT_MS,
     MIN_PROVIDER_TIMEOUT_MS,
-    MAX_PROVIDER_TIMEOUT_MS
+    MAX_INTENT_PROVIDER_TIMEOUT_MS
   );
   const maxResponseBytes = boundedInteger(
     env.INTENT_PROVIDER_MAX_RESPONSE_BYTES,
@@ -636,7 +656,8 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
 
   // A place the user never wrote is not theirs: "zum Brocken wandern" must not start in
   // a "Harz" the model filled in. Missing places become a question in the app instead.
-  const startLocationQuery = groundedLocationOrNull(repairedIntent.startLocationQuery, rawPrompt);
+  const startLocationQuery = currentLocationQuery(repairedIntent.startLocationQuery, rawPrompt) ??
+    groundedLocationOrNull(repairedIntent.startLocationQuery, rawPrompt);
   const endLocationQuery = groundedLocationOrNull(repairedIntent.endLocationQuery, rawPrompt);
   const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt);
   const understanding = sanitizeUnderstanding(repairedIntent.understanding, {
@@ -1193,6 +1214,14 @@ export function groundedLocationOrNull(value, rawPrompt) {
 function cleanStringOrNull(value) {
   const cleaned = cleanString(value);
   return cleaned.length > 0 ? cleaned : null;
+}
+
+function currentLocationQuery(value, prompt) {
+  const explicit = cleanString(prompt).match(/\b(?:near|close to|around) me\b|\b(?:bei mir|in meiner Nähe)\b/iu);
+  if (!explicit) return null;
+  const query = cleanString(value).replace(/\s+(?:tomorrow morning|morgen früh|morgen vormittag)$/iu, "");
+  if (query && !/^(?:(?:(?:near|close to|around) )?me|(?:bei )?mir|(?:in )?meiner nähe)$/iu.test(query)) return null;
+  return /me$/i.test(explicit[0]) ? "near me" : "bei mir";
 }
 
 function cleanLocationStringOrNull(value) {

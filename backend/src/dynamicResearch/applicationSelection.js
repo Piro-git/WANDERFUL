@@ -101,5 +101,18 @@ export function applicationItineraries({request,places,failedPlaces=new Map(),re
     const other=closest([],pool.filter(p=>p!==dropped&&p.category===dropped.category));
     if(other)offer([other]);
   }
+  // A retracing loop can exhaust the first choice and its reverse. Swap one
+  // optional stop for another mapped place so the router can test a new circuit.
+  if(!out.length&&loop&&minimumStops>1) {
+    const replacements=optional.flatMap(stop=>pool.filter(p=>!stops.includes(p)&&
+      (!wishStops.has(stop.id)||p.category===stop.category)).map(p=>{
+        const candidate=stops.map(s=>s===stop?p:s);
+        return {candidate,length:outline(candidate)};
+      })).filter(x=>x.length<=limit).sort((a,b)=>Math.abs(a.length-ideal)-Math.abs(b.length-ideal));
+    for(const {candidate} of replacements) {
+      offer(candidate);
+      if(out.length>=APPLICATION_SELECTION.itineraries)break;
+    }
+  }
   return out.slice(0,APPLICATION_SELECTION.itineraries);
 }

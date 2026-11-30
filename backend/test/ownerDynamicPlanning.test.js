@@ -173,7 +173,7 @@ for(const throwingLogger of [false,true])test(`private intent logs the final saf
   if(!throwingLogger){
     assert.equal(logs.length,2);
     assert.deepEqual(logs.at(-1),{event:'owner_provider_attempt_failed',provider:'google',phase:'intent',diagnosticIntentReason:'transport_error',
-      diagnosticIntentResponseLimitBytes:65536,diagnosticIntentDeadlineMs:15000,diagnosticCode:'intent_unavailable',diagnosticStage:'intent_http'});
+      diagnosticIntentResponseLimitBytes:65536,diagnosticIntentDeadlineMs:24000,diagnosticCode:'intent_unavailable',diagnosticStage:'intent_http'});
   }
 });
 
@@ -189,7 +189,7 @@ for(const [status,code] of [[429,'rate_limited'],[503,'intent_unavailable']])tes
   assert.ok(!JSON.stringify([...logs,result]).includes(privateValue));assert.ok(!JSON.stringify(result).includes('diagnostic'));
 });
 
-test('private intent distinguishes the 15-second provider deadline without waiting or retrying',async t=>{
+test('private intent distinguishes the 24-second provider deadline without waiting or retrying',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   const events=[],logs=[];let calls=0,upstreamSignal,started;
   const fetchStarted=new Promise(resolve=>{started=resolve;});
@@ -198,11 +198,11 @@ test('private intent distinguishes the 15-second provider deadline without waiti
       calls++;upstreamSignal=init.signal;started();return new Promise((_resolve,reject)=>init.signal.addEventListener('abort',()=>reject(new DOMException('Synthetic upstream abort','AbortError')),{once:true}));
     }});
   const pending=endpoint.parseIntent({prompt,locale:'en'},context());await fetchStarted;
-  t.mock.timers.tick(14999);assert.equal(upstreamSignal.aborted,false);
+  t.mock.timers.tick(23999);assert.equal(upstreamSignal.aborted,false);
   t.mock.timers.tick(1);const result=await pending,row=logs.at(-1);
   assert.equal(result.statusCode,504);assert.equal(result.payload.error.code,'intent_timed_out');assert.equal(upstreamSignal.aborted,true);
   assert.equal(row.diagnosticCode,'intent_timed_out');assert.equal(row.diagnosticStage,'intent_http');
-  assert.equal(row.diagnosticIntentReason,'timeout');assert.equal(row.diagnosticIntentDeadlineMs,15000);assert.equal(row.diagnosticIntentHTTPStatus,undefined);
+  assert.equal(row.diagnosticIntentReason,'timeout');assert.equal(row.diagnosticIntentDeadlineMs,24000);assert.equal(row.diagnosticIntentHTTPStatus,undefined);
   assert.equal(calls,1);assert.equal(events.filter(e=>e[0]==='reserve').length,1);assert.equal(events.filter(e=>e[0]==='release').length,1);
   assert.ok(!JSON.stringify(result).includes('diagnostic'));
 });
