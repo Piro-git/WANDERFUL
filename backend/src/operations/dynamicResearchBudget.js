@@ -5,7 +5,17 @@
 import { DYNAMIC_LIMITS } from "../dynamicResearch/planner.js";
 
 export const DYNAMIC_RESEARCH_REQUEST_COST = 12;
-export const MAXIMUM_DAILY_DYNAMIC_RESEARCH_REQUESTS = 10;
+// Hard code bound for DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT. The operator picks
+// the actual daily limit (1..this value) per deployment; nothing above it is
+// ever accepted, whatever the environment says.
+export const MAXIMUM_DAILY_DYNAMIC_RESEARCH_REQUESTS = 5_000;
+// Cost-unit floor for the intent and route cost keys: the ceiling is never
+// below this, so a deployment that was valid with the former fixed bound stays valid.
+export const MINIMUM_DYNAMIC_RESEARCH_COST_CEILING = 120;
+// Concurrency ceiling for the route and intent scopes. It stays 2 unless the
+// operator explicitly sets DYNAMIC_RESEARCH_CONCURRENCY_CEILING (1..20).
+export const DEFAULT_DYNAMIC_RESEARCH_CONCURRENCY_CEILING = 2;
+export const MAXIMUM_DYNAMIC_RESEARCH_CONCURRENCY_CEILING = 20;
 
 export function dynamicResearchBudgetConfiguration(env) {
   if (env.DYNAMIC_RESEARCH_ENABLED !== "true") return undefined;
@@ -36,6 +46,30 @@ export function dynamicResearchBudgetConfiguration(env) {
     dailyRequestLimit,
     requestCost: DYNAMIC_RESEARCH_REQUEST_COST
   });
+}
+
+// Largest value the route/intent global and per-installation cost keys may take
+// for this deployment: the declared daily request limit at 12 units each (one
+// plan plus about three intent parses), but never below the former fixed 120.
+// Throws like the budget itself when the daily request limit is missing/invalid.
+export function dynamicResearchCostCeiling(env) {
+  const dailyRequestLimit = boundedInteger(
+    env.DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT,
+    1,
+    MAXIMUM_DAILY_DYNAMIC_RESEARCH_REQUESTS
+  );
+  return Math.max(MINIMUM_DYNAMIC_RESEARCH_COST_CEILING, dailyRequestLimit * DYNAMIC_RESEARCH_REQUEST_COST);
+}
+
+// Largest value ROUTE_GLOBAL_MAX_CONCURRENCY / INTENT_GLOBAL_MAX_CONCURRENCY may take.
+export function dynamicResearchConcurrencyCeiling(env) {
+  // An empty value means "not set", like the other optional integers in productionConfiguration.js.
+  const configured = env.DYNAMIC_RESEARCH_CONCURRENCY_CEILING;
+  return boundedInteger(
+    configured === undefined || configured === "" ? DEFAULT_DYNAMIC_RESEARCH_CONCURRENCY_CEILING : configured,
+    1,
+    MAXIMUM_DYNAMIC_RESEARCH_CONCURRENCY_CEILING
+  );
 }
 
 export function assertDynamicResearchBudget(env) {

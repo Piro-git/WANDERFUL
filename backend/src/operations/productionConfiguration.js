@@ -1,4 +1,8 @@
-import { assertDynamicResearchBudget } from "./dynamicResearchBudget.js";
+import {
+  assertDynamicResearchBudget,
+  dynamicResearchConcurrencyCeiling,
+  dynamicResearchCostCeiling
+} from "./dynamicResearchBudget.js";
 import { DYNAMIC_LIMITS } from "../dynamicResearch/planner.js";
 import { selectedPlanningConfiguration } from "../llmPlanning/adapters/selectedIntentPlanningAdapter.js";
 import { endpointConfiguration } from "../appAttest/appAttestEndpoint.js";
@@ -403,9 +407,13 @@ export function validateDynamicResearchConfiguration(env) {
   if (routeAuthorizationConfiguration(env).leaseTtlMs <= DYNAMIC_LIMITS.deadlineMs) invalid();
   assertDynamicResearchBudget(env);
   // No inherited broad defaults: rollout budgets are an explicit operator choice.
+  // The upper bounds come from the validated daily request limit and the
+  // optional concurrency ceiling; with unchanged values they are 120 and 2.
+  const costCeiling = dynamicResearchCostCeiling(env);
+  const concurrencyCeiling = dynamicResearchConcurrencyCeiling(env);
   for (const key of ["ROUTE_GLOBAL_MAX_COST", "APP_ATTEST_INSTALLATION_MAX_COST", "INTENT_GLOBAL_MAX_COST", "APP_ATTEST_INTENT_INSTALLATION_MAX_COST", "ROUTE_GLOBAL_MAX_CONCURRENCY", "INTENT_GLOBAL_MAX_CONCURRENCY"]) {
     requiredOpaque(env[key], 12);
-    integer(env[key], 0, 1, key.includes("CONCURRENCY") ? 2 : 120);
+    integer(env[key], 0, 1, key.includes("CONCURRENCY") ? concurrencyCeiling : costCeiling);
   }
   // One calendar bucket per day, shared across sessions/restarts/instances.
   for (const key of ["ROUTE_GLOBAL_WINDOW_SECONDS", "APP_ATTEST_INSTALLATION_WINDOW_SECONDS", "INTENT_GLOBAL_WINDOW_SECONDS", "APP_ATTEST_INTENT_INSTALLATION_WINDOW_SECONDS"]) requiredExact(env[key], "86400");

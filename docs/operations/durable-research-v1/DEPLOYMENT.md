@@ -34,13 +34,26 @@ It is not authorization to spend. Its example permits one intent parse (3 units)
 and one research plan (12 units) per global 24-hour budget window, with one
 concurrent operation in each scope. Operators must explicitly select all four
 installation/global limits, their 86400-second windows, concurrency and a budget
-approval ID and a canonical UTC `DYNAMIC_RESEARCH_BUDGET_EXPIRES_AT` timestamp
-(including milliseconds, at most 24 hours ahead). Startup and every new intent/route
-admission require validity beyond the entire operation lease. A running process
-therefore stops admitting paid work before expiry without a restart; already
-admitted work retains its deadline and releases its lease. Renewal requires a new
-explicit allowance and never resets durable counters. No broad inherited default is accepted for the dynamic profile.
-Maximum admitted cost is 120 units per scope/window and concurrency is at most 2.
+approval ID. There is no allowance expiry timestamp in the production path:
+`DYNAMIC_RESEARCH_BUDGET_EXPIRES_AT` is read only by the owner phone-test scripts
+and is not required or checked by the production backend (earlier text said
+otherwise). The durable daily windows are the only time-based control; the admitted
+work of a running process retains its deadline and releases its lease. Changing a
+limit never resets durable counters. No broad inherited default is accepted for
+the dynamic profile.
+
+The ceilings are operator-configured and bounded in code:
+
+- `DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT`: 1 through 5000 research plans per day
+  (12 units each). Route cost keys must be whole multiples of 12 and at most
+  limit x 12.
+- Intent and installation cost keys: at most `max(120, limit x 12)` units.
+- Route and intent concurrency: at most 2, or the optional
+  `DYNAMIC_RESEARCH_CONCURRENCY_CEILING` (1 through 20) when set.
+
+With the values of the earlier rollout (limit at most 10) the bounds are exactly
+the former 120 units per scope/window and concurrency 2. Per-installation cost
+keys remain capped at 10,000 units by the authorizer.
 
 These are **request-cost units, not euros**. The existing planner bounds model,
 map and route calls within each reserved plan. A provider monetary allowance and
