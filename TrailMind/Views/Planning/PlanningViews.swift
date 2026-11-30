@@ -798,15 +798,13 @@ struct RouteSuggestionsView: View {
         }
         .accessibilityIdentifier(PlanningAccessibilityID.suggestions)
         .alert(
-            isGerman ? "Angebot konnte nicht geladen werden" : "Couldn’t load the offer",
+            "Subscription options unavailable",
             isPresented: paywallFailureBinding
         ) {
-            Button(isGerman ? "Erneut versuchen" : "Try again") { routeAccess?.retry() }
-            Button(isGerman ? "Abbrechen" : "Cancel", role: .cancel) {}
+            Button("Try again") { routeAccess?.retry() }
+            Button("Cancel", role: .cancel) { routeAccess?.cancelRetry() }
         } message: {
-            Text(isGerman
-                 ? "Prüfe deine Internetverbindung und versuche es noch einmal."
-                 : "Check your internet connection and try again.")
+            Text("Check your internet connection and try again. If the problem continues, reopen Wanderful.")
         }
         .navigationTitle("Your routes")
         .navigationBarTitleDisplayMode(.inline)
