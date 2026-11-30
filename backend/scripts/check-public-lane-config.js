@@ -1,0 +1,130 @@
+// Offline dry run of the public App Store lane's backend configuration.
+//
+//   node scripts/check-public-lane-config.js [path/to/file.env]
+//
+// Default input: config/public-lane.example.env (fake placeholder values only).
+// The environment is built from the file alone: process.env is never read, so
+// real credentials in the shell cannot leak into or change the result. There is
+// no network access, no database connection and no file is written. Output is
+// one PASS/FAIL/SKIP line per check id plus a decision; values, key contents
+// and parse-error line contents are never printed.
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { evaluateProductionConfiguration } from "../src/operations/productionConfiguration.js";
+import { personalTestEnabled } from "../src/personalTest/personalTestService.js";
+import { prepareVercelDatabaseCA, requireVerifiedDatabaseTLS, VERCEL_DATABASE_CA_PATH } from "../src/operations/vercelDatabaseCA.js";
+import { createRuntimePools } from "../src/operations/serviceLifecycle.js";
+import { stagingDatabaseIdentityConfiguration } from "../src/operations/stagingDatabaseAdmission.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const DEFAULT_ENV_FILE = resolve(here, "../config/public-lane.example.env");
+
+export function parseEnvFile(text) {
+  const env = Object.create(null);
+  const lines = text.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index].trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const match = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line);
+    // Report the line number only: a malformed line may contain a real secret.
+    if (!match) throw new Error(`env_file_line_${index + 1}_malformed`);
+    if (Object.hasOwn(env, match[1])) throw new Error(`env_file_line_${index + 1}_duplicate_key`);
+    let value = match[2];
+    if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]) {
+      value = value.slice(1, -1);
+    }
+    env[match[1]] = value;
+  }
+  return { ...env };
+}
+
+class StubPool {
+  constructor() {}
+  on() {}
+  async end() {}
+  async query() { throw new Error("dry_run_has_no_database"); }
+}
+
+export function runPublicLaneChecks(env) {
+  const checks = [];
+  const add = (id, status) => checks.push({ id, status });
+  const check = (id, operation) => {
+    try {
+      const outcome = operation();
+      add(id, outcome === "skip" ? "skip" : "pass");
+    } catch {
+      add(id, "fail");
+    }
+  };
+
+  // 1. The same gate the Vercel entrypoint applies to every cold start.
+  const report = evaluateProductionConfiguration(env);
+  for (const item of report.checks) add(`production_configuration.${item.id}`, item.status);
+
+  // 2. Public-lane requirements that the generic gate deliberately allows to differ.
+  check("public_lane.release_stage_public", () => {
+    if (env.TRAILMIND_RELEASE_STAGE !== "public") throw new Error("stage");
+  });
+  check("public_lane.dynamic_research_profile_enabled", () => {
+    if (env.DYNAMIC_RESEARCH_ENABLED !== "true" || env.TRAILMIND_RUNTIME_PROFILE !== "dynamic-research-v1") {
+      throw new Error("profile");
+    }
+  });
+  check("public_lane.personal_test_lane_disabled", () => {
+    if (personalTestEnabled(env)) throw new Error("personal");
+  });
+  check("public_lane.owner_access_campaign_not_blocking", () => {
+    if (env.OWNER_ACCESS_CAMPAIGN_ENABLED === "true") throw new Error("campaign");
+  });
+
+  // 3. Database URL / role shape (what startup checks before any connection).
+  check("database.url_verified_tls_shape", () => requireVerifiedDatabaseTLS(env));
+  check("database.url_session_mode_port_and_database", () => {
+    const url = new URL(env.APP_ATTEST_DATABASE_URL);
+    if ((url.port !== "" && url.port !== "5432") || url.pathname !== "/postgres" || !url.password) throw new Error("url");
+  });
+  check("database.roles_distinct_and_not_privileged", () => stagingDatabaseIdentityConfiguration(env));
+  check("database.url_user_matches_runtime_role", () => {
+    const { runtimeRole } = stagingDatabaseIdentityConfiguration(env);
+    const user = decodeURIComponent(new URL(env.APP_ATTEST_DATABASE_URL).username).split(".", 1)[0].toLowerCase();
+    if (user !== runtimeRole) throw new Error("role");
+  });
+  check("database.ca_material", () => {
+    if (env.APP_ATTEST_DATABASE_CA_PEM === undefined && env.APP_ATTEST_DATABASE_CA_SHA256 === undefined) return "skip";
+    if (new URL(env.APP_ATTEST_DATABASE_URL).searchParams.get("sslrootcert") !== VERCEL_DATABASE_CA_PATH) throw new Error("path");
+    // Validates PEM/fingerprint/validity; the stub file system writes nothing.
+    prepareVercelDatabaseCA(env, { fs: { writeFileSync() {}, renameSync() {}, rmSync() {} } });
+  });
+  check("database.runtime_pool_and_admission_probe_build", () => {
+    createRuntimePools(env, StubPool, []);
+  });
+
+  return checks;
+}
+
+export function formatReport(checks) {
+  const failed = checks.filter((item) => item.status === "fail").length;
+  const lines = checks.map((item) => `${item.status.toUpperCase().padEnd(4)} ${item.id}`);
+  lines.push(failed === 0 ? "RESULT ready (no network or database was contacted)" : `RESULT blocked (${failed} failed)`);
+  return { text: lines.join("\n") + "\n", failed };
+}
+
+export function main(argv = process.argv.slice(2), write = (text) => process.stdout.write(text)) {
+  const file = argv[0] === undefined ? DEFAULT_ENV_FILE : resolve(argv[0]);
+  let env;
+  try {
+    env = parseEnvFile(readFileSync(file, "utf8"));
+  } catch (error) {
+    const code = /^env_file_line_\d+_(malformed|duplicate_key)$/.test(error?.message ?? "") ? error.message : "env_file_unreadable";
+    write(`FAIL ${code}\nRESULT blocked (1 failed)\n`);
+    return 1;
+  }
+  const { text, failed } = formatReport(runPublicLaneChecks(env));
+  write(text);
+  return failed === 0 ? 0 : 1;
+}
+
+if (typeof process.argv[1] === "string" && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main();
+}

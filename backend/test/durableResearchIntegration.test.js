@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
 import {generateResearchAppConfiguration} from '../scripts/configure-research-app.js';
 import {evaluateStagingContainerEnvironment} from '../container/stagingAdmission.js';
-import {validateDynamicResearchConfiguration} from '../src/operations/productionConfiguration.js';
+import {evaluateProductionConfiguration,validateDynamicResearchConfiguration} from '../src/operations/productionConfiguration.js';
 import {routeAuthorizationConfiguration,createRouteSessionAuthorizer} from '../src/appAttest/routeSessionAuthorizer.js';
 import {appAttestError} from '../src/appAttest/appAttestErrors.js';
 import {createLLMFirstPlanningEndpoint} from '../src/llmPlanning/llmFirstPlanningEndpoint.js';
@@ -29,6 +29,25 @@ test('dynamic rollout remains opt-in and requires bounded explicit budgets and s
  for(const changes of [{ROUTE_GLOBAL_LEASE_TTL_SECONDS:'90'},{ROUTE_GLOBAL_MAX_COST:undefined},{ROUTE_GLOBAL_MAX_COST:'121'},{ROUTE_GLOBAL_WINDOW_SECONDS:'60'},{DYNAMIC_WEB_RESEARCH_ENABLED:'false'},{DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:''},{DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'1'},{DYNAMIC_RESEARCH_ENABLED:'yes'}]) {
   assert.throws(()=>validateDynamicResearchConfiguration({...env(),...changes}));
  }
+});
+test('public-lane ceilings are configurable within explicit bounds and fail closed otherwise',()=>{
+ const scaled=(limit,extra={})=>({...env(),DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:String(limit),ROUTE_GLOBAL_MAX_COST:String(limit*12),APP_ATTEST_INSTALLATION_MAX_COST:'120',INTENT_GLOBAL_MAX_COST:String(limit*12),APP_ATTEST_INTENT_INSTALLATION_MAX_COST:'120',...extra});
+ // Owner example values for 200 and 1000 plans a day.
+ assert.doesNotThrow(()=>validateDynamicResearchConfiguration(scaled(200)));
+ assert.doesNotThrow(()=>validateDynamicResearchConfiguration(scaled(1000,{DYNAMIC_RESEARCH_CONCURRENCY_CEILING:'4',ROUTE_GLOBAL_MAX_CONCURRENCY:'4',INTENT_GLOBAL_MAX_CONCURRENCY:'4'})));
+ assert.equal(evaluateProductionConfiguration({...scaled(200),TRAILMIND_RELEASE_STAGE:'staging'}).checks.find(c=>c.id==='dynamic_research_configuration').status,'pass');
+ for(const changes of [
+  {INTENT_GLOBAL_MAX_COST:String(200*12+1)},{APP_ATTEST_INTENT_INSTALLATION_MAX_COST:'2401'},{ROUTE_GLOBAL_MAX_COST:String(200*12+12)},
+  {ROUTE_GLOBAL_MAX_CONCURRENCY:'3'},{INTENT_GLOBAL_MAX_CONCURRENCY:'3'},
+  {DYNAMIC_RESEARCH_CONCURRENCY_CEILING:'21',ROUTE_GLOBAL_MAX_CONCURRENCY:'3'},{DYNAMIC_RESEARCH_CONCURRENCY_CEILING:'0'},{DYNAMIC_RESEARCH_CONCURRENCY_CEILING:'x'},
+  {DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'5001',ROUTE_GLOBAL_MAX_COST:'60012',INTENT_GLOBAL_MAX_COST:'60012'},{DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:undefined},
+  {INTENT_GLOBAL_WINDOW_SECONDS:'3600'},{APP_ATTEST_INTENT_INSTALLATION_WINDOW_SECONDS:'60'}
+ ]) assert.throws(()=>validateDynamicResearchConfiguration(scaled(200,changes)),undefined,JSON.stringify(Object.keys(changes)));
+ // Unchanged former values keep their former bounds: costs above 120 and concurrency above 2 stay rejected.
+ for(const changes of [{ROUTE_GLOBAL_MAX_COST:'121'},{INTENT_GLOBAL_MAX_COST:'121'},{APP_ATTEST_INTENT_INSTALLATION_MAX_COST:'121'},{ROUTE_GLOBAL_MAX_CONCURRENCY:'3'},{INTENT_GLOBAL_MAX_CONCURRENCY:'3'}]) {
+  assert.throws(()=>validateDynamicResearchConfiguration({...env(),DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'10',ROUTE_GLOBAL_MAX_COST:'120',APP_ATTEST_INSTALLATION_MAX_COST:'120',INTENT_GLOBAL_MAX_COST:'120',APP_ATTEST_INTENT_INSTALLATION_MAX_COST:'120',...changes}));
+ }
+ assert.doesNotThrow(()=>validateDynamicResearchConfiguration({...env(),DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'10',ROUTE_GLOBAL_MAX_COST:'120',APP_ATTEST_INSTALLATION_MAX_COST:'120',INTENT_GLOBAL_MAX_COST:'120',APP_ATTEST_INTENT_INSTALLATION_MAX_COST:'120',ROUTE_GLOBAL_MAX_CONCURRENCY:'2',INTENT_GLOBAL_MAX_CONCURRENCY:'2'}));
 });
 test('explicit research container retains database, secret and runtime hardening',()=>{
  assert.equal(evaluateStagingContainerEnvironment(env(),{execArgv:[]}).decision,'ready');
