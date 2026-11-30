@@ -24,8 +24,10 @@ struct TrailBuddyReviewView: View {
             } else if screen == "onboarding-recovery" {
                 OnboardingRecoveryView {}
             } else if screen.hasPrefix("onboarding-") {
+                let step = OnboardingView.Step(rawValue: String(screen.dropFirst(11))) ?? .welcome
                 OnboardingView(isComplete: $onboardingComplete,
-                    initialStep: OnboardingView.Step(rawValue: String(screen.dropFirst(11))) ?? .welcome)
+                    initialDraft: OnboardingUITestStart.draft(for: step),
+                    initialStep: step)
             } else {
                 destination
             }

@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import XCTest
 @testable import TrailMind
 
@@ -55,36 +56,41 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertEqual(AppTab.allCases, [.plan, .saved, .profile])
     }
 
-    func testOnboardingUsesAFocusedNineStepFlowWithoutUnsupportedClaims() {
-        XCTAssertEqual(OnboardingView.pages.count, 9)
-        XCTAssertEqual(OnboardingView.pages.first?.title, "Your perfect day, mapped.")
+    func testOnboardingEndsOnTheFirstRouteWithoutUnsupportedClaims() {
+        // Sign in with Apple stays hidden while accounts are deferred.
+        let launchSteps = OnboardingView.steps(includingAccount: false)
+        XCTAssertEqual(launchSteps, [
+            .welcome, .goal, .experience, .distance, .companions, .interests,
+            .trust, .onlinePlanning, .location, .firstRoute
+        ])
+        XCTAssertEqual(OnboardingView.steps(includingAccount: true).count, launchSteps.count + 1)
+        XCTAssertEqual(OnboardingView.pages.map(\.step), OnboardingView.Step.allCases)
+        XCTAssertEqual(OnboardingView.pages.first?.title, "Say what you feel like. We’ll find the way.")
+
         let copy = OnboardingView.pages
             .flatMap { [$0.eyebrow, $0.title, $0.body] }
             .joined(separator: " ")
-
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("two days"))
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("practical stops"))
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("exposure"))
         let trustPage = OnboardingView.pages.first { $0.step == .trust }
-        XCTAssertNotNil(trustPage)
         XCTAssertTrue(trustPage?.body.contains("AI-assisted planning with routed geometry and estimated stats") == true)
         XCTAssertTrue(trustPage?.body.contains("Review the route and current conditions before starting.") == true)
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("guaranteed safe"))
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("offline maps available"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("requested preferences"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("I don’t know yet"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("what you ask for later always wins"))
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("routed option"))
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("distance, time and elevation"))
-        XCTAssertFalse(copy.localizedCaseInsensitiveContains("a few optional answers"))
+        XCTAssertTrue(copy.localizedCaseInsensitiveContains("requested preferences"))
+        XCTAssertTrue(copy.localizedCaseInsensitiveContains("optional"))
+        let personaCopy = TrailPersona.Goal.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
+            + TrailPersona.ExperienceLevel.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
+            + TrailPersona.Companion.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
+        for text in [copy] + personaCopy {
+            for forbidden in ["guaranteed safe", "offline maps", "sync", "free route", "water and shade", "best trails", "background tracking"] {
+                XCTAssertFalse(text.localizedCaseInsensitiveContains(forbidden), "\(forbidden) in \(text)")
+            }
+        }
     }
 
-    func testEveryOnboardingStepUsesItsOwnIllustration() {
-        // The online planning step shows its three service cards instead of an illustration.
-        let assets = OnboardingView.Step.allCases.filter { $0 != .onlinePlanning }.map(\.illustrationAssetName)
-
-        XCTAssertEqual(assets.count, OnboardingView.pages.count - 1)
-        XCTAssertEqual(Set(assets).count, assets.count)
+    func testOnboardingIllustrationsUseCatalogArtwork() {
+        for step in OnboardingView.Step.allCases {
+            XCTAssertNotNil(UIImage(named: step.illustrationAssetName), step.rawValue)
+        }
     }
 
     func testV1OnboardingDoesNotConfigureOrPresentSuperwallBeforeProductValue() throws {
@@ -383,10 +389,12 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(source.contains("@Environment(\\.accessibilityReduceMotion) private var reduceMotion"))
         XCTAssertTrue(source.contains(".animation(reduceMotion ? nil : .snappy, value: selectedPage)"))
         XCTAssertTrue(source.contains("guard !reduceMotion else { return .opacity }"))
+        // Every page change goes through move(to:), which animates only without Reduce Motion.
         XCTAssertGreaterThanOrEqual(
             source.components(separatedBy: "withAnimation(reduceMotion ? nil : .snappy)").count - 1,
-            3
+            1
         )
+        XCTAssertFalse(source.contains("withAnimation(.snappy)"))
     }
 
     func testOnboardingDistanceChoicesAdaptToActivity() {

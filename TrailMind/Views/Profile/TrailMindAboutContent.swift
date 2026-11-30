@@ -17,7 +17,7 @@ struct TrailMindAboutCredit: Identifiable, Equatable, Sendable {
 
 enum TrailMindPermissionCopy {
     static let locationWhenInUse =
-        "Wanderful uses your location once when you plan a route from where you are, to start the route there. During active Route Guidance it uses your precise location, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
+        "Wanderful uses your location once when you plan a route near you or from where you are, to start the route there. During active Route Guidance it uses your precise location, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
     static let microphone =
         "Wanderful uses the microphone to turn your spoken route request into text."
     static let appleSpeechServerDisclosure =
@@ -92,7 +92,7 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: "about.data.deviceLocation",
             title: "Device location",
-            detail: "When you plan a route From here, Wanderful reads your location once and sends it as the route start to the planning and routing services. During active Route Guidance, Wanderful uses your precise location to show position and progress, including during screen lock and app changes. Pause or end guidance to stop updates. No location track is stored or sent by Wanderful. If the app is terminated, reopen it and resume guidance manually.",
+            detail: "When you plan a route near you, with From here or as your first route after setup, Wanderful reads your location once and sends it as the route start to the planning and routing services. During active Route Guidance, Wanderful uses your precise location to show position and progress, including during screen lock and app changes. Pause or end guidance to stop updates. No location track is stored or sent by Wanderful. If the app is terminated, reopen it and resume guidance manually.",
             symbol: "location.fill"
         ),
         TrailMindAboutItem(

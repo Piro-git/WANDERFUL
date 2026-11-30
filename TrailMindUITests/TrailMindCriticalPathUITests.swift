@@ -41,79 +41,72 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let continueButton = app.buttons["onboarding.continue"]
 
         XCTAssertTrue(
-            app.staticTexts["Your perfect day, mapped."]
+            app.staticTexts["Say what you feel like. We’ll find the way."]
                 .waitForExistence(timeout: 5)
         )
-        XCTAssertTrue(continueButton.exists)
         XCTAssertTrue(
-            tap(continueButton, until: app.staticTexts["How do you want to move outside?"]),
-            "The welcome action should advance to activity personalization."
+            tap(continueButton, until: app.staticTexts["What brings you outside?"]),
+            "The welcome action should advance to the goal question."
         )
-
-        XCTAssertTrue(app.buttons["onboarding.activity.unknown"].exists)
-        app.buttons["onboarding.activity.hiking"].tap()
+        app.buttons["onboarding.goal.weekend-tours"].tap()
         continueButton.tap()
-        XCTAssertTrue(
-            app.staticTexts["What feels like a comfortable hiking day?"]
-                .waitForExistence(timeout: 5)
-        )
 
-        XCTAssertTrue(app.buttons["onboarding.distance.unknown"].exists)
+        XCTAssertTrue(app.staticTexts["How often do you head outside?"].waitForExistence(timeout: 5))
+        // A single-choice answer moves on by itself.
+        app.buttons["onboarding.experience.regular"].tap()
+        XCTAssertTrue(app.staticTexts["What feels like a comfortable day?"].waitForExistence(timeout: 5))
         app.buttons["onboarding.distance.15"].tap()
-        continueButton.tap()
-        XCTAssertTrue(
-            app.staticTexts["How should the route come together?"]
-                .waitForExistence(timeout: 5)
-        )
 
-        XCTAssertTrue(app.buttons["onboarding.route-shape.unknown"].exists)
-        app.buttons["onboarding.route-shape.loop"].tap()
+        XCTAssertTrue(app.staticTexts["Who usually comes along?"].waitForExistence(timeout: 5))
+        app.buttons["onboarding.companion.dog"].tap()
         continueButton.tap()
-        XCTAssertTrue(
-            app.staticTexts["Your hiking day is taking shape."]
-                .waitForExistence(timeout: 5)
-        )
 
-        XCTAssertTrue(app.buttons["onboarding.avoidance.unknown"].exists)
-        app.buttons["onboarding.avoidance.steep-climbs"].tap()
-        continueButton.tap()
-        XCTAssertTrue(
-            app.staticTexts["What makes a day outside feel worth it?"]
-                .waitForExistence(timeout: 5)
-        )
-
-        XCTAssertTrue(app.buttons["onboarding.interest.unknown"].exists)
+        XCTAssertTrue(app.staticTexts["What makes a day outside feel worth it?"].waitForExistence(timeout: 5))
         app.buttons["onboarding.interest.views"].tap()
         continueButton.tap()
+
         XCTAssertTrue(
             app.staticTexts["Routed options. Honest guidance."].waitForExistence(timeout: 5),
             "Continue should advance to the planning-safety step."
         )
-
         continueButton.tap()
         XCTAssertTrue(
             app.staticTexts["Allow once, then just plan."].waitForExistence(timeout: 5),
-            "Onboarding should ask for online planning once, before the recap."
+            "Onboarding should ask for online planning once."
         )
         XCTAssertTrue(waitForLabel("Allow online planning", on: continueButton))
         XCTAssertTrue(app.buttons["onboarding.onlinePlanning.later"].exists)
         continueButton.tap()
-        XCTAssertTrue(
-            app.staticTexts["Meet the starting point for your adventures."]
-                .waitForExistence(timeout: 5)
-        )
+
+        XCTAssertTrue(app.staticTexts["Start right from your door"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["onboarding.back"].exists, "The pre-alert screen leads only to the system prompt.")
+        passLocationStep(in: app)
+
+        XCTAssertTrue(app.staticTexts["Where to?"].waitForExistence(timeout: 5))
+        let wish = element("onboarding.firstRoute.wish", in: app)
+        XCTAssertTrue(wish.waitForExistence(timeout: 5))
+        XCTAssertEqual(wish.value as? String, "Scenic loop hike, about 10–15 km, with my dog, with views")
         XCTAssertTrue(waitForLabel("Plan my first route", on: continueButton))
+        XCTAssertFalse(continueButton.isEnabled, "A typed start place is needed without location access.")
+
+        let place = app.textFields["onboarding.firstRoute.place"]
+        XCTAssertTrue(place.waitForExistence(timeout: 5))
+        place.tap()
+        place.typeText("Ilsenburg")
+        XCTAssertTrue(waitUntilHittable(continueButton, in: app))
+        XCTAssertTrue(continueButton.isEnabled)
+        continueButton.tap()
         XCTAssertTrue(
-            tap(continueButton, until: app.buttons["home.typeInstead"]),
-            "Plan my first route should finish onboarding at Home."
+            element("planning.suggestions", in: app).waitForExistence(timeout: 15),
+            "The prepared first route should plan straight from Home."
         )
     }
 
     @MainActor
     func testLanguageSelectionContinuesIntoLocalizedOnboarding() {
-        for (language, welcome, activity) in [
-            ("de", "Dein perfekter Tag auf der Karte.", "Wie möchtest du draußen unterwegs sein?"),
-            ("en", "Your perfect day, mapped.", "How do you want to move outside?")
+        for (language, welcome, goal) in [
+            ("de", "Sag, worauf du Lust hast. Wir finden den Weg.", "Was zieht dich nach draußen?"),
+            ("en", "Say what you feel like. We’ll find the way.", "What brings you outside?")
         ] {
             let app = XCUIApplication()
             app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "onboarding", "--trailmind-ui-language-onboarding", "-hasCompletedTrailMindOnboarding", "NO"]
@@ -124,154 +117,65 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             app.buttons["languageSelection.continue"].tap()
             XCTAssertTrue(app.staticTexts[welcome].waitForExistence(timeout: 10), language)
             app.buttons["onboarding.continue"].tap()
-            XCTAssertTrue(app.staticTexts[activity].waitForExistence(timeout: 10), language)
+            XCTAssertTrue(app.staticTexts[goal].waitForExistence(timeout: 10), language)
             app.terminate()
         }
     }
 
     @MainActor
-    func testGermanOnboardingShowsLocalizedChoicesAndSummary() {
+    func testGermanOnboardingShowsLocalizedChoicesAndWish() {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "onboarding", "-wanderful.interfaceLanguage", "de"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Dein perfekter Tag auf der Karte."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Sag, worauf du Lust hast. Wir finden den Weg."].waitForExistence(timeout: 10))
         let next = app.buttons["onboarding.continue"]
         next.tap()
-        XCTAssertTrue(app.staticTexts["Wie möchtest du draußen unterwegs sein?"].waitForExistence(timeout: 5))
-        let hiking = app.buttons["onboarding.activity.hiking"]
-        XCTAssertEqual(hiking.value as? String, "Nicht ausgewählt")
-        hiking.tap()
-        XCTAssertEqual(hiking.value as? String, "Ausgewählt")
+        XCTAssertTrue(app.staticTexts["Was zieht dich nach draußen?"].waitForExistence(timeout: 5))
+        let weekend = app.buttons["onboarding.goal.weekend-tours"]
+        XCTAssertEqual(weekend.value as? String, "Nicht ausgewählt")
+        weekend.tap()
+        XCTAssertEqual(weekend.value as? String, "Ausgewählt")
         XCTAssertEqual(app.buttons["onboarding.back"].label, "Vorheriger Schritt")
         next.tap()
-        XCTAssertTrue(app.staticTexts["Was ist für dich ein angenehmer Wandertag?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Bisher: Wandern")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Wie oft bist du draußen unterwegs?"].waitForExistence(timeout: 5))
+        app.buttons["onboarding.experience.beginner"].tap()
+        XCTAssertTrue(app.staticTexts["Was fühlt sich für dich nach einem angenehmen Tag an?"].waitForExistence(timeout: 5))
         // Each comfort option keeps its own description.
         XCTAssertEqual(
             app.buttons["onboarding.distance.25"].label,
             "15–25 km, Ein längerer Tag, wenn Route und Bedingungen passen"
         )
+        app.buttons["onboarding.distance.25"].tap()
+        XCTAssertTrue(app.staticTexts["Mit wem bist du meistens unterwegs?"].waitForExistence(timeout: 5))
+        app.buttons["onboarding.companion.dog"].tap()
+        XCTAssertTrue(app.buttons["onboarding.companion.dog"].label.hasPrefix("Mit Hund"))
     }
 
     @MainActor
-    func testOnboardingComfortCopyAdaptsAcrossEverySupportedActivity() {
+    func testOnboardingWithoutAnswersPreparesAPlainWish() {
         let app = launch(.onboarding)
         let continueButton = app.buttons["onboarding.continue"]
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
-        XCTAssertTrue(
-            tap(continueButton, until: app.buttons["onboarding.activity.hiking"])
-        )
+        XCTAssertTrue(tap(continueButton, until: app.staticTexts["What brings you outside?"]))
 
-        let activityPaths = [
-            ("hiking", "What feels like a comfortable hiking day?"),
-            ("trail-running", "What feels like a comfortable trail-running day?"),
-            ("biking", "What feels like a comfortable ride?")
-        ]
-
-        for (activityID, expectedTitle) in activityPaths {
-            let activity = app.buttons["onboarding.activity.\(activityID)"]
-            XCTAssertTrue(activity.waitForExistence(timeout: 5))
-            activity.tap()
+        // Every question is optional; Continue without an answer adds no default.
+        for title in ["How often do you head outside?", "What feels like a comfortable day?",
+                      "Who usually comes along?", "What makes a day outside feel worth it?",
+                      "Routed options. Honest guidance."] {
             continueButton.tap()
-            XCTAssertTrue(app.staticTexts[expectedTitle].waitForExistence(timeout: 5))
-
-            let backButton = app.buttons["onboarding.back"]
-            XCTAssertTrue(backButton.waitForExistence(timeout: 5))
-            backButton.tap()
-            XCTAssertTrue(
-                app.staticTexts["How do you want to move outside?"]
-                    .waitForExistence(timeout: 5)
-            )
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), title)
         }
-
-        app.buttons["onboarding.activity.unknown"].tap()
-        continueButton.tap()
-        XCTAssertTrue(
-            app.staticTexts["What feels like a comfortable day?"]
-                .waitForExistence(timeout: 5)
-        )
-    }
-
-    @MainActor
-    func testOnboardingUnknownPathKeepsEveryPlanningDefaultOpen() {
-        let app = launch(.onboarding)
-        let continueButton = app.buttons["onboarding.continue"]
-        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
-        XCTAssertTrue(
-            tap(continueButton, until: app.buttons["onboarding.activity.unknown"])
-        )
-
-        let unknownSteps = [
-            "onboarding.activity.unknown",
-            "onboarding.distance.unknown",
-            "onboarding.route-shape.unknown",
-            "onboarding.avoidance.unknown",
-            "onboarding.interest.unknown"
-        ]
-
-        for unknownID in unknownSteps {
-            let unknown = app.buttons[unknownID]
-            XCTAssertTrue(unknown.waitForExistence(timeout: 5), "Missing \(unknownID)")
-            unknown.tap()
-            continueButton.tap()
-        }
-
-        XCTAssertTrue(app.staticTexts["Routed options. Honest guidance."].waitForExistence(timeout: 5))
         continueButton.tap()
         skipOnlinePlanningStep(in: app)
-        XCTAssertTrue(
-            app.staticTexts["Open by default, ready for your request"]
-                .waitForExistence(timeout: 5)
-        )
-        let unsetValueCount = app.staticTexts.allElementsBoundByIndex
-            .filter { $0.label == "Not set" }
-            .count
-        XCTAssertGreaterThanOrEqual(unsetValueCount, 5)
-    }
+        passLocationStep(in: app)
 
-    @MainActor
-    func testOnboardingExplicitNoneRemainsDistinctFromUnknownInRecap() {
-        let app = launch(.onboarding)
-        let continueButton = app.buttons["onboarding.continue"]
-        XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
-        XCTAssertTrue(
-            tap(continueButton, until: app.buttons["onboarding.activity.unknown"])
-        )
-
-        for unknownID in [
-            "onboarding.activity.unknown",
-            "onboarding.distance.unknown",
-            "onboarding.route-shape.unknown"
-        ] {
-            let unknown = app.buttons[unknownID]
-            XCTAssertTrue(unknown.waitForExistence(timeout: 5))
-            unknown.tap()
-            continueButton.tap()
-        }
-
-        let noAvoidances = app.buttons["onboarding.avoidance.none"]
-        XCTAssertTrue(noAvoidances.waitForExistence(timeout: 5))
-        XCTAssertTrue(waitUntilHittable(noAvoidances, in: app))
-        noAvoidances.tap()
-        continueButton.tap()
-
-        let noExperiences = app.buttons["onboarding.interest.none"]
-        XCTAssertTrue(noExperiences.waitForExistence(timeout: 5))
-        XCTAssertTrue(waitUntilHittable(noExperiences, in: app))
-        noExperiences.tap()
-        continueButton.tap()
-
-        XCTAssertTrue(app.staticTexts["Routed options. Honest guidance."].waitForExistence(timeout: 5))
-        continueButton.tap()
-        skipOnlinePlanningStep(in: app)
-        XCTAssertTrue(
-            app.staticTexts["Meet the starting point for your adventures."]
-                .waitForExistence(timeout: 5)
-        )
-        let explicitNoneCount = app.staticTexts.allElementsBoundByIndex
-            .filter { $0.label == "None selected" }
-            .count
-        XCTAssertGreaterThanOrEqual(explicitNoneCount, 2)
+        XCTAssertTrue(app.staticTexts["Where to?"].waitForExistence(timeout: 5))
+        let wish = element("onboarding.firstRoute.wish", in: app)
+        XCTAssertTrue(wish.waitForExistence(timeout: 5))
+        XCTAssertEqual(wish.value as? String, "Scenic loop hike")
+        let later = app.buttons["onboarding.firstRoute.later"]
+        XCTAssertTrue(waitUntilHittable(later, in: app))
+        XCTAssertTrue(tap(later, until: app.buttons["home.typeInstead"]), "Look around first should open Home.")
     }
 
     @MainActor
@@ -286,21 +190,17 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let continueButton = app.buttons["onboarding.continue"]
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
         XCTAssertTrue(waitUntilHittable(continueButton, in: app))
-        XCTAssertTrue(
-            tap(continueButton, until: app.buttons["onboarding.activity.unknown"])
-        )
+        XCTAssertTrue(tap(continueButton, until: app.buttons["onboarding.goal.weekend-tours"]))
 
-        for unknownID in [
-            "onboarding.activity.unknown",
-            "onboarding.distance.unknown",
-            "onboarding.route-shape.unknown",
-            "onboarding.avoidance.unknown",
-            "onboarding.interest.unknown"
-        ] {
-            let unknown = app.buttons[unknownID]
-            XCTAssertTrue(unknown.waitForExistence(timeout: 5), "Missing \(unknownID)")
-            XCTAssertTrue(waitUntilHittable(unknown, in: app, maximumSwipes: 12))
-            unknown.tap()
+        // Experience and distance stay unanswered: Continue alone moves on.
+        let answers: [String?] = ["onboarding.goal.weekend-tours", nil, nil, "onboarding.companion.solo", "onboarding.interest.views"]
+        for choiceID in answers {
+            if let choiceID {
+                let choice = app.buttons[choiceID]
+                XCTAssertTrue(choice.waitForExistence(timeout: 5), "Missing \(choiceID)")
+                XCTAssertTrue(waitUntilHittable(choice, in: app, maximumSwipes: 12))
+                choice.tap()
+            }
             XCTAssertTrue(waitUntilHittable(continueButton, in: app, maximumSwipes: 12))
             continueButton.tap()
         }
@@ -309,10 +209,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(waitUntilHittable(continueButton, in: app, maximumSwipes: 12))
         continueButton.tap()
         skipOnlinePlanningStep(in: app)
-        XCTAssertTrue(
-            app.staticTexts["Open by default, ready for your request"]
-                .waitForExistence(timeout: 5)
-        )
+        passLocationStep(in: app)
+        XCTAssertTrue(app.staticTexts["Where to?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntilHittable(app.buttons["onboarding.firstRoute.later"], in: app, maximumSwipes: 12))
     }
 
     @MainActor
@@ -762,7 +661,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             .onboarding,
             extraArguments: accessibilityStressArguments
         )
-        let welcome = onboardingApp.staticTexts["Your perfect day, mapped."]
+        let welcome = onboardingApp.staticTexts["Say what you feel like. We’ll find the way."]
         XCTAssertTrue(welcome.waitForExistence(timeout: 5))
         captureScreen(named: "native-onboarding-accessibility-stress")
 
@@ -771,7 +670,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(
             tap(
                 continueButton,
-                until: onboardingApp.staticTexts["How do you want to move outside?"]
+                until: onboardingApp.staticTexts["What brings you outside?"]
             )
         )
         captureScreen(named: "native-onboarding-choice-accessibility-stress")
@@ -1011,7 +910,11 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     @MainActor
     func testOnboardingCanSkipPersonalization() {
         let app = launch(.onboarding)
-        XCTAssertTrue(tap(app.buttons["onboarding.skipPersonalization"], until: app.buttons["home.typeInstead"]))
+        XCTAssertTrue(tap(app.buttons["onboarding.skipPersonalization"], until: app.staticTexts["Where to?"]),
+                      "Skip should go straight to the first route.")
+        let later = app.buttons["onboarding.firstRoute.later"]
+        XCTAssertTrue(waitUntilHittable(later, in: app))
+        XCTAssertTrue(tap(later, until: app.buttons["home.typeInstead"]))
     }
 
     @MainActor
@@ -1360,6 +1263,10 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             scenario.rawValue,
             "-wanderful.interfaceLanguage", language
         ] + extraArguments
+        if scenario == .onboarding {
+            // The onboarding location step always meets an undecided permission.
+            app.resetAuthorizationStatus(for: .location)
+        }
         app.launch()
         return app
     }
@@ -1469,6 +1376,20 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     @MainActor
     private func allowOnlinePlanning(in app: XCUIApplication) {
         XCTAssertTrue(element("planning.onlineConsent", in: app).waitForExistence(timeout: 5))
+    }
+
+    /// The location step's only button opens the system prompt; the test declines it,
+    /// so the first route asks for a typed start place.
+    @MainActor
+    private func passLocationStep(in app: XCUIApplication) {
+        let continueButton = app.buttons["onboarding.continue"]
+        XCTAssertTrue(app.staticTexts["Start right from your door"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntilHittable(continueButton, in: app, maximumSwipes: 12))
+        continueButton.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let decline = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Don")).firstMatch
+        if decline.waitForExistence(timeout: 5) { decline.tap() }
+        XCTAssertTrue(app.staticTexts["Where to?"].waitForExistence(timeout: 8))
     }
 
     @MainActor

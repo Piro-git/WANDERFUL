@@ -1,0 +1,24 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocationWhenInUseUsageDescription": {
+      "comment": "Location purpose shown in the When In Use permission prompt. Keep in sync with TrailMindPermissionCopy.locationWhenInUse.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wanderful verwendet deinen Standort einmalig, wenn du eine Route in deiner Nähe oder ab deinem Standort planst, damit sie dort beginnt. Während einer aktiven Routenführung verwendet Wanderful deinen genauen Standort, auch bei gesperrtem Bildschirm oder in einer anderen App, um deine Position und deinen Fortschritt zu zeigen. Pausiere oder beende die Routenführung, um die Standortaktualisierung zu stoppen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wanderful uses your location once when you plan a route near you or from where you are, to start the route there. During active Route Guidance it uses your precise location, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

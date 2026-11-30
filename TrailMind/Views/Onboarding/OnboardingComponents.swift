@@ -381,57 +381,6 @@ struct OnboardingUnitPicker: View {
     }
 }
 
-struct OnboardingUnknownNote: View {
-    @Environment(TrailTheme.self) private var theme
-
-    var body: some View {
-        Label {
-            Text("Not knowing is an answer. You can change this later.")
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "leaf")
-                .dynamicTypeSize(.large)
-                .foregroundStyle(theme.meadowText)
-        }
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(theme.inkSecondary)
-        .padding(.horizontal, 8)
-    }
-}
-
-struct OnboardingSoFarCard: View {
-    @Environment(TrailTheme.self) private var theme
-    let summary: String
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 13) {
-            Image(systemName: "sparkles")
-                .dynamicTypeSize(.large)
-                .font(.headline.weight(.semibold))
-                .foregroundStyle(theme.ink)
-                .frame(width: 44, height: 44)
-                .background(
-                    theme.meadowText.opacity(0.18),
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                )
-                .accessibilityHidden(true)
-
-            Text(summary)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(theme.inkSecondary)
-                .lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer(minLength: 0)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.field, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityLabel(summary)
-        .accessibilityIdentifier("onboarding.so-far")
-    }
-}
-
 struct OnboardingTrustCard: View {
     @Environment(TrailTheme.self) private var theme
 
@@ -485,189 +434,36 @@ struct OnboardingTrustCard: View {
     }
 }
 
-enum OnboardingGermanCopy {
-    static func experience(_ value: OnboardingView.Draft.RequestedExperience) -> String {
-        switch value {
-        case .viewpoints: "Aussicht"
-        case .forest: "Wald"
-        case .quietNature: "Ruhige Natur"
-        case .waterfalls: "Wasserfälle"
-        case .peaks: "Gipfel"
-        case .lakes: "Seen"
-        case .huts: "Hütten"
-        case .landmarks: "Sehenswürdigkeiten"
-        }
-    }
-
-    static func avoidance(_ value: OnboardingView.Draft.SoftAvoidance) -> String {
-        switch value {
-        case .steepClimbs: "Steile Anstiege"
-        case .longRoadSections: "Lange Straßenabschnitte"
-        case .repeatedSections: "Wiederholte Abschnitte"
-        }
-    }
-}
-
-struct OnboardingProfileRecap: View {
+/// A short reassurance line on the location and account steps.
+struct OnboardingBenefitRow: View {
     @Environment(TrailTheme.self) private var theme
-    @Environment(\.locale) private var locale
-    let draft: OnboardingView.Draft
-    let onEdit: (OnboardingView.Step) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 13) {
-                WanderfulIconImage(draft.activity.map { WanderfulIcon(activity: $0) } ?? .hike, size: 32)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(theme.meadowText)
-                    .frame(width: 54, height: 54)
-                    .background(theme.mintSelected.opacity(0.70), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("YOUR TRAIL PROFILE")
-                        .font(.caption2.weight(.bold))
-                        .tracking(1.1)
-                        .foregroundStyle(theme.inkSecondary)
-                    Text(profileTitle)
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            VStack(spacing: 0) {
-                OnboardingProfileRow(
-                    title: "Usual activity",
-                    value: recapActivity,
-                    symbol: "figure.hiking",
-                    action: { onEdit(.activity) }
-                )
-                Divider().padding(.leading, 48)
-                OnboardingProfileRow(
-                    title: "Comfortable outing",
-                    value: recapComfort,
-                    symbol: "ruler",
-                    action: { onEdit(.distance) }
-                )
-                Divider().padding(.leading, 48)
-                OnboardingProfileRow(
-                    title: "Usual route shape",
-                    value: recapShape,
-                    symbol: "arrow.triangle.2.circlepath",
-                    action: { onEdit(.routeShape) }
-                )
-                Divider().padding(.leading, 48)
-                OnboardingProfileRow(
-                    title: "Lean away from",
-                    value: recapAvoidances,
-                    symbol: "arrow.down.right",
-                    action: { onEdit(.effort) }
-                )
-                Divider().padding(.leading, 48)
-                OnboardingProfileRow(
-                    title: "Requested experiences",
-                    value: recapExperiences,
-                    symbol: "sparkles",
-                    action: { onEdit(.interests) }
-                )
-            }
-            .background(theme.mintSelected.opacity(0.22), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-
-            Label("Saves locally first. No account needed.", systemImage: "iphone.gen3")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(theme.meadowText)
-
-            Text("Your next route request always wins. Wanderful uses these defaults only when your request leaves a gap.")
-                .font(.footnote)
-                .foregroundStyle(theme.inkSecondary)
-                .lineSpacing(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(20)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: theme.cardShadow, radius: 14, y: 5)
-    }
-
-    private var isGerman: Bool { locale.language.languageCode?.identifier == "de" }
-    private var recapActivity: String {
-        guard isGerman else { return draft.activityLabel }
-        switch draft.activity {
-        case .hiking: return "Wandern"
-        case .trailRunning: return "Trailrunning"
-        case .biking: return "Radfahren"
-        case nil: return "Nicht festgelegt"
-        }
-    }
-    private var recapComfort: String {
-        guard isGerman else { return draft.comfortLabel }
-        guard let range = draft.comfortRange else { return "Nicht festgelegt" }
-        return range.unit == .hours ? "\(Int(range.minimum))–\(Int(range.maximum)) Stunden" : range.label
-    }
-    private var recapShape: String {
-        guard isGerman else { return draft.routeShapeLabel }
-        guard let shape = draft.routeShape else { return "Nicht festgelegt" }
-        return shape == .loop ? "Rundtour" : "Streckentour"
-    }
-    private var recapAvoidances: String {
-        guard isGerman else { return draft.softAvoidancesLabel }
-        guard let values = draft.softAvoidances else { return "Nicht festgelegt" }
-        return values.isEmpty ? "Nichts ausgewählt" : values.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.avoidance($0) }.joined(separator: ", ")
-    }
-    private var recapExperiences: String {
-        guard isGerman else { return draft.requestedExperiencesLabel }
-        guard let values = draft.requestedExperiences else { return "Nicht festgelegt" }
-        return values.isEmpty ? "Nichts ausgewählt" : values.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.experience($0) }.joined(separator: ", ")
-    }
-
-    private var profileTitle: String {
-        if isGerman { return draft.activity == nil ? "Offen für deine Wünsche" : "Ein flexibler Ausgangspunkt für dich" }
-        if let activity = draft.activity {
-            return "A flexible \(activity.rawValue.lowercased()) starting point"
-        }
-        return "Open by default, ready for your request"
-    }
-}
-
-private struct OnboardingProfileRow: View {
-    @Environment(TrailTheme.self) private var theme
-    let title: String
-    let value: String
     let symbol: String
-    let action: () -> Void
+    let title: String
+    let subtitle: String
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                WanderfulSymbol(symbol: symbol)
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                    .foregroundStyle(theme.meadowText)
-                    .frame(width: 36, height: 36)
-                    .background(theme.surface.opacity(0.78), in: Circle())
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(LocalizedStringKey(title))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(theme.inkSecondary)
-                    Text(value)
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
-                        .foregroundStyle(theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: 8)
-
-                Image(systemName: "chevron.right")
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
                 .dynamicTypeSize(.large)
-                    .font(.caption.weight(.bold))
+                .foregroundStyle(theme.meadowText)
+                .frame(width: 42, height: 42)
+                .background(theme.mintSelected.opacity(0.32), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(LocalizedStringKey(title))
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(theme.ink)
+                Text(LocalizedStringKey(subtitle))
+                    .font(.caption)
                     .foregroundStyle(theme.inkSecondary)
-                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
-            .contentShape(Rectangle())
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }

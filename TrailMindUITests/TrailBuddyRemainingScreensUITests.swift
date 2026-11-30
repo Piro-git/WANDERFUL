@@ -66,7 +66,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
     @MainActor func testPolishedLargestLayouts() {
         let screens = ["profile", "about", "privacy", "help", "copilot", "trail-profile", "research-fit", "research-highlights",
             "research-limitations", "research-summary", "research-clarification"]
-            + ["welcome", "activity", "distance", "route-shape", "effort", "interests", "trust", "online-planning", "ready"].map { "onboarding-" + $0 }
+            + ["welcome", "goal", "experience", "distance", "companions", "interests", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
         captureScreens(variant: "xxxl", arguments: ["--trailmind-ui-dark-mode", "--trailmind-ui-accessibility-xxxl",
             "-UIAccessibilityDarkerSystemColorsEnabled", "YES", "-UIAccessibilityReduceMotionEnabled", "YES"], screens: screens)
     }
@@ -90,7 +90,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         let screens = ["saved-empty", "saved", "profile", "about", "privacy", "help", "trail-profile", "account", "language", "preparation", "copilot",
             "weather", "stays", "conditions", "offline", "wishes", "research-fit", "research-highlights",
             "research-limitations", "research-summary", "research-clarification", "research-stops", "terrain-entry", "paywall", "onboarding-loading", "onboarding-recovery"]
-            + ["welcome", "activity", "distance", "route-shape", "effort", "interests", "trust", "online-planning", "ready"].map { "onboarding-" + $0 }
+            + ["welcome", "goal", "experience", "distance", "companions", "interests", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
         for screen in requestedScreens ?? screens {
             let app = XCUIApplication()
             var extra: [String] = []
@@ -181,7 +181,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
                 XCTAssertTrue(snippet.isHittable)
             }
             capture("round2-\(screen)-\(variant)")
-            if ["profile", "about", "privacy", "help", "trail-profile", "preparation", "offline", "onboarding-interests", "onboarding-trust", "onboarding-ready", "research-stops", "paywall", "stays-details", "research-web", "weather-loaded"].contains(screen) {
+            if ["profile", "about", "privacy", "help", "trail-profile", "preparation", "offline", "onboarding-interests", "onboarding-trust", "onboarding-first-route", "research-stops", "paywall", "stays-details", "research-web", "weather-loaded"].contains(screen) {
                 app.swipeUp()
                 capture("round2-\(screen)-scrolled-\(variant)")
             }

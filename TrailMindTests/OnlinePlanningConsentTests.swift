@@ -33,11 +33,12 @@ final class OnlinePlanningConsentTests: XCTestCase {
         }
     }
 
-    func testOnboardingAsksForOnlinePlanningBeforeTheProfileRecap() throws {
-        let steps = OnboardingView.pages.map(\.step)
+    func testOnboardingAsksForOnlinePlanningAfterTheTrustStepAndBeforeTheFirstRoute() throws {
+        let steps = OnboardingView.steps(includingAccount: false)
         let online = try XCTUnwrap(steps.firstIndex(of: .onlinePlanning))
         XCTAssertEqual(steps[online - 1], .trust)
-        XCTAssertEqual(steps[online + 1], .ready)
+        XCTAssertEqual(steps[online + 1], .location)
+        XCTAssertLessThan(online, try XCTUnwrap(steps.firstIndex(of: .firstRoute)))
         XCTAssertEqual(OnboardingView.Step.onlinePlanning.rawValue, "online-planning")
     }
 }

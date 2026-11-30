@@ -5,8 +5,11 @@ struct PlanFlowView: View {
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.makeStartFromHereLocationProvider) private var makeStartFromHereLocationProvider
     @State private var planner: PlannerViewModel
     @State private var openedRoute: OpenedRouteSuggestion?
+    @State private var isLocatingFirstRoute = false
 
     #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
     private let ownerAcceptancePrompt: String?
@@ -116,6 +119,16 @@ struct PlanFlowView: View {
         .onChange(of: languageController.language, initial: true) { _, language in
             planner.interfaceLanguage = language
         }
+        .overlay(alignment: .top) {
+            if isLocatingFirstRoute {
+                FirstRouteLocatingBadge()
+                    .padding(.top, 8)
+                    .transition(.opacity)
+            }
+        }
+        .task {
+            await startPendingFirstRoute()
+        }
         #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
         .task {
             guard !hasStartedOwnerAcceptance, let ownerAcceptancePrompt else { return }
@@ -137,6 +150,48 @@ struct PlanFlowView: View {
             planner.interfaceLanguage = languageController.language
             planner.startPlanning(prompt: prompt, pinnedStart: start)
         }
+    }
+
+    /// Plans the wish from the end of onboarding once. "Near me" reads the position
+    /// once, like From here; without it the planner asks where the route should start.
+    private func startPendingFirstRoute() async {
+        guard let firstRoute = appModel.pendingFirstRoute else { return }
+        appModel.pendingFirstRoute = nil
+        switch firstRoute.start {
+        case let .place(name):
+            startPlanning(firstRoute.prompt(startName: name))
+        case .nearMe:
+            isLocatingFirstRoute = true
+            let locationService = makeStartFromHereLocationProvider?() ?? CoreLocationCurrentLocationService()
+            let start = try? await locationService.currentStart()
+            isLocatingFirstRoute = false
+            guard !Task.isCancelled else { return }
+            if let start {
+                startPlanningFromHere(firstRoute.prompt(startName: start.name), start: start)
+            } else {
+                startPlanning(firstRoute.wish)
+            }
+        }
+    }
+}
+
+private struct FirstRouteLocatingBadge: View {
+    @Environment(TrailTheme.self) private var theme
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+                .tint(theme.meadowText)
+            Text("Finding your start…")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(theme.ink)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(theme.surface, in: Capsule())
+        .shadow(color: theme.cardShadow, radius: 10, y: 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.firstRoute.locating")
     }
 }
 

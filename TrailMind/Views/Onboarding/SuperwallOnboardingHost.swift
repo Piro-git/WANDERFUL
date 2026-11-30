@@ -38,6 +38,9 @@ struct SuperwallOnboardingHost: View {
             OnboardingProfileBridgeV1.step(from: $0.currentStepID)
         } ?? .welcome
 
+        var initialDraft = OnboardingProfileBridgeV1.interfaceDraft(from: initialProfile)
+        initialDraft.persona = TrailPersonaStore.load()
+
         return OnboardingView(
             isComplete: Binding(
                 get: { isComplete },
@@ -47,8 +50,10 @@ struct SuperwallOnboardingHost: View {
                     // store confirms persistence in completeNativeOnboarding.
                 }
             ),
-            initialDraft: OnboardingProfileBridgeV1.interfaceDraft(from: initialProfile),
+            initialDraft: initialDraft,
             initialStep: initialStep,
+            // nil unless accounts and Sign in with Apple are both enabled for the build.
+            account: WanderfulAccountAccess.make(),
             onProgress: persistNativeProgress,
             onCompleteDraft: completeNativeOnboarding
         )
@@ -68,6 +73,7 @@ struct SuperwallOnboardingHost: View {
         _ step: OnboardingView.Step
     ) {
         guard !isPersistingNativeCompletion else { return }
+        TrailPersonaStore.save(interfaceDraft.persona)
         let updatedDraft = OnboardingProfileBridgeV1.coreDraft(
             from: interfaceDraft,
             step: step,
@@ -84,9 +90,10 @@ struct SuperwallOnboardingHost: View {
 
     private func completeNativeOnboarding(_ interfaceDraft: OnboardingView.Draft) {
         guard !isPersistingNativeCompletion else { return }
+        TrailPersonaStore.save(interfaceDraft.persona)
         let completedDraft = OnboardingProfileBridgeV1.coreDraft(
             from: interfaceDraft,
-            step: .ready,
+            step: .firstRoute,
             existing: nativeDraft
         )
         nativeDraft = completedDraft
