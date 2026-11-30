@@ -30,3 +30,7 @@ The functional run in [PR #71](https://github.com/Piro-git/WANDERFUL/pull/71) re
 ## Continuation
 
 Fetch `codex/backend-latency-v1` and use its draft PR for review. The live V1 latency and functional acceptance gates remain open.
+
+## Review follow-up, 2026-11-30
+
+Two reviews (Claude Opus, Claude Sonnet). The quality-review phase limit is raised from 10 s to 15 s, because the go/no-go samples took 7.7–17.0 s and a 10 s cap would skip many reviews. Backend tests after the change: 2,464 passed, 18 skipped, 0 failed. Production env check (names only): `INTENT_GLOBAL_LEASE_TTL_SECONDS`, `INTENT_PROVIDER_TIMEOUT_MS` and `GOOGLE_MODEL` are not set in Vercel, so the 60 s lease, the new 24 s intent deadline and `gemini-3.8-flash` apply.
