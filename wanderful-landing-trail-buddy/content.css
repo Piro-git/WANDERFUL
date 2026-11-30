@@ -79,6 +79,13 @@
   margin: 0;
 }
 
+.route-recording {
+  display: block;
+  width: min(100%, 16rem);
+  height: auto;
+  border-radius: 12px;
+}
+
 .example figcaption {
   margin-top: 8px;
   color: var(--ink-2);

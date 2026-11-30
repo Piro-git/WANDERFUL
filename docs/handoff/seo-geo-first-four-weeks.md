@@ -24,6 +24,12 @@ The normal planning UI received one request for a 7–9 km loop starting and fin
 
 The on-device UI run passed. Reviewed the request, suggestions, detail map and guidance capture. The 28-second H.264 edit accelerates planning footage eightfold, holds the results for readability and conceals the live GPS map. Verified the final file decodes and spot-checked all segments. Raw phone video and private test data are excluded from the repository.
 
+## Loop-guide update · 30 November 2026
+
+Both loop guides include the 28-second recording and a localized account of the request, result and 600 m shortfall. Each homepage links from its route preview to the example in its own language. The native player uses a small poster and loads the MP4 on playback.
+
+Current main and the task branch both reproduced their generated sites and passed all 14 sitemap page checks. In Chrome at 390 px, both homepage links opened the correct section, the pages fit the viewport, and the 28.29-second video played in both languages. Chrome fetched no MP4 before playback. The published asset matches the reviewed recording byte for byte.
+
 ## Next work unit
 
-Use the week-one checklist. Review the comparison patch, decide whether guide-level attribution is needed on confirmed subscribers, recheck German indexing after recrawl, and collect the first fixed AI prompt sample. Read the current task branch and check for intervening site changes before implementation.
+Use the week-one checklist. Review the comparison and loop-guide updates in PR #70, decide whether guide-level attribution is needed on confirmed subscribers, recheck German indexing after recrawl, and collect the first fixed AI prompt sample. Read the current task branch and check for intervening site changes before implementation.

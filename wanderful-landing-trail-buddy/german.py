@@ -61,7 +61,7 @@ Hike|Wandern
 Run|Laufen
 Ride|Radfahren
 The preview starts with a mapped Eibsee loop. Switch the route type or activity to see more examples on OpenStreetMap paths. Moving times are estimates.|Die Vorschau startet mit einer Runde um den Eibsee. Wechsle Routentyp oder Aktivität, um weitere Beispiele auf OpenStreetMap-Wegen zu sehen. Die Zeiten sind Schätzungen.
-Learn how to plan a loop hike|So planst du eine Rundwanderung
+Watch Wanderful plan a loop from a railway station|Im Video siehst du, wie Wanderful eine Runde ab einem Bahnhof plant
 Fits the time you have|Passt in deinen Tag
 An hour before dinner or a whole Saturday. Your route fits your day.|Eine Stunde vor dem Abendessen oder der ganze Samstag – deine Route passt sich deinem Tag an.
 Remembers how you like it|Merkt sich, was du magst
