@@ -1,3 +1,9 @@
+#if DEBUG
+nonisolated enum UITestLaunchArguments {
+    static let marker = "--trailmind-ui-testing"
+}
+#endif
+
 #if DEBUG && targetEnvironment(simulator)
 import CoreLocation
 import Foundation
@@ -49,7 +55,7 @@ struct UITestLaunchComposition {
     }
 
     static func resolve(arguments: [String] = ProcessInfo.processInfo.arguments) -> UITestLaunchComposition? {
-        let marker = "--trailmind-ui-testing"
+        let marker = UITestLaunchArguments.marker
         let scenarioKey = "--trailmind-ui-scenario"
         let markerCount = arguments.count { $0 == marker }
         let scenarioKeyIndexes = arguments.indices.filter { arguments[$0] == scenarioKey }

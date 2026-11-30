@@ -829,8 +829,10 @@ struct RouteDetailView: View {
     private func resolveRouteTimeZone() async {
         guard let start = route.path.first, routeTimeZone?.start != start else { return }
         routeTimeZone = nil
-        guard !ProcessInfo.processInfo.arguments.contains("--trailmind-ui-testing"),
-              let request = MKReverseGeocodingRequest(location: CLLocation(latitude: start.latitude, longitude: start.longitude)),
+        #if DEBUG
+        guard !ProcessInfo.processInfo.arguments.contains(UITestLaunchArguments.marker) else { return }
+        #endif
+        guard let request = MKReverseGeocodingRequest(location: CLLocation(latitude: start.latitude, longitude: start.longitude)),
               let zone = try? await request.mapItems.first?.timeZone,
               !Task.isCancelled else { return }
         routeTimeZone = (start, zone)
