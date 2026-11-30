@@ -689,6 +689,31 @@ final class SavedRouteStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testUpdatingASavedRouteKeepsItsPlaceAndNeverReAddsARemovedRoute() async throws {
+        let model = SavedRoutesModel(store: InMemorySavedRouteStore())
+        let older = makeCompleteRoute()
+        let newer = makeCompleteRoute()
+        await model.loadIfNeeded()
+        await model.save(older)
+        await model.save(newer)
+        XCTAssertEqual(model.routes.map(\.id), [newer.id, older.id])
+        let savedAt = try XCTUnwrap(model.recentSnapshots.first { $0.id == older.id }).savedAt
+
+        var updated = older
+        updated.plannedStartAt = Date(timeIntervalSince1970: 1_800_000_000)
+        await model.updateSaved(updated)
+
+        XCTAssertEqual(model.routes.map(\.id), [newer.id, older.id])
+        XCTAssertEqual(model.routes.last?.plannedStartAt, updated.plannedStartAt)
+        XCTAssertEqual(model.recentSnapshots.first { $0.id == older.id }?.savedAt, savedAt)
+
+        await model.remove(routeID: older.id)
+        await model.updateSaved(updated)
+        XCTAssertFalse(model.isSaved(older))
+        XCTAssertEqual(model.routes.map(\.id), [newer.id])
+    }
+
+    @MainActor
     func testSavedGeneratedRouteAppearsInSharedModelAndCanBeRemoved() async {
         let model = SavedRoutesModel(store: InMemorySavedRouteStore())
         let route = makeCompleteRoute()

@@ -60,9 +60,26 @@
   entitlement check. The simulator app is ad-hoc signed, so this says nothing
   about device signing.
 - No merge conflicts with PRs #65, #66, #67 or #69.
+- Pre-merge reviews (Claude Opus, Claude Sonnet), 2026-11-30: weather-off gate,
+  stored-record decoding and units confirmed. Fixed afterwards: a date change on a
+  saved route now keeps local reports checked on the screen
+  (`routeWithTripStart` uses `currentConditions`), updates the record in place
+  through `SavedRoutesModel.updateSaved` (keeps its place in Saved, never re-adds a
+  route removed meanwhile; new test
+  `testUpdatingASavedRouteKeepsItsPlaceAndNeverReAddsARemovedRoute`), and the
+  toolbar Save records the saved start. The unused string "Uses the start time
+  from the weather card." is removed. SavedRouteStoreTests, RouteWeatherTests and
+  ReleaseSurfaceTruthTests: 84/84 passed.
+- Left for later (low): `RouteCardStopPhoto.swift` route link does not pass
+  `plannedStartAt`; rain start in the packing list is coarse (start, halfway,
+  finish only). Check both before switching weather on.
 - Not run: live WeatherKit (needs the paid team's App ID capability).
 
 ## Open before switching weather on
+
+- The WeatherKit entitlement is already in the Debug and Release entitlements.
+  The first signed archive needs the WeatherKit capability on the App ID even
+  while weather stays off; automatic signing can add it.
 
 - The tile shows temperature and rain or wind without the Apple Weather mark;
   the mark and legal link are in the sheet. Check Apple's attribution rules.

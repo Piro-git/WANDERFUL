@@ -339,6 +339,7 @@ struct RouteDetailView: View {
             if presentation.allowsProductionActions {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        persistedTripStart = tripStart
                         Task { await appModel.savedRoutes.toggle(routeWithTripStart) }
                     } label: {
                         if appModel.savedRoutes.pendingRouteIDs.contains(route.id) {
@@ -419,11 +420,12 @@ struct RouteDetailView: View {
             // A forecast for another start must not feed the weather tile or the packing list.
             if let forecast = weatherForecast, forecast.plannedStartAt != tripStart { weatherForecast = nil }
             // Keep a saved route's planned start; opening the route alone never rewrites it.
-            // The pause coalesces date picker changes.
+            // The pause coalesces date picker changes. Updating keeps the route's place in
+            // Saved and never re-adds a route removed meanwhile.
             guard tripStart != persistedTripStart, appModel.savedRoutes.isSaved(route) else { return }
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
             persistedTripStart = tripStart
-            await appModel.savedRoutes.save(routeWithTripStart)
+            await appModel.savedRoutes.updateSaved(routeWithTripStart)
         }
         .fullScreenCover(isPresented: $showsTerrainPreview) {
             RouteTerrainPreviewView(route: route)
@@ -470,6 +472,8 @@ struct RouteDetailView: View {
     private var routeWithTripStart: TrailRoute {
         var updated = route
         updated.plannedStartAt = tripStart
+        // Keep local reports checked on this screen; the opened route may hold older ones.
+        updated.localConditions = currentConditions
         return updated
     }
 

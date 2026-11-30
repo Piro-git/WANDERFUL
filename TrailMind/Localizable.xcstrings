@@ -298,7 +298,6 @@
     "Uses your precise location only while the guidance screen is open. Your position and track aren’t stored or sent." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Nutzt deinen genauen Standort nur, solange der Bildschirm für die Routenführung geöffnet ist. Deine Position und dein Track werden nicht gespeichert oder gesendet." } } } },
     "Waiting for a fresh, precise location before showing progress and mapped turns." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Warten auf einen aktuellen, genauen Standort, bevor Fortschritt und Abbiegungen auf der Karte angezeigt werden." } } } },
     "Route progress" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Routenfortschritt" } } } },
-    "Uses the start time from the weather card." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Nutzt die Startzeit aus der Wetterkarte." } } } },
     "3D preview" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "3D-Vorschau" } } } },
     "Fly along the route" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Entlang der Route fliegen" } } } },
     "Flying along the route…" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Flug entlang der Route …" } } } },
