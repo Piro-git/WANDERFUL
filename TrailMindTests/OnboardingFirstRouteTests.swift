@@ -153,14 +153,23 @@ final class OnboardingFirstRouteTests: XCTestCase {
             OnboardingView.firstRouteLocationNote(for: .reducedAccuracy, startChoice: .place),
             "Precise Location is off, so type a place to start."
         )
+    }
 
-        let path = Bundle.main.path(forResource: "de", ofType: "lproj")
-        let german = path.flatMap(Bundle.init(path:))
-        let notes = [RouteLocationAuthorization.notDetermined, .reducedAccuracy, .denied].flatMap { authorization in
-            [StartChoice.nearMe, .place].compactMap { OnboardingView.firstRouteLocationNote(for: authorization, startChoice: $0) }
+    func testFirstRouteLocationNotesHaveGermanTranslations() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let german = try XCTUnwrap(Bundle(path: path))
+        var notes: [String] = []
+        for authorization in [RouteLocationAuthorization.notDetermined, .reducedAccuracy, .denied] {
+            for choice in [StartChoice.nearMe, .place] {
+                if let note = OnboardingView.firstRouteLocationNote(for: authorization, startChoice: choice) {
+                    notes.append(note)
+                }
+            }
         }
+        XCTAssertEqual(notes.count, 5)
         for note in notes {
-            XCTAssertNotEqual(german?.localizedString(forKey: note, value: nil, table: nil), note, "Missing German for \(note)")
+            let translated: String = german.localizedString(forKey: note, value: nil, table: nil)
+            XCTAssertNotEqual(translated, note, "Missing German for \(note)")
         }
     }
 
