@@ -17,6 +17,24 @@ enum SuperwallConfiguration {
         return configuration.superwall.configuredValue?.publicSDKKey
     }
 
+    #if canImport(SuperwallKit)
+    /// Every `Superwall.configure` call passes these; only the first call takes effect.
+    /// The SDK shows its own alert when a restore finds nothing, so word it in the
+    /// interface language chosen at launch.
+    static func options(defaults: UserDefaults = .standard) -> SuperwallOptions {
+        let language = AppLanguage(rawValue: defaults.string(forKey: AppLanguageController.storageKey) ?? "")
+            ?? .systemDefault
+        let isGerman = language == .german
+        let options = SuperwallOptions()
+        options.paywalls.restoreFailed.title = isGerman ? "Kein Abo gefunden" : "No subscription found"
+        options.paywalls.restoreFailed.message = isGerman
+            ? "Für deine Apple-ID wurde kein aktives Abo gefunden."
+            : "No active subscription was found for your Apple ID."
+        options.paywalls.restoreFailed.closeButtonTitle = "OK"
+        return options
+    }
+    #endif
+
     static func normalizedPublicAPIKey(_ rawValue: Any?) -> String? {
         guard let rawValue = rawValue as? String else { return nil }
         guard rawValue == rawValue.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -34,7 +52,7 @@ enum SuperwallConfiguration {
 
     static func isAutomation(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
 #if DEBUG
-        arguments.contains("--trailmind-ui-testing") ||
+        arguments.contains(UITestLaunchArguments.marker) ||
             arguments.contains("--trailmind-staging-proof")
 #else
         false
@@ -198,7 +216,7 @@ final class SuperwallOnboardingClient: NSObject {
 
         #if canImport(SuperwallKit)
         if shouldConfigure, let apiKey {
-            Superwall.configure(apiKey: apiKey)
+            Superwall.configure(apiKey: apiKey, options: SuperwallConfiguration.options())
             Superwall.shared.delegate = self
         }
         #endif
@@ -217,7 +235,7 @@ final class SuperwallOnboardingClient: NSObject {
 
         #if canImport(SuperwallKit)
         if shouldConfigure, let apiKey {
-            Superwall.configure(apiKey: apiKey)
+            Superwall.configure(apiKey: apiKey, options: SuperwallConfiguration.options())
             Superwall.shared.delegate = self
         }
         #endif

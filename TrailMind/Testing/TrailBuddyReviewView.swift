@@ -24,8 +24,10 @@ struct TrailBuddyReviewView: View {
             } else if screen == "onboarding-recovery" {
                 OnboardingRecoveryView {}
             } else if screen.hasPrefix("onboarding-") {
+                let step = OnboardingView.Step(rawValue: String(screen.dropFirst(11))) ?? .welcome
                 OnboardingView(isComplete: $onboardingComplete,
-                    initialStep: OnboardingView.Step(rawValue: String(screen.dropFirst(11))) ?? .welcome)
+                    initialDraft: OnboardingUITestStart.draft(for: step),
+                    initialStep: step)
             } else {
                 destination
             }
@@ -79,10 +81,11 @@ struct TrailBuddyReviewView: View {
     @ViewBuilder private var card: some View {
         let fixture = ResearchPresentationPreviewFixtures.complete
         switch screen {
-        case "weather": RouteWeatherCard(route: route)
+        case "weather": RouteWeatherCard(route: route, start: .constant(nil))
         case "weather-loaded":
             Text("Synthetic offline forecast fixture").font(.caption)
-            RouteWeatherCard(route: route, initialForecast: Self.weatherFixture)
+            RouteWeatherCard(route: route, start: .constant(Self.weatherFixture.plannedStartAt),
+                             initialForecast: Self.weatherFixture)
         case "conditions": RouteLocalConditionsView(conditions: nil)
         case "research-fit": WhyThisRouteFitsView(reasons: fixture.fitReasons)
         case "research-highlights": VerifiedResearchHighlightsView(highlights: fixture.highlights)
@@ -94,18 +97,35 @@ struct TrailBuddyReviewView: View {
         default: Text("Synthetic offline fixture")
         }
     }
-    private static var weatherFixture: RouteWeather {
+    /// Created once so the card's start binding and the forecast share the same start.
+    private static let weatherFixture: RouteWeather = {
         let now = Date.now
-        func stamp(_ seconds: Double) -> String { ISO8601DateFormatter().string(from: now.addingTimeInterval(seconds)) }
-        return RouteWeather(version: 1, state: .available, geometryDigest: "synthetic-offline-fixture",
-            plannedStartAt: stamp(3600), durationHours: 4, checkedAt: stamp(0), windowEnd: stamp(18000),
-            source: .init(name: "MET Norway", url: URL(string: "https://api.met.no/")!,
-                licenseURL: URL(string: "https://creativecommons.org/licenses/by/4.0/")!),
-            samples: [0, 0.5, 1].map { fraction in
-                .init(fraction: fraction, latitude: 50, longitude: 10, temperatureMinC: 8,
-                    temperatureMaxC: 14, windMaxKmh: 22, precipitationMaxMmPerHour: 1.2, intervalHours: 6,
-                    sourceUpdatedAt: stamp(-1800), retrievedAt: stamp(-600), expiresAt: stamp(3600))
-            })
+        let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 3600).rounded(.up) * 3600 + 3600)
+        let points = RouteWeatherPlan.sampleFractions.map { fraction in
+            RouteWeather.Point(fraction: fraction, latitude: 50, longitude: 10,
+                               arrivalAt: start.addingTimeInterval(fraction * 4 * 3600),
+                               conditions: reviewConditions(start.addingTimeInterval(fraction * 4 * 3600), index: Int(fraction * 4)))
+        }
+        return RouteWeather(
+            state: .available, plannedStartAt: start, durationHours: 4, checkedAt: now,
+            windowEnd: start.addingTimeInterval(4 * 3600),
+            source: .init(serviceName: "Apple Weather",
+                          legalPageURL: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!,
+                          markLightURL: URL(string: "https://weatherkit.apple.com/assets/branding/combined-mark-light.png")!,
+                          markDarkURL: URL(string: "https://weatherkit.apple.com/assets/branding/combined-mark-dark.png")!),
+            hours: (0...4).map { index in
+                RouteWeather.TripHour(pointFraction: index < 2 ? 0 : index < 4 ? 0.5 : 1,
+                                      conditions: reviewConditions(start.addingTimeInterval(Double(index) * 3600), index: index))
+            },
+            points: points,
+            daylight: .init(sunrise: start.addingTimeInterval(-3 * 3600), sunset: start.addingTimeInterval(8 * 3600)),
+            updatedAt: now.addingTimeInterval(-1800), expiresAt: now.addingTimeInterval(3600))
+    }()
+
+    private static func reviewConditions(_ date: Date, index: Int) -> RouteWeather.Conditions {
+        RouteWeather.Conditions(date: date, temperatureC: 8 + Double(index) * 1.5, precipitationChance: index == 3 ? 0.6 : 0.1,
+                                precipitationMm: index == 3 ? 1.2 : 0, precipitation: index == 3 ? .rain : .none,
+                                windKmh: 22, gustKmh: 34, uvIndex: 3, symbolName: index == 3 ? "cloud.rain" : "cloud.sun")
     }
 
 }

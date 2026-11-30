@@ -1,5 +1,6 @@
 import StoreKit
 import SwiftUI
+import UIKit
 
 struct PremiumInvitationView: View {
     @Environment(TrailTheme.self) private var theme
@@ -33,6 +34,75 @@ struct PremiumInvitationView: View {
         .wanderfulCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("premium.invitation")
+    }
+}
+
+struct SuperwallSubscriptionControlsView: View {
+    private enum Operation {
+        case restoring
+        case managing
+    }
+
+    let routeAccess: RouteAccessGate
+    @State private var operation: Operation?
+    @State private var feedback: LocalizedStringKey?
+
+    var body: some View {
+        Button("Restore purchases", systemImage: "arrow.clockwise") {
+            Task { await restorePurchases() }
+        }
+        .disabled(operation != nil)
+        .accessibilityIdentifier("premium.profile.restore")
+
+        Button("Manage subscription", systemImage: "rectangle.and.pencil.and.ellipsis") {
+            Task { await manageSubscription() }
+        }
+        .disabled(operation != nil)
+        .accessibilityHint("Opens Apple's subscription management sheet")
+        .accessibilityIdentifier("premium.profile.manage")
+
+        if operation == .restoring {
+            ProgressView("Restoring…")
+        } else if let feedback {
+            Text(feedback)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("premium.profile.feedback")
+        }
+    }
+
+    private func restorePurchases() async {
+        guard operation == nil else { return }
+        operation = .restoring
+        feedback = nil
+        defer { operation = nil }
+
+        switch await routeAccess.restorePurchases() {
+        case .restored: feedback = "Premium access restored."
+        case .noActivePurchase: feedback = "No active Premium purchase was found."
+        case .unavailable: feedback = "Purchases could not be restored. Check your connection and try again."
+        }
+    }
+
+    private func manageSubscription() async {
+        guard operation == nil else { return }
+        operation = .managing
+        feedback = nil
+        defer { operation = nil }
+
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive && $0.keyWindow != nil }
+        guard let scene else {
+            feedback = "Subscription settings couldn’t open. Try again."
+            return
+        }
+
+        do {
+            try await AppStore.showManageSubscriptions(in: scene)
+        } catch {
+            feedback = "Subscription settings couldn’t open. Try again."
+        }
     }
 }
 

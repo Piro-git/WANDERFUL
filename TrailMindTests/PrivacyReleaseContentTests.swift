@@ -222,7 +222,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
 
         XCTAssertEqual(
             try dataFlowDetail(id: "about.data.deviceLocation"),
-            "When you plan a route From here, Wanderful reads your location once and sends it as the route start to the planning and routing services. During active Route Guidance, Wanderful uses your precise location to show position and progress, including during screen lock and app changes. Pause or end guidance to stop updates. No location track is stored or sent by Wanderful. If the app is terminated, reopen it and resume guidance manually."
+            "When you plan a route near you, with From here or as your first route after setup, Wanderful reads your location once and sends it as the route start to the planning and routing services. During active Route Guidance, Wanderful uses your precise location to show position and progress, including during screen lock and app changes. Pause or end guidance to stop updates. No location track is stored or sent by Wanderful. If the app is terminated, reopen it and resume guidance manually."
         )
     }
 
@@ -340,7 +340,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
             TrailMindAboutAccessibilityID.creditsSection,
             "about.data.footer"
         ] + TrailMindAboutContent.currentCapabilityItems.map(\.id)
-            + TrailMindAboutContent.dataFlowItems.map(\.id)
+            + TrailMindAboutContent.allDataFlowItems.map(\.id)
             + TrailMindAboutContent.planningBoundaryItems.map(\.id)
             + [TrailMindAboutContent.mapDisplayItem.id]
             + TrailMindAboutContent.credits.map(\.id)
@@ -351,7 +351,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
     }
 
     private func dataFlowDetail(id: String) throws -> String {
-        try XCTUnwrap(TrailMindAboutContent.dataFlowItems.first { $0.id == id }).detail
+        try XCTUnwrap(TrailMindAboutContent.allDataFlowItems.first { $0.id == id }).detail
     }
 
     private func currentCapabilityDetail(id: String) throws -> String {

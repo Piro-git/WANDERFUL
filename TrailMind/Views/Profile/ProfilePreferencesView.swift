@@ -5,6 +5,7 @@ struct ProfilePreferencesView: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
     @Environment(PremiumAccessStore.self) private var premiumAccess
+    @Environment(RouteAccessGate.self) private var routeAccess: RouteAccessGate?
     @Environment(AppLanguageController.self) private var languageController
     @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
     @State private var showsOnlinePlanningPermission = false
@@ -99,6 +100,20 @@ struct ProfilePreferencesView: View {
                     Text("Saved routes and packing lists remain on this iPhone.")
                 }
 
+                if routeAccess?.isEnforced == true || premiumAccess.isAvailable {
+                    Section {
+                        if let routeAccess, routeAccess.isEnforced {
+                            SuperwallSubscriptionControlsView(routeAccess: routeAccess)
+                        } else {
+                            PremiumSubscriptionControlsView()
+                        }
+                    } header: {
+                        Text("Premium subscription")
+                    } footer: {
+                        Text("Purchases and subscription management are handled by Apple.")
+                    }
+                }
+
                 Section {
                     Picker("App language", selection: languageBinding) {
                         ForEach(AppLanguage.allCases) { language in
@@ -142,16 +157,6 @@ struct ProfilePreferencesView: View {
                 } footer: {
                     Text(LocalizedStringKey(TrailMindAboutContent.dataFlowFooter))
                         .accessibilityIdentifier("about.data.footer")
-                }
-
-                if premiumAccess.isAvailable {
-                    Section {
-                        PremiumSubscriptionControlsView()
-                    } header: {
-                        Text("Premium subscription")
-                    } footer: {
-                        Text("Purchases and subscription management are handled by Apple.")
-                    }
                 }
 
                 Section {

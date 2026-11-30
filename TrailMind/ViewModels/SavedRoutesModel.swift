@@ -169,6 +169,22 @@ final class SavedRoutesModel {
         }
     }
 
+    /// Rewrites a route that is already saved without moving it in the list. A route
+    /// removed in the meantime stays removed.
+    func updateSaved(_ route: TrailRoute) async {
+        guard
+            !pendingRouteIDs.contains(route.id),
+            !isBulkActionPendingOrActive
+        else { return }
+        pendingRouteIDs.insert(route.id)
+        defer { pendingRouteIDs.remove(route.id) }
+
+        await withSerializedOperation {
+            guard let existing = snapshotsByID[route.id] else { return }
+            await saveToStore(route, at: existing.savedAt)
+        }
+    }
+
     func remove(routeID: UUID) async {
         guard
             !pendingRouteIDs.contains(routeID),
@@ -279,9 +295,9 @@ final class SavedRoutesModel {
         refreshSnapshots()
     }
 
-    private func saveToStore(_ route: TrailRoute) async {
+    private func saveToStore(_ route: TrailRoute, at date: Date = Date()) async {
         do {
-            let snapshot = try await store.save(route, at: Date())
+            let snapshot = try await store.save(route, at: date)
             snapshotsByID[route.id] = snapshot
             await SavedRoutePhotoCache.shared.activate(routeID: route.id)
             failure = nil

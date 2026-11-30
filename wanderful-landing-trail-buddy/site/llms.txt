@@ -21,4 +21,5 @@
 
 - [Homepage](https://getwanderful.app/): what Wanderful does and the launch list
 - [Support](https://getwanderful.app/support): contact
-- [Privacy policy, in German](https://getwanderful.app/datenschutz)
+- [Privacy policy](https://getwanderful.app/privacy)
+- [Datenschutzerklärung, German original](https://getwanderful.app/datenschutz)

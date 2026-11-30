@@ -1,51 +1,39 @@
+import AuthenticationServices
 import SwiftUI
 
+/// V1 onboarding: a short personal setup that ends with a prepared first-route wish.
+/// Every question is optional; unanswered questions add no planning default.
 struct OnboardingView: View {
     enum Step: String, CaseIterable, Identifiable, Codable, Sendable {
         case welcome
-        case activity
+        case goal
+        case experience
         case distance
-        case routeShape = "route-shape"
-        case effort
+        case companions
         case interests
         case trust
         case onlinePlanning = "online-planning"
-        case ready
+        case location
+        case account
+        case firstRoute = "first-route"
 
         var id: Self { self }
 
         var illustrationAssetName: String {
             switch self {
             case .welcome: "OnboardingDreamOutcome"
-            case .activity: "OnboardingActivityJourney"
+            case .goal: "OnboardingActivityJourney"
+            case .experience: "OnboardingAvoidancesJourney"
             case .distance: "OnboardingComfortJourney"
-            case .routeShape: "OnboardingRouteShapeJourney"
-            case .effort: "OnboardingAvoidancesJourney"
+            case .companions: "OnboardingRouteShapeJourney"
             case .interests: "OnboardingExperiencesJourney"
             case .trust, .onlinePlanning: "OnboardingTrustJourney"
-            case .ready: "OnboardingProfileJourney"
+            case .location, .account, .firstRoute: "OnboardingProfileJourney"
             }
         }
 
         var illustrationAccessibilityLabel: String {
-            switch self {
-            case .welcome:
-                "A planned mountain route travels from a forest trailhead, past a lake, to a viewpoint."
-            case .activity:
-                "A hiker, trail runner, and cyclist choose three paths into the mountains."
-            case .distance:
-                "A forest route grows from a nearby trailhead toward a lake and distant ridge."
-            case .routeShape:
-                "One route loops around a lake while another travels to a mountain shelter."
-            case .effort:
-                "A woodland route leans away from a steep climb, long road, and repeated switchbacks."
-            case .interests:
-                "A quiet forest opens onto a waterfall, alpine lake, viewpoint, hut, and peaks."
-            case .trust, .onlinePlanning:
-                "A mapped route and compass overlook mountains with changing sun and rain."
-            case .ready:
-                "A hiker reviews a complete route through forest, lake, and mountain viewpoints."
-            }
+            "A planned mountain route travels from a forest trailhead, past a lake, to a viewpoint."
         }
     }
 
@@ -105,20 +93,6 @@ struct OnboardingView: View {
                 case .pointToPoint: "Point to point"
                 }
             }
-
-            var subtitle: String {
-                switch self {
-                case .loop: "Finish where you started, when available paths allow"
-                case .pointToPoint: "Travel from one place to another"
-                }
-            }
-
-            var symbol: String {
-                switch self {
-                case .loop: "arrow.triangle.2.circlepath"
-                case .pointToPoint: "point.bottomleft.forward.to.point.topright.scurvepath"
-                }
-            }
         }
 
         enum SoftAvoidance: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -133,22 +107,6 @@ struct OnboardingView: View {
                 case .steepClimbs: "Steep climbs"
                 case .longRoadSections: "Long road sections"
                 case .repeatedSections: "Repeated sections"
-                }
-            }
-
-            var subtitle: String {
-                switch self {
-                case .steepClimbs: "Prefer gentler elevation when possible"
-                case .longRoadSections: "Lean toward paths and trails"
-                case .repeatedSections: "Reduce backtracking on loop routes"
-                }
-            }
-
-            var symbol: String {
-                switch self {
-                case .steepClimbs: "mountain.2"
-                case .longRoadSections: "road.lanes.curved.left"
-                case .repeatedSections: "arrow.uturn.backward"
                 }
             }
         }
@@ -178,32 +136,6 @@ struct OnboardingView: View {
                 }
             }
 
-            var summaryTitle: String {
-                switch self {
-                case .viewpoints: "viewpoints"
-                case .forest: "forest"
-                case .quietNature: "quiet nature"
-                case .waterfalls: "waterfalls"
-                case .peaks: "peaks"
-                case .lakes: "lakes"
-                case .huts: "huts"
-                case .landmarks: "landmarks"
-                }
-            }
-
-            var subtitle: String {
-                switch self {
-                case .viewpoints: "Request viewpoints"
-                case .forest: "Request forest surroundings"
-                case .quietNature: "Request quieter-feeling options"
-                case .waterfalls: "Request waterfall stops"
-                case .peaks: "Request a peak or summit"
-                case .lakes: "Request lakeside sections"
-                case .huts: "Request huts along the way"
-                case .landmarks: "Request notable trail landmarks"
-                }
-            }
-
             var symbol: String {
                 switch self {
                 case .viewpoints: "mountain.2.fill"
@@ -218,6 +150,8 @@ struct OnboardingView: View {
             }
         }
 
+        // Earlier onboarding versions asked for these; resumed drafts and edited
+        // Trail Profiles keep them, and this flow leaves them untouched.
         var activity: ActivityType?
         var comfortRange: ComfortRange?
         var distanceKilometers: Double?
@@ -225,6 +159,7 @@ struct OnboardingView: View {
         var routeShape: RouteShapePreference?
         var softAvoidances: Set<SoftAvoidance>?
         var requestedExperiences: Set<RequestedExperience>?
+        var persona = TrailPersona()
 
         init(
             activity: ActivityType? = nil,
@@ -233,7 +168,8 @@ struct OnboardingView: View {
             effort: RouteDifficulty? = nil,
             routeShape: RouteShapePreference? = nil,
             softAvoidances: Set<SoftAvoidance>? = nil,
-            requestedExperiences: Set<RequestedExperience>? = nil
+            requestedExperiences: Set<RequestedExperience>? = nil,
+            persona: TrailPersona = TrailPersona()
         ) {
             self.activity = activity
             self.comfortRange = comfortRange
@@ -242,6 +178,7 @@ struct OnboardingView: View {
             self.routeShape = routeShape
             self.softAvoidances = softAvoidances
             self.requestedExperiences = requestedExperiences
+            self.persona = persona
         }
 
         var legacyInterests: Set<String> {
@@ -249,82 +186,90 @@ struct OnboardingView: View {
         }
 
         var interests: Set<String> { legacyInterests }
-        var activityLabel: String { activity?.rawValue ?? "Not set" }
-        var comfortLabel: String { comfortRange?.label ?? "Not set" }
-        var routeShapeLabel: String { routeShape?.title ?? "Not set" }
+    }
 
-        var softAvoidancesLabel: String {
-            guard let softAvoidances else { return "Not set" }
-            guard !softAvoidances.isEmpty else { return "None selected" }
-            return Self.formattedList(softAvoidances.sorted { $0.rawValue < $1.rawValue }.map(\.title))
-        }
+    enum StartChoice: Equatable, Sendable {
+        case nearMe, place
+    }
 
-        var requestedExperiencesLabel: String {
-            guard let requestedExperiences else { return "Not set" }
-            guard !requestedExperiences.isEmpty else { return "None selected" }
-            return Self.formattedList(requestedExperiences.sorted { $0.rawValue < $1.rawValue }.map(\.title))
-        }
+    private enum AccountState: Equatable {
+        case idle, working, failed
+    }
 
-        private static func formattedList(_ values: [String]) -> String {
-            switch values.count {
-            case 0: return ""
-            case 1: return values[0]
-            case 2: return "\(values[0]) and \(values[1])"
-            default:
-                return values.dropLast().joined(separator: ", ") + ", and " + (values.last ?? "")
-            }
-        }
+    private enum Field: Hashable {
+        case place, wish
     }
 
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppModel.self) private var appModel
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
-    @Environment(\.locale) private var locale
     @Binding private var isComplete: Bool
     @State private var selectedPage: Int
     @State private var direction = 1
     @State private var draft: Draft
     @State private var comfortUnit: Draft.ComfortUnit
+    @State private var locationService: CoreLocationRouteLocationService?
+    @State private var locationAuthorization: RouteLocationAuthorization?
+    @State private var accountState = AccountState.idle
+    @State private var startChoice = StartChoice.place
+    @State private var startPlace = ""
+    @State private var wish = ""
+    @State private var hasPreparedWish = false
+    @State private var advanceTask: Task<Void, Never>?
+    @State private var didSkipToFirstRoute = false
+    @FocusState private var focusedField: Field?
 
+    private let steps: [Step]
+    private let account: AccountAccessCache.Access?
     private let onProgress: ((Draft, Step) -> Void)?
     private let onCompleteDraft: ((Draft) -> Void)?
 
+    /// Sign in with Apple appears only in builds where accounts are enabled
+    /// (`WANDERFUL_ACCOUNT_ENABLED` and `WANDERFUL_APPLE_SIGN_IN_ENABLED`).
+    static func steps(includingAccount: Bool) -> [Step] {
+        Step.allCases.filter { includingAccount || $0 != .account }
+    }
+
+    /// English source copy; the string catalog provides the German interface.
     static let pages = [
         Page(
             step: .welcome,
             eyebrow: "FROM IDEA TO TRAIL",
-            title: "Your perfect day, mapped.",
-            body: "Describe the adventure. Wanderful calculates a routed option with distance, time and elevation."
+            title: "Say what you feel like. We’ll find the way.",
+            body: "Describe your day outside. Wanderful plans a routed option with distance, time and elevation, and shows photos of places along the way where available."
         ),
         Page(
-            step: .activity,
-            eyebrow: "BUILD YOUR PERFECT DAY OUTSIDE",
-            title: "How do you want to move outside?",
-            body: "Choose a usual activity—or tap “I don’t know yet.” What you ask for later always wins."
+            step: .goal,
+            eyebrow: "YOUR GOAL",
+            title: "What brings you outside?",
+            body: "Choose everything that fits. Every question here is optional."
+        ),
+        Page(
+            step: .experience,
+            eyebrow: "WHERE YOU ARE",
+            title: "How often do you head outside?",
+            body: "Your first route wish starts from your answer."
         ),
         Page(
             step: .distance,
-            eyebrow: "BUILD YOUR PERFECT DAY OUTSIDE",
+            eyebrow: "YOUR COMFORT",
             title: "What feels like a comfortable day?",
             body: "A broad distance or time range is enough. You can change it for every route."
         ),
         Page(
-            step: .routeShape,
-            eyebrow: "BUILD YOUR PERFECT DAY OUTSIDE",
-            title: "How should the route come together?",
-            body: "Choose a usual starting shape—or let each route request decide."
-        ),
-        Page(
-            step: .effort,
-            eyebrow: "BUILD YOUR PERFECT DAY OUTSIDE",
-            title: "Your day outside is taking shape.",
-            body: "Anything Wanderful should usually lean away from? These are preferences, not guarantees."
+            step: .companions,
+            eyebrow: "YOUR COMPANY",
+            title: "Who usually comes along?",
+            body: "Wanderful adds your company to your first route wish. Check each route yourself before you go."
         ),
         Page(
             step: .interests,
-            eyebrow: "BUILD YOUR PERFECT DAY OUTSIDE",
+            eyebrow: "YOUR TASTE",
             title: "What makes a day outside feel worth it?",
             body: "Choose up to three requested preferences. Wanderful only confirms them when route data can."
         ),
@@ -341,10 +286,22 @@ struct OnboardingView: View {
             body: "To turn your words into a real route, three services work together."
         ),
         Page(
-            step: .ready,
-            eyebrow: "YOUR TRAIL PROFILE",
-            title: "Meet the starting point for your adventures.",
-            body: "These optional defaults fill gaps—not override what you ask for. Tap any row to change it."
+            step: .location,
+            eyebrow: "YOUR STARTING POINT",
+            title: "Start right from your door",
+            body: "With location access, routes can start where you are. You can always type a place instead."
+        ),
+        Page(
+            step: .account,
+            eyebrow: "ALMOST THERE",
+            title: "Keep your Trail Profile",
+            body: "Sign in with Apple, no password needed. You can skip this."
+        ),
+        Page(
+            step: .firstRoute,
+            eyebrow: "YOUR FIRST ROUTE",
+            title: "Where to?",
+            body: "We’ve prepared a wish from your answers. Change anything, then plan."
         )
     ]
 
@@ -352,19 +309,25 @@ struct OnboardingView: View {
         isComplete: Binding<Bool>,
         initialDraft: Draft = Draft(),
         initialStep: Step = .welcome,
+        account: AccountAccessCache.Access? = nil,
         onProgress: ((Draft, Step) -> Void)? = nil,
         onCompleteDraft: ((Draft) -> Void)? = nil
     ) {
+        let steps = Self.steps(includingAccount: account != nil)
         _isComplete = isComplete
         _draft = State(initialValue: initialDraft)
         _comfortUnit = State(initialValue: initialDraft.comfortRange?.unit ?? .kilometers)
-        _selectedPage = State(initialValue: Self.pages.firstIndex { $0.step == initialStep } ?? 0)
+        _selectedPage = State(initialValue: steps.firstIndex(of: initialStep) ?? 0)
+        self.steps = steps
+        self.account = account
         self.onProgress = onProgress
         self.onCompleteDraft = onCompleteDraft
     }
 
-    private var currentPage: Page { Self.pages[selectedPage] }
-    private var progress: Double { Double(selectedPage + 1) / Double(Self.pages.count) }
+    private var isGerman: Bool { languageController.language == .german }
+    private var currentStep: Step { steps[selectedPage] }
+    private var currentPage: Page { Self.pages.first { $0.step == currentStep } ?? Self.pages[0] }
+    private var progress: Double { Double(selectedPage + 1) / Double(steps.count) }
 
     var body: some View {
         ZStack {
@@ -385,44 +348,44 @@ struct OnboardingView: View {
 
                 ZStack {
                     Group {
-                        if currentPage.step == .welcome {
+                        if currentStep == .welcome {
                             OnboardingWelcomePage(page: currentPage)
                         } else {
                             OnboardingPageContainer(
                                 page: currentPage,
-                                title: displayedTitle,
-                                body: displayedBody
+                                title: currentPage.title,
+                                body: currentPage.body
                             ) {
                                 stepContent
                             }
                         }
                     }
-                    .id(currentPage.step)
+                    .id(currentStep)
                     .transition(pageTransition)
                 }
                 .animation(reduceMotion ? nil : .snappy, value: selectedPage)
 
-                primaryAction
+                actions
             }
         }
+        .sensoryFeedback(.selection, trigger: draft.persona)
     }
+
+    // MARK: - Header
 
     @ViewBuilder
     private var header: some View {
         if selectedPage == 0 {
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                : AnyLayout(HStackLayout(spacing: 12))
-            layout {
+            HStack(spacing: 12) {
                 TrailMindMark()
                 Spacer(minLength: 12)
-                Button("Skip personalization") {
-                    draft = Draft()
-                    commitPreferences()
+                Button("Skip") {
+                    didSkipToFirstRoute = true
+                    move(to: steps.count - 1)
                 }
                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                 .frame(minHeight: 44)
-                .accessibilityHint("Opens planning without adding preference defaults.")
+                .accessibilityHint("Goes straight to your first route.")
                 .accessibilityIdentifier("onboarding.skipPersonalization")
             }
             .foregroundStyle(theme.ink)
@@ -432,20 +395,25 @@ struct OnboardingView: View {
         } else {
             VStack(spacing: 12) {
                 HStack(spacing: 12) {
-                    Button(action: moveBack) {
-                        Image(systemName: "chevron.left")
-                            .font(.headline.weight(.bold))
-                            .frame(width: 48, height: 48)
-                            .background(theme.surface, in: Circle())
-                            .contentShape(Circle())
+                    // A pre-alert screen offers no way around the system prompt.
+                    if isLocationAsk {
+                        Color.clear.frame(width: 48, height: 48).accessibilityHidden(true)
+                    } else {
+                        Button(action: moveBack) {
+                            Image(systemName: "chevron.left")
+                                .font(.headline.weight(.bold))
+                                .frame(width: 48, height: 48)
+                                .background(theme.surface, in: Circle())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Previous step")
+                        .accessibilityIdentifier("onboarding.back")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Previous step")
-                    .accessibilityIdentifier("onboarding.back")
 
                     Spacer(minLength: 12)
 
-                    Text(locale.language.languageCode?.identifier == "de" ? "\(selectedPage + 1) von \(Self.pages.count)" : "\(selectedPage + 1) of \(Self.pages.count)")
+                    Text("\(selectedPage + 1) of \(steps.count)")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(theme.inkSecondary)
                         .contentTransition(.numericText())
@@ -453,14 +421,14 @@ struct OnboardingView: View {
                 .foregroundStyle(theme.ink)
 
                 OnboardingProgressRoute(
-                    stepCount: Self.pages.count,
+                    stepCount: steps.count,
                     currentIndex: selectedPage,
                     progress: progress
                 )
                 .frame(height: 28)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Onboarding progress")
-                .accessibilityValue(locale.language.languageCode?.identifier == "de" ? "Schritt \(selectedPage + 1) von \(Self.pages.count)" : "Step \(selectedPage + 1) of \(Self.pages.count)")
+                .accessibilityValue(Text("Step \(selectedPage + 1) of \(steps.count)"))
             }
             .padding(.horizontal, 22)
             .padding(.top, 8)
@@ -468,263 +436,332 @@ struct OnboardingView: View {
         }
     }
 
+    // MARK: - Steps
+
     @ViewBuilder
     private var stepContent: some View {
-        switch currentPage.step {
+        switch currentStep {
         case .welcome:
             EmptyView()
-
-        case .activity:
-            questionStack {
-                OnboardingChoicePanel {
-                    ForEach(ActivityType.allCases) { activity in
-                        OnboardingChoiceRow(
-                            title: activity.rawValue,
-                            subtitle: activitySubtitle(activity),
-                            symbol: activity.symbol,
-                            isSelected: draft.activity == activity,
-                            accessibilityID: "onboarding.activity.\(activityID(activity))"
-                        ) {
-                            selectActivity(activity)
-                        }
-                    }
-
-                    unknownChoice(
-                        isSelected: draft.activity == nil,
-                        accessibilityID: "onboarding.activity.unknown"
+        case .goal:
+            OnboardingChoicePanel {
+                ForEach(TrailPersona.Goal.allCases) { goal in
+                    OnboardingChoiceRow(
+                        title: OnboardingPersonaCopy.title(goal),
+                        subtitle: OnboardingPersonaCopy.subtitle(goal),
+                        symbol: OnboardingPersonaCopy.symbol(goal),
+                        isSelected: draft.persona.goals.contains(goal),
+                        accessibilityID: "onboarding.goal.\(goal.rawValue)"
                     ) {
-                        selectActivity(nil)
+                        updateDraft { $0.persona.goals.formSymmetricDifference([goal]) }
                     }
                 }
             }
-
-        case .distance:
-            questionStack {
-                OnboardingUnitPicker(selection: $comfortUnit) { newUnit in
-                    guard newUnit != draft.comfortRange?.unit else { return }
-                    updateDraft {
-                        $0.comfortRange = nil
-                        $0.distanceKilometers = nil
-                    }
-                }
-
-                OnboardingChoicePanel {
-                    ForEach(comfortRanges, id: \.self) { range in
-                        OnboardingChoiceRow(
-                            title: localizedComfortLabel(range),
-                            subtitle: comfortSubtitle(range, in: comfortRanges),
-                            symbol: range.unit == .kilometers ? "ruler.fill" : "clock.fill",
-                            isSelected: draft.comfortRange == range,
-                            accessibilityID: comfortAccessibilityID(range)
-                        ) {
-                            updateDraft {
-                                $0.comfortRange = range
-                                $0.distanceKilometers = range.midpointKilometers
-                            }
-                        }
-                    }
-
-                    unknownChoice(
-                        isSelected: draft.comfortRange == nil,
-                        accessibilityID: "onboarding.distance.unknown"
+        case .experience:
+            OnboardingChoicePanel {
+                ForEach(TrailPersona.ExperienceLevel.allCases) { level in
+                    OnboardingChoiceRow(
+                        title: OnboardingPersonaCopy.title(level),
+                        subtitle: OnboardingPersonaCopy.subtitle(level),
+                        symbol: OnboardingPersonaCopy.symbol(level),
+                        isSelected: draft.persona.experience == level,
+                        accessibilityID: "onboarding.experience.\(level.rawValue)"
                     ) {
                         updateDraft {
-                            $0.comfortRange = nil
-                            $0.distanceKilometers = nil
+                            $0.persona.experience = $0.persona.experience == level ? nil : level
                         }
+                        if draft.persona.experience != nil { advanceSoon() }
                     }
                 }
             }
-
-        case .routeShape:
-            questionStack {
-                OnboardingChoicePanel {
-                    ForEach(Draft.RouteShapePreference.allCases) { routeShape in
-                        OnboardingChoiceRow(
-                            title: routeShape.title,
-                            subtitle: routeShape.subtitle,
-                            symbol: routeShape.symbol,
-                            isSelected: draft.routeShape == routeShape,
-                            accessibilityID: "onboarding.route-shape.\(routeShape.rawValue)"
-                        ) {
-                            updateDraft { $0.routeShape = routeShape }
-                        }
-                    }
-
-                    unknownChoice(
-                        isSelected: draft.routeShape == nil,
-                        accessibilityID: "onboarding.route-shape.unknown"
-                    ) {
-                        updateDraft { $0.routeShape = nil }
-                    }
-                }
-            }
-
-        case .effort:
-            questionStack {
-                OnboardingChoicePanel {
-                    ForEach(Draft.SoftAvoidance.allCases) { avoidance in
-                        OnboardingChoiceRow(
-                            title: avoidance.title,
-                            subtitle: avoidance.subtitle,
-                            symbol: avoidance.symbol,
-                            isSelected: draft.softAvoidances?.contains(avoidance) == true,
-                            accessibilityID: "onboarding.avoidance.\(avoidance.rawValue)"
-                        ) {
-                            toggleAvoidance(avoidance)
-                        }
-                    }
-
+        case .distance:
+            distanceStep
+        case .companions:
+            OnboardingChoicePanel {
+                ForEach(TrailPersona.Companion.allCases) { companion in
                     OnboardingChoiceRow(
-                        title: "None of these",
-                        subtitle: "Keep this category explicitly empty",
-                        symbol: "checkmark.circle",
-                        isSelected: draft.softAvoidances == [],
-                        accessibilityID: "onboarding.avoidance.none"
+                        title: OnboardingPersonaCopy.title(companion),
+                        subtitle: OnboardingPersonaCopy.subtitle(companion),
+                        symbol: OnboardingPersonaCopy.symbol(companion),
+                        isSelected: draft.persona.companions.contains(companion),
+                        accessibilityID: "onboarding.companion.\(companion.rawValue)"
                     ) {
-                        updateDraft { $0.softAvoidances = [] }
-                    }
-
-                    unknownChoice(
-                        isSelected: draft.softAvoidances == nil,
-                        accessibilityID: "onboarding.avoidance.unknown"
-                    ) {
-                        updateDraft { $0.softAvoidances = nil }
+                        toggleCompanion(companion)
                     }
                 }
             }
-
         case .interests:
-            VStack(alignment: .leading, spacing: 16) {
-                currentStepIllustration
-
-                OnboardingChoicePanel {
-                    OnboardingChoiceRow(
-                        title: "No special requests",
-                        subtitle: "Keep this category explicitly empty",
-                        symbol: "checkmark.circle",
-                        isSelected: draft.requestedExperiences == [],
-                        accessibilityID: "onboarding.interest.none"
-                    ) {
-                        updateDraft { $0.requestedExperiences = [] }
-                    }
-
-                    unknownChoice(
-                        isSelected: draft.requestedExperiences == nil,
-                        accessibilityID: "onboarding.interest.unknown"
-                    ) {
-                        updateDraft { $0.requestedExperiences = nil }
-                    }
-                }
-
-                Text("OR REQUEST UP TO THREE")
-                    .font(.caption2.weight(.bold))
-                    .tracking(1.1)
-                    .foregroundStyle(theme.inkSecondary)
-
-                LazyVGrid(
-                    columns: experienceColumns,
-                    spacing: 10
-                ) {
-                    ForEach(Draft.RequestedExperience.allCases) { experience in
-                        let selections = draft.requestedExperiences ?? []
-                        OnboardingExperienceCard(
-                            title: experience.title,
-                            symbol: experience.symbol,
-                            isSelected: selections.contains(experience),
-                            isEnabled: selections.count < 3 || selections.contains(experience),
-                            accessibilityID: "onboarding.interest.\(interestID(experience))"
-                        ) {
-                            toggleExperience(experience)
-                        }
-                    }
-                }
-
-                Text(locale.language.languageCode?.identifier == "de" ? "\(draft.requestedExperiences?.count ?? 0) von 3 gewünscht" : "\(draft.requestedExperiences?.count ?? 0) of 3 requested")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(theme.inkSecondary)
-                    .contentTransition(.numericText())
-
-                OnboardingUnknownNote()
-                OnboardingSoFarCard(summary: soFarSummary)
-            }
-
+            interestsStep
         case .trust:
             VStack(alignment: .leading, spacing: 16) {
                 currentStepIllustration
                 OnboardingTrustCard()
-                OnboardingSoFarCard(summary: soFarSummary)
             }
-
         case .onlinePlanning:
             OnboardingOnlinePlanningContent(
                 copy: OnlinePlanningConsentCopy(language: languageController.language),
                 isGranted: allowsOnlinePlanning
             )
-
-        case .ready:
-            VStack(alignment: .leading, spacing: 16) {
-                currentStepIllustration
-                OnboardingProfileRecap(draft: draft, onEdit: edit)
-            }
+        case .location:
+            locationStep
+        case .account:
+            accountStep
+        case .firstRoute:
+            firstRouteStep
         }
     }
 
     private var currentStepIllustration: some View {
         OnboardingJourneyIllustration(
-            assetName: currentPage.step.illustrationAssetName,
-            accessibilityLabel: currentPage.step.illustrationAccessibilityLabel
+            assetName: currentStep.illustrationAssetName,
+            accessibilityLabel: currentStep.illustrationAccessibilityLabel
         )
     }
 
-    private func questionStack<Content: View>(
-        @ViewBuilder choices: () -> Content
-    ) -> some View {
+    private var distanceStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             currentStepIllustration
-            choices()
-            OnboardingUnknownNote()
-            OnboardingSoFarCard(summary: soFarSummary)
-        }
-    }
-
-    private var allowsOnlinePlanning: Bool { OnlinePlanningConsent.isGranted(storedVersion: consentVersion) }
-    private var isOnlinePlanningAsk: Bool { currentPage.step == .onlinePlanning && !allowsOnlinePlanning }
-    private var isGerman: Bool { languageController.language == .german }
-
-    private func primaryTapped() {
-        // On the online planning step the primary button is the explicit permission.
-        if isOnlinePlanningAsk {
-            consentVersion = OnlinePlanningConsent.currentVersion
-        }
-        moveForward()
-    }
-
-    private var primaryAction: some View {
-        VStack(spacing: 2) {
-            primaryButton
-            if isOnlinePlanningAsk {
-                Button(isGerman ? "Später" : "Not now", action: moveForward)
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                    .foregroundStyle(theme.ink)
-                    .frame(minHeight: 44)
-                    .accessibilityHint(isGerman
-                        ? "Fährt ohne Erlaubnis fort. Wanderful fragt vor deiner ersten Routenanfrage."
-                        : "Continues without permission. Wanderful asks before your first route request.")
-                    .accessibilityIdentifier("onboarding.onlinePlanning.later")
-                    .padding(.bottom, 6)
+            OnboardingUnitPicker(selection: $comfortUnit) { newUnit in
+                guard newUnit != draft.comfortRange?.unit else { return }
+                updateDraft {
+                    $0.comfortRange = nil
+                    $0.distanceKilometers = nil
+                }
+            }
+            OnboardingChoicePanel {
+                ForEach(comfortRanges, id: \.self) { range in
+                    OnboardingChoiceRow(
+                        title: localizedComfortLabel(range),
+                        subtitle: comfortSubtitle(range, in: comfortRanges),
+                        symbol: range.unit == .kilometers ? "ruler.fill" : "clock.fill",
+                        isSelected: draft.comfortRange == range,
+                        accessibilityID: comfortAccessibilityID(range)
+                    ) {
+                        let isDeselecting = draft.comfortRange == range
+                        updateDraft {
+                            $0.comfortRange = isDeselecting ? nil : range
+                            $0.distanceKilometers = isDeselecting ? nil : range.midpointKilometers
+                        }
+                        if !isDeselecting { advanceSoon() }
+                    }
+                }
             }
         }
     }
 
+    private var interestsStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            LazyVGrid(columns: experienceColumns, spacing: 10) {
+                ForEach(Draft.RequestedExperience.allCases) { experience in
+                    let selections = draft.requestedExperiences ?? []
+                    OnboardingExperienceCard(
+                        title: experience.title,
+                        symbol: experience.symbol,
+                        isSelected: selections.contains(experience),
+                        isEnabled: selections.count < 3 || selections.contains(experience),
+                        accessibilityID: "onboarding.interest.\(experience == .viewpoints ? "views" : experience.rawValue)"
+                    ) {
+                        toggleExperience(experience)
+                    }
+                }
+            }
+            Text("\(draft.requestedExperiences?.count ?? 0) of 3 chosen")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(theme.inkSecondary)
+                .contentTransition(.numericText())
+            Text("Requested features are preferences, not verified guarantees.")
+                .font(.footnote)
+                .foregroundStyle(theme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var locationStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            currentStepIllustration
+            OnboardingChoicePanel {
+                OnboardingBenefitRow(
+                    symbol: "location.fill",
+                    title: "Routes from where you are",
+                    subtitle: "No need to type a start"
+                )
+                OnboardingBenefitRow(
+                    symbol: "hand.raised.fill",
+                    title: "Only when you ask",
+                    subtitle: "Read once when you plan near you, and during Route Guidance you start"
+                )
+                OnboardingBenefitRow(
+                    symbol: "gearshape.fill",
+                    title: "Change it any time",
+                    subtitle: "In the iPhone Settings app"
+                )
+            }
+            if let locationAuthorization, locationAuthorization != .notDetermined {
+                Label {
+                    Text(LocalizedStringKey(Self.locationStatusKey(locationAuthorization)))
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: Self.canStartNearMe(locationAuthorization) ? "checkmark.circle.fill" : "info.circle.fill")
+                        .foregroundStyle(theme.meadowText)
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(theme.ink)
+                .accessibilityIdentifier("onboarding.location.status")
+            }
+        }
+        .onAppear(perform: readLocationAuthorization)
+    }
+
+    private var accountStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            OnboardingChoicePanel {
+                OnboardingBenefitRow(
+                    symbol: "person.badge.key.fill",
+                    title: "Your profile stays yours",
+                    subtitle: "Linked to your Apple ID"
+                )
+                OnboardingBenefitRow(
+                    symbol: "faceid",
+                    title: "No password",
+                    subtitle: "Sign in with Face ID or Touch ID"
+                )
+            }
+            if accountState == .failed {
+                Text("Sign-in didn’t work. Try again or skip for now.")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("onboarding.account.error")
+            }
+        }
+    }
+
+    private var firstRouteStep: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                startChip(.nearMe, title: "Near me", symbol: "location.fill")
+                startChip(.place, title: "From a place", symbol: "mappin.and.ellipse")
+            }
+
+            if startChoice == .place {
+                TextField("Town, valley or trailhead", text: $startPlace)
+                    .textContentType(.addressCity)
+                    .submitLabel(.next)
+                    .focused($focusedField, equals: .place)
+                    .onSubmit { focusedField = .wish }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(theme.ink)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 54)
+                    .background(theme.surface, in: Capsule())
+                    .accessibilityLabel("Start place")
+                    .accessibilityIdentifier("onboarding.firstRoute.place")
+            } else if let locationAuthorization, !Self.canStartNearMe(locationAuthorization) {
+                Text("Location access is off, so Wanderful will ask where to start.")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("onboarding.firstRoute.locationOff")
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Your wish", systemImage: "sparkles")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(theme.meadowText)
+                TextField("Describe your route", text: $wish, axis: .vertical)
+                    .lineLimit(3...6)
+                    .focused($focusedField, equals: .wish)
+                    .font(.body)
+                    .foregroundStyle(theme.ink)
+                    .accessibilityLabel("Your wish")
+                    .accessibilityIdentifier("onboarding.firstRoute.wish")
+                Label("Tip: tap the microphone on the keyboard to dictate.", systemImage: "mic.fill")
+                    .font(.caption)
+                    .foregroundStyle(theme.inkSecondary)
+            }
+            .padding(16)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .shadow(color: theme.cardShadow, radius: 14, y: 5)
+
+            Label("Saved on this iPhone. No account needed.", systemImage: "iphone.gen3")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(theme.meadowText)
+        }
+        .onAppear(perform: prepareWishIfNeeded)
+    }
+
+    private func startChip(_ choice: StartChoice, title: LocalizedStringKey, symbol: String) -> some View {
+        let isSelected = startChoice == choice
+        return Button {
+            startChoice = choice
+            focusedField = choice == .place ? .place : nil
+        } label: {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(isSelected ? theme.onBrandPrimary : theme.ink)
+                .background(isSelected ? theme.brandFillBright : theme.surface, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("onboarding.firstRoute.start.\(choice == .nearMe ? "near-me" : "place")")
+    }
+
+    // MARK: - Actions
+
+    private var allowsOnlinePlanning: Bool { OnlinePlanningConsent.isGranted(storedVersion: consentVersion) }
+    private var isOnlinePlanningAsk: Bool { currentStep == .onlinePlanning && !allowsOnlinePlanning }
+    private var isLocationAsk: Bool {
+        currentStep == .location && (locationAuthorization == nil || locationAuthorization == .notDetermined)
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        VStack(spacing: 2) {
+            if currentStep == .account, let account {
+                SignInWithAppleButton(.continue) { request in
+                    accountState = .working
+                    account.authenticator.prepare(request)
+                } onCompletion: { result in
+                    Task { await completeSignIn(result, account: account) }
+                }
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                .frame(height: 56)
+                .clipShape(Capsule())
+                .disabled(accountState == .working)
+                .padding(.horizontal, 22)
+                .padding(.top, 10)
+                .accessibilityIdentifier("onboarding.account.apple")
+            } else {
+                primaryButton
+            }
+
+            if let secondaryTitle {
+                Button(LocalizedStringKey(secondaryTitle), action: secondaryAction)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(theme.ink)
+                    .frame(minHeight: 44)
+                    .accessibilityHint(Text(LocalizedStringKey(secondaryHint)))
+                    .accessibilityIdentifier(secondaryIdentifier)
+            }
+        }
+        .padding(.bottom, secondaryTitle == nil ? 14 : 6)
+    }
+
     private var primaryButton: some View {
-        Button(action: primaryTapped) {
+        Button(action: primaryAction) {
             HStack(spacing: 12) {
-                Text(LocalizedStringKey(dynamicTypeSize.isAccessibilitySize ? compactPrimaryActionTitle : primaryActionTitle))
+                Text(LocalizedStringKey(dynamicTypeSize.isAccessibilitySize ? compactPrimaryTitle : primaryTitle))
                     .multilineTextAlignment(.leading)
                 if !dynamicTypeSize.isAccessibilitySize {
                     Spacer(minLength: 12)
-                    Image(systemName: currentPage.step == .ready ? "sparkles" : "arrow.right")
+                    Image(systemName: currentStep == .firstRoute ? "sparkles" : "arrow.right")
                         .accessibilityHidden(true)
                 }
             }
@@ -734,48 +771,217 @@ struct OnboardingView: View {
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 62)
             .background(theme.brandFillBright, in: Capsule())
+            .opacity(isPrimaryEnabled ? 1 : 0.55)
         }
         .buttonStyle(.plain)
+        .disabled(!isPrimaryEnabled)
         .padding(.horizontal, 22)
         .padding(.top, 10)
-        .padding(.bottom, isOnlinePlanningAsk ? 0 : 14)
-        .accessibilityLabel(Text(LocalizedStringKey(primaryActionTitle)))
-        .accessibilityHint(Text(LocalizedStringKey(primaryActionHint)))
+        .accessibilityLabel(Text(LocalizedStringKey(primaryTitle)))
+        .accessibilityHint(Text(LocalizedStringKey(primaryHint)))
         .accessibilityIdentifier("onboarding.continue")
     }
 
-    private var compactPrimaryActionTitle: String {
-        if isOnlinePlanningAsk { return isGerman ? "Erlauben" : "Allow" }
-        return switch currentPage.step {
+    private var primaryTitle: String {
+        if isOnlinePlanningAsk { return "Allow online planning" }
+        return switch currentStep {
         case .welcome: "Make it mine"
-        case .ready: "Plan route"
+        case .firstRoute: "Plan my first route"
         default: "Continue"
         }
     }
 
-    private var primaryActionTitle: String {
-        if isOnlinePlanningAsk { return isGerman ? "Online-Planung erlauben" : "Allow online planning" }
-        return switch currentPage.step {
+    private var compactPrimaryTitle: String {
+        if isOnlinePlanningAsk { return "Allow" }
+        return switch currentStep {
         case .welcome: "Make it mine"
-        case .onlinePlanning: "Build my Trail Profile"
-        case .ready: "Plan my first route"
-        default: "Continue building my day"
+        case .firstRoute: "Plan route"
+        default: "Continue"
         }
     }
 
-    private var primaryActionHint: String {
+    private var primaryHint: String {
         if isOnlinePlanningAsk {
-            return isGerman
-                ? "Erlaubt die Online-Planung für deine Routenanfragen. Du kannst sie im Profil ausschalten."
-                : "Allows online planning for your route requests. You can turn it off in Profile."
+            return "Allows online planning for your route requests. You can turn it off in Profile."
         }
-        return switch currentPage.step {
+        if isLocationAsk { return "Shows the iPhone location permission prompt." }
+        return switch currentStep {
         case .welcome: "Starts optional personalization."
-        case .onlinePlanning: "Shows the Trail Profile recap."
-        case .ready: "Saves these optional defaults locally and opens route planning."
-        default: "Continues with the current choice. I don’t know yet is a complete answer."
+        case .firstRoute: "Saves your answers on this iPhone and plans this route."
+        default: "Continues with the current choice. Every question is optional."
         }
     }
+
+    private var secondaryTitle: String? {
+        // The location step is a pre-alert screen: its only button opens the system
+        // prompt, where people choose (privacy.md › Pre-alert screens).
+        if isOnlinePlanningAsk { return "Not now" }
+        return switch currentStep {
+        case .account: "Later"
+        case .firstRoute: "Look around first"
+        default: nil
+        }
+    }
+
+    private var secondaryHint: String {
+        if isOnlinePlanningAsk { return "Continues without permission. Wanderful asks before your first route request." }
+        return currentStep == .firstRoute
+            ? "Saves your answers on this iPhone and opens Home without planning."
+            : "Continues without signing in."
+    }
+
+    private var secondaryIdentifier: String {
+        if isOnlinePlanningAsk { return "onboarding.onlinePlanning.later" }
+        return currentStep == .firstRoute ? "onboarding.firstRoute.later" : "onboarding.secondary"
+    }
+
+    private var isPrimaryEnabled: Bool {
+        guard currentStep == .firstRoute else { return true }
+        return firstRoute != nil
+    }
+
+    private func primaryAction() {
+        if isOnlinePlanningAsk {
+            // On the online planning step the primary button is the explicit permission.
+            consentVersion = OnlinePlanningConsent.currentVersion
+            moveForward()
+            return
+        }
+        if isLocationAsk {
+            requestLocation()
+            return
+        }
+        if currentStep == .firstRoute {
+            guard let firstRoute else { return }
+            commitPreferences(firstRoute: firstRoute)
+            return
+        }
+        moveForward()
+    }
+
+    private func secondaryAction() {
+        if currentStep == .firstRoute {
+            commitPreferences(firstRoute: nil)
+        } else {
+            moveForward()
+        }
+    }
+
+    private func readLocationAuthorization() {
+        let service = locationService ?? CoreLocationRouteLocationService()
+        locationService = service
+        locationAuthorization = service.authorization
+    }
+
+    private func requestLocation() {
+        let service = locationService ?? CoreLocationRouteLocationService()
+        locationService = service
+        Task {
+            let result = await service.requestWhenInUseAuthorization()
+            locationAuthorization = result
+            startChoice = Self.startChoice(for: result)
+            moveForward()
+        }
+    }
+
+    /// Near me needs a precise position, like From here.
+    static func canStartNearMe(_ authorization: RouteLocationAuthorization?) -> Bool {
+        authorization == .authorized
+    }
+
+    static func startChoice(for authorization: RouteLocationAuthorization?) -> StartChoice {
+        canStartNearMe(authorization) ? .nearMe : .place
+    }
+
+    static func locationStatusKey(_ authorization: RouteLocationAuthorization) -> String {
+        switch authorization {
+        case .authorized: "Location access is on."
+        case .reducedAccuracy: "Precise Location is off, so you can type a place instead."
+        default: "No problem. You can type a place instead."
+        }
+    }
+
+    private func completeSignIn(_ result: Result<ASAuthorization, Error>, account: AccountAccessCache.Access) async {
+        do {
+            let credential = try account.authenticator.credential(from: result)
+            try await account.store.signIn(with: credential)
+            accountState = .idle
+            moveForward()
+        } catch AppleAccountAuthenticationError.cancelled {
+            accountState = .idle
+        } catch {
+            accountState = .failed
+        }
+    }
+
+    // MARK: - First route
+
+    private var firstRoute: OnboardingFirstRoute? {
+        OnboardingFirstRoute(
+            wish: wish,
+            start: startChoice == .nearMe ? .nearMe : .place(startPlace),
+            language: languageController.language
+        )
+    }
+
+    private func prepareWishIfNeeded() {
+        guard !hasPreparedWish else { return }
+        hasPreparedWish = true
+        if locationAuthorization == nil {
+            readLocationAuthorization()
+        }
+        startChoice = Self.startChoice(for: locationAuthorization)
+        wish = Self.suggestedWish(for: draft, language: languageController.language)
+    }
+
+    /// Restates the answers as a first route wish the person can edit. It names only
+    /// what was asked; the planner still decides what available paths allow.
+    static func suggestedWish(for draft: Draft, language: AppLanguage) -> String {
+        let de = language == .german
+        let persona = draft.persona
+        let hike = switch persona.experience {
+        case .beginner: de ? "Leichte Rundwanderung" : "Easy loop hike"
+        case .veryActive: de ? "Sportliche Rundwanderung" : "Challenging loop hike"
+        default: de ? "Schöne Rundwanderung" : "Scenic loop hike"
+        }
+        var parts = [hike]
+        if let range = draft.comfortRange {
+            let low = Int(range.minimum), high = Int(range.maximum)
+            switch range.unit {
+            case .kilometers: parts.append(de ? "etwa \(low)–\(high) km" : "about \(low)–\(high) km")
+            case .hours: parts.append(de ? "etwa \(low)–\(high) Stunden" : "about \(low)–\(high) hours")
+            }
+        }
+        let companions: [(TrailPersona.Companion, String, String)] = [
+            (.dog, "mit Hund", "with my dog"), (.children, "mit Kindern", "with kids"),
+            (.partner, "zu zweit", "for two"), (.group, "mit Freunden", "with friends")
+        ]
+        parts += companions.filter { persona.companions.contains($0.0) }.map { de ? $0.1 : $0.2 }
+        let highlights = Draft.RequestedExperience.allCases
+            .filter { draft.requestedExperiences?.contains($0) == true }
+            .map { wishPhrase($0, german: de) }
+        if !highlights.isEmpty {
+            let joined = highlights.count == 1 ? highlights[0]
+                : highlights.dropLast().joined(separator: ", ") + (de ? " und " : " and ") + highlights[highlights.count - 1]
+            parts.append((de ? "mit " : "with ") + joined)
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    private static func wishPhrase(_ experience: Draft.RequestedExperience, german de: Bool) -> String {
+        switch experience {
+        case .viewpoints: de ? "Aussicht" : "views"
+        case .forest: de ? "viel Wald" : "lots of forest"
+        case .quietNature: de ? "ruhiger Natur" : "quiet nature"
+        case .waterfalls: de ? "Wasserfall" : "a waterfall"
+        case .peaks: de ? "Gipfel" : "a summit"
+        case .lakes: de ? "See" : "a lake"
+        case .huts: de ? "Hütteneinkehr" : "a hut stop"
+        case .landmarks: de ? "Sehenswürdigkeiten" : "landmarks"
+        }
+    }
+
+    // MARK: - Navigation
 
     private var pageTransition: AnyTransition {
         guard !reduceMotion else { return .opacity }
@@ -786,33 +992,84 @@ struct OnboardingView: View {
         )
     }
 
-    private var displayedBody: String {
-        guard currentPage.step == .onlinePlanning, isGerman else { return currentPage.body }
-        return "Damit aus deinen Worten eine echte Route wird, arbeiten drei Dienste zusammen."
-    }
-
-    private var displayedTitle: String {
-        switch currentPage.step {
-        case .onlinePlanning:
-            isGerman ? "Einmal erlauben, dann einfach planen." : currentPage.title
-        case .distance:
-            switch draft.activity {
-            case .hiking: "What feels like a comfortable hiking day?"
-            case .trailRunning: "What feels like a comfortable trail-running day?"
-            case .biking: "What feels like a comfortable ride?"
-            case nil: currentPage.title
-            }
-        case .effort:
-            switch draft.activity {
-            case .hiking: "Your hiking day is taking shape."
-            case .trailRunning: "Your trail-running day is taking shape."
-            case .biking: "Your riding day is taking shape."
-            case nil: currentPage.title
-            }
-        default:
-            currentPage.title
+    /// Single-choice questions move on after a short beat, except with VoiceOver,
+    /// where an unexpected page change would move focus away from the answer.
+    private func advanceSoon() {
+        guard !voiceOverEnabled else { return }
+        advanceTask?.cancel()
+        let step = currentStep
+        advanceTask = Task {
+            try? await Task.sleep(for: .milliseconds(380))
+            guard !Task.isCancelled, currentStep == step else { return }
+            moveForward()
         }
     }
+
+    private func moveForward() {
+        guard selectedPage < steps.count - 1 else { return }
+        move(to: selectedPage + 1)
+    }
+
+    private func moveBack() {
+        guard selectedPage > 0 else { return }
+        // After Skip, Back returns to the welcome screen rather than the skipped questions.
+        if currentStep == .firstRoute, didSkipToFirstRoute {
+            didSkipToFirstRoute = false
+            move(to: 0)
+            return
+        }
+        move(to: selectedPage - 1)
+    }
+
+    private func move(to index: Int) {
+        advanceTask?.cancel()
+        focusedField = nil
+        direction = index < selectedPage ? -1 : 1
+        if steps[index] == .account { accountState = .idle }
+        withAnimation(reduceMotion ? nil : .snappy) {
+            selectedPage = index
+        }
+        onProgress?(draft, steps[index])
+    }
+
+    private func updateDraft(_ mutation: (inout Draft) -> Void) {
+        mutation(&draft)
+        onProgress?(draft, currentStep)
+    }
+
+    private func toggleCompanion(_ companion: TrailPersona.Companion) {
+        updateDraft {
+            if companion == .solo {
+                $0.persona.companions = $0.persona.companions.contains(.solo) ? [] : [.solo]
+            } else {
+                $0.persona.companions.remove(.solo)
+                $0.persona.companions.formSymmetricDifference([companion])
+            }
+        }
+    }
+
+    private func toggleExperience(_ experience: Draft.RequestedExperience) {
+        updateDraft {
+            var selections = $0.requestedExperiences ?? []
+            if selections.contains(experience) {
+                selections.remove(experience)
+            } else if selections.count < 3 {
+                selections.insert(experience)
+            }
+            $0.requestedExperiences = selections
+        }
+    }
+
+    private func commitPreferences(firstRoute: OnboardingFirstRoute?) {
+        advanceTask?.cancel()
+        appModel.pendingFirstRoute = firstRoute
+        onCompleteDraft?(draft)
+        if onCompleteDraft == nil {
+            isComplete = true
+        }
+    }
+
+    // MARK: - Comfort
 
     static func distanceOptions(for activity: ActivityType?) -> [Double] {
         switch activity {
@@ -840,181 +1097,24 @@ struct OnboardingView: View {
         Draft.ComfortRange(minimum: 4, maximum: 6, unit: .hours)
     ]
 
+    /// The first route wish is a hike unless an earlier profile chose another activity.
     private var comfortRanges: [Draft.ComfortRange] {
         switch comfortUnit {
-        case .kilometers: Self.comfortDistanceRanges(for: draft.activity)
+        case .kilometers: Self.comfortDistanceRanges(for: draft.activity ?? .hiking)
         case .hours: Self.comfortDurationRanges
         }
     }
 
     private var experienceColumns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible())]
-        }
-        return [GridItem(.flexible()), GridItem(.flexible())]
+        dynamicTypeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible()), GridItem(.flexible())]
     }
 
     private func localizedComfortLabel(_ range: Draft.ComfortRange) -> String {
-        guard locale.language.languageCode?.identifier == "de", range.unit == .hours else { return range.label }
+        guard isGerman, range.unit == .hours else { return range.label }
         return "\(Int(range.minimum))–\(Int(range.maximum)) Stunden"
     }
 
-    private var soFarSummary: String {
-        if locale.language.languageCode?.identifier == "de" {
-            var parts: [String] = []
-            if let activity = draft.activity {
-                switch activity {
-                case .hiking: parts.append("Wandern")
-                case .trailRunning: parts.append("Trailrunning")
-                case .biking: parts.append("Radfahren")
-                }
-            }
-            if let range = draft.comfortRange { parts.append("etwa \(localizedComfortLabel(range))") }
-            if let shape = draft.routeShape { parts.append(shape == .loop ? "meist eine Rundtour" : "meist eine Streckentour") }
-            if let experiences = draft.requestedExperiences, !experiences.isEmpty {
-                parts.append("Wünsche: " + experiences.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.experience($0) }.joined(separator: ", "))
-            }
-            if let avoidances = draft.softAvoidances, !avoidances.isEmpty {
-                parts.append("möglichst vermeiden: " + avoidances.sorted { $0.rawValue < $1.rawValue }.map { OnboardingGermanCopy.avoidance($0) }.joined(separator: ", "))
-            }
-            return parts.isEmpty ? "Bisher: keine Vorgaben. Deine Routenanfrage entscheidet." : "Bisher: " + parts.joined(separator: ", ") + "."
-        }
-        var fragments: [String] = []
-
-        if let activity = draft.activity {
-            fragments.append(activity.rawValue.lowercased())
-        }
-        if let comfortRange = draft.comfortRange {
-            fragments.append("around \(comfortRange.label)")
-        }
-        if let routeShape = draft.routeShape {
-            fragments.append(routeShape == .loop ? "usually a loop" : "usually point to point")
-        }
-        if let experiences = draft.requestedExperiences, !experiences.isEmpty {
-            let names = experiences.sorted { $0.rawValue < $1.rawValue }.map(\.summaryTitle)
-            fragments.append("\(formattedList(names)) requested")
-        }
-        if let avoidances = draft.softAvoidances, !avoidances.isEmpty {
-            let names = avoidances.sorted { $0.rawValue < $1.rawValue }.map { $0.title.lowercased() }
-            fragments.append("leaning away from \(formattedList(names)) when possible")
-        }
-
-        guard !fragments.isEmpty else {
-            return "So far: no defaults added. Your route request will lead."
-        }
-        return "So far: \(fragments.joined(separator: ", "))."
-    }
-
-    private func formattedList(_ values: [String]) -> String {
-        switch values.count {
-        case 0: return ""
-        case 1: return values[0]
-        case 2: return "\(values[0]) and \(values[1])"
-        default:
-            return values.dropLast().joined(separator: ", ") + ", and " + (values.last ?? "")
-        }
-    }
-
-    private func moveForward() {
-        guard selectedPage < Self.pages.count - 1 else {
-            commitPreferences()
-            return
-        }
-        direction = 1
-        let nextIndex = selectedPage + 1
-        withAnimation(reduceMotion ? nil : .snappy) {
-            selectedPage = nextIndex
-        }
-        onProgress?(draft, Self.pages[nextIndex].step)
-    }
-
-    private func moveBack() {
-        guard selectedPage > 0 else { return }
-        direction = -1
-        let previousIndex = selectedPage - 1
-        withAnimation(reduceMotion ? nil : .snappy) {
-            selectedPage = previousIndex
-        }
-        onProgress?(draft, Self.pages[previousIndex].step)
-    }
-
-    private func edit(_ step: Step) {
-        guard let targetIndex = Self.pages.firstIndex(where: { $0.step == step }) else { return }
-        direction = targetIndex < selectedPage ? -1 : 1
-        withAnimation(reduceMotion ? nil : .snappy) {
-            selectedPage = targetIndex
-        }
-        onProgress?(draft, step)
-    }
-
-    private func updateDraft(_ mutation: (inout Draft) -> Void) {
-        mutation(&draft)
-        onProgress?(draft, currentPage.step)
-    }
-
-    private func selectActivity(_ activity: ActivityType?) {
-        updateDraft {
-            if $0.activity != activity, $0.comfortRange?.unit == .kilometers {
-                $0.comfortRange = nil
-                $0.distanceKilometers = nil
-            }
-            $0.activity = activity
-        }
-    }
-
-    private func toggleAvoidance(_ avoidance: Draft.SoftAvoidance) {
-        updateDraft {
-            var selections = $0.softAvoidances ?? []
-            if selections.contains(avoidance) {
-                selections.remove(avoidance)
-            } else {
-                selections.insert(avoidance)
-            }
-            $0.softAvoidances = selections
-        }
-    }
-
-    private func toggleExperience(_ experience: Draft.RequestedExperience) {
-        updateDraft {
-            var selections = $0.requestedExperiences ?? []
-            if selections.contains(experience) {
-                selections.remove(experience)
-            } else if selections.count < 3 {
-                selections.insert(experience)
-            }
-            $0.requestedExperiences = selections
-        }
-    }
-
-    private func commitPreferences() {
-        onCompleteDraft?(draft)
-        if onCompleteDraft == nil {
-            isComplete = true
-        }
-    }
-
-    private func activitySubtitle(_ activity: ActivityType) -> String {
-        switch activity {
-        case .hiking: "Walks, day hikes and mountain routes"
-        case .trailRunning: "Faster routes shaped for time or distance"
-        case .biking: "Longer rides using the biking profile"
-        }
-    }
-
-    private func activityID(_ activity: ActivityType) -> String {
-        switch activity {
-        case .hiking: "hiking"
-        case .trailRunning: "trail-running"
-        case .biking: "biking"
-        }
-    }
-
-    private func interestID(_ experience: Draft.RequestedExperience) -> String {
-        experience == .viewpoints ? "views" : experience.rawValue
-    }
-
-    /// Describes the option by its tier within the activity's ranges, so the
-    /// three options always read shorter, steady and longer.
+    /// Describes the option by its tier, so the three options read shorter, steady and longer.
     private func comfortSubtitle(_ range: Draft.ComfortRange, in ranges: [Draft.ComfortRange]) -> String {
         let tier = ranges.firstIndex(of: range) ?? 0
         switch range.unit {
@@ -1039,21 +1139,95 @@ struct OnboardingView: View {
         case .hours: "onboarding.duration.\(Int(range.maximum))"
         }
     }
+}
 
-    private func unknownChoice(
-        isSelected: Bool,
-        accessibilityID: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        OnboardingChoiceRow(
-            title: "I don’t know yet",
-            subtitle: "Add no default—use only what I ask for",
-            symbol: "questionmark",
-            isSelected: isSelected,
-            accessibilityID: accessibilityID,
-            accessibilityHint: "Stores no preference. You can change this later.",
-            action: action
-        )
+/// English source copy for the persona questions; German comes from the string catalog.
+enum OnboardingPersonaCopy {
+    static func title(_ goal: TrailPersona.Goal) -> String {
+        switch goal {
+        case .weekendTours: "Weekend tours"
+        case .travel: "Trips and holidays"
+        case .family: "Family time"
+        case .fitness: "Staying fit"
+        case .discoverNearby: "Discovering nearby"
+        }
+    }
+
+    static func subtitle(_ goal: TrailPersona.Goal) -> String {
+        switch goal {
+        case .weekendTours: "Get out of the routine"
+        case .travel: "Trails wherever you travel"
+        case .family: "Outings everyone can enjoy"
+        case .fitness: "Moving regularly"
+        case .discoverNearby: "Corners you don’t know yet"
+        }
+    }
+
+    static func symbol(_ goal: TrailPersona.Goal) -> String {
+        switch goal {
+        case .weekendTours: "sun.max.fill"
+        case .travel: "suitcase.rolling.fill"
+        case .family: "figure.2.and.child.holdinghands"
+        case .fitness: "heart.fill"
+        case .discoverNearby: "binoculars.fill"
+        }
+    }
+
+    static func title(_ level: TrailPersona.ExperienceLevel) -> String {
+        switch level {
+        case .beginner: "I’m just starting"
+        case .occasional: "Now and then"
+        case .regular: "Regularly"
+        case .veryActive: "Often, and I like it long"
+        }
+    }
+
+    static func subtitle(_ level: TrailPersona.ExperienceLevel) -> String {
+        switch level {
+        case .beginner: "Easy, doable paths first"
+        case .occasional: "A few times a year"
+        case .regular: "Several times a month"
+        case .veryActive: "Elevation is welcome"
+        }
+    }
+
+    static func symbol(_ level: TrailPersona.ExperienceLevel) -> String {
+        switch level {
+        case .beginner: "leaf.fill"
+        case .occasional: "figure.walk"
+        case .regular: "figure.hiking"
+        case .veryActive: "mountain.2.fill"
+        }
+    }
+
+    static func title(_ companion: TrailPersona.Companion) -> String {
+        switch companion {
+        case .solo: "On my own"
+        case .partner: "With my partner"
+        case .children: "With kids"
+        case .dog: "With my dog"
+        case .group: "With friends"
+        }
+    }
+
+    static func subtitle(_ companion: TrailPersona.Companion) -> String {
+        switch companion {
+        case .solo: "At my own pace"
+        case .partner: "Out together"
+        case .children: "Family outings"
+        case .dog: "Out on four paws"
+        case .group: "Out as a group"
+        }
+    }
+
+    static func symbol(_ companion: TrailPersona.Companion) -> String {
+        switch companion {
+        case .solo: "figure.hiking"
+        case .partner: "figure.2"
+        case .children: "figure.and.child.holdinghands"
+        case .dog: "dog.fill"
+        case .group: "person.3.fill"
+        }
     }
 }
 
@@ -1064,6 +1238,7 @@ private struct OnboardingPreviewHost: View {
         OnboardingView(isComplete: $isComplete)
             .environment(TrailTheme())
             .environment(AppModel())
+            .environment(AppLanguageController())
     }
 }
 

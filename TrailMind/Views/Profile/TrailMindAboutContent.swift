@@ -17,7 +17,7 @@ struct TrailMindAboutCredit: Identifiable, Equatable, Sendable {
 
 enum TrailMindPermissionCopy {
     static let locationWhenInUse =
-        "Wanderful uses your location once when you plan a route from where you are, to start the route there. During active Route Guidance it uses your precise location, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
+        "Wanderful uses your location once when you plan a route near you or from where you are, to start the route there. During active Route Guidance it uses your precise location, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
     static let microphone =
         "Wanderful uses the microphone to turn your spoken route request into text."
     static let appleSpeechServerDisclosure =
@@ -72,7 +72,17 @@ enum TrailMindAboutContent {
         )
     ]
 
-    static let dataFlowItems = [
+    /// Lists the weather flow only while route weather is switched on, so About never
+    /// describes a request the app does not make.
+    static var dataFlowItems: [TrailMindAboutItem] {
+        TrailMindBackendConfiguration.routeWeatherEnabled()
+            ? allDataFlowItems
+            : allDataFlowItems.filter { $0.id != routeWeatherDataFlowID }
+    }
+
+    static let routeWeatherDataFlowID = "about.data.weather"
+
+    static let allDataFlowItems = [
         TrailMindAboutItem(
             id: "about.data.promptParsing",
             title: "Your route request",
@@ -82,7 +92,7 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: "about.data.deviceLocation",
             title: "Device location",
-            detail: "When you plan a route From here, Wanderful reads your location once and sends it as the route start to the planning and routing services. During active Route Guidance, Wanderful uses your precise location to show position and progress, including during screen lock and app changes. Pause or end guidance to stop updates. No location track is stored or sent by Wanderful. If the app is terminated, reopen it and resume guidance manually.",
+            detail: "When you plan a route near you, with From here or as your first route after setup, Wanderful reads your location once and sends it as the route start to the planning and routing services. During active Route Guidance, Wanderful uses your precise location to show position and progress, including during screen lock and app changes. Pause or end guidance to stop updates. No location track is stored or sent by Wanderful. If the app is terminated, reopen it and resume guidance manually.",
             symbol: "location.fill"
         ),
         TrailMindAboutItem(
@@ -96,6 +106,12 @@ enum TrailMindAboutContent {
             title: "Place photos",
             detail: "Opening route stops can send mapped place identifiers and photo file names to Wikidata and Wikimedia Commons. Images load from Wikimedia servers; these services receive your network address. Photos do not confirm current access or route conditions.",
             symbol: "photo"
+        ),
+        TrailMindAboutItem(
+            id: routeWeatherDataFlowID,
+            title: "Route weather",
+            detail: "When you open the weather for a route with a planned start, Wanderful asks Apple Weather for an hourly forecast at the start, halfway point and finish of the route for your trip window, and for sunrise and sunset at the start. Apple receives those coordinates and times; your request text and profile are not sent. Forecasts can change; check official warnings before setting off.",
+            symbol: "cloud.sun.fill"
         ),
         TrailMindAboutItem(
             id: "about.data.savedRoutes",

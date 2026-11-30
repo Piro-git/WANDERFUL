@@ -65,7 +65,7 @@ Debug, parallel testing off.
 
 ## Remaining
 
-Rerun the unchanged StoreKit cases with iOS Simulator 26.6 or newer and a compatible Xcode. Apple lists a simulator test-environment connection fix in the [iOS 26.6 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-26_6-release-notes?language=objc). Separately, the Release binary still contains the `--trailmind-ui-testing` string from production views (`SuperwallOnboardingClient`, `RouteCardStopPhoto`, `RouteDetailView`), so the verifier's `release_composition_markers` check fails on `main` as well.
+Rerun the unchanged StoreKit cases with iOS Simulator 26.6 or newer and a compatible Xcode. Apple lists a simulator test-environment connection fix in the [iOS 26.6 release notes](https://developer.apple.com/documentation/ios-ipados-release-notes/ios-ipados-26_6-release-notes?language=objc). The `--trailmind-ui-testing` string in the Release binary was removed by PR #66 (`docs/handoff/release-ui-test-marker.md`); the verifier's `release_composition_markers` check passes since then.
 
 ## Repeat verification
 

@@ -14,6 +14,8 @@ final class AppModel {
     var isHikingProfileStateLoaded: Bool
     var hikingProfileStatusMessage: String?
     var hikingProfileRecoveryRequired = false
+    /// The first route wish from onboarding; Plan starts it once and clears it.
+    var pendingFirstRoute: OnboardingFirstRoute?
 
     init(
         savedRoutes: SavedRoutesModel = SavedRoutesModel(),
@@ -165,6 +167,8 @@ final class AppModel {
         compatible.avoidsSteepClimbs = false
         compatible.interests = []
         updatePreferences(compatible)
+        // The onboarding persona belongs to the same local profile.
+        TrailPersonaStore.clear()
     }
 }
 

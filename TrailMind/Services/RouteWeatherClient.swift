@@ -1,53 +1,103 @@
+import CoreLocation
 import Foundation
-import CryptoKit
+import WeatherKit
 
 protocol RouteWeatherProviding {
     func forecast(route: TrailRoute, start: Date) async throws -> RouteWeather
 }
 
+/// Route forecast from Apple WeatherKit on the device. Only the three sampled route
+/// coordinates and the trip window reach Apple; no prompt, profile or backend is involved.
 struct RouteWeatherClient: RouteWeatherProviding {
-    private let baseURL: URL?
-    private let session: URLSession
-    private let authorizer: any RouteSessionAuthorizing
-    init(baseURL: URL? = TrailMindBackendConfiguration.baseURL(), session: URLSession = .shared,
-         authorizer: (any RouteSessionAuthorizing)? = nil) {
-        self.baseURL = baseURL
-        self.session = session
-        self.authorizer = authorizer ?? TrailMindBackendSecurity.makeSessionAuthorizer(baseURL: baseURL)
+    private let service: WeatherService
+
+    init(service: WeatherService = .shared) {
+        self.service = service
     }
+
     func forecast(route: TrailRoute, start: Date) async throws -> RouteWeather {
-        guard let baseURL, route.path.count >= 2, route.path.count <= 20_000,
-              route.durationHours.isFinite, route.durationHours > 0 else { throw CocoaError(.featureUnsupported) }
-        let geometry = try JSONSerialization.data(withJSONObject: route.path.map { [$0.longitude, $0.latitude] })
-        guard geometry.count <= 500_000, let geometryJSON = String(data: geometry, encoding: .utf8) else { throw CocoaError(.featureUnsupported) }
-        let digest = SHA256.hash(data: geometry).map { String(format: "%02x", $0) }.joined()
-        let body = try JSONSerialization.data(withJSONObject: ["version": 1, "geometryJSON": geometryJSON,
-            "durationHours": route.durationHours, "plannedStartAt": ISO8601DateFormatter().string(from: start)])
-        for attempt in 0...1 {
-            try Task.checkCancellation()
-            let authorization = try await authorizer.authorization(cost: 1)
-            var request = URLRequest(url: baseURL.appendingPathComponent("api/route-weather"))
-            request.httpMethod = "POST"; request.httpBody = body; request.timeoutInterval = 20
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("TrailMindRouteSession \(authorization.token)", forHTTPHeaderField: "Authorization")
-            request.setValue(authorization.requestID.uuidString, forHTTPHeaderField: "X-TrailMind-Request-ID")
-            let (data, response) = try await BoundedRouteHTTPTransport(session: session, limits: RouteTransportLimits(
-                maximumSuccessBodyBytes: 16_384, maximumErrorBodyBytes: 2048, maximumPaths: 1,
-                maximumCoordinatesPerPath: 1, maximumInstructionsPerPath: 1, maximumPathDetailsPerPath: 1,
-                maximumAbsoluteElevationMeters: 1), rejectsRedirects: true).data(for: request)
-            try Task.checkCancellation()
-            guard let http = response as? HTTPURLResponse else { throw CocoaError(.coderReadCorrupt) }
-            if http.statusCode == 401 {
-                await authorizer.invalidate(token: authorization.token)
-                let error = try? JSONDecoder().decode(SessionError.self, from: data)
-                if attempt == 0, error?.error.code == "route_session_expired" { continue }
-            }
-            guard http.statusCode == 200 else { throw CocoaError(.featureUnsupported) }
-            let forecast = try JSONDecoder().decode(RouteWeather.self, from: data)
-            try forecast.validate(digest: digest, start: start, duration: route.durationHours)
-            return forecast
+        let now = Date.now
+        let duration = route.durationHours
+        if let state = RouteWeatherPlan.precheck(start: start, durationHours: duration, now: now) {
+            return .unavailable(state, start: start, durationHours: duration, now: now)
         }
-        throw CocoaError(.featureUnsupported)
+        let samples = RouteWeatherPlan.samplePoints(path: route.path)
+        guard samples.count == RouteWeatherPlan.sampleFractions.count else {
+            return .unavailable(.unavailable, start: start, durationHours: duration, now: now)
+        }
+        let window = RouteWeatherPlan.hourWindow(start: start, durationHours: duration)
+
+        let attribution = try await service.attribution
+        var forecasts: [Double: [RouteWeather.Conditions]] = [:]
+        var points: [RouteWeather.Point] = []
+        var updated: [Date] = [], expires: [Date] = []
+        for (fraction, point) in samples {
+            try Task.checkCancellation()
+            let hourly = try await service.weather(
+                for: CLLocation(latitude: point.latitude, longitude: point.longitude),
+                including: .hourly(startDate: window.start, endDate: window.end)
+            )
+            let conditions = hourly.forecast.map(Self.conditions)
+            guard let value = RouteWeatherPlan.point(fraction: fraction, location: point, start: start,
+                                                     durationHours: duration, conditions: conditions) else {
+                return .unavailable(.outsideHorizon, start: start, durationHours: duration, now: now)
+            }
+            forecasts[fraction] = conditions
+            points.append(value)
+            updated.append(hourly.metadata.date)
+            expires.append(hourly.metadata.expirationDate)
+        }
+        guard let hours = RouteWeatherPlan.timeline(start: start, durationHours: duration, forecasts: forecasts) else {
+            return .unavailable(.outsideHorizon, start: start, durationHours: duration, now: now)
+        }
+        return RouteWeather(
+            state: .available,
+            plannedStartAt: start,
+            durationHours: duration,
+            checkedAt: now,
+            windowEnd: start.addingTimeInterval(duration * 3600),
+            source: RouteWeather.Source(
+                serviceName: attribution.serviceName,
+                legalPageURL: attribution.legalPageURL,
+                markLightURL: attribution.combinedMarkLightURL,
+                markDarkURL: attribution.combinedMarkDarkURL
+            ),
+            hours: hours,
+            points: points,
+            daylight: await daylight(at: samples[0].point, start: start),
+            updatedAt: updated.min(),
+            expiresAt: expires.min()
+        )
     }
-    private struct SessionError: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }
+
+    /// Sunrise and sunset for the start day at the start point. Optional: the trip forecast
+    /// stays usable when the daily forecast cannot be loaded.
+    private func daylight(at point: GeoPoint, start: Date) async -> RouteWeather.Daylight? {
+        guard let daily = try? await service.weather(
+            for: CLLocation(latitude: point.latitude, longitude: point.longitude),
+            including: .daily(startDate: start.addingTimeInterval(-86_400), endDate: start.addingTimeInterval(86_400))
+        ), let day = daily.forecast.last(where: { $0.date <= start }) else { return nil }
+        return .init(sunrise: day.sun.sunrise, sunset: day.sun.sunset)
+    }
+
+    private static func conditions(_ hour: HourWeather) -> RouteWeather.Conditions {
+        let kind: RouteWeather.PrecipitationKind = switch hour.precipitation {
+        case .none: .none
+        case .rain: .rain
+        case .snow: .snow
+        default: .mixed
+        }
+        let wind = hour.wind.speed.converted(to: .kilometersPerHour).value
+        return .init(
+            date: hour.date,
+            temperatureC: hour.temperature.converted(to: .celsius).value,
+            precipitationChance: hour.precipitationChance,
+            precipitationMm: hour.precipitationAmount.converted(to: .millimeters).value,
+            precipitation: kind,
+            windKmh: wind,
+            gustKmh: hour.wind.gust?.converted(to: .kilometersPerHour).value ?? wind,
+            uvIndex: hour.uvIndex.value,
+            symbolName: hour.symbolName
+        )
+    }
 }
