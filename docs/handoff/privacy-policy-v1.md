@@ -99,3 +99,13 @@ page links to `/datenschutz` (except explicit `lang="de"` language links).
 
 Fetch this task branch, preserve existing work, inspect its commit and read this
 file before editing. Main is ahead by PR #66 (unrelated); not merged in.
+
+## Final re-check, 2026-11-30
+
+A third review (Claude Sonnet) confirmed the fixes and found three overstated live sentences, now corrected in German and English:
+- The rate-limit IP value is an unsalted SHA-256, so it is described as a pseudonymised hash of the connection address, not as non-reversible.
+- The transfer-basis sentence covers only Vercel and Google; Wikimedia photos and Google search suggestions are direct app connections under the providers' own terms.
+- Superwall also receives the IP address.
+- Gemini: the live text says plainly that the free tier is in use and that Google may use the content to improve its products. When the paid tier is active, publish the draft paragraph and remove that sentence.
+
+Deploy path confirmed: Vercel project `wanderful-site` publishes `wanderful-landing-trail-buddy/site` from `main`; a merge that changes `site/` deploys to getwanderful.app automatically.
