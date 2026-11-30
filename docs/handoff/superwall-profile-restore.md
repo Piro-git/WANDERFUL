@@ -13,7 +13,9 @@
 ## Verification
 
 - Swift type checking passed for the changed app source against the pinned iOS Simulator SDK and Superwall package. The string catalog parses and the patch passes `git diff --check`.
-- Full Xcode verification is pending. The Mac has less than the requested 8 GiB free build minimum. Re-run Debug and Release simulator builds, the full unit target, and the 56 critical-path and route-variant UI cases.
+- 2026-11-30 verification on this head with `origin/main` (`1a45d4e`) merged locally: full unit target 1,164 run, only the 3 known iOS Simulator 26.5 StoreKit failures; critical-path UI tests 52/52 (one case first timed out on an overloaded Mac and passed on rerun).
+- Pre-merge reviews (Claude Opus, Claude Sonnet): merge, nothing blocking. Follow-ups applied afterwards: Superwall's own restore-failed alert is worded in the launch interface language (German or English) via `SuperwallConfiguration.options()`, passed at every `Superwall.configure` call; someone with active Premium is never told a restore failed; a non-gated paywall that fails to load no longer blocks the route.
+- Still for the owner in Sandbox/TestFlight: purchase, cancel, restore with no purchase, restore offline, expiry and revoke. Superwall restore reads `Transaction.all` only and never calls `AppStore.sync()`; check restore on a freshly set-up phone.
 
 ## Owner launch work
 

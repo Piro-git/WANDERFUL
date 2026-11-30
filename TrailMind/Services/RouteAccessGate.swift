@@ -48,7 +48,7 @@ final class RouteAccessGate {
                      isAutomation: Bool = SuperwallConfiguration.isAutomation()) {
         #if canImport(SuperwallKit)
         if let publicAPIKey, !isAutomation {
-            Superwall.configure(apiKey: publicAPIKey)
+            Superwall.configure(apiKey: publicAPIKey, options: SuperwallConfiguration.options())
             self.init(paywall: Self.superwallPaywall)
             return
         }
@@ -121,7 +121,9 @@ final class RouteAccessGate {
                 }
                 handler.onDismiss { info, result in
                     MainActor.assumeIsolated {
-                        if info.closeReason == .webViewFailedToLoad {
+                        // A non-gated paywall that fails to load still opens the route
+                        // through the feature block.
+                        if info.closeReason == .webViewFailedToLoad, info.featureGatingBehavior == .gated {
                             complete(.unavailable)
                         } else if result == .declined, info.featureGatingBehavior == .gated,
                                   info.closeReason != .forNextPaywall {
@@ -140,12 +142,14 @@ final class RouteAccessGate {
             },
             restore: {
                 let sdk = Superwall.shared
-                guard sdk.configurationStatus != .failed else { return .unavailable }
+                // Someone whose Premium is already active is never told a restore failed.
+                guard sdk.configurationStatus != .failed else {
+                    return hasActiveSuperwallEntitlement() ? .restored : .unavailable
+                }
                 let result = await sdk.restorePurchases()
-                let hasAccess = hasActiveSuperwallEntitlement()
-                if result == .restored, hasAccess { return .restored }
+                if hasActiveSuperwallEntitlement() { return .restored }
 
-                guard sdk.configurationStatus == .configured, !hasAccess else { return .unavailable }
+                guard sdk.configurationStatus == .configured else { return .unavailable }
                 switch result {
                 case .restored, .failed(nil): return .noActivePurchase
                 case .failed: return .unavailable
