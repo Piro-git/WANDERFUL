@@ -54,7 +54,9 @@ test('cost and concurrency ceilings keep their former values unless the operator
   assert.equal(dynamicResearchConcurrencyCeiling({}),2);
   assert.equal(dynamicResearchConcurrencyCeiling({DYNAMIC_RESEARCH_CONCURRENCY_CEILING:'4'}),4);
   assert.equal(dynamicResearchConcurrencyCeiling({DYNAMIC_RESEARCH_CONCURRENCY_CEILING:'20'}),20);
-  for (const value of ['0','21','2.5','many','']) assert.throws(()=>dynamicResearchConcurrencyCeiling({DYNAMIC_RESEARCH_CONCURRENCY_CEILING:value}));
+  for (const value of ['0','21','2.5','many']) assert.throws(()=>dynamicResearchConcurrencyCeiling({DYNAMIC_RESEARCH_CONCURRENCY_CEILING:value}));
+  // Empty means unset, like the other optional integers.
+  assert.equal(dynamicResearchConcurrencyCeiling({DYNAMIC_RESEARCH_CONCURRENCY_CEILING:''}),2);
 });
 
 for (const [scope, factory, leaseMs] of [['route',createRouteSessionAuthorizer,180000],['intent',createIntentSessionAuthorizer,60000]]) {

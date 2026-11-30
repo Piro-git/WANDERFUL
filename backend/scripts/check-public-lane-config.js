@@ -32,7 +32,13 @@ export function parseEnvFile(text) {
     if (Object.hasOwn(env, match[1])) throw new Error(`env_file_line_${index + 1}_duplicate_key`);
     let value = match[2];
     if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]) {
+      const quote = value[0];
       value = value.slice(1, -1);
+      // `vercel env pull` writes multi-line values such as PEM certificates with \n escapes.
+      if (quote === '"') value = value.replace(/\\n/g, "\n");
+    } else {
+      // An unquoted value ends at an inline comment, as in dotenv files.
+      value = value.replace(/\s+#.*$/, "");
     }
     env[match[1]] = value;
   }

@@ -63,8 +63,10 @@ export function dynamicResearchCostCeiling(env) {
 
 // Largest value ROUTE_GLOBAL_MAX_CONCURRENCY / INTENT_GLOBAL_MAX_CONCURRENCY may take.
 export function dynamicResearchConcurrencyCeiling(env) {
+  // An empty value means "not set", like the other optional integers in productionConfiguration.js.
+  const configured = env.DYNAMIC_RESEARCH_CONCURRENCY_CEILING;
   return boundedInteger(
-    env.DYNAMIC_RESEARCH_CONCURRENCY_CEILING ?? DEFAULT_DYNAMIC_RESEARCH_CONCURRENCY_CEILING,
+    configured === undefined || configured === "" ? DEFAULT_DYNAMIC_RESEARCH_CONCURRENCY_CEILING : configured,
     1,
     MAXIMUM_DYNAMIC_RESEARCH_CONCURRENCY_CEILING
   );

@@ -117,3 +117,11 @@ test('a database CA pair is validated when present', (t) => {
   assert.equal(runPublicLaneChecks({...withCa, APP_ATTEST_DATABASE_CA_SHA256: '0'.repeat(64)}).find((item) => item.id === 'database.ca_material').status, 'fail');
   assert.equal(formatReport(report).failed, 0);
 });
+
+test('env files from vercel env pull keep multi-line values and drop inline comments', () => {
+  const parsed = parseEnvFile('PEM="line one\\nline two"\nRAW=\'keep\\nas is\'\nLIMIT=200 # owner note\nHASH=a#b\n');
+  assert.equal(parsed.PEM, 'line one\nline two');
+  assert.equal(parsed.RAW, 'keep\\nas is');
+  assert.equal(parsed.LIMIT, '200');
+  assert.equal(parsed.HASH, 'a#b');
+});
