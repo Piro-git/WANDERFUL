@@ -1,3 +1,4 @@
+import Security
 import XCTest
 @testable import TrailMind
 
@@ -131,6 +132,164 @@ final class RouteAccessGateTests: XCTestCase {
         XCTAssertEqual(disabledResult, .unavailable)
     }
 
+    // MARK: Free first route
+
+    func testFirstRouteOpensFreeAndIsClaimedWithoutContactingPaywall() {
+        let paywall = PaywallStub()
+        let claims = InMemoryFreeRouteClaimStore()
+        let gate = paywall.makeGate(claims: claims)
+        let opened = Counter()
+        let route = TestRouteFixtures.luneburgLoop
+        XCTAssertTrue(gate.offersFreeRoute)
+
+        gate.open(route) { opened.value += 1 }
+
+        XCTAssertEqual(opened.value, 1)
+        XCTAssertTrue(paywall.attempts.isEmpty)
+        XCTAssertEqual(claims.claimedRouteID, route.id)
+        XCTAssertEqual(gate.claimedRouteID, route.id)
+        XCTAssertFalse(gate.offersFreeRoute)
+        XCTAssertFalse(gate.isPresenting)
+        XCTAssertNil(gate.failure)
+    }
+
+    func testClaimedRouteOpensAgainWithoutPaywall() {
+        let paywall = PaywallStub()
+        let claims = InMemoryFreeRouteClaimStore()
+        let gate = paywall.makeGate(claims: claims)
+        let opened = Counter()
+        let route = TestRouteFixtures.luneburgLoop
+
+        gate.open(route) { opened.value += 1 }
+        gate.open(route) { opened.value += 1 }
+        gate.open(route) { opened.value += 1 }
+
+        XCTAssertEqual(opened.value, 3)
+        XCTAssertTrue(paywall.attempts.isEmpty)
+        XCTAssertEqual(claims.saveCount, 1)
+    }
+
+    func testSecondDifferentRouteGoesThroughPaywallAndKeepsFirstClaim() {
+        let paywall = PaywallStub()
+        let claims = InMemoryFreeRouteClaimStore()
+        let gate = paywall.makeGate(claims: claims)
+        let opened = Counter()
+        let first = TestRouteFixtures.luneburgLoop
+        let second = TestRouteFixtures.sunsetRidge
+        XCTAssertNotEqual(first.id, second.id)
+
+        gate.open(first) { opened.value += 1 }
+        gate.open(second) { opened.value += 1 }
+
+        XCTAssertEqual(opened.value, 1)
+        XCTAssertEqual(paywall.attempts.map(\.routeID), [second.id])
+        XCTAssertEqual(paywall.attempts.map(\.freeRouteUsed), [true])
+        XCTAssertTrue(gate.isPresenting)
+
+        paywall.attempts[0].complete(.dismissed)
+        XCTAssertEqual(opened.value, 1)
+        XCTAssertEqual(claims.claimedRouteID, first.id)
+
+        // Declining the paywall for the second route never moves the free route.
+        gate.open(first) { opened.value += 1 }
+        XCTAssertEqual(opened.value, 2)
+        XCTAssertEqual(paywall.attempts.count, 1)
+    }
+
+    func testActiveEntitlementOpensWithoutClaimingTheFreeRoute() {
+        let paywall = PaywallStub()
+        paywall.hasAccess = true
+        let claims = InMemoryFreeRouteClaimStore()
+        let gate = paywall.makeGate(claims: claims)
+        let opened = Counter()
+
+        gate.open(TestRouteFixtures.luneburgLoop) { opened.value += 1 }
+        gate.open(TestRouteFixtures.sunsetRidge) { opened.value += 1 }
+
+        XCTAssertEqual(opened.value, 2)
+        XCTAssertTrue(paywall.attempts.isEmpty)
+        XCTAssertNil(claims.claimedRouteID)
+        XCTAssertEqual(claims.saveCount, 0)
+        XCTAssertFalse(gate.offersFreeRoute)
+    }
+
+    func testUnenforcedGateNeverReadsOrClaimsTheFreeRoute() {
+        let claims = InMemoryFreeRouteClaimStore()
+        let gate = RouteAccessGate(paywall: nil, claimStore: claims)
+        let opened = Counter()
+
+        gate.open(TestRouteFixtures.luneburgLoop) { opened.value += 1 }
+        gate.open(TestRouteFixtures.sunsetRidge) { opened.value += 1 }
+
+        XCTAssertEqual(opened.value, 2)
+        XCTAssertNil(claims.claimedRouteID)
+        XCTAssertEqual(claims.saveCount, 0)
+        XCTAssertNil(gate.claimedRouteID)
+        XCTAssertFalse(gate.offersFreeRoute)
+    }
+
+    func testClaimSurvivesANewGateWithTheSameStorage() {
+        let claims = InMemoryFreeRouteClaimStore()
+        let first = TestRouteFixtures.luneburgLoop
+        let second = TestRouteFixtures.sunsetRidge
+        let opened = Counter()
+        PaywallStub().makeGate(claims: claims).open(first) { opened.value += 1 }
+
+        // A relaunch builds a new gate over the same Keychain item.
+        let relaunchedPaywall = PaywallStub()
+        let relaunched = relaunchedPaywall.makeGate(claims: claims)
+        XCTAssertEqual(relaunched.claimedRouteID, first.id)
+        XCTAssertFalse(relaunched.offersFreeRoute)
+
+        relaunched.open(first) { opened.value += 1 }
+        XCTAssertEqual(opened.value, 2)
+        XCTAssertTrue(relaunchedPaywall.attempts.isEmpty)
+
+        relaunched.open(second) { opened.value += 1 }
+        XCTAssertEqual(opened.value, 2)
+        XCTAssertEqual(relaunchedPaywall.attempts.map(\.routeID), [second.id])
+        XCTAssertEqual(claims.saveCount, 1)
+    }
+
+    func testUnreadableClaimFallsBackToPaywallWithoutClaiming() {
+        let paywall = PaywallStub()
+        let claims = InMemoryFreeRouteClaimStore()
+        claims.loadFailure = .keychain(errSecInteractionNotAllowed)
+        let gate = paywall.makeGate(claims: claims)
+        let opened = Counter()
+        let route = TestRouteFixtures.luneburgLoop
+        XCTAssertFalse(gate.offersFreeRoute)
+
+        gate.open(route) { opened.value += 1 }
+
+        XCTAssertEqual(opened.value, 0)
+        XCTAssertEqual(paywall.attempts.map(\.freeRouteUsed), [false])
+        XCTAssertEqual(claims.saveCount, 0)
+
+        // Once the Keychain is readable again the free route is still available.
+        paywall.attempts[0].complete(.dismissed)
+        claims.loadFailure = nil
+        gate.open(route) { opened.value += 1 }
+        XCTAssertEqual(opened.value, 1)
+        XCTAssertEqual(claims.claimedRouteID, route.id)
+    }
+
+    func testUnsavableClaimFallsBackToPaywall() {
+        let paywall = PaywallStub()
+        let claims = InMemoryFreeRouteClaimStore()
+        claims.saveFailure = .keychain(errSecNotAvailable)
+        let gate = paywall.makeGate(claims: claims)
+        let opened = Counter()
+
+        gate.open(TestRouteFixtures.luneburgLoop) { opened.value += 1 }
+
+        XCTAssertEqual(opened.value, 0)
+        XCTAssertNil(gate.claimedRouteID)
+        XCTAssertEqual(paywall.attempts.count, 1)
+        paywall.attempts[0].complete(.granted)
+        XCTAssertEqual(opened.value, 1)
+    }
+
     func testPlacementMatchesTheSuperwallCampaign() {
         XCTAssertEqual(RouteAccessGate.placement, "personal_route_preview")
     }
@@ -139,6 +298,7 @@ final class RouteAccessGateTests: XCTestCase {
     private final class PaywallStub {
         struct Attempt {
             let routeID: UUID
+            let freeRouteUsed: Bool
             let complete: @MainActor (RouteAccessGate.PresentationResult) -> Void
         }
 
@@ -146,14 +306,18 @@ final class RouteAccessGateTests: XCTestCase {
         var restoreResult: RouteAccessGate.RestoreResult = .unavailable
         var attempts: [Attempt] = []
 
-        func makeGate() -> RouteAccessGate {
+        /// By default the free route was already used on another route, so every open
+        /// below reaches the paywall as it did before the free route existed.
+        func makeGate(
+            claims: InMemoryFreeRouteClaimStore = InMemoryFreeRouteClaimStore(claimedRouteID: UUID())
+        ) -> RouteAccessGate {
             RouteAccessGate(paywall: .init(
                 hasActiveEntitlement: { [weak self] in self?.hasAccess == true },
-                register: { [weak self] route, complete in
-                    self?.attempts.append(Attempt(routeID: route.id, complete: complete))
+                register: { [weak self] route, freeRouteUsed, complete in
+                    self?.attempts.append(Attempt(routeID: route.id, freeRouteUsed: freeRouteUsed, complete: complete))
                 },
                 restore: { [weak self] in self?.restoreResult ?? .unavailable }
-            ))
+            ), claimStore: claims)
         }
     }
 }
