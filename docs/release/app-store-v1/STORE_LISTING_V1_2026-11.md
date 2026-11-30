@@ -104,8 +104,8 @@ Optionale Zeile, sobald das Routenwetter im eingereichten Build an ist (unter EC
 | Export compliance | Decide from the signed archive (Phase B) | The app uses HTTPS and CryptoKit (hashing, App Attest signatures) plus SDKs such as Superwall; that is likely exempt, but `CURRENT_RELEASE_CHECKLIST_2026-09-15.md` requires assessing the archive and its linked libraries before setting `ITSAppUsesNonExemptEncryption` or claiming an exemption. |
 | Price | Free with in-app subscription | Products `com.trailmind.app.premium.annual` (USD 39.99, 7-day trial) and `.weekly` (USD 3.99), same amounts in EUR. |
 | Support URL | https://getwanderful.app/support | |
-| Privacy Policy URL | EN: https://getwanderful.app/privacy · DE: https://getwanderful.app/datenschutz | Set per localization. The German page applies if the two differ. |
-| Terms of Use | Apple standard EULA (link above) | Also required on the paywall (Guideline 3.1.2). |
+| Privacy Policy URL | EN: https://getwanderful.app/privacy · DE: https://getwanderful.app/datenschutz | Set per localization. The German page applies if the two differ. The app opens the page for its interface language. |
+| Terms of Use | Apple standard EULA (link above) | Also required on the paywall (Guideline 3.1.2). The app links it from the paywall and Profile (`PRODUCTION_TERMS_OF_USE_URL`). |
 | Copyright | 2026 Piro Scheibe | Owner to confirm the exact holder name. |
 | Languages | English, German | |
 

@@ -1,7 +1,10 @@
 import Foundation
 
 enum PublicAppLinkKind: String, CaseIterable, Sendable {
+    /// The German privacy policy, the authoritative version.
     case privacyPolicy = "WANDERFUL_PRIVACY_POLICY_URL"
+    /// The English translation of the privacy policy.
+    case englishPrivacyPolicy = "WANDERFUL_PRIVACY_POLICY_EN_URL"
     case support = "WANDERFUL_SUPPORT_URL"
     case termsOfUse = "WANDERFUL_TERMS_OF_USE_URL"
 }
@@ -19,6 +22,7 @@ enum PublicAppLinkConfiguration: Equatable, Sendable {
 
 struct WanderfulPublicLinks: Equatable, Sendable {
     let privacyPolicy: PublicAppLinkConfiguration
+    let englishPrivacyPolicy: PublicAppLinkConfiguration
     let support: PublicAppLinkConfiguration
     let termsOfUse: PublicAppLinkConfiguration
 
@@ -31,6 +35,9 @@ struct WanderfulPublicLinks: Equatable, Sendable {
             privacyPolicy: configuration(
                 value: infoDictionary[PublicAppLinkKind.privacyPolicy.rawValue]
             ),
+            englishPrivacyPolicy: configuration(
+                value: infoDictionary[PublicAppLinkKind.englishPrivacyPolicy.rawValue]
+            ),
             support: configuration(
                 value: infoDictionary[PublicAppLinkKind.support.rawValue]
             ),
@@ -38,6 +45,16 @@ struct WanderfulPublicLinks: Equatable, Sendable {
                 value: infoDictionary[PublicAppLinkKind.termsOfUse.rawValue]
             )
         )
+    }
+
+    /// The privacy policy in the interface language: German opens the German
+    /// policy and English the English one. When only one version is configured,
+    /// that one is used so the policy stays reachable.
+    func privacyPolicyURL(for language: AppLanguage) -> URL? {
+        switch language {
+        case .german: privacyPolicy.url ?? englishPrivacyPolicy.url
+        case .english: englishPrivacyPolicy.url ?? privacyPolicy.url
+        }
     }
 
     nonisolated static func configuration(value: Any?) -> PublicAppLinkConfiguration {

@@ -175,8 +175,9 @@ contract_is_valid() {
     (.service_configuration | all(to_entries[]; .value == "")) and
     (.public_link_configuration == {
       WANDERFUL_PRIVACY_POLICY_URL: "https://getwanderful.app/datenschutz",
+      WANDERFUL_PRIVACY_POLICY_EN_URL: "https://getwanderful.app/privacy",
       WANDERFUL_SUPPORT_URL: "https://getwanderful.app/support",
-      WANDERFUL_TERMS_OF_USE_URL: ""
+      WANDERFUL_TERMS_OF_USE_URL: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
     }) and
     (.monetization.feature_flag_info_key == "MONETIZATION_ENABLED") and
     (.monetization.superwall_flag_info_key == "SUPERWALL_ENABLED") and

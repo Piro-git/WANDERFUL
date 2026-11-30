@@ -265,7 +265,7 @@
     "Support website" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Support-Website" } } } },
     "Open Wanderful's public support page." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Öffne die öffentliche Support-Seite von Wanderful." } } } },
     "Get planning help and review outdoor safety guidance." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Hol dir Planungshilfe und lies die Hinweise zur Sicherheit im Gelände." } } } },
-    "Read Wanderful's published terms." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Lies die veröffentlichten Nutzungsbedingungen von Wanderful." } } } },
+    "Read Apple's standard license agreement (EULA)." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Lies die Standard-Lizenzvereinbarung (EULA) von Apple." } } } },
     "Guest-first planning" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Planen ohne Anmeldung" } } } },
     "Plan and review a route before any purchase invitation appears." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Plane und prüfe eine Route, bevor dir ein Kaufangebot angezeigt wird." } } } },
     "Verified App Store access" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Geprüfter App-Store-Zugang" } } } },

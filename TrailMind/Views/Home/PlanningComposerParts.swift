@@ -134,7 +134,7 @@ struct OnlinePlanningStatusRow: View {
                 OnlinePlanningSteps(copy: copy)
                     .padding(.top, 4)
                 HStack {
-                    if let url = WanderfulPublicLinks.current.privacyPolicy.url {
+                    if let url = WanderfulPublicLinks.current.privacyPolicyURL(for: languageController.language) {
                         Link(copy.privacyPolicy, destination: url)
                             .accessibilityIdentifier("planning.privacyPolicy")
                     }
@@ -191,7 +191,7 @@ struct OnlinePlanningConsentCard: View {
             .accessibilityIdentifier("planning.onlineConsent.details")
             if isExpanded {
                 OnlinePlanningSteps(copy: copy, onCream: true)
-                if let url = WanderfulPublicLinks.current.privacyPolicy.url {
+                if let url = WanderfulPublicLinks.current.privacyPolicyURL(for: languageController.language) {
                     Link(copy.privacyPolicy, destination: url)
                         .font(.system(.footnote, design: .rounded, weight: .heavy))
                         .foregroundStyle(ComposerPalette.forest)
@@ -213,11 +213,12 @@ struct OnlinePlanningPermissionSheet: View {
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.dismiss) private var dismiss
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
-    var privacyPolicyURL: URL? = WanderfulPublicLinks.current.privacyPolicy.url
+    var publicLinks: WanderfulPublicLinks = .current
     var onAllow: () -> Void = {}
 
     var body: some View {
         let copy = OnlinePlanningConsentCopy(language: languageController.language)
+        let privacyPolicyURL = publicLinks.privacyPolicyURL(for: languageController.language)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
