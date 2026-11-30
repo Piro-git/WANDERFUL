@@ -1,6 +1,6 @@
 import pg from "pg";
 import {createVercelPrivateOwnerHandler,isPrivateOwnerPath} from '../src/ownerAccess/vercelOwnerRuntime.js';
-import { prepareVercelDatabaseCA } from "../src/operations/vercelDatabaseCA.js";
+import { prepareVercelDatabaseCA, requireVerifiedDatabaseTLS } from "../src/operations/vercelDatabaseCA.js";
 import { createIntentRequestHandler } from "../src/server.js";
 import { createPersonalTestHandler, personalTestEnabled } from "../src/personalTest/personalTestService.js";
 import { createAppAttestRuntime } from "../src/appAttest/appAttestRuntime.js";
@@ -125,19 +125,6 @@ export default createVercelEntrypoint();
 
 function isLivenessPath(url) {
   return url === "/healthz" || url === "/health/live";
-}
-
-function requireVerifiedDatabaseTLS(env) {
-  const url = new URL(env.APP_ATTEST_DATABASE_URL);
-  const allowed = new Set(["sslmode", "sslrootcert"]);
-  if (
-    env.NODE_TLS_REJECT_UNAUTHORIZED === "0" ||
-    url.searchParams.getAll("sslmode").length !== 1 ||
-    url.searchParams.get("sslmode") !== "verify-full" ||
-    url.searchParams.getAll("sslrootcert").length !== 1 ||
-    !url.searchParams.get("sslrootcert")?.startsWith("/") ||
-    [...url.searchParams.keys()].some((key) => !allowed.has(key))
-  ) throw new Error("database_tls_configuration_invalid");
 }
 
 function isReadinessPath(url) {

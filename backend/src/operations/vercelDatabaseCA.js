@@ -30,3 +30,18 @@ export function prepareVercelDatabaseCA(env, options = {}) {
     fs.rmSync(temporary, { force: true });
   }
 }
+
+// Shape check for the database URL the Vercel entrypoint accepts: verified TLS
+// only, one explicit root-certificate path, nothing else in the query string.
+export function requireVerifiedDatabaseTLS(env) {
+  const url = new URL(env.APP_ATTEST_DATABASE_URL);
+  const allowed = new Set(["sslmode", "sslrootcert"]);
+  if (
+    env.NODE_TLS_REJECT_UNAUTHORIZED === "0" ||
+    url.searchParams.getAll("sslmode").length !== 1 ||
+    url.searchParams.get("sslmode") !== "verify-full" ||
+    url.searchParams.getAll("sslrootcert").length !== 1 ||
+    !url.searchParams.get("sslrootcert")?.startsWith("/") ||
+    [...url.searchParams.keys()].some((key) => !allowed.has(key))
+  ) throw new Error("database_tls_configuration_invalid");
+}

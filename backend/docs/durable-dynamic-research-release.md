@@ -14,10 +14,13 @@ requires all of the following, and fails closed before provider work when any
 item is absent or inconsistent:
 
 - a named operator approval (DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID);
-- DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT from 1 through 10;
+- DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT from 1 through 5000 (the operator's
+  per-deployment daily ceiling; see docs/operations/durable-research-v1/DEPLOYMENT.md);
 - daily (86400) global and installation windows;
-- global and installation cost ceilings that are whole multiples of 12 and do
-  not exceed the declared request limit times 12;
+- global and installation route cost ceilings that are whole multiples of 12 and do
+  not exceed the declared request limit times 12 (intent cost keys: at most the
+  larger of 120 and that product; concurrency at most 2 unless
+  DYNAMIC_RESEARCH_CONCURRENCY_CEILING raises it, up to 20);
 - the existing durable App Attest repository, replay protection, one-request
   concurrency setting, and bounded provider/route deadlines.
 
