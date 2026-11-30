@@ -15,6 +15,7 @@ enum PlanningAccessibilityID {
     static let cancelled = "planning.cancelled"
     static let suggestions = "planning.suggestions"
     static let requestSummary = "planning.requestSummary"
+    static let freeFirstRouteHint = "planning.freeFirstRouteHint"
     static let startOver = "planning.startOver"
 }
 
@@ -845,6 +846,13 @@ struct RouteSuggestionsView: View {
                     RouteWebResearchUnavailableNotice()
                 }
                 requestChips
+                if routeAccess?.offersFreeRoute == true {
+                    Label("The first route you open is free, including Route Guidance.", systemImage: "gift.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(theme.meadowText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier(PlanningAccessibilityID.freeFirstRouteHint)
+                }
                 if localizedNotice != nil || requestedPreferenceDisclosure != nil || understanding?.hasPlanningDetails == true {
                     DisclosureGroup(isGerman ? "Planungshinweise" : "Planning notes", isExpanded: $showsPlanningNotes) {
                         if let understanding, understanding.hasPlanningDetails {

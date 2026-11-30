@@ -186,6 +186,7 @@
     "No active Premium purchase was found." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Es wurde kein aktiver Premium-Kauf gefunden." } } } },
     "The App Store is unavailable right now. Your existing access is unchanged." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Der App Store ist gerade nicht verfügbar. Dein bestehender Zugang bleibt unverändert." } } } },
     "Subscription options unavailable" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Abo-Angebote gerade nicht verfügbar"}}}},
+    "The first route you open is free, including Route Guidance." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Die erste Route, die du öffnest, ist kostenlos, inklusive Routenführung." } } } },
     "Check your internet connection and try again. If the problem continues, reopen Wanderful." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Prüfe deine Internetverbindung und versuche es erneut. Wenn das Problem weiterhin besteht, öffne Wanderful neu."}}}},
     "Subscription settings couldn’t open. Try again." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Die Abo-Einstellungen konnten nicht geöffnet werden. Versuche es erneut."}}}},
     "Subscription options could not be loaded. Try again later." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Die Abo-Angebote konnten nicht geladen werden. Versuche es später erneut." } } } },

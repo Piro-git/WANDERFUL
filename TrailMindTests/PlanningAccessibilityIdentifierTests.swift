@@ -18,7 +18,8 @@ final class PlanningAccessibilityIdentifierTests: XCTestCase {
             PlanningAccessibilityID.noRoutes,
             PlanningAccessibilityID.cancelled,
             PlanningAccessibilityID.suggestions,
-            PlanningAccessibilityID.startOver
+            PlanningAccessibilityID.startOver,
+            PlanningAccessibilityID.freeFirstRouteHint
         ]
 
         XCTAssertEqual(identifiers, [
@@ -35,7 +36,8 @@ final class PlanningAccessibilityIdentifierTests: XCTestCase {
             "planning.noRoutes",
             "planning.cancelled",
             "planning.suggestions",
-            "planning.startOver"
+            "planning.startOver",
+            "planning.freeFirstRouteHint"
         ])
         XCTAssertEqual(Set(identifiers).count, identifiers.count)
         XCTAssertFalse(identifiers.contains(where: \.isEmpty))
