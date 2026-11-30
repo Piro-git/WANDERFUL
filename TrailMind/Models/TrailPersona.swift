@@ -53,8 +53,9 @@ nonisolated enum TrailPersonaStore {
               let persona = try? JSONDecoder().decode(TrailPersona.self, from: data) else {
             return TrailPersona()
         }
-        // Rewrite a persona saved by an earlier version so retired answers (goals) are
-        // not kept on the device.
+        // Rewrite a persona saved by an earlier version without the retired answers
+        // (goals) whenever it is loaded. Nothing reads them, and they never leave the
+        // device; a profile reset removes them in any case.
         if let stored = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            stored["goals"] != nil {
             save(persona, to: defaults)

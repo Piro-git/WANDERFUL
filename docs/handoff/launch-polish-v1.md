@@ -69,3 +69,7 @@ the landing site).
 
 Fetch this task branch, preserve existing work, inspect its commit and read this
 file before editing. Main may not include this unfinished task yet.
+
+## Review follow-up, 2026-12-01
+
+Claude Opus review: merge, no blocking defect. The `goals` rewrite runs only when `TrailPersonaStore.load()` runs, which happens during onboarding; on a test device that finished onboarding with an earlier build, the old answers stay in UserDefaults until the profile is reset. Nothing reads them and they never leave the device; V1 has not shipped, so only test devices are affected. The code comment now says this. Combined verification with PR #76 on main `2758af4`: full unit suite with only the 3 known StoreKit simulator failures, `TrailMindCriticalPathUITests` 50/50 and `TrailBuddyRemainingScreensUITests` 10/10.
