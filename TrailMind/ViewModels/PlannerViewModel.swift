@@ -1230,7 +1230,7 @@ extension PlannerViewModel {
     static func personalTestFallsBackToStandardRouting(after error: Error) -> Bool {
         #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
         guard OwnerPhoneTestConfiguration.load() != nil else { return false }
-        if error is DynamicResearchServiceFailure { return true }
+        if let failure = error as? DynamicResearchServiceFailure { return failure.allowsStandardRoutingFallback }
         guard let failure = error as? OutdoorAdventurePlanningClientFailure else { return false }
         return [.unavailable, .noAcceptableRoute, .timedOut, .rejected, .invalidResponse].contains(failure)
         #else
@@ -2081,7 +2081,7 @@ private extension PlannerViewModel {
             planningRequest.retainExplicitEndpointTargets(
                 comfortWasSpecified: preparedAttempt.validatedIntent.preferenceExplicitness.comfortableOuting == .specified
             )
-            planningRequest.plannedStartAt = plannedStartAt
+            planningRequest.plannedStartAt = plannedStartAt ?? RouteTripStartOptions.requestedMorning(in: preparedAttempt.originalPrompt)
             let planningIntent = preparedAttempt.validatedIntent.applying(planningRequest)
             var workingPrepared = preparedAttempt
             let startCandidate: LocationCandidate

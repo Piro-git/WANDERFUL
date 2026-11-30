@@ -5,6 +5,7 @@ const ERROR_DEFINITIONS = Object.freeze({
   authorization_unavailable: [503, "Outdoor-adventure planning authorization is unavailable."],
   rate_limited: [429, "Outdoor-adventure planning is temporarily busy. Please try again later."],
   unsupported: [422, "This outdoor-adventure planning request is not supported."],
+  expedition_mountaineering: [422, "An Everest summit attempt is a high-altitude mountaineering expedition. Wanderful cannot assess its hazards or plan a summit route. Seek qualified expedition guidance."],
   research_no_acceptable_route: [422, "The checked routes did not provide an acceptable match within this planning attempt. Try adjusting your request; your hard limits were preserved."],
   research_budget_exhausted: [422, "Planning reached its request limit before a complete route could be checked."],
   research_unavailable: [503, "Outdoor research is temporarily unavailable."],
@@ -30,6 +31,7 @@ const RESEARCH_FAILURE_MESSAGES=Object.freeze({
 });
 
 const RESEARCH_FAILURE_MESSAGES_DE=Object.freeze({
+  expedition_mountaineering: 'Eine Besteigung des Everest ist eine Höhenbergsteiger-Expedition. Wanderful kann die Gefahren nicht beurteilen oder eine Gipfelroute planen. Wende dich an eine qualifizierte Expeditionsleitung.',
   highlight_sources_unavailable: 'Die Kartenquellen konnten keine Ziele in der Nähe für diese Rundroute prüfen. Versuche es erneut oder nenne einen kartierten Stopp.',
   loop_highlights_missing: 'Die Kartensuche hat hier keine geeigneten Ziele für eine Rundroute gefunden. Versuche einen kartierten Startpunkt oder eine Route mit Ziel.',
   required_place_unresolved: 'Ein gewünschter Stopp konnte nicht bestätigt werden. Prüfe den Namen oder wähle einen kartierten Stopp in der Nähe.',
@@ -52,8 +54,10 @@ export class OutdoorAdventureOrchestrationError extends Error {
       ? code
       : "internal_failure";
     const researchMessages = options.locale === 'de' ? RESEARCH_FAILURE_MESSAGES_DE : RESEARCH_FAILURE_MESSAGES;
-    const message = ['research_no_acceptable_route','research_unavailable'].includes(safeCode)&&
-      Object.hasOwn(researchMessages,options.researchReason)?researchMessages[options.researchReason]:ERROR_DEFINITIONS[safeCode][1];
+    const message = safeCode === 'expedition_mountaineering' && options.locale === 'de'
+      ? RESEARCH_FAILURE_MESSAGES_DE.expedition_mountaineering
+      : ['research_no_acceptable_route','research_unavailable'].includes(safeCode)&&
+        Object.hasOwn(researchMessages,options.researchReason)?researchMessages[options.researchReason]:ERROR_DEFINITIONS[safeCode][1];
     super(message, { cause: options.cause });
     this.name = "OutdoorAdventureOrchestrationError";
     this.code = safeCode;

@@ -49,7 +49,7 @@ test('the guide text and open wishes use only names, categories and measurements
   const text=guideText(coverage,{statistics:{distanceMeters:5012,elevationGainMeters:212},routeType:'loop'});
   assert.match(text,/^Rundtour mit 5,0 km und 212 Höhenmetern \(gemessen\)\. Auf der Route: Ilsefälle \(Wasserfall\) bei km 1,8, Paternosterklippe \(Aussichtspunkt\) bei km 2,1, ca\. 4\d m abseits\./);
   assert.match(text,/Burg oder Schloss \(Plessenburg gefunden, aber nicht in diese Route einbezogen\)/);
-  assert.match(text,/Einkehr \(im Suchgebiet nicht kartiert\)/);
+  assert.match(text,/Einkehr \(bei der Kartensuche nicht gefunden\)/);
   assert.match(text,/Heinrich-Heine-Weg \(Wegverlauf wird nicht geprüft\)/);
   assert.match(text,/keine Garantie für Aussicht, Zugang oder Sicherheit/);
   assert.ok(text.length<=600);
@@ -58,13 +58,13 @@ test('the guide text and open wishes use only names, categories and measurements
   const english=computeWishCoverage({request:{...request,prompt:'A loop from Keswick with a waterfall please',understanding:{mustVisitPlaces:[],wishKinds:['waterfall','food']}},
     selectedPlaces:[waterfall],path,places:[waterfall],searchedKinds:new Set(['waterfall','food']),statistics:{distanceMeters:5000}});
   assert.equal(guideText(english,{statistics:{distanceMeters:5000},routeType:'loop'}),
-    'Loop of 5.0 km (measured). On the route: Ilsefälle (waterfall) at km 1.8. Still open: place to eat (not mapped in the searched area). Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start.');
+    'Loop of 5.0 km (measured). On the route: Ilsefälle (waterfall) at km 1.8. Still open: place to eat (not found in the map search). Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start.');
 });
 
 test('an explicit unmet wish turns a reviewer "complete" into an honest partial',()=>{
   const coverage=computeWishCoverage({request,selectedPlaces:[waterfall],path,places:[waterfall],searchedKinds:new Set(['food']),statistics:{distanceMeters:5000}});
   const review=publicQualityReview({decision:'complete',summary:'Model prose that is never shown.',remainingWishes:[],evidenceIds:[waterfall.id]},{statistics:{distanceMeters:5000},coverage,request});
-  assert.equal(review.decision,'partial');assert.ok(review.remainingWishes.includes('Einkehr: im Suchgebiet nicht kartiert'));
+  assert.equal(review.decision,'partial');assert.ok(review.remainingWishes.includes('Einkehr: bei der Kartensuche nicht gefunden'));
   assert.doesNotMatch(JSON.stringify(review),/Model prose/);assert.deepEqual(review.evidenceIds,[waterfall.id]);
   // Without a usable review the route is still delivered with the application's assessment.
   const fallback=publicQualityReview(null,{statistics:{distanceMeters:5000},coverage,request});

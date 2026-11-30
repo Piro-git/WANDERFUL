@@ -68,11 +68,16 @@ export function selectedWebResearchFactory(env){
  throw new TypeError('research_configuration_missing');
 }
 
-export function createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl}) {
+export function createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl,directSourceReads=false}) {
   const config=selectedPlanningConfiguration(env);
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
+  const webFactory=selectedWebResearchFactory(env);
+  const useDirectReads=directSourceReads&&webFactory===createStagedGenerateContentWebResearch;
+  const researchOptions={apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse};
   return createGenericConditionLookup({
-    researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse}),
+    ...(useDirectReads
+      ?{discoverSourceURLs:webFactory({...researchOptions,discoveryOnly:true})}
+      :{researchWeb:webFactory(researchOptions)}),
     extractConditions:createGeminiConditionExtraction({apiKey:config.apiKey,model:config.model,fetchImpl}),
     publicFetchImpl,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT
   });
@@ -80,7 +85,8 @@ export function createCurrentInformationDependency({env,fetchImpl,observeResearc
 
 const isAccessOutage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
 
-export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,overpassFailover=true}) {
+export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,
+  overpassFailover=true,interactivePlanning=!callBudget&&overpassFailover}) {
   const config=selectedPlanningConfiguration(env);
   // The public lane passes no fetch; it then uses the global one, with the same failover.
   const baseFetch=requestFetch??globalFetch,overpassCache=overpassCacheFor(baseFetch);
@@ -94,10 +100,12 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
   let accessOutage=false;
+  // The private verification lanes retain their protocol and time allowances.
   return {
     ...(callBudget?{callBudget}:{}),
+    ...(interactivePlanning?{phaseMaximumMs:{web:20000,currentInformation:14000,quality:15000,evidence:3000,narration:3000}}:{}),
     ...(webResearchEnabled ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse})} : {}),
-    ...(webResearchEnabled ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl})} : {}),
+    ...(webResearchEnabled ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl,directSourceReads:interactivePlanning})} : {}),
     sourceDocuments:createSourceDocumentLookup({fetchImpl,userAgent,publicFetchImpl}),
     async access(input,options){
       // Geoapify does not publish the OSM version that access evidence is

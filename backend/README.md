@@ -47,7 +47,7 @@ INTENT_ALLOW_DETERMINISTIC_MOCK=true
 
 `NODE_ENV=test` is also accepted for automated tests. Production never enables the fixture, even when the flag is present. Fixture responses report `parserSource: "localRuleBased"`; only genuine Google/OpenRouter success reports `remoteAI`.
 
-Provider execution is bounded without retries. `INTENT_PROVIDER_TIMEOUT_MS` defaults to 15000 and accepts 1000–30000 milliseconds. It must remain at least one second below `INTENT_GLOBAL_LEASE_TTL_SECONDS`; invalid combinations fail closed. `INTENT_PROVIDER_MAX_RESPONSE_BYTES` defaults to 65536 and accepts 1024–262144 bytes. The streamed byte count remains authoritative when `Content-Length` is absent or inaccurate.
+Provider execution shares one deadline across the response and any retry. Google intent has at most one retry for an early network failure or HTTP 502, 503 or 504. The metered private verification lanes keep a single attempt. `INTENT_PROVIDER_TIMEOUT_MS` defaults to 24000 and accepts 1000–30000 milliseconds. It must remain at least one second below `INTENT_GLOBAL_LEASE_TTL_SECONDS`; invalid combinations fail closed. `INTENT_PROVIDER_MAX_RESPONSE_BYTES` defaults to 65536 and accepts 1024–262144 bytes. The streamed byte count remains authoritative when `Content-Length` is absent or inaccurate.
 
 Secrets should live in `backend/.env`, which is ignored by git.
 

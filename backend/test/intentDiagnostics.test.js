@@ -78,9 +78,9 @@ test('body limits and invalid UTF8 preserve one-read behavior and cancel oversiz
   await failure({ok:true,status:200,headers:new Headers(),body:{getReader(){return {read,cancel(){},releaseLock(){}};}}},'intent_body',reason);
  }
 });
-test('transport and HTTP errors remain distinct, sanitized and never trigger a mock retry',async()=>{
+test('transport and HTTP errors remain distinct and sanitized in the single-attempt verification lane',async()=>{
  await assert.rejects(parseIntentEndpoint(request,{env,fetchImpl:async()=>{throw Error(SECRET);}}),error=>{const d=safePrivateFailure(error);assert.equal(d.diagnosticStage,'intent_http');assert.equal(d.diagnosticIntentReason,'transport_error');assert.ok(!JSON.stringify(d).includes(SECRET));return true;});
- for(const status of [400,401,429,503])await failure(new Response(SECRET,{status}),'intent_http','http_status');
+ for(const status of [400,401,429,503])await failure(new Response(SECRET,{status}),'intent_http','http_status',{retryIntentEarlyFailure:false});
 });
 test('timeout and caller abort record stage at interruption without reflecting abort reason',async()=>{
  for(const stage of ['intent_http','intent_body'])for(const abortType of ['timeout','caller_cancelled']){

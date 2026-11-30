@@ -29,6 +29,18 @@ test('schema 3 passes original prompt through authorized tool loop with no fallb
  assert.deepEqual(f.counts(),{turn:2,releases:1,authorizations:1});
  assert.equal(f.logs.at(-1).fallbackAttemptCount,0);assert.ok(!JSON.stringify(f.logs).includes(request.prompt));
 });
+test('Everest summit gets a safety refusal before research while base camp is eligible',async()=>{
+ const f=fixture(),endpoint=createLLMFirstPlanningEndpoint(f.options);
+ for(const [prompt,locale,copy] of [['Summit of Mount Everest','en',/high-altitude mountaineering/],
+   ['Zum Gipfel des Mount Everest','de',/Höhenbergsteiger-Expedition/]]) {
+  const result=await endpoint({...request,prompt,locale});
+  assert.equal(result.statusCode,422);assert.equal(result.payload.error.code,'expedition_mountaineering');
+  assert.match(result.payload.error.message,copy);
+ }
+ assert.equal(f.counts().turn,0);
+ const result=await endpoint({...request,prompt:'Hike to Everest Base Camp and see the summit'});
+ assert.equal(result.statusCode,200);
+});
 test('required wish kinds are accepted only as a marked subset of the wished kinds',()=>{
   const understanding={mustVisitPlaces:[],companions:[],wishes:[],wishKinds:['waterfall','castle']};
   const body=u=>({...request,understanding:{...understanding,...u}});

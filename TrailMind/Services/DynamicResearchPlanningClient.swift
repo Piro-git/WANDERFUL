@@ -227,6 +227,12 @@ struct DynamicResearchPlanningResult: @unchecked Sendable {
 /// User-facing copy from a recognized research failure in the planning API.
 struct DynamicResearchServiceFailure: LocalizedError {
     let message: String
+    let allowsStandardRoutingFallback: Bool
+
+    init(message: String, allowsStandardRoutingFallback: Bool = true) {
+        self.message = message
+        self.allowsStandardRoutingFallback = allowsStandardRoutingFallback
+    }
 
     var errorDescription: String? { message }
 }
@@ -299,6 +305,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 }
                 guard response.statusCode == 200 else {
                     let failure = (try? JSONDecoder().decode(SessionErrorEnvelope.self, from: data))?.error
+                    if response.statusCode == 422, let failure, failure.code == "expedition_mountaineering" {
+                        let message = failure.message ?? (language == .german
+                            ? "Wanderful kann keine Gipfelroute für diese Expedition planen."
+                            : "Wanderful cannot plan a summit route for this expedition.")
+                        throw DynamicResearchServiceFailure(message: message, allowsStandardRoutingFallback: false)
+                    }
                     let researchFallback: OutdoorAdventurePlanningClientFailure? = switch (response.statusCode, failure?.code) {
                     case (422, "research_no_acceptable_route"): .noAcceptableRoute
                     case (503, "research_unavailable"): .unavailable
@@ -594,6 +606,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             guard evidence.blockingNoticeIds.isEmpty else { throw OutdoorAdventurePlanningClientFailure.rejected }
             route.localConditions = evidence
         }
+        route.plannedStartAt = request.plannedStartAt
         if let review = result["qualityReview"] as? [String: Any] {
             guard review["schemaVersion"] as? Int == 1, let decision = review["decision"] as? String, ["complete", "partial"].contains(decision),
                   let summary = review["summary"] as? String, PlanningEvidenceDate.validLabel(summary, maximum: 600),

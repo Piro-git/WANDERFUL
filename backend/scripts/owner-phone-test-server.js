@@ -20,7 +20,7 @@ export function createOwnerPhoneTestServer({ session, env, diagnostics, ...depen
     throw Error('owner_research_configuration_unavailable');
   }
   const options = { ...dependencies, logger: dependencies.logger ?? diagnostics?.logger,
-    env, authorizer: session, intentAuthorizer: session };
+    env, authorizer: session, intentAuthorizer: session, interactivePlanning: false, retryIntentEarlyFailure: false };
   const reportOutcome = result => {
     diagnostics?.record({ event: 'endpoint_outcome', status: result.statusCode,
       code: result.payload?.error?.code, state: result.payload?.state,

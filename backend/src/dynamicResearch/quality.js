@@ -3,6 +3,7 @@ import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {safeLabel} from './places.js';
 import {guideText,openWishLines} from './wishCoverage.js';
 import {guideSummary,uncheckedWishes} from './guideStory.js';
+import {DEFAULT_GOOGLE_MODEL} from '../intentSchema.js';
 
 const object=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 // Free-form model prose is never proof of a field condition. Reject explicit
@@ -74,7 +75,8 @@ export function createGeminiQualityReview({apiKey,model,fetchImpl=globalThis.fet
       ...qualityModelContext(context)
     })}]}];
     const response=await fetchBoundedJson({url:new URL('https://generativelanguage.googleapis.com/v1beta/interactions'),fetchImpl,signal,
-      init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},body:JSON.stringify({model,store:false,input,tools:[QUALITY_TOOL]})},
+      init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},body:JSON.stringify({model,store:false,input,tools:[QUALITY_TOOL],
+        ...(model===DEFAULT_GOOGLE_MODEL?{generation_config:{thinking_level:'low'}}:{})})},
       deadlineMs:30000,maximumAttempts:1,maximumResponseBytes:65536,maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
     const calls=response?.steps?.filter(s=>s.type==='function_call');
     if(calls?.length!==1||calls[0].name!=='review_route_quality')throw Object.assign(new Error('invalid_quality_review'),{code:'invalid_quality_review',privateResearchValidationReason:'quality_no_function_call'});

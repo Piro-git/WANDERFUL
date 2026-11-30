@@ -277,6 +277,14 @@ nonisolated enum RouteTripStartOptions {
     static let morningHour = 9
     static let latestTodayHour = 18
 
+    static func requestedMorning(in prompt: String, now: Date = .now, calendar: Calendar = .current) -> Date? {
+        let phrase = #"\b(?:tomorrow\s+morning|morgen\s+(?:früh|vormittag))\b[.!?]?\s*$"#
+        guard let match = prompt.range(of: phrase, options: [.regularExpression, .caseInsensitive]),
+              prompt[..<match.lowerBound].range(of: #"\b(?:not|nicht|except|außer)\s*$"#,
+                                                options: [.regularExpression, .caseInsensitive]) == nil else { return nil }
+        return options(now: now, calendar: calendar).first(where: { $0.kind == .tomorrow })?.date
+    }
+
     static func options(now: Date, calendar: Calendar = .current) -> [Option] {
         var result: [Option] = []
         let nextHour = calendar.nextDate(after: now.addingTimeInterval(30 * 60), matching: DateComponents(minute: 0),
