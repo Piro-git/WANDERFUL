@@ -54,7 +54,8 @@ so the red PR check never executed. All checks were run locally instead:
 - Built-artifact verifier on the unsigned Release simulator app: 40 passed, 5 failed,
   the same as `main`. The four signature checks fail because the build is unsigned.
   `release_composition_markers` also fails on `main`: the Release binary contains
-  `--trailmind-ui-testing` from production views (separate follow-up, not caused here).
+  `--trailmind-ui-testing` from production views (separate follow-up, not caused here;
+  fixed later by PR #66).
 - Full `TrailMindTests` (Xcode 26.5, iPhone 17 Pro, iOS 26.5): 8 failures on both
   `main` and this branch, the same 8 cases (3 StoreKit runtime, 4 research-planning
   expectations, 1 condition-card render, all addressed or documented in PR #45).
