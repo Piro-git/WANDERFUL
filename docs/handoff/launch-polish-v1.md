@@ -1,7 +1,7 @@
 # Task handoff
 
 - Task / branch: launch polish V1 / `codex/launch-polish-v1`
-- Status: in progress (draft PR; iOS checks pending, see below)
+- Status: ready for review (draft PR; Release build still to run)
 - Last writer: local; active
 - Goal: small launch-polish fixes: German About and permission copy, onboarding
   follow-ups from the PR #69 reviews, and no weather claim on the landing site.
@@ -48,12 +48,22 @@
 
 - Landing site: `python3 make_site.py site` reproduces the committed `site/`;
   `python3 tools/check_site.py site` passes.
-- iOS: see the PR description for the current build and test results.
+- iOS Debug `build-for-testing` (simulator, scheme TrailMind): succeeded.
+- Unit tests, `-parallel-testing-enabled NO`: OnboardingFirstRouteTests,
+  CurrentLocationResolutionTests, OnboardingProfileBridgeTests,
+  ReleaseSurfaceTruthTests, PrivacyReleaseContentTests, RouteLocalizedCopyTests,
+  AppLanguageTests: 76 tests, 0 failures (all new tests included).
+- `TrailMindUITests/TrailMindCriticalPathUITests`, one run: 50 tests, 0 failures.
+- Not run: the Release simulator build, the full unit suite and other UI test
+  classes (e.g. `TrailBuddyRemainingScreensUITests`, whose screen list was
+  edited to drop `onboarding-goal`). AGENTS.md requires the Release build
+  before merge.
 
 ## Remaining and next action
 
-Run the iOS build and tests listed in the PR if they are still pending, then
-review and merge the draft PR following AGENTS.md.
+Run the Release simulator build, merge current `origin/main` into the
+branch, review, and merge the draft PR following AGENTS.md (merging publishes
+the landing site).
 
 ## Continuation
 
