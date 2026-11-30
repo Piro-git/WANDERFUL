@@ -16,8 +16,12 @@ enum OnboardingProfileBridgeV1 {
     }
 
     static func step(from storedStepID: String) -> OnboardingView.Step {
-        OnboardingView.Step(rawValue: storedStepID) ?? .welcome
+        // The retired goal question resumes at the question that followed it.
+        if storedStepID == retiredGoalStepID { return .experience }
+        return OnboardingView.Step(rawValue: storedStepID) ?? .welcome
     }
+
+    static let retiredGoalStepID = "goal"
 
     static func coreDraft(
         from interfaceDraft: OnboardingView.Draft,

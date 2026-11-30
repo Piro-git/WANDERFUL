@@ -75,13 +75,96 @@ final class OnboardingFirstRouteTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
         XCTAssertEqual(TrailPersonaStore.load(from: defaults), TrailPersona())
 
-        let persona = TrailPersona(goals: [.travel], experience: .regular, companions: [.dog])
+        let persona = TrailPersona(experience: .regular, companions: [.dog])
         TrailPersonaStore.save(persona, to: defaults)
         XCTAssertEqual(TrailPersonaStore.load(from: defaults), persona)
         TrailPersonaStore.clear(from: defaults)
         XCTAssertEqual(TrailPersonaStore.load(from: defaults), TrailPersona())
         defaults.removePersistentDomain(forName: suite)
     }
+
+    func testPersonaSavedWithRetiredGoalsStillLoadsAndDropsThem() throws {
+        let suite = "OnboardingFirstRouteTests.legacyPersona"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        let legacy = Data(#"{"goals":["travel","fitness"],"experience":"regular","companions":["dog","future-friend"]}"#.utf8)
+        defaults.set(legacy, forKey: TrailPersonaStore.key)
+
+        XCTAssertEqual(
+            TrailPersonaStore.load(from: defaults),
+            TrailPersona(experience: .regular, companions: [.dog])
+        )
+        let rewritten = try XCTUnwrap(defaults.data(forKey: TrailPersonaStore.key))
+        let stored = try XCTUnwrap(JSONSerialization.jsonObject(with: rewritten) as? [String: Any])
+        XCTAssertNil(stored["goals"], "Retired goal answers must not stay on the device.")
+        XCTAssertNil(String(data: try JSONEncoder().encode(TrailPersona(experience: .beginner)), encoding: .utf8)?.range(of: "goals"))
+        defaults.removePersistentDomain(forName: suite)
+    }
+
+    func testDraftSavedWithRetiredGoalsStillDecodes() throws {
+        let json = #"{"persona":{"goals":["weekend-tours"],"experience":"beginner","companions":[]}}"#
+        let draft = try JSONDecoder().decode(Draft.self, from: Data(json.utf8))
+        XCTAssertEqual(draft.persona, TrailPersona(experience: .beginner))
+    }
+
+    func testResumedGoalStepContinuesWithTheNextQuestion() {
+        XCTAssertFalse(OnboardingView.Step.allCases.map(\.rawValue).contains("goal"))
+        XCTAssertEqual(OnboardingProfileBridgeV1.step(from: "goal"), .experience)
+        XCTAssertEqual(OnboardingProfileBridgeV1.step(from: "future-step"), .welcome)
+    }
+
+    func testPreparedWishFollowsChangedAnswersUntilEdited() {
+        // First appearance prepares the wish.
+        XCTAssertEqual(OnboardingView.refreshedWish(current: "", prepared: nil, suggested: "Easy loop hike"), "Easy loop hike")
+        // Back, a changed answer, and forward again: the untouched wish follows.
+        XCTAssertEqual(
+            OnboardingView.refreshedWish(current: "Easy loop hike", prepared: "Easy loop hike", suggested: "Easy loop hike, with my dog"),
+            "Easy loop hike, with my dog"
+        )
+        // Unchanged answers keep it as is.
+        XCTAssertNil(OnboardingView.refreshedWish(current: "Easy loop hike", prepared: "Easy loop hike", suggested: "Easy loop hike"))
+        // An edited wish stays the person's own, including an emptied one.
+        XCTAssertNil(OnboardingView.refreshedWish(current: "Loop to the lake", prepared: "Easy loop hike", suggested: "Scenic loop hike"))
+        XCTAssertNil(OnboardingView.refreshedWish(current: "", prepared: "Easy loop hike", suggested: "Scenic loop hike"))
+    }
+
+    func testFirstRouteLocationNoteSeparatesNotAskedFromOff() {
+        XCTAssertNil(OnboardingView.firstRouteLocationNote(for: .authorized, startChoice: .nearMe))
+        XCTAssertNil(OnboardingView.firstRouteLocationNote(for: .authorized, startChoice: .place))
+        // Skipped before the location question: nothing is off yet.
+        for unasked in [RouteLocationAuthorization.notDetermined, nil] {
+            XCTAssertNil(OnboardingView.firstRouteLocationNote(for: unasked, startChoice: .place))
+            XCTAssertEqual(
+                OnboardingView.firstRouteLocationNote(for: unasked, startChoice: .nearMe),
+                "Wanderful will ask for location access when you plan."
+            )
+        }
+        for off in [RouteLocationAuthorization.denied, .restricted, .servicesDisabled] {
+            XCTAssertEqual(
+                OnboardingView.firstRouteLocationNote(for: off, startChoice: .place),
+                "Location access is off, so type a place to start."
+            )
+            XCTAssertEqual(
+                OnboardingView.firstRouteLocationNote(for: off, startChoice: .nearMe),
+                "Location access is off, so Wanderful will ask where to start."
+            )
+        }
+        XCTAssertEqual(
+            OnboardingView.firstRouteLocationNote(for: .reducedAccuracy, startChoice: .place),
+            "Precise Location is off, so type a place to start."
+        )
+
+        let path = Bundle.main.path(forResource: "de", ofType: "lproj")
+        let german = path.flatMap(Bundle.init(path:))
+        let notes = [RouteLocationAuthorization.notDetermined, .reducedAccuracy, .denied].flatMap { authorization in
+            [StartChoice.nearMe, .place].compactMap { OnboardingView.firstRouteLocationNote(for: authorization, startChoice: $0) }
+        }
+        for note in notes {
+            XCTAssertNotEqual(german?.localizedString(forKey: note, value: nil, table: nil), note, "Missing German for \(note)")
+        }
+    }
+
+    private typealias StartChoice = OnboardingView.StartChoice
 
     func testSignInWithAppleStepStaysHiddenWithoutAccounts() {
         XCTAssertFalse(OnboardingView.steps(includingAccount: false).contains(.account))
@@ -93,8 +176,7 @@ final class OnboardingFirstRouteTests: XCTestCase {
     func testPersonaCopyHasGermanTranslations() throws {
         let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
         let german = try XCTUnwrap(Bundle(path: path))
-        let keys = TrailPersona.Goal.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
-            + TrailPersona.ExperienceLevel.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
+        let keys = TrailPersona.ExperienceLevel.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
             + TrailPersona.Companion.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
             + OnboardingView.pages.flatMap { [$0.eyebrow, $0.title, $0.body] }
         for key in keys {
@@ -109,6 +191,23 @@ final class OnboardingFirstRouteTests: XCTestCase {
         XCTAssertTrue(purpose.hasPrefix("Wanderful verwendet deinen Standort einmalig"), purpose)
         XCTAssertTrue(purpose.contains("in deiner Nähe"))
         XCTAssertTrue(TrailMindPermissionCopy.locationWhenInUse.contains("near you or from where you are"))
+    }
+
+    func testMicrophoneAndSpeechPurposesHaveGermanTranslations() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let german = try XCTUnwrap(Bundle(path: path))
+        XCTAssertEqual(
+            german.localizedString(forKey: "NSMicrophoneUsageDescription", value: nil, table: "InfoPlist"),
+            "Wanderful nutzt das Mikrofon, um deine gesprochene Routenanfrage in Text umzuwandeln."
+        )
+        XCTAssertEqual(
+            german.localizedString(forKey: "NSSpeechRecognitionUsageDescription", value: nil, table: "InfoPlist"),
+            "Apple Speech kann aufgenommenes Audio zur Verarbeitung an Apple-Server senden. Wanderful speichert kein Rohaudio und sendet es nicht an das eigene Backend."
+        )
+        // The German purpose strings translate the shipped English copy, which must stay unchanged.
+        let info = try XCTUnwrap(Bundle.main.infoDictionary)
+        XCTAssertEqual(info["NSMicrophoneUsageDescription"] as? String, TrailMindPermissionCopy.microphone)
+        XCTAssertEqual(info["NSSpeechRecognitionUsageDescription"] as? String, TrailMindPermissionCopy.speechRecognition)
     }
 }
 

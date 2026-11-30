@@ -1,18 +1,9 @@
 import Foundation
 
-/// The personal side of onboarding: why and with whom someone heads out. It shapes the
+/// The personal side of onboarding: how often and with whom someone heads out. It shapes the
 /// prepared first-route wish and stays on this iPhone; planning defaults live in
 /// `HikingPreferenceProfileV1`.
 nonisolated struct TrailPersona: Codable, Equatable, Sendable {
-    enum Goal: String, Codable, CaseIterable, Identifiable, Sendable {
-        case weekendTours = "weekend-tours"
-        case travel
-        case family
-        case fitness
-        case discoverNearby = "discover-nearby"
-        var id: String { rawValue }
-    }
-
     enum ExperienceLevel: String, Codable, CaseIterable, Identifiable, Sendable {
         case beginner
         case occasional
@@ -30,9 +21,27 @@ nonisolated struct TrailPersona: Codable, Equatable, Sendable {
         var id: String { rawValue }
     }
 
-    var goals: Set<Goal> = []
     var experience: ExperienceLevel?
     var companions: Set<Companion> = []
+
+    init(experience: ExperienceLevel? = nil, companions: Set<Companion> = []) {
+        self.experience = experience
+        self.companions = companions
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case experience, companions
+    }
+
+    /// Earlier versions also stored `goals`, which nothing used; that key is ignored.
+    /// Unknown answer values decode as unanswered instead of discarding the persona.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        experience = (try? container.decodeIfPresent(String.self, forKey: .experience))
+            .flatMap(ExperienceLevel.init(rawValue:))
+        let companionValues = (try? container.decodeIfPresent([String].self, forKey: .companions)) ?? []
+        companions = Set(companionValues.compactMap(Companion.init(rawValue:)))
+    }
 }
 
 /// Keeps the persona in UserDefaults. Nothing in it leaves the device.
@@ -43,6 +52,12 @@ nonisolated enum TrailPersonaStore {
         guard let data = defaults.data(forKey: key),
               let persona = try? JSONDecoder().decode(TrailPersona.self, from: data) else {
             return TrailPersona()
+        }
+        // Rewrite a persona saved by an earlier version so retired answers (goals) are
+        // not kept on the device.
+        if let stored = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           stored["goals"] != nil {
+            save(persona, to: defaults)
         }
         return persona
     }

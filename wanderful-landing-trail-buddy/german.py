@@ -99,25 +99,18 @@ Day rides planned for bikes. Say what you ride, from road and gravel to touring,
 “60 km gravel ride from Munich with a lake stop”|„60 km Gravelrunde ab München mit Pause an einem See“
 Before you go|Vor dem Start
 Ready before you are.|Gut vorbereitet losziehen.
-See how weather, daylight and a packing list factor into this example hike.|Die Beispieltour zeigt dir, wie Wetter, Tageslicht und eine Packliste bei der Planung helfen.
-Weather along your route|Wetter entlang deiner Route
-Start · km 0|Start · km 0
-Light wind · dry|Leichter Wind · trocken
-Hut · km 6.2|Hütte · km 6,2
-Wind up to 20 km/h|Wind bis 20 km/h
-Finish · km 12.6|Ziel · km 12,6
-Back around 13:10, with more than six hours of daylight to spare.|Zurück gegen 13:10 Uhr – mit über sechs Stunden Tageslicht als Puffer.
+See how a packing list comes together for this example hike.|Die Beispieltour zeigt dir, wie eine Packliste entsteht.
 Packed for this trip|Gepackt für diese Tour
 Water · about 2 l|Wasser · ca. 2 l
 Refills along the way aren’t checked.|Ob du unterwegs nachfüllen kannst, ist nicht geprüft.
 Warm layer|Warme Kleidung
-Around 9 °C when you set off.|Beim Start rund 9 °C.
+Mountain mornings can be cool.|Morgens kann es in den Bergen kühl sein.
 Rain jacket|Regenjacke
 Mountain weather can change quickly.|In den Bergen schlägt das Wetter schnell um.
 Hiking boots|Wanderschuhe
 Phone & power bank|Handy & Powerbank
 All packed. Have a great hike!|Alles dabei. Viel Spaß beim Wandern!
-Illustrative conditions for the Seebensee hike in early September. Check the current forecast and official warnings before you set off.|Die Wetterwerte sind ein Beispiel für die Seebensee-Wanderung Anfang September. Prüfe vor dem Start die aktuelle Vorhersage und offizielle Warnungen.
+Illustrative packing list for the Seebensee hike. Check the current forecast and official warnings before you set off.|Die Packliste ist ein Beispiel für die Seebensee-Wanderung. Prüfe vor dem Start die aktuelle Vorhersage und offizielle Warnungen.
 Loop, A to B or days|Runde, Strecke oder mehrere Tage
 Round trips, one-way routes or several days.|Rundtouren, Streckentouren oder mehrere Tage am Stück.
 Say it or type it|Sprechen oder tippen
@@ -230,9 +223,9 @@ Done|Fertig
 SCRIPT_TRANSLATIONS = dict(line.split('|', 1) for line in SCRIPT.strip().splitlines())
 TRANSLATIONS.update({
  'Map data ©': 'Kartendaten ©',
- ', vector tiles by OpenFreeMap and OpenMapTiles; example routes calculated with BRouter. Terrain shading: Terrain Tiles on AWS; Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM); EU-DEM produced using Copernicus data and information funded by the European Union; SRTM data courtesy of the U.S. Geological Survey. Weather data: MET Norway (CC BY 4.0). Photos via Wikimedia Commons, cropped:': ', Vektorkacheln von OpenFreeMap und OpenMapTiles; Beispielrouten berechnet mit BRouter. Geländeschattierung: Terrain Tiles auf AWS; Geländedaten Österreich © offene Daten Österreichs – Digitales Geländemodell (DGM); EU-DEM erstellt mit Copernicus-Daten und Informationen, finanziert von der Europäischen Union; SRTM-Daten vom U.S. Geological Survey. Wetterdaten: MET Norway (CC BY 4.0). Fotos über Wikimedia Commons, zugeschnitten:',
+ ', vector tiles by OpenFreeMap and OpenMapTiles; example routes calculated with BRouter. Terrain shading: Terrain Tiles on AWS; Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM); EU-DEM produced using Copernicus data and information funded by the European Union; SRTM data courtesy of the U.S. Geological Survey. Photos via Wikimedia Commons, cropped:': ', Vektorkacheln von OpenFreeMap und OpenMapTiles; Beispielrouten berechnet mit BRouter. Geländeschattierung: Terrain Tiles auf AWS; Geländedaten Österreich © offene Daten Österreichs – Digitales Geländemodell (DGM); EU-DEM erstellt mit Copernicus-Daten und Informationen, finanziert von der Europäischen Union; SRTM-Daten vom U.S. Geological Survey. Fotos über Wikimedia Commons, zugeschnitten:',
  'by Christian Pulfrich (': 'von Christian Pulfrich (', 'by Thomas Then (': 'von Thomas Then (', 'by Tiia Monto (': 'von Tiia Monto (',
- '). The example routes were measured on OpenStreetMap trails; times are estimates. The weather and research results shown here are illustrative examples. App Store is a service mark of Apple Inc.': '). Die Beispielrouten wurden auf OpenStreetMap-Wegen vermessen; Zeiten sind geschätzt. Wetter und Rechercheergebnisse sind Beispiele. App Store ist eine Dienstleistungsmarke von Apple Inc.',
+ '). The example routes were measured on OpenStreetMap trails; times are estimates. The packing list and research results shown here are illustrative examples. App Store is a service mark of Apple Inc.': '). Die Beispielrouten wurden auf OpenStreetMap-Wegen vermessen; Zeiten sind geschätzt. Packliste und Rechercheergebnisse sind Beispiele. App Store ist eine Dienstleistungsmarke von Apple Inc.',
  '12.6 km': '12,6 km', '7.3 km': '7,3 km', 'km 4.8': 'km 4,8', 'km 6.2': 'km 6,2', 'km 6.3': 'km 6,3', 'km 12.6': 'km 12,6', '09:00 · 1,500 m': '09:00 · 1.500 m', '11:10 · 1,915 m': '11:10 · 1.915 m', '13:10 · 1,500 m': '13:10 · 1.500 m',
 })
 
