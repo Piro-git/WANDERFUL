@@ -7,6 +7,21 @@
 - Before touching production by any other route, compare the live deployment with `main` and stop if they differ.
 - Keep work on GitHub: push branches and commit work in progress instead of leaving it only on one Mac.
 
+## Test locally before every merge — added 2026-11-28
+
+GitHub Actions is only a safety net. The repository is private on the free plan, so its minutes run out (macOS minutes count ten times), and a red or missing check may mean "did not run", not "failed". A merge to `main` goes live (backend on Vercel, site on getwanderful.app), so never merge on the strength of CI alone, and never merge untested because CI is unavailable.
+
+Before merging a PR into `main`:
+
+- Merge the current `origin/main` into the branch (no rebase or force-push), then run the checks for what the PR touches, on the branch and on `origin/main`. The branch must add no new failure.
+  - `backend/` or shared scripts: in `backend/` on Node 22 run `npm ci --ignore-scripts`, `npm run build` and `npm test`; from the repository root run `node --test backend/quality-gates/routeAcceptance.test.js` and `node backend/scripts/configure-research-app.js --check`.
+  - Release verifier or `scripts/release-contract.json`: `zsh scripts/test-release-artifact-verifier.sh` (macOS).
+  - iOS (`TrailMind*`, `Configuration/`): a Debug and Release simulator build and the unit tests, plus the affected UI tests. Run only one Xcode build at a time on this Mac; the disk is small.
+  - Landing site (`wanderful-landing-trail-buddy/`): `python3 make_site.py site` must reproduce the committed `site/`, then `python3 tools/check_site.py site`.
+- Merge with `gh pr merge <n> --merge --match-head-commit <sha>`. After a backend merge, confirm that the new production deployment is READY and `/healthz` answers.
+- Record the checks you ran and their results in the PR and in the task handoff.
+- Push at checkpoints rather than after every small commit: each push to a PR starts a CI run that uses minutes.
+
 ## Automatic task checkpoints and device handoff — enabled 2026-10-12
 
 Use the repository skill `.agents/skills/device-handoff/SKILL.md` at the start
