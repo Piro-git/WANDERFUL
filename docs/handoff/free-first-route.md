@@ -74,7 +74,13 @@ Local Mac, iOS Simulator (Debug), `-parallel-testing-enabled NO`, one build at a
   check that onboarding/paywall copy does not promise that every route needs Premium.
 - Sandbox/TestFlight: first route opens without a paywall, guidance starts, the
   second different route shows the paywall, the first one reopens after relaunch
-  and reinstall.
+  (from Saved or Recents). After a reinstall, saved routes are gone but the claim
+  stays, so no new free route is granted; this is intended. Plan a fresh device or
+  Apple ID per first-route test, because the claim cannot be reset.
+- Owner decisions confirmed by review: opening any route card uses the free route
+  (the hint says "The first route you open is free"); someone who subscribed and
+  lapsed never used the claim, so they get one free route afterwards; a lapsed
+  subscriber keeps opening routes saved while subscribed (unchanged from main).
 
 ## Continuation
 

@@ -847,7 +847,7 @@ struct RouteSuggestionsView: View {
                 }
                 requestChips
                 if routeAccess?.offersFreeRoute == true {
-                    Label("Your first route is free, including Route Guidance.", systemImage: "gift.fill")
+                    Label("The first route you open is free, including Route Guidance.", systemImage: "gift.fill")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(theme.meadowText)
                         .fixedSize(horizontal: false, vertical: true)

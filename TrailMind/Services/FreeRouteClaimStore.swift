@@ -43,10 +43,7 @@ final class KeychainFreeRouteClaimStore: FreeRouteClaimStoring {
         item[kSecValueData as String] = data
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status = SecItemAdd(item as CFDictionary, nil)
-        if status == errSecDuplicateItem {
-            let update = SecItemUpdate(baseQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-            return update == errSecSuccess ? .success(()) : .failure(.keychain(update))
-        }
+        // An existing claim is never replaced; the gate then falls back to the paywall.
         return status == errSecSuccess ? .success(()) : .failure(.keychain(status))
     }
 
