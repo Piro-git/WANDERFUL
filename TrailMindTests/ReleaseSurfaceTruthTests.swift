@@ -230,16 +230,17 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertFalse(appSource.contains(".preferredColorScheme(.light)"))
         for emptySetting in [
             "LOCAL_PRIVACY_POLICY_URL =",
+            "LOCAL_PRIVACY_POLICY_EN_URL =",
             "LOCAL_SUPPORT_URL =",
             "LOCAL_TERMS_OF_USE_URL =",
             "LOCAL_PREMIUM_WEEKLY_PRODUCT_ID =",
             "LOCAL_PREMIUM_ANNUAL_PRODUCT_ID =",
             "STAGING_PRIVACY_POLICY_URL =",
+            "STAGING_PRIVACY_POLICY_EN_URL =",
             "STAGING_SUPPORT_URL =",
             "STAGING_TERMS_OF_USE_URL =",
             "STAGING_PREMIUM_WEEKLY_PRODUCT_ID =",
             "STAGING_PREMIUM_ANNUAL_PRODUCT_ID =",
-            "PRODUCTION_TERMS_OF_USE_URL =",
             "PRODUCTION_PREMIUM_WEEKLY_PRODUCT_ID =",
             "PRODUCTION_PREMIUM_ANNUAL_PRODUCT_ID ="
         ] {
@@ -250,10 +251,16 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         }
         XCTAssertEqual(publicLinks, [
             "WANDERFUL_PRIVACY_POLICY_URL": "https://getwanderful.app/datenschutz",
+            "WANDERFUL_PRIVACY_POLICY_EN_URL": "https://getwanderful.app/privacy",
             "WANDERFUL_SUPPORT_URL": "https://getwanderful.app/support",
-            "WANDERFUL_TERMS_OF_USE_URL": ""
+            "WANDERFUL_TERMS_OF_USE_URL":
+                "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
         ])
-        for kind in [PublicAppLinkKind.privacyPolicy, .support] {
+        XCTAssertEqual(
+            Set(publicLinks.keys),
+            Set(PublicAppLinkKind.allCases.map(\.rawValue))
+        )
+        for kind in PublicAppLinkKind.allCases {
             let value = try XCTUnwrap(publicLinks[kind.rawValue])
             let url = try XCTUnwrap(URL(string: value))
             let setting = kind.rawValue.replacingOccurrences(of: "WANDERFUL_", with: "PRODUCTION_")
@@ -286,6 +293,7 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(localExample.contains("https:/$()/…"))
         XCTAssertTrue(sharedConfiguration.contains("https:/$()/…"))
         XCTAssertFalse(localExample.contains("LOCAL_PRIVACY_POLICY_URL = https:"))
+        XCTAssertFalse(localExample.contains("LOCAL_PRIVACY_POLICY_EN_URL = https:"))
         XCTAssertFalse(localExample.contains("LOCAL_SUPPORT_URL = https:"))
         XCTAssertFalse(localExample.contains("LOCAL_TERMS_OF_USE_URL = https:"))
     }

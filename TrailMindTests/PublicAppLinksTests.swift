@@ -72,4 +72,62 @@ final class PublicAppLinksTests: XCTestCase {
             URL(string: "https://wanderful.app/terms")
         )
     }
+
+    func testPrivacyPolicyFollowsTheInterfaceLanguage() {
+        let links = WanderfulPublicLinks.resolve(
+            infoDictionary: [
+                PublicAppLinkKind.privacyPolicy.rawValue:
+                    "https://getwanderful.app/datenschutz",
+                PublicAppLinkKind.englishPrivacyPolicy.rawValue:
+                    "https://getwanderful.app/privacy"
+            ]
+        )
+
+        XCTAssertEqual(
+            links.privacyPolicyURL(for: .german),
+            URL(string: "https://getwanderful.app/datenschutz")
+        )
+        XCTAssertEqual(
+            links.privacyPolicyURL(for: .english),
+            URL(string: "https://getwanderful.app/privacy")
+        )
+    }
+
+    func testPrivacyPolicyFallsBackToTheOnlyValidVersion() {
+        let germanOnly = WanderfulPublicLinks.resolve(
+            infoDictionary: [
+                PublicAppLinkKind.privacyPolicy.rawValue:
+                    "https://getwanderful.app/datenschutz",
+                PublicAppLinkKind.englishPrivacyPolicy.rawValue: ""
+            ]
+        )
+        let englishOnly = WanderfulPublicLinks.resolve(
+            infoDictionary: [
+                PublicAppLinkKind.privacyPolicy.rawValue:
+                    "http://getwanderful.app/datenschutz",
+                PublicAppLinkKind.englishPrivacyPolicy.rawValue:
+                    "https://getwanderful.app/privacy"
+            ]
+        )
+        let neither = WanderfulPublicLinks.resolve(infoDictionary: [:])
+
+        XCTAssertEqual(
+            germanOnly.privacyPolicyURL(for: .english),
+            URL(string: "https://getwanderful.app/datenschutz")
+        )
+        XCTAssertEqual(englishOnly.privacyPolicy, .invalid)
+        XCTAssertEqual(
+            englishOnly.privacyPolicyURL(for: .german),
+            URL(string: "https://getwanderful.app/privacy")
+        )
+        XCTAssertNil(neither.privacyPolicyURL(for: .german))
+        XCTAssertNil(neither.privacyPolicyURL(for: .english))
+    }
+
+    func testInterfaceLocaleMapsToTheAppLanguage() {
+        XCTAssertEqual(AppLanguage(interfaceLocale: Locale(identifier: "de")), .german)
+        XCTAssertEqual(AppLanguage(interfaceLocale: Locale(identifier: "de_AT")), .german)
+        XCTAssertEqual(AppLanguage(interfaceLocale: Locale(identifier: "en")), .english)
+        XCTAssertEqual(AppLanguage(interfaceLocale: Locale(identifier: "fr_FR")), .english)
+    }
 }
