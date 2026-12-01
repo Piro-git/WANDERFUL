@@ -60,7 +60,7 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         // Sign in with Apple stays hidden while accounts are deferred.
         let launchSteps = OnboardingView.steps(includingAccount: false)
         XCTAssertEqual(launchSteps, [
-            .welcome, .goal, .experience, .distance, .companions, .interests,
+            .welcome, .experience, .distance, .companions, .interests,
             .trust, .onlinePlanning, .location, .firstRoute
         ])
         XCTAssertEqual(OnboardingView.steps(includingAccount: true).count, launchSteps.count + 1)
@@ -77,8 +77,7 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("distance, time and elevation"))
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("requested preferences"))
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("optional"))
-        let personaCopy = TrailPersona.Goal.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
-            + TrailPersona.ExperienceLevel.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
+        let personaCopy = TrailPersona.ExperienceLevel.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
             + TrailPersona.Companion.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
         for text in [copy] + personaCopy {
             for forbidden in ["guaranteed safe", "offline maps", "sync", "free route", "water and shade", "best trails", "background tracking"] {

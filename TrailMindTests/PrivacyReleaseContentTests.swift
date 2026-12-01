@@ -350,6 +350,28 @@ final class PrivacyReleaseContentTests: XCTestCase {
         XCTAssertFalse(identifiers.contains(where: \.isEmpty))
     }
 
+    /// About rows look their copy up at runtime (`LocalizedStringKey(item.title)`), so
+    /// Xcode cannot extract it. Every displayed sentence must therefore have its own
+    /// German catalog entry, including the weather row that ships switched off.
+    func testEveryAboutSentenceHasGermanTranslation() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let german = try XCTUnwrap(Bundle(path: path))
+        let items = TrailMindAboutContent.currentCapabilityItems
+            + TrailMindAboutContent.allDataFlowItems
+            + TrailMindAboutContent.planningBoundaryItems
+            + TrailMindAboutContent.privacyControlItems
+            + TrailMindAboutContent.helpItems
+            + [TrailMindAboutContent.mapDisplayItem]
+        let keys = items.flatMap { [$0.title, $0.detail] }
+            + TrailMindAboutContent.credits.flatMap { [$0.title, $0.detail] }
+            + [TrailMindAboutContent.dataFlowFooter]
+
+        for key in keys {
+            let translated = german.localizedString(forKey: key, value: nil, table: nil)
+            XCTAssertNotEqual(translated, key, "Missing German for About copy: \(key)")
+        }
+    }
+
     private func dataFlowDetail(id: String) throws -> String {
         try XCTUnwrap(TrailMindAboutContent.allDataFlowItems.first { $0.id == id }).detail
     }

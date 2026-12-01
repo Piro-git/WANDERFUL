@@ -13,7 +13,7 @@ Value first, trust later: what you get comes before how it works.
 3. Your route: personal routes instead of a list, in the same card style as the activities section. The large "Adventure starts at your door" card holds a phone showing the app's route screen as built in `RouteDetailView` (map hero with the drawn ridge, green valley, title, route type and activity pills, Distance, Time and Climb tiles, "The trail in profile" landscape, Day by day for multi-day trips, and the yellow Start Route button). Two switches change the route type (Loop, A to B, Multi-day) and the activity (Hike, Run, Ride), each showing a real route around the Zugspitze. On desktop the phone screen scrolls. Three small illustrated cards follow.
 4. Along the way: the route-screen highlights timeline for the Seebensee hike below the Zugspitze, with three credited photos.
 5. Hike it. Run it. Ride it.: hikes and walks first, plus trail runs and bike tours, each with its own illustrated icon.
-6. Before you go: weather along the route, a daylight note, a packing checklist and four app features.
+6. Before you go: a packing checklist and four app features. The weather example and its MET Norway credit were removed because V1 ships with route weather off (it will use Apple WeatherKit once enabled).
 7. Behind the scenes: the research card for Grindelwald, Yosemite or Zermatt.
 8. Why you can trust it, FAQ, and a closing scene with a second App Store badge and form.
 
@@ -27,7 +27,7 @@ The badge is Wanderful's own design with the app icon, not Apple's badge: third 
 
 ## Content notes
 
-- The Seebensee route (top of the Ehrwalder Alm gondola, Seebensee, Coburger Hütte, Drachensee and back) is an example. Distance (12.6 km) and climb (about 620 m) were measured with BRouter on OpenStreetMap trails; the moving time is estimated at the app's pace. Forecast, packing list and research results are illustrated examples and labelled as such.
+- The Seebensee route (top of the Ehrwalder Alm gondola, Seebensee, Coburger Hütte, Drachensee and back) is an example. Distance (12.6 km) and climb (about 620 m) were measured with BRouter on OpenStreetMap trails; the moving time is estimated at the app's pace. The packing list and research results are illustrated examples and labelled as such.
 - The nine example routes in the phone (Eibsee, Seebensee, Gaistal, Reintal, Ehrwald to Garmisch, Around the Wetterstein and others) were routed with BRouter on OpenStreetMap data; distance and climb are the router's values, times are estimated (hike 4 km/h plus 1 h per 600 m, run 9 km/h plus 1 h per 700 m, ride 18 km/h plus 1 h per 600 m). The maps are drawn from OpenFreeMap vector tiles (OpenMapTiles schema, OpenStreetMap data) with terrain shading from Terrain Tiles on AWS, not Apple Maps, so no Apple Maps imagery is used in marketing. Credits for OSM, the terrain sources (Austria DGM, EU-DEM, SRTM) and BRouter are in the footer.
 - `route-maps/` regenerates the maps and route data: `pip install -r requirements.txt`, then from that folder `python fetch_routes.py` (optional, re-routes via brouter.de), `python make_data.py` and `python inject.py` to write the data into `index.html`.
 - Photos, via Wikimedia Commons, cropped: Seebensee by Christian Pulfrich (CC BY-SA 4.0), Coburger Hütte by Thomas Then (CC BY 3.0), Drachensee by Tiia Monto (CC BY-SA 3.0). Credits appear on each card and in the footer with links.

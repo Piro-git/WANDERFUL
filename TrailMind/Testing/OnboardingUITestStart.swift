@@ -10,7 +10,7 @@ enum OnboardingUITestStart {
             comfortRange: .init(minimum: 10, maximum: 15, unit: .kilometers),
             distanceKilometers: 12.5,
             requestedExperiences: [.viewpoints, .waterfalls],
-            persona: TrailPersona(goals: [.weekendTours, .discoverNearby], experience: .regular, companions: [.dog])
+            persona: TrailPersona(experience: .regular, companions: [.dog])
         )
     }
 }
