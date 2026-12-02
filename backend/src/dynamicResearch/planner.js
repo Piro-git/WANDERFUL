@@ -25,6 +25,11 @@ const WEB_RESEARCH_LIMITATION=Object.freeze({
   en:'Web sources could not be verified. This route is based on map data and GraphHopper routing.',
   de:'Webquellen konnten nicht bestätigt werden. Diese Route basiert auf Kartendaten und der Routenberechnung von GraphHopper.'
 });
+// Initial web research is off by default to save its paid search; say it was not checked, not that it failed.
+const WEB_RESEARCH_SKIPPED_LIMITATION=Object.freeze({
+  en:'Web sources were not checked for this route. It is based on map data and GraphHopper routing.',
+  de:'Für diese Route wurden keine Webquellen geprüft. Sie basiert auf Kartendaten und der Routenberechnung von GraphHopper.'
+});
 const OPTIONAL_WEB_ERRORS=new Set(['web_research_unverified','provider_unavailable','invalid_response',
   'invalid_content_type','redirect_rejected','response_too_large','timed_out']);
 const SAFETY_FINISHES=new Set(['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','SPII','RECITATION']);
@@ -53,7 +58,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   let timedOut=false,sourceUnavailable=false,finished=false,fallbackActive=false,webResearch=null;
   let initialWebFailure=null,loopRecoveryUsed=false;
   const publicWeb=web=>web?{webResearch:web}:initialWebFailure?{webResearchStatus:'unavailable'}:{};
-  const routeLimitations=measured=>[...(measured.limitations??[]),...(initialWebFailure?[WEB_RESEARCH_LIMITATION[request.locale==='de'?'de':'en']]:[])];
+  const routeLimitations=measured=>[...(measured.limitations??[]),...(initialWebFailure?[(initialWebFailure.privatePlannerReason==='interactive_web_research_disabled'?WEB_RESEARCH_SKIPPED_LIMITATION:WEB_RESEARCH_LIMITATION)[request.locale==='de'?'de':'en']]:[])];
   const footLoop=request.intent.routeType==='loop'&&['hiking','trailRunning'].includes(request.intent.activityType);
   const focusWaterfall=footLoop&&requestedWishKinds(request).includes('waterfall');
   // The last measured, checked and reviewed itinerary whose review asked for a

@@ -125,6 +125,8 @@ for (const [label, enabled, readDelay] of [
   assert.equal(route.counts.generations,2);
   assert.equal(route.webResearchStatus,'unavailable');
   assert.equal(safePrivateFailure(diagnostic[0].initialWebFailure).diagnosticReason,'interactive_web_research_disabled');
+  assert.ok(route.limitations.some(text=>/^Web sources were not checked for this route\./.test(text)));
+  assert.ok(!route.limitations.some(text=>/could not be verified/.test(text)));
  } else {
   assert.deepEqual(usage[0],{event:'provider_call_usage',provider:'google',phase:'web',call:'search',outcome:'response',
    inputTokens:700,outputTokens:40,thoughtTokens:90,searchQueries:2,searchCalls:null});

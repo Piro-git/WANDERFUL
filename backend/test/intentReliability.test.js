@@ -1082,14 +1082,51 @@ it('waits for the other attempt after invalid intent JSON', async t => {
   assert.equal((await result).parserSource, 'remoteAI');
 });
 
-it('returns a safe failure when both Google attempts fail', async t => {
+it('returns the primary failure when both Google attempts fail', async t => {
   const {attempts, result, tick} = startHedgedIntent(t);
-  const failure = rejectsWithIntentCode(result, 'invalid_provider_response', 502);
+  const failure = rejectsWithIntentCode(result, 'intent_unavailable', 503);
   tick(10_000);
   attempts[0].resolve(new Response(null, {status:503}));
   attempts[1].resolve(jsonResponse({status:'failed'}));
   await failure;
   assert.equal(attempts.length, 2);
+});
+
+for (const hedgeFailsFirst of [false, true]) it(`keeps the primary rate limit whichever attempt fails last; hedgeFailsFirst=${hedgeFailsFirst}`, async t => {
+  const {attempts, result, tick} = startHedgedIntent(t);
+  const failure = rejectsWithIntentCode(result, 'rate_limited', 503);
+  tick(10_000);
+  const primary = () => attempts[0].resolve(new Response(null, {status:429}));
+  const hedge = () => attempts[1].resolve(jsonResponse({status:'failed'}));
+  if (hedgeFailsFirst) { hedge(); await flushIntent(); primary(); }
+  else { primary(); await flushIntent(); hedge(); }
+  await failure;
+});
+
+it('never lets an empty structured answer win the hedge', async t => {
+  const {attempts, result, tick} = startHedgedIntent(t);
+  tick(10_000);
+  const empty = PROVIDERS[1].responsePayload();
+  empty.steps[0].content[0].text = '{}';
+  attempts[0].resolve(jsonResponse(empty));
+  await flushIntent();
+  assert.equal(attempts[1].signal.aborted, false);
+  attempts[1].resolve(goodIntentResponse());
+  const intent = await result;
+  assert.equal(intent.parserSource, 'remoteAI');
+  assert.notEqual(intent.routeType, null);
+});
+
+it('aborts both attempts when the caller cancels during a hedge', async t => {
+  const caller = new AbortController();
+  const {attempts, usage, result, tick} = startHedgedIntent(t, {signal:caller.signal});
+  const failure = assert.rejects(result, error => error?.code === 'request_cancelled');
+  tick(10_000);
+  assert.equal(attempts.length, 2);
+  caller.abort();
+  await failure;
+  assert.deepEqual(attempts.map(a => a.signal.aborted), [true, true]);
+  assert.deepEqual(usage.map(a => a.outcome), ['aborted', 'aborted']);
 });
 
 it('enforces the same overall deadline even if both fetches ignore abort', async t => {

@@ -23,3 +23,17 @@ Node 22.22.3 with an isolated environment and synthetic provider fixtures. `npm 
 ## Continuation
 
 Fetch the task branch, preserve existing work, verify its head and review the draft PR before the controlled retest.
+
+## Review fixes — 2026-12-02
+
+Two independent reviews (Claude, Codex) ran on head `1b5a946`. Fixed:
+
+- A Google answer missing `activityType`/`routeType` (for example `{}`) is now `invalid_provider_response` and can no longer win the hedge.
+- Error precedence: when both attempts fail, a failed hedge never replaces the primary's error; an early retry's error stays final, as before hedging.
+- Deadline: a failure processed after the deadline now returns `intent_timed_out`, like the success path.
+- Copy: with initial web research skipped, the route note reads "Web sources were not checked for this route…" / "Für diese Route wurden keine Webquellen geprüft…" (`webResearchStatus` stays `unavailable` for the app).
+- Tests added: primary-error precedence in both completion orders, empty answer cannot win, caller cancel during a hedge, skipped-research wording.
+
+Checks (Node 22.22.3, branch up to date with `origin/main` `cce1899`): `npm ci --ignore-scripts`, `npm run build` pass; `npm test` 2,492 pass / 0 fail / 18 skipped; route acceptance 10/10; `configure-research-app.js --check` passes.
+
+Live follow-up: in the go/no-go re-run, compare `provider_call_usage` hedge-sent/hedge-win counts against billing before keeping the 10 s default. Leave `INTENT_PROVIDER_HEDGE_DELAY_MS` unset in Vercel unless needed (an invalid value disables intent parsing).

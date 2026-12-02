@@ -324,6 +324,7 @@ function executeProviderRequest({ request, env, options, url, init, responseText
     const started = performance.now();
     const pending = new Set();
     let backupStarted = false;
+    let primaryError;
     let settled = false;
     let deadlineTimer;
     let hedgeTimer;
@@ -368,7 +369,8 @@ function executeProviderRequest({ request, env, options, url, init, responseText
       const reportAbort = () => report('aborted');
       controller.signal.addEventListener('abort', reportAbort, {once:true});
       const run = () => readIntentProviderAttempt({attempt, request, responseText, maxResponseBytes,
-        fetchProvider: () => fetchImpl(url, {...init, signal:controller.signal}), report});
+        fetchProvider: () => fetchImpl(url, {...init, signal:controller.signal}), report,
+        requireSchemaFields: provider === 'google'});
       run().then(result => {
         controller.signal.removeEventListener('abort', reportAbort);
         if (!settled && performance.now() - started >= timeoutMs) {
@@ -382,12 +384,18 @@ function executeProviderRequest({ request, env, options, url, init, responseText
         pending.delete(attempt);
         if (settled) return;
         report('no_response');
+        if (performance.now() - started >= timeoutMs) {
+          abort('intent_timed_out', 'timeout');
+          return;
+        }
+        if (call === 'primary') primaryError = error;
         // An early transient error and the delayed hedge share the same backup.
         if (call === 'primary' && allowSecondAttempt && !backupStarted && attempt.retryable &&
             performance.now() - started < Math.min(EARLY_GOOGLE_RETRY_MS, timeoutMs / 2)) {
           start('early_retry');
         } else if (pending.size === 0) {
-          finish(error);
+          // A failed hedge never replaces the primary's error; an early retry's error stays final, as before hedging.
+          finish(call === 'hedge' && primaryError ? primaryError : error);
         }
       });
     }
@@ -401,7 +409,9 @@ function executeProviderRequest({ request, env, options, url, init, responseText
   });
 }
 
-async function readIntentProviderAttempt({attempt, request, responseText, maxResponseBytes, fetchProvider, report}) {
+const INTENT_CORE_FIELDS = Object.freeze(['activityType', 'routeType']);
+
+async function readIntentProviderAttempt({attempt, request, responseText, maxResponseBytes, fetchProvider, report, requireSchemaFields}) {
   const {metrics, controller:{signal}} = attempt;
   try {
     let response;
@@ -444,6 +454,12 @@ async function readIntentProviderAttempt({attempt, request, responseText, maxRes
     catch { throw invalidIntent(attempt.stage,'intent_json'); }
 
     attempt.stage = 'intent_schema';
+    // Structured output always states the activity and route shape (null when unclear), so an empty or
+    // unrelated object is malformed and can never win a hedge against a real answer.
+    if (requireSchemaFields && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+        !INTENT_CORE_FIELDS.every(key => Object.hasOwn(parsed, key)))) {
+      throw intentError('invalid_provider_response');
+    }
     return sanitizeIntent(parsed, request.prompt, {parserSource:'remoteAI'});
   } catch (error) {
     const {stage} = attempt;
