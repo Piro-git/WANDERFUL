@@ -25,6 +25,7 @@ WANDERFUL_APPLE_SIGN_IN_ENABLED = false
 LOCAL_BACKEND_BASE_URL =
 LOCAL_SUPERWALL_PUBLIC_SDK_KEY =
 LOCAL_PRIVACY_POLICY_URL =
+LOCAL_PRIVACY_POLICY_EN_URL =
 LOCAL_SUPPORT_URL =
 LOCAL_TERMS_OF_USE_URL =
 LOCAL_PREMIUM_WEEKLY_PRODUCT_ID =
@@ -40,6 +41,7 @@ STAGING_SUPABASE_PROJECT_URL =
 STAGING_SUPABASE_PUBLISHABLE_KEY =
 STAGING_SUPERWALL_PUBLIC_SDK_KEY =
 STAGING_PRIVACY_POLICY_URL =
+STAGING_PRIVACY_POLICY_EN_URL =
 STAGING_SUPPORT_URL =
 STAGING_TERMS_OF_USE_URL =
 STAGING_PREMIUM_WEEKLY_PRODUCT_ID =
@@ -49,10 +51,13 @@ PRODUCTION_BACKEND_BASE_URL =
 PRODUCTION_SUPABASE_PROJECT_URL =
 PRODUCTION_SUPABASE_PUBLISHABLE_KEY =
 PRODUCTION_SUPERWALL_PUBLIC_SDK_KEY =
-// Owner-reviewed public pages, 2026-11-23. Keep these aligned with the release
-// contract and App Store Connect. The app uses Apple's Standard EULA for now.
+// Owner-reviewed public pages, 2026-11-23; updated 2026-11-30. Keep these
+// aligned with the release contract and App Store Connect. The German privacy
+// policy is authoritative; an English interface opens its English translation.
+// Terms of Use are Apple's Standard EULA (owner decision 2026-11-30).
 PRODUCTION_PRIVACY_POLICY_URL = https:/$()/getwanderful.app/datenschutz
+PRODUCTION_PRIVACY_POLICY_EN_URL = https:/$()/getwanderful.app/privacy
 PRODUCTION_SUPPORT_URL = https:/$()/getwanderful.app/support
-PRODUCTION_TERMS_OF_USE_URL =
+PRODUCTION_TERMS_OF_USE_URL = https:/$()/www.apple.com/legal/internet-services/itunes/dev/stdeula/
 PRODUCTION_PREMIUM_WEEKLY_PRODUCT_ID =
 PRODUCTION_PREMIUM_ANNUAL_PRODUCT_ID =

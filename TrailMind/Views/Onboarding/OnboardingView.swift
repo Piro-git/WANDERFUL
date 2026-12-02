@@ -6,7 +6,6 @@ import SwiftUI
 struct OnboardingView: View {
     enum Step: String, CaseIterable, Identifiable, Codable, Sendable {
         case welcome
-        case goal
         case experience
         case distance
         case companions
@@ -22,7 +21,6 @@ struct OnboardingView: View {
         var illustrationAssetName: String {
             switch self {
             case .welcome: "OnboardingDreamOutcome"
-            case .goal: "OnboardingActivityJourney"
             case .experience: "OnboardingAvoidancesJourney"
             case .distance: "OnboardingComfortJourney"
             case .companions: "OnboardingRouteShapeJourney"
@@ -219,7 +217,10 @@ struct OnboardingView: View {
     @State private var startChoice = StartChoice.place
     @State private var startPlace = ""
     @State private var wish = ""
-    @State private var hasPreparedWish = false
+    /// The wish last prepared from the answers; while the text still matches it,
+    /// changed answers rebuild it. Once the person edits the wish, it stays theirs.
+    @State private var preparedWish: String?
+    @State private var hasChosenStart = false
     @State private var advanceTask: Task<Void, Never>?
     @State private var didSkipToFirstRoute = false
     @FocusState private var focusedField: Field?
@@ -244,16 +245,10 @@ struct OnboardingView: View {
             body: "Describe your day outside. Wanderful plans a routed option with distance, time and elevation, and shows photos of places along the way where available."
         ),
         Page(
-            step: .goal,
-            eyebrow: "YOUR GOAL",
-            title: "What brings you outside?",
-            body: "Choose everything that fits. Every question here is optional."
-        ),
-        Page(
             step: .experience,
             eyebrow: "WHERE YOU ARE",
             title: "How often do you head outside?",
-            body: "Your first route wish starts from your answer."
+            body: "Every question here is optional. Your first route wish starts from your answer."
         ),
         Page(
             step: .distance,
@@ -379,12 +374,19 @@ struct OnboardingView: View {
             HStack(spacing: 12) {
                 TrailMindMark()
                 Spacer(minLength: 12)
-                Button("Skip") {
+                Button {
                     didSkipToFirstRoute = true
                     move(to: steps.count - 1)
+                } label: {
+                    Text("Skip")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .padding(.horizontal, 12)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                .frame(minHeight: 44)
+                .buttonStyle(.plain)
+                // The wider tap target extends into the margin, so the word stays aligned.
+                .padding(.trailing, -12)
                 .accessibilityHint("Goes straight to your first route.")
                 .accessibilityIdentifier("onboarding.skipPersonalization")
             }
@@ -443,20 +445,6 @@ struct OnboardingView: View {
         switch currentStep {
         case .welcome:
             EmptyView()
-        case .goal:
-            OnboardingChoicePanel {
-                ForEach(TrailPersona.Goal.allCases) { goal in
-                    OnboardingChoiceRow(
-                        title: OnboardingPersonaCopy.title(goal),
-                        subtitle: OnboardingPersonaCopy.subtitle(goal),
-                        symbol: OnboardingPersonaCopy.symbol(goal),
-                        isSelected: draft.persona.goals.contains(goal),
-                        accessibilityID: "onboarding.goal.\(goal.rawValue)"
-                    ) {
-                        updateDraft { $0.persona.goals.formSymmetricDifference([goal]) }
-                    }
-                }
-            }
         case .experience:
             OnboardingChoicePanel {
                 ForEach(TrailPersona.ExperienceLevel.allCases) { level in
@@ -646,6 +634,14 @@ struct OnboardingView: View {
                 startChip(.place, title: "From a place", symbol: "mappin.and.ellipse")
             }
 
+            if let note = firstRouteLocationNote {
+                Text(LocalizedStringKey(note))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(theme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("onboarding.firstRoute.locationNote")
+            }
+
             if startChoice == .place {
                 TextField("Town, valley or trailhead", text: $startPlace)
                     .textContentType(.addressCity)
@@ -659,12 +655,6 @@ struct OnboardingView: View {
                     .background(theme.surface, in: Capsule())
                     .accessibilityLabel("Start place")
                     .accessibilityIdentifier("onboarding.firstRoute.place")
-            } else if let locationAuthorization, !Self.canStartNearMe(locationAuthorization) {
-                Text("Location access is off, so Wanderful will ask where to start.")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(theme.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("onboarding.firstRoute.locationOff")
             }
 
             VStack(alignment: .leading, spacing: 8) {
@@ -690,12 +680,17 @@ struct OnboardingView: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(theme.meadowText)
         }
-        .onAppear(perform: prepareWishIfNeeded)
+        .onAppear(perform: prepareFirstRoute)
+    }
+
+    private var firstRouteLocationNote: String? {
+        Self.firstRouteLocationNote(for: locationAuthorization, startChoice: startChoice)
     }
 
     private func startChip(_ choice: StartChoice, title: LocalizedStringKey, symbol: String) -> some View {
         let isSelected = startChoice == choice
         return Button {
+            hasChosenStart = true
             startChoice = choice
             focusedField = choice == .place ? .place : nil
         } label: {
@@ -878,8 +873,9 @@ struct OnboardingView: View {
         locationService = service
         Task {
             let result = await service.requestWhenInUseAuthorization()
+            // The first-route screen shows the outcome: Near me is preselected only
+            // with precise location, otherwise a one-line note says why.
             locationAuthorization = result
-            startChoice = Self.startChoice(for: result)
             moveForward()
         }
     }
@@ -891,6 +887,28 @@ struct OnboardingView: View {
 
     static func startChoice(for authorization: RouteLocationAuthorization?) -> StartChoice {
         canStartNearMe(authorization) ? .nearMe : .place
+    }
+
+    /// One calm line on the first-route screen explaining the start options, or `nil`
+    /// when Near me is ready. "Not asked yet" and "off" are worded differently.
+    static func firstRouteLocationNote(
+        for authorization: RouteLocationAuthorization?,
+        startChoice: StartChoice
+    ) -> String? {
+        switch authorization {
+        case .authorized:
+            return nil
+        case .notDetermined, nil:
+            return startChoice == .nearMe ? "Wanderful will ask for location access when you plan." : nil
+        case .reducedAccuracy:
+            return startChoice == .nearMe
+                ? "Precise Location is off, so Wanderful will ask where to start."
+                : "Precise Location is off, so type a place to start."
+        case .denied, .restricted, .servicesDisabled:
+            return startChoice == .nearMe
+                ? "Location access is off, so Wanderful will ask where to start."
+                : "Location access is off, so type a place to start."
+        }
     }
 
     static func locationStatusKey(_ authorization: RouteLocationAuthorization) -> String {
@@ -924,14 +942,24 @@ struct OnboardingView: View {
         )
     }
 
-    private func prepareWishIfNeeded() {
-        guard !hasPreparedWish else { return }
-        hasPreparedWish = true
-        if locationAuthorization == nil {
-            readLocationAuthorization()
+    /// Runs each time the first-route screen appears, so answers changed after going
+    /// Back still shape the wish, unless the person already edited it or picked a start.
+    private func prepareFirstRoute() {
+        readLocationAuthorization()
+        if !hasChosenStart {
+            startChoice = Self.startChoice(for: locationAuthorization)
         }
-        startChoice = Self.startChoice(for: locationAuthorization)
-        wish = Self.suggestedWish(for: draft, language: languageController.language)
+        let suggested = Self.suggestedWish(for: draft, language: languageController.language)
+        if let updated = Self.refreshedWish(current: wish, prepared: preparedWish, suggested: suggested) {
+            wish = updated
+            preparedWish = updated
+        }
+    }
+
+    /// The new wish text, or `nil` to keep the current one because the person edited it.
+    static func refreshedWish(current: String, prepared: String?, suggested: String) -> String? {
+        guard prepared == nil || current == prepared else { return nil }
+        return current == suggested ? nil : suggested
     }
 
     /// Restates the answers as a first route wish the person can edit. It names only
@@ -1143,36 +1171,6 @@ struct OnboardingView: View {
 
 /// English source copy for the persona questions; German comes from the string catalog.
 enum OnboardingPersonaCopy {
-    static func title(_ goal: TrailPersona.Goal) -> String {
-        switch goal {
-        case .weekendTours: "Weekend tours"
-        case .travel: "Trips and holidays"
-        case .family: "Family time"
-        case .fitness: "Staying fit"
-        case .discoverNearby: "Discovering nearby"
-        }
-    }
-
-    static func subtitle(_ goal: TrailPersona.Goal) -> String {
-        switch goal {
-        case .weekendTours: "Get out of the routine"
-        case .travel: "Trails wherever you travel"
-        case .family: "Outings everyone can enjoy"
-        case .fitness: "Moving regularly"
-        case .discoverNearby: "Corners you don’t know yet"
-        }
-    }
-
-    static func symbol(_ goal: TrailPersona.Goal) -> String {
-        switch goal {
-        case .weekendTours: "sun.max.fill"
-        case .travel: "suitcase.rolling.fill"
-        case .family: "figure.2.and.child.holdinghands"
-        case .fitness: "heart.fill"
-        case .discoverNearby: "binoculars.fill"
-        }
-    }
-
     static func title(_ level: TrailPersona.ExperienceLevel) -> String {
         switch level {
         case .beginner: "I’m just starting"

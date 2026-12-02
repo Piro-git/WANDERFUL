@@ -19,6 +19,7 @@
 // empty-substitution form https:/$()/… when a reviewed value is supplied.
 // Do not add placeholder destinations.
 // LOCAL_PRIVACY_POLICY_URL =
+// LOCAL_PRIVACY_POLICY_EN_URL =
 // LOCAL_TERMS_OF_USE_URL =
 // LOCAL_SUPPORT_URL =
 

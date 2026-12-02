@@ -59,7 +59,7 @@ extension RouteLocalizedCopy {
         case .routingFailed: text("but not reached on mapped paths", "aber auf kartierten Wegen nicht erreicht")
         case .accessExcluded: text("but access is excluded in the map data", "aber Zugang laut Kartendaten ausgeschlossen")
         case .notIncluded: text("but not part of this route", "aber nicht in dieser Route enthalten")
-        case .notMappedInSearchArea: text("not mapped in the searched area", "im Suchgebiet nicht kartiert")
+        case .notMappedInSearchArea: text("not found in the map search", "bei der Kartensuche nicht gefunden")
         case .ambiguousMatch: text("no unique match in the map data", "in den Kartendaten nicht eindeutig gefunden")
         case .noMatch: text("not found in the map data", "in den Kartendaten nicht gefunden")
         case .sourceUnavailable: text("map data could not be reached", "Kartendaten waren nicht erreichbar")

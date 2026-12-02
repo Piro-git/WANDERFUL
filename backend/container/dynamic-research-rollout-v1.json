@@ -60,7 +60,7 @@
     "APP_ATTEST_ALLOW_IN_MEMORY"
   ],
   "allowanceContract": {
-    "dailyRequestLimit": "integer 1 through 10; each admitted request costs 12 durable route units",
+    "dailyRequestLimit": "operator-chosen integer 1 through 5000; each admitted request costs 12 durable route units",
     "admission": "Every new admission requires durable App Attest replay, installation, global-cost and concurrency gates. Inflight work retains its existing deadline.",
     "durability": "Daily cost windows survive restart and are never reset by an approval change.",
     "units": "Request cost units, not currency. Explicit provider monetary limits remain required."

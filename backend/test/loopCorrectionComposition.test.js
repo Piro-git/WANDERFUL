@@ -7,6 +7,7 @@ import {distanceMeters} from '../src/dynamicResearch/places.js';
 import {createPlanningCallBudget} from '../src/dynamicResearch/callBudget.js';
 import {routeAcceptanceEvidence,checkAcceptancePhotos} from '../src/ownerAccess/routeAcceptanceEvidence.js';
 import {safePrivateProgress,createPrivatePlanningLogger} from '../src/ownerAccess/privatePlanningDiagnostics.js';
+import {createOperationalLogger} from '../src/operations/operationalEvents.js';
 
 const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
 const length=p=>p.slice(1).reduce((s,q,i)=>s+distanceMeters(p[i],q),0);
@@ -27,8 +28,11 @@ async function run(lat,lon,mode='complete'){
  const allMisses=['collapse','circuit_pool','two_misses','repeat_later_miss','later_required','new_unchecked'].includes(mode);
  if(allMisses)f.places[1].coordinate={latitude:lat+113/111195,longitude:lon+0.025};
  if(mode==='new_unchecked')f.places[2].coordinate={...f.places[2].coordinate,latitude:lat+0.025+113/111195};
- const env={AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'synthetic',GRAPHHOPPER_API_KEY:'synthetic',DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline composition test',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content'};
+ const env={AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',GOOGLE_API_KEY:'synthetic',GRAPHHOPPER_API_KEY:'synthetic',DYNAMIC_RESEARCH_USER_AGENT:'Wanderful offline composition test',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content',DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED:'true'};
  let turns=0,routes=0,quality=0,images=0,conditions=0,feedback,progress;const payloadEvidence=[];const contextMeasurements=[];let rawAccess=null,qualityContext=null;
+ const costEvents=[];
+ const logger=createOperationalLogger({write:line=>costEvents.push(JSON.parse(line))});
+ const usage={total_input_tokens:500,total_output_tokens:30,total_thought_tokens:20,privateText:'PRIVATE_USAGE_TEXT'};
  const source='https://park.example.org/source',text='Synthetic mapped highlights; current access is unverified.';
  const photoURL='https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Fixture.jpg/800px-Fixture.jpg';
  const fetchImpl=async(url,init)=>{
@@ -38,16 +42,16 @@ async function run(lat,lon,mode='complete'){
    assert.ok(!/"selectedStops"|"waypointFailures"/.test(JSON.stringify(body)), 'private diagnostics never enter model input');
    if(u.pathname.endsWith(':generateContent')){
     const read=!!body.tools[0].urlContext;
-    return Response.json({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text}]},groundingMetadata:{...(read?{}:{webSearchQueries:['Synthetic route query']}),groundingChunks:[{web:{uri:source,title:'Synthetic source'}}],groundingSupports:[{segment:{partIndex:0,startIndex:0,endIndex:text.length,text},groundingChunkIndices:[0]}]},...(read?{urlContextMetadata:{urlMetadata:[{retrievedUrl:source,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}:{})}]});
+    return Response.json({usageMetadata:{promptTokenCount:380,candidatesTokenCount:35,thoughtsTokenCount:40},candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text}]},groundingMetadata:{...(read?{}:{webSearchQueries:['Synthetic route query']}),groundingChunks:[{web:{uri:source,title:'Synthetic source'}}],groundingSupports:[{segment:{partIndex:0,startIndex:0,endIndex:text.length,text},groundingChunkIndices:[0]}]},...(read?{urlContextMetadata:{urlMetadata:[{retrievedUrl:source,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}:{})}]});
    }
-   if(body.tools.some(t=>t.name==='extract_local_conditions')){conditions++;return Response.json({steps:[call('conditions','extract_local_conditions',{notices:[]})]});}
+   if(body.tools.some(t=>t.name==='extract_local_conditions')){conditions++;return Response.json({usage,steps:[call('conditions','extract_local_conditions',{notices:[]})]});}
    if(body.tools.some(t=>t.name==='review_route_quality')){
     if(mode==='large_access'){
      const current=JSON.parse(body.input[0].content[0].text);const legacy=structuredClone(body);legacy.input[0].content[0].text=JSON.stringify({instruction:current.instruction,...qualityContext});
      contextMeasurements.push({stage:'quality',actualBytes:Buffer.byteLength(init.body),legacyBytes:Buffer.byteLength(JSON.stringify(legacy)),fields:Object.fromEntries(Object.entries(current).map(([k,v])=>[k,Buffer.byteLength(JSON.stringify(v))])),hasRawTopology:JSON.stringify(current).includes('nodeIds')});
     }
     quality++;assert.equal(routes,2);assert.equal(body.input.length,1);
-    return Response.json({steps:[call('quality','review_route_quality',{decision:mode==='quality_reject'?'reject':'partial',summary:'Synthetic measured loop.',remainingWishes:['Access remains unverified.'],evidenceIds:allMisses?['osm:node:3','osm:node:4']:['osm:node:2','osm:node:3']})]});
+    return Response.json({usage,steps:[call('quality','review_route_quality',{decision:mode==='quality_reject'?'reject':'partial',summary:'Synthetic measured loop.',remainingWishes:['Access remains unverified.'],evidenceIds:allMisses?['osm:node:3','osm:node:4']:['osm:node:2','osm:node:3']})]});
    }
    if(mode==='large_access'){
     const groups={},legacy=structuredClone(body);
@@ -102,7 +106,7 @@ async function run(lat,lon,mode='complete'){
   if(u.hostname==='upload.wikimedia.org'){images++;assert.equal(init.method,'HEAD');return new Response(null,{status:200,headers:{'content-type':'image/jpeg'}});}
   assert.fail('Unexpected synthetic HTTP '+u.hostname);
  };
- const deps=createDynamicDependencies({env,fetchImpl,provider:createGraphHopperProvider({env,fetchImpl}),webResearchEnabled:true,publicFetchImpl:async()=>new Response('<html><body>Synthetic source document with sufficient content. Mapped highlights do not verify current conditions, permission or safety.</body></html>',{headers:{'content-type':'text/html'}})});
+ const deps=createDynamicDependencies({env,fetchImpl,logger,provider:createGraphHopperProvider({env,fetchImpl}),webResearchEnabled:true,publicFetchImpl:async()=>new Response('<html><body>Synthetic source document with sufficient content. Mapped highlights do not verify current conditions, permission or safety.</body></html>',{headers:{'content-type':'text/html'}})});
  if(mode==='large_access'){
   const access=deps.access,review=deps.reviewPlan,route=deps.route;
   deps.access=async(...args)=>{rawAccess=await access(...args);return rawAccess;};
@@ -116,6 +120,15 @@ async function run(lat,lon,mode='complete'){
   assert.equal(routes,['collapse','required','later_required'].includes(mode)?1:2);assert.equal(quality,mode==='quality_reject'?1:0);assert.equal(images,0);
  }else{
   const route=await pending;assert.equal(route.selectedStops,undefined);assert.equal(route.waypointFailures,undefined);assert.equal(route.accepted,true);assert.equal(routes,2);assert.equal(quality,1);assert.ok(conditions>=1);
+  const records = costEvents.filter(event=>['web','currentInformation','quality'].includes(event.phase));
+  const counts = (phase,call)=>records.filter(e=>e.phase===phase&&e.call===call)
+    .map(({inputTokens,outputTokens,thoughtTokens,searchQueries})=>[inputTokens,outputTokens,thoughtTokens,searchQueries]);
+  assert.deepEqual(counts('web','search'),[[380,35,40,1]]);
+  assert.deepEqual(counts('web','url_read'),[[380,35,40,0]]);
+  assert.deepEqual(counts('currentInformation','search'),Array.from({length:conditions},()=>[380,35,40,1]));
+  assert.deepEqual(counts('currentInformation','extract'),Array.from({length:conditions},()=>[500,30,20,0]));
+  assert.deepEqual(counts('quality','review'),[[500,30,20,0]]);
+  assert.doesNotMatch(JSON.stringify(costEvents), /PRIVATE_USAGE_TEXT|Synthetic start|park.example.org/);
   const payload={schemaVersion:3,state:'routed',route},checks=await checkAcceptancePhotos(payload,{fetchImpl});
   // 1ms is a synthetic acceptance input, never a latency measurement.
   assert.equal(routeAcceptanceEvidence(payload,{intent:{parserSource:'remoteAI'},planElapsedMs:1,photoChecks:checks}).pass,mode!=='no_photo');

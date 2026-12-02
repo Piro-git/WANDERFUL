@@ -1,3 +1,5 @@
+import {safeProviderUsageEvent} from '../llmPlanning/adapters/interactionMetrics.js';
+
 const EVENT_SCHEMAS = Object.freeze({
   route_request_completed: Object.freeze([
     "routeType", "profile", "pointCount", "algorithm", "distanceCategory",
@@ -12,8 +14,11 @@ const EVENT_SCHEMAS = Object.freeze({
     "attemptCount", "routeResultCount", "durationBucket", "errorCode"
   ]),
   llm_first_planning_completed: Object.freeze([
-    "resultState", "acceptedCount", "rejectedCount", "fallbackAttemptCount", "durationBucket", "errorCode"
+    "resultState", "acceptedCount", "rejectedCount", "fallbackAttemptCount", "durationBucket", "errorCode",
+    "diagnosticStage", "diagnosticCode", "diagnosticReason", "diagnosticValidationReason",
+    "diagnosticPageResultReason", "diagnosticQueryMetadataState", "diagnosticAttributionState", "diagnosticFinishReason"
   ]),
+  provider_call_usage: Object.freeze([]),
   dynamic_research_admitted: Object.freeze(["requestCostUnits", "dailyRequestLimit"]),
   intent_lease_release_failed: Object.freeze([]),
   service_started: Object.freeze(["releaseStage"]),
@@ -53,12 +58,15 @@ export function operationalEvent(input, options = {}) {
   const eventName = input.event;
   const fields = EVENT_SCHEMAS[eventName];
   if (!fields) return undefined;
+  const usage = eventName === "provider_call_usage" ? safeProviderUsageEvent(input) : undefined;
+  if (eventName === "provider_call_usage" && !usage) return undefined;
   const timestamp = new Date((options.now ?? Date.now)()).toISOString();
   const event = {
     schemaVersion: 1,
     eventName,
     level: safeLevel(options.level),
-    timestamp
+    timestamp,
+    ...usage
   };
   for (const field of fields) {
     const value = safeField(field, input[field]);

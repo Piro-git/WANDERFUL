@@ -81,11 +81,53 @@ test('invalid bootstrap sources and aborted lookup cannot enter model context or
 
 test('bootstrap lookup obeys existing timer even if dependency ignores abort; late result is discarded',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});let resolve,model=0,diagnostic;
- const pending=planDynamicResearch(request,{search:()=>new Promise(r=>{resolve=r;}),interact:async()=>{model++;return routing();},route:async()=>assert.fail('late route')},
+ const started=Promise.withResolvers();
+ const pending=planDynamicResearch(request,{search:()=>new Promise(r=>{resolve=r;started.resolve();}),interact:async()=>{model++;return routing();},route:async()=>assert.fail('late route')},
  {limits:{...DYNAMIC_LIMITS,deadlineMs:1000},onPrivateDiagnostic:d=>{diagnostic=d;}});
  const rejection=assert.rejects(pending,{code:'research_timed_out'});
- await Promise.resolve();await Promise.resolve();t.mock.timers.tick(1001);await rejection;
+ await started.promise;t.mock.timers.tick(1001);await rejection;
  resolve(places);await Promise.resolve();assert.equal(model,0);assert.ok(diagnostic.privatePlannerPhaseDurations.search>=0);
+});
+
+test('interactive planner overlaps independent discovery and delivers the measured route after optional web timeout',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const webStarted=Promise.withResolvers(),searchStarted=Promise.withResolvers(),conditionsStarted=Promise.withResolvers();
+ const result=planDynamicResearch({...request,researchMode:'web_and_map',locationName:'Fixture start'},{
+  phaseMaximumMs:{web:20},
+  researchWeb:async(_input,{signal})=>{webStarted.resolve(signal);return new Promise(()=>{});},
+  search:async()=>{searchStarted.resolve();return places;},
+  conditions:async({area})=>{conditionsStarted.resolve();return {area,checkedAt:new Date().toISOString(),notices:[],sources:[]};},
+  interact:async history=>{assert.equal(texts(history).filter(x=>x.discovery).length,1);return routing();},
+  route:async()=>accepted,
+  reviewPlan:async()=>({decision:'complete',summary:'Measured route.',remainingWishes:[],evidenceIds:[]})
+ });
+ const [webSignal]=await Promise.all([webStarted.promise,searchStarted.promise,conditionsStarted.promise]);
+ t.mock.timers.tick(21);
+ const route=await result;
+ assert.equal(webSignal.aborted,true);
+ assert.equal(route.webResearchStatus,'unavailable');
+ assert.equal(route.statistics.distanceMeters,6000);
+ assert.equal(route.qualityReview.reviewedBy,'quality_model');
+});
+
+test('interactive walking loop tries a distinct sourced circuit before another model turn',async()=>{
+ let turns=0;
+ const attempts=[];
+ const nearby=places.map(p=>({...p,coordinate:{
+  latitude:request.anchor.latitude+(p.coordinate.latitude-request.anchor.latitude)*0.7,
+  longitude:request.anchor.longitude+(p.coordinate.longitude-request.anchor.longitude)*0.7
+ }}));
+ const result=await planDynamicResearch(request,{
+  phaseMaximumMs:{web:20000},search:async()=>nearby,
+  interact:async()=>{assert.equal(++turns,1);return routing('initial',nearby.slice(0,2).map(p=>p.id));},
+  route:async({places:selected})=>{
+   attempts.push(selected.map(p=>p.id));
+   return attempts.length===1?{accepted:false,reasonCode:'excessive_backtracking'}:accepted;
+  }
+ });
+ assert.equal(result.accepted,true);
+ assert.equal(attempts.length,2);
+ assert.ok(attempts[1].includes(places[2].id));
 });
 
 test('spatial hints are bounded, antimeridian-safe and never an exclusion or ordering mandate',()=>{

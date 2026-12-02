@@ -168,6 +168,26 @@ test('point then profile recovery keeps the relaxed snap request and never excee
   assert.equal(calls.length,3);assert.deepEqual(calls[2].body.snap_preventions,[]);assert.equal(calls[2].body.profile,'foot');
 });
 
+test('disconnected foot endpoints get one nearby snap retry without moving the requested points',async()=>{
+  const request=validateRouteRequest(pointToPointRequest());
+  const points=request.points.map(p=>[p.longitude,p.latitude]);
+  const disconnected={body:{hints:[{details:'com.graphhopper.util.exceptions.ConnectionNotFoundException'}]}};
+  const context={retryDisconnectedEndpoints:true};
+  const nearby=points.map(([lon,lat])=>[lon+0.0001,lat]);
+  const {provider,calls}=providerSequence([disconnected,{status:200,body:success(nearby,nearby)}]);
+  assert.equal((await provider.route(request,context)).provider,'graphhopper');
+  assert.deepEqual(calls[1].body,{...calls[0].body,snap_preventions:[]});
+
+  const distant=points.map(([lon,lat])=>[lon+0.005,lat]);
+  const invalid=providerSequence([disconnected,{status:200,body:success(distant,distant)}]);
+  await assert.rejects(invalid.provider.route(request,context),{code:'route_not_found'});
+  assert.equal(invalid.calls.length,2);
+
+  const stillDisconnected=providerSequence([disconnected,disconnected]);
+  await assert.rejects(stillDisconnected.provider.route(request,context),{code:'route_not_found'});
+  assert.equal(stillDisconnected.calls.length,2);
+});
+
 test('normal provider snapping remains unchanged for the adapters to validate and diagnose',async()=>{
   const request=validateRouteRequest(pointToPointRequest());
   const points=request.points.map(p=>[p.longitude,p.latitude]);

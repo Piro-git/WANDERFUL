@@ -129,7 +129,7 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         const conditions = options.dynamicResearchDependencies?.conditions ?? createConditionLookup({fetchImpl:options.fetchImpl,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT});
         const currentInformation = options.dynamicResearchDependencies?.currentInformation ??
           (options.dynamicResearchDependencies === undefined && env.DYNAMIC_WEB_RESEARCH_ENABLED === "true"
-            ? createCurrentInformationDependency({env,fetchImpl:options.fetchImpl}) : undefined);
+            ? createCurrentInformationDependency({env,fetchImpl:options.fetchImpl,logger}) : undefined);
         const payload = await recheckConditions(request,conditions,{signal:context.signal,currentInformation});
         resultState = "checked";
         return {statusCode:200,payload};
@@ -137,6 +137,9 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
       if (dynamic) {
         const webResearchEnabled = request.researchMode === "web_and_map";
         if (webResearchEnabled && env.DYNAMIC_WEB_RESEARCH_ENABLED !== "true") throw outdoorAdventureOrchestrationError("feature_unavailable");
+        if (requestsEverestSummit(request)) {
+          throw outdoorAdventureOrchestrationError("expedition_mountaineering", { locale: request.locale });
+        }
         if (request.constraints.hardAvoidances.some(x => ["crowds", "steepClimbs"].includes(x))) {
           throw outdoorAdventureOrchestrationError("unsupported");
         }
@@ -285,6 +288,17 @@ function resolveRateLimiter(options, env) {
     };
   }
   return new InMemoryRouteRateLimiter(options.rateLimit);
+}
+
+function requestsEverestSummit({prompt, locationName, understanding}) {
+  // An expedition summit is outside this trail planner's safety scope. Keep
+  // base-camp and other explicitly named destinations eligible for routing.
+  const summitName = /^(?:(?:mount|mt\.?)\s+)?everest(?:\s+summit)?$/i;
+  if (/\b(?:base[ -]?camp|basislager)\b/i.test(prompt)) return false;
+  if (understanding?.mustVisitPlaces?.some(name => summitName.test(name))) return true;
+  return /\b(?:everest|sagarmatha|chomolungma)\b/i.test(prompt) &&
+    (/\b(?:summit|gipfel)\b/i.test(prompt) ||
+      /\b(?:climb|besteig\p{L}*)\b/iu.test(prompt) && summitName.test(locationName));
 }
 
 function normalizeEndpointError(error, locale) {

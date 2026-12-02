@@ -7,11 +7,11 @@ final class OnboardingProfileBridgeTests: XCTestCase {
     func testUnknownInterfaceDraftProducesOnlyNilProfileDefaults() {
         let core = OnboardingProfileBridgeV1.coreDraft(
             from: OnboardingView.Draft(),
-            step: .goal,
+            step: .experience,
             existing: nil
         )
 
-        XCTAssertEqual(core.currentStepID, OnboardingView.Step.goal.rawValue)
+        XCTAssertEqual(core.currentStepID, OnboardingView.Step.experience.rawValue)
         XCTAssertEqual(core.profile.metadata.revision, 0)
         XCTAssertNil(core.profile.defaultActivity)
         XCTAssertNil(core.profile.comfortableOuting)
@@ -131,7 +131,7 @@ final class OnboardingProfileBridgeTests: XCTestCase {
     func testProgressOrderingTokenAlwaysMovesForward() {
         let future = Date().addingTimeInterval(60)
         let existing = HikingOnboardingDraftV1(
-            currentStepID: OnboardingView.Step.goal.rawValue,
+            currentStepID: OnboardingView.Step.experience.rawValue,
             startedAt: future.addingTimeInterval(-10),
             updatedAt: future
         )

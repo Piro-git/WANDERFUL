@@ -576,7 +576,7 @@ struct OnboardingOnlinePlanningContent: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack {
-                if let url = WanderfulPublicLinks.current.privacyPolicy.url {
+                if let url = WanderfulPublicLinks.current.privacyPolicyURL(for: copy.language) {
                     Link(copy.privacyPolicy, destination: url)
                         .font(.footnote.weight(.bold))
                         .tint(theme.meadowText)

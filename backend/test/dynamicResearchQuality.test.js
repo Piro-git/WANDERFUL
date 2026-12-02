@@ -162,6 +162,28 @@ test('generic current information uses resolved route context once and cannot sp
  assert.equal(result.counts.currentInformationGenerations,3);assert.equal(result.counts.currentInformationSources,6);
  assert.ok(f.contexts.every(c=>c.localConditions.sources.some(s=>s.id==='generic')));
 });
+for(const blocked of [false,true])test(`interactive quality runs alongside current information and then applies it (blocked=${blocked})`,async()=>{
+ const f=closingFixture('complete');
+ const reviewStarted=Promise.withResolvers(),conditionsStarted=Promise.withResolvers(),finishConditions=Promise.withResolvers();
+ const path=[[10.68,51.86],[10.69,51.87]],checkedAt=new Date().toISOString();
+ f.deps.phaseMaximumMs={currentInformation:14000,quality:10000};
+ f.deps.route=async()=>({accepted:true,path:{points:{coordinates:path}},statistics:{distanceMeters:13000}});
+ f.deps.reviewPlan=async()=>{reviewStarted.resolve();return {decision:'complete',summary:'Measured route.',remainingWishes:[],evidenceIds:[]};};
+ f.deps.currentInformation=async({area,path:checkedPath},{reserveGeneration})=>{
+  assert.equal(reserveGeneration(),true);assert.deepEqual(checkedPath,path);conditionsStarted.resolve();await finishConditions.promise;
+  const source={id:'parks',name:'Park service',url:'https://parks.example.org/notice',authority:'official'};
+  return {area,checkedAt,sources:[{...source,checkedAt,state:'checked',reason:'source_bound_notices'}],notices:blocked?[{
+   id:'path-closure',eventId:'trail-closure',kind:'closure',status:'active',source,temporalBasis:'until_revoked',
+   areaBounds:[10.67,51.85,10.70,51.88],restrictionArea:true,retrievedAt:checkedAt,
+   geometry:{type:'Polygon',coordinates:[[[10.67,51.85],[10.70,51.85],[10.70,51.88],[10.67,51.88],[10.67,51.85]]]}
+  }]:[]};
+ };
+ const pending=planDynamicResearch({...request,researchMode:'mapped_places',plannedStartAt:null},f.deps);
+ const outcome=blocked?assert.rejects(pending,{code:'active_official_restriction'}):pending;
+ await Promise.all([reviewStarted.promise,conditionsStarted.promise]);finishConditions.resolve();
+ const route=await outcome;
+ if(!blocked)assert.ok(route.localConditions.sources.some(source=>source.id==='parks'));
+});
 test('global information budget is reserved before the first route; no doomed paid route with a small generation budget',async()=>{
  const f=closingFixture('complete',{generations:5});f.deps.currentInformation=async()=>assert.fail('no route could be reviewed');
  await assert.rejects(f.run(),{code:'research_no_acceptable_route'});assert.deepEqual(f.counts(),{routes:0,reviews:0});

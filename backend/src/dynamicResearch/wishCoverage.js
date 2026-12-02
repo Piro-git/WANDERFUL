@@ -129,8 +129,8 @@ function candidateReason(request,place,{failedPlaces,allowed,attempted}) {
 /**
  * One item per wished kind, named destination and named trail:
  * on_route (stop or passed within 100 m, with km along the measured route),
- * not_on_route (mapped nearby, with the reason), not_found (searched, nothing
- * mapped / no unique match) or not_checked (not searched or not checkable).
+ * not_on_route (mapped nearby, with the reason), not_found (nothing returned
+ * by the search / no unique match) or not_checked (not searched or not checkable).
  */
 export function computeWishCoverage({request,selectedPlaces=[],path,places=[],failedPlaces=new Map(),searchedKinds=new Set(),
   resolutionOutcomes=new Map(),unavailableKinds=new Set(),categorySourceUnavailable=false,statistics,attempted=new Map(),stopVisits=[]}) {
@@ -271,11 +271,11 @@ function placePhrase(language,item) {
 const REASONS=Object.freeze({
   de:{outside_distance:'gefunden, aber zu weit für den Längenrahmen dieser Tour',routing_failed:'gefunden, aber auf kartierten Wegen nicht erreicht',
     access_excluded:'gefunden, Zugang laut Kartendaten ausgeschlossen',not_included:'gefunden, aber nicht in diese Route einbezogen',
-    not_mapped_in_search_area:'im Suchgebiet nicht kartiert',ambiguous_match:'in den Kartendaten nicht eindeutig gefunden',no_match:'in den Kartendaten nicht gefunden',
+    not_mapped_in_search_area:'bei der Kartensuche nicht gefunden',ambiguous_match:'in den Kartendaten nicht eindeutig gefunden',no_match:'in den Kartendaten nicht gefunden',
     source_unavailable:'Kartendaten waren gerade nicht verfügbar',not_searched:'nicht geprüft',trail_not_checked:'Wegverlauf wird nicht geprüft'},
   en:{outside_distance:'found, but too far for the size of this outing',routing_failed:'found, but not reached on mapped paths',
     access_excluded:'found, but access is excluded in the map data',not_included:'found, but not included in this route',
-    not_mapped_in_search_area:'not mapped in the searched area',ambiguous_match:'no unique match in the map data',no_match:'not found in the map data',
+    not_mapped_in_search_area:'not found in the map search',ambiguous_match:'no unique match in the map data',no_match:'not found in the map data',
     source_unavailable:'map data was unavailable',not_searched:'not checked',trail_not_checked:'following the trail is not checked'}});
 // Name and reason for each wish that is not on the route, from item fields only.
 export function openWishParts(coverage) {

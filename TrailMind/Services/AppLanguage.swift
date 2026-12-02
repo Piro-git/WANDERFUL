@@ -21,10 +21,15 @@ enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// The interface language of a SwiftUI locale. The app sets the environment
+    /// locale from the chosen language, so views without the controller can use it.
+    init(interfaceLocale locale: Locale) {
+        let identifier = locale.language.languageCode?.identifier ?? locale.identifier
+        self = identifier.lowercased().hasPrefix("de") ? .german : .english
+    }
+
     static var systemDefault: AppLanguage {
-        let identifier = Locale.autoupdatingCurrent.language.languageCode?.identifier
-            ?? Locale.autoupdatingCurrent.identifier
-        return identifier.lowercased().hasPrefix("de") ? .german : .english
+        AppLanguage(interfaceLocale: .autoupdatingCurrent)
     }
 }
 

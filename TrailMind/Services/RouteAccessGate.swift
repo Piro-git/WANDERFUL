@@ -5,8 +5,10 @@ import Observation
 import SuperwallKit
 #endif
 
-/// Planning and route cards stay free. Opening a planned route can trigger a
-/// paywall through the Superwall campaign for `personal_route_preview`.
+/// Planning and route cards stay free. The first route someone opens without an
+/// active entitlement is free for good, including Route Guidance; it is remembered
+/// by its `TrailRoute.id`. Opening any other route can trigger a paywall through
+/// the Superwall campaign for `personal_route_preview`.
 @MainActor
 @Observable
 final class RouteAccessGate {
@@ -31,7 +33,7 @@ final class RouteAccessGate {
     struct Paywall {
         let hasActiveEntitlement: @MainActor () -> Bool
         let register: @MainActor (
-            TrailRoute, @escaping @MainActor (PresentationResult) -> Void
+            TrailRoute, _ freeRouteUsed: Bool, @escaping @MainActor (PresentationResult) -> Void
         ) -> Void
         let restore: @MainActor () async -> RestoreResult
     }
@@ -39,8 +41,12 @@ final class RouteAccessGate {
     var isEnforced: Bool { paywall != nil }
     var failure: Failure?
     var isPresenting: Bool { activeAttempt != nil }
+    /// The route that was opened for free, once it is known.
+    private(set) var claimedRouteID: UUID?
 
     private let paywall: Paywall?
+    private let claimStore: any FreeRouteClaimStoring
+    private var hasLoadedClaim = false
     private var activeAttempt: UUID?
     @ObservationIgnored private var pendingRetry: (() -> Void)?
 
@@ -49,19 +55,28 @@ final class RouteAccessGate {
         #if canImport(SuperwallKit)
         if let publicAPIKey, !isAutomation {
             Superwall.configure(apiKey: publicAPIKey, options: SuperwallConfiguration.options())
-            self.init(paywall: Self.superwallPaywall)
+            self.init(paywall: Self.superwallPaywall, claimStore: KeychainFreeRouteClaimStore())
             return
         }
         #endif
-        self.init(paywall: nil)
+        self.init(paywall: nil, claimStore: InMemoryFreeRouteClaimStore())
     }
 
-    init(paywall: Paywall?) {
+    init(paywall: Paywall?, claimStore: any FreeRouteClaimStoring) {
         self.paywall = paywall
+        self.claimStore = claimStore
+        // Without a paywall every route opens, so the free route is never read or claimed.
+        if paywall != nil { _ = loadClaimIfNeeded() }
     }
 
     static func unenforced() -> RouteAccessGate {
-        RouteAccessGate(paywall: nil)
+        RouteAccessGate(paywall: nil, claimStore: InMemoryFreeRouteClaimStore())
+    }
+
+    /// True while the paywall is enforced and the free route is still unused.
+    var offersFreeRoute: Bool {
+        guard let paywall, hasLoadedClaim, claimedRouteID == nil else { return false }
+        return !paywall.hasActiveEntitlement()
     }
 
     func open(_ route: TrailRoute, onGranted: @escaping @MainActor @Sendable () -> Void) {
@@ -71,10 +86,14 @@ final class RouteAccessGate {
             onGranted()
             return
         }
+        if opensAsFreeRoute(route) {
+            onGranted()
+            return
+        }
 
         let attempt = UUID()
         activeAttempt = attempt
-        paywall.register(route) { [weak self] result in
+        paywall.register(route, claimedRouteID != nil) { [weak self] result in
             guard let self, self.activeAttempt == attempt else { return }
             self.activeAttempt = nil
             switch result {
@@ -91,6 +110,25 @@ final class RouteAccessGate {
                 }
             }
         }
+    }
+
+    /// Opens the claimed route again, or claims this one when none is claimed yet.
+    /// An unreadable or unsavable claim falls back to the paywall, so a storage
+    /// failure never hands out a second free route.
+    private func opensAsFreeRoute(_ route: TrailRoute) -> Bool {
+        guard loadClaimIfNeeded() else { return false }
+        if let claimedRouteID { return claimedRouteID == route.id }
+        guard case .success = claimStore.saveClaimedRouteID(route.id) else { return false }
+        claimedRouteID = route.id
+        return true
+    }
+
+    private func loadClaimIfNeeded() -> Bool {
+        guard !hasLoadedClaim else { return true }
+        guard case let .success(routeID) = claimStore.loadClaimedRouteID() else { return false }
+        claimedRouteID = routeID
+        hasLoadedClaim = true
+        return true
     }
 
     func retry() {
@@ -113,7 +151,7 @@ final class RouteAccessGate {
     private static var superwallPaywall: Paywall {
         Paywall(
             hasActiveEntitlement: { hasActiveSuperwallEntitlement() },
-            register: { route, complete in
+            register: { route, freeRouteUsed, complete in
                 let handler = PaywallPresentationHandler()
                 // The SDK delivers presentation callbacks on the main queue, in order.
                 handler.onError { _ in
@@ -134,7 +172,11 @@ final class RouteAccessGate {
                 // Superwall calls the feature block for purchases, valid skips and non-gated dismissals.
                 Superwall.shared.register(
                     placement: placement,
-                    params: ["route_type": route.routeType.rawValue, "distance_km": route.distanceKilometers],
+                    params: [
+                        "route_type": route.routeType.rawValue,
+                        "distance_km": route.distanceKilometers,
+                        "free_route_used": freeRouteUsed
+                    ],
                     handler: handler
                 ) {
                     MainActor.assumeIsolated { complete(.granted) }

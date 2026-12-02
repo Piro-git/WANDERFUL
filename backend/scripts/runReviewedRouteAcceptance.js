@@ -61,7 +61,7 @@ export async function runReviewedRouteAcceptance({env=process.env,Pool=pg.Pool,f
   await repo.readiness();await repo.planningWaveReadiness();active();await repo.transaction(c=>claimRouteAcceptance(c,p,jobId,{phase:acceptancePhase}));
   try{
    const runEnv={...env,NODE_ENV:'production',AI_PROVIDER:'google',DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content',LLM_FIRST_PLANNING_ENABLED:'true',ROUTE_PROVIDER_ENABLED:'true',INTENT_PROVIDER_ENABLED:'true',DYNAMIC_RESEARCH_ENABLED:'true',DYNAMIC_WEB_RESEARCH_ENABLED:'true',DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:'route-acceptance-20261013',DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'1',ROUTE_GLOBAL_MAX_COST:'12',APP_ATTEST_INSTALLATION_MAX_COST:'12',ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400',DYNAMIC_RESEARCH_MAX_GENERATIONS:String(googleCap-1),DYNAMIC_RESEARCH_MAX_ROUTES:String(graphhopperCap-1),DYNAMIC_RESEARCH_MAX_CURRENT_INFORMATION_GENERATIONS:'3',LLM_FIRST_PLANNING_GEOCODE_TIMEOUT_MS:'10000'};
-   intent=await parseIntentEndpoint(ROUTE_ACCEPTANCE_INPUT,{env:runEnv,fetchImpl:accountedFetch,signal:controller.signal});
+   intent=await parseIntentEndpoint(ROUTE_ACCEPTANCE_INPUT,{env:runEnv,fetchImpl:accountedFetch,signal:controller.signal,retryIntentEarlyFailure:false});
    const adapters=createProductionLLMPlanningAdapters({env:runEnv,fetchImpl:accountedFetch});
    const candidates=await adapters.locationGeocoder(intent.startLocationQuery,{locale:ROUTE_ACCEPTANCE_INPUT.locale,signal:controller.signal});if(!candidates.length)blocked();geocoded=candidates[0];
    const request=acceptanceRequestFromRemote(intent,geocoded);

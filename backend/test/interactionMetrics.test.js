@@ -80,3 +80,29 @@ test('throwing diagnostic consumer does not change transport success or missing 
  assert.deepEqual(await interact([],{onPrivateMetrics(){throw Error(SECRET);}}),answer);assert.equal(calls,1);
  const reports=[];await interact([],{onPrivateMetrics:x=>reports.push(x)});assert.deepEqual(reports[1],{});
 });
+
+test('closed usage events for Interactions grounding distinguish missing queries from zero', async () => {
+ const {createGeminiWebResearch} = await import('../src/dynamicResearch/webResearch.js');
+ const {operationalEvent} = await import('../src/operations/operationalEvents.js');
+ const url = 'https://official.example.org/place';
+ for (const queries of [undefined, [], [SECRET, SECRET]]) {
+  const events = [];
+  const logger = {info:event => events.push(operationalEvent({...event, prompt:SECRET, coordinates:[57,-4]}))};
+  const payload = {status:'completed', usage, steps:[
+   {type:'google_search_call', id:'search', arguments:{queries}},
+   {type:'google_search_result', call_id:'search', result:[]},
+   {type:'url_context_call', id:'url', arguments:{urls:[url]}},
+   {type:'url_context_result', call_id:'url', result:[{url,status:'success'}]},
+   {type:'model_output', content:[{type:'text',text:SECRET,annotations:[{type:'url_citation',url}]}]}
+  ]};
+  const research = createGeminiWebResearch({apiKey:'offline',model:'gemini-3.8-flash',logger,fetchImpl:async()=>Response.json(payload)});
+  await research({...request,locationName:'Fixture village'});
+  assert.equal(events.length,1);
+  const {schemaVersion,eventName,level,timestamp,...record} = events[0];
+  assert.equal(eventName,'provider_call_usage');
+  assert.deepEqual(record,{provider:'google',phase:'web',call:'search',outcome:'response',
+   inputTokens:321,outputTokens:42,thoughtTokens:0,searchQueries:queries?.length??null,searchCalls:1});
+  assert.doesNotMatch(JSON.stringify(events), /PRIVATE|official.example.org/);
+ }
+ assert.equal(operationalEvent({event:'provider_call_usage',provider:SECRET,phase:'web',call:'search',outcome:'response'}), undefined);
+});
