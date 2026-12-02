@@ -73,3 +73,28 @@ test('a named destination the revision could not find is still reported',async()
   const missing=result.wishCoverage.items.find(i=>i.wish==='Wilseder Berg');
   assert.deepEqual([missing?.status,missing?.reason],['not_found','no_match']);
 });
+
+// Reviewer reproduction: the reviewer asks for a revision, and the revision turn looks up the
+// castle with malformed arguments. main delivered the earlier route without the castle; a
+// mandatory or user-named lookup that never finished validation now leaves the failure as is.
+for(const [name,lookup,named,batch] of [
+  ['required true',{name:'Raven Castle',radiusMeters:20001,required:true},false,'alone'],
+  ['required omitted',{name:'Raven Castle',radiusMeters:20001},false,'alone'],
+  ['required omitted beside route_itinerary',{name:'Raven Castle',radiusMeters:20001},false,'route'],
+  ['user-named alias marked optional',{name:'Raven Castle, Testshire',radiusMeters:20001,required:false},true,'alone']
+])test('a malformed mandatory lookup during a revision delivers no earlier route: '+name,async()=>{
+  const {seen,deps}=fixture({secondTurn:async()=>({steps:[call('castle','resolve_named_place',lookup),
+    ...(batch==='route'?[call('r2','route_itinerary',{placeIds:[falls.id]})]:[])]})});
+  let resolutions=0;deps.resolve=async()=>{resolutions++;return {state:'no_match_in_region'};};
+  const named_=named?{...request,understanding:{...request.understanding,mustVisitPlaces:['Raven Castle','Ilsefälle']}}:request;
+  await assert.rejects(planDynamicResearch(named_,deps),{code:batch==='route'?'invalid_tool_call':'invalid_tool_arguments'});
+  assert.deepEqual([seen.routes,seen.reviews,resolutions],[1,1,0]);
+});
+
+test('a malformed optional lookup during a revision still delivers the reviewed route, as on main',async()=>{
+  const {seen,deps}=fixture({secondTurn:async()=>({steps:[call('cafe','resolve_named_place',{name:'Cafe',radiusMeters:20001,required:false})]})});
+  const result=await planDynamicResearch(request,deps);
+  assert.equal(result.qualityReview.decision,'partial');
+  assert.ok(result.limitations.includes(REVISION_UNFINISHED_LIMITATION));
+  assert.deepEqual([seen.routes,seen.reviews],[1,1]);
+});

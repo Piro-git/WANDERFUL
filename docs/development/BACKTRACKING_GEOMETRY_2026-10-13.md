@@ -39,18 +39,3 @@ Focused run: 411 tests passed, zero failures/skips. On this Mac under concurrent
 The prior live plan spent 110,462 ms before completing current-information, quality or media; only 9,538 ms remained against 120,000 ms. This patch does not raise timeouts, budgets or provider limits and does not prove the complete success path fits that time. Controlled-clock tests preserve the existing revision deadline blocker. Meaningful future latency assessment needs the new phase evidence from a separately authorized run; a wall-clock reservation redesign would be a separate change, not an unreviewed expansion here.
 
 No SQL, deployment, domain, provider-account or native app configuration is changed. No real provider request or iPhone build is part of these tests.
-
-## Update 2026-12-02: corridor measure (`reverse_corridor_length_v3`)
-
-This update supersedes the statements above that only arcs within 2 cm count and that paths 0.1 m apart stay distinct. An independent offline review showed a 7.5 km retrace measuring 0 % when the coordinates were rounded to 6 decimals or the return was offset by 1–3 m. The bike circuit retry then accepted it as a loop.
-
-The ratio is now the union of the exact intervals above and *corridor runs*:
-
-- The route is resampled every 10 m along straight geographic segments, as it is drawn. For routes over 1,000 km the spacing grows to keep at most 100,000 samples.
-- A sample matches when it lies within 4 m of another part of the route. Headings over a 40 m window must differ by at least 150°. For `repeatedPath`, a same-direction pass at most 30° apart and more than 80 m away along the route also counts.
-- Runs shorter than 50 m are incidental: crossings, switchback apexes and stop approaches. The exact measure still counts those. Each run is trimmed by 4 m at both ends, so a path that merely ends near another adds nothing.
-- A 3D grid bounds the work to 2,000,000 segment checks. Exceeding it fails closed with `backtracking_evidence_unavailable`, like the other limits.
-
-Rounded and 0–3.5 m offset returns now measure above 0.99. Returns 5.6 m, 8 m and 30 m away still measure 0, and so do the genuine loop, crossing and published fixtures. A U-turn apex has no defined heading, so a fully offset out-and-back measures about 0.97 rather than 1. The 0.45 loop and 0.35 one-way thresholds are unchanged. Evidence recorded as `reverse_arc_length_v2` is still accepted under its own version. The `repeatedPath` metric is now `shared_corridor_length_v2`.
-
-An audit ran the old and new metrics on every route measured by `npm test` and the acceptance gates. It also covered all 69 line geometries in the repository's JSON fixtures. Only one existing fixture changed: `unreachable_stop` in `llmFirstPlanning.test.js`, from 0 to 0.34. Its return leg runs within 10 m of the outbound line and converges on the far stop, so counting the shared part is correct. It was and still is rejected first as `waypoint_not_reached`. No previously accepted route is now rejected. A 20,001-point, 100 km genuine loop measures in about 100 ms on this Mac. That is a fixture observation, not a latency guarantee.

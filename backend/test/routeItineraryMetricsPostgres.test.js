@@ -386,8 +386,8 @@ test('itinerary-metrics acceptance preserves nine consumed jobs and bounds new11
      if(scenario==='duplicate_ids')steps=[discovery,discovery];
      if(scenario==='terminal_siblings')steps=[discovery,routing];
      if(scenario==='unknown_tool')steps=[{...discovery,name:'PRIVATE_UNKNOWN_TOOL'}];
-     if(scenario==='bad_arguments')steps=[signature,{...discovery,arguments:{radiusMeters:1,kinds:['viewpoint']}}];
-     if(scenario==='bad_resolution')steps=[signature,call('resolve_named_place',{name:' Source place',radiusMeters:1000})];
+     if(scenario==='bad_arguments')steps=[{...discovery,arguments:{radiusMeters:1,kinds:['viewpoint']}}];
+     if(scenario==='bad_resolution')steps=[call('resolve_named_place',{name:' Source place',radiusMeters:1000})];
      if(scenario==='undisclosed_id')steps=[call('route_itinerary',{placeIds:['osm:node:999999999']})];
      if(scenario==='multistep_complete'&&turns===2)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000,required:false})];
      return Response.json({status:scenario==='bad_lifecycle'?'incomplete':'requires_action',steps});
@@ -479,7 +479,7 @@ test('itinerary-metrics acceptance preserves nine consumed jobs and bounds new11
      assert.deepEqual(saved.planningResponse.route.path.points.coordinates,budgetComplete?[...fixture.route.path.points.coordinates].reverse():fixture.route.path.points.coordinates);
      assert.deepEqual(saved.planningResponse.route.places.map(p=>p.id),(budgetComplete?[...fixture.route.places].reverse():fixture.route.places).map(p=>p.id));
      const d=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');assert.equal(d.diagnosticRouteAttempts.length,2);
-     if(backtracking){assert.equal(d.diagnosticRouteAttempts[0].reasonCode,'excessive_backtracking');assert.equal(d.diagnosticRouteAttempts[0].backtrackingEvidence.metricVersion,'reverse_corridor_length_v3');}
+     if(backtracking){assert.equal(d.diagnosticRouteAttempts[0].reasonCode,'excessive_backtracking');assert.equal(d.diagnosticRouteAttempts[0].backtrackingEvidence.metricVersion,'reverse_arc_length_v2');}
      assert.ok(Number.isFinite(d.diagnosticPhaseDurations.currentInformation));assert.ok(Number.isFinite(d.diagnosticPhaseDurations.quality));assert.ok(Number.isFinite(d.diagnosticPhaseDurations.media));
      assert.equal(saved.planningResponse.route.counts.currentInformationGenerations,3);assert.equal(saved.planningResponse.route.counts.qualityReviews,budgetComplete?2:1);assert.equal(conditions,1);assert.equal(search,2);assert.equal(reads,2);
      assert.equal(saved.planningResponse.route.counts.generations,result.google-1);
@@ -493,9 +493,7 @@ test('itinerary-metrics acceptance preserves nine consumed jobs and bounds new11
     const [code,stage,reason]=failures[scenario],diagnostic=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');
     assert.equal(saved.planningResponse.error.code,scenario==='unexpected_exception'?'internal_failure':'research_unavailable');
     assert.equal(diagnostic.diagnosticCode,code,stored);assert.equal(diagnostic.diagnosticStage,stage,stored);assert.equal(diagnostic.diagnosticReason,reason,stored);
-    const repairedArguments=['bad_arguments','bad_resolution'].includes(scenario);
-    if(repairedArguments)assert.equal(turns,2);
-    assert.equal(diagnostic.diagnosticCount_routes,0);assert.equal(result.graphhopper,1);assert.equal(result.google,repairedArguments?5:['unexpected_exception','bad_source'].includes(scenario)?3:4);assert.equal(quality,0);assert.equal(images,0);
+    assert.equal(diagnostic.diagnosticCount_routes,0);assert.equal(result.graphhopper,1);assert.equal(result.google,['unexpected_exception','bad_source'].includes(scenario)?3:4);assert.equal(quality,0);assert.equal(images,0);
     assert.equal(saved.researchMetadata[0].queryCount,2);assert.equal(saved.researchMetadata[0].sourceCount,7);assert.equal(saved.researchMetadata[0].supportCount,7);assert.equal(saved.researchMetadata[0].attributionBytes,4747);assert.equal(saved.researchMetadata[1].readCount,3);assert.equal(saved.researchMetadata[1].sourceCount,2);assert.equal(saved.researchMetadata[1].totalTokens,11982);
    }else if(['url_only_no_reads','url_only_dangling'].includes(scenario)){
     assert.equal(result.google,3);assert.equal(result.graphhopper,1);assert.equal(turns,0);assert.equal(quality,0);assert.equal(images,0);assert.ok(saved.diagnostics.some(d=>d.diagnosticStage==='web_generate_read_validation'));

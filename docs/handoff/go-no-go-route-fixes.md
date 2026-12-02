@@ -1,47 +1,63 @@
 # Go/no-go route fixes
 
-- Branch `codex/go-no-go-route-fixes`, based on `origin/main` at `47533b4`.
-- [Draft PR #79](https://github.com/Piro-git/WANDERFUL/pull/79) includes the offline review fixes. Live acceptance remains open.
-- Goal is to address the backend failures from the [18/25 go/no-go run](https://github.com/Piro-git/WANDERFUL/pull/71) against the [22/25 launch bar](../release/FUNCTIONAL_GO_NO_GO_PROMPTS_V1.md).
+- Branch `codex/go-no-go-route-fixes`, based on `origin/main` at `47533b4` (unchanged on 2026-12-02).
+- [Draft PR #79](https://github.com/Piro-git/WANDERFUL/pull/79). Offline checks only; live acceptance remains open.
+- Goal: address backend failures from the [18/25 go/no-go run](https://github.com/Piro-git/WANDERFUL/pull/71) against the [22/25 launch bar](../release/FUNCTIONAL_GO_NO_GO_PROMPTS_V1.md).
 
-## Outcomes and cost
+## Decision 2026-12-02: scope reduced to changes that are strictly safer than `main`
 
-| Prompts | Evidence and result | Marginal cost |
-| --- | --- | --- |
-| #1 · Lüneburg | [Baseline planner](https://github.com/Piro-git/WANDERFUL/blob/47533b4/backend/src/dynamicResearch/planner.js#L812) threw on one invalid `search_places` argument object. The [endpoint](https://github.com/Piro-git/WANDERFUL/blob/47533b4/backend/src/llmPlanning/llmFirstPlanningEndpoint.js#L314) turned it into a generic 503. The [planner](../../backend/src/dynamicResearch/planner.js) now returns a structured error for a known, addressable tool call and permits one repair turn per plan. It retains the original call and thought signature, keeps validation strict, and gives a localized retry message if the arguments fail again. | At most one extra selection turn in a plan that encounters invalid arguments, within the existing generation, selection, tool-call and time budgets. The bad call spends no map or routing lookup. Using the run’s historical prices, an illustrative late turn with 30k input and 600 billed output tokens costs about €0.023, against the measured €0.044 typical whole plan. |
-| #5 · Leipzig | [Baseline planner](https://github.com/Piro-git/WANDERFUL/blob/47533b4/backend/src/dynamicResearch/planner.js#L99) restricted planner-level circuit repair to foot loops. The [circuit router](../../backend/src/dynamicResearch/circuitRouting.js) now tries circular reordering or a GraphHopper `bike` round trip at the requested distance after a rejected retracing ride. The stop-free option requires client support and no named, wished-for or required stops. When a stop misses the 100 m gate, the planner can reuse sourced alternatives for a new circuit. A required stop remains mandatory. | No added model turn for application-selected repair. Rejected retracing can use up to two spare routing attempts inside the existing circuit and request budgets. The sourced replacement fixture uses two routing calls total and avoids a model revision turn. |
-| #19 · Yosemite Valley | The [backtracking metric](../../backend/src/llmPlanning/backtrackingGeometry.js) (`reverse_corridor_length_v3`) unions exact reverse overlap (great-circle arcs and GeoJSON segments within 2 cm) with sustained corridor runs. Resampled every 10 m, a run counts where the route passes within 4 m of itself in the opposite direction (40 m headings, runs of 50 m or more). Rounded and 1–3 m offset retraces are rejected, as are the 15.17 km asymmetric bike retrace and the Yosemite shared-stem and out-and-back fixtures. Paths 5.6 m apart remain distinct, including the Yosemite and bike controls. The 0.45 loop backtracking and 100 m stop-approach limits still apply. Shape failures suggest a different trailhead, distance or one-way route. | No added model or routing budget. |
-| #8 and #18 · Bastei and Lake Constance | [PlannerViewModel](../../TrailMind/ViewModels/PlannerViewModel.swift) resolves the typed start on iOS via [NativeGeocodingService](../../TrailMind/Services/GeocodingService.swift) and `MKLocalSearch`. [The client](../../TrailMind/Services/DynamicResearchPlanningClient.swift) sends schema 3 with numeric `anchor` and optional endpoint coordinates. [The backend contract](../../backend/src/dynamicResearch/contract.js) receives those coordinates without anchor type or geocoding the name. The Nominatim replay bypassed [iOS location policy](../../TrailMind/Services/LocationResolution.swift), which already asks for a concrete start when intent produces the Saxon Switzerland alias. A water-body result can still be classified as a landmark or settlement, depending on Apple's metadata. Prefer a named landmark or ask for a mapped shore access point on iOS if reproduced. | Investigation only. No added provider calls. |
-| #13 · Zermatt to Riffelsee | [The dynamic router](../../backend/src/dynamicResearch/routing.js) sends `foot` for hiking, and [request validation](../../backend/src/routing/routeValidation.js) accepts `foot` and `bike`. `hike_rating` is a path detail. The [prior account bench](global-engine-bench.md#observed-mountain-routing-limits-2026-11-21) recorded hosted `hike` being rejected and the offered profiles as `car`, `bike` and `foot`. The T2 bench observations are consistent with a profile limitation. Riffelsee's specific failure and any paid plan's profile entitlement remain unverified. Keep `foot` until a supported plan and identical-endpoint comparison establish a safe option. | Investigation only. No added provider calls. |
+Three review rounds kept finding new P1s in two features. The lead therefore reduced this PR:
 
-## Review follow-up
+- **Removed:** the corridor backtracking metric (`reverse_corridor_length_v3`), the corridor-based hard `repeatedPath` check, the bike circuit retry (GraphHopper `round_trip` and circular reordering after a retracing ride), bike-loop planner recovery, the optional-retry rate-limit preservation that only served that retry, and their tests and fixtures. `backtrackingGeometry.js`, `circuitRouting.js`, `privatePlanningDiagnostics.js` and the design note are byte-identical to `main` (metric v2).
+- **Narrowed:** the tool-argument repair turn applies only to a batch made entirely of `search_places` calls in a request with no required or user-named stops. That is the only case prompt #1 needed. Any other malformed call fails as on `main`.
+- **Kept:** the loop-message precedence, the EN/DE copy and a guard that stops the opt-in application fallback or an earlier reviewed route from standing in for a failed batch carrying required or named stop semantics.
 
-- Required IDs are deduplicated and registered before itinerary validation. The repair must include the same mapped stop even if it omits the required list. Unrecoverable IDs stop the request, including when quality review is unavailable.
-- A transient provider failure on an optional circuit retry preserves the earlier measured loop rejection. The provider code is recorded in private attempt diagnostics.
-- The EN and DE loop copy offers one-way routing. The malformed-tool message suggests a shorter request with the intended distance. The planner uses loop-specific copy for measured shape failures and preserves the existing outcomes for required stops, review capacity, hard limits and unfinished model turns.
-- Named-place repair describes `required` as optional. A batch of malformed sibling calls shares one repair opportunity. Reusing the rejected call ID returns the localized tool-argument error.
-- Schema 3 permits at most 16 budgeted Gemini HTTP calls per plan, or 17 with optional guide narration enabled. The repair uses an existing selection slot. The five route reservations permit up to 10 GraphHopper HTTP calls for biking, allowing one snap recovery per reservation. Foot planning can use one additional standard-mode fallback during the request, for up to 11. These requests start with a resolved coordinate.
+The PR body lists every remaining difference from `main` and why it is safe.
 
-## Second review (P1 blockers)
+## Prompt status
 
-- **P1-A, rounded or offset out-and-back passing as a loop:** fixed. The corridor measure above replaces exact-only matching. The reviewer's 7.5 km diagonal (113 subdivisions out, one segment back, rounded to 6 decimals, offset by 0–3 m) now measures 0.996 and is rejected. That holds both on a first attempt and on the bike circuit retry, through the real endpoint. The 5.6 m controls, the genuine loops and the published fixtures still measure 0. A 50 % partial retrace (exact, rounded or offset by 2 m) is rejected. A 30 m close pass is ignored. Old and new metrics were compared on every route measured by the test suite and gates, and on all 69 JSON fixture geometries. Only `unreachable_stop` changed, from 0 to 0.34: a genuine near-retrace that was and still is rejected first for the unreached stop. The bike circuit retry stays in this PR. See [the design note](../development/BACKTRACKING_GEOMETRY_2026-10-13.md#update-2026-12-02-corridor-measure-reverse_corridor_length_v3).
-- **P1-B, a malformed named-stop lookup dropping a mandatory stop:** fixed by the simplest option. A malformed `resolve_named_place` call gets no repair turn when `required` is true or omitted. The same applies when the user named the place in `mustVisitPlaces`. Such a call fails at once, as on `main`. It also blocks the application fallback and an earlier reviewed route, which `main` did not. Only an explicitly optional lookup can still be repaired. Each `route_itinerary` call in a batch has its declared required IDs registered before sibling validation. A terminal-siblings rejection therefore can no longer let the opt-in application fallback route without them; that gap also exists on `main`. An undisclosed required ID fails closed.
-- Worst-case calls per plan are unchanged: 16 Gemini HTTP calls (17 with narration), 10 GraphHopper calls per bike plan and 11 per foot plan. The corridor measure is local computation, and P1-B only removes a repair path.
+| Prompt | Status in this PR |
+| --- | --- |
+| #1 · Lüneburg | Fixed offline: one repair turn for a malformed `search_places` batch. It spends no lookup and uses an existing selection slot. Illustrative cost ≈ €0.023 for that turn against a €0.044 typical plan. |
+| #5 · Leipzig | **Still failing; post-launch.** Bike circuit retry removed. |
+| #19 · Yosemite Valley | **Still failing; post-launch.** Metric back to `reverse_arc_length_v2`. |
+| #8, #18 · Bastei, Lake Constance | Investigation only (iOS resolves the start via `MKLocalSearch`; schema 3 sends coordinates). Rerun on iOS. |
+| #13 · Zermatt to Riffelsee | Investigation only: the hosted plan offered `foot`/`bike`/`car`; keep `foot` until a supported hiking profile is verified. |
 
-## Offline checks
+## Post-launch: loop geometry design (#5, #19)
 
-| Check on Node 22.22.3 | `origin/main` at `47533b4` | Task branch |
+Exact-arc matching misses retraces that are rounded or offset by a few metres. The tried corridor heuristic (4 m, 40 m headings, 50 m runs) then rejected genuine alpine terrain. A future design should probably compare GraphHopper's mapped edge identity (way or edge IDs from path details) with elevation, not only planar proximity. Use the reviewers' adversarial cases as its acceptance set:
+
+- **Must stay accepted:**
+  - A 4.02 km alpine loop whose climbing legs are 3 m apart horizontally but separated in elevation. On `main` it measures 0 and returns HTTP 200; the corridor metric gave 0.500 and 422.
+  - A one-way ascent with switchbacks (corridor 0.542), and a single hairpin (rejected by the corridor-based hard `repeatedPath`).
+  - A requested summit spur return. On `main` it returns 200; the corridor metric gave 0.580 and 422.
+  - Parallel paths 5.6 m apart, the bike and Yosemite controls, and published fixtures.
+- **Must be rejected:**
+  - A winding out-and-back retraced with a 2.5 m offset, including on a bike `round_trip` retry.
+  - The rounded 7.5 km diagonal: 113 subdivisions out, one segment back, 6 decimals, offset by 0–3 m.
+  - The 15.17 km asymmetric bike retrace.
+  - A lollipop or shared stem above the 0.45 limit, and the Yosemite out-and-back.
+
+Any new bike circuit retry needs the same geometry gate before it can return a loop.
+
+## Offline checks (Node 22.22.3, 2026-12-02)
+
+| Check | `origin/main` `47533b4` | Branch |
 | --- | --- | --- |
 | `npm ci --ignore-scripts` | Pass | Pass |
-| `npm run build` | Pass | Pass |
-| `npm test` | 2,492 passed, 0 failed, 18 skipped | 2,538 passed, 0 failed, 18 skipped |
+| `npm run build` | Pass (588 files) | Pass (588 files) |
+| `npm test` | 2,492 passed, 0 failed, 18 skipped | 2,560 passed, 0 failed, 18 skipped |
 | `node --test backend/quality-gates/routeAcceptance.test.js` | 10/10 | 10/10 |
 | `node backend/scripts/configure-research-app.js --check` | Pass | Pass |
 
-The second-review fixes were not rerun against PostgreSQL. In the opt-in Postgres suites they change only the asserted metric version string. Earlier, a disposable loopback-only PostgreSQL 17.10 cluster ran all 11 opt-in suites on both revisions. The full runs encountered the same existing call-count assertion failures and route-correction predecessor-guard failures. Scratch runs restricted to the two changed malformed-tool scenarios exercised all 22 branch cases. Each made two selection calls, five Gemini calls across the acceptance harness, and one geocode. The continuation grant exhausted its lookup allowance on the second turn and correctly reported `research_budget_exhausted`.
+The five touched test files (160 tests) were also run against `main`'s planner, endpoint and copy sources. 37 tests fail there, which is expected: on `main`, the fallback or an earlier reviewed route was delivered without the mandatory stop, or the copy and repair turn are absent. The opt-in PostgreSQL suites were not rerun. After the revert their files are identical to `main`.
 
-## Next live go/no-go
+## Next
 
-With separate approval, rerun #1, #5 and #19 and record result, selection turns, GraphHopper calls and latency. Confirm #1 can complete after a corrected lookup, #5 returns a real low-climb circuit or a specific refusal, and #19 only earns a loop pass for acceptable geometry. On the iOS app, rerun #8 and #18 and log whether Apple resolves a concrete start or the app asks the user. Confirm any Bastei result reaches the named landmark or explicitly reports that it could not be verified. For #13, obtain the proposed hosted plan's profile list, inspect both snaps, and compare the same concrete endpoints on `foot` and any supported hiking profile with `hike_rating` evidence. Complete omitted #4 and rerun #3 or #12 as a control before scoring against 22/25.
-
-Fetch the task branch and inspect its diff before continuing. The review fixes were verified with offline fixtures and the disposable local PostgreSQL cluster.
+1. Review this reduced PR.
+2. With separate approval, rerun #1 live and record turns, GraphHopper calls and latency.
+3. Rerun #8 and #18 on iOS.
+4. Decide on #13 after obtaining the hosted plan's profile list.
+5. Complete #4 and a control prompt before scoring against 22/25.
+6. #5 and #19 stay failing until the geometry design above exists.

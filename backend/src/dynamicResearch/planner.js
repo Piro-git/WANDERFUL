@@ -60,7 +60,6 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const publicWeb=web=>web?{webResearch:web}:initialWebFailure?{webResearchStatus:'unavailable'}:{};
   const routeLimitations=measured=>[...(measured.limitations??[]),...(initialWebFailure?[(initialWebFailure.privatePlannerReason==='interactive_web_research_disabled'?WEB_RESEARCH_SKIPPED_LIMITATION:WEB_RESEARCH_LIMITATION)[request.locale==='de'?'de':'en']]:[])];
   const loop=request.intent.routeType==='loop';
-  const bikeLoop=loop&&request.intent.activityType==='biking';
   const footLoop=loop&&['hiking','trailRunning'].includes(request.intent.activityType);
   const focusWaterfall=footLoop&&requestedWishKinds(request).includes('waterfall');
   // The last measured, checked and reviewed itinerary whose review asked for a
@@ -77,15 +76,13 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const timedPhase=async(phase,work)=>{const start=now();try{return await work();}finally{if(phase)phaseDurations[phase]=(phaseDurations[phase]??0)+Math.max(0,now()-start);}};
   const at=(stage,tool=null)=>{diagnosticStage=stage;diagnosticTool=tool;};
   const requiredPlaceIds=new Set(),resolvedIdentities=new Map(),repairCallIds=new Set();
-  let unresolvedRequiredIds=false;
-  // Required IDs a route_itinerary call declares, kept even when its arguments are invalid.
-  const registerDeclaredRequired=(args,disclosedIds)=>{
-    const declared=args?.requiredPlaceIds;
-    for(const id of declared===undefined?[]:Array.isArray(declared)?declared:[declared]) {
-      if(typeof id==='string'&&disclosedIds.has(id))requiredPlaceIds.add(id);
-      else unresolvedRequiredIds=true;
-    }
-  };
+  // Model calls in the current batch that carry required or user-named stop semantics
+  // (a route_itinerary declaring requiredPlaceIds, a resolve_named_place that is not
+  // explicitly optional, any such call while the user named places) and that the
+  // ordinary validation below has not yet processed. If the batch fails while one is
+  // pending, neither the opt-in application fallback nor an earlier reviewed route may
+  // stand in: either could lack that stop. The failure itself is unchanged.
+  const pendingRequiredCalls=new Set();
   const inCallStage=(stage,work)=>deps.callBudget?deps.callBudget.run(stage,work):work();
   const consideredIds=new Set();
   const sourceDocuments=new Map();
@@ -107,7 +104,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const discoveryLanguage=deps.unavailablePlaceKinds?{language:request.locale??'en'}:{};
   const discoveryOptions=signal=>focusWaterfall?{signal,focusWaterfall}:{signal};
   let lastRouteFailure=null;
-  const repairableLoop=()=>loop&&['route_stops_unreachable','loop_backtracking','route_connection_not_found','route_point_not_found'].includes(lastRouteFailure);
+  const repairableLoop=()=>footLoop&&['route_stops_unreachable','loop_backtracking','route_connection_not_found','route_point_not_found'].includes(lastRouteFailure);
+  // Loop-specific copy only for a measured shape failure of a loop.
   const loopShapeReason=()=>{
     if(!loop)return null;
     if(['loop_backtracking','route_stops_unreachable'].includes(lastRouteFailure))return lastRouteFailure;
@@ -116,7 +114,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const terminalRouteReason=()=>{
     const shape=loopShapeReason();
     if(shape)return shape;
-    if(['route_connection_not_found','route_area_outside_coverage','route_point_not_found','route_anchor_not_reached'].includes(lastRouteFailure))return lastRouteFailure;
+    if(repairableLoop()||['route_connection_not_found','route_area_outside_coverage','route_point_not_found','route_anchor_not_reached'].includes(lastRouteFailure))return lastRouteFailure;
     if(deps.unavailablePlaceKinds&&!places.size&&request.intent.routeType==='loop'&&counts.searches)
       return unavailableKinds.size?'highlight_sources_unavailable':'loop_highlights_missing';
     return null;
@@ -542,7 +540,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // an official restriction are never worked around.
   const deliverReviewedCandidate=error=>{
     const c=reviewedCandidate;
-    if(!c||unresolvedRequiredIds||signal?.aborted||error?.code==='request_cancelled'||error?.code==='active_official_restriction'||
+    if(!c||pendingRequiredCalls.size||signal?.aborted||error?.code==='request_cancelled'||error?.code==='active_official_restriction'||
       diagnosticRoute?.reasonCode==='quality_rejected')return null;
     if([...requiredPlaceIds].some(id=>!c.selected.some(p=>p.id===id)))return null;
     const path=c.measured.path?.points?.coordinates;
@@ -564,11 +562,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       ...publicWeb(c.finalWeb),plannerSource:'gemini_tools',counts:{...counts}};
   };
   const fallbackEligible=error=>{
-    if(deps.applicationFallback!==true||unresolvedRequiredIds)return false;
+    if(deps.applicationFallback!==true||pendingRequiredCalls.size)return false;
     if(controller.signal.aborted||!places.size||!conditionSnapshot||counts.routes>=limits.routes)return false;
     if(error instanceof PlanningCallLimitError)return false;
     if(request.researchMode==='web_and_map'&&!webResearch&&!initialWebFailure)return false;
-    if(['required_place_unresolved','required_place_omitted','required_place_unreachable','loop_circuit_unavailable','optional_route_retry_unavailable'].includes(error?.privatePlannerReason))return false;
+    if(['required_place_unresolved','required_place_omitted','required_place_unreachable','loop_circuit_unavailable'].includes(error?.privatePlannerReason))return false;
     if(['quality_rejected','active_official_restriction'].includes(diagnosticRoute?.reasonCode)||error?.code==='active_official_restriction')return false;
     if(diagnosticStage==='planner_interaction_http')return true; // the model call itself failed
     return ['model_did_not_finish_route','research_budget_exhausted','research_no_acceptable_route','research_timed_out','invalid_model_response',
@@ -690,8 +688,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         request.understanding?.mustVisitPlaces?.length||requiredPlaceIds.size||
         [...resolutionOutcomes.values()].some(o=>o.required&&o.state!=='resolved'))return null;
       const requiredKinds=[...requiredWishKinds(request)];
-      // Keep independent via points for the return. Application selection uses
-      // the ride's requested distance (or its 25 km default) and hard limits.
+      // A single remaining stop supplies no independent via point for the return.
+      // Keep at least two sourced stops and send them through normal review.
       const proposal=()=>applicationItineraries({request,places:[...places.values()],failedPlaces,
         minimumStops:2,attemptedKeys:new Set([...routeKeys,...candidateKeys])})
         .find(ids=>requiredKinds.every(kind=>ids.some(id=>matchesKind(kind,places.get(id).category))));
@@ -734,8 +732,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         modelSelectedName:[...resolvedIdentities.values()].includes(solePlace.id),modelDisclosed:modelSubmittedIds.has(solePlace.id)}:null;
       const allowSearches=!(initialDiscovery&&deps.placeSourceState?.()==='named_fallback');
       const disclosedIds=new Set(places.keys());
-      const needsCircuit=lastRouteFailure==='loop_backtracking'||bikeLoop&&lastRouteFailure==='route_stops_unreachable';
-      const recoveryIds=deps.phaseMaximumMs&&needsCircuit&&canRevise()
+      const recoveryIds=deps.phaseMaximumMs&&lastRouteFailure==='loop_backtracking'&&canRevise()
         ?await recoverLoop({allowSearch:false}):null;
       let callContext,calls,coverageSelection=null;
       if(recoveryIds) {
@@ -800,15 +797,23 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           fail('research_no_acceptable_route','required_place_unresolved');
         const reason=terminalRouteReason();
         if(reason)fail(reason==='highlight_sources_unavailable'?'research_unavailable':'research_no_acceptable_route',reason);
-        if(footLoop&&loopRecoveryUsed&&lastRouteFailure)fail('research_no_acceptable_route');
+        if(loopRecoveryUsed&&lastRouteFailure)fail('research_no_acceptable_route');
         fail('model_did_not_finish_route','no_function_call');
       }
       at('planner_tool_validation');
-      // Register every declared required stop before any validation of this batch can
-      // fail, so neither the opt-in application fallback nor an earlier reviewed route
-      // can discard it. An ID that is not a disclosed place cannot be kept: fail closed.
-      for(const call of calls)if(call?.name==='route_itinerary')registerDeclaredRequired(call.arguments,disclosedIds);
-      if(unresolvedRequiredIds)fail('research_no_acceptable_route','required_place_unresolved');
+      const namedStops=(request.understanding?.mustVisitPlaces??[]).length>0;
+      pendingRequiredCalls.clear();
+      for(const call of calls) {
+        if(call===applicationSelection||call===coverageSelection)continue;
+        const args=call?.arguments;
+        if(call?.name==='route_itinerary'&&(args?.requiredPlaceIds!==undefined||namedStops)||
+          call?.name==='resolve_named_place'&&(args?.required!==false||namedStops))pendingRequiredCalls.add(call);
+      }
+      // One repair turn for malformed category searches only: every call in the batch is
+      // a search_places call, and the request carries no required or user-named stops.
+      // Any other malformed call fails exactly as before.
+      const searchRepairAllowed=!toolArgumentRepairUsed&&calls.every(call=>call?.name==='search_places'&&call!==applicationSelection&&call!==coverageSelection)&&
+        !namedStops&&!requiredPlaceIds.size&&![...resolutionOutcomes.values()].some(o=>o.required);
       // A terminal action cannot abandon siblings or hide their errors/budget use.
       if(calls.some(call=>call.name==='route_itinerary')&&calls.length!==1)fail('invalid_tool_call','terminal_siblings');
       // Validate every call identity before executing any sibling lookup.
@@ -829,12 +834,6 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         ?{type:'user_input',content:[{type:'text',text:JSON.stringify({applicationRouteResult:result})}]}
         :{type:'function_result',name:call.name,call_id:call.id,result:[{type:'text',text:JSON.stringify(result)}]});
       let repairRequested=false;
-      const repairArguments=(call,reason,instruction)=>{
-        if(toolArgumentRepairUsed||call===applicationSelection||call===coverageSelection)fail('invalid_tool_arguments',reason);
-        repairRequested=true;
-        repairCallIds.add(call.id);
-        appendResult(call,{error:'invalid_tool_arguments',reason,instruction});
-      };
       for(const call of calls) {
         at('planner_tool_budget',call.name);
         reserve('toolCalls');
@@ -844,7 +843,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         let result;
         if(call.name==='search_places') {
           if(!exactKeys(args,['radiusMeters','kinds'])||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!Array.isArray(args.kinds)||args.kinds.length<1||args.kinds.length>6||new Set(args.kinds).size!==args.kinds.length||args.kinds.some(k=>!PLACE_SEARCH_KINDS.includes(k))) {
-            repairArguments(call,'search_schema','Use only radiusMeters (an integer from 250 to 20000) and kinds (1 to 6 distinct values from the search_places schema). Use a new call ID.');
+            if(!searchRepairAllowed)fail('invalid_tool_arguments','search_schema');
+            // The malformed call spends no lookup; the next selection turn is its only repair.
+            repairRequested=true;repairCallIds.add(call.id);
+            appendResult(call,{error:'invalid_tool_arguments',reason:'search_schema',
+              instruction:'Use only radiusMeters (an integer from 250 to 20000) and kinds (1 to 6 distinct values from the search_places schema). Use a new call ID.'});
             continue;
           }
           const key=JSON.stringify([args.radiusMeters,Array.isArray(args.kinds)?[...args.kinds].sort():null]);
@@ -870,16 +873,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             }
           }
         } else if(call.name==='resolve_named_place') {
-          if(!(exactKeys(args,['name','radiusMeters'])||exactKeys(args,['name','radiusMeters','required'])&&typeof args.required==='boolean')||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!safeLabel(args.name)||args.name!==args.name.trim()||!args.name.isWellFormed()) {
-            // A required lookup (required true or omitted) is never repaired: the repair
-            // turn could route without that stop. Only an explicitly optional lookup of a
-            // name the user did not require gets the one repair opportunity.
-            const userRequired=typeof args?.name==='string'&&(request.understanding?.mustVisitPlaces??[]).some(m=>typeof m==='string'&&sameName(m,args.name));
-            // The stop it names stays unidentified, so no fallback or earlier route may stand in.
-            if(args?.required!==false||userRequired){unresolvedRequiredIds=true;fail('invalid_tool_arguments','resolve_schema');}
-            repairArguments(call,'resolve_schema','Use a trimmed place name, radiusMeters (an integer from 250 to 20000), and optionally a boolean required (defaults to true). Use a new call ID and omit all other fields.');
-            continue;
-          }
+          if(!(exactKeys(args,['name','radiusMeters'])||exactKeys(args,['name','radiusMeters','required'])&&typeof args.required==='boolean')||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!safeLabel(args.name)||args.name!==args.name.trim()||!args.name.isWellFormed())fail('invalid_tool_arguments','resolve_schema');
           const key=JSON.stringify([args.name,args.radiusMeters]);
           const known=[...places.values()].filter(p=>p.name===args.name&&distanceMeters(request.anchor,p.coordinate)<=args.radiusMeters);
           // A requested destination without a unique mapped record is not invented
@@ -930,19 +924,15 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               } else result=args.required!==false?unconfirmed(resolved.state):(resolutionOutcomes.has(args.name)||resolutionOutcomes.set(args.name,{state:resolved.state}),{state:resolved.state,required:false});
             }
           }
+          pendingRequiredCalls.delete(call);
         } else if(call.name==='route_itinerary') {
-          // Keep the intended required IDs even if the argument object or the
-          // proposed itinerary is invalid. No fallback may discard a requirement
-          // that the malformed call did not identify with a known place ID.
-          const declared=args?.requiredPlaceIds;
-          registerDeclaredRequired(args,disclosedIds);
-          if(unresolvedRequiredIds)fail('research_no_acceptable_route','required_place_unresolved');
           if(!(exactKeys(args,['placeIds'])||exactKeys(args,['placeIds','requiredPlaceIds']))||!Array.isArray(args.placeIds)||args.placeIds.length<(request.intent.routeType==='pointToPoint'?0:1)||
             new Set(args.placeIds).size!==args.placeIds.length||args.placeIds.some(id=>!disclosedIds.has(id)))fail('unread_or_unknown_place_id','route_ids');
-          if(declared!==undefined&&(!Array.isArray(declared)||declared.some(id=>!args.placeIds.includes(id)))) {
-            repairArguments(call,'route_ids','Use an array of requiredPlaceIds, all from placeIds. Preserve every required stop and use a new call ID.');
-            continue;
+          if(args.requiredPlaceIds!==undefined) {
+            if(!Array.isArray(args.requiredPlaceIds)||new Set(args.requiredPlaceIds).size!==args.requiredPlaceIds.length||args.requiredPlaceIds.some(id=>!args.placeIds.includes(id)))fail('invalid_tool_arguments','route_ids');
+            for(const id of args.requiredPlaceIds)requiredPlaceIds.add(id);
           }
+          pendingRequiredCalls.delete(call);
           if([...requiredPlaceIds].some(id=>!args.placeIds.includes(id)))fail('research_no_acceptable_route','required_place_omitted');
           at('planner_access',call.name);
           await inspectAccess(args.placeIds.map(id=>places.get(id)));
@@ -972,7 +962,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             routeKeys.add(key);
             for(const id of args.placeIds)consideredIds.add(id);
             let selected=args.placeIds.map(id=>structuredClone(places.get(id)));
-            let routeStarted,selectedStops,optionalRouteRetryFailed=false;
+            let routeStarted,selectedStops;
             const reserveCandidate=stops=>{
               if(counts.routes>=limits.routes)return false;
               reserve('routes');routeStarted=now();
@@ -983,12 +973,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               return true;
             };
             at('planner_route',call.name);
-            const onCandidate=(_stops,measured,providerFailure)=>{
+            const onCandidate=(_stops,measured)=>{
               if(finished)return; // late provider completions cannot mutate a delivered receipt
-              if(providerFailure)optionalRouteRetryFailed=true;
               const evidence=measured?.accepted===false?safeBacktrackingFailure(measured.backtrackingEvidence,request.intent.routeType):null;
               attemptDiagnostics.push({attempt:counts.routes,selectedStops,accepted:measured?.accepted===true,reasonCode:measured?.reasonCode??'routing_failure',durationMs:Math.max(0,now()-routeStarted),
-                ...(providerFailure?{providerFailure}:{}),
                 ...(measured?.accepted===false&&measured.reasonCode==='malformed_geometry'&&GEOMETRY_FAILURE_CAUSES.includes(measured.geometryCause)?{geometryCause:measured.geometryCause}:{}),
                 ...(measured?.accepted===false&&safeWaypointFailures(measured.waypointFailures)?{waypointFailures:safeWaypointFailures(measured.waypointFailures)}:{}),
                 ...(evidence?{backtrackingEvidence:evidence}:{}),
@@ -1170,9 +1158,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             } else {
               reviewReserved=false; // Rejected geometry did not consume its held quality turn.
               if(measured.anchorOutOfRange)lastRouteFailure='route_anchor_not_reached';
-              else if(loop&&UNREACHABLE_STOP_REASONS.has(measured.reasonCode)&&
+              else if(footLoop&&UNREACHABLE_STOP_REASONS.has(measured.reasonCode)&&
                 measured.unreachedPlaceIds?.some(id=>args.placeIds.includes(id)))lastRouteFailure='route_stops_unreachable';
-              else if(loop&&(measured.reasonCode==='excessive_backtracking'||measured.reasonCode==='excessive_detour'&&backtrackingEvidence))lastRouteFailure='loop_backtracking';
+              else if(footLoop&&measured.reasonCode==='excessive_backtracking')lastRouteFailure='loop_backtracking';
               // An exhausted set of duplicate circuits has no new evidence.
               // A hard limit can exclude every candidate before a route is sent.
               else if(measured.circuitEvidence?.candidateCount!==0||measured.reasonCode==='hard_constraint_exceeded')
@@ -1186,10 +1174,6 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 fail('research_no_acceptable_route');
               }
               if((measured.unreachedPlaceIds??[]).some(id=>requiredPlaceIds.has(id)))fail('research_no_acceptable_route','required_place_unreachable');
-              if(optionalRouteRetryFailed) {
-                captureRouteFailure('router',measured.reasonCode,measured,revisionBlocker());
-                fail('research_no_acceptable_route','optional_route_retry_unavailable');
-              }
               const blockedBy=revisionBlocker();
               if(blockedBy!=='available') {
                 captureRouteFailure(measured.reasonCode==='active_official_restriction'?'local_conditions':'router',measured.reasonCode,measured,blockedBy);
@@ -1199,7 +1183,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               for(const id of unreachable)failedPlaces.set(id,'final_geometry_did_not_reach_target');
               const survivors=args.placeIds.filter(id=>!failedPlaces.has(id));
               if(request.intent.routeType==='loop'&&args.placeIds.length>1&&unreachable.size&&survivors.length===1)collapsedLoopSurvivor=survivors[0];
-              const loopSelection=unreachable.size||lastRouteFailure==='loop_backtracking'?circuitSelection(survivors):null;
+              const loopSelection=unreachable.size||measured.reasonCode==='excessive_backtracking'?circuitSelection(survivors):null;
               const target=request.intent.targetDistanceKm;
               const reached=(measured.reachedPlaceIds??[]).filter(id=>args.placeIds.includes(id)&&!unreachable.has(id));
               result={accepted:false,reasonCode:measured.reasonCode,...(backtrackingEvidence?{backtrackingEvidence}:{}),...(measured.localConditions?{localConditions:measured.localConditions}:{}),statistics:measured.statistics??null,
@@ -1229,8 +1213,6 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         at('planner_tool_result',call.name);
         appendResult(call,result);
       }
-      // The next ordinary selection iteration is the only repair opportunity.
-      // It still needs capacity for finalization and uses the same call budget.
       if(repairRequested)toolArgumentRepairUsed=true;
     }
     at('planner_turn_budget');diagnosticBudget={name:'generations',used:counts.generations,held:held('generations'),limit:limits.generations};
@@ -1250,7 +1232,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     if(['research_unavailable','research_no_acceptable_route','model_did_not_finish_route'].includes(failure.code)) {
       if(['required_place_unresolved','required_place_unreachable'].includes(reason))failure.publicResearchReason=reason;
       else if(failure.code==='model_did_not_finish_route')failure.publicResearchReason=initialWebFailure?'web_and_map_no_route':null;
-      else if(!reason||['selection_route_reserve','optional_route_retry_unavailable'].includes(reason)||reason===terminalRouteReason())failure.publicResearchReason=terminalRouteReason();
+      else if(!reason||reason==='selection_route_reserve'||reason===terminalRouteReason())failure.publicResearchReason=terminalRouteReason();
     } else if(failure.code==='research_budget_exhausted'&&
       (reason==='selection_route_reserve'||!reason&&diagnosticStage==='planner_turn_budget')) {
       failure.publicResearchReason=loopShapeReason();

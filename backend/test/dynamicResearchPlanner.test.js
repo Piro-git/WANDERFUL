@@ -127,8 +127,7 @@ test('ambiguous names, absent names and model coordinates cannot enter a route',
   let routed=0;deps.resolve=async()=>({state});deps.route=async()=>{routed++;};
   await assert.rejects(planDynamicResearch(request,deps),{code:'unread_or_unknown_place_id'});assert.equal(routed,0);
  }
- const invalidResolve=id=>call(id,'resolve_named_place',{name:'Source place 1',radiusMeters:5000,anchor:{latitude:0,longitude:0}});
- const deps=dependencies([[invalidResolve('n')],[invalidResolve('repair')]]);
+ const deps=dependencies([[call('n','resolve_named_place',{name:'Source place 1',radiusMeters:5000,anchor:{latitude:0,longitude:0}})]]);
  let lookedUp=0;deps.resolve=async()=>{lookedUp++;};
  await assert.rejects(planDynamicResearch(request,deps),{code:'invalid_tool_arguments'});assert.equal(lookedUp,0);
 });

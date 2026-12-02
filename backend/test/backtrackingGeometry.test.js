@@ -55,61 +55,8 @@ test('hard repeatedPath rejects short shared connectors and same-direction repea
 test('same arcs across the dateline and near poles keep the reverse length',()=>{
  for(const [a,b] of [[{latitude:70,longitude:179.99},{latitude:70,longitude:-179.99}],[{latitude:89.99,longitude:0},{latitude:89.99,longitude:90}]])assert.ok(Math.abs(measureBacktracking([a,b,a]).ratio-1)<1e-6);
 });
-test('a return 10 cm beside the outbound arc is the same corridor, not a distinct path',()=>{
- assert.ok(measureBacktracking([A,p(1000,0),p(1000,0.1),p(0,0.1),A]).ratio>0.95);
-});
-// Reviewer reproduction: a 7.5 km diagonal ridden out with 113 subdivisions and back as a
-// single segment, every coordinate rounded to 6 decimals, the return offset sideways.
-const round6=q=>({latitude:Math.round(q.latitude*1e6)/1e6,longitude:Math.round(q.longitude*1e6)/1e6});
-function diagonalRetrace(offset,{rounded=true,outboundCount=113}={}){
- const origin={latitude:50,longitude:10},far={latitude:50.05,longitude:10.07},east=111195*Math.cos(50*Math.PI/180);
- const dx=(far.longitude-origin.longitude)*east,dy=(far.latitude-origin.latitude)*111195,l=Math.hypot(dx,dy);
- const shift=q=>({latitude:q.latitude+dx/l*offset/111195,longitude:q.longitude-dy/l*offset/east});
- const route=[...dense([origin,far],[outboundCount]),shift(far),shift(origin),origin];
- return rounded?route.map(round6):route;
-}
-test('rounded and few-metre offset returns on the same corridor are retracing',()=>{
- for(const offset of [0,1,2,3,3.5])for(const rounded of [true,false]) {
-  const route=diagonalRetrace(offset,{rounded});
-  for(const points of [route,[...route].reverse()]) {
-   const metric=measureBacktracking(points);
-   assert.equal(metric.complete,true);assert.ok(metric.ratio>0.99,JSON.stringify({offset,rounded,metric}));
-   const verdict=evaluate(points);assert.equal(verdict.accepted,false);assert.equal(verdict.reasonCode,'excessive_backtracking');
-  }
- }
- // The exact measure alone saw none of the rounded retrace; the evidence carries the new version.
- assert.equal(evaluate(diagonalRetrace(0)).backtrackingEvidence.metricVersion,'reverse_corridor_length_v3');
-});
-test('returns 5.6 m or further from the outbound path stay distinct paths',()=>{
- for(const offset of [5.6,8,30]) {
-  const route=diagonalRetrace(offset);
-  assert.equal(measureBacktracking(route).ratio,0,String(offset));
-  assert.equal(evaluate(route).accepted,true,String(offset));
- }
- assert.equal(measureBacktracking([A,p(1000,0),p(1000,5.6),p(0,5.6),A]).ratio,0);
-});
-test('a half retraced loop is rejected whether exact, rounded or offset; a short close pass is not',()=>{
- for(const offset of [0,2])for(const rounded of [false,true]) {
-  const route=[A,p(1500,0),...dense([p(1500,offset),p(700,offset)],[40]),p(700,100),p(0,100),A].map(q=>rounded?round6(q):q);
-  const metric=measureBacktracking(route),verdict=evaluate(route);
-  assert.ok(metric.ratio>(offset?0.46:0.49)&&metric.ratio<0.501,JSON.stringify({offset,rounded,metric}));
-  assert.equal(verdict.accepted,false);assert.equal(verdict.reasonCode,'excessive_backtracking');
- }
- // A 30 m stretch where the way back passes 3 m from the way out is incidental.
- const pinch=[A,p(1000,0),p(1000,200),p(520,200),p(515,3),p(485,3),p(480,200),p(0,200),A];
- assert.equal(measureBacktracking(pinch).ratio,0);assert.equal(evaluate(pinch).accepted,true);
-});
-test('hard repeatedPath also sees a second lap a few metres beside the first',()=>{
- const lap=[A,p(1000,0),p(1000,1000),p(0,1000),A],offsetLap=lap.map(q=>p(q.longitude/degree+2,q.latitude/degree+2));
- assert.ok(measureRepeatedPath(lap).ratio<1e-12);
- assert.ok(measureRepeatedPath([...lap,...offsetLap,A]).ratio>0.95);
- assert.ok(measureBacktracking([...lap,...offsetLap,A]).ratio<0.01);
-});
-test('long genuine loops stay fast with the corridor index',t=>{
- const route=Array.from({length:20001},(_,i)=>p(Math.cos(i/20000*2*Math.PI)*16000,Math.sin(i/20000*2*Math.PI)*16000));
- const start=performance.now(),metric=measureBacktracking(route),elapsed=performance.now()-start;
- assert.equal(metric.complete,true);assert.equal(metric.ratio,0);
- t.diagnostic(JSON.stringify({fixture:'20001 points / 100 km circle',elapsedMs:elapsed,...metric.work}));
+test('numerical overlap tolerance does not merge distinct 10cm parallel arcs',()=>{
+ assert.equal(measureBacktracking([A,p(1000,0),p(1000,0.1),p(0,0.1),A]).ratio,0);
 });
 test('existing published offline fixture still passes the actual router',async()=>{
  const fixture=JSON.parse(await readFile(new URL('../../TrailMindTests/Fixtures/dynamic-research-offline.json',import.meta.url),'utf8')).route;
@@ -117,19 +64,9 @@ test('existing published offline fixture still passes the actual router',async()
  const result=await createDynamicItineraryRouter({provider:{route:async()=>({provider:'graphhopper',paths:[fixture.path],snapped_waypoints:geometry(coordinates)})}})({request:{intent,anchor:coordinates[0]},places:coordinates.slice(1,-1).map((coordinate,i)=>({id:`fixture:${i}`,coordinate}))});
  assert.equal(result.accepted,true);assert.equal(result.metrics.backtrackingRatio,0);assert.equal(result.statistics.distanceMeters,fixture.path.distance);
 });
-test('asymmetrically sampled geographic segments preserve reverse overlap across the dateline',()=>{
- const outbound=dense([{latitude:50,longitude:179.96},{latitude:50.02,longitude:180.0661}],[7]);
- const route=[...outbound.map(p=>({...p,longitude:p.longitude>180?p.longitude-360:p.longitude})),outbound[0]];
- for(const points of [route,[...route].reverse()]){
-  const metric=measureBacktracking(points);
-  assert.equal(metric.complete,true);
-  assert.ok(metric.ratio>0.999999,JSON.stringify(metric));
- }
-});
 test('invalid, nonfinite, inconsistent and unbounded evidence is closed and stripped',()=>{
- const valid={metricVersion:'reverse_corridor_length_v3',ratio:0.5,threshold:0.45,totalLengthMeters:1000,repeatedLengthMeters:500};
+ const valid={metricVersion:'reverse_arc_length_v2',ratio:0.5,threshold:0.45,totalLengthMeters:1000,repeatedLengthMeters:500};
  assert.deepEqual(safeBacktrackingEvidence({...valid,coordinates:'SECRET',elevation:999999}),valid);
- assert.deepEqual(safeBacktrackingEvidence({...valid,metricVersion:'reverse_arc_length_v2'}),{...valid,metricVersion:'reverse_arc_length_v2'});
  for(const patch of [{ratio:NaN},{ratio:Infinity},{ratio:1.1},{ratio:0.2},{threshold:0.99},{totalLengthMeters:0},{repeatedLengthMeters:-1},{repeatedLengthMeters:1001},{metricVersion:'SECRET'}])assert.equal(safeBacktrackingEvidence({...valid,...patch}),null);
 });
 test('large legitimate geometry completes with bounded indexed work; overload fails closed',t=>{

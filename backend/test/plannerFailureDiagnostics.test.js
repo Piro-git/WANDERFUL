@@ -38,8 +38,8 @@ for(const [name,turns,code,stage,reason] of [
  ['undisclosed ID',[response([route()])],'unread_or_unknown_place_id','planner_tool_arguments','route_ids'],
  ['duplicate route IDs',[response([call()]),response([call('r','route_itinerary',{placeIds:[place.id,place.id]})])],'unread_or_unknown_place_id','planner_tool_arguments','route_ids']
 ])test('pre-route closed diagnosis: '+name,async()=>{
- // A required lookup (required true or omitted) gets no repair turn: it fails at once.
- const repairable=code==='invalid_tool_arguments'&&!['bad resolve','bad required resolve'].includes(name);
+ // Only a malformed category search gets the repair turn; every lookup fails at once.
+ const repairable=code==='invalid_tool_arguments'&&turns[0].steps[0].name==='search_places';
  const attempts=repairable?[...turns,response([{...turns[0].steps[0],id:'repair'}])]:turns;
  const {d,searches}=await failure(attempts);
  assert.equal(d.diagnosticCode,code);assert.equal(d.diagnosticStage,stage);assert.equal(d.diagnosticReason,reason);
