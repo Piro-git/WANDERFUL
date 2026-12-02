@@ -2,6 +2,7 @@ import pg from "pg";
 import {createVercelPrivateOwnerHandler,isPrivateOwnerPath} from '../src/ownerAccess/vercelOwnerRuntime.js';
 import { prepareVercelDatabaseCA, requireVerifiedDatabaseTLS } from "../src/operations/vercelDatabaseCA.js";
 import { createIntentRequestHandler } from "../src/server.js";
+import { createOperationalLogger } from "../src/operations/operationalEvents.js";
 import { createPersonalTestHandler, personalTestEnabled } from "../src/personalTest/personalTestService.js";
 import { createAppAttestRuntime } from "../src/appAttest/appAttestRuntime.js";
 import { PostgresAppAttestRepository } from "../src/appAttest/postgresAppAttestRepository.js";
@@ -22,6 +23,7 @@ export function createVercelHandler(options = {}) {
   const env = options.env ?? process.env;
   const productionConfiguration = evaluateProductionConfiguration(env);
   const operationalState = createOperationalState();
+  const logger = options.logger ?? createOperationalLogger();
   let runtime;
   let admission;
 
@@ -45,7 +47,7 @@ export function createVercelHandler(options = {}) {
               throw new Error("production_runtime_unavailable");
             }
             const handler = (options.createApplicationHandler ?? createIntentRequestHandler)({
-              env, operationalState, appAttestRuntime, appAttestRepository,
+              env, operationalState, appAttestRuntime, appAttestRepository, logger,
               accountPostgresPool: pools.appSecurity,
               postgresPool: pools.outdoorEvidence,
               outdoorResearchPool: pools.outdoorResearch,

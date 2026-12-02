@@ -54,7 +54,7 @@ describe("intent provider reliability", () => {
         assert.equal(intent.routeType, "loop");
         assert.ok(upstreamSignal instanceof AbortSignal);
         assert.equal(timer.delay, 24_000);
-        assert.equal(timer.clearCount, 1);
+        assert.equal(timer.activeCount, 0);
         caller.abort();
         assert.equal(upstreamSignal.aborted, false);
       });
@@ -91,7 +91,7 @@ describe("intent provider reliability", () => {
         timer.fire();
         await rejectsWithIntentCode(pending, "intent_timed_out", 504);
         assert.equal(upstreamSignal.aborted, true);
-        assert.equal(timer.clearCount, 1);
+        assert.equal(timer.activeCount, 0);
       });
 
       it("aborts and cancels a stalled provider response body on timeout", async () => {
@@ -106,7 +106,7 @@ describe("intent provider reliability", () => {
         timer.fire();
         await rejectsWithIntentCode(pending, "intent_timed_out", 504);
         assert.equal(stalled.cancelCount(), 1);
-        assert.equal(timer.clearCount, 1);
+        assert.equal(timer.activeCount, 0);
       });
 
       it("propagates caller cancellation into the upstream fetch", async () => {
@@ -125,7 +125,7 @@ describe("intent provider reliability", () => {
         caller.abort();
         await rejectsWithIntentCode(pending, "request_cancelled", 499);
         assert.equal(upstreamSignal.aborted, true);
-        assert.equal(timer.clearCount, 1);
+        assert.equal(timer.activeCount, 0);
       });
 
       it("cancels a stalled provider response body on caller cancellation", async () => {
@@ -142,7 +142,7 @@ describe("intent provider reliability", () => {
         caller.abort();
         await rejectsWithIntentCode(pending, "request_cancelled", 499);
         assert.equal(stalled.cancelCount(), 1);
-        assert.equal(timer.clearCount, 1);
+        assert.equal(timer.activeCount, 0);
       });
 
       it("settles once when timeout and caller cancellation race", async () => {
@@ -180,7 +180,7 @@ describe("intent provider reliability", () => {
           await Promise.resolve();
           assert.equal(abortEvents, 1);
           assert.equal(settlements, 1);
-          assert.equal(timer.clearCount, 1);
+          assert.equal(timer.activeCount, 0);
         }
       });
 
@@ -292,7 +292,7 @@ describe("intent provider reliability", () => {
         "invalid_provider_response",
         502
       );
-      assert.equal(timer.clearCount, 1);
+      assert.equal(timer.activeCount, 0);
     }
   });
 });
@@ -373,6 +373,9 @@ describe("intent configuration and source policy", () => {
     for (const invalidEnvironment of [
       { INTENT_PROVIDER_TIMEOUT_MS: "0" },
       { INTENT_PROVIDER_TIMEOUT_MS: "unlimited" },
+      { INTENT_PROVIDER_HEDGE_DELAY_MS: "999" },
+      { INTENT_PROVIDER_HEDGE_DELAY_MS: "20001" },
+      { INTENT_PROVIDER_HEDGE_DELAY_MS: "1000.5" },
       { INTENT_PROVIDER_MAX_RESPONSE_BYTES: "999999999" },
       {
         INTENT_PROVIDER_TIMEOUT_MS: "10000",
@@ -804,9 +807,9 @@ it("retries one early Gemini gateway failure under the original timer", async ()
   });
   assert.equal(intent.parserSource, "remoteAI");
   assert.equal(signals.length, 2);
-  assert.equal(signals[0], signals[1]);
+  assert.notEqual(signals[0], signals[1]);
   assert.equal(timer.delay, 24_000);
-  assert.equal(timer.clearCount, 1);
+  assert.equal(timer.activeCount, 0);
 });
 
 it("does not dispatch a third Gemini attempt after a network error and gateway failure", async () => {
@@ -902,27 +905,27 @@ function stalledStreamResponse() {
 }
 
 function manualTimer() {
-  let callback;
-  let delay;
-  let clearCount = 0;
+  const timers = new Map();
+  let deadline;
   return {
     options: {
-      setTimeoutImpl(nextCallback, nextDelay) {
-        callback = nextCallback;
-        delay = nextDelay;
-        return 1;
+      setTimeoutImpl(callback, delay) {
+        const handle = timers.size + 1;
+        const timer = {callback, delay};
+        if (handle === 1) deadline = timer;
+        timers.set(handle, timer);
+        return handle;
       },
       clearTimeoutImpl(handle) {
-        assert.equal(handle, 1);
-        clearCount += 1;
+        assert.ok(timers.delete(handle));
       }
     },
     fire() {
-      assert.equal(typeof callback, "function");
-      callback();
+      assert.ok(deadline);
+      deadline.callback();
     },
-    get delay() { return delay; },
-    get clearCount() { return clearCount; }
+    get delay() { return deadline?.delay; },
+    get activeCount() { return timers.size; }
   };
 }
 
@@ -1011,3 +1014,151 @@ function httpExchange(body, contentType = "application/json") {
   };
   return { request, response };
 }
+
+function startHedgedIntent(t, options = {}) {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const attempts = [];
+  const usage = [];
+  const result = parseFor(PROVIDERS[1], {
+    fetchImpl: (_url, init) => {
+      const response = deferred();
+      attempts.push({...response, signal:init.signal, body:init.body});
+      return response.promise;
+    },
+    logger: {info:event => usage.push(event)},
+    ...options
+  });
+  return {attempts, usage, result, tick:ms => t.mock.timers.tick(ms)};
+}
+
+const flushIntent = () => new Promise(resolve => setImmediate(resolve));
+const goodIntentResponse = () => jsonResponse({
+  ...PROVIDERS[1].responsePayload(),
+  usage: {total_input_tokens:600, total_output_tokens:80, total_thought_tokens:15, privateText:'PRIVATE-RESPONSE'}
+});
+
+it('sends one Google request when the first valid answer arrives before the delay', async t => {
+  const {attempts, result, tick} = startHedgedIntent(t);
+  tick(9_999);
+  attempts[0].resolve(goodIntentResponse());
+  assert.equal((await result).parserSource, 'remoteAI');
+  tick(30_000);
+  assert.equal(attempts.length, 1);
+  assert.equal(attempts[0].signal.aborted, false);
+});
+
+for (const winner of [0, 1]) it(`aborts the losing Google request when attempt ${winner + 1} wins`, async t => {
+  const {attempts, usage, result, tick} = startHedgedIntent(t);
+  assert.equal(attempts.length, 1);
+  tick(10_000);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].body, attempts[1].body);
+  attempts[winner].resolve(goodIntentResponse());
+  assert.equal((await result).parserSource, 'remoteAI');
+  assert.equal(attempts[winner].signal.aborted, false);
+  assert.equal(attempts[1 - winner].signal.aborted, true);
+  assert.deepEqual(usage.map(({call,outcome}) => ({call,outcome})), [
+    {call:winner === 0 ? 'primary' : 'hedge', outcome:'response'},
+    {call:winner === 0 ? 'hedge' : 'primary', outcome:'aborted'}
+  ]);
+  assert.equal(usage[0].inputTokens, 600);
+  assert.equal(usage[0].outputTokens, 80);
+  assert.equal(usage[0].thoughtTokens, 15);
+  assert.equal(usage[1].inputTokens, null);
+  assert.doesNotMatch(JSON.stringify(usage), /PRIVATE-RESPONSE/);
+});
+
+it('waits for the other attempt after invalid intent JSON', async t => {
+  const {attempts, result, tick} = startHedgedIntent(t, {env:{INTENT_PROVIDER_HEDGE_DELAY_MS:'7000'}});
+  tick(6_999);
+  assert.equal(attempts.length, 1);
+  tick(1);
+  const invalid = PROVIDERS[1].responsePayload();
+  invalid.steps[0].content[0].text = '{bad intent json';
+  attempts[0].resolve(jsonResponse(invalid));
+  await flushIntent();
+  assert.equal(attempts[1].signal.aborted, false);
+  attempts[1].resolve(goodIntentResponse());
+  assert.equal((await result).parserSource, 'remoteAI');
+});
+
+it('returns the primary failure when both Google attempts fail', async t => {
+  const {attempts, result, tick} = startHedgedIntent(t);
+  const failure = rejectsWithIntentCode(result, 'intent_unavailable', 503);
+  tick(10_000);
+  attempts[0].resolve(new Response(null, {status:503}));
+  attempts[1].resolve(jsonResponse({status:'failed'}));
+  await failure;
+  assert.equal(attempts.length, 2);
+});
+
+for (const hedgeFailsFirst of [false, true]) it(`keeps the primary rate limit whichever attempt fails last; hedgeFailsFirst=${hedgeFailsFirst}`, async t => {
+  const {attempts, result, tick} = startHedgedIntent(t);
+  const failure = rejectsWithIntentCode(result, 'rate_limited', 503);
+  tick(10_000);
+  const primary = () => attempts[0].resolve(new Response(null, {status:429}));
+  const hedge = () => attempts[1].resolve(jsonResponse({status:'failed'}));
+  if (hedgeFailsFirst) { hedge(); await flushIntent(); primary(); }
+  else { primary(); await flushIntent(); hedge(); }
+  await failure;
+});
+
+it('never lets an empty structured answer win the hedge', async t => {
+  const {attempts, result, tick} = startHedgedIntent(t);
+  tick(10_000);
+  const empty = PROVIDERS[1].responsePayload();
+  empty.steps[0].content[0].text = '{}';
+  attempts[0].resolve(jsonResponse(empty));
+  await flushIntent();
+  assert.equal(attempts[1].signal.aborted, false);
+  attempts[1].resolve(goodIntentResponse());
+  const intent = await result;
+  assert.equal(intent.parserSource, 'remoteAI');
+  assert.notEqual(intent.routeType, null);
+});
+
+it('aborts both attempts when the caller cancels during a hedge', async t => {
+  const caller = new AbortController();
+  const {attempts, usage, result, tick} = startHedgedIntent(t, {signal:caller.signal});
+  const failure = assert.rejects(result, error => error?.code === 'request_cancelled');
+  tick(10_000);
+  assert.equal(attempts.length, 2);
+  caller.abort();
+  await failure;
+  assert.deepEqual(attempts.map(a => a.signal.aborted), [true, true]);
+  assert.deepEqual(usage.map(a => a.outcome), ['aborted', 'aborted']);
+});
+
+it('enforces the same overall deadline even if both fetches ignore abort', async t => {
+  const {attempts, usage, result, tick} = startHedgedIntent(t);
+  const failure = rejectsWithIntentCode(result, 'intent_timed_out', 504);
+  tick(10_000);
+  tick(13_999);
+  assert.deepEqual(attempts.map(a => a.signal.aborted), [false, false]);
+  tick(1);
+  await failure;
+  assert.deepEqual(attempts.map(a => a.signal.aborted), [true, true]);
+  assert.deepEqual(usage.map(a => a.outcome), ['aborted', 'aborted']);
+});
+
+it('spends the backup on an early retry and never sends the hedge as well', async t => {
+  const {attempts, result, tick} = startHedgedIntent(t);
+  attempts[0].resolve(new Response(null, {status:503}));
+  await flushIntent();
+  assert.equal(attempts.length, 2);
+  tick(10_000);
+  assert.equal(attempts.length, 2);
+  attempts[1].resolve(goodIntentResponse());
+  await result;
+});
+
+for (const [label,options,deadline] of [
+  ['metered verification', {retryIntentEarlyFailure:false}, 24_000],
+  ['a deadline at the hedge delay', {env:{INTENT_PROVIDER_TIMEOUT_MS:'10000'}}, 10_000]
+]) it(`does not hedge for ${label}`, async t => {
+  const {attempts, result, tick} = startHedgedIntent(t, options);
+  const failure = rejectsWithIntentCode(result, 'intent_timed_out', 504);
+  tick(deadline);
+  await failure;
+  assert.equal(attempts.length, 1);
+});

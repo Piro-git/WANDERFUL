@@ -2,6 +2,9 @@ export const DEFAULT_OPENROUTER_MODEL = "openai/gpt-4o-mini";
 export const DEFAULT_GOOGLE_MODEL = "gemini-3.8-flash";
 export const DEFAULT_INTENT_PROVIDER_TIMEOUT_MS = 24_000;
 export const MAX_INTENT_PROVIDER_TIMEOUT_MS = 30_000;
+export const DEFAULT_INTENT_PROVIDER_HEDGE_DELAY_MS = 10_000;
+export const MIN_INTENT_PROVIDER_HEDGE_DELAY_MS = 1_000;
+export const MAX_INTENT_PROVIDER_HEDGE_DELAY_MS = 20_000;
 
 export const OPENROUTER_CHAT_COMPLETIONS_URL =
   "https://openrouter.ai/api/v1/chat/completions";

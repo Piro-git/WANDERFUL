@@ -41,7 +41,7 @@ test('documented completed response with thought and ordered text blocks produce
  const bytes=new TextEncoder().encode(JSON.stringify(data));let readers=0,reads=0,calls=0,clears=0;
  const response={ok:true,status:200,headers:new Headers(),body:{getReader(){readers++;return {async read(){return reads++===0?{done:false,value:bytes}:{done:true};},releaseLock(){}};}},json(){assert.fail('second parser');},text(){assert.fail('unbounded read');}};
  const result=await parseIntentEndpoint(request,{env,fetchImpl:async(url,init)=>{calls++;assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/interactions');const body=JSON.parse(init.body);assert.equal(body.model,'gemini-3.8-flash');assert.deepEqual(body.generation_config,{thinking_level:'low'});assert.equal(body.max_output_tokens,undefined);assert.equal(body.response_format.type,'text');assert.equal(body.response_format.mime_type,'application/json');assert.ok(body.response_format.schema.properties);assert.equal(body.tools,undefined);return response;},setTimeoutImpl:()=>1,clearTimeoutImpl:()=>clears++});
- assert.equal(result.parserSource,'remoteAI');assert.equal(result.startLocationQuery,'Ilsenburg');assert.equal(calls,1);assert.equal(readers,1);assert.equal(reads,2);assert.equal(clears,1);
+ assert.equal(result.parserSource,'remoteAI');assert.equal(result.startLocationQuery,'Ilsenburg');assert.equal(calls,1);assert.equal(readers,1);assert.equal(reads,2);assert.equal(clears,2);
 });
 test('non-completed or missing statuses cannot be rescued by otherwise valid text or SDK convenience aliases',async()=>{
  for(const status of ['in_progress','requires_action','failed','cancelled','incomplete','budget_exceeded','queued',undefined,SECRET]){
@@ -85,12 +85,12 @@ test('transport and HTTP errors remain distinct and sanitized in the single-atte
 test('timeout and caller abort record stage at interruption without reflecting abort reason',async()=>{
  for(const stage of ['intent_http','intent_body'])for(const abortType of ['timeout','caller_cancelled']){
   let fire,started,clears=0;const ready=new Promise(r=>started=r),caller=new AbortController();
-  const pending=parseIntentEndpoint(request,{env,signal:caller.signal,setTimeoutImpl:fn=>{fire=fn;return 1;},clearTimeoutImpl:()=>clears++,fetchImpl:async(_url,{signal})=>{
+  const pending=parseIntentEndpoint(request,{env,signal:caller.signal,setTimeoutImpl:(fn,delay)=>{if(delay===24_000)fire=fn;return delay;},clearTimeoutImpl:()=>clears++,fetchImpl:async(_url,{signal})=>{
    if(stage==='intent_http')return new Promise((resolve,reject)=>{signal.addEventListener('abort',()=>reject(Error(SECRET)),{once:true});started();});
    let finish;return {ok:true,status:200,headers:new Headers(),body:{getReader(){return {read(){started();return new Promise(r=>finish=r);},cancel(){finish({done:true});},releaseLock(){}};}}};
   }});
   await ready;abortType==='timeout'?fire():caller.abort(Error(SECRET));
-  await assert.rejects(pending,error=>{const d=safePrivateFailure(error);assert.equal(d.diagnosticStage,stage);assert.equal(d.diagnosticIntentReason,abortType);assert.equal(d.diagnosticCode,abortType==='timeout'?'intent_timed_out':'request_cancelled');assert.ok(!JSON.stringify(d).includes(SECRET));return true;});assert.equal(clears,1);
+  await assert.rejects(pending,error=>{const d=safePrivateFailure(error);assert.equal(d.diagnosticStage,stage);assert.equal(d.diagnosticIntentReason,abortType);assert.equal(d.diagnosticCode,abortType==='timeout'?'intent_timed_out':'request_cancelled');assert.ok(!JSON.stringify(d).includes(SECRET));return true;});assert.equal(clears,2);
  }
 });
 

@@ -151,11 +151,13 @@ export function buildWebResearchInput({prompt,locationName,preferences,understan
 }
 
 // Prepare with the existing durable accounting fetch; live grounding needs its own explicit allowance.
-export function createGeminiWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse}) {
+export function createGeminiWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse,logger,phase='web'}) {
   if(typeof apiKey!=='string'||!apiKey.trim()||model!=='gemini-3.8-flash')throw new TypeError('research_configuration_missing');
   return async({prompt,locationName,preferences,understanding,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext},{signal,reserveGeneration=()=>{}}={})=>{
     const input=buildWebResearchInput({prompt,locationName,preferences,understanding,intent,constraints,plannedStartAt,purpose,resolvedLocation,routeContext});
-    const interact=async(input,tools)=>{const payload=await fetchBoundedJson({url:new URL('https://generativelanguage.googleapis.com/v1beta/interactions'),fetchImpl,signal,
+    const interact=async(input,tools)=>{
+      const searchEnabled=tools.some(tool=>tool.type==='google_search');
+      const payload=await fetchBoundedJson({providerUsage:{logger,phase,call:searchEnabled?'search':'url_read',searchEnabled},url:new URL('https://generativelanguage.googleapis.com/v1beta/interactions'),fetchImpl,signal,
       init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},
         body:JSON.stringify(researchInteractionBody({model,input,tools}))},
       deadlineMs:WEB_RESEARCH_LIMITS.timeoutMs,maximumDeadlineMs:60000,maximumAttempts:1,maximumResponseBytes:262144,maximumErrorResponseBytes:8192,

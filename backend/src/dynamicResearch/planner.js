@@ -25,6 +25,11 @@ const WEB_RESEARCH_LIMITATION=Object.freeze({
   en:'Web sources could not be verified. This route is based on map data and GraphHopper routing.',
   de:'Webquellen konnten nicht bestätigt werden. Diese Route basiert auf Kartendaten und der Routenberechnung von GraphHopper.'
 });
+// Initial web research is off by default to save its paid search; say it was not checked, not that it failed.
+const WEB_RESEARCH_SKIPPED_LIMITATION=Object.freeze({
+  en:'Web sources were not checked for this route. It is based on map data and GraphHopper routing.',
+  de:'Für diese Route wurden keine Webquellen geprüft. Sie basiert auf Kartendaten und der Routenberechnung von GraphHopper.'
+});
 const OPTIONAL_WEB_ERRORS=new Set(['web_research_unverified','provider_unavailable','invalid_response',
   'invalid_content_type','redirect_rejected','response_too_large','timed_out']);
 const SAFETY_FINISHES=new Set(['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','SPII','RECITATION']);
@@ -53,7 +58,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   let timedOut=false,sourceUnavailable=false,finished=false,fallbackActive=false,webResearch=null;
   let initialWebFailure=null,loopRecoveryUsed=false;
   const publicWeb=web=>web?{webResearch:web}:initialWebFailure?{webResearchStatus:'unavailable'}:{};
-  const routeLimitations=measured=>[...(measured.limitations??[]),...(initialWebFailure?[WEB_RESEARCH_LIMITATION[request.locale==='de'?'de':'en']]:[])];
+  const routeLimitations=measured=>[...(measured.limitations??[]),...(initialWebFailure?[(initialWebFailure.privatePlannerReason==='interactive_web_research_disabled'?WEB_RESEARCH_SKIPPED_LIMITATION:WEB_RESEARCH_LIMITATION)[request.locale==='de'?'de':'en']]:[])];
   const footLoop=request.intent.routeType==='loop'&&['hiking','trailRunning'].includes(request.intent.activityType);
   const focusWaterfall=footLoop&&requestedWishKinds(request).includes('waterfall');
   // The last measured, checked and reviewed itinerary whose review asked for a
@@ -152,7 +157,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     // it, so it may use the time those steps had reserved.
     const reserveMs=fallbackActive?reservedTimeForPhase('quality',limits.deadlineMs,{reviewPending:false,currentInformationPending:false})
       :reservedTimeForPhase(phase,limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
-    const phaseDeadline=Math.min(deadlineAt-reserveMs,now()+(deps.phaseMaximumMs?.[phase]??Infinity));
+    const capAt=now()+(deps.phaseMaximumMs?.[phase]??Infinity);
+    const phaseDeadline=Math.min(deadlineAt-reserveMs,capAt);
+    const phaseExpiry={privatePlannerReason:phase==='web'&&capAt<deadlineAt-reserveMs?'web_phase_cap':'finalization_reserve',
+      ...(phase==='web'?{privatePlannerStage:'planner_web'}:{})};
     const available=phaseDeadline-now();
     if(available<=0)fail('research_timed_out','finalization_reserve');
     const phaseController=new AbortController();let phaseExpired=false;
@@ -162,7 +170,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     let rejectAbort;
     const aborted=new Promise((_,reject)=>{
       rejectAbort=()=>reject(Object.assign(new Error('planning_phase_aborted'),{code:timedOut||phaseExpired?'research_timed_out':'request_cancelled',
-        ...(phaseExpired?{privatePlannerReason:'finalization_reserve'}:{})}));
+        ...(phaseExpired?phaseExpiry:{})}));
       phaseController.signal.addEventListener('abort',rejectAbort,{once:true});
     });
     try{return await timedPhase(phase,async()=>{
@@ -613,11 +621,16 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const loadInitialResearch=async()=>{
       if(request.researchMode!=='web_and_map')return;
       at('planner_web');
-      if(typeof deps.researchWeb!=='function')fail('web_research_unavailable');
+      if(!deps.skipInitialWebResearch&&typeof deps.researchWeb!=='function')fail('web_research_unavailable');
       if(typeof deps.reviewPlan!=='function')fail('quality_review_unavailable');
+      if(deps.skipInitialWebResearch){
+        active();
+        initialWebFailure={code:'web_research_unavailable',privatePlannerStage:'planner_web',privatePlannerReason:'interactive_web_research_disabled'};
+        return;
+      }
       reserve('generations');
       try {
-        const web=await inCallStage('initialResearch',()=>perform(phaseSignal=>deps.researchWeb({prompt:request.prompt,locationName:request.locationName,preferences:request.preferences??{},...(request.understanding?{understanding:request.understanding}:{}),intent:request.intent,constraints:request.constraints??{},plannedStartAt:request.plannedStartAt??null},{signal:phaseSignal,reserveGeneration:()=>{if(phaseSignal.aborted)fail('research_timed_out');reserve('generations');}})));
+        const web=await inCallStage('initialResearch',()=>perform(phaseSignal=>deps.researchWeb({prompt:request.prompt,locationName:request.locationName,preferences:request.preferences??{},...(request.understanding?{understanding:request.understanding}:{}),intent:request.intent,constraints:request.constraints??{},plannedStartAt:request.plannedStartAt??null},{signal:phaseSignal,reserveGeneration:()=>{if(phaseSignal.aborted)fail('research_timed_out');reserve('generations');}}),'web'));
         active();
         webResearch=validateWebResearchEnvelope(web);
       } catch(error) {

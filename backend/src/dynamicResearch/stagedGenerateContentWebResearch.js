@@ -48,13 +48,13 @@ async function stage(name,operation,payload){
   throw error;
  }
 }
-export function createStagedGenerateContentWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse,discoveryOnly=false}){
+export function createStagedGenerateContentWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse,logger,phase='web',discoveryOnly=false}){
  if(typeof apiKey!=='string'||!apiKey.trim()||model!=='gemini-3.8-flash')throw new TypeError('research_configuration_missing');
  return async(request,{signal,reserveGeneration=()=>true}={})=>{
   const original={role:'user',parts:[{text:buildWebResearchInput(request)}]};
   const interact=async(contents,readOnly=false)=>{
    const body=stagedGenerateContentBody(contents,{readOnly});validateStagedGenerateContentRequest(body);
-   const payload=await fetchBoundedJson({url:new URL(GENERATE_CONTENT_RESEARCH_URL),fetchImpl,signal,init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},body:JSON.stringify(body)},deadlineMs:60000,maximumDeadlineMs:60000,maximumAttempts:1,errorDiagnostics:'google_rpc',...(readOnly?{errorDiagnosticURLs:JSON.parse(contents[0].parts[1].text).urls}:{}),maximumResponseBytes:262144,maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
+   const payload=await fetchBoundedJson({providerUsage:{logger,phase,protocol:'generate_content',call:readOnly?'url_read':'search',searchEnabled:!readOnly},url:new URL(GENERATE_CONTENT_RESEARCH_URL),fetchImpl,signal,init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},body:JSON.stringify(body)},deadlineMs:60000,maximumDeadlineMs:60000,maximumAttempts:1,errorDiagnostics:'google_rpc',...(readOnly?{errorDiagnosticURLs:JSON.parse(contents[0].parts[1].text).urls}:{}),maximumResponseBytes:262144,maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
    try{observeResponse?.(stagedResearchResponseSummary(payload));}catch{}return payload;
   };
   const first=await stage('web_generate_http',()=>interact([original]));

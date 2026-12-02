@@ -5,6 +5,8 @@ import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner
 import {createPlanningCallBudget} from '../src/dynamicResearch/callBudget.js';
 import {spatialSelectionHints} from '../src/dynamicResearch/selectionHints.js';
 import {distanceMeters} from '../src/dynamicResearch/places.js';
+import {createDynamicDependencies} from '../src/dynamicResearch/composition.js';
+import {safePrivateFailure} from '../src/ownerAccess/privatePlanningDiagnostics.js';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const anchor={latitude:57.2,longitude:-4.7};
 const request={prompt:'Visit the named source-backed hill and return; keep the real highlights.',anchor,intent:{routeType:'loop',activityType:'hiking',targetDistanceKm:12},preferences:{desiredFeatures:['viewpoint']}};
@@ -62,4 +64,89 @@ test('routing phase preserves finalization time and stops before quality/media w
  const deps={callBudget:budget,search:async()=>places,interact:createGeminiResearchInteraction({apiKey:'offline',model:'gemini-3.8-flash',fetchImpl:delayedFetch(5000,budget,seen)}),route:async(_,{signal})=>{routeSignal=signal;budget.reserveAttempt('graphhopper','route');return new Promise(resolve=>setTimeout(()=>resolve({accepted:true,statistics:{distanceMeters:12000},limitations:[]}),10000));},reviewPlan:async()=>{quality++;},enrich:async()=>{media++;}};
  const p=planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,deadlineMs:20000}}),rejected=assert.rejects(p,{code:'research_timed_out'});await tick();t.mock.timers.tick(5000);await tick();assert.equal(budget.snapshot().used.graphhopper,1);
  t.mock.timers.tick(9000);await rejected;assert.equal(routeSignal.aborted,true);t.mock.timers.tick(1000);await tick();assert.equal(quality,0);assert.equal(media,0);assert.equal(budget.snapshot().used.google,1);assert.equal(budget.snapshot().used.graphhopper,1);
+});
+
+// Synthetic bodies follow the recorded GenerateContent search and URL-only response shapes.
+const sourceURL = 'https://official.example.org/fixture';
+const sourceText = 'Sourced hill with a viewpoint.';
+const searchPayload = {
+ candidates:[{
+  finishReason:'STOP', content:{role:'model', parts:[{text:sourceText}]},
+  groundingMetadata:{webSearchQueries:['fixture hill', 'fixture park'],
+   groundingChunks:[{web:{uri:sourceURL,title:'Fixture park'}}],
+   groundingSupports:[{groundingChunkIndices:[0],segment:{partIndex:0,startIndex:0,endIndex:Buffer.byteLength(sourceText),text:sourceText}}],
+   searchEntryPoint:{renderedContent:'<div>Fixture suggestions</div>'}}
+ }], usageMetadata:{promptTokenCount:700,candidatesTokenCount:40,thoughtsTokenCount:90}
+};
+const readPayload = {
+ candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:'Source read completed.'}]},
+  urlContextMetadata:{urlMetadata:[{retrievedUrl:sourceURL,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}],
+ usageMetadata:{promptTokenCount:750,candidatesTokenCount:12,thoughtsTokenCount:30}
+};
+
+for (const [label, enabled, readDelay] of [
+ ['skips grounding by default', false, 9_000],
+ ['delivers verified web when both stages fit', true, 7_000],
+ ['aborts URL readback past the shared phase cap', true, 9_000]
+]) test(`interactive web research ${label}`, async t => {
+ t.mock.timers.enable({apis:['Date','setTimeout']});
+ const env = {AI_PROVIDER:'google',GOOGLE_API_KEY:'offline',DYNAMIC_RESEARCH_USER_AGENT:'Offline fixture',
+  DYNAMIC_WEB_RESEARCH_PROTOCOL:'generate_content',...(enabled?{DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED:'true'}:{})};
+ const webCalls = [], usage = [];
+ const deps = createDynamicDependencies({env,webResearchEnabled:true,logger:{info:event=>usage.push(event)},
+  fetchImpl:async(_url,init)=>{
+   const {tools} = JSON.parse(init.body);
+   const read = 'urlContext' in tools[0];
+   assert.deepEqual(tools, read ? [{urlContext:{}}] : [{googleSearch:{}}]);
+   webCalls.push(init.signal);
+   return new Promise(resolve=>setTimeout(()=>resolve(Response.json(read?readPayload:searchPayload)),read?readDelay:12_000));
+  }});
+ const diagnostic = [];
+ const {skipInitialWebResearch,researchWeb,currentInformation,phaseMaximumMs} = deps;
+ assert.equal(typeof currentInformation, 'function');
+ const planning = planDynamicResearch({...request,researchMode:'web_and_map',locationName:'Fixture village'}, {
+  skipInitialWebResearch,researchWeb,phaseMaximumMs,search:async()=>places,interact:async()=>answer,
+  route:async()=>({accepted:true,statistics:{distanceMeters:12000},limitations:[]}),
+  reviewPlan:async()=>({decision:'complete', summary:'Measured route to a selected stop.',remainingWishes:[],evidenceIds:[places[21].id]})
+ }, {now:Date.now,onPrivateDiagnostic:value=>diagnostic.push(value)});
+ await tick();
+ assert.equal(webCalls.length, enabled ? 1 : 0);
+ if(enabled){
+  t.mock.timers.tick(12_000);
+  await tick();
+  assert.equal(webCalls.length, 2);
+  t.mock.timers.tick(Math.min(readDelay,8_000));
+ }
+ const route = await planning;
+ assert.equal(route.statistics.distanceMeters,12000);
+ assert.equal(route.counts.qualityReviews,1);
+ if(!enabled){
+  assert.deepEqual(usage,[]);
+  assert.equal(route.counts.generations,2);
+  assert.equal(route.webResearchStatus,'unavailable');
+  assert.equal(safePrivateFailure(diagnostic[0].initialWebFailure).diagnosticReason,'interactive_web_research_disabled');
+  assert.ok(route.limitations.some(text=>/^Web sources were not checked for this route\./.test(text)));
+  assert.ok(!route.limitations.some(text=>/could not be verified/.test(text)));
+ } else {
+  assert.deepEqual(usage[0],{event:'provider_call_usage',provider:'google',phase:'web',call:'search',outcome:'response',
+   inputTokens:700,outputTokens:40,thoughtTokens:90,searchQueries:2,searchCalls:null});
+  assert.equal(usage[1].call,'url_read');
+  assert.equal(usage[1].searchQueries,0);
+  if(readDelay>8_000){
+   assert.equal(webCalls[1].aborted,true);
+   assert.equal(usage[1].outcome,'aborted');
+   assert.equal(usage[1].inputTokens,null);
+   assert.equal(route.webResearchStatus,'unavailable');
+   assert.deepEqual(safePrivateFailure(diagnostic[0].initialWebFailure),{
+    diagnosticCode:'research_timed_out',diagnosticStage:'planner_web',diagnosticReason:'web_phase_cap'
+   });
+   t.mock.timers.tick(1_000);
+   await tick();
+   assert.equal(usage.length,2);
+  } else {
+   assert.equal(usage[1].outcome,'response');
+   assert.equal(route.webResearch.blocks[0].text,sourceText);
+   assert.equal(route.webResearchStatus,undefined);
+  }
+ }
 });
