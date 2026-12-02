@@ -26,7 +26,9 @@ const RESEARCH_FAILURE_MESSAGES=Object.freeze({
   route_point_not_found: 'No routable path was found near one of the requested points for this activity. Try a nearby mapped trailhead.',
   route_anchor_not_reached: 'The route could not start or finish close enough to the requested point. Choose a nearby mapped trailhead.',
   route_stops_unreachable: 'The checked loop routes could not reach the requested stops on this activity’s routing network. Try other stops or a nearby trailhead.',
-  loop_backtracking: 'The checked routes repeated too much of the same path to form a loop. Try a different start or route distance.',
+  loop_backtracking: 'The checked routes repeated too much of the same path to count as a loop. Try a different trailhead or distance, or plan a one-way route.',
+  loop_no_acceptable_route: 'No loop was confirmed from this start within your request. Try a nearby trailhead, a different distance, or a one-way route.',
+  invalid_tool_arguments: 'The planning assistant could not complete its map or route lookup. Try a shorter request with your intended distance.',
   web_and_map_no_route: 'Web sources could not be verified, and no matching route could be confirmed from map sources. Try a named mapped stop or a nearby trailhead.'
 });
 
@@ -41,7 +43,9 @@ const RESEARCH_FAILURE_MESSAGES_DE=Object.freeze({
   route_point_not_found: 'In der Nähe eines gewünschten Punkts wurde kein passender Weg für diese Aktivität gefunden. Versuche einen kartierten Startpunkt in der Nähe.',
   route_anchor_not_reached: 'Die Route konnte nicht nah genug am gewünschten Punkt starten oder enden. Wähle einen kartierten Startpunkt in der Nähe.',
   route_stops_unreachable: 'Die geprüften Rundrouten konnten die gewünschten Stopps auf dem Wegenetz für diese Aktivität nicht erreichen. Versuche andere Stopps oder einen anderen Startpunkt.',
-  loop_backtracking: 'Die geprüften Routen verliefen zu oft über dieselben Wege, um eine Rundroute zu bilden. Versuche einen anderen Startpunkt oder eine andere Routendistanz.',
+  loop_backtracking: 'Die geprüften Routen verliefen zu lange über dieselben Wege, um als Rundroute zu gelten. Versuche einen anderen Startpunkt, eine andere Distanz oder eine Strecke von A nach B.',
+  loop_no_acceptable_route: 'Für diesen Startpunkt ließ sich keine passende Rundroute bestätigen. Versuche einen Startpunkt in der Nähe, eine andere Distanz oder eine Strecke von A nach B.',
+  invalid_tool_arguments: 'Die Karten- oder Routensuche konnte nicht abgeschlossen werden. Versuche eine kürzere Anfrage mit deiner gewünschten Distanz.',
   web_and_map_no_route: 'Die Webquellen konnten nicht bestätigt werden. Auch anhand der Kartendaten ließ sich keine passende Route bestätigen. Versuche einen kartierten Stopp oder Startpunkt in der Nähe.'
 });
 

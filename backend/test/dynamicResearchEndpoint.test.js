@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {llmPlanningAdapterError} from '../src/llmPlanning/adapters/adapterErrors.js';
 import {createLLMFirstPlanningEndpoint} from '../src/llmPlanning/llmFirstPlanningEndpoint.js';
 import {validateDynamicRequest} from '../src/dynamicResearch/contract.js';
+import {createGeminiResearchInteraction} from '../src/dynamicResearch/gemini.js';
+import {createPlanningCallBudget} from '../src/dynamicResearch/callBudget.js';
 import {InMemoryAppAttestRepository} from '../src/appAttest/appAttestRepository.js';
 import {createRouteSessionAuthorizer} from '../src/appAttest/routeSessionAuthorizer.js';
 import {hashOpaqueValue} from '../src/appAttest/clientData.js';
@@ -13,10 +15,12 @@ const env={NODE_ENV:'test',LLM_FIRST_PLANNING_ENABLED:'true',INTENT_PROVIDER_ENA
  DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:'offline-fixture-only',DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'2',
  ROUTE_GLOBAL_MAX_COST:'24',APP_ATTEST_INSTALLATION_MAX_COST:'24',
  ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400'};
+const point=(latitude,longitude)=>({latitude,longitude});
+const mappedPlace=(n,coordinate)=>({id:`osm:node:${n}`,name:`Fixture stop ${n}`,coordinate,category:'viewpoint',source:{provider:'openstreetmap'}});
 function fixture() {
  let turn=0,releases=0,authorizations=0;const logs=[];
  const calls=[['search_places',{radiusMeters:4000,kinds:['viewpoint']}],['route_itinerary',{placeIds:['osm:node:1']}]];
- const dependencies={interact:async()=>{const [name,args]=calls[turn++];return {steps:[{type:'function_call',id:`c${turn}`,name,arguments:args}]};},
+ const dependencies={interact:async()=>{const action=calls[turn++];return {steps:action?[{type:'function_call',id:`c${turn}`,name:action[0],arguments:action[1]}]:[]};},
   search:async()=>[{id:'osm:node:1',name:'Mapped hill',category:'viewpoint',coordinate:{latitude:57.21,longitude:-4.7},source:{provider:'openstreetmap'}}],enrich:async()=>null,
   route:async()=>({accepted:true,geometryProvider:'graphhopper',statistics:{distanceMeters:6100},limitations:[]})};
  const options={env,logger:{info:entry=>logs.push(entry)},dynamicResearchDependencies:dependencies,
@@ -28,6 +32,229 @@ test('schema 3 passes original prompt through authorized tool loop with no fallb
  assert.equal(result.statusCode,200);assert.equal(result.payload.schemaVersion,3);assert.equal(result.payload.route.plannerSource,'gemini_tools');
  assert.deepEqual(f.counts(),{turn:2,releases:1,authorizations:1});
  assert.equal(f.logs.at(-1).fallbackAttemptCount,0);assert.ok(!JSON.stringify(f.logs).includes(request.prompt));
+});
+
+// The tool-argument repair turn covers malformed category searches only (prompt #1).
+// Every other malformed call fails as on main; a call carrying required or user-named
+// stop semantics that never finished validation also blocks the opt-in application
+// fallback and an earlier reviewed route, which could lack that stop.
+const toolCall=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+const okRoute=async()=>({accepted:true,geometryProvider:'graphhopper',statistics:{distanceMeters:6100},limitations:[]});
+
+for(const mode of ['duplicate retry ID','shared repair'])test('search argument repair identities: '+mode,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const first=toolCall('bad-search','search_places',{radiusMeters:99,kinds:['viewpoint']});
+ const second=toolCall('bad-search-2','search_places',{radiusMeters:4000,kinds:['viewpoint'],extra:true});
+ let turns=0,searches=0;
+ const search=deps.search;
+ deps.search=async args=>{searches++;return search(args);};
+ deps.interact=async history=>{
+  turns++;
+  if(turns===1)return {steps:mode==='shared repair'?[first,second]:[first]};
+  assert.equal(turns,2);
+  const repairs=history.filter(step=>step.type==='function_result');
+  assert.deepEqual(repairs.map(step=>step.call_id),mode==='shared repair'?[first.id,second.id]:[first.id]);
+  assert.ok(repairs.every(step=>JSON.parse(step.result[0].text).reason==='search_schema'));
+  // The repair turn is spent: a reused ID or a second malformed search fails at once.
+  return {steps:[mode==='duplicate retry ID'?toolCall(first.id,'search_places',{radiusMeters:4000,kinds:['viewpoint']}):toolCall('still-invalid','search_places',first.arguments)]};
+ };
+ const result=await createLLMFirstPlanningEndpoint(f.options)(request);
+ assert.equal(result.statusCode,503);
+ assert.match(result.payload.error.message,/intended distance/);
+ assert.doesNotMatch(result.payload.error.message,/specific start/);
+ assert.equal(f.logs.at(-1).diagnosticCode,'invalid_tool_arguments');
+ assert.equal(f.logs.at(-1).diagnosticReason,mode==='duplicate retry ID'?'duplicate_id':'search_schema');
+ assert.equal(turns,2);
+ assert.equal(searches,0);
+});
+
+for(const named of [false,true])test('a malformed search is not repaired when stops are required or named: '+(named?'user-named place':'resolved required place'),async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const castle={...mappedPlace(1,point(57.21,-4.7)),name:'Raven Castle',category:'castle'};
+ let turns=0;
+ deps.search=async()=>[castle];
+ deps.resolve=async()=>({state:'resolved',place:castle});
+ deps.interact=async()=>{
+  turns++;
+  if(turns===1)return {steps:[toolCall('castle','resolve_named_place',{name:'Raven Castle',radiusMeters:4000})]};
+  return {steps:[toolCall('bad-search','search_places',{radiusMeters:99,kinds:['viewpoint']})]};
+ };
+ const understanding=named?{understanding:{mustVisitPlaces:['Raven Castle'],companions:[],wishes:[]}}:{};
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,...understanding,prompt:'A loop that must visit Raven Castle.'});
+ assert.equal(result.statusCode,503);
+ assert.equal(f.logs.at(-1).diagnosticCode,'invalid_tool_arguments');
+ assert.equal(f.logs.at(-1).diagnosticReason,'search_schema');
+ assert.equal(turns,2);
+});
+
+// Reviewer reproductions. main returned 503 for these with the fallback off, and the opt-in
+// application fallback could route Hilltop without Raven Castle. The branch keeps main's
+// failure and never delivers a route without the castle.
+const ravenLookups={
+ 'required true':{name:'Raven Castle',radiusMeters:20001,required:true},
+ 'required omitted':{name:'Raven Castle',radiusMeters:20001},
+ 'user-named, marked optional':{name:'Raven Castle',radiusMeters:20001,required:false},
+ 'alias of a user-named stop, marked optional':{name:'Raven Castle, Testshire',radiusMeters:20001,required:false}
+};
+const ravenBatches={
+ alone:lookup=>[toolCall('castle','resolve_named_place',lookup)],
+ 'with route_itinerary':lookup=>[toolCall('castle','resolve_named_place',lookup),toolCall('hilltop','route_itinerary',{placeIds:['osm:node:1']})],
+ 'with an invalid sibling ID':lookup=>[toolCall('castle','resolve_named_place',lookup),toolCall('','search_places',{radiusMeters:4000,kinds:['viewpoint']})],
+ 'with a malformed search':lookup=>[toolCall('bad-search','search_places',{radiusMeters:99,kinds:['viewpoint']}),toolCall('castle','resolve_named_place',lookup)]
+};
+for(const [lookupName,lookup] of Object.entries(ravenLookups))for(const [batchName,batch] of Object.entries(ravenBatches))for(const applicationFallback of [false,true])
+ test(`a malformed Raven Castle lookup (${lookupName}, ${batchName}${applicationFallback?', application fallback on':''}) fails as on main`,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const hilltop={...mappedPlace(1,point(57.2135,-4.7)),name:'Hilltop'};
+ let turns=0,resolutions=0,reviews=0;const routed=[];
+ deps.search=async()=>[hilltop];
+ deps.resolve=async()=>{resolutions++;return {state:'no_match_in_region'};};
+ deps.applicationFallback=applicationFallback;
+ deps.reviewPlan=async()=>{reviews++;throw llmPlanningAdapterError('provider_unavailable');};
+ deps.route=async({places})=>{routed.push(places.map(p=>p.id));return okRoute();};
+ deps.interact=async()=>{
+  turns++;
+  if(turns===1)return {steps:[toolCall('discover','search_places',{radiusMeters:4000,kinds:['viewpoint']})]};
+  if(turns===2)return {steps:batch(lookup)};
+  return {steps:[toolCall('route-hilltop','route_itinerary',{placeIds:[hilltop.id]})]};
+ };
+ const named=lookupName.includes('user-named');
+ const understanding=named?{understanding:{mustVisitPlaces:['Raven Castle','Hilltop'],companions:[],wishes:[]}}:{};
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,...understanding,prompt:'A loop that must visit Raven Castle and Hilltop.'});
+ assert.equal(result.statusCode,503);
+ assert.equal(result.payload.route,undefined);
+ const expected={alone:['invalid_tool_arguments','resolve_schema'],'with route_itinerary':['invalid_tool_call','terminal_siblings'],
+  'with an invalid sibling ID':['invalid_tool_call','missing_or_invalid_id'],'with a malformed search':['invalid_tool_arguments','search_schema']}[batchName];
+ assert.deepEqual([f.logs.at(-1).diagnosticCode,f.logs.at(-1).diagnosticReason],expected);
+ assert.deepEqual({turns,resolutions,reviews,routed},{turns:2,resolutions:0,reviews:0,routed:[]});
+});
+
+for(const mode of ['duplicate required IDs','unknown required ID','terminal siblings','extra field'])test('a rejected route batch with declared required stops fails as on main: '+mode,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const castle={...mappedPlace(1,point(57.21,-4.7)),name:'Fixture Castle',category:'castle'};
+ const hilltop={...mappedPlace(2,point(57.2135,-4.68)),name:'Hilltop'};
+ const routed=[];
+ let turns=0;
+ deps.search=async()=>[castle,hilltop];
+ deps.applicationFallback=true;
+ deps.reviewPlan=async()=>{throw llmPlanningAdapterError('provider_unavailable');};
+ deps.route=async({places})=>{routed.push(places.map(p=>p.id));return okRoute();};
+ deps.interact=async()=>{
+  turns++;
+  if(turns===1)return {steps:[toolCall('discover','search_places',{radiusMeters:4000,kinds:['castle']})]};
+  const args={'duplicate required IDs':{placeIds:[castle.id],requiredPlaceIds:[castle.id,castle.id]},
+   'unknown required ID':{placeIds:[hilltop.id],requiredPlaceIds:['osm:node:404']},
+   'terminal siblings':{placeIds:[castle.id],requiredPlaceIds:[castle.id]},
+   'extra field':{placeIds:[castle.id],requiredPlaceIds:[castle.id],extra:true}}[mode];
+  const route=toolCall('route','route_itinerary',args);
+  return {steps:mode==='terminal siblings'?[route,toolCall('sibling','search_places',{radiusMeters:4000,kinds:['viewpoint']})]:[route]};
+ };
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,prompt:'Plan a loop that must visit Fixture Castle.'});
+ assert.equal(turns,2);
+ assert.equal(result.statusCode,503);
+ assert.equal(result.payload.route,undefined);
+ assert.deepEqual(routed,[]);
+ const expected={'duplicate required IDs':['invalid_tool_arguments','route_ids'],'unknown required ID':['invalid_tool_arguments','route_ids'],
+  'terminal siblings':['invalid_tool_call','terminal_siblings'],'extra field':['unread_or_unknown_place_id','route_ids']}[mode];
+ assert.deepEqual([f.logs.at(-1).diagnosticCode,f.logs.at(-1).diagnosticReason],expected);
+});
+
+for(const mode of ['required omission','review reservation','hard limit','hard limit without a candidate','model unfinished','detour'])test('terminal loop response follows the last failure: '+mode,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const castle=mappedPlace(1,point(57.21,-4.7));
+ const substitute=mappedPlace(2,point(57.21,-4.68));
+ deps.search=async()=>[castle,substitute];
+ const interact=deps.interact;
+ deps.interact=async history=>{
+  const before=f.counts().turn;
+  const response=await interact(history);
+  if(before===1&&mode==='required omission')response.steps[0].arguments.requiredPlaceIds=[castle.id];
+  if(mode==='review reservation'&&before===2)
+   return {steps:[{type:'function_call',id:'duplicate-itinerary',name:'route_itinerary',arguments:{placeIds:[castle.id]}}]};
+  if(mode==='review reservation'&&before===3)deps.reviewPlan=async()=>assert.fail('review had no reservation');
+  if((mode==='review reservation'?before===3:before===2)&&mode!=='model unfinished'&&mode!=='detour')
+   return {steps:[{type:'function_call',id:'replacement',name:'route_itinerary',arguments:{placeIds:[substitute.id]}}]};
+  return response;
+ };
+ let routes=0;
+ deps.route=async()=>({accepted:false,reasonCode:++routes===1?
+  (mode==='model unfinished'?'soft_distance_deviation':'excessive_detour'):'hard_constraint_exceeded'});
+ if(mode==='hard limit without a candidate')deps.routeCandidates=async(args,{reserveCandidate,onCandidate})=>{
+  if(routes===1)return {accepted:false,reasonCode:'hard_constraint_exceeded',circuitEvidence:{candidateCount:0}};
+  reserveCandidate(args.places);
+  const measured=await deps.route(args);
+  onCandidate(args.places,measured);
+  return measured;
+ };
+ if(mode==='review reservation')f.options.env={...env,DYNAMIC_RESEARCH_MAX_GENERATIONS:'4'};
+ if(mode==='hard limit')f.options.env={...env,DYNAMIC_RESEARCH_MAX_ROUTES:'2'};
+ const result=await createLLMFirstPlanningEndpoint(f.options)(request);
+ assert.equal(result.statusCode,mode==='model unfinished'?503:422);
+ assert.equal(result.payload.route,undefined);
+ if(mode==='detour')assert.match(result.payload.error.message,/different distance.*one-way route/);
+ else assert.doesNotMatch(result.payload.error.message,/one-way route/);
+ if(mode==='required omission')assert.equal(f.logs.at(-1).diagnosticReason,'required_place_omitted');
+ if(mode==='review reservation')assert.equal(f.logs.at(-1).diagnosticReason,'review_reservation');
+ if(mode.startsWith('hard limit'))assert.equal(f.logs.at(-1).diagnosticRouteReason,'hard_constraint_exceeded');
+ if(mode==='model unfinished')assert.equal(f.logs.at(-1).diagnosticCode,'model_did_not_finish_route');
+});
+
+for(const mode of ['corrected','repeated','generation cap'])test('Lüneburg search arguments: '+mode,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ if(mode==='generation cap')f.options.env={...env,DYNAMIC_RESEARCH_MAX_GENERATIONS:'1'};
+ const budget=createPlanningCallBudget({google:8,graphhopper:2,selection:4});
+ deps.callBudget=budget;
+ const invalid={radiusMeters:20001,kinds:['viewpoint'],extra:'synthetic invalid field'};
+ const signature={type:'thought',signature:'opaque-fixture-thought'};
+ const tool=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+ const initialCall=tool('invalid','search_places',invalid);
+ let turns=0,searches=0,routes=0;
+ deps.interact=createGeminiResearchInteraction({apiKey:'offline-fixture',model:'gemini-3.8-flash',fetchImpl:async(_url,init)=>{
+  budget.reserveAttempt('google','itinerary');
+  const {input}=JSON.parse(init.body);
+  turns++;
+  if(turns===1)return Response.json({status:'requires_action',steps:[signature,initialCall]});
+  if(turns===2){
+   assert.deepEqual(input.find(step=>step.type==='thought'),signature);
+   assert.deepEqual(input.find(step=>step.type==='function_call'),initialCall);
+   const feedback=input.find(step=>step.type==='function_result');
+   assert.equal(feedback.call_id,'invalid');
+   assert.equal(feedback.name,'search_places');
+   const result=JSON.parse(feedback.result[0].text);
+   assert.equal(result.error,'invalid_tool_arguments');
+   assert.equal(result.reason,'search_schema');
+   assert.match(result.instruction,/250 to 20000/);
+   assert.doesNotMatch(JSON.stringify(result),/synthetic invalid field/);
+   return Response.json({status:'requires_action',steps:[tool('repair','search_places',mode==='repeated'?invalid:{radiusMeters:7500,kinds:['viewpoint']})]});
+  }
+  assert.equal(turns,3);
+  return Response.json({status:'requires_action',steps:[tool('route','route_itinerary',{placeIds:['osm:node:1']})]});
+ }});
+ const search=deps.search,route=deps.route;
+ deps.search=async args=>{searches++;assert.equal(args.radiusMeters,7500);return search(args);};
+ deps.route=async args=>{routes++;return route(args);};
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,locale:'de',
+  prompt:'15 km Rundwanderung ab Lüneburg mit Aussicht',intent:{...request.intent,targetDistanceKm:15}});
+ if(mode==='corrected'){
+  assert.equal(result.statusCode,200);
+  assert.equal(result.payload.route.counts.generations,3);
+  assert.equal(result.payload.route.counts.toolCalls,3);
+  assert.equal(searches,1);
+  assert.equal(routes,1);
+ }else{
+  assert.equal(result.statusCode,mode==='repeated'?503:422);
+  assert.equal(result.payload.error.code,mode==='repeated'?'research_unavailable':'research_budget_exhausted');
+  if(mode==='repeated'){
+   assert.match(result.payload.error.message,/gewünschten Distanz/);
+   assert.doesNotMatch(result.payload.error.message,/Startpunkt/);
+  }
+  assert.equal(searches,0);
+  assert.equal(routes,0);
+ }
+ const expectedTurns={'corrected':3,'repeated':2,'generation cap':1}[mode];
+ assert.equal(turns,expectedTurns);
+ assert.equal(budget.snapshot().used.selection,expectedTurns);
+ assert.equal(f.counts().releases,1);
 });
 test('Everest summit gets a safety refusal before research while base camp is eligible',async()=>{
  const f=fixture(),endpoint=createLLMFirstPlanningEndpoint(f.options);

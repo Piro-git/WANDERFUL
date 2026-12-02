@@ -33,9 +33,22 @@ for(const [name,turns,code,stage,reason] of [
  ['bad kind',[response([call('s','search_places',{radiusMeters:1000,kinds:[secret]})])],'invalid_tool_arguments','planner_tool_arguments','search_schema'],
  ['bad radius',[response([call('s','search_places',{radiusMeters:1,kinds:['viewpoint']})])],'invalid_tool_arguments','planner_tool_arguments','search_schema'],
  ['bad resolve',[response([call('s','resolve_named_place',{radiusMeters:1000,name:'  '+secret})])],'invalid_tool_arguments','planner_tool_arguments','resolve_schema'],
+ ['bad required resolve',[response([call('s','resolve_named_place',{radiusMeters:20001,name:'Source place',required:true})])],'invalid_tool_arguments','planner_tool_arguments','resolve_schema'],
+ ['bad optional resolve',[response([call('s','resolve_named_place',{radiusMeters:20001,name:'Source place',required:false})])],'invalid_tool_arguments','planner_tool_arguments','resolve_schema'],
  ['undisclosed ID',[response([route()])],'unread_or_unknown_place_id','planner_tool_arguments','route_ids'],
  ['duplicate route IDs',[response([call()]),response([call('r','route_itinerary',{placeIds:[place.id,place.id]})])],'unread_or_unknown_place_id','planner_tool_arguments','route_ids']
-])test('pre-route closed diagnosis: '+name,async()=>{const {d,searches}=await failure(turns);assert.equal(d.diagnosticCode,code);assert.equal(d.diagnosticStage,stage);assert.equal(d.diagnosticReason,reason);if(name==='duplicate siblings'||name==='terminal sibling')assert.equal(searches,0);});
+])test('pre-route closed diagnosis: '+name,async()=>{
+ // Only a malformed category search gets the repair turn; every lookup fails at once.
+ const repairable=code==='invalid_tool_arguments'&&turns[0].steps[0].name==='search_places';
+ const attempts=repairable?[...turns,response([{...turns[0].steps[0],id:'repair'}])]:turns;
+ const {d,searches}=await failure(attempts);
+ assert.equal(d.diagnosticCode,code);assert.equal(d.diagnosticStage,stage);assert.equal(d.diagnosticReason,reason);
+ if(code==='invalid_tool_arguments'){
+  assert.equal(d.diagnosticCount_generations,repairable?2:1);
+  assert.equal(d.diagnosticCount_toolCalls,repairable?2:1);
+ }
+ if(code==='invalid_tool_arguments'||name==='duplicate siblings'||name==='terminal sibling')assert.equal(searches,0);
+});
 for(const [name,deps,turns,code,stage,reason] of [
  ['search malformed',{search:async()=>({})},[response([call()])],'invalid_place_evidence','planner_search_result','search_result_shape'],
  ['search record',{search:async()=>[{...place,coordinate:{latitude:91,longitude:0}}]},[response([call()])],'invalid_place_evidence','planner_search_result','place_record'],

@@ -302,16 +302,19 @@ function requestsEverestSummit({prompt, locationName, understanding}) {
 }
 
 function normalizeEndpointError(error, locale) {
-  if (error?.code === "research_budget_exhausted") return outdoorAdventureOrchestrationError("research_budget_exhausted");
   if (["research_no_acceptable_route", "research_unavailable"].includes(error?.code)) {
     return outdoorAdventureOrchestrationError(error.code, { researchReason: error.publicResearchReason, locale });
   }
-  if (error?.code === "model_did_not_finish_route" && error.publicResearchReason) {
+  if (["model_did_not_finish_route", "research_budget_exhausted"].includes(error?.code) && error.publicResearchReason) {
     return outdoorAdventureOrchestrationError("research_no_acceptable_route", { researchReason: error.publicResearchReason, locale });
   }
+  if (error?.code === "research_budget_exhausted") return outdoorAdventureOrchestrationError("research_budget_exhausted");
   if (["research_timed_out", "timed_out", "route_timed_out"].includes(error?.code)) return outdoorAdventureOrchestrationError("timed_out");
   if (["request_cancelled", "cancelled"].includes(error?.code)) return outdoorAdventureOrchestrationError("cancelled");
-  if (["invalid_model_response", "model_did_not_finish_route", "invalid_tool_call", "invalid_tool_arguments", "invalid_place_evidence", "unknown_research_tool", "research_history_limit", "unread_or_unknown_place_id", "web_research_unverified", "web_research_unavailable", "invalid_route_evidence", "quality_review_unavailable", "invalid_quality_review", "active_official_restriction"].includes(error?.code)) return outdoorAdventureOrchestrationError("research_unavailable");
+  if (error?.code === "invalid_tool_arguments") {
+    return outdoorAdventureOrchestrationError("research_unavailable", { researchReason: "invalid_tool_arguments", locale });
+  }
+  if (["invalid_model_response", "model_did_not_finish_route", "invalid_tool_call", "invalid_place_evidence", "unknown_research_tool", "research_history_limit", "unread_or_unknown_place_id", "web_research_unverified", "web_research_unavailable", "invalid_route_evidence", "quality_review_unavailable", "invalid_quality_review", "active_official_restriction"].includes(error?.code)) return outdoorAdventureOrchestrationError("research_unavailable");
 
   if (error instanceof RouteError && error.code === "route_not_found") return outdoorAdventureOrchestrationError("research_no_acceptable_route");
   if (error instanceof RouteError && error.code === "configuration_missing") return outdoorAdventureOrchestrationError("feature_unavailable");
