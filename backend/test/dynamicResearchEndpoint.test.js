@@ -132,12 +132,24 @@ for(const shape of ['parallel paths','shared stem','shared stem detour','out and
  }
 });
 
-for(const retry of ['sparse retrace','parallel path','rate limited','primary rate limited'])test('bike loop retry: '+retry,async()=>{
+// Reviewer reproduction: a 7.5 km diagonal ridden out with 113 subdivisions and back as one
+// segment, all rounded to 6 decimals, optionally with the return offset by 1-3 m.
+function roundedDiagonalRetrace(anchor,offsetMeters){
+ const far=point(anchor.latitude+0.05,anchor.longitude+0.07),east=111195*Math.cos(anchor.latitude*Math.PI/180);
+ const dx=(far.longitude-anchor.longitude)*east,dy=(far.latitude-anchor.latitude)*111195,length=Math.hypot(dx,dy);
+ const shift=p=>point(p.latitude+dx/length*offsetMeters/111195,p.longitude-dy/length*offsetMeters/east);
+ const round=p=>point(Math.round(p.latitude*1e6)/1e6,Math.round(p.longitude*1e6)/1e6);
+ const outbound=Array.from({length:114},(_,i)=>point(anchor.latitude+(far.latitude-anchor.latitude)*i/113,anchor.longitude+(far.longitude-anchor.longitude)*i/113));
+ return [...outbound,shift(far),shift(anchor),anchor].map(round);
+}
+for(const retry of ['sparse retrace','rounded retrace','offset 1 m retrace','offset 2 m retrace','offset 3 m retrace','parallel path','rate limited','primary rate limited'])test('bike loop retry: '+retry,async()=>{
  const f=fixture(),deps=f.options.dynamicResearchDependencies;
  const anchor=point(50,10),mid=point(50,10.05305),far=point(50,10.10610);
  const offset=5.6/111195;
  const parallel=[anchor,mid,far,point(50+offset,far.longitude),point(50+offset,anchor.longitude),anchor];
- if(retry==='sparse retrace')f.options.env={...env,DYNAMIC_RESEARCH_MAX_GENERATIONS:'2'};
+ const retraceOffset=retry==='rounded retrace'?0:Number(retry.match(/^offset (\d) m/)?.[1]);
+ const retrace=retry==='sparse retrace'?[anchor,mid,far,anchor]:Number.isFinite(retraceOffset)?roundedDiagonalRetrace(anchor,retraceOffset):null;
+ if(retrace)f.options.env={...env,DYNAMIC_RESEARCH_MAX_GENERATIONS:'2'};
  const calls=[];
  deps.search=async()=>retry==='rate limited'?
   [mappedPlace(1,far),mappedPlace(2,point(50.02,10.05)),mappedPlace(3,point(50.02,10))]:[mappedPlace(1,far)];
@@ -150,7 +162,7 @@ for(const retry of ['sparse retrace','parallel path','rate limited','primary rat
   if(calls.length===1)return routedFixture([anchor,mid,far,mid,anchor],spec.points,'cycleway');
   assert.equal(spec.algorithm,'round_trip');
   if(retry==='rate limited')throw routeError('routing_rate_limited');
-  return routedFixture(retry==='parallel path'?parallel:[anchor,mid,far,anchor],spec.points,'cycleway');
+  return routedFixture(retry==='parallel path'?parallel:retrace??[anchor,mid,far,anchor],spec.points,'cycleway');
  }}});
  deps.routeCandidates=createDynamicCircuitRouter({route:deps.route});
  const result=await createLLMFirstPlanningEndpoint(f.options)({...request,anchor,
@@ -178,7 +190,7 @@ for(const retry of ['sparse retrace','parallel path','rate limited','primary rat
    assert.doesNotMatch(JSON.stringify(result.payload),/routing_rate_limited|providerFailure/);
   }else{
    assert.equal(attempts[1].reasonCode,'excessive_backtracking');
-   assert.ok(attempts[1].backtrackingEvidence.ratio>0.999);
+   assert.ok(attempts[1].backtrackingEvidence.ratio>(retry==='sparse retrace'?0.999:0.99),JSON.stringify(attempts[1]));
   }
  }
 });
@@ -229,7 +241,7 @@ for(const mode of ['duplicate retry ID','shared repair'])test('tool argument rep
  const f=fixture(),deps=f.options.dynamicResearchDependencies;
  const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
  const invalidSearch=call('bad-search','search_places',{radiusMeters:99,kinds:['viewpoint']});
- const invalidResolve=call('bad-resolve','resolve_named_place',{name:'Mapped hill',radiusMeters:99});
+ const invalidResolve=call('bad-resolve','resolve_named_place',{name:'Mapped hill',radiusMeters:99,required:false});
  let turns=0,searches=0,resolutions=0;
  const search=deps.search;
  deps.search=async args=>{searches++;return search(args);};
@@ -257,6 +269,60 @@ for(const mode of ['duplicate retry ID','shared repair'])test('tool argument rep
  assert.equal(turns,2);
  assert.equal(searches,mode==='duplicate retry ID'?0:1);
  assert.equal(resolutions,0);
+});
+
+// Reviewer reproduction: the prompt requires Raven Castle, the model looks it up with an
+// invalid radius, and a repair turn would route to Hilltop 1.5 km away without the castle.
+for(const required of [true,undefined,'user-named optional'])for(const applicationFallback of [false,true])
+ test(`a malformed mandatory lookup is never repaired away: required ${required??'omitted'}${applicationFallback?', application fallback on':''}`,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const hilltop={...mappedPlace(1,point(57.2135,-4.7)),name:'Hilltop'};
+ const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+ const lookup={name:'Raven Castle',radiusMeters:20001,...(required===undefined?{}:{required:required===true})};
+ let turns=0,routes=0,resolutions=0,reviews=0;
+ deps.search=async()=>[hilltop];
+ deps.resolve=async()=>{resolutions++;return {state:'no_match_in_region'};};
+ deps.applicationFallback=applicationFallback;
+ deps.reviewPlan=async()=>{reviews++;throw llmPlanningAdapterError('provider_unavailable');};
+ deps.route=async()=>{routes++;return {accepted:true,geometryProvider:'graphhopper',statistics:{distanceMeters:6100},limitations:[]};};
+ deps.interact=async()=>{
+  turns++;
+  if(turns===1)return {steps:[call('discover','search_places',{radiusMeters:4000,kinds:['viewpoint']})]};
+  if(turns===2)return {steps:[call('castle','resolve_named_place',lookup)]};
+  return {steps:[call('hilltop','route_itinerary',{placeIds:[hilltop.id]})]};
+ };
+ const understanding=required==='user-named optional'?{understanding:{mustVisitPlaces:['Raven Castle'],companions:[],wishes:[]}}:{};
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,...understanding,prompt:'A loop that must visit Raven Castle.'});
+ assert.notEqual(result.statusCode,200);
+ assert.equal(result.payload.route,undefined);
+ assert.equal(f.logs.at(-1).diagnosticCode,'invalid_tool_arguments');
+ assert.equal(f.logs.at(-1).diagnosticReason,'resolve_schema');
+ assert.deepEqual({turns,routes,resolutions,reviews},{turns:2,routes:0,resolutions:0,reviews:0});
+});
+
+for(const mode of ['terminal siblings','invalid route arguments'])test('a declared required stop survives a rejected route batch with application fallback on: '+mode,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const castle={...mappedPlace(1,point(57.21,-4.7)),name:'Fixture Castle',category:'castle'};
+ const hilltop={...mappedPlace(2,point(57.2135,-4.68)),name:'Hilltop'};
+ const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+ const routed=[];
+ let turns=0;
+ deps.search=async()=>[castle,hilltop];
+ deps.applicationFallback=true;
+ deps.reviewPlan=async()=>{throw llmPlanningAdapterError('provider_unavailable');};
+ deps.route=async({places})=>{routed.push(places.map(p=>p.id));return {accepted:true,geometryProvider:'graphhopper',statistics:{distanceMeters:6100},limitations:[]};};
+ deps.interact=async()=>{
+  turns++;
+  if(turns===1)return {steps:[call('discover','search_places',{radiusMeters:4000,kinds:['castle']})]};
+  const route=call('route','route_itinerary',mode==='terminal siblings'?{placeIds:[castle.id],requiredPlaceIds:[castle.id]}:{placeIds:[castle.id],requiredPlaceIds:[castle.id],extra:true});
+  return {steps:mode==='terminal siblings'?[route,call('sibling','search_places',{radiusMeters:4000,kinds:['viewpoint']})]:[route]};
+ };
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,prompt:'Plan a loop that must visit Fixture Castle.'});
+ assert.equal(turns,2);
+ // Whatever the outcome, no route may be measured or delivered without the castle.
+ assert.ok(routed.every(ids=>ids.includes(castle.id)),JSON.stringify(routed));
+ if(result.statusCode===200)assert.ok(result.payload.route.places.some(p=>p.id===castle.id));
+ else assert.equal(result.payload.route,undefined);
 });
 
 for(const mode of ['required omission','review reservation','hard limit','hard limit without a candidate','model unfinished','detour'])test('terminal loop response follows the last failure: '+mode,async()=>{

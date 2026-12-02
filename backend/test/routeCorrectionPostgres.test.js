@@ -547,7 +547,7 @@ test('route-correction acceptance preserves eleven consumed jobs and bounds new1
      assert.deepEqual(saved.planningResponse.route.places.map(p=>p.id),(budgetComplete?[...fixture.route.places].reverse():fixture.route.places).map(p=>p.id));
      const d=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');assert.equal(d.diagnosticRouteAttempts.length,2);
      if(loop){assert.deepEqual(d.diagnosticModelTurns.map(t=>t.requestBytes),itineraryRequestBytes);assert.ok(d.diagnosticModelTurns.every(t=>Number.isFinite(t.durationMs)));}
-     if(backtracking){assert.equal(d.diagnosticRouteAttempts[0].reasonCode,loop?'waypoint_not_reached':'excessive_backtracking');assert.equal(d.diagnosticRouteAttempts[0].backtrackingEvidence.metricVersion,'reverse_arc_length_v2');}
+     if(backtracking){assert.equal(d.diagnosticRouteAttempts[0].reasonCode,loop?'waypoint_not_reached':'excessive_backtracking');assert.equal(d.diagnosticRouteAttempts[0].backtrackingEvidence.metricVersion,'reverse_corridor_length_v3');}
      assert.ok(Number.isFinite(d.diagnosticPhaseDurations.currentInformation));assert.ok(Number.isFinite(d.diagnosticPhaseDurations.quality));assert.ok(Number.isFinite(d.diagnosticPhaseDurations.media));
      assert.equal(saved.planningResponse.route.counts.currentInformationGenerations,3);assert.equal(saved.planningResponse.route.counts.qualityReviews,budgetComplete?2:1);assert.equal(conditions,1);assert.equal(search,2);assert.equal(reads,2);
      assert.equal(saved.planningResponse.route.counts.generations,result.google-1);

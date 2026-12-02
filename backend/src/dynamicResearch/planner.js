@@ -78,6 +78,14 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const at=(stage,tool=null)=>{diagnosticStage=stage;diagnosticTool=tool;};
   const requiredPlaceIds=new Set(),resolvedIdentities=new Map(),repairCallIds=new Set();
   let unresolvedRequiredIds=false;
+  // Required IDs a route_itinerary call declares, kept even when its arguments are invalid.
+  const registerDeclaredRequired=(args,disclosedIds)=>{
+    const declared=args?.requiredPlaceIds;
+    for(const id of declared===undefined?[]:Array.isArray(declared)?declared:[declared]) {
+      if(typeof id==='string'&&disclosedIds.has(id))requiredPlaceIds.add(id);
+      else unresolvedRequiredIds=true;
+    }
+  };
   const inCallStage=(stage,work)=>deps.callBudget?deps.callBudget.run(stage,work):work();
   const consideredIds=new Set();
   const sourceDocuments=new Map();
@@ -796,6 +804,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         fail('model_did_not_finish_route','no_function_call');
       }
       at('planner_tool_validation');
+      // Register every declared required stop before any validation of this batch can
+      // fail, so neither the opt-in application fallback nor an earlier reviewed route
+      // can discard it. An ID that is not a disclosed place cannot be kept: fail closed.
+      for(const call of calls)if(call?.name==='route_itinerary')registerDeclaredRequired(call.arguments,disclosedIds);
+      if(unresolvedRequiredIds)fail('research_no_acceptable_route','required_place_unresolved');
       // A terminal action cannot abandon siblings or hide their errors/budget use.
       if(calls.some(call=>call.name==='route_itinerary')&&calls.length!==1)fail('invalid_tool_call','terminal_siblings');
       // Validate every call identity before executing any sibling lookup.
@@ -858,6 +871,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           }
         } else if(call.name==='resolve_named_place') {
           if(!(exactKeys(args,['name','radiusMeters'])||exactKeys(args,['name','radiusMeters','required'])&&typeof args.required==='boolean')||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!safeLabel(args.name)||args.name!==args.name.trim()||!args.name.isWellFormed()) {
+            // A required lookup (required true or omitted) is never repaired: the repair
+            // turn could route without that stop. Only an explicitly optional lookup of a
+            // name the user did not require gets the one repair opportunity.
+            const userRequired=typeof args?.name==='string'&&(request.understanding?.mustVisitPlaces??[]).some(m=>typeof m==='string'&&sameName(m,args.name));
+            // The stop it names stays unidentified, so no fallback or earlier route may stand in.
+            if(args?.required!==false||userRequired){unresolvedRequiredIds=true;fail('invalid_tool_arguments','resolve_schema');}
             repairArguments(call,'resolve_schema','Use a trimmed place name, radiusMeters (an integer from 250 to 20000), and optionally a boolean required (defaults to true). Use a new call ID and omit all other fields.');
             continue;
           }
@@ -916,11 +935,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           // proposed itinerary is invalid. No fallback may discard a requirement
           // that the malformed call did not identify with a known place ID.
           const declared=args?.requiredPlaceIds;
-          const declaredIds=declared===undefined?[]:Array.isArray(declared)?declared:[declared];
-          for(const id of declaredIds) {
-            if(disclosedIds.has(id))requiredPlaceIds.add(id);
-            else unresolvedRequiredIds=true;
-          }
+          registerDeclaredRequired(args,disclosedIds);
           if(unresolvedRequiredIds)fail('research_no_acceptable_route','required_place_unresolved');
           if(!(exactKeys(args,['placeIds'])||exactKeys(args,['placeIds','requiredPlaceIds']))||!Array.isArray(args.placeIds)||args.placeIds.length<(request.intent.routeType==='pointToPoint'?0:1)||
             new Set(args.placeIds).size!==args.placeIds.length||args.placeIds.some(id=>!disclosedIds.has(id)))fail('unread_or_unknown_place_id','route_ids');
