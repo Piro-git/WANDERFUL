@@ -120,8 +120,8 @@ test('continuation preserves consumed operator result and enforces remaining10/3
      if(scenario==='duplicate_ids')steps=[discovery,discovery];
      if(scenario==='terminal_siblings')steps=[discovery,routing];
      if(scenario==='unknown_tool')steps=[{...discovery,name:'PRIVATE_UNKNOWN_TOOL'}];
-     if(scenario==='bad_arguments')steps=[{...discovery,arguments:{radiusMeters:1,kinds:['viewpoint']}}];
-     if(scenario==='bad_resolution')steps=[call('resolve_named_place',{name:' Source place',radiusMeters:1000})];
+     if(scenario==='bad_arguments')steps=[signature,{...discovery,arguments:{radiusMeters:1,kinds:['viewpoint']}}];
+     if(scenario==='bad_resolution')steps=[signature,call('resolve_named_place',{name:' Source place',radiusMeters:1000})];
      if(scenario==='undisclosed_id')steps=[routing];
      if(['multistep_complete','observed_four_turn_failure'].includes(scenario)&&turns===2)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000})];
      if(scenario==='observed_four_turn_failure'&&turns===3)steps=[call('resolve_named_place',{name:'Source absent from map',radiusMeters:1000})];
@@ -146,7 +146,9 @@ test('continuation preserves consumed operator result and enforces remaining10/3
     const [code,stage,reason]=failures[scenario],diagnostic=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');
     assert.equal(saved.planningResponse.error.code,scenario==='unexpected_exception'?'internal_failure':'research_unavailable');
     assert.equal(diagnostic.diagnosticCode,code,stored);assert.equal(diagnostic.diagnosticStage,stage,stored);assert.equal(diagnostic.diagnosticReason,reason,stored);
-    assert.equal(diagnostic.diagnosticCount_routes,0);assert.equal(result.graphhopper,1);assert.equal(result.google,scenario==='observed_four_turn_failure'?7:4);assert.equal(quality,0);assert.equal(images,0);
+    const repairedArguments=['bad_arguments','bad_resolution'].includes(scenario);
+    if(repairedArguments)assert.equal(turns,2);
+    assert.equal(diagnostic.diagnosticCount_routes,0);assert.equal(result.graphhopper,1);assert.equal(result.google,repairedArguments?5:scenario==='observed_four_turn_failure'?7:4);assert.equal(quality,0);assert.equal(images,0);
     assert.equal(saved.researchMetadata[0].queryCount,2);assert.equal(saved.researchMetadata[0].sourceCount,7);assert.equal(saved.researchMetadata[0].supportCount,7);assert.equal(saved.researchMetadata[0].attributionBytes,4747);assert.equal(saved.researchMetadata[1].readCount,3);assert.equal(saved.researchMetadata[1].sourceCount,2);assert.equal(saved.researchMetadata[1].totalTokens,11982);
    }else if(['missing_query','text_limit'].includes(scenario)){
     assert.equal(result.google,2);assert.equal(result.graphhopper,1);assert.equal(reads,0);assert.equal(quality,0);

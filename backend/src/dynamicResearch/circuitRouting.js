@@ -187,13 +187,13 @@ function waterfallCircuit({request,places,registeredPlaces,required,shaping,meas
 
 // Every candidate calls the existing single-itinerary validator. The planner
 // reserves its attempt BEFORE invocation; durable provider charging stays intact.
-// A kept ride loop that retraces more than a quarter of itself and has no bike-network shaping
-// targets gets the circuits the application can measure on its own, in this order:
+// A ride loop that retraces too much and has no bike-network shaping targets can try
+// the circuits the application can measure on its own, in this order:
 // GraphHopper's round trip from the start, which avoids ways it already used, and the same
 // stops in circular order around the start. The round trip leaves out the planner's stops, so
 // it is tried only when none of them was named, wished for or required by the user, and only for
-// a client that accepts a loop without stops (clientFeatures "stop_free_loop"): the shipped app
-// rejects such a loop.
+// a client that accepts a loop without stops by advertising "stop_free_loop".
+// Clients without that capability keep sourced stops in the circuit.
 export const ROUND_TRIP_SEED=11;
 function circularOrder(anchor,stops) {
   // With two stops the reverse is the only other order, and a reversed loop shares its paths.
@@ -258,7 +258,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
     const ride=request.intent.activityType==='biking';
     let repeatRepairs=null;
     const nextRepeatRepair=()=>{
-      const spare=remainingCandidates-attempts.length>CIRCUIT_LIMITS.reservedRouteCalls;
+      const spare=used<limit&&remainingCandidates-used>CIRCUIT_LIMITS.reservedRouteCalls;
       return spare?repeatRepairs?.find(c=>!attemptedKeys.has(c.key))??null:null;
     };
     // Without mapped trail junctions, one leg repair from GraphHopper's own alternatives: a
@@ -378,7 +378,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         pendingWaterfallCircuit=null;
         continue;
       }
-      last=measured;
+      if(!candidate.repeatRepair)last=measured;
       if(measured.accepted) {
         const entry={result:accept(measured,candidate),character:routeCharacter(measured,request)};
         if (!loop && candidate.shaped) {
@@ -391,7 +391,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         }
         // The first accepted circuit stays unless a later one is materially better. A circuit
         // tried against retracing must retrace clearly less and be no worse otherwise.
-        if(candidate.repeatRepair){if(lessRepeatedBikeCharacter(entry.character,best.character))best=entry;}
+        if(candidate.repeatRepair&&best){if(lessRepeatedBikeCharacter(entry.character,best.character))best=entry;}
         else if(!best||betterCharacter(entry.character,best.character))best=entry;
         if(loop&&ride&&!shaping.length&&characterWeaknesses(best.character).includes('repeat')) {
           repeatRepairs??=repeatRepairCandidates(request,candidate.stops,required);
@@ -457,6 +457,13 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         ['start','end'].includes(measured.waypointEvidence?.role))break;
       // A missed required target cannot be removed to repair the shape.
       if((measured.unreachedPlaceIds??[]).some(id=>required.has(id)))break;
+      const retraced=measured.reasonCode==='excessive_backtracking'||
+        measured.reasonCode==='excessive_detour'&&measured.backtrackingEvidence;
+      if(loop&&ride&&!shaping.length&&retraced) {
+        repeatRepairs??=repeatRepairCandidates(request,candidate.stops,required);
+        const next=nextRepeatRepair();
+        if(next){pointCandidate=next;continue;}
+      }
       // A ride's optional stop is often a castle or viewpoint off every bike-legal way. While
       // nothing is accepted, route the same itinerary once more without the optional stops the
       // provider could not reach, instead of handing the whole ride back to the model. A loop

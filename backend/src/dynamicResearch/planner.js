@@ -56,10 +56,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   signal?.addEventListener('abort',abort,{once:true});
   if(signal?.aborted)abort();
   let timedOut=false,sourceUnavailable=false,finished=false,fallbackActive=false,webResearch=null;
-  let initialWebFailure=null,loopRecoveryUsed=false;
+  let initialWebFailure=null,loopRecoveryUsed=false,toolArgumentRepairUsed=false;
   const publicWeb=web=>web?{webResearch:web}:initialWebFailure?{webResearchStatus:'unavailable'}:{};
   const routeLimitations=measured=>[...(measured.limitations??[]),...(initialWebFailure?[(initialWebFailure.privatePlannerReason==='interactive_web_research_disabled'?WEB_RESEARCH_SKIPPED_LIMITATION:WEB_RESEARCH_LIMITATION)[request.locale==='de'?'de':'en']]:[])];
-  const footLoop=request.intent.routeType==='loop'&&['hiking','trailRunning'].includes(request.intent.activityType);
+  const loop=request.intent.routeType==='loop';
+  const bikeLoop=loop&&request.intent.activityType==='biking';
+  const footLoop=loop&&['hiking','trailRunning'].includes(request.intent.activityType);
   const focusWaterfall=footLoop&&requestedWishKinds(request).includes('waterfall');
   // The last measured, checked and reviewed itinerary whose review asked for a
   // revision. Delivered as a partial match when that revision cannot finish.
@@ -96,7 +98,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const discoveryLanguage=deps.unavailablePlaceKinds?{language:request.locale??'en'}:{};
   const discoveryOptions=signal=>focusWaterfall?{signal,focusWaterfall}:{signal};
   let lastRouteFailure=null;
-  const repairableLoop=()=>footLoop&&['route_stops_unreachable','loop_backtracking','route_connection_not_found','route_point_not_found'].includes(lastRouteFailure);
+  const repairableLoop=()=>loop&&['route_stops_unreachable','loop_backtracking','route_connection_not_found','route_point_not_found'].includes(lastRouteFailure);
   const terminalRouteReason=()=>{
     if(repairableLoop()||['route_connection_not_found','route_area_outside_coverage','route_point_not_found','route_anchor_not_reached'].includes(lastRouteFailure))return lastRouteFailure;
     if(deps.unavailablePlaceKinds&&!places.size&&request.intent.routeType==='loop'&&counts.searches)
@@ -672,8 +674,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         request.understanding?.mustVisitPlaces?.length||requiredPlaceIds.size||
         [...resolutionOutcomes.values()].some(o=>o.required&&o.state!=='resolved'))return null;
       const requiredKinds=[...requiredWishKinds(request)];
-      // A single remaining stop supplies no independent via point for the return.
-      // Keep at least two sourced stops and send them through normal review.
+      // Keep independent via points for the return. Application selection uses
+      // the ride's requested distance (or its 25 km default) and hard limits.
       const proposal=()=>applicationItineraries({request,places:[...places.values()],failedPlaces,
         minimumStops:2,attemptedKeys:new Set([...routeKeys,...candidateKeys])})
         .find(ids=>requiredKinds.every(kind=>ids.some(id=>matchesKind(kind,places.get(id).category))));
@@ -716,7 +718,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         modelSelectedName:[...resolvedIdentities.values()].includes(solePlace.id),modelDisclosed:modelSubmittedIds.has(solePlace.id)}:null;
       const allowSearches=!(initialDiscovery&&deps.placeSourceState?.()==='named_fallback');
       const disclosedIds=new Set(places.keys());
-      const recoveryIds=deps.phaseMaximumMs&&lastRouteFailure==='loop_backtracking'&&canRevise()
+      const needsCircuit=lastRouteFailure==='loop_backtracking'||bikeLoop&&lastRouteFailure==='route_stops_unreachable';
+      const recoveryIds=deps.phaseMaximumMs&&needsCircuit&&canRevise()
         ?await recoverLoop({allowSearch:false}):null;
       let callContext,calls,coverageSelection=null;
       if(recoveryIds) {
@@ -801,6 +804,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       const appendResult=(call,result)=>history.push(call===applicationSelection||call===coverageSelection
         ?{type:'user_input',content:[{type:'text',text:JSON.stringify({applicationRouteResult:result})}]}
         :{type:'function_result',name:call.name,call_id:call.id,result:[{type:'text',text:JSON.stringify(result)}]});
+      let repairRequested=false;
+      const repairArguments=(call,reason,instruction)=>{
+        if(toolArgumentRepairUsed||call===applicationSelection||call===coverageSelection)fail('invalid_tool_arguments',reason);
+        repairRequested=true;
+        appendResult(call,{error:'invalid_tool_arguments',reason,instruction});
+      };
       for(const call of calls) {
         at('planner_tool_budget',call.name);
         reserve('toolCalls');
@@ -809,7 +818,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         const args=call.arguments;
         let result;
         if(call.name==='search_places') {
-          if(!exactKeys(args,['radiusMeters','kinds'])||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!Array.isArray(args.kinds)||args.kinds.length<1||args.kinds.length>6||new Set(args.kinds).size!==args.kinds.length||args.kinds.some(k=>!PLACE_SEARCH_KINDS.includes(k)))fail('invalid_tool_arguments','search_schema');
+          if(!exactKeys(args,['radiusMeters','kinds'])||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!Array.isArray(args.kinds)||args.kinds.length<1||args.kinds.length>6||new Set(args.kinds).size!==args.kinds.length||args.kinds.some(k=>!PLACE_SEARCH_KINDS.includes(k))) {
+            repairArguments(call,'search_schema','Use only radiusMeters (an integer from 250 to 20000) and kinds (1 to 6 distinct values from the search_places schema).');
+            continue;
+          }
           const key=JSON.stringify([args.radiusMeters,Array.isArray(args.kinds)?[...args.kinds].sort():null]);
           if(sourceUnavailable)result=unavailable;
           else if(initialDiscovery&&key===JSON.stringify([initialDiscovery.radiusMeters,initialDiscovery.kinds])) {
@@ -833,7 +845,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             }
           }
         } else if(call.name==='resolve_named_place') {
-          if(!(exactKeys(args,['name','radiusMeters'])||exactKeys(args,['name','radiusMeters','required'])&&typeof args.required==='boolean')||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!safeLabel(args.name)||args.name!==args.name.trim()||!args.name.isWellFormed())fail('invalid_tool_arguments','resolve_schema');
+          if(!(exactKeys(args,['name','radiusMeters'])||exactKeys(args,['name','radiusMeters','required'])&&typeof args.required==='boolean')||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!safeLabel(args.name)||args.name!==args.name.trim()||!args.name.isWellFormed()) {
+            repairArguments(call,'resolve_schema','Use a trimmed place name, radiusMeters (an integer from 250 to 20000), and a boolean required. Omit all other fields.');
+            continue;
+          }
           const key=JSON.stringify([args.name,args.radiusMeters]);
           const known=[...places.values()].filter(p=>p.name===args.name&&distanceMeters(request.anchor,p.coordinate)<=args.radiusMeters);
           // A requested destination without a unique mapped record is not invented
@@ -888,7 +903,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           if(!(exactKeys(args,['placeIds'])||exactKeys(args,['placeIds','requiredPlaceIds']))||!Array.isArray(args.placeIds)||args.placeIds.length<(request.intent.routeType==='pointToPoint'?0:1)||
             new Set(args.placeIds).size!==args.placeIds.length||args.placeIds.some(id=>!disclosedIds.has(id)))fail('unread_or_unknown_place_id','route_ids');
           if(args.requiredPlaceIds!==undefined) {
-            if(!Array.isArray(args.requiredPlaceIds)||new Set(args.requiredPlaceIds).size!==args.requiredPlaceIds.length||args.requiredPlaceIds.some(id=>!args.placeIds.includes(id)))fail('invalid_tool_arguments','route_ids');
+            if(!Array.isArray(args.requiredPlaceIds)||new Set(args.requiredPlaceIds).size!==args.requiredPlaceIds.length||args.requiredPlaceIds.some(id=>!args.placeIds.includes(id))) {
+              repairArguments(call,'route_ids','Use an array of distinct requiredPlaceIds, all from placeIds. Preserve every required stop.');
+              continue;
+            }
             for(const id of args.requiredPlaceIds)requiredPlaceIds.add(id);
           }
           if([...requiredPlaceIds].some(id=>!args.placeIds.includes(id)))fail('research_no_acceptable_route','required_place_omitted');
@@ -1116,9 +1134,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             } else {
               reviewReserved=false; // Rejected geometry did not consume its held quality turn.
               if(measured.anchorOutOfRange)lastRouteFailure='route_anchor_not_reached';
-              else if(footLoop&&UNREACHABLE_STOP_REASONS.has(measured.reasonCode)&&
+              else if(loop&&UNREACHABLE_STOP_REASONS.has(measured.reasonCode)&&
                 measured.unreachedPlaceIds?.some(id=>args.placeIds.includes(id)))lastRouteFailure='route_stops_unreachable';
-              else if(footLoop&&measured.reasonCode==='excessive_backtracking')lastRouteFailure='loop_backtracking';
+              else if(loop&&(measured.reasonCode==='excessive_backtracking'||measured.reasonCode==='excessive_detour'&&backtrackingEvidence))lastRouteFailure='loop_backtracking';
               else if(measured.circuitEvidence?.candidateCount!==0)lastRouteFailure=measured.reasonCode;
               if(['route_area_outside_coverage','route_anchor_not_reached'].includes(lastRouteFailure)) {
                 captureRouteFailure('router',measured.reasonCode,measured,revisionBlocker());
@@ -1138,7 +1156,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               for(const id of unreachable)failedPlaces.set(id,'final_geometry_did_not_reach_target');
               const survivors=args.placeIds.filter(id=>!failedPlaces.has(id));
               if(request.intent.routeType==='loop'&&args.placeIds.length>1&&unreachable.size&&survivors.length===1)collapsedLoopSurvivor=survivors[0];
-              const loopSelection=unreachable.size||measured.reasonCode==='excessive_backtracking'?circuitSelection(survivors):null;
+              const loopSelection=unreachable.size||lastRouteFailure==='loop_backtracking'?circuitSelection(survivors):null;
               const target=request.intent.targetDistanceKm;
               const reached=(measured.reachedPlaceIds??[]).filter(id=>args.placeIds.includes(id)&&!unreachable.has(id));
               result={accepted:false,reasonCode:measured.reasonCode,...(backtrackingEvidence?{backtrackingEvidence}:{}),...(measured.localConditions?{localConditions:measured.localConditions}:{}),statistics:measured.statistics??null,
@@ -1168,6 +1186,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         at('planner_tool_result',call.name);
         appendResult(call,result);
       }
+      // The next ordinary selection iteration is the only repair opportunity.
+      // It still needs capacity for finalization and uses the same call budget.
+      if(repairRequested)toolArgumentRepairUsed=true;
     }
     at('planner_turn_budget');diagnosticBudget={name:'generations',used:counts.generations,held:held('generations'),limit:limits.generations};
     fail('research_budget_exhausted');
@@ -1182,10 +1203,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       if(rescued&&!controller.signal.aborted)return rescued;
     }
     const failure=error instanceof Error?error:new Error('planner_unexpected_failure');
-    if(['research_unavailable','research_no_acceptable_route','model_did_not_finish_route'].includes(failure.code)) {
+    if(['research_unavailable','research_no_acceptable_route','model_did_not_finish_route'].includes(failure.code)||
+      loop&&lastRouteFailure&&failure.code==='research_budget_exhausted') {
       const reason=failure.privatePlannerReason;
       failure.publicResearchReason=['required_place_unresolved','required_place_unreachable'].includes(reason)?reason:
-        terminalRouteReason()??(initialWebFailure&&failure.code==='model_did_not_finish_route'?'web_and_map_no_route':null);
+        terminalRouteReason()??(loop&&lastRouteFailure?'loop_no_acceptable_route':
+          initialWebFailure&&failure.code==='model_did_not_finish_route'?'web_and_map_no_route':null);
     }
     failure.privatePlannerStage=diagnosticStage;failure.privatePlannerTool=diagnosticTool;
     failure.privatePlannerCounts={generations:counts.generations,toolCalls:counts.toolCalls,searches:counts.searches,resolutions:counts.resolutions,routes:counts.routes,places:places.size};

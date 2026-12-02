@@ -42,6 +42,26 @@ test('a retraced ride loop is replaced by a clearly less retraced round trip fro
   assert.deepEqual(result.selectedPlaceIds,[]);
 });
 
+test('a rejected ride can use the same bounded circuit alternatives', async () => {
+  const rejected={accepted:false,reasonCode:'excessive_backtracking'};
+  const recovered=await run([rejected,{repeat:0.03}]);
+  assert.equal(recovered.calls.length,2);
+  assert.deepEqual(recovered.calls[1].roundTrip,{seed:ROUND_TRIP_SEED});
+  assert.equal(recovered.calls[1].request.intent.activityType,'biking');
+  assert.equal(recovered.calls[1].request.intent.targetDistanceKm,40);
+  assert.equal(recovered.result.metrics.backtrackingRatio,0.03);
+  assert.deepEqual(recovered.result.selectedPlaceIds,[]);
+
+  const withRequiredStop=await run([rejected,{repeat:0.04}],{required:[zigzag[0].id]});
+  assert.equal(withRequiredStop.calls[1].roundTrip,undefined);
+  assert.deepEqual(new Set(withRequiredStop.result.selectedPlaceIds),new Set(zigzag.map(p=>p.id)));
+
+  const failed=await run([rejected,{accepted:false,reasonCode:'soft_distance_deviation'},rejected]);
+  assert.equal(failed.calls.length,3);
+  assert.equal(failed.result.reasonCode,'excessive_backtracking');
+  assert.equal((await run([rejected],{maximum:3})).calls.length,1);
+});
+
 test('without a better round trip the stops are tried in circular order, and the first ride is kept if neither helps', async () => {
   const reordered=await run([{repeat:0.37},{repeat:0.33},{repeat:0.1}]);
   assert.equal(reordered.calls.length,3);

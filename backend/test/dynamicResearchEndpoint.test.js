@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import {llmPlanningAdapterError} from '../src/llmPlanning/adapters/adapterErrors.js';
 import {createLLMFirstPlanningEndpoint} from '../src/llmPlanning/llmFirstPlanningEndpoint.js';
 import {validateDynamicRequest} from '../src/dynamicResearch/contract.js';
+import {createGeminiResearchInteraction} from '../src/dynamicResearch/gemini.js';
+import {createPlanningCallBudget} from '../src/dynamicResearch/callBudget.js';
+import {createDynamicCircuitRouter} from '../src/dynamicResearch/circuitRouting.js';
+import {createDynamicItineraryRouter} from '../src/dynamicResearch/routing.js';
+import {distanceMeters} from '../src/dynamicResearch/places.js';
 import {InMemoryAppAttestRepository} from '../src/appAttest/appAttestRepository.js';
 import {createRouteSessionAuthorizer} from '../src/appAttest/routeSessionAuthorizer.js';
 import {hashOpaqueValue} from '../src/appAttest/clientData.js';
@@ -13,10 +18,18 @@ const env={NODE_ENV:'test',LLM_FIRST_PLANNING_ENABLED:'true',INTENT_PROVIDER_ENA
  DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:'offline-fixture-only',DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'2',
  ROUTE_GLOBAL_MAX_COST:'24',APP_ATTEST_INSTALLATION_MAX_COST:'24',
  ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400'};
+const point=(latitude,longitude)=>({latitude,longitude});
+const mappedPlace=(n,coordinate)=>({id:`osm:node:${n}`,name:`Fixture stop ${n}`,coordinate,category:'viewpoint',source:{provider:'openstreetmap'}});
+function routedFixture(points,snaps,roadClass){
+ const line=values=>({type:'LineString',coordinates:values.map(p=>[p.longitude,p.latitude])});
+ const distance=points.slice(1).reduce((sum,p,i)=>sum+distanceMeters(points[i],p),0);
+ return {provider:'graphhopper',snapped_waypoints:line(snaps),paths:[{distance,time:Math.round(distance*600),
+  ascend:0,descend:0,points:line(points),instructions:[],details:{road_class:[[0,points.length-1,roadClass]]}}]};
+}
 function fixture() {
  let turn=0,releases=0,authorizations=0;const logs=[];
  const calls=[['search_places',{radiusMeters:4000,kinds:['viewpoint']}],['route_itinerary',{placeIds:['osm:node:1']}]];
- const dependencies={interact:async()=>{const [name,args]=calls[turn++];return {steps:[{type:'function_call',id:`c${turn}`,name,arguments:args}]};},
+ const dependencies={interact:async()=>{const action=calls[turn++];return {steps:action?[{type:'function_call',id:`c${turn}`,name:action[0],arguments:action[1]}]:[]};},
   search:async()=>[{id:'osm:node:1',name:'Mapped hill',category:'viewpoint',coordinate:{latitude:57.21,longitude:-4.7},source:{provider:'openstreetmap'}}],enrich:async()=>null,
   route:async()=>({accepted:true,geometryProvider:'graphhopper',statistics:{distanceMeters:6100},limitations:[]})};
  const options={env,logger:{info:entry=>logs.push(entry)},dynamicResearchDependencies:dependencies,
@@ -28,6 +41,149 @@ test('schema 3 passes original prompt through authorized tool loop with no fallb
  assert.equal(result.statusCode,200);assert.equal(result.payload.schemaVersion,3);assert.equal(result.payload.route.plannerSource,'gemini_tools');
  assert.deepEqual(f.counts(),{turn:2,releases:1,authorizations:1});
  assert.equal(f.logs.at(-1).fallbackAttemptCount,0);assert.ok(!JSON.stringify(f.logs).includes(request.prompt));
+});
+
+for(const required of [false,true])test('40 km ride with a missed '+(required?'required':'optional')+' stop',async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const anchor=point(50,10),north=point(50.1,10),far=point(50.1,10.12),east=point(50,10.12);
+ const snap=point(50,10.04),missed=mappedPlace(1,point(50.00097,10.04));
+ const stops=[missed,mappedPlace(2,north),mappedPlace(3,far),mappedPlace(4,east)];
+ deps.search=async()=>stops;
+ deps.phaseMaximumMs={};
+ if(required){
+  const interact=deps.interact;
+  deps.interact=async(...args)=>{
+   const result=await interact(...args);
+   const step=result.steps[0];
+   if(step?.name==='route_itinerary')step.arguments.requiredPlaceIds=[missed.id];
+   return result;
+  };
+ }
+ const calls=[];
+ deps.route=createDynamicItineraryRouter({provider:{route:async spec=>{
+  calls.push(spec);
+  assert.equal(spec.profile,'bike');
+  if(calls.length===1)return routedFixture([anchor,snap,anchor,north,far,east,anchor],
+    [anchor,snap,anchor],'cycleway');
+  return routedFixture([anchor,north,far,east,anchor],spec.points,'cycleway');
+ }}});
+ deps.routeCandidates=createDynamicCircuitRouter({route:deps.route});
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,anchor,
+  prompt:'40 km Radtour ab Leipzig, eher flach',locale:'de',intent:{...request.intent,activityType:'biking',targetDistanceKm:40}});
+ const [firstAttempt]=f.logs.at(-1).diagnosticRouteAttempts;
+ assert.equal(firstAttempt.waypointFailures[0].thresholdMeters,100);
+ assert.equal(Math.round(firstAttempt.waypointFailures[0].distanceMeters),108);
+ if(required){
+  assert.equal(result.statusCode,422);
+  assert.match(result.payload.error.message,/erforderlichen Stopp/);
+  assert.equal(calls.length,1);
+  return;
+ }
+ assert.equal(result.statusCode,200,JSON.stringify(result.payload.error));
+ assert.equal(calls.length,2);
+ assert.equal(f.counts().turn,2,'the application repairs the circuit without a model revision turn');
+ assert.equal(result.payload.route.plannerSource,'application_selection');
+ assert.equal(result.payload.route.counts.routes,2);
+ assert.ok(result.payload.route.statistics.distanceMeters>38000&&result.payload.route.statistics.distanceMeters<41000);
+ assert.equal(result.payload.route.metrics.backtrackingRatio,0);
+ assert.ok(result.payload.route.places.length>=2);
+ assert.ok(result.payload.route.places.every(p=>p.id!==missed.id));
+});
+
+for(const shape of ['parallel paths','shared stem','shared stem detour','out and back'])test('valley loop geometry: '+shape,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ if(shape==='shared stem detour'){
+  f.options.env={...env,DYNAMIC_RESEARCH_MAX_GENERATIONS:'4'};
+  const interact=deps.interact;
+  deps.interact=async history=>{
+   const before=f.counts().turn;
+   const result=await interact(history);
+   if(before<2)return result;
+   return {steps:[{type:'function_call',name:'route_itinerary',id:`repeat-${before}`,arguments:{placeIds:['osm:node:1']}}]};
+  };
+ }
+ const sharedStem=shape.startsWith('shared stem');
+ const anchor=point(0,0),far=point(sharedStem?0.08:0.09,0),neck=point(0.06,0);
+ const stop=shape==='shared stem detour'?point(0.02,0):far;
+ const points=shape==='parallel paths'?[anchor,far,point(0.09,0.00005),point(0,0.00005),anchor]:
+  sharedStem?[anchor,...(stop===far?[]:[stop]),neck,point(0.06,0.01),point(0.08,0.01),far,neck,anchor]:
+  [anchor,far,anchor];
+ deps.search=async()=>[mappedPlace(1,stop)];
+ deps.route=createDynamicItineraryRouter({provider:{route:async spec=>{
+  assert.equal(spec.profile,'foot');
+  return routedFixture(points,spec.points,'path');
+ }}});
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,anchor,
+  prompt:'20 km day hike in Yosemite Valley',intent:{...request.intent,targetDistanceKm:20}});
+ if(shape==='parallel paths'){
+  assert.equal(result.statusCode,200,JSON.stringify(result.payload.error));
+  assert.equal(result.payload.route.metrics.backtrackingRatio,0);
+ }else{
+  assert.equal(result.statusCode,422);
+  assert.equal(result.payload.route,undefined);
+  assert.equal(result.payload.error.code,'research_no_acceptable_route');
+  assert.match(result.payload.error.message,/repeated too much.*out-and-back/);
+  const [attempt]=f.logs.at(-1).diagnosticRouteAttempts;
+  assert.equal(attempt.reasonCode,shape==='shared stem detour'?'excessive_detour':'excessive_backtracking');
+  assert.equal(attempt.backtrackingEvidence.threshold,0.45);
+  assert.ok(attempt.backtrackingEvidence.ratio>(sharedStem?0.65:0.99));
+  if(shape==='shared stem detour')assert.equal(f.logs.at(-1).diagnosticCode,'research_budget_exhausted');
+ }
+});
+
+for(const mode of ['corrected','repeated','generation cap'])test('Lüneburg search arguments: '+mode,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ if(mode==='generation cap')f.options.env={...env,DYNAMIC_RESEARCH_MAX_GENERATIONS:'1'};
+ const budget=createPlanningCallBudget({google:8,graphhopper:2,selection:4});
+ deps.callBudget=budget;
+ const invalid={radiusMeters:20001,kinds:['viewpoint'],extra:'synthetic invalid field'};
+ const signature={type:'thought',signature:'opaque-fixture-thought'};
+ const tool=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+ const initialCall=tool('invalid','search_places',invalid);
+ let turns=0,searches=0,routes=0;
+ deps.interact=createGeminiResearchInteraction({apiKey:'offline-fixture',model:'gemini-3.8-flash',fetchImpl:async(_url,init)=>{
+  budget.reserveAttempt('google','itinerary');
+  const {input}=JSON.parse(init.body);
+  turns++;
+  if(turns===1)return Response.json({status:'requires_action',steps:[signature,initialCall]});
+  if(turns===2){
+   assert.deepEqual(input.find(step=>step.type==='thought'),signature);
+   assert.deepEqual(input.find(step=>step.type==='function_call'),initialCall);
+   const feedback=input.find(step=>step.type==='function_result');
+   assert.equal(feedback.call_id,'invalid');
+   assert.equal(feedback.name,'search_places');
+   const result=JSON.parse(feedback.result[0].text);
+   assert.equal(result.error,'invalid_tool_arguments');
+   assert.equal(result.reason,'search_schema');
+   assert.match(result.instruction,/250 to 20000/);
+   assert.doesNotMatch(JSON.stringify(result),/synthetic invalid field/);
+   return Response.json({status:'requires_action',steps:[tool('repair','search_places',mode==='repeated'?invalid:{radiusMeters:7500,kinds:['viewpoint']})]});
+  }
+  assert.equal(turns,3);
+  return Response.json({status:'requires_action',steps:[tool('route','route_itinerary',{placeIds:['osm:node:1']})]});
+ }});
+ const search=deps.search,route=deps.route;
+ deps.search=async args=>{searches++;assert.equal(args.radiusMeters,7500);return search(args);};
+ deps.route=async args=>{routes++;return route(args);};
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,locale:'de',
+  prompt:'15 km Rundwanderung ab Lüneburg mit Aussicht',intent:{...request.intent,targetDistanceKm:15}});
+ if(mode==='corrected'){
+  assert.equal(result.statusCode,200);
+  assert.equal(result.payload.route.counts.generations,3);
+  assert.equal(result.payload.route.counts.toolCalls,3);
+  assert.equal(searches,1);
+  assert.equal(routes,1);
+ }else{
+  assert.equal(result.statusCode,mode==='repeated'?503:422);
+  assert.equal(result.payload.error.code,mode==='repeated'?'research_unavailable':'research_budget_exhausted');
+  if(mode==='repeated')assert.match(result.payload.error.message,/konkreten Startpunkt/);
+  assert.equal(searches,0);
+  assert.equal(routes,0);
+ }
+ const expectedTurns={'corrected':3,'repeated':2,'generation cap':1}[mode];
+ assert.equal(turns,expectedTurns);
+ assert.equal(budget.snapshot().used.selection,expectedTurns);
+ assert.equal(f.counts().releases,1);
 });
 test('Everest summit gets a safety refusal before research while base camp is eligible',async()=>{
  const f=fixture(),endpoint=createLLMFirstPlanningEndpoint(f.options);
