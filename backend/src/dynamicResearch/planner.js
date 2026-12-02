@@ -76,7 +76,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const phaseFor={planner_web:'web',planner_interaction_http:'model',planner_search:'search',planner_resolve:'resolve',planner_route:'route',planner_current_information:'currentInformation',planner_quality:'quality',planner_access:'access',planner_route_evidence:'evidence'};
   const timedPhase=async(phase,work)=>{const start=now();try{return await work();}finally{if(phase)phaseDurations[phase]=(phaseDurations[phase]??0)+Math.max(0,now()-start);}};
   const at=(stage,tool=null)=>{diagnosticStage=stage;diagnosticTool=tool;};
-  const requiredPlaceIds=new Set(),resolvedIdentities=new Map();
+  const requiredPlaceIds=new Set(),resolvedIdentities=new Map(),repairCallIds=new Set();
+  let unresolvedRequiredIds=false;
   const inCallStage=(stage,work)=>deps.callBudget?deps.callBudget.run(stage,work):work();
   const consideredIds=new Set();
   const sourceDocuments=new Map();
@@ -99,8 +100,15 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const discoveryOptions=signal=>focusWaterfall?{signal,focusWaterfall}:{signal};
   let lastRouteFailure=null;
   const repairableLoop=()=>loop&&['route_stops_unreachable','loop_backtracking','route_connection_not_found','route_point_not_found'].includes(lastRouteFailure);
+  const loopShapeReason=()=>{
+    if(!loop)return null;
+    if(['loop_backtracking','route_stops_unreachable'].includes(lastRouteFailure))return lastRouteFailure;
+    return ['excessive_detour','loop_shape_invalid'].includes(lastRouteFailure)?'loop_no_acceptable_route':null;
+  };
   const terminalRouteReason=()=>{
-    if(repairableLoop()||['route_connection_not_found','route_area_outside_coverage','route_point_not_found','route_anchor_not_reached'].includes(lastRouteFailure))return lastRouteFailure;
+    const shape=loopShapeReason();
+    if(shape)return shape;
+    if(['route_connection_not_found','route_area_outside_coverage','route_point_not_found','route_anchor_not_reached'].includes(lastRouteFailure))return lastRouteFailure;
     if(deps.unavailablePlaceKinds&&!places.size&&request.intent.routeType==='loop'&&counts.searches)
       return unavailableKinds.size?'highlight_sources_unavailable':'loop_highlights_missing';
     return null;
@@ -526,7 +534,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // an official restriction are never worked around.
   const deliverReviewedCandidate=error=>{
     const c=reviewedCandidate;
-    if(!c||signal?.aborted||error?.code==='request_cancelled'||error?.code==='active_official_restriction'||
+    if(!c||unresolvedRequiredIds||signal?.aborted||error?.code==='request_cancelled'||error?.code==='active_official_restriction'||
       diagnosticRoute?.reasonCode==='quality_rejected')return null;
     if([...requiredPlaceIds].some(id=>!c.selected.some(p=>p.id===id)))return null;
     const path=c.measured.path?.points?.coordinates;
@@ -548,11 +556,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       ...publicWeb(c.finalWeb),plannerSource:'gemini_tools',counts:{...counts}};
   };
   const fallbackEligible=error=>{
-    if(deps.applicationFallback!==true)return false;
+    if(deps.applicationFallback!==true||unresolvedRequiredIds)return false;
     if(controller.signal.aborted||!places.size||!conditionSnapshot||counts.routes>=limits.routes)return false;
     if(error instanceof PlanningCallLimitError)return false;
     if(request.researchMode==='web_and_map'&&!webResearch&&!initialWebFailure)return false;
-    if(['required_place_unresolved','required_place_omitted','required_place_unreachable','loop_circuit_unavailable'].includes(error?.privatePlannerReason))return false;
+    if(['required_place_unresolved','required_place_omitted','required_place_unreachable','loop_circuit_unavailable','optional_route_retry_unavailable'].includes(error?.privatePlannerReason))return false;
     if(['quality_rejected','active_official_restriction'].includes(diagnosticRoute?.reasonCode)||error?.code==='active_official_restriction')return false;
     if(diagnosticStage==='planner_interaction_http')return true; // the model call itself failed
     return ['model_did_not_finish_route','research_budget_exhausted','research_no_acceptable_route','research_timed_out','invalid_model_response',
@@ -784,7 +792,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           fail('research_no_acceptable_route','required_place_unresolved');
         const reason=terminalRouteReason();
         if(reason)fail(reason==='highlight_sources_unavailable'?'research_unavailable':'research_no_acceptable_route',reason);
-        if(loopRecoveryUsed&&lastRouteFailure)fail('research_no_acceptable_route');
+        if(footLoop&&loopRecoveryUsed&&lastRouteFailure)fail('research_no_acceptable_route');
         fail('model_did_not_finish_route','no_function_call');
       }
       at('planner_tool_validation');
@@ -795,7 +803,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       for(const call of calls){
         diagnosticTool=call.name;
         if(typeof call.id!=='string'||!call.id.trim()||call.id.length>200)fail('invalid_tool_call','missing_or_invalid_id');
-        if(callIds.has(call.id)||batchIds.has(call.id))fail('invalid_tool_call','duplicate_id');
+        if(callIds.has(call.id)||batchIds.has(call.id)) {
+          if(repairCallIds.has(call.id))fail('invalid_tool_arguments','duplicate_id');
+          fail('invalid_tool_call','duplicate_id');
+        }
         batchIds.add(call.id);
         if(!['search_places','resolve_named_place','route_itinerary'].includes(call.name))fail('unknown_research_tool','unknown_tool');
         if(call.name==='search_places'&&!allowSearches)fail('invalid_tool_call','unknown_tool');
@@ -808,6 +819,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       const repairArguments=(call,reason,instruction)=>{
         if(toolArgumentRepairUsed||call===applicationSelection||call===coverageSelection)fail('invalid_tool_arguments',reason);
         repairRequested=true;
+        repairCallIds.add(call.id);
         appendResult(call,{error:'invalid_tool_arguments',reason,instruction});
       };
       for(const call of calls) {
@@ -819,7 +831,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         let result;
         if(call.name==='search_places') {
           if(!exactKeys(args,['radiusMeters','kinds'])||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!Array.isArray(args.kinds)||args.kinds.length<1||args.kinds.length>6||new Set(args.kinds).size!==args.kinds.length||args.kinds.some(k=>!PLACE_SEARCH_KINDS.includes(k))) {
-            repairArguments(call,'search_schema','Use only radiusMeters (an integer from 250 to 20000) and kinds (1 to 6 distinct values from the search_places schema).');
+            repairArguments(call,'search_schema','Use only radiusMeters (an integer from 250 to 20000) and kinds (1 to 6 distinct values from the search_places schema). Use a new call ID.');
             continue;
           }
           const key=JSON.stringify([args.radiusMeters,Array.isArray(args.kinds)?[...args.kinds].sort():null]);
@@ -846,7 +858,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           }
         } else if(call.name==='resolve_named_place') {
           if(!(exactKeys(args,['name','radiusMeters'])||exactKeys(args,['name','radiusMeters','required'])&&typeof args.required==='boolean')||!Number.isInteger(args.radiusMeters)||args.radiusMeters<250||args.radiusMeters>20000||!safeLabel(args.name)||args.name!==args.name.trim()||!args.name.isWellFormed()) {
-            repairArguments(call,'resolve_schema','Use a trimmed place name, radiusMeters (an integer from 250 to 20000), and a boolean required. Omit all other fields.');
+            repairArguments(call,'resolve_schema','Use a trimmed place name, radiusMeters (an integer from 250 to 20000), and optionally a boolean required (defaults to true). Use a new call ID and omit all other fields.');
             continue;
           }
           const key=JSON.stringify([args.name,args.radiusMeters]);
@@ -900,14 +912,21 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             }
           }
         } else if(call.name==='route_itinerary') {
+          // Keep the intended required IDs even if the argument object or the
+          // proposed itinerary is invalid. No fallback may discard a requirement
+          // that the malformed call did not identify with a known place ID.
+          const declared=args?.requiredPlaceIds;
+          const declaredIds=declared===undefined?[]:Array.isArray(declared)?declared:[declared];
+          for(const id of declaredIds) {
+            if(disclosedIds.has(id))requiredPlaceIds.add(id);
+            else unresolvedRequiredIds=true;
+          }
+          if(unresolvedRequiredIds)fail('research_no_acceptable_route','required_place_unresolved');
           if(!(exactKeys(args,['placeIds'])||exactKeys(args,['placeIds','requiredPlaceIds']))||!Array.isArray(args.placeIds)||args.placeIds.length<(request.intent.routeType==='pointToPoint'?0:1)||
             new Set(args.placeIds).size!==args.placeIds.length||args.placeIds.some(id=>!disclosedIds.has(id)))fail('unread_or_unknown_place_id','route_ids');
-          if(args.requiredPlaceIds!==undefined) {
-            if(!Array.isArray(args.requiredPlaceIds)||new Set(args.requiredPlaceIds).size!==args.requiredPlaceIds.length||args.requiredPlaceIds.some(id=>!args.placeIds.includes(id))) {
-              repairArguments(call,'route_ids','Use an array of distinct requiredPlaceIds, all from placeIds. Preserve every required stop.');
-              continue;
-            }
-            for(const id of args.requiredPlaceIds)requiredPlaceIds.add(id);
+          if(declared!==undefined&&(!Array.isArray(declared)||declared.some(id=>!args.placeIds.includes(id)))) {
+            repairArguments(call,'route_ids','Use an array of requiredPlaceIds, all from placeIds. Preserve every required stop and use a new call ID.');
+            continue;
           }
           if([...requiredPlaceIds].some(id=>!args.placeIds.includes(id)))fail('research_no_acceptable_route','required_place_omitted');
           at('planner_access',call.name);
@@ -938,7 +957,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             routeKeys.add(key);
             for(const id of args.placeIds)consideredIds.add(id);
             let selected=args.placeIds.map(id=>structuredClone(places.get(id)));
-            let routeStarted,selectedStops;
+            let routeStarted,selectedStops,optionalRouteRetryFailed=false;
             const reserveCandidate=stops=>{
               if(counts.routes>=limits.routes)return false;
               reserve('routes');routeStarted=now();
@@ -949,10 +968,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               return true;
             };
             at('planner_route',call.name);
-            const onCandidate=(_stops,measured)=>{
+            const onCandidate=(_stops,measured,providerFailure)=>{
               if(finished)return; // late provider completions cannot mutate a delivered receipt
+              if(providerFailure)optionalRouteRetryFailed=true;
               const evidence=measured?.accepted===false?safeBacktrackingFailure(measured.backtrackingEvidence,request.intent.routeType):null;
               attemptDiagnostics.push({attempt:counts.routes,selectedStops,accepted:measured?.accepted===true,reasonCode:measured?.reasonCode??'routing_failure',durationMs:Math.max(0,now()-routeStarted),
+                ...(providerFailure?{providerFailure}:{}),
                 ...(measured?.accepted===false&&measured.reasonCode==='malformed_geometry'&&GEOMETRY_FAILURE_CAUSES.includes(measured.geometryCause)?{geometryCause:measured.geometryCause}:{}),
                 ...(measured?.accepted===false&&safeWaypointFailures(measured.waypointFailures)?{waypointFailures:safeWaypointFailures(measured.waypointFailures)}:{}),
                 ...(evidence?{backtrackingEvidence:evidence}:{}),
@@ -1137,7 +1158,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               else if(loop&&UNREACHABLE_STOP_REASONS.has(measured.reasonCode)&&
                 measured.unreachedPlaceIds?.some(id=>args.placeIds.includes(id)))lastRouteFailure='route_stops_unreachable';
               else if(loop&&(measured.reasonCode==='excessive_backtracking'||measured.reasonCode==='excessive_detour'&&backtrackingEvidence))lastRouteFailure='loop_backtracking';
-              else if(measured.circuitEvidence?.candidateCount!==0)lastRouteFailure=measured.reasonCode;
+              // An exhausted set of duplicate circuits has no new evidence.
+              // A hard limit can exclude every candidate before a route is sent.
+              else if(measured.circuitEvidence?.candidateCount!==0||measured.reasonCode==='hard_constraint_exceeded')
+                lastRouteFailure=measured.reasonCode;
               if(['route_area_outside_coverage','route_anchor_not_reached'].includes(lastRouteFailure)) {
                 captureRouteFailure('router',measured.reasonCode,measured,revisionBlocker());
                 fail('research_no_acceptable_route',lastRouteFailure);
@@ -1147,6 +1171,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 fail('research_no_acceptable_route');
               }
               if((measured.unreachedPlaceIds??[]).some(id=>requiredPlaceIds.has(id)))fail('research_no_acceptable_route','required_place_unreachable');
+              if(optionalRouteRetryFailed) {
+                captureRouteFailure('router',measured.reasonCode,measured,revisionBlocker());
+                fail('research_no_acceptable_route','optional_route_retry_unavailable');
+              }
               const blockedBy=revisionBlocker();
               if(blockedBy!=='available') {
                 captureRouteFailure(measured.reasonCode==='active_official_restriction'?'local_conditions':'router',measured.reasonCode,measured,blockedBy);
@@ -1203,12 +1231,14 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       if(rescued&&!controller.signal.aborted)return rescued;
     }
     const failure=error instanceof Error?error:new Error('planner_unexpected_failure');
-    if(['research_unavailable','research_no_acceptable_route','model_did_not_finish_route'].includes(failure.code)||
-      loop&&lastRouteFailure&&failure.code==='research_budget_exhausted') {
-      const reason=failure.privatePlannerReason;
-      failure.publicResearchReason=['required_place_unresolved','required_place_unreachable'].includes(reason)?reason:
-        terminalRouteReason()??(loop&&lastRouteFailure?'loop_no_acceptable_route':
-          initialWebFailure&&failure.code==='model_did_not_finish_route'?'web_and_map_no_route':null);
+    const reason=failure.privatePlannerReason;
+    if(['research_unavailable','research_no_acceptable_route','model_did_not_finish_route'].includes(failure.code)) {
+      if(['required_place_unresolved','required_place_unreachable'].includes(reason))failure.publicResearchReason=reason;
+      else if(failure.code==='model_did_not_finish_route')failure.publicResearchReason=initialWebFailure?'web_and_map_no_route':null;
+      else if(!reason||['selection_route_reserve','optional_route_retry_unavailable'].includes(reason)||reason===terminalRouteReason())failure.publicResearchReason=terminalRouteReason();
+    } else if(failure.code==='research_budget_exhausted'&&
+      (reason==='selection_route_reserve'||!reason&&diagnosticStage==='planner_turn_budget')) {
+      failure.publicResearchReason=loopShapeReason();
     }
     failure.privatePlannerStage=diagnosticStage;failure.privatePlannerTool=diagnosticTool;
     failure.privatePlannerCounts={generations:counts.generations,toolCalls:counts.toolCalls,searches:counts.searches,resolutions:counts.resolutions,routes:counts.routes,places:places.size};

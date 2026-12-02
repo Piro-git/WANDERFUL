@@ -64,6 +64,15 @@ test('existing published offline fixture still passes the actual router',async()
  const result=await createDynamicItineraryRouter({provider:{route:async()=>({provider:'graphhopper',paths:[fixture.path],snapped_waypoints:geometry(coordinates)})}})({request:{intent,anchor:coordinates[0]},places:coordinates.slice(1,-1).map((coordinate,i)=>({id:`fixture:${i}`,coordinate}))});
  assert.equal(result.accepted,true);assert.equal(result.metrics.backtrackingRatio,0);assert.equal(result.statistics.distanceMeters,fixture.path.distance);
 });
+test('asymmetrically sampled geographic segments preserve reverse overlap across the dateline',()=>{
+ const outbound=dense([{latitude:50,longitude:179.96},{latitude:50.02,longitude:180.0661}],[7]);
+ const route=[...outbound.map(p=>({...p,longitude:p.longitude>180?p.longitude-360:p.longitude})),outbound[0]];
+ for(const points of [route,[...route].reverse()]){
+  const metric=measureBacktracking(points);
+  assert.equal(metric.complete,true);
+  assert.ok(metric.ratio>0.999999,JSON.stringify(metric));
+ }
+});
 test('invalid, nonfinite, inconsistent and unbounded evidence is closed and stripped',()=>{
  const valid={metricVersion:'reverse_arc_length_v2',ratio:0.5,threshold:0.45,totalLengthMeters:1000,repeatedLengthMeters:500};
  assert.deepEqual(safeBacktrackingEvidence({...valid,coordinates:'SECRET',elevation:999999}),valid);

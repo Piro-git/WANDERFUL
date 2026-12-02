@@ -7,6 +7,7 @@ import {createGeminiResearchInteraction} from '../src/dynamicResearch/gemini.js'
 import {createPlanningCallBudget} from '../src/dynamicResearch/callBudget.js';
 import {createDynamicCircuitRouter} from '../src/dynamicResearch/circuitRouting.js';
 import {createDynamicItineraryRouter} from '../src/dynamicResearch/routing.js';
+import {routeError} from '../src/routing/routeErrors.js';
 import {distanceMeters} from '../src/dynamicResearch/places.js';
 import {InMemoryAppAttestRepository} from '../src/appAttest/appAttestRepository.js';
 import {createRouteSessionAuthorizer} from '../src/appAttest/routeSessionAuthorizer.js';
@@ -122,13 +123,180 @@ for(const shape of ['parallel paths','shared stem','shared stem detour','out and
   assert.equal(result.statusCode,422);
   assert.equal(result.payload.route,undefined);
   assert.equal(result.payload.error.code,'research_no_acceptable_route');
-  assert.match(result.payload.error.message,/repeated too much.*out-and-back/);
+  assert.match(result.payload.error.message,/repeated too much.*one-way route/);
   const [attempt]=f.logs.at(-1).diagnosticRouteAttempts;
   assert.equal(attempt.reasonCode,shape==='shared stem detour'?'excessive_detour':'excessive_backtracking');
   assert.equal(attempt.backtrackingEvidence.threshold,0.45);
   assert.ok(attempt.backtrackingEvidence.ratio>(sharedStem?0.65:0.99));
   if(shape==='shared stem detour')assert.equal(f.logs.at(-1).diagnosticCode,'research_budget_exhausted');
  }
+});
+
+for(const retry of ['sparse retrace','parallel path','rate limited','primary rate limited'])test('bike loop retry: '+retry,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const anchor=point(50,10),mid=point(50,10.05305),far=point(50,10.10610);
+ const offset=5.6/111195;
+ const parallel=[anchor,mid,far,point(50+offset,far.longitude),point(50+offset,anchor.longitude),anchor];
+ if(retry==='sparse retrace')f.options.env={...env,DYNAMIC_RESEARCH_MAX_GENERATIONS:'2'};
+ const calls=[];
+ deps.search=async()=>retry==='rate limited'?
+  [mappedPlace(1,far),mappedPlace(2,point(50.02,10.05)),mappedPlace(3,point(50.02,10))]:[mappedPlace(1,far)];
+ deps.phaseMaximumMs={};
+ deps.applicationFallback=retry==='rate limited';
+ deps.route=createDynamicItineraryRouter({provider:{route:async spec=>{
+  calls.push(spec);
+  assert.equal(spec.profile,'bike');
+  if(retry==='primary rate limited')throw routeError('routing_rate_limited');
+  if(calls.length===1)return routedFixture([anchor,mid,far,mid,anchor],spec.points,'cycleway');
+  assert.equal(spec.algorithm,'round_trip');
+  if(retry==='rate limited')throw routeError('routing_rate_limited');
+  return routedFixture(retry==='parallel path'?parallel:[anchor,mid,far,anchor],spec.points,'cycleway');
+ }}});
+ deps.routeCandidates=createDynamicCircuitRouter({route:deps.route});
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,anchor,
+  prompt:'A 15.17 km bike loop',clientFeatures:['stop_free_loop'],intent:{...request.intent,activityType:'biking',targetDistanceKm:15.17}});
+ const attempts=f.logs.at(-1).diagnosticRouteAttempts;
+ assert.equal(f.counts().turn,2);
+ assert.equal(calls.length,retry==='primary rate limited'?1:2);
+ if(retry==='primary rate limited'){
+  assert.equal(result.statusCode,429);
+  assert.equal(result.payload.error.code,'rate_limited');
+  return;
+ }
+ assert.equal(attempts[0].reasonCode,'excessive_backtracking');
+ assert.ok(attempts[0].backtrackingEvidence.ratio>0.999);
+ if(retry==='parallel path'){
+  assert.equal(result.statusCode,200,JSON.stringify(result.payload.error));
+  assert.equal(result.payload.route.metrics.backtrackingRatio,0);
+ }else{
+  assert.equal(result.statusCode,422);
+  assert.equal(result.payload.error.code,'research_no_acceptable_route');
+  assert.match(result.payload.error.message,/repeated too much.*one-way route/);
+  assert.equal(result.payload.route,undefined);
+  if(retry==='rate limited'){
+   assert.equal(attempts[1].providerFailure,'routing_rate_limited');
+   assert.doesNotMatch(JSON.stringify(result.payload),/routing_rate_limited|providerFailure/);
+  }else{
+   assert.equal(attempts[1].reasonCode,'excessive_backtracking');
+   assert.ok(attempts[1].backtrackingEvidence.ratio>0.999);
+  }
+ }
+});
+
+for(const mode of ['duplicates','corrected','substituted','unrecoverable'])test('a prompt-only mandatory castle survives itinerary repair: '+mode,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const castle={...mappedPlace(1,point(57.21,-4.7)),name:'Fixture Castle',category:'castle'};
+ const substitute=mappedPlace(2,point(57.21,-4.68));
+ const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+ const initial=mode==='duplicates'?{placeIds:[castle.id],requiredPlaceIds:[castle.id,castle.id]}:
+  {placeIds:[substitute.id],requiredPlaceIds:[mode==='unrecoverable'?'osm:node:404':castle.id]};
+ const selected=[];
+ let turns=0,reviews=0;
+ deps.search=async()=>[castle,substitute];
+ deps.applicationFallback=true;
+ deps.reviewPlan=async()=>{reviews++;throw llmPlanningAdapterError('provider_unavailable');};
+ deps.route=async({places})=>{
+  selected.push(places.map(p=>p.id));
+  return {accepted:true,geometryProvider:'graphhopper',statistics:{distanceMeters:6100},limitations:[]};
+ };
+ deps.interact=async history=>{
+  turns++;
+  if(turns===1)return {steps:[call('discover','search_places',{radiusMeters:4000,kinds:['castle']})]};
+  if(turns===2)return {steps:[call('first','route_itinerary',initial)]};
+  assert.equal(turns,3);
+  const feedback=history.find(step=>step.call_id==='first');
+  assert.equal(JSON.parse(feedback.result[0].text).error,'invalid_tool_arguments');
+  return {steps:[call('repair','route_itinerary',{placeIds:[mode==='corrected'?castle.id:substitute.id],requiredPlaceIds:[]})]};
+ };
+ const result=await createLLMFirstPlanningEndpoint(f.options)({...request,prompt:'Plan a loop that must visit Fixture Castle.'});
+ if(['duplicates','corrected'].includes(mode)){
+  assert.equal(result.statusCode,200,JSON.stringify(result.payload.error));
+  assert.deepEqual(result.payload.route.places.map(p=>p.id),[castle.id]);
+  assert.deepEqual(selected,[[castle.id]]);
+  assert.equal(reviews,1);
+ }else{
+  assert.equal(result.statusCode,422);
+  assert.equal(result.payload.error.code,'research_no_acceptable_route');
+  assert.equal(result.payload.route,undefined);
+  assert.equal(f.logs.at(-1).diagnosticReason,mode==='substituted'?'required_place_omitted':'required_place_unresolved');
+  assert.deepEqual(selected,[]);
+  assert.equal(reviews,0);
+ }
+ assert.equal(turns,['corrected','substituted'].includes(mode)?3:2);
+});
+
+for(const mode of ['duplicate retry ID','shared repair'])test('tool argument repair identities: '+mode,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
+ const invalidSearch=call('bad-search','search_places',{radiusMeters:99,kinds:['viewpoint']});
+ const invalidResolve=call('bad-resolve','resolve_named_place',{name:'Mapped hill',radiusMeters:99});
+ let turns=0,searches=0,resolutions=0;
+ const search=deps.search;
+ deps.search=async args=>{searches++;return search(args);};
+ deps.resolve=async()=>{resolutions++;return {state:'no_match_in_region'};};
+ deps.interact=async history=>{
+  turns++;
+  if(turns===1)return {steps:[invalidSearch,invalidResolve]};
+  assert.equal(turns,2);
+  const repairs=history.filter(step=>step.type==='function_result');
+  assert.deepEqual(repairs.map(step=>step.call_id),[invalidSearch.id,invalidResolve.id]);
+  const results=repairs.map(step=>JSON.parse(step.result[0].text));
+  assert.deepEqual(results.map(r=>r.reason),['search_schema','resolve_schema']);
+  assert.match(results[1].instruction,/optionally a boolean required/);
+  return {steps:[
+   call(mode==='duplicate retry ID'?invalidSearch.id:'valid-search','search_places',{radiusMeters:4000,kinds:['viewpoint']}),
+   call('still-invalid','resolve_named_place',invalidResolve.arguments)
+  ]};
+ };
+ const result=await createLLMFirstPlanningEndpoint(f.options)(request);
+ assert.equal(result.statusCode,503);
+ assert.match(result.payload.error.message,/intended distance/);
+ assert.doesNotMatch(result.payload.error.message,/specific start/);
+ assert.equal(f.logs.at(-1).diagnosticCode,'invalid_tool_arguments');
+ assert.equal(f.logs.at(-1).diagnosticReason,mode==='duplicate retry ID'?'duplicate_id':'resolve_schema');
+ assert.equal(turns,2);
+ assert.equal(searches,mode==='duplicate retry ID'?0:1);
+ assert.equal(resolutions,0);
+});
+
+for(const mode of ['required omission','review reservation','hard limit','hard limit without a candidate','model unfinished','detour'])test('terminal loop response follows the last failure: '+mode,async()=>{
+ const f=fixture(),deps=f.options.dynamicResearchDependencies;
+ const castle=mappedPlace(1,point(57.21,-4.7));
+ const substitute=mappedPlace(2,point(57.21,-4.68));
+ deps.search=async()=>[castle,substitute];
+ const interact=deps.interact;
+ deps.interact=async history=>{
+  const before=f.counts().turn;
+  const response=await interact(history);
+  if(before===1&&mode==='required omission')response.steps[0].arguments.requiredPlaceIds=[castle.id];
+  if(mode==='review reservation'&&before===2)
+   return {steps:[{type:'function_call',id:'duplicate-itinerary',name:'route_itinerary',arguments:{placeIds:[castle.id]}}]};
+  if(mode==='review reservation'&&before===3)deps.reviewPlan=async()=>assert.fail('review had no reservation');
+  if((mode==='review reservation'?before===3:before===2)&&mode!=='model unfinished'&&mode!=='detour')
+   return {steps:[{type:'function_call',id:'replacement',name:'route_itinerary',arguments:{placeIds:[substitute.id]}}]};
+  return response;
+ };
+ let routes=0;
+ deps.route=async()=>({accepted:false,reasonCode:++routes===1?
+  (mode==='model unfinished'?'soft_distance_deviation':'excessive_detour'):'hard_constraint_exceeded'});
+ if(mode==='hard limit without a candidate')deps.routeCandidates=async(args,{reserveCandidate,onCandidate})=>{
+  if(routes===1)return {accepted:false,reasonCode:'hard_constraint_exceeded',circuitEvidence:{candidateCount:0}};
+  reserveCandidate(args.places);
+  const measured=await deps.route(args);
+  onCandidate(args.places,measured);
+  return measured;
+ };
+ if(mode==='review reservation')f.options.env={...env,DYNAMIC_RESEARCH_MAX_GENERATIONS:'4'};
+ if(mode==='hard limit')f.options.env={...env,DYNAMIC_RESEARCH_MAX_ROUTES:'2'};
+ const result=await createLLMFirstPlanningEndpoint(f.options)(request);
+ assert.equal(result.statusCode,mode==='model unfinished'?503:422);
+ assert.equal(result.payload.route,undefined);
+ if(mode==='detour')assert.match(result.payload.error.message,/different distance.*one-way route/);
+ else assert.doesNotMatch(result.payload.error.message,/one-way route/);
+ if(mode==='required omission')assert.equal(f.logs.at(-1).diagnosticReason,'required_place_omitted');
+ if(mode==='review reservation')assert.equal(f.logs.at(-1).diagnosticReason,'review_reservation');
+ if(mode.startsWith('hard limit'))assert.equal(f.logs.at(-1).diagnosticRouteReason,'hard_constraint_exceeded');
+ if(mode==='model unfinished')assert.equal(f.logs.at(-1).diagnosticCode,'model_did_not_finish_route');
 });
 
 for(const mode of ['corrected','repeated','generation cap'])test('Lüneburg search arguments: '+mode,async()=>{
@@ -176,7 +344,10 @@ for(const mode of ['corrected','repeated','generation cap'])test('Lüneburg sear
  }else{
   assert.equal(result.statusCode,mode==='repeated'?503:422);
   assert.equal(result.payload.error.code,mode==='repeated'?'research_unavailable':'research_budget_exhausted');
-  if(mode==='repeated')assert.match(result.payload.error.message,/konkreten Startpunkt/);
+  if(mode==='repeated'){
+   assert.match(result.payload.error.message,/gewünschten Distanz/);
+   assert.doesNotMatch(result.payload.error.message,/Startpunkt/);
+  }
   assert.equal(searches,0);
   assert.equal(routes,0);
  }

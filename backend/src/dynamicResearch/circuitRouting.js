@@ -347,17 +347,25 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       }
       if(!candidate.legRepair&&!reserve(candidate.stops))break;
       attemptedKeys.add(candidate.key);
-      let measured;
+      let measured,providerFailure;
       // A repaired route is checked from its stitched GraphHopper pieces, without another call.
       const measure=candidate.legRepair?createDynamicItineraryRouter({provider:{route:async()=>structuredClone(candidate.legRepair.response)}}):route;
       try{measured=await measure({request,places:candidate.stops,...(candidate.roundTrip?{roundTrip:candidate.roundTrip}:{}),
         ...(candidate.legRepair?.insertedMeters?{insertedRoundTripMeters:candidate.legRepair.insertedMeters}:{})},{signal});}
       catch(error) {
-        if(best && !signal?.aborted && ['routing_unavailable','route_timed_out','routing_rate_limited','research_budget_exhausted'].includes(error.code))return best.result;
-        if(tryingWaterfall&&!signal?.aborted&&['routing_unavailable','route_timed_out','routing_rate_limited'].includes(error.code))break;
+        const transient=['routing_unavailable','route_timed_out','routing_rate_limited'].includes(error?.code);
+        if(transient)providerFailure=error.code;
+        if(!signal?.aborted) {
+          if(best&&(transient||error?.code==='research_budget_exhausted'))return best.result;
+          // An optional circuit probe cannot displace a measured loop rejection.
+          const measuredLoopFailure=loop&&attempts.length>0&&(
+            ['excessive_backtracking','excessive_detour','loop_shape_invalid'].includes(last.reasonCode)||
+            last.unreachedPlaceIds?.length);
+          if(transient&&(tryingWaterfall||measuredLoopFailure))break;
+        }
         throw error;
       }
-      finally{onCandidate?.(candidate.stops,measured);}
+      finally{onCandidate?.(candidate.stops,measured,providerFailure);}
       if(signal?.aborted)throw cancelled();
       if(typeof measured?.accepted!=='boolean')throw new TypeError('invalid_route_evaluation');
       // A rejected repair says nothing about the itinerary the model chose: keep its own result.

@@ -143,10 +143,15 @@ test('continuation preserves consumed operator result and enforces remaining10/3
    const saved=JSON.parse(stored),pass=['complete','multistep_complete'].includes(scenario);assert.equal(result.acceptancePass,pass,stored);
    assert.ok(!JSON.stringify(saved.diagnostics).includes('PRIVATE_'));assert.ok(!JSON.stringify(saved.diagnostics).includes('SYNTHETIC_SIGNATURE'));
    if(failures[scenario]){
-    const [code,stage,reason]=failures[scenario],diagnostic=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');
-    assert.equal(saved.planningResponse.error.code,scenario==='unexpected_exception'?'internal_failure':'research_unavailable');
-    assert.equal(diagnostic.diagnosticCode,code,stored);assert.equal(diagnostic.diagnosticStage,stage,stored);assert.equal(diagnostic.diagnosticReason,reason,stored);
     const repairedArguments=['bad_arguments','bad_resolution'].includes(scenario);
+    // The continuation grant still allows a second selection turn, but its
+    // remaining calls are reserved for routing and finalization by then.
+    const [code,stage,reason]=repairedArguments
+      ?['research_budget_exhausted','planner_tool_validation','selection_lookup_reserve']
+      :failures[scenario];
+    const diagnostic=saved.diagnostics.find(d=>d.event==='llm_first_planning_completed');
+    assert.equal(saved.planningResponse.error.code,repairedArguments?'research_budget_exhausted':scenario==='unexpected_exception'?'internal_failure':'research_unavailable');
+    assert.equal(diagnostic.diagnosticCode,code,stored);assert.equal(diagnostic.diagnosticStage,stage,stored);assert.equal(diagnostic.diagnosticReason,reason,stored);
     if(repairedArguments)assert.equal(turns,2);
     assert.equal(diagnostic.diagnosticCount_routes,0);assert.equal(result.graphhopper,1);assert.equal(result.google,repairedArguments?5:scenario==='observed_four_turn_failure'?7:4);assert.equal(quality,0);assert.equal(images,0);
     assert.equal(saved.researchMetadata[0].queryCount,2);assert.equal(saved.researchMetadata[0].sourceCount,7);assert.equal(saved.researchMetadata[0].supportCount,7);assert.equal(saved.researchMetadata[0].attributionBytes,4747);assert.equal(saved.researchMetadata[1].readCount,3);assert.equal(saved.researchMetadata[1].sourceCount,2);assert.equal(saved.researchMetadata[1].totalTokens,11982);
