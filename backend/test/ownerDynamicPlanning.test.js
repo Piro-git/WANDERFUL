@@ -171,7 +171,9 @@ for(const throwingLogger of [false,true])test(`private intent logs the final saf
   assert.equal(calls,1);assert.equal(events.filter(e=>e[0]==='reserve').length,1);assert.equal(events.filter(e=>e[0]==='release').length,1);
   assert.ok(!JSON.stringify(result).includes('diagnostic'));assert.ok(!JSON.stringify([...logs,result]).includes(privateValue));
   if(!throwingLogger){
-    assert.equal(logs.length,2);
+    assert.equal(logs.length,3);
+    assert.deepEqual(logs[1],{event:'provider_call_usage',provider:'google',phase:'intent',call:'primary',outcome:'no_response',
+      inputTokens:null,outputTokens:null,thoughtTokens:null,searchQueries:0,searchCalls:0});
     assert.deepEqual(logs.at(-1),{event:'owner_provider_attempt_failed',provider:'google',phase:'intent',diagnosticIntentReason:'transport_error',
       diagnosticIntentResponseLimitBytes:65536,diagnosticIntentDeadlineMs:24000,diagnosticCode:'intent_unavailable',diagnosticStage:'intent_http'});
   }

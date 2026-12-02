@@ -129,7 +129,7 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         const conditions = options.dynamicResearchDependencies?.conditions ?? createConditionLookup({fetchImpl:options.fetchImpl,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT});
         const currentInformation = options.dynamicResearchDependencies?.currentInformation ??
           (options.dynamicResearchDependencies === undefined && env.DYNAMIC_WEB_RESEARCH_ENABLED === "true"
-            ? createCurrentInformationDependency({env,fetchImpl:options.fetchImpl}) : undefined);
+            ? createCurrentInformationDependency({env,fetchImpl:options.fetchImpl,logger}) : undefined);
         const payload = await recheckConditions(request,conditions,{signal:context.signal,currentInformation});
         resultState = "checked";
         return {statusCode:200,payload};

@@ -184,11 +184,11 @@ export function generateContentResponseSummary(payload){
  attributionBytes:html===undefined?0:typeof html==='string'&&Buffer.byteLength(html)<=65536?Buffer.byteLength(html):null,
  totalTokens:Number.isSafeInteger(n)&&n>=0&&n<=1000000?n:null});
 }
-export function createGenerateContentWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse}){
+export function createGenerateContentWebResearch({apiKey,model,fetchImpl=globalThis.fetch,observeResponse,logger,phase='web'}){
  if(typeof apiKey!=='string'||!apiKey.trim()||model!=='gemini-3.8-flash')throw new TypeError('research_configuration_missing');
  return async(request,{signal,reserveGeneration=()=>true}={})=>{
   const original={role:'user',parts:[{text:buildWebResearchInput(request)}]};
-  const interact=async(contents,readOnly=false)=>{const payload=await fetchBoundedJson({url:new URL(GENERATE_CONTENT_RESEARCH_URL),fetchImpl,signal,init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},body:JSON.stringify(generateContentResearchBody(contents,{readOnly}))},deadlineMs:60000,maximumDeadlineMs:60000,maximumAttempts:1,maximumResponseBytes:262144,maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});try{observeResponse?.(generateContentResponseSummary(payload));}catch{}return payload;};
+  const interact=async(contents,readOnly=false)=>{const payload=await fetchBoundedJson({providerUsage:{logger,phase,protocol:'generate_content',call:readOnly?'url_read':'search',searchEnabled:!readOnly},url:new URL(GENERATE_CONTENT_RESEARCH_URL),fetchImpl,signal,init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},body:JSON.stringify(generateContentResearchBody(contents,{readOnly}))},deadlineMs:60000,maximumDeadlineMs:60000,maximumAttempts:1,maximumResponseBytes:262144,maximumErrorResponseBytes:8192,setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});try{observeResponse?.(generateContentResponseSummary(payload));}catch{}return payload;};
   const first=await stage('web_generate_http',()=>interact([original]));
   const partial=await stage('web_generate_validation',()=>parseGenerateContentGrounding(first,{requireRead:false}));
   const urls=[...new Set(partial.blocks.flatMap(b=>b.citations.map(c=>c.url)))];
