@@ -45,6 +45,7 @@ Size of the outing
   - Ranges: "10–15 km" → 12.5, "2-3 h" → 150. Also set the upper end as the maximum below.
   - Clear everyday phrases: "kurze/kleine Runde", "short walk" → 5 km for hiking; "Feierabendrunde", "after work" → 90 min; "halber Tag", "half day" → 210 min; "Tagestour", "full day" → 360 min; "ein paar Stunden", "a few hours" → 180 min.
   - A duration alone is valid: leave targetDistanceKm null.
+- durationDays: the number of days when the user plainly asks to spread the trip over more than one day ("3 Tage", "über drei Tage", "den Rennsteig in 3 Tagen", "3-day hike", "Mehrtageswanderung", "with two overnight stays"). Use 2 when they ask for several days without a number. Null for anything of one day or less (Tagestour, Tageswanderung, day hike, a weekend outing without overnight wording) and for a date: "in 3 Tagen" / "in three days" that says when the trip starts ("in 3 Tagen eine Runde ab Ilsenburg") is not a length. For a multi-day trip, leave targetDurationMinutes null unless the user gives a time per day.
 - understanding.maximumDistanceKm / maximumDurationMinutes / maximumElevationGainMeters: only for an upper limit the user states ("höchstens", "maximal", "nicht mehr als", "unter", "bis zu", "at most", "no more than", "max", or the top of a range). Otherwise null.
 
 Character of the outing
@@ -101,6 +102,10 @@ Examples (other fields null or empty):
 → hiking, pointToPoint, start "Kinlochleven", end "Fort William", desiredFeatures ["water"], understanding: namedTrails ["West Highland Way"], wishes ["pub"], wishKinds ["waterfall", "food"], summary "Hike on the West Highland Way from Kinlochleven to Fort William with a waterfall and a pub."
 9. "Ich will unbedingt einen Wasserfall sehen, 12 km Runde ab Ilsenburg, darf ruhig steil sein"
 → hiking, loop, start "Ilsenburg", targetDistanceKm 12, difficulty "hard", desiredFeatures ["water"], avoidFeatures [], understanding: wishKinds ["waterfall"], requiredWishKinds ["waterfall"], summary "Anspruchsvolle 12-km-Rundwanderung ab Ilsenburg, auf jeden Fall mit Wasserfall."
+10. "Den Harzer Hexenstieg in 4 Tagen wandern"
+→ hiking, routeType null, all locations null, durationDays 4, understanding: namedTrails ["Harzer Hexenstieg"], confidence 0.35, summary "Viertägige Wanderung auf dem Harzer Hexenstieg – Start und Ziel fehlen noch."
+11. "In 3 Tagen eine 15 km Runde ab Ilsenburg"
+→ hiking, loop, start "Ilsenburg", targetDistanceKm 15, durationDays null, summary "15-km-Rundwanderung ab Ilsenburg."
 `.trim();
 
 const ALLOWED_ACTIVITY_TYPES = new Set(["hiking", "trailRunning", "biking"]);
@@ -715,6 +720,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   const routeType = enumOrNull(repairedIntent.routeType, ALLOWED_ROUTE_TYPES);
   const targetDistanceKm = saneNumberOrNull(repairedIntent.targetDistanceKm, 0.1, 300);
   const targetDurationMinutes = saneNumberOrNull(repairedIntent.targetDurationMinutes, 5, 10080);
+  const durationDays = multiDayCountOrNull(repairedIntent.durationDays, rawPrompt);
 
   let confidence = saneNumberOrNull(repairedIntent.confidence, 0, 1);
   if (confidence === null) {
@@ -778,6 +784,9 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     regionQuery,
     targetDistanceKm: capped(targetDistanceKm, understanding.maximumDistanceKm),
     targetDurationMinutes: capped(targetDurationMinutes, understanding.maximumDurationMinutes),
+    // Present only on multi-day requests, so every other intent and its receipts are
+    // unchanged. Apps that predate the field ignore it.
+    ...(durationDays === null ? {} : { durationDays }),
     difficulty: enumOrNull(repairedIntent.difficulty, ALLOWED_DIFFICULTIES),
     desiredFeatures: uniqueAllowed(repairedIntent.desiredFeatures, ALLOWED_DESIRED_FEATURES),
     avoidFeatures: uniqueAllowed(repairedIntent.avoidFeatures, ALLOWED_AVOID_FEATURES),
@@ -1037,6 +1046,7 @@ function mockIntent(request) {
     regionQuery,
     targetDistanceKm,
     targetDurationMinutes,
+    durationDays: statedDurationDays(normalized),
     difficulty: /\b(entspannt|entspannte|entspannten|relaxed|leicht|easy)\b/.test(normalized)
       ? "easy"
       : null,
@@ -1324,6 +1334,39 @@ function firstNumberBefore(text, units) {
   const unitPattern = units.join("|");
   const match = text.match(new RegExp(`(\\d+(?:[,.]\\d+)?)\\s*(?:${unitPattern})\\b`, "i"));
   return match ? Number(match[1].replace(",", ".")) : null;
+}
+
+const DAY_TRIP_PATTERN = /(?:^|[^\p{L}\p{N}])(?:tagestour\p{L}*|tageswanderung\p{L}*|tagesausflug\p{L}*|eintägig\p{L}*|(?<!(?:\p{N}|two|three|four|five|six|seven|eight|nine|ten|multi|several)[ -]?)day[ -]?(?:hike|trip)\p{L}*|one[ -]day|1[ -]?(?:tag|day))(?=$|[^\p{L}\p{N}])/iu;
+const DAY_NUMBER_WORDS = Object.freeze({
+  zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10,
+  two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10
+});
+
+/// The model's day count, kept only as a whole number of at least two days and dropped
+/// when the user plainly asked for a single day.
+export function multiDayCountOrNull(value, rawPrompt) {
+  const days = saneNumberOrNull(value, 2, 30);
+  if (days === null) return null;
+  if (DAY_TRIP_PATTERN.test(cleanString(rawPrompt))) return null;
+  return Math.round(days);
+}
+
+/// Deterministic day count for the local rule parser, mirrored by the app's
+/// MultiDayPromptReading. "in 3 Tagen" / "in 3 days" can name a date, not a length, so it
+/// never counts here.
+export function statedDurationDays(normalized) {
+  if (typeof normalized !== "string" || DAY_TRIP_PATTERN.test(normalized)) return null;
+  const numberWords = Object.keys(DAY_NUMBER_WORDS).join("|");
+  const counted = normalized.match(new RegExp(
+    `(?:^|[^\\p{L}\\p{N}])(?<!\\b(?:in|nächsten|kommenden|vor|next) )(\\d{1,2}|${numberWords})[ -]?(?:tage|tagen|tages\\p{L}*|tägig\\p{L}*|days?)(?=$|[^\\p{L}\\p{N}])`,
+    "iu"
+  ));
+  if (counted) {
+    const days = DAY_NUMBER_WORDS[counted[1]] ?? Number(counted[1]);
+    if (days >= 2 && days <= 30) return days;
+    return null;
+  }
+  return /(?:^|[^\p{L}\p{N}])(?:mehrtägig\p{L}*|mehrtages\p{L}*|mehrere tage\p{L}*|multi[ -]?day\p{L}*|several days|multiple days)(?=$|[^\p{L}\p{N}])/iu.test(normalized) ? 2 : null;
 }
 
 function durationMinutes(text) {

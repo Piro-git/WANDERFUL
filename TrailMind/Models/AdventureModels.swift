@@ -2087,13 +2087,17 @@ struct IntentUnderstanding: Hashable, Sendable {
     let bikeType: BikeType?
     /// Whether the intent response classified the ride as assisted. Nil when the response omitted it.
     let bikeAssist: Bool?
+    /// Days the user asked to spread the trip over, from the intent step's `durationDays`.
+    /// Only 2…30; nil when the request is for one day or less, or the response predates it.
+    /// A request, never a plan: no stages exist until the multi-day flow has planned them.
+    let requestedDays: Int?
 
     init(summary: String? = nil, mustVisitPlaces: [String] = [], companions: [Companion] = [],
          wishes: [String] = [], wishKinds: [WishKind] = [], requiredWishKinds: [WishKind] = [],
          namedTrails: [String] = [],
          maximumDistanceKm: Double? = nil, maximumDurationMinutes: Double? = nil,
          maximumElevationGainMeters: Double? = nil,
-         bikeType: BikeType? = nil, bikeAssist: Bool? = nil) {
+         bikeType: BikeType? = nil, bikeAssist: Bool? = nil, requestedDays: Int? = nil) {
         self.summary = summary
         self.mustVisitPlaces = mustVisitPlaces
         self.companions = companions
@@ -2106,6 +2110,7 @@ struct IntentUnderstanding: Hashable, Sendable {
         self.maximumElevationGainMeters = maximumElevationGainMeters
         self.bikeType = bikeType
         self.bikeAssist = bikeAssist
+        self.requestedDays = requestedDays.flatMap { MultiDayPromptReading.dayRange.contains($0) ? $0 : nil }
     }
 
     var hasPlanningDetails: Bool {

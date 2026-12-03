@@ -737,6 +737,17 @@ private struct RemoteAdventureIntentResponse: Decodable {
     // Optional: older backends return neither; unknown bike types are skipped, never guessed.
     let bikeType: String?
     let bikeAssist: Bool?
+    // Optional: present only on multi-day readings; older backends never send it.
+    let durationDays: LenientNumber?
+
+    /// A value that must never fail the whole reading: anything but a number reads as absent.
+    struct LenientNumber: Decodable {
+        let value: Double?
+
+        init(from decoder: Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(Double.self)
+        }
+    }
 
     /// Optional so older backends without the understanding step stay compatible.
     struct RemoteUnderstanding: Decodable {
@@ -751,7 +762,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
         let maximumDurationMinutes: Double?
         let maximumElevationGainMeters: Double?
 
-        func intentUnderstanding(bikeType: IntentUnderstanding.BikeType? = nil, bikeAssist: Bool? = nil) -> IntentUnderstanding {
+        func intentUnderstanding(bikeType: IntentUnderstanding.BikeType? = nil, bikeAssist: Bool? = nil,
+                                 requestedDays: Int? = nil) -> IntentUnderstanding {
             IntentUnderstanding(
                 summary: Self.text(summary, maximumLength: 200),
                 mustVisitPlaces: Self.texts(mustVisitPlaces, count: 3, maximumLength: 80),
@@ -765,7 +777,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
                 maximumDurationMinutes: Self.bounded(maximumDurationMinutes, 10...1_440),
                 maximumElevationGainMeters: Self.bounded(maximumElevationGainMeters, 10...5_000),
                 bikeType: bikeType,
-                bikeAssist: bikeAssist
+                bikeAssist: bikeAssist,
+                requestedDays: requestedDays
             )
         }
 
@@ -829,10 +842,23 @@ private struct RemoteAdventureIntentResponse: Decodable {
             transportMode: transportModeValue(),
             preferenceExplicitness: RoutePromptParser()
                 .hikingPreferenceExplicitness(in: fallbackRawPrompt),
-            understanding: understanding?.intentUnderstanding(
-                bikeType: biking ? bikeType.flatMap(IntentUnderstanding.BikeType.init(rawValue:)) : nil,
-                bikeAssist: biking ? bikeAssist : nil
-            )
+            understanding: understandingValue(biking: biking)
+        )
+    }
+
+    private func understandingValue(biking: Bool) -> IntentUnderstanding? {
+        let requestedDays = durationDays?.value.flatMap { $0.isFinite ? Int($0.rounded()) : nil }
+            .flatMap { MultiDayPromptReading.dayRange.contains($0) ? $0 : nil }
+        // A day count alone still has to reach the planner, even without an understanding step.
+        let remote = understanding ?? (requestedDays == nil ? nil : RemoteUnderstanding(
+            summary: nil, mustVisitPlaces: nil, companions: nil, wishes: nil, wishKinds: nil,
+            requiredWishKinds: nil, namedTrails: nil, maximumDistanceKm: nil,
+            maximumDurationMinutes: nil, maximumElevationGainMeters: nil
+        ))
+        return remote?.intentUnderstanding(
+            bikeType: biking ? bikeType.flatMap(IntentUnderstanding.BikeType.init(rawValue:)) : nil,
+            bikeAssist: biking ? bikeAssist : nil,
+            requestedDays: requestedDays
         )
     }
 
@@ -1001,6 +1027,10 @@ enum IntentClarificationQuestion {
     nonisolated static let missingEnd = "Where do you want to go?"
     nonisolated static let ambiguousRouteType = "Should this be a loop or a route to a destination?"
     nonisolated static let vagueArea = "Which area should I plan around?"
+    nonisolated static let multiDayStart = "Where should the multi-day tour start?"
+    nonisolated static let multiDayEnd = "Where should the multi-day tour end?"
+    /// Shown under a multi-day question, so the user sees how the request is being read.
+    nonisolated static let multiDaySupportingText = "Multi-day tours run from a start to a different destination, with mapped places to stay where available."
 }
 
 struct IntentValidationResult: Sendable {
@@ -1258,6 +1288,14 @@ struct IntentValidationService: Sendable {
         let missingStart = missingFields.contains(.startLocationQuery)
         let missingRegion = missingFields.contains(.regionQuery)
         let missingEnd = missingFields.contains(.endLocationQuery)
+
+        // One question per missing place, worded so the user sees the request is read as
+        // a multi-day tour (start first, as the clarification order asks for it first).
+        if intent.routeType == .multiDay, missingStart || missingEnd {
+            return missingStart
+                ? ("missingMultiDayStart", IntentClarificationQuestion.multiDayStart, .missingPointToPointStart)
+                : ("missingMultiDayEnd", IntentClarificationQuestion.multiDayEnd, .missingPointToPointEnd)
+        }
 
         if missingStart, missingEnd {
             return (

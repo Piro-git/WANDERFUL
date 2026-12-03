@@ -1123,10 +1123,15 @@ extension PlannerViewModel {
     /// can read as a loop to the summit, but a picked "Strecke" must stay point to point.
     /// A loop keeps no separate destination. A route with a destination reads a missing one
     /// from the prompt's own "von … nach/zum …" wording; validation asks if that fails too.
+    ///
+    /// Without a picked kind, a request that plainly asks for several days ("Rennsteig,
+    /// 3 Tage", "3-day hike") takes the same multi-day path as a picked "Mehrtägig"; the intent
+    /// step's day count decides, with a narrow reading of the words as the net under it.
     static func applying(
         _ choice: TrailRouteType?, to intent: AdventureIntent,
         pinnedStartName: String? = nil
     ) -> AdventureIntent {
+        let choice = choice ?? (requestedDays(in: intent) == nil ? nil : .multiDay)
         guard let choice, choice != intent.routeType || pinnedStartName != nil else { return intent }
         var preferenceExplicitness = intent.preferenceExplicitness
         var startLocationQuery = pinnedStartName ?? intent.startLocationQuery
@@ -1136,6 +1141,17 @@ extension PlannerViewModel {
            local.routeType != .loop, let localEnd = local.endLocationQuery, !localEnd.isEmpty {
             endLocationQuery = localEnd
             if startLocationQuery?.isEmpty ?? true { startLocationQuery = local.startLocationQuery }
+        }
+        var targetDurationMinutes = intent.targetDurationMinutes
+        if choice == .multiDay {
+            // A trail's name is not a place to start from ("auf dem Rennsteig" must not start on
+            // a street called Rennsteig); validation then asks for a real start.
+            if pinnedStartName == nil, let start = startLocationQuery,
+               intent.understanding?.namedTrails.contains(where: { Self.sameText($0, start) }) == true {
+                startLocationQuery = nil
+            }
+            // A whole trip's time is no per-route target, and planning accepts at most one day.
+            if let minutes = targetDurationMinutes, minutes > 1_440 { targetDurationMinutes = nil }
         }
         preferenceExplicitness.routeShape = .specified
         return AdventureIntent(
@@ -1148,15 +1164,30 @@ extension PlannerViewModel {
             endLocationQuery: endLocationQuery,
             regionQuery: intent.regionQuery,
             targetDistanceKm: intent.targetDistanceKm,
-            targetDurationMinutes: intent.targetDurationMinutes,
+            targetDurationMinutes: targetDurationMinutes,
             difficulty: intent.difficulty,
             desiredFeatures: intent.desiredFeatures,
             avoidFeatures: intent.avoidFeatures,
             mustHaveResearchExperiences: intent.mustHaveResearchExperiences,
+            preferredResearchExperiences: intent.preferredResearchExperiences,
+            maximumElevationGainMeters: intent.maximumElevationGainMeters,
             transportMode: intent.transportMode,
             preferenceExplicitness: preferenceExplicitness,
             understanding: intent.understanding
         )
+    }
+
+    /// Days the request asks to spread the trip over, or nil for one day or less.
+    static func requestedDays(in intent: AdventureIntent) -> Int? {
+        intent.understanding?.requestedDays ?? MultiDayPromptReading.requestedDays(in: intent.rawPrompt)
+    }
+
+    private static func sameText(_ lhs: String, _ rhs: String) -> Bool {
+        func folded(_ value: String) -> String {
+            value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return folded(lhs) == folded(rhs)
     }
 
     /// Research mode stops here; only the pre-existing unsupported-adapter path
@@ -2566,7 +2597,9 @@ private extension PlannerViewModel {
                         ?? validationResult.validationError?.localizedDescription
                         ?? IntentClarificationQuestion.vagueArea,
                     kind: kind,
-                    supportingText: nil,
+                    supportingText: pendingIntent.routeType == .multiDay
+                        ? IntentClarificationQuestion.multiDaySupportingText
+                        : nil,
                     locationCandidates: [],
                     allowsFreeText: true,
                     preparedAttempt: nil

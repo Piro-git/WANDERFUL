@@ -1789,4 +1789,51 @@ final class PlannerViewModelTests: XCTestCase {
             XCTAssertTrue(success.suggestions.allSatisfy { $0.route.isVerifiedRoutedResult })
         }
     }
+
+    /// Go/no-go #22: a typed multi-day request is asked about once per missing place, as a
+    /// multi-day tour, and then planned by the multi-day flow instead of a one-day loop.
+    func testTypedMultiDayRequestTakesTheMultiDayFlow() async throws {
+        let prompt = "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage"
+        let reading = AdventureIntent(
+            rawPrompt: prompt, parserSource: .remoteAI, confidence: 0.6, activityType: .hiking,
+            routeType: .loop, startLocationQuery: "Rennsteig", endLocationQuery: nil, regionQuery: nil,
+            targetDistanceKm: nil, targetDurationMinutes: 432, difficulty: nil,
+            desiredFeatures: [], avoidFeatures: [],
+            understanding: IntentUnderstanding(namedTrails: ["Rennsteig"], requestedDays: 3)
+        )
+        let geocoder = StubGeocodingService(coordinates: ["Ilsenburg": start, "Schierke": end])
+        let router = StubRoutingCoordinator(route: verifiedRoute(routeType: .multiDay))
+        let viewModel = makeViewModel(
+            geocodingService: geocoder,
+            routingCoordinator: router,
+            intentParsingProvider: FixedIntentParsingProvider(intent: reading)
+        )
+
+        viewModel.startPlanning(prompt: prompt)
+        await viewModel.generate()
+
+        let askStart = try XCTUnwrap(viewModel.currentClarification)
+        XCTAssertEqual(askStart.question, "Where should the multi-day tour start?")
+        XCTAssertEqual(askStart.supportingText, IntentClarificationQuestion.multiDaySupportingText)
+        XCTAssertEqual(askStart.kind, .location(.startLocationQuery))
+        XCTAssertEqual(askStart.intent.routeType, .multiDay)
+        XCTAssertTrue(geocoder.requests.isEmpty, "No street called Rennsteig is looked up.")
+        XCTAssertTrue(router.intents.isEmpty)
+
+        viewModel.answerClarification(.text("Ilsenburg"))
+        let askEnd = try XCTUnwrap(viewModel.currentClarification)
+        XCTAssertEqual(askEnd.question, "Where should the multi-day tour end?")
+        XCTAssertEqual(askEnd.kind, .location(.endLocationQuery))
+
+        viewModel.answerClarification(.text("Schierke"))
+        await viewModel.generate()
+
+        guard case let .suggestionsReady(success) = viewModel.state else {
+            return XCTFail("The answered multi-day tour must reach routing, got \(viewModel.state)")
+        }
+        XCTAssertEqual(router.intents.count, 1)
+        XCTAssertEqual(router.intents.first?.request.routeType, .multiDay)
+        XCTAssertNil(router.intents.first?.request.targetDistanceKm, "No loop distance is derived for a multi-day tour.")
+        XCTAssertEqual(success.suggestions.first?.route.routeType, .multiDay)
+    }
 }
