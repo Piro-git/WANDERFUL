@@ -71,22 +71,31 @@ Two reviews blocked the PR. Owner rule: ordinary day hikes must never behave wor
 
 ## Checks
 
-Run 2026-12-03 on the branch (based on `origin/main` 876927d, which had not moved):
+Round 2 (2026-12-04, branch on `origin/main` 876927d, which had not moved):
 
 - Backend, Node 22.22: `npm ci --ignore-scripts`; `npm run build` (589 files, no failures);
-  `npm test` 2,565 pass / 0 fail / 18 skipped; `routeAcceptance.test.js` 10/10;
-  `configure-research-app.js --check` verified.
-- iOS, iPhone 17 Pro simulator (iOS 26.5), `-parallel-testing-enabled NO`:
-  - Debug unit tests (`TrailMindTests`): 1,215 run, 3 skipped, 3 failures. These are the 3
-    known StoreKit simulator failures on main (`StoreKitCatalogTests` ×1,
-    `StoreKitTransactionLifecycleTests` ×2); no new failure.
-  - UI tests: `TrailMindCriticalPathUITests` (50) + `RouteStaysUITests` (3): 53 run, 0 failures.
-  - Release simulator build succeeded; `verify-release-artifact.sh simulator-app`: 45 passed,
-    0 failed.
-- Not run: other UI test classes (no planning-flow surface), physical iPhone, live backend.
+  `npm test` 2,587 tests: 2,569 pass / 0 fail / 18 skipped (round 1: 2,565 pass);
+  `routeAcceptance.test.js` 10/10; `configure-research-app.js --check` verified.
+- iOS Debug unit tests (`TrailMindTests`, iPhone 17 Pro simulator, iOS 26.5,
+  `-parallel-testing-enabled NO`) on the final code: 1,225 run, 3 skipped, 3 failures = the 3
+  known StoreKit simulator failures on main (`StoreKitCatalogTests` ×1,
+  `StoreKitTransactionLifecycleTests` ×2); no new failure.
+- UI tests, **incomplete**: `RouteStaysUITests` 3/3 passed; `TrailMindCriticalPathUITests`: 10
+  passed in a first run (code before the last small "one-day keeps the given start" change) and
+  2 visual-QA tests passed on the final code, while `testAppStoreVisualQAAtAccessibilityXXXLInDarkIncreasedContrastReducedMotion`
+  failed both times with "Timed out while synthesizing event" (a swipe), followed by
+  "(ipc/mig) server died". This happened while the Mac was overloaded (disk briefly full, then
+  load average 30–108, standard visual-QA tests taking 56 min instead of 56 s), so it reads as
+  an environment fault, not yet proven. The rest of the critical-path class did not run.
+- **Not completed:** Release simulator build (stalled in `actool` for 2 h under the same load)
+  and `verify-release-artifact.sh simulator-app`. Earlier this round's code compiled in Debug.
+- Round 1 results (before these fixes) are in the PR history.
 
 ## Remaining and next action
 
+- On a healthy Mac: Release simulator build, `verify-release-artifact.sh simulator-app` (45),
+  the full `TrailMindCriticalPathUITests` class (recheck the XXXL dark visual-QA test) and the
+  multi-day clarification by hand (label, "Start: X", "Plan a one-day route instead").
 - Owner review of the draft PR, then merge (backend deploys from `main`).
 - Next live go/no-go must verify on a real iPhone, production lane:
   1. #22 asks "Wo soll die mehrtägige Tour starten?" (not a 27 km loop), then the end, then
