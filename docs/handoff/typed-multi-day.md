@@ -1,8 +1,8 @@
 # Task handoff: typed multi-day requests
 
 - Task / branch: typed multi-day / `codex/typed-multi-day` (from `origin/main` 876927d)
-- Status: ready for review (draft PR); live go/no-go #22 not yet re-run
-- Last writer: local; active
+- Status: review findings fixed (draft PR); live go/no-go #22 not yet re-run
+- Last writer: local (review-fix round, 2026-12-04); active
 - Goal: owner decision 2026-12-03. A typed or spoken multi-day request (go/no-go #22,
   "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage") takes the existing multi-day flow
   (today only reachable through the route-type picker) instead of a silent one-day loop.
@@ -34,6 +34,40 @@
 - No day count travels to the planning request: the multi-day flow has no such field. The
   user's own words (and the existing "(mehrtägige Tour mit Übernachtung)" suffix) still reach
   the research planner. No stages are claimed anywhere.
+
+## Review round 2 (2026-12-04): what changed
+
+Two reviews blocked the PR. Owner rule: ordinary day hikes must never behave worse than on main.
+
+1. **No local override of remote readings.** `PlannerViewModel.requestedDays(in:)`: a `remoteAI`
+   parse is decided by the backend's `durationDays` alone; the local reader runs only for
+   `localRuleBased` parses (no remote reading). The local reader (`MultiDayPromptReading`) and
+   the backend rule parser (`statedDurationDays`) now require the days to describe the outing
+   itself ("3 Tage wandern", "3-tägige Wanderung", "Mehrtageswanderung", "3-day hike",
+   "multi-day trek"); a single-day veto ("Tagestour", "day hike", "1 Tag wandern", folded
+   umlauts: "eintagig") that ignores "1 Tag Pause"; never a decimal ("1.5 days" was read as 5).
+   Backend `multiDayCountOrNull` drops a model count unless the outing wording confirms it when
+   the reading is a loop or the days describe a stay/holiday, the past ("vor/seit N Tagen",
+   "N days ago", "die letzten N Tage"), a date ("in about N days"), weather/ticket/festival, or
+   "heute/today"; fractions never count. The model instruction gained these null examples.
+   Shared day-hike regression list: `DAY_HIKE_PROMPTS` (backend test) = `dayHikePrompts` (Swift).
+2. **#22 evidence kept.** `sanitizeIntent` clears a start/end that is only a grounded named trail
+   when `durationDays` is set, so the trail stays in `namedTrails`; day hikes are unchanged.
+   `backend/test/fixtures/goNoGo22SanitizedIntent.json` is the real endpoint output (stubbed
+   provider); the Swift planner test decodes that file through the production parsing stack.
+3. **Trip length is no route limit.** `ResearchPromptConstraints` sets aside "über drei Tage",
+   "over 3 days", "höchstens 3 Tage", "zwei Übernachtungen" before reading limits;
+   `ResearchLedPlanningContext` drops a duration bound > 1,440 min (contract maximum).
+4. **Route idea kind scoped to its attempt.** `startPlanning(prompt:routeType:)`; the example no
+   longer writes the shared picker; Start Over / a new request clears it.
+5. **No trap on `1e100`.** `MultiDayPromptReading.wholeDays` checks finiteness, wholeness and
+   2…30 on the Double before `Int(...)`.
+6. **UX.** Multi-day questions show a "Multi-day" label (not "One quick detail"), the end
+   question shows "Start: X", a plain secondary "Plan a one-day route instead" (only when the
+   words alone made it multi-day; plans the original one-day reading), and an end equal to the
+   start (by text, or resolving within 250 m) is asked again with a clear message.
+7. **Copy.** DE: "Mehrtägige Touren führen vom Start zu einem anderen Ziel. Übernachtungsorte
+   zeigen wir nur, wo sie kartiert sind." EN equivalent.
 
 ## Checks
 

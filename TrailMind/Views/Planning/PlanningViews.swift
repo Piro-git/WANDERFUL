@@ -7,6 +7,8 @@ enum PlanningAccessibilityID {
     static let clarificationQuestion = "planning.clarification.question"
     static let clarificationAnswer = "planning.clarification.answer"
     static let clarificationContinue = "planning.clarification.continue"
+    static let clarificationOneDayInstead = "planning.clarification.oneDayInstead"
+    static let clarificationGivenStart = "planning.clarification.givenStart"
     static let cancel = "generation.cancel"
     static let retry = "planning.retry"
     static let editPrompt = "planning.editPrompt"
@@ -277,6 +279,8 @@ struct PlanningClarificationView: View {
     let onSubmit: (PlannerViewModel.ClarificationAnswer) -> Void
     let onCancel: () -> Void
     let onEditPrompt: () -> Void
+    /// Offered only when the request's own words made it a multi-day tour.
+    var onPlanOneDay: (() -> Void)? = nil
     @State private var textAnswer = ""
     @State private var routeTypeSelection: TrailRouteType?
     @State private var selectedLocationCandidateID: String?
@@ -287,9 +291,23 @@ struct PlanningClarificationView: View {
                 ClarificationHeader(originalPrompt: clarification.originalPrompt)
 
                 VStack(alignment: .leading, spacing: 18) {
-                    Label("One quick detail", systemImage: "questionmark.bubble.fill")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(theme.moss)
+                    Group {
+                        if isMultiDay {
+                            // Two questions can follow (start, then end): name the tour, not "one" detail.
+                            Label("Multi-day", systemImage: "calendar")
+                        } else {
+                            Label("One quick detail", systemImage: "questionmark.bubble.fill")
+                        }
+                    }
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(theme.moss)
+
+                    if let multiDayStartName {
+                        Label("Start: \(multiDayStartName)", systemImage: "mappin.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.graphite)
+                            .accessibilityIdentifier(PlanningAccessibilityID.clarificationGivenStart)
+                    }
 
                     Text(locale.language.languageCode?.identifier == "de"
                          ? (clarification.germanQuestion ?? PlanningLocalizedCopy.string(clarification.question, locale: locale))
@@ -322,6 +340,17 @@ struct PlanningClarificationView: View {
                     .disabled(!canContinue)
                     .opacity(canContinue ? 1 : 0.45)
                     .accessibilityIdentifier(PlanningAccessibilityID.clarificationContinue)
+
+                    if let onPlanOneDay {
+                        Button("Plan a one-day route instead", action: onPlanOneDay)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.forest)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Plans this request as a route for one day, without the multi-day questions.")
+                            .accessibilityIdentifier(PlanningAccessibilityID.clarificationOneDayInstead)
+                    }
                 }
                 .trailCard()
 
@@ -429,6 +458,18 @@ struct PlanningClarificationView: View {
             }
             .accessibilityIdentifier(PlanningAccessibilityID.clarificationAnswer)
         }
+    }
+
+    private var isMultiDay: Bool {
+        clarification.intent.routeType == .multiDay
+    }
+
+    /// The start already given, shown on the multi-day end question.
+    private var multiDayStartName: String? {
+        guard isMultiDay, case .location(.endLocationQuery) = clarification.kind else { return nil }
+        let name = clarification.preparedAttempt?.selectedLocations[.startLocationQuery]?.name
+            ?? clarification.intent.startLocationQuery
+        return name.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
     }
 
     private var canContinue: Bool {

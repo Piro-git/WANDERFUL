@@ -1,30 +1,42 @@
 import Foundation
 
-/// Reads a plainly stated multi-day length from what the user typed or said, so a request such
-/// as "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage" reaches the multi-day flow instead of a
-/// one-day loop. The intent step's `durationDays` is the primary reading; this is the
-/// conservative net under it for answers without that field. It mirrors
-/// `statedDurationDays` in the backend's `parseIntent.js`.
+/// Reads a multi-day length from what the user typed or said, only when the words name the
+/// outing itself: "3 Tage wandern", "3-tägige Wanderung", "Mehrtageswanderung", "3-day hike",
+/// "multi-day trek". It mirrors `statedDurationDays` in the backend's `parseIntent.js`; keep both
+/// in step.
 ///
-/// Deliberately narrow: "in 3 Tagen" / "in 3 days" can name a date rather than a length, so it
-/// never counts here; a stated day trip ("Tagestour", "day hike") always wins; hours and
-/// distances never count.
+/// It is used only when no remote reading exists (the local fallback parser). A remote reading
+/// is decided by the intent step's `durationDays` alone, so "Wir sind 3 Tage im Harz, 12 km
+/// Runde" or "I hiked 3 days ago" never turn a day hike into a multi-day tour here.
+///
+/// Deliberately narrow: "in 3 Tagen" / "in 3 days" can name a date, so it never counts; a stated
+/// single day ("Tagestour", "day hike", "1 Tag wandern") always wins, while "1 Tag Pause" in a
+/// multi-day plan does not; hours, distances and fractions ("1.5 days") never count.
 enum MultiDayPromptReading {
     /// Day counts outside this range are not read as a multi-day length.
     static let dayRange = 2...30
 
-    /// The number of days the prompt plainly asks for, or nil when it does not ask for more
-    /// than one day. "Mehrtägig" or "multi-day" without a number reads as two, i.e. "at least two".
+    /// The number of days the prompt plainly asks the outing to take, or nil when it does not
+    /// ask for more than one day. "Mehrtägige Wanderung" without a number reads as two.
     static func requestedDays(in prompt: String) -> Int? {
-        let folded = prompt
-            .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-            .lowercased()
-        guard !folded.isEmpty, !matches(dayTripPattern, in: folded) else { return nil }
-        if let count = firstCapture(countedPattern, in: folded) {
-            guard let days = numberWords[count] ?? Int(count), dayRange.contains(days) else { return nil }
-            return days
+        let text = folded(prompt)
+        guard !text.isEmpty, !matches(singleDayPattern, in: text) else { return nil }
+        for pattern in countedOutingPatterns {
+            guard let token = firstCapture(pattern, in: text) else { continue }
+            return dayCount(token).flatMap { dayRange.contains($0) ? $0 : nil }
         }
-        return matches(severalDaysPattern, in: folded) ? dayRange.lowerBound : nil
+        guard matches(severalDaysOutingPattern, in: text) else { return nil }
+        let plain = firstCapture(plainDayCountPattern, in: text).flatMap(dayCount)
+        return plain.flatMap { dayRange.contains($0) ? $0 : nil } ?? dayRange.lowerBound
+    }
+
+    /// Whether a remote day count is a whole number of days in range. Checked before any
+    /// conversion, so a malformed value such as 1e100 or 2.6 is rejected instead of trapping
+    /// or being rounded into a day count.
+    static func wholeDays(_ value: Double?) -> Int? {
+        guard let value, value.isFinite, value == value.rounded(),
+              Double(dayRange.lowerBound) <= value, value <= Double(dayRange.upperBound) else { return nil }
+        return Int(value)
     }
 
     private static let numberWords: [String: Int] = [
@@ -32,21 +44,58 @@ enum MultiDayPromptReading {
         "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10
     ]
 
-    private static let dayTripPattern = regex(
-        #"(?<![\p{L}\p{N}])(?:tagestour\p{L}*|tageswanderung\p{L}*|tagesausflug\p{L}*|eintagig\p{L}*|"#
-        + #"(?<!(?:\p{N}|two|three|four|five|six|seven|eight|nine|ten|multi|several)[ -]?)day[ -]?(?:hike|trip)\p{L}*|"#
-        + #"one[ -]day|1[ -]?(?:tag|day))(?![\p{L}\p{N}])"#
+    private static func dayCount(_ token: String) -> Int? {
+        numberWords[token] ?? (token.count <= 2 ? Int(token) : nil)
+    }
+
+    /// Lower case, no diacritics, single spaces: "eintägig" and "eintagig" read alike.
+    private static func folded(_ prompt: String) -> String {
+        prompt
+            .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .lowercased()
+            .replacingOccurrences(of: "ß", with: "ss")
+            .replacingOccurrences(of: "’", with: "'")
+            .components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    private static let dayNumber = #"\d{1,2}|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|two|three|four|five|six|seven|eight|nine|ten"#
+    // A count stands alone: no letter, digit or decimal mark before it, and no decimal after it.
+    private static let dayCountGroup = #"(?<![\p{L}\p{N}.,])("# + dayNumber + #")(?![.,]\d)"#
+    // Words that make a day count describe something else: the past, a date, a stay.
+    private static let contextBefore = #"(?<!\b(?:in|vor|seit|letzten|vergangenen|nachsten|kommenden|next|past|last|within|innerhalb von|innerhalb) )"#
+    private static let outingNoun = #"[\p{L}-]*(?:wanderung|tour(?!ist)|trek|hike|hiking|walk|ride|riding|backpacking|bikepacking)\p{L}*"#
+    private static let outingVerb = #"(?:wandern|wandere|wandert|trekken|laufen|radeln|biken|pilgern|unterwegs)"#
+    private static let englishOutingVerb = #"(?<![\p{L}])(?:hike|hiking|walk|walking|trek|trekking|backpack\p{L}*|bikepack\p{L}*|ride|riding|cycle|cycling|bike|biking)"#
+    // Up to four plain words between a count and its verb ("3 Tage von Eisenach nach Blankenstein wandern").
+    private static let fillerWords = #"(?:\s(?!und\b|and\b|heute\b|today\b|aber\b|but\b)[\p{L}-]+){0,4}"#
+
+    private static let countedOutingPatterns: [NSRegularExpression?] = [
+        // "3-tägige Wanderung", "dreitägige Tour", "3-Tage-Rundtour", "3-day hike"
+        regex(contextBefore + dayCountGroup + #"(?:[ -]?tagig\p{L}*|-tages-?|\s?tages-|[ -]tage[ -]|[ -]days?[ -])\s?(?:[\p{L}-]+\s)?"# + outingNoun),
+        // "3 Tage wandern", "drei Tage auf dem Rennsteig wandern"
+        regex(contextBefore + dayCountGroup + #"\s?tage(?:\slang)?"# + fillerWords + #"\s"# + outingVerb + #"(?![\p{L}])"#),
+        // "hike for 5 days"
+        regex(englishOutingVerb + #"\s(?:for\s)?(?:about\s|around\s|roughly\s)?"# + dayCountGroup + #"\sdays(?!\s+ago)(?![\p{L}])"#),
+        // "3 days of hiking"
+        regex(contextBefore + dayCountGroup + #"\sdays\sof\s"# + englishOutingVerb)
+    ]
+
+    private static let severalDaysOutingPattern = regex(
+        #"(?<![\p{L}\p{N}])(?:mehrtagig\p{L}*\s(?:[\p{L}-]+\s)?"# + outingNoun + #"|mehrtages-?"# + outingNoun + "|"
+        + #"(?:multi|several|multiple)[ -]?day\s(?:[\p{L}-]+\s)?"# + outingNoun + "|"
+        + #"(?:mehrtagig|mehrere\stage)(?:\slang)?"# + fillerWords + #"\s"# + outingVerb + #"(?![\p{L}])|"#
+        + #"(?:several|multiple)\sdays\sof\s"# + englishOutingVerb + ")"
     )
 
-    // A number of days that is not a date: "in 3 Tagen", "in den nächsten 3 Tagen", "in 3 days".
-    private static let countedPattern = regex(
-        #"(?<![\p{L}\p{N}])(?<!\bin )(?<!\bnachsten )(?<!\bkommenden )(?<!\bvor )(?<!\bnext )"#
-        + #"(\d{1,2}|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|two|three|four|five|six|seven|eight|nine|ten)"#
-        + #"[ -]?(?:tage|tagen|tages\p{L}*|tagig\p{L}*|days?)(?![\p{L}\p{N}])"#
-    )
+    // A plain day count next to the several-days wording: "Mehrtägige Wanderung …, 3 Tage".
+    private static let plainDayCountPattern = regex(contextBefore + dayCountGroup + #"\s?(?:tage|days)(?![\p{L}])"#)
 
-    private static let severalDaysPattern = regex(
-        #"(?<![\p{L}\p{N}])(?:mehrtagig\p{L}*|mehrtages\p{L}*|mehrere tage\p{L}*|multi[ -]?day\p{L}*|several days|multiple days)(?![\p{L}\p{N}])"#
+    // A stated single day wins. "1 Tag Pause" in a multi-day plan is no single-day outing.
+    private static let singleDayPattern = regex(
+        #"(?<![\p{L}\p{N}])(?<!\p{N}-)(?:tagestour\p{L}*|tageswanderung\p{L}*|tagesausflug\p{L}*|eintagig\p{L}*|"#
+        + #"(?<!(?:\p{N}|two|three|four|five|six|seven|eight|nine|ten|multi|several|multiple)[ -]?)day[ -]?(?:hike|trip|tour|walk)\p{L}*|"#
+        + #"(?:1|one|ein|einen)[ -](?:tag|day)[ -]?(?:[\p{L}-]+\s)?"# + outingNoun + "|"
+        + #"(?:1|ein|einen)\stag(?:\slang)?\s"# + outingVerb + #"|(?:one|a)\sday\sof\s"# + englishOutingVerb + ")"
     )
 
     private static func regex(_ pattern: String) -> NSRegularExpression? {

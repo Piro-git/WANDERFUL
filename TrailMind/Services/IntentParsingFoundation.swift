@@ -847,8 +847,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
     }
 
     private func understandingValue(biking: Bool) -> IntentUnderstanding? {
-        let requestedDays = durationDays?.value.flatMap { $0.isFinite ? Int($0.rounded()) : nil }
-            .flatMap { MultiDayPromptReading.dayRange.contains($0) ? $0 : nil }
+        // Bounds and wholeness are checked on the Double first: Int(1e100) would trap.
+        let requestedDays = MultiDayPromptReading.wholeDays(durationDays?.value)
         // A day count alone still has to reach the planner, even without an understanding step.
         let remote = understanding ?? (requestedDays == nil ? nil : RemoteUnderstanding(
             summary: nil, mustVisitPlaces: nil, companions: nil, wishes: nil, wishKinds: nil,
@@ -1030,7 +1030,9 @@ enum IntentClarificationQuestion {
     nonisolated static let multiDayStart = "Where should the multi-day tour start?"
     nonisolated static let multiDayEnd = "Where should the multi-day tour end?"
     /// Shown under a multi-day question, so the user sees how the request is being read.
-    nonisolated static let multiDaySupportingText = "Multi-day tours run from a start to a different destination, with mapped places to stay where available."
+    nonisolated static let multiDaySupportingText = "Multi-day tours run from the start to a different destination. Places to stay are shown only where they are mapped."
+    /// Shown when the end given for a multi-day tour is the start's place again.
+    nonisolated static let multiDaySameEnd = "The destination has to be a different place from the start. Choose another destination."
 }
 
 struct IntentValidationResult: Sendable {

@@ -10,8 +10,8 @@ struct ResearchPromptConstraints: Equatable, Sendable {
     let requiresClarification: Bool
 
     init(prompt: String) {
-        let text = prompt.lowercased().replacingOccurrences(of: "’", with: "'")
-            .components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        let text = Self.withoutTripLength(prompt.lowercased().replacingOccurrences(of: "’", with: "'")
+            .components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " "))
         let distance = Self.limits(text, unit: #"km|kilometers?|kilometres?|kilometern?"#, duration: false)
         let duration = Self.limits(text, unit: #"hours?|hrs?|h|std\.?|stunden?|minutes?|mins?|minuten?|min"#, duration: true)
         let elevation = Self.limits(text, unit: #"höhenmetern?|hoehenmetern?|hm|m(?:eters?|etres?|etern?)?\s+(?:of\s+)?(?:ascent|elevation(?: gain)?|aufstieg)"#, duration: false)
@@ -47,6 +47,16 @@ struct ResearchPromptConstraints: Equatable, Sendable {
             return key
         }
     }
+
+    /// The length of the whole trip in days or nights ("über drei Tage", "over 3 days",
+    /// "höchstens 3 Tage", "zwei Nächte") is no per-route limit the research contract can carry,
+    /// and no unresolved limit either: it is set aside before limits are read, so a multi-day
+    /// request is not asked for a maximum distance or time it never meant.
+    private static func withoutTripLength(_ text: String) -> String {
+        text.replacingOccurrences(of: tripLengthPattern, with: " ; ", options: .regularExpression)
+    }
+
+    private static let tripLengthPattern = #"(?:\b(?:über|ueber|uber|over|for|für|fuer|in|within|innerhalb(?: von)?|at most|höchstens|hoechstens|maximal|max\.?|bis zu|up to|no more than|not more than|nicht mehr als|nicht länger als|mindestens|at least|ca\.?|circa|etwa|about|around|approximately|rund)\s+)*(?<![\p{L}\d.,])(?:\d+(?:[.,]\d+)?|ein(?:e[nmr]?)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|anderthalb|eineinhalb|one|two|three|four|five|six|seven|eight|nine|ten|mehrere|several|multiple)\s*-?\s*(?:tagen?|tages\p{L}*|tägig\p{L}*|days?|nächten?|naechten?|nights?|übernachtungen|uebernachtungen|overnight stays?)(?![\p{L}])"#
 
     // A bounded quantity grammar, not general intent understanding. Unknown numeric limits
     // and unsupported lower bounds must be clarified; soft targets remain the intent layer's job.

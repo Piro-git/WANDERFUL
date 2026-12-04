@@ -281,7 +281,8 @@ final class PlannerViewModelTests: XCTestCase {
         difficulty: RouteDifficulty? = nil,
         desired: [DesiredFeature] = [],
         avoid: [AvoidFeature] = [],
-        preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1 = .allSpecified
+        preferenceExplicitness: AdventureIntentPreferenceExplicitnessV1 = .allSpecified,
+        understanding: IntentUnderstanding? = nil
     ) -> AdventureIntent {
         AdventureIntent(
             rawPrompt: rawPrompt,
@@ -297,7 +298,8 @@ final class PlannerViewModelTests: XCTestCase {
             difficulty: difficulty,
             desiredFeatures: desired,
             avoidFeatures: avoid,
-            preferenceExplicitness: preferenceExplicitness
+            preferenceExplicitness: preferenceExplicitness,
+            understanding: understanding
         )
     }
 
@@ -1790,23 +1792,37 @@ final class PlannerViewModelTests: XCTestCase {
         }
     }
 
-    /// Go/no-go #22: a typed multi-day request is asked about once per missing place, as a
-    /// multi-day tour, and then planned by the multi-day flow instead of a one-day loop.
+    #if DEBUG
+    /// The exact payload the backend sends for go/no-go #22 (pinned by
+    /// backend/test/multiDayIntent.test.js), read through the production parsing stack.
+    private func goNoGo22Provider() throws -> RemoteWithLocalFallbackIntentParsingProvider {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("backend/test/fixtures/goNoGo22SanitizedIntent.json")
+        let payload = try Data(contentsOf: fixture)
+        return RemoteWithLocalFallbackIntentParsingProvider(remoteProvider: RemoteAIIntentParsingProvider(
+            baseURL: URL(string: "http://127.0.0.1:3000"),
+            authorizer: MultiDayTestAuthorizer(),
+            dataLoader: { _ in
+                (payload, HTTPURLResponse(url: URL(string: "http://127.0.0.1:3000/api/parse-intent")!,
+                                          statusCode: 200, httpVersion: nil, headerFields: nil)!)
+            }
+        ))
+    }
+
+    /// Go/no-go #22 with the real sanitized backend payload: the trail is no start, so the
+    /// multi-day flow asks for the start and then the end (showing the start), refuses an end
+    /// that is the start again, and then plans the multi-day tour.
     func testTypedMultiDayRequestTakesTheMultiDayFlow() async throws {
         let prompt = "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage"
-        let reading = AdventureIntent(
-            rawPrompt: prompt, parserSource: .remoteAI, confidence: 0.6, activityType: .hiking,
-            routeType: .loop, startLocationQuery: "Rennsteig", endLocationQuery: nil, regionQuery: nil,
-            targetDistanceKm: nil, targetDurationMinutes: 432, difficulty: nil,
-            desiredFeatures: [], avoidFeatures: [],
-            understanding: IntentUnderstanding(namedTrails: ["Rennsteig"], requestedDays: 3)
-        )
-        let geocoder = StubGeocodingService(coordinates: ["Ilsenburg": start, "Schierke": end])
+        // The start is looked up again after a refused end, so it answers twice.
+        let geocoder = StubGeocodingService(outcomes: [
+            "Ilsenburg": [.success(start), .success(start)], "Ilsenburg Bahnhof": [.success(start)], "Schierke": [.success(end)]
+        ])
         let router = StubRoutingCoordinator(route: verifiedRoute(routeType: .multiDay))
         let viewModel = makeViewModel(
             geocodingService: geocoder,
             routingCoordinator: router,
-            intentParsingProvider: FixedIntentParsingProvider(intent: reading)
+            intentParsingProvider: try goNoGo22Provider()
         )
 
         viewModel.startPlanning(prompt: prompt)
@@ -1817,6 +1833,9 @@ final class PlannerViewModelTests: XCTestCase {
         XCTAssertEqual(askStart.supportingText, IntentClarificationQuestion.multiDaySupportingText)
         XCTAssertEqual(askStart.kind, .location(.startLocationQuery))
         XCTAssertEqual(askStart.intent.routeType, .multiDay)
+        XCTAssertNil(askStart.intent.startLocationQuery, "The Rennsteig is the trail, not a start.")
+        XCTAssertEqual(askStart.intent.understanding?.namedTrails, ["Rennsteig"])
+        XCTAssertTrue(viewModel.canPlanOneDayInstead)
         XCTAssertTrue(geocoder.requests.isEmpty, "No street called Rennsteig is looked up.")
         XCTAssertTrue(router.intents.isEmpty)
 
@@ -1824,6 +1843,23 @@ final class PlannerViewModelTests: XCTestCase {
         let askEnd = try XCTUnwrap(viewModel.currentClarification)
         XCTAssertEqual(askEnd.question, "Where should the multi-day tour end?")
         XCTAssertEqual(askEnd.kind, .location(.endLocationQuery))
+        XCTAssertEqual(askEnd.intent.startLocationQuery, "Ilsenburg", "The end question shows the start already given.")
+
+        // The same place again is refused with a clear message, before any lookup.
+        viewModel.answerClarification(.text("ilsenburg "))
+        let askAgain = try XCTUnwrap(viewModel.currentClarification)
+        XCTAssertEqual(askAgain.question, "Where should the multi-day tour end?")
+        XCTAssertEqual(askAgain.supportingText, IntentClarificationQuestion.multiDaySameEnd)
+        XCTAssertNotEqual(askAgain.id, askEnd.id, "A fresh answer field.")
+        XCTAssertTrue(geocoder.requests.isEmpty)
+
+        // A different name that resolves to the start's place is asked again too.
+        viewModel.answerClarification(.text("Ilsenburg Bahnhof"))
+        await viewModel.generate()
+        let askAfterLookup = try XCTUnwrap(viewModel.currentClarification, "Got \(viewModel.state)")
+        XCTAssertEqual(askAfterLookup.kind, .location(.endLocationQuery))
+        XCTAssertEqual(askAfterLookup.supportingText, IntentClarificationQuestion.multiDaySameEnd)
+        XCTAssertTrue(router.intents.isEmpty)
 
         viewModel.answerClarification(.text("Schierke"))
         await viewModel.generate()
@@ -1835,5 +1871,113 @@ final class PlannerViewModelTests: XCTestCase {
         XCTAssertEqual(router.intents.first?.request.routeType, .multiDay)
         XCTAssertNil(router.intents.first?.request.targetDistanceKm, "No loop distance is derived for a multi-day tour.")
         XCTAssertEqual(success.suggestions.first?.route.routeType, .multiDay)
+        XCTAssertFalse(geocoder.requests.contains { $0.query == "Rennsteig" })
+    }
+
+    /// #22 declined as a tour after giving a start: the one-day reading plans from that start.
+    func testGoNoGo22CanBecomeAOneDayRouteFromTheGivenStart() async throws {
+        let geocoder = StubGeocodingService(coordinates: ["Ilsenburg": start])
+        let router = StubRoutingCoordinator(route: verifiedRoute(routeType: .loop))
+        let viewModel = makeViewModel(
+            geocodingService: geocoder, routingCoordinator: router, intentParsingProvider: try goNoGo22Provider()
+        )
+        viewModel.startPlanning(prompt: "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage")
+        await viewModel.generate()
+        viewModel.answerClarification(.text("Ilsenburg"))
+        XCTAssertEqual(viewModel.currentClarification?.question, "Where should the multi-day tour end?")
+        XCTAssertTrue(viewModel.canPlanOneDayInstead)
+
+        viewModel.planOneDayInstead()
+        await viewModel.generate()
+
+        guard case .suggestionsReady = viewModel.state else {
+            return XCTFail("The one-day reading must plan from the given start, got \(viewModel.state)")
+        }
+        XCTAssertEqual(router.intents.first?.request.routeType, .loop)
+        XCTAssertEqual(geocoder.requests.map(\.query), ["Ilsenburg"])
+    }
+    #endif
+
+    func testAMultiDayQuestionCanPlanTheOneDayRouteInstead() async throws {
+        let prompt = "Mehrtägige Wanderung ab Ilsenburg"
+        let reading = makeIntent(
+            rawPrompt: prompt, routeType: .loop, end: nil, distance: 12,
+            understanding: IntentUnderstanding(requestedDays: 2)
+        )
+        let geocoder = StubGeocodingService(coordinates: ["Ilsenburg": start])
+        let router = StubRoutingCoordinator(route: verifiedRoute(routeType: .loop))
+        let viewModel = makeViewModel(
+            geocodingService: geocoder, routingCoordinator: router,
+            intentParsingProvider: FixedIntentParsingProvider(intent: reading)
+        )
+
+        viewModel.startPlanning(prompt: prompt)
+        await viewModel.generate()
+        let askEnd = try XCTUnwrap(viewModel.currentClarification)
+        XCTAssertEqual(askEnd.question, "Where should the multi-day tour end?")
+        XCTAssertTrue(viewModel.canPlanOneDayInstead)
+
+        viewModel.planOneDayInstead()
+        await viewModel.generate()
+
+        guard case .suggestionsReady = viewModel.state else {
+            return XCTFail("The one-day reading must plan as before, got \(viewModel.state)")
+        }
+        XCTAssertEqual(router.intents.first?.request.routeType, .loop)
+        XCTAssertEqual(router.intents.first?.request.targetDistanceKm, 12)
+        XCTAssertFalse(viewModel.canPlanOneDayInstead)
+    }
+
+    func testAPickedMultiDayKindOffersNoOneDayAction() async throws {
+        let reading = makeIntent(rawPrompt: "Wanderung ab Ilsenburg", routeType: .loop, end: nil)
+        let viewModel = makeViewModel(
+            geocodingService: StubGeocodingService(coordinates: [:]),
+            routingCoordinator: StubRoutingCoordinator(route: verifiedRoute(routeType: .multiDay)),
+            intentParsingProvider: FixedIntentParsingProvider(intent: reading)
+        )
+        viewModel.routeTypeChoice = .multiDay
+        viewModel.startPlanning(prompt: "Wanderung ab Ilsenburg")
+        await viewModel.generate()
+        XCTAssertEqual(viewModel.currentClarification?.question, "Where should the multi-day tour end?")
+        XCTAssertFalse(viewModel.canPlanOneDayInstead, "The user picked the kind; nothing to undo.")
+    }
+
+    /// A route idea's kind belongs to its own attempt: it never sets the shared picker, and a
+    /// request after Start Over plans with the prompt's own kind again.
+    func testARouteIdeaKindDoesNotLeakIntoTheNextRequest() async throws {
+        let prompt = "Wanderung von Ilsenburg nach Schierke"
+        let reading = makeIntent(rawPrompt: prompt, routeType: .pointToPoint)
+        let route = verifiedRoute(routeType: .pointToPoint)
+        let success = RoutingResult(suggestions: RouteSuggestionNormalizer.suggestions(from: [route]), notice: nil)
+        let router = StubRoutingCoordinator(results: [.success(success), .success(success)])
+        let viewModel = makeViewModel(
+            geocodingService: StubGeocodingService(outcomes: [
+                "Ilsenburg": [.success(start), .success(start)], "Schierke": [.success(end)]
+            ]),
+            routingCoordinator: router,
+            intentParsingProvider: FixedIntentParsingProvider(intent: reading)
+        )
+
+        viewModel.startPlanning(prompt: prompt, routeType: .loop)
+        await viewModel.generate()
+        XCTAssertEqual(router.intents.last?.request.routeType, .loop)
+        XCTAssertNil(viewModel.routeTypeChoice, "The idea never changes the picker.")
+
+        viewModel.reset()
+        viewModel.startPlanning(prompt: prompt)
+        await viewModel.generate()
+        XCTAssertEqual(router.intents.count, 2)
+        XCTAssertEqual(router.intents.last?.request.routeType, .pointToPoint)
     }
 }
+
+#if DEBUG
+private actor MultiDayTestAuthorizer: RouteSessionAuthorizing {
+    func authorization(cost: Int) async throws -> RouteSessionAuthorization {
+        RouteSessionAuthorization(token: String(repeating: "A", count: 43),
+                                  requestID: UUID(uuidString: "00000000-0000-4000-8000-000000000003")!)
+    }
+
+    func invalidate(token: String) async {}
+}
+#endif

@@ -96,11 +96,11 @@ final class IntentUnderstandingTests: XCTestCase {
             """
         let trip = try await parse(response: Self.response(understanding: empty, extra: ", \"durationDays\": 3"))
         XCTAssertEqual(trip.understanding?.requestedDays, 3)
-        let rounded = try await parse(response: Self.response(understanding: empty, extra: ", \"durationDays\": 2.6"))
-        XCTAssertEqual(rounded.understanding?.requestedDays, 3)
         let alone = try await parse(response: Self.response(understanding: nil, extra: ", \"durationDays\": 4"))
         XCTAssertEqual(alone.understanding?.requestedDays, 4, "A day count reaches the planner without an understanding step.")
-        for value in ["1", "31", "null", "\"drei\""] {
+        // Fractions are never rounded into a day count; huge or malformed numbers must neither
+        // trap (Int(1e100) would) nor fail the whole reading.
+        for value in ["1", "31", "2.6", "1.5", "1e100", "-1e100", "1e308", "null", "\"drei\"", "[3]"] {
             let intent = try await parse(response: Self.response(understanding: empty, extra: ", \"durationDays\": \(value)"))
             XCTAssertNil(intent.understanding?.requestedDays, value)
         }
