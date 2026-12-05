@@ -289,6 +289,19 @@ final class PlannerViewModel {
             self.retainedSelections = retainedSelections
         }
 
+        /// The same question, help text and kept places under a new id (a fresh answer field).
+        func withID(_ id: UUID) -> Self {
+            Self(
+                id: id, originalPrompt: originalPrompt, intent: intent, validation: validation,
+                parserDebugInfo: parserDebugInfo, question: question, kind: kind,
+                supportingText: supportingText, locationCandidates: locationCandidates,
+                allowsFreeText: allowsFreeText, preparedAttempt: preparedAttempt,
+                researchClarificationContext: researchClarificationContext,
+                germanQuestion: germanQuestion, germanSupportingText: germanSupportingText,
+                retainedSelections: retainedSelections
+            )
+        }
+
         /// The same question again under a new id (a fresh answer field), with other help text.
         func asking(id: UUID, supportingText: String) -> Self {
             Self(
@@ -398,6 +411,10 @@ final class PlannerViewModel {
         let preparedAttempt: PreparedAttempt?
         let researchFailureReason: ResearchPlanningContext.LegacyFallbackReason?
         let researchClarificationContext: ResearchClarificationContext?
+        /// A cancelled question that already holds a resolved or picked place
+        /// (`PendingClarification.retainedSelections`, no `preparedAttempt` yet). Retrying asks it
+        /// again with that place kept instead of reading the prompt anew.
+        let retainedClarification: PendingClarification?
 
         init(
             originalPrompt: String,
@@ -407,8 +424,10 @@ final class PlannerViewModel {
             preparedAttempt: PreparedAttempt?,
             researchClarificationContext: ResearchClarificationContext? = nil,
             researchFailureReason: ResearchPlanningContext.LegacyFallbackReason? = nil,
-            messageIsLocalized: Bool = false
+            messageIsLocalized: Bool = false,
+            retainedClarification: PendingClarification? = nil
         ) {
+            self.retainedClarification = retainedClarification
             self.researchFailureReason = researchFailureReason
             self.originalPrompt = originalPrompt
             self.message = message
@@ -994,6 +1013,10 @@ final class PlannerViewModel {
             }
             state = .resolvingLocations(freshAttempt)
             launchAttempt(id: freshAttempt.id)
+        } else if let clarification = recovery.retainedClarification {
+            // A resolved or picked place is never looked up or offered again: the question
+            // returns with it kept.
+            state = .awaitingClarification(clarification.withID(attemptIDProvider()))
         } else {
             beginUnderstanding(prompt: recovery.originalPrompt)
         }
@@ -1044,7 +1067,8 @@ final class PlannerViewModel {
             recovery = cancelledRecovery(
                 prompt: pending.originalPrompt,
                 stage: pending.preparedAttempt == nil ? .understanding : .locations,
-                prepared: pending.preparedAttempt
+                prepared: pending.preparedAttempt,
+                clarification: pending.preparedAttempt == nil && !pending.retainedSelections.isEmpty ? pending : nil
             )
         case let .resolvingLocations(prepared):
             recovery = cancelledRecovery(prompt: prepared.originalPrompt, stage: .locations, prepared: prepared)
@@ -1649,14 +1673,16 @@ private extension PlannerViewModel {
     func cancelledRecovery(
         prompt: String,
         stage: GenerationStage,
-        prepared: PreparedAttempt?
+        prepared: PreparedAttempt?,
+        clarification: PendingClarification? = nil
     ) -> PlanningRecovery {
         PlanningRecovery(
             originalPrompt: prompt,
             message: "Route planning was cancelled. Your request is still here.",
             stage: stage,
             kind: .unexpected,
-            preparedAttempt: prepared
+            preparedAttempt: prepared,
+            retainedClarification: clarification
         )
     }
 }

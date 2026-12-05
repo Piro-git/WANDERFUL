@@ -1423,6 +1423,22 @@ const SINGLE_DAY_PATTERN = new RegExp(
   `(?:1|ein|einen)\\stag(?:\\slang)?\\s${OUTING_VERB}|(?:one|a)\\sday\\sof\\s${OUTING_ENGLISH_VERB})`,
   "u"
 );
+const SINGLE_DAY_MATCHES = new RegExp(SINGLE_DAY_PATTERN.source, "gu");
+// A single-day word negated right before it is no single-day statement: "keine Tagestour",
+// "keine einfache Tagestour", "nicht als Tagestour", "no day hike", "not a day trip", "isn't a
+// day hike", "rather than a day hike", "instead of a day trip". At most one word may sit between
+// the negation and the single-day word. Mirrored by the app's MultiDayPromptReading.
+const SINGLE_DAY_NEGATION_BEFORE = new RegExp(
+  "(?<![\\p{L}\\p{N}])(?:kein(?:e|en|er|em|es)?|nicht\\s(?:als(?:\\sein(?:e|en|em)?)?|ein(?:e|en|em)?)|no|" +
+  "not(?:\\san?)?|isn'?t(?:\\san?)?|rather\\sthan(?:\\san?)?|instead\\sof(?:\\san?)?)(?:\\s[\\p{L}-]+)?\\s$",
+  "u"
+);
+function statesSingleDayIn(foldedText) {
+  for (const match of foldedText.matchAll(SINGLE_DAY_MATCHES)) {
+    if (!SINGLE_DAY_NEGATION_BEFORE.test(foldedText.slice(0, match.index))) return true;
+  }
+  return false;
+}
 export function foldedDayText(text) {
   return cleanString(text).normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase()
     .replace(/ß/g, "ss").replace(/[’‘]/g, "'");
@@ -1435,7 +1451,7 @@ function dayCount(token) {
 
 /// Whether the prompt states a single-day outing ("Tagestour", "day hike", "1 Tag wandern").
 export function statesSingleDay(rawPrompt) {
-  return SINGLE_DAY_PATTERN.test(foldedDayText(rawPrompt));
+  return statesSingleDayIn(foldedDayText(rawPrompt));
 }
 
 /// The model's day count, kept as a whole number of 2–30 days unless the user plainly states a
@@ -1455,7 +1471,7 @@ export function multiDayCountOrNull(value, rawPrompt) {
 export function statedDurationDays(prompt) {
   if (typeof prompt !== "string") return null;
   const text = foldedDayText(prompt);
-  if (!text || SINGLE_DAY_PATTERN.test(text)) return null;
+  if (!text || statesSingleDayIn(text)) return null;
   for (const pattern of COUNTED_OUTING_PATTERNS) {
     const match = text.match(pattern);
     if (!match) continue;

@@ -20,7 +20,7 @@ enum MultiDayPromptReading {
     /// ask for more than one day. "Mehrtägige Wanderung" without a number reads as two.
     static func requestedDays(in prompt: String) -> Int? {
         let text = folded(prompt)
-        guard !text.isEmpty, !matches(singleDayPattern, in: text) else { return nil }
+        guard !text.isEmpty, !statesSingleDay(folded: text) else { return nil }
         for pattern in countedOutingPatterns {
             guard let token = firstCapture(pattern, in: text) else { continue }
             return dayCount(token).flatMap { dayRange.contains($0) ? $0 : nil }
@@ -28,6 +28,21 @@ enum MultiDayPromptReading {
         guard matches(severalDaysOutingPattern, in: text) else { return nil }
         let plain = firstCapture(plainDayCountPattern, in: text).flatMap(dayCount)
         return plain.flatMap { dayRange.contains($0) ? $0 : nil } ?? dayRange.lowerBound
+    }
+
+    /// Whether the prompt states a single-day outing ("Tagestour", "day hike", "1 Tag wandern").
+    /// A single-day word negated right before it ("keine Tagestour", "no day hike", "not a day
+    /// trip") is no such statement. Mirrors `statesSingleDay` in the backend's `parseIntent.js`.
+    static func statesSingleDay(in prompt: String) -> Bool {
+        statesSingleDay(folded: folded(prompt))
+    }
+
+    private static func statesSingleDay(folded text: String) -> Bool {
+        guard let singleDayPattern else { return false }
+        let nsText = text as NSString
+        return singleDayPattern.matches(in: text, range: NSRange(location: 0, length: nsText.length)).contains { match in
+            !matches(singleDayNegationBefore, in: nsText.substring(to: match.range.location))
+        }
     }
 
     /// Whether a remote day count is a whole number of days in range. Checked before any
@@ -101,6 +116,14 @@ enum MultiDayPromptReading {
         + #"(?<!(?:\p{N}|two|three|four|five|six|seven|eight|nine|ten|multi|several|multiple)[ -]?)day[ -]?(?:hike|trip|tour|walk)\p{L}*|"#
         + #"(?:1|one|ein|einen)[ -](?:tag|day)[ -]?(?:[\p{L}-]+\s)?"# + outingNoun + "|"
         + #"(?:1|ein|einen)\stag(?:\slang)?\s"# + outingVerb + #"|(?:one|a)\sday\sof\s"# + englishOutingVerb + ")"
+    )
+
+    // A single-day word negated right before it: "keine (einfache) Tagestour", "nicht als
+    // Tagestour", "no day hike", "not a day trip", "isn't a day hike", "rather than a day hike",
+    // "instead of a day trip". At most one word may sit between the negation and the single-day word.
+    private static let singleDayNegationBefore = regex(
+        #"(?<![\p{L}\p{N}])(?:kein(?:e|en|er|em|es)?|nicht\s(?:als(?:\sein(?:e|en|em)?)?|ein(?:e|en|em)?)|no|"#
+        + #"not(?:\san?)?|isn'?t(?:\san?)?|rather\sthan(?:\san?)?|instead\sof(?:\san?)?)(?:\s[\p{L}-]+)?\s$"#
     )
 
     private static func regex(_ pattern: String) -> NSRegularExpression? {

@@ -118,6 +118,30 @@ final class TypedMultiDayTests: XCTestCase {
         XCTAssertEqual(MultiDayPromptReading.requestedDays(in: "I did a 3-day hike last week, give me an 8 km loop from Boulder"), 3)
     }
 
+    /// A single-day word negated right before it states no single day. Pinned in
+    /// backend/test/multiDayIntent.test.js (NEGATED_SINGLE_DAY_PROMPTS / STATED_SINGLE_DAY_PROMPTS).
+    func testANegatedSingleDayWordIsNoSingleDayStatement() {
+        let negated = [
+            "Mehrtägige Wanderung von Eisenach nach Blankenstein, keine Tagestour",
+            "keine Tagestour", "keine einfache Tagestour", "Nicht als Tagestour, sondern 3 Tage", "nicht eine Tagestour",
+            "no day hike, 3 days", "not a day trip", "not an easy day hike", "isn't a day hike", "isn’t a day hike",
+            "rather than a day hike", "instead of a day trip", "not a one-day hike", "not a day of hiking"
+        ]
+        for prompt in negated {
+            XCTAssertFalse(MultiDayPromptReading.statesSingleDay(in: prompt), prompt)
+        }
+        let stated = ["Tagestour", "day hike", "eine Tagestour bitte", "1 Tag wandern",
+                      "Eine nicht lange Tagestour", "keine Tagestour, sondern eine Tagestour"]
+        for prompt in stated {
+            XCTAssertTrue(MultiDayPromptReading.statesSingleDay(in: prompt), prompt)
+        }
+        // The local reading no longer stops at the negated word.
+        XCTAssertEqual(MultiDayPromptReading.requestedDays(in: "Mehrtägige Wanderung von Eisenach nach Blankenstein, keine Tagestour"), 2)
+        XCTAssertEqual(MultiDayPromptReading.requestedDays(in: "3 Tage wandern, keine Tagestour"), 3)
+        XCTAssertEqual(MultiDayPromptReading.requestedDays(in: "no day hike, 3 days of hiking"), 3)
+        XCTAssertNil(MultiDayPromptReading.requestedDays(in: "3 Tage wandern, eine Tagestour"))
+    }
+
     /// The decision table. A remote reading without a day count is main's; a day count with no
     /// one-day signal switches; a day count next to a loop, <= 60 km or <= 12 h asks; the local
     /// reader only ever asks.

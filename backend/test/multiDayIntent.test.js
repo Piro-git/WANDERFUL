@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {multiDayCountOrNull, parseIntentEndpoint, sanitizeIntent, statedDurationDays} from '../src/parseIntent.js';
+import {multiDayCountOrNull, parseIntentEndpoint, sanitizeIntent, statedDurationDays, statesSingleDay} from '../src/parseIntent.js';
 import {intentJsonSchema} from '../src/intentSchema.js';
 import {wantsRouteStays} from '../src/dynamicResearch/routeStays.js';
 
@@ -78,6 +78,42 @@ test('a stated single day wins over a model day count', () => {
     'Mehrtägige Wanderung mit 1 Tag Pause von Eisenach nach Blankenstein', 'over multiple days in the Alps']) {
     assert.equal(multiDayCountOrNull(3, prompt), 3, prompt);
   }
+});
+
+// Pinned in TrailMindTests/TypedMultiDayTests.swift as well: a single-day word negated right
+// before it ("keine Tagestour", "no day hike", "not a day trip") states no single day.
+const NEGATED_SINGLE_DAY_PROMPTS = [
+  'Mehrtägige Wanderung von Eisenach nach Blankenstein, keine Tagestour',
+  'keine Tagestour', 'keine einfache Tagestour', 'Nicht als Tagestour, sondern 3 Tage', 'nicht eine Tagestour',
+  'no day hike, 3 days', 'not a day trip', 'not an easy day hike', "isn't a day hike", 'isn’t a day hike',
+  'rather than a day hike', 'instead of a day trip', 'not a one-day hike', 'not a day of hiking'
+];
+const STATED_SINGLE_DAY_PROMPTS = ['Tagestour', 'day hike', 'eine Tagestour bitte', '1 Tag wandern',
+  'Eine nicht lange Tagestour', 'keine Tagestour, sondern eine Tagestour'];
+
+test('a negated single-day word is no single-day statement', () => {
+  for (const prompt of NEGATED_SINGLE_DAY_PROMPTS) {
+    assert.equal(statesSingleDay(prompt), false, prompt);
+    assert.equal(multiDayCountOrNull(3, prompt), 3, prompt);
+  }
+  for (const prompt of STATED_SINGLE_DAY_PROMPTS) {
+    assert.equal(statesSingleDay(prompt), true, prompt);
+    assert.equal(multiDayCountOrNull(3, prompt), null, prompt);
+  }
+  // The deterministic reader no longer stops at the negated word either.
+  assert.equal(statedDurationDays('Mehrtägige Wanderung von Eisenach nach Blankenstein, keine Tagestour'), 2);
+  assert.equal(statedDurationDays('3 Tage wandern, keine Tagestour'), 3);
+  assert.equal(statedDurationDays('3 Tage wandern, eine Tagestour'), null);
+});
+
+test('"…, keine Tagestour" keeps the model day count; nothing else differs from the reading without it', () => {
+  const prompt = 'Mehrtägige Wanderung von Eisenach nach Blankenstein, keine Tagestour';
+  const model = raw(prompt, {routeType: 'pointToPoint', startLocationQuery: 'Eisenach', endLocationQuery: 'Blankenstein',
+    understanding: {}});
+  const trip = sanitizeIntent({...model, durationDays: 3}, prompt);
+  assert.equal(trip.durationDays, 3);
+  // Without the multi-day-only keys the output is the day-count-free (main) output, byte for byte.
+  assert.equal(JSON.stringify(withoutMultiDayFields(trip)), JSON.stringify(sanitizeIntent({...model, durationDays: null}, prompt)));
 });
 
 test('the backend no longer second-guesses the model on day-hike wording; the one-day signals travel along', () => {

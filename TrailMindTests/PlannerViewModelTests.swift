@@ -2269,6 +2269,70 @@ final class PlannerViewModelTests: XCTestCase {
                        "The picked start is never looked up again.")
     }
 
+    /// Review finding: after "Plan a one-day route instead", Cancel → Try again on the day route's
+    /// end question used to read the prompt anew and offer the matching places for the start
+    /// again. Now the end question returns with the picked start kept and nothing looked up.
+    func testCancelThenTryAgainOnTheOneDayEndQuestionKeepsThePickedStart() async throws {
+        let prompt = "Mehrtägige Wanderung ab Neustadt"
+        let places = neustadtPlaces()
+        let resolver = PolicyLocationResolver(candidatesByQuery: [
+            "Neustadt": [places.first, places.picked], "Neustadt Süd": [places.sameSpot], "Wunstorf": [places.realEnd]
+        ])
+        let router = StubRoutingCoordinator(route: verifiedRoute(routeType: .pointToPoint))
+        let viewModel = PlannerViewModel(
+            intentParsingProvider: FixedIntentParsingProvider(intent: makeIntent(
+                rawPrompt: prompt, routeType: .pointToPoint, start: "Neustadt", end: nil,
+                understanding: IntentUnderstanding(requestedDays: 2)
+            )),
+            locationResolver: resolver,
+            routingCoordinator: router
+        )
+        viewModel.startPlanning(prompt: prompt)
+        await viewModel.generate()
+        viewModel.submitClarification(.text("Neustadt Süd"))
+        await viewModel.generate()
+        XCTAssertEqual(viewModel.currentClarification?.locationCandidates.map(\.id), [places.first.id, places.picked.id])
+        viewModel.submitClarification(.locationCandidate(places.picked))
+        await viewModel.generate()
+        XCTAssertTrue(viewModel.canPlanOneDayInstead)
+        viewModel.planOneDayInstead()
+        await viewModel.generate()
+        let askEnd = try XCTUnwrap(viewModel.currentClarification, "Got \(viewModel.state)")
+        XCTAssertEqual(askEnd.question, IntentClarificationQuestion.missingEnd)
+        XCTAssertEqual(askEnd.retainedSelections[.startLocationQuery]?.id, places.picked.id)
+
+        for _ in 0..<2 {
+            viewModel.cancelGeneration()
+            guard case .cancelled = viewModel.state else {
+                return XCTFail("Cancel must stop at the cancelled state, got \(viewModel.state)")
+            }
+            viewModel.retryGeneration()
+            await viewModel.generate()
+            let again = try XCTUnwrap(viewModel.currentClarification, "Got \(viewModel.state)")
+            XCTAssertEqual(again.kind, .location(.endLocationQuery))
+            XCTAssertEqual(again.question, IntentClarificationQuestion.missingEnd)
+            XCTAssertEqual(again.intent.routeType, .pointToPoint)
+            XCTAssertEqual(again.intent.startLocationQuery, "Neustadt")
+            XCTAssertTrue(again.locationCandidates.isEmpty, "The matching places are not offered again.")
+            XCTAssertEqual(again.retainedSelections[.startLocationQuery]?.id, places.picked.id)
+            XCTAssertNotEqual(again.id, askEnd.id, "A fresh answer field.")
+            XCTAssertFalse(viewModel.canPlanOneDayInstead)
+            XCTAssertEqual(resolver.contexts.map(\.originalQuery), ["Neustadt", "Neustadt Süd"],
+                           "The picked start is not looked up again.")
+            XCTAssertTrue(router.intents.isEmpty)
+        }
+
+        viewModel.submitClarification(.text("Wunstorf"))
+        await viewModel.generate()
+        guard case .suggestionsReady = viewModel.state else {
+            return XCTFail("A new end plans the one-day route from the picked start, got \(viewModel.state)")
+        }
+        XCTAssertEqual(router.intents.first?.request.routeType, .pointToPoint)
+        XCTAssertEqual(router.intents.first?.start, places.picked.coordinate)
+        XCTAssertEqual(router.intents.first?.end, places.realEnd.coordinate)
+        XCTAssertEqual(resolver.contexts.map(\.originalQuery), ["Neustadt", "Neustadt Süd", "Wunstorf"])
+    }
+
     /// A day count next to a loop and a distance asks once; "Day route" plans main's loop.
     func testADayCountWithOneDaySignalsAsksOnceAndDayRoutePlansAsBefore() async throws {
         let prompt = "I did a 3-day hike last week, give me an 8 km loop from Ilsenburg"
