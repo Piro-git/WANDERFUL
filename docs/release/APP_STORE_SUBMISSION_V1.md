@@ -141,8 +141,8 @@ Datenschutz: https://getwanderful.app/datenschutz
 - **Prices are not written in the description.** The German description also serves
   Austria and Switzerland (CHF), so a fixed "USD 39.99" would be wrong in some
   storefronts. The price, period and trial appear in the paywall and Apple's purchase
-  sheet. The earlier November draft had fixed prices; this is a change for the owner
-  to confirm.
+  sheet. The earlier November draft had fixed prices; the owner confirmed leaving
+  them out on 2026-12-05.
 - Every bullet was checked against the code: multi-day "Day by day"
   (`RouteDetailView.swift`), Trail Profile (`HikingPreferenceProfileStore.swift`),
   Wikimedia Commons photos (`WikimediaCommonsPhotoResolver.swift`), packing list
@@ -283,9 +283,8 @@ With these answers, the computed rating is most likely **4+**.
   - Outdoor routes carry physical risk. This is not a rating question, but a higher
     rating fits the "plan with care" message.
 
-**Recommendation:** 16+, so the rating matches the privacy policy, unless the owner
-changes the policy's minimum age. Raise it to 18+ if the Gemini terms check requires
-it. This is the owner's decision.
+**Decided (owner, 2026-12-05): 16+ for now**, so the rating matches the privacy
+policy. Raise it to 18+ only if the Gemini terms check requires it.
 
 ## 5. App Review notes (English, paste into "Notes")
 
@@ -431,8 +430,8 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
    the content to improve its products. The scope document plans a paid tier for
    EEA/UK/CH. This changes the App Privacy purposes (section 3) and the privacy
    policy text. Also check the Gemini terms' age clause (section 4).
-3. **Age rating:** 4+ (computed) or 16+ (matches the privacy policy), or 18+ if the
-   Gemini terms require it. See section 4.
+3. **Age rating: decided 16+ (owner, 2026-12-05).** Still check the Gemini terms'
+   age clause; only that could move it to 18+. See section 4.
 4. **Audio Data and Search History** in App Privacy: declare or not (section 3).
    Recommendation: declare Audio Data; Search History is optional.
 5. **Privacy manifest:** add Precise Location, Other User Content (and Audio Data if
@@ -443,12 +442,11 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
    feature (Guideline 2.1). Suggest hiding the whole Account section while accounts
    are off. Code change, separate PR.
 7. **Superwall dashboard:** publish the paywalls, enable `personal_route_preview` and
-   its audience, connect App Store Connect. Make sure the `onboarding_start` placement
-   (`SuperwallOnboardingClient.swift`) shows no paywall before the free first route,
-   or the review notes are wrong. The paywall must show price, period, trial terms,
+   its audience, connect App Store Connect. Checked 2026-12-05: no campaign uses the
+   `onboarding_start` placement (`SuperwallOnboardingClient.swift`), so no paywall
+   shows before the free first route. Keep it that way. The paywall must show price, period, trial terms,
    and the EULA and privacy links (Guideline 3.1.2).
-8. **Prices in the description:** this pack leaves fixed USD amounts out (section 1).
-   Confirm.
+8. **Prices in the description:** left out — confirmed by the owner 2026-12-05.
 9. **Physical acceptance** is still open for background Route Guidance and voice
    input (`LAUNCH_V1_SCOPE_2026-11.md`). The description's "also with the screen
    locked" depends on it.
