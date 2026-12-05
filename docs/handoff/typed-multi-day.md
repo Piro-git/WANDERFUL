@@ -1,8 +1,8 @@
 # Task handoff: typed multi-day requests
 
 - Task / branch: typed multi-day / `codex/typed-multi-day` (from `origin/main` 876927d)
-- Status: review findings fixed (draft PR); live go/no-go #22 not yet re-run
-- Last writer: local (review-fix round, 2026-12-04); active
+- Status: round-3 design change done (draft PR); live go/no-go #22 not yet re-run
+- Last writer: local (round 3, 2026-12-05); active
 - Goal: owner decision 2026-12-03. A typed or spoken multi-day request (go/no-go #22,
   "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage") takes the existing multi-day flow
   (today only reachable through the route-type picker) instead of a silent one-day loop.
@@ -34,6 +34,47 @@
 - No day count travels to the planning request: the multi-day flow has no such field. The
   user's own words (and the existing "(mehrtägige Tour mit Übernachtung)" suffix) still reach
   the research planner. No stages are claimed anywhere.
+
+## Round 3 (2026-12-05): ask once instead of guessing (lead decision)
+
+Three review rounds kept finding day hikes that the word rules turned into multi-day tours,
+and genuine tours the vetoes dropped. New rule: **a wrong guess may cost the user at most one
+tap, never hijack a day hike.** This supersedes the round-2 veto logic below.
+
+| Reading (no route kind picked) | Behaviour |
+|---|---|
+| Remote, no `durationDays` | exactly main (the local words are never consulted) |
+| Remote `durationDays` ≥ 2, no one-day signal | multi-day flow (#22 path: start, then end) |
+| Remote `durationDays` ≥ 2 + one-day signal (a loop the model named, ≤ 60 km, ≤ 12 h) | one question "Mehrtägige Tour oder Tagestour?" |
+| Local fallback (no remote reading), local reader sees days | the same one question |
+| Local fallback, nothing read | exactly main |
+
+- "Tagestour"/"Day route" plans the unchanged reading (main's behaviour); "Mehrtägige Tour"
+  applies the multi-day kind. Either answer holds for the attempt (retries too). The two rows
+  answer with one tap (no Continue). A late second tap is ignored.
+- The app reads a missing model route shape as a loop; `IntentUnderstanding.routeShapeUnstated`
+  keeps that default from counting as a loop signal (so the instructed #22 reading, shape null,
+  goes straight to the start question).
+- Backend `multiDayCountOrNull`: keeps a whole 2–30 count; drops it only when the prompt states a
+  single day trip (Tagestour, Tageswanderung, day hike/trip, eintägig, "1 Tag wandern"). The
+  regex promotion and the stay/past/date/weather vetoes are removed. The named-trail endpoint
+  clearing applies whenever a count is kept, loop-labelled readings included. The instruction
+  keeps its null examples (plus "I did a 3-day hike last week", "2 Tage später", "3-day forecast").
+- The narrow readers (backend mock `statedDurationDays`, Swift `MultiDayPromptReading`) no longer
+  read "1/2 days", "2 / 3 days", "2 Tage später/danach" or "3-day hiking forecast".
+- Explicit one day → research: after "Tagestour"/"Plan a one-day route instead" the research
+  prompt gets " (ohne Übernachtung)" / " (no overnight stay)", which `wantsRouteStays` already
+  honours. No new request field, so it also works against the deployed backend.
+- 250 m same-place end: the start (resolved or picked from candidates) is kept, only the end
+  selection and text are cleared (`PreparedAttempt.clearing`).
+- `ResearchPromptConstraints`: trip-length phrases now consume "not/no longer than", "nicht
+  länger als" and ranges ("zwei bis drei Tage", "2-3 days").
+- Residual risk (accepted by the design): if the model wrongly counts days on an A-to-B day hike
+  with no distance or time, it takes the multi-day flow; with a missing place the question shows
+  "Plan a one-day route instead"; with both places typed it plans the same A-to-B route as a
+  multi-day tour without a question.
+- CI "Backend fixtures" on 6e98376 failed with 60 tests that also fail on main's own CI run
+  (merge of #79, run 46991577979, identical names): CI environment, not this branch. Locally 0 fail.
 
 ## Review round 2 (2026-12-04): what changed
 
@@ -71,6 +112,24 @@ Two reviews blocked the PR. Owner rule: ordinary day hikes must never behave wor
 
 ## Checks
 
+Round 3 (2026-12-05, branch on `origin/main` 876927d, which had not moved; Mac on AC power,
+load checked before each Xcode run):
+
+- Backend, Node 22.22: `npm ci --ignore-scripts`; `npm run build` (589 files, no failures);
+  `npm test` 2,590 tests: 2,572 pass / 0 fail / 18 skipped; `routeAcceptance.test.js` 10/10;
+  `configure-research-app.js --check` verified. `node_modules` deleted afterwards.
+- iOS Debug unit tests (`TrailMindTests`, iPhone 17 Pro simulator iOS 26.5,
+  `-parallel-testing-enabled NO`): 1,233 run, 3 skipped, 3 failures = the 3 known StoreKit
+  simulator failures on main; no new failure.
+- UI: `TrailMindCriticalPathUITests` **50/50 passed** (incl. the XXXL dark visual-QA test that
+  timed out in round 2); `TrailBuddyRemainingScreensUITests` 10/10; `RouteStaysUITests`: in a
+  first run (cut short by my own 10-minute command limit) the first test after a cold simulator
+  start failed (`Fixture hut` not yet on screen, fixture-only screen, no planner code); rerun of
+  the class alone: 3/3 passed.
+- Release simulator build succeeded; `scripts/verify-release-artifact.sh simulator-app`:
+  **45 passed / 0 failed**.
+- Not done: manual look at the new question on a simulator, physical iPhone, live backend.
+
 Round 2 (2026-12-04, branch on `origin/main` 876927d, which had not moved):
 
 - Backend, Node 22.22: `npm ci --ignore-scripts`; `npm run build` (589 files, no failures);
@@ -93,16 +152,18 @@ Round 2 (2026-12-04, branch on `origin/main` 876927d, which had not moved):
 
 ## Remaining and next action
 
-- On a healthy Mac: Release simulator build, `verify-release-artifact.sh simulator-app` (45),
-  the full `TrailMindCriticalPathUITests` class (recheck the XXXL dark visual-QA test) and the
-  multi-day clarification by hand (label, "Start: X", "Plan a one-day route instead").
+- A manual look at "Mehrtägige Tour oder Tagestour?" and the multi-day questions (label,
+  "Start: X", "Plan a one-day route instead") on a simulator or phone.
 - Owner review of the draft PR, then merge (backend deploys from `main`).
 - Next live go/no-go must verify on a real iPhone, production lane:
-  1. #22 asks "Wo soll die mehrtägige Tour starten?" (not a 27 km loop), then the end, then
+  1. #22 asks "Wo soll die mehrtägige Tour starten?" (or first "Mehrtägige Tour oder Tagestour?"
+     if the model still reads a loop of a few hours; record which), then the end, then
      plans the same A-to-B multi-day route as a picked "Mehrtägig" (places to stay only where
      mapped), or an honest failure. Note how the result is labelled; this was not checked live.
   2. "3 Tage von Eisenach nach Blankenstein wandern" plans directly, without a question.
-  3. "In 3 Tagen eine 15 km Runde ab Ilsenburg" and "Tagestour ab Ilsenburg" still plan one-day loops.
+  3. "In 3 Tagen eine 15 km Runde ab Ilsenburg" plans a one-day loop or asks the one question;
+     "Tagestour ab Ilsenburg" plans a one-day loop. Record whether the model returns
+     `durationDays` for the round-3 day-hike prompts (the instruction says null).
   4. The model actually returns `durationDays` for "Rennsteig in 3 Tagen wandern" (only the
      backend reads that wording).
   5. Long A-to-B legs (for example the whole Rennsteig, ~170 km) may exceed what one research
