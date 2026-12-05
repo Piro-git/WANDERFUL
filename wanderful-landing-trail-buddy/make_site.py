@@ -365,11 +365,11 @@ GUIDES = [
     {'en': ('plan-a-loop-hike.html', '/guides/plan-a-loop-hike',
             'How to Plan a Loop Hike by Distance and Elevation | Wanderful',
             'Choose a trailhead, set a distance and climbing limit, and check your route before setting out. Follow a mapped Eibsee loop example.',
-            '2026-11-25', '2026-11-25', 'Map of the Eibsee loop with its shared start and finish marked'),
+            '2026-11-25', '2026-11-30', 'Map of the Eibsee loop with its shared start and finish marked'),
      'de': ('rundwanderung-planen.html', '/ratgeber/rundwanderung-planen',
             'Rundwanderung planen: nach Strecke und Höhenmetern | Wanderful',
             'Wähle einen Startpunkt, leg Streckenbereich und Höhenmeter-Grenze fest und prüfe die Route vor dem Start. Mit kartiertem Beispiel am Eibsee.',
-            '2026-11-27', '2026-11-27', 'Karte der Eibsee-Runde mit gemeinsamem Start- und Zielpunkt')},
+            '2026-11-27', '2026-11-30', 'Karte der Eibsee-Runde mit gemeinsamem Start- und Zielpunkt')},
     {'en': ('check-ai-hiking-route.html', '/guides/check-ai-hiking-route',
             'Can AI Plan a Hike? How to Check an AI-Generated Route | Wanderful',
             'Check an AI hiking route for a misplaced start, a closed trail, and a finish time that leaves room for stops. Follow three worked examples.',
@@ -379,13 +379,13 @@ GUIDES = [
             'Prüfe eine KI-Wanderroute auf einen falschen Startpunkt, gesperrte Wege und eine zu knappe Zeitplanung. Mit drei durchgerechneten Beispielen.',
             '2026-11-27', '2026-11-27', None)},
     {'en': ('komoot-alltrails-ai.html', '/guides/komoot-alltrails-ai',
-            'Komoot in ChatGPT vs AllTrails in Claude: AI Hike Planning | Wanderful',
-            'What Komoot’s ChatGPT app and AllTrails in Claude do with a hiking request, where their routes come from, and when to calculate your own.',
-            '2026-11-27', '2026-11-27', None),
+            'Komoot and AllTrails in ChatGPT: Finding and Planning Hikes | Wanderful',
+            'Find hikes in chat with Komoot or AllTrails. See how to change the start, build a custom route, and check distance and ascent before you go.',
+            '2026-11-27', '2026-11-30', None),
      'de': ('komoot-alltrails-ki.html', '/ratgeber/komoot-alltrails-ki',
-            'Komoot mit ChatGPT, AllTrails mit Claude: KI-Wanderplanung | Wanderful',
-            'Was Komoots ChatGPT-App und AllTrails in Claude aus einer Wanderanfrage machen, woher die Routen kommen und wann du besser selbst berechnest.',
-            '2026-11-27', '2026-11-27', None)},
+            'Wandern mit Komoot und AllTrails in ChatGPT | Wanderful',
+            'Finde Wanderungen mit Komoot oder AllTrails im Chat. So passt du den Startpunkt an, planst eine eigene Route und prüfst Strecke und Höhenmeter.',
+            '2026-11-27', '2026-11-30', None)},
 ]
 
 
@@ -405,6 +405,11 @@ for guide in GUIDES:
         lastmod[route] = modified
         listing[language].append((route, headline, description))
 shutil.copy(os.path.join(HERE, 'content.css'), os.path.join(OUT, 'content.css'))
+media_dir = os.path.join(OUT, 'media')
+os.makedirs(media_dir, exist_ok=True)
+clip_name = 'schneverdingen-iphone-route.mp4'
+shutil.copyfile(os.path.join(HERE, '..', 'docs', 'research', 'media', clip_name), os.path.join(media_dir, clip_name))
+shutil.copyfile(os.path.join(HERE, 'media', 'schneverdingen-poster.jpg'), os.path.join(media_dir, 'schneverdingen-poster.jpg'))
 
 # ---------- guide hubs: one page per language that lists every guide ----------
 HUB_COPY = {

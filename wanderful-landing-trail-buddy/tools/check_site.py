@@ -99,7 +99,7 @@ def check_site(directory):
     missing = Page((directory / '404.html').read_text(encoding='utf-8'))
     link_pages = {**pages, '/404': missing}
     for route, page in link_pages.items():
-        for tag, attribute in [('a', 'href'), ('img', 'src'), ('link', 'href')]:
+        for tag, attribute in [('a', 'href'), ('img', 'src'), ('video', 'poster'), ('source', 'src'), ('link', 'href')]:
             for element in page.find(tag):
                 if not element.get(attribute):
                     continue
