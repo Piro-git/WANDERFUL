@@ -56,7 +56,13 @@ struct ResearchPromptConstraints: Equatable, Sendable {
         text.replacingOccurrences(of: tripLengthPattern, with: " ; ", options: .regularExpression)
     }
 
-    private static let tripLengthPattern = #"(?:\b(?:über|ueber|uber|over|for|für|fuer|in|within|innerhalb(?: von)?|at most|höchstens|hoechstens|maximal|max\.?|bis zu|up to|no more than|not more than|nicht mehr als|nicht länger als|mindestens|at least|ca\.?|circa|etwa|about|around|approximately|rund)\s+)*(?<![\p{L}\d.,])(?:\d+(?:[.,]\d+)?|ein(?:e[nmr]?)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|anderthalb|eineinhalb|one|two|three|four|five|six|seven|eight|nine|ten|mehrere|several|multiple)\s*-?\s*(?:tagen?|tages\p{L}*|tägig\p{L}*|days?|nächten?|naechten?|nights?|übernachtungen|uebernachtungen|overnight stays?)(?![\p{L}])"#
+    // Whole leading phrases ("not longer than", "höchstens") and ranges ("zwei bis drei Tage",
+    // "2-3 days") are consumed with the count, so no limiting word is left behind to be asked about.
+    private static let tripLengthPrefix = #"(?:\b(?:über|ueber|uber|over|for|für|fuer|in|within|innerhalb(?: von)?|at most|höchstens|hoechstens|maximal|max\.?|bis zu|up to|no more than|not more than|no longer than|not longer than|nicht mehr als|nicht länger als|nicht laenger als|mindestens|at least|ca\.?|circa|etwa|about|around|approximately|rund)\s+)*"#
+    private static let tripLengthCount = #"(?:\d+(?:[.,]\d+)?|ein(?:e[nmr]?)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|anderthalb|eineinhalb|one|two|three|four|five|six|seven|eight|nine|ten|mehrere|several|multiple)"#
+    private static let tripLengthPattern = tripLengthPrefix + #"(?<![\p{L}\d.,])"# + tripLengthCount
+        + #"(?:\s*(?:-|–|bis|to|or|oder)\s*"# + tripLengthCount + #")?"#
+        + #"\s*-?\s*(?:tagen?|tages\p{L}*|tägig\p{L}*|days?|nächten?|naechten?|nights?|übernachtungen|uebernachtungen|overnight stays?)(?![\p{L}])"#
 
     // A bounded quantity grammar, not general intent understanding. Unknown numeric limits
     // and unsupported lower bounds must be clarified; soft targets remain the intent layer's job.

@@ -3,28 +3,47 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {multiDayCountOrNull, parseIntentEndpoint, sanitizeIntent, statedDurationDays} from '../src/parseIntent.js';
 import {intentJsonSchema} from '../src/intentSchema.js';
+import {wantsRouteStays} from '../src/dynamicResearch/routeStays.js';
 
-// The same day-hike prompts are pinned in TrailMindTests/TypedMultiDayTests.swift: each must
-// plan a one-day route exactly as on main, whatever day count the model returns.
+// The same day-hike prompts are pinned in TrailMindTests/TypedMultiDayTests.swift. Whatever day
+// count the model returns, each must plan as on main or, at worst, ask "multi-day or day route?"
+// once: the app asks whenever a day count meets one-day signals (a loop, <= 60 km, <= 12 h).
+// Each entry: prompt, the model's route shape, and its target distance in km.
 const DAY_HIKE_PROMPTS = [
-  ['Wir sind 3 Tage im Harz, plane eine 12 km Runde ab Wernigerode', 'loop'],
-  ['Ich habe 3 Tage Urlaub, heute eine 15 km Runde ab Ilsenburg', 'loop'],
-  ['Seit 3 Tagen im Harz, heute 10 km Runde ab Schierke', 'loop'],
-  ["We're in the Lake District for 4 days, 10 km loop from Ambleside", 'loop'],
-  ['I hiked 3 days ago, today an easy 8 km loop from Boulder', 'loop'],
-  ['Rundwanderung ab Ilsenburg, die letzten 2 Tage war es nass', 'loop'],
-  ['2-Tages-Ticket Bus, 10 km Runde ab Oberstdorf', 'loop'],
-  ['15 km Runde ab Ilsenburg, wie wird das 3-Tage-Wetter?', 'loop'],
-  ['Nach einem zweitägigen Festival eine entspannte 8 km Runde ab Bad Harzburg', 'loop'],
-  ['In about 3 days, a hike from Keswick to Grasmere', 'pointToPoint'],
-  ['1.5 days hiking from Keswick to Grasmere', 'pointToPoint'],
-  // The same contexts without a loop: only the words decide.
-  ['Wir sind 3 Tage im Harz, plane eine Wanderung von Ilsenburg nach Schierke', 'pointToPoint'],
-  ['Ich habe 3 Tage Urlaub, heute von Ilsenburg zum Brocken', 'pointToPoint'],
-  ["We're in the Lake District for 4 days, hike from Ambleside to Grasmere", 'pointToPoint'],
-  ['Seit 3 Tagen im Harz, von Ilsenburg nach Schierke', 'pointToPoint'],
-  ['Wir haben 1,5 Tage, Wanderung von Ilsenburg nach Schierke', 'pointToPoint'],
-  ['Nach dem 3-Tage-Wetter: von Ilsenburg zum Brocken', 'pointToPoint']
+  ['Wir sind 3 Tage im Harz, plane eine 12 km Runde ab Wernigerode', 'loop', 12],
+  ['Ich habe 3 Tage Urlaub, heute eine 15 km Runde ab Ilsenburg', 'loop', 15],
+  ['Seit 3 Tagen im Harz, heute 10 km Runde ab Schierke', 'loop', 10],
+  ["We're in the Lake District for 4 days, 10 km loop from Ambleside", 'loop', 10],
+  ['I hiked 3 days ago, today an easy 8 km loop from Boulder', 'loop', 8],
+  ['Rundwanderung ab Ilsenburg, die letzten 2 Tage war es nass', 'loop', null],
+  ['2-Tages-Ticket Bus, 10 km Runde ab Oberstdorf', 'loop', 10],
+  ['15 km Runde ab Ilsenburg, wie wird das 3-Tage-Wetter?', 'loop', 15],
+  ['Nach einem zweitägigen Festival eine entspannte 8 km Runde ab Bad Harzburg', 'loop', 8],
+  ['In about 3 days, a hike from Keswick to Grasmere', 'pointToPoint', null],
+  ['1.5 days hiking from Keswick to Grasmere', 'pointToPoint', null],
+  ['Wir sind 3 Tage im Harz, plane eine Wanderung von Ilsenburg nach Schierke', 'pointToPoint', null],
+  ['Ich habe 3 Tage Urlaub, heute von Ilsenburg zum Brocken', 'pointToPoint', null],
+  ["We're in the Lake District for 4 days, hike from Ambleside to Grasmere", 'pointToPoint', null],
+  ['Seit 3 Tagen im Harz, von Ilsenburg nach Schierke', 'pointToPoint', null],
+  ['Wir haben 1,5 Tage, Wanderung von Ilsenburg nach Schierke', 'pointToPoint', null],
+  ['Nach dem 3-Tage-Wetter: von Ilsenburg zum Brocken', 'pointToPoint', null],
+  // Review round 3.
+  ['2 Tage später wandern wir weiter jetzt will ich nur eine 12 km Runde ab Ilsenburg', 'loop', 12],
+  ['I did a 3-day hike last week, give me an 8 km loop from Boulder', 'loop', 8],
+  ['Check the 3-day hiking forecast and plan a 10 km loop from Keswick', 'loop', 10],
+  ['1/2 days of hiking from Keswick to Grasmere', 'pointToPoint', null],
+  ['In 3 Tagen eine 15 km Runde ab Ilsenburg', 'loop', 15]
+];
+
+// Genuine multi-day requests, pinned in TypedMultiDayTests.swift as well. Each reaches the
+// multi-day flow, or the one question when the model also reads one-day signals.
+const MULTI_DAY_PROMPTS = [
+  ['Rennsteig in 3 Tagen wandern', 3],
+  ['Zwei Übernachtungen, von Eisenach nach Blankenstein wandern', 3],
+  ['A 4-day trek from Keswick to Fort William', 4],
+  ['Weekend hut-to-hut loop in the Alps', 2],
+  ['3 Tage von Eisenach nach Blankenstein wandern', 3],
+  ['Mehrtägige Wanderung auf dem Rennsteig, 3 Tage', 3]
 ];
 
 const raw = (prompt, extra = {}) => ({
@@ -61,22 +80,57 @@ test('a stated single day wins over a model day count', () => {
   }
 });
 
-test('a model day count for a day hike is dropped: stays, the past, dates, weather, tickets and events', () => {
-  for (const [prompt, routeType] of DAY_HIKE_PROMPTS) {
-    const intent = sanitizeIntent(raw(prompt, {routeType, durationDays: 3, understanding: {}}), prompt);
-    assert.ok(!('durationDays' in intent), prompt);
+test('the backend no longer second-guesses the model on day-hike wording; the one-day signals travel along', () => {
+  for (const [prompt, routeType, targetDistanceKm] of DAY_HIKE_PROMPTS) {
+    const intent = sanitizeIntent(raw(prompt, {routeType, targetDistanceKm, durationDays: 3, understanding: {}}), prompt);
+    // Kept as the model read it: the app weighs it against the reading's one-day signals.
+    assert.equal(intent.durationDays, 3, prompt);
+    assert.equal(intent.routeType, routeType, prompt);
+    assert.equal(intent.targetDistanceKm, targetDistanceKm, prompt);
+    // A reading without a day count stays byte-identical to main (no durationDays key).
+    assert.ok(!('durationDays' in sanitizeIntent(raw(prompt, {routeType, targetDistanceKm, understanding: {}}), prompt)), prompt);
+  }
+});
+
+test('the deterministic reader never reads the round-3 day-hike wording as an outing length', () => {
+  for (const prompt of ['2 Tage später wandern wir weiter jetzt will ich nur eine 12 km Runde ab Ilsenburg',
+    'Check the 3-day hiking forecast and plan a 10 km loop from Keswick', '1/2 days of hiking from Keswick to Grasmere',
+    '2/3 days of hiking', '2 / 3 days of hiking', '3-day hikes forecast', 'zwei Tage danach wandern wir weiter']) {
+    assert.equal(statedDurationDays(prompt), null, prompt);
+  }
+  for (const [prompt] of DAY_HIKE_PROMPTS) {
+    // "a 3-day hike" names an outing; the app's local reading only ever asks, never switches.
+    if (prompt.startsWith('I did a 3-day hike')) continue;
     assert.equal(statedDurationDays(prompt), null, prompt);
   }
 });
 
-test('the outing wording keeps a multi-day count, even for a loop reading or holiday context', () => {
-  for (const prompt of ['Mehrtägige Wanderung auf dem Rennsteig, 3 Tage', 'Ich habe 3 Tage Urlaub und will 3 Tage auf dem Rennsteig wandern',
-    '3-Tage-Rundtour ab Oberstdorf']) {
-    assert.equal(sanitizeIntent(raw(prompt, {routeType: 'loop', durationDays: 3}), prompt).durationDays, 3, prompt);
+test('genuine multi-day requests keep the model count, including loop readings', () => {
+  for (const [prompt, days] of MULTI_DAY_PROMPTS) {
+    for (const routeType of ['loop', 'pointToPoint', null]) {
+      assert.equal(sanitizeIntent(raw(prompt, {routeType, durationDays: days}), prompt).durationDays, days, `${prompt} ${routeType}`);
+    }
   }
-  // Without the outing wording a loop stays a day hike, as on main.
-  const date = 'In 3 Tagen eine 15 km Runde ab Ilsenburg';
-  assert.ok(!('durationDays' in sanitizeIntent(raw(date, {routeType: 'loop', durationDays: 3}), date)));
+});
+
+test('the multi-day trail clearing also applies when the model labels the reading a loop', () => {
+  const prompt = 'Rennsteig in 3 Tagen wandern';
+  const intent = sanitizeIntent(raw(prompt, {routeType: 'loop', startLocationQuery: 'Rennsteig', durationDays: 3}), prompt);
+  assert.equal(intent.startLocationQuery, null);
+  assert.deepEqual(intent.understanding.namedTrails, ['Rennsteig']);
+  assert.equal(intent.durationDays, 3);
+  // Without a day count the same reading keeps its start exactly as on main.
+  const day = sanitizeIntent(raw(prompt, {routeType: 'loop', startLocationQuery: 'Rennsteig'}), prompt);
+  assert.equal(day.startLocationQuery, 'Rennsteig');
+});
+
+test('an explicit one-day choice turns off the overnight research the words would ask for', () => {
+  // The app appends these to the research prompt after "Day route" / "Plan a one-day route instead".
+  for (const prompt of ['3 Tage von Eisenach nach Blankenstein wandern (ohne Übernachtung)',
+    '3-day hike from Keswick to Grasmere (no overnight stay)']) {
+    assert.equal(wantsRouteStays(prompt), false, prompt);
+    assert.equal(wantsRouteStays(prompt.replace(/ \(.*\)$/, '')), true, prompt);
+  }
 });
 
 test('go/no-go #22: a trail-only start is cleared and the trail is kept, so the app asks for start and end', async () => {

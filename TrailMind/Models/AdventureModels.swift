@@ -2091,13 +2091,17 @@ struct IntentUnderstanding: Hashable, Sendable {
     /// Only 2…30; nil when the request is for one day or less, or the response predates it.
     /// A request, never a plan: no stages exist until the multi-day flow has planned them.
     let requestedDays: Int?
+    /// True when the intent step counted days but named no route shape. The app reads a missing
+    /// shape as a loop, so this keeps that default from counting as a one-day "loop" signal.
+    let routeShapeUnstated: Bool
 
     init(summary: String? = nil, mustVisitPlaces: [String] = [], companions: [Companion] = [],
          wishes: [String] = [], wishKinds: [WishKind] = [], requiredWishKinds: [WishKind] = [],
          namedTrails: [String] = [],
          maximumDistanceKm: Double? = nil, maximumDurationMinutes: Double? = nil,
          maximumElevationGainMeters: Double? = nil,
-         bikeType: BikeType? = nil, bikeAssist: Bool? = nil, requestedDays: Int? = nil) {
+         bikeType: BikeType? = nil, bikeAssist: Bool? = nil, requestedDays: Int? = nil,
+         routeShapeUnstated: Bool = false) {
         self.summary = summary
         self.mustVisitPlaces = mustVisitPlaces
         self.companions = companions
@@ -2111,6 +2115,7 @@ struct IntentUnderstanding: Hashable, Sendable {
         self.bikeType = bikeType
         self.bikeAssist = bikeAssist
         self.requestedDays = requestedDays.flatMap { MultiDayPromptReading.dayRange.contains($0) ? $0 : nil }
+        self.routeShapeUnstated = self.requestedDays != nil && routeShapeUnstated
     }
 
     var hasPlanningDetails: Bool {

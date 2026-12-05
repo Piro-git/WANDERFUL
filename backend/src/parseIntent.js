@@ -47,9 +47,9 @@ Size of the outing
   - A duration alone is valid: leave targetDistanceKm null.
 - durationDays: the number of days the outing itself should take, only when the user plainly asks to spread this hike, ride or run over more than one day ("3 Tage wandern", "3-tägige Wanderung", "über drei Tage von Eisenach nach Blankenstein", "den Rennsteig in 3 Tagen", "3-day hike", "multi-day trek", "Mehrtageswanderung", "with two overnight stays"). Use 2 when they ask for several days without a number. Never a fraction: "1.5 days" / "anderthalb Tage" → null. Null for anything of one day or less (Tagestour, Tageswanderung, day hike, a weekend outing without overnight wording) and whenever the days describe something other than the outing:
   - a stay, holiday or visit around a day outing: "Wir sind 3 Tage im Harz, plane eine 12 km Runde", "Ich habe 3 Tage Urlaub, heute eine 15 km Runde", "We're in the Lake District for 4 days, 10 km loop" → null;
-  - the past: "vor 3 Tagen", "seit 3 Tagen im Harz", "die letzten 2 Tage war es nass", "I hiked 3 days ago" → null;
+  - the past or another outing: "vor 3 Tagen", "seit 3 Tagen im Harz", "die letzten 2 Tage war es nass", "I hiked 3 days ago", "I did a 3-day hike last week, now an 8 km loop", "2 Tage später wandern wir weiter, jetzt nur eine 12 km Runde" → null;
   - a date: "in 3 Tagen eine Runde ab Ilsenburg", "in about 3 days", "in den nächsten 3 Tagen" says when, not how long → null;
-  - weather, tickets, events: "3-Tage-Wetter", "2-Tages-Ticket", "nach einem zweitägigen Festival" → null.
+  - weather, tickets, events: "3-Tage-Wetter", "3-day hiking forecast", "2-Tages-Ticket", "nach einem zweitägigen Festival" → null.
   For a multi-day trip, leave targetDurationMinutes null unless the user gives a time per day.
 - understanding.maximumDistanceKm / maximumDurationMinutes / maximumElevationGainMeters: only for an upper limit the user states ("höchstens", "maximal", "nicht mehr als", "unter", "bis zu", "at most", "no more than", "max", or the top of a range). Otherwise null.
 
@@ -729,7 +729,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   const routeType = enumOrNull(repairedIntent.routeType, ALLOWED_ROUTE_TYPES);
   const targetDistanceKm = saneNumberOrNull(repairedIntent.targetDistanceKm, 0.1, 300);
   const targetDurationMinutes = saneNumberOrNull(repairedIntent.targetDurationMinutes, 5, 10080);
-  const durationDays = multiDayCountOrNull(repairedIntent.durationDays, rawPrompt, { routeType });
+  const durationDays = multiDayCountOrNull(repairedIntent.durationDays, rawPrompt);
 
   let confidence = saneNumberOrNull(repairedIntent.confidence, 0, 1);
   if (confidence === null) {
@@ -1367,8 +1367,13 @@ const DAY_NUMBER_WORDS = Object.freeze({
   two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10
 });
 const DAY_NUMBER = `\\d{1,2}|${Object.keys(DAY_NUMBER_WORDS).join("|")}`;
-// A count stands alone: no letter, digit or decimal mark before it, and no decimal after it.
-const DAY_COUNT = `(?<![\\p{L}\\p{N}.,])(${DAY_NUMBER})(?![.,]\\d)`;
+// A count stands alone: no letter, digit, decimal mark or fraction slash before it ("1/2 days"),
+// and no decimal or fraction after it.
+const DAY_COUNT = `(?<![\\p{L}\\p{N}.,/])(?<!/\\s)(${DAY_NUMBER})(?![.,/]\\d)(?!\\s/\\s?\\d)`;
+// "2 Tage später", "zwei Tage danach" say when, not how long.
+const NOT_A_LENGTH_AFTER = "(?!\\s(?:spater|danach|darauf|zuvor|vorher|fruher|her)(?![\\p{L}]))";
+// "3-day hiking forecast", "3-Tage-Wanderwetter": weather or tickets, not the outing.
+const NOT_THE_OUTING_AFTER = "(?![\\p{L}])(?![\\s-]?(?:forecast|weather|wetter|vorhersage|ticket|pass)(?![\\p{L}]))";
 // Words that make a day count describe something else: the past, a date, a stay.
 const DAY_COUNT_CONTEXT_BEFORE = "(?<!\\b(?:in|vor|seit|letzten|vergangenen|nachsten|kommenden|next|past|last|within|innerhalb von|innerhalb) )";
 // The outing itself: a hike, tour, trek or ride ("Wanderung", "Rundtour", "hiking", "trek").
@@ -1380,9 +1385,9 @@ const FILLER_WORDS = "(?:\\s(?!und\\b|and\\b|heute\\b|today\\b|aber\\b|but\\b)[\
 
 const COUNTED_OUTING_PATTERNS = [
   // "3-tägige Wanderung", "dreitägige Tour", "3-Tage-Rundtour", "3-day hike", "three-day coastal trek"
-  new RegExp(`${DAY_COUNT_CONTEXT_BEFORE}${DAY_COUNT}(?:[ -]?tagig\\p{L}*|-tages-?|\\s?tages-|[ -]tage[ -]|[ -]days?[ -])\\s?(?:[\\p{L}-]+\\s)?${OUTING_NOUN}`, "u"),
+  new RegExp(`${DAY_COUNT_CONTEXT_BEFORE}${DAY_COUNT}(?:[ -]?tagig\\p{L}*|-tages-?|\\s?tages-|[ -]tage[ -]|[ -]days?[ -])\\s?(?:[\\p{L}-]+\\s)?${OUTING_NOUN}${NOT_THE_OUTING_AFTER}`, "u"),
   // "3 Tage wandern", "drei Tage auf dem Rennsteig wandern"
-  new RegExp(`${DAY_COUNT_CONTEXT_BEFORE}${DAY_COUNT}\\s?tage(?:\\slang)?${FILLER_WORDS}\\s${OUTING_VERB}(?![\\p{L}])`, "u"),
+  new RegExp(`${DAY_COUNT_CONTEXT_BEFORE}${DAY_COUNT}\\s?tage${NOT_A_LENGTH_AFTER}(?:\\slang)?${FILLER_WORDS}\\s${OUTING_VERB}(?![\\p{L}])`, "u"),
   // "hike for 5 days", "trekking for about three days"
   new RegExp(`${OUTING_ENGLISH_VERB}\\s(?:for\\s)?(?:about\\s|around\\s|roughly\\s)?${DAY_COUNT}\\sdays(?!\\s+ago)(?![\\p{L}])`, "u"),
   // "3 days of hiking"
@@ -1405,27 +1410,6 @@ const SINGLE_DAY_PATTERN = new RegExp(
   `(?:1|ein|einen)\\stag(?:\\slang)?\\s${OUTING_VERB}|(?:one|a)\\sday\\sof\\s${OUTING_ENGLISH_VERB})`,
   "u"
 );
-// Days that plainly describe something other than the outing. Used only to overrule a
-// model day count that the outing wording above does not confirm.
-const NON_OUTING_DAY_PATTERNS = [
-  // A fraction is never a day count: "1.5 days", "anderthalb Tage".
-  /\d[.,]\d+\s?-?\s?(?:tag|day)|anderthalb|eineinhalb|one and a half|half a day|halben tag/u,
-  // The past: "vor 3 Tagen", "seit 3 Tagen", "3 days ago", "die letzten 2 Tage".
-  new RegExp(`\\b(?:vor|seit|since)\\s(?:(?:etwa|ca\\.?|ungefahr|uber|knapp|about)\\s)?(?:${DAY_NUMBER})\\s?(?:tag|day)`, "u"),
-  new RegExp(`(?:${DAY_NUMBER})\\s?days?\\sago`, "u"),
-  new RegExp(`\\b(?:letzten|vergangenen|past|last|previous)\\s(?:${DAY_NUMBER})\\s(?:tage|days)`, "u"),
-  // A date: "in about 3 days", "in den nächsten 3 Tagen", "within 3 days".
-  new RegExp(`\\bin\\s(?:about|around|roughly|approximately|etwa|ca\\.?|circa|ungefahr|rund)\\s(?:${DAY_NUMBER})\\s?(?:tag|day)`, "u"),
-  new RegExp(`\\b(?:nachsten|kommenden|next|coming|within)\\s(?:${DAY_NUMBER})\\s(?:tag|day)`, "u"),
-  // A stay, holiday or visit: "Wir sind 3 Tage im Harz", "We're in the Lake District for 4 days".
-  /\b(?:urlaub|ferien|kurzurlaub|aufenthalt|holiday|holidays|vacation|staying|zu besuch|visiting)\b/u,
-  new RegExp(`\\b(?:wir sind|ich bin|we're|we are|i'm|i am|bleiben|bleibe)\\b[^,.;!?]*?\\b(?:(?:fur|for)\\s)?(?:${DAY_NUMBER})\\s(?:tage|days)`, "u"),
-  // Weather, tickets, events: "3-Tage-Wetter", "2-Tages-Ticket", "zweitägiges Festival".
-  new RegExp(`(?:${DAY_NUMBER})[ -]?(?:tagig\\p{L}*|tages\\p{L}*|tage|days?)[ -]?(?:[\\p{L}-]+[ -])?(?:wetter|weather|forecast|vorhersage|ticket|fahrkarte|karte|pass|festival|konferenz|messe|conference|event|kurs|course|seminar)`, "u"),
-  // Today's outing: "heute eine 10 km Runde".
-  /\b(?:heute|today|tonight)\b/u
-];
-
 export function foldedDayText(text) {
   return cleanString(text).normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase()
     .replace(/ß/g, "ss").replace(/[’‘]/g, "'");
@@ -1441,18 +1425,14 @@ export function statesSingleDay(rawPrompt) {
   return SINGLE_DAY_PATTERN.test(foldedDayText(rawPrompt));
 }
 
-/// The model's day count. Kept only as a whole number of 2–30 days, never when the user
-/// states a single day, and — unless the wording itself names a multi-day outing — never for a
-/// loop or when the days plainly describe a stay, the past, a date, the weather or an event.
-export function multiDayCountOrNull(value, rawPrompt, context = {}) {
+/// The model's day count, kept as a whole number of 2–30 days unless the user plainly states a
+/// single day ("Tagestour", "day trip", "eintägig"). No other wording overrules the model: the app
+/// asks "multi-day or day route?" whenever the reading also carries one-day signals (a loop, a
+/// day-sized distance or time), so a wrong count costs the user one tap, never a day hike.
+export function multiDayCountOrNull(value, rawPrompt) {
   const days = saneNumberOrNull(value, 2, 30);
   if (days === null || !Number.isInteger(days)) return null;
-  const text = foldedDayText(rawPrompt);
-  if (SINGLE_DAY_PATTERN.test(text)) return null;
-  if (statedDurationDays(text) !== null) return days;
-  if (context.routeType === "loop") return null;
-  if (NON_OUTING_DAY_PATTERNS.some((pattern) => pattern.test(text))) return null;
-  return days;
+  return statesSingleDay(rawPrompt) ? null : days;
 }
 
 /// Deterministic day count for the local rule parser, mirrored by the app's

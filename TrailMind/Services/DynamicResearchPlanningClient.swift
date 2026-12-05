@@ -417,6 +417,14 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         return prompt + (language == .german ? " (mehrtägige Tour mit Übernachtung)" : " (multi-day trip with overnight stays)")
     }
 
+    /// After "Day route" or "Plan a one-day route instead", the words may still name days
+    /// ("3 Tage von Eisenach nach Blankenstein"). This wording tells research plainly that no
+    /// places to stay are wanted; the backend's overnight search already honours it, so it works
+    /// with deployed backends too (no new request field).
+    static func oneDayResearchPrompt(_ prompt: String, language: AppLanguage) -> String {
+        prompt + (language == .german ? " (ohne Übernachtung)" : " (no overnight stay)")
+    }
+
     static func requestBody(prompt: String, request: RoutePlanningRequest, start: Coordinate,
                             end: Coordinate?, context: ResearchLedPlanningContext, language: AppLanguage = .english) throws -> Data {
         let null = NSNull()

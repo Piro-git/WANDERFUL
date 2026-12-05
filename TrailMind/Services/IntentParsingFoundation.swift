@@ -763,7 +763,7 @@ private struct RemoteAdventureIntentResponse: Decodable {
         let maximumElevationGainMeters: Double?
 
         func intentUnderstanding(bikeType: IntentUnderstanding.BikeType? = nil, bikeAssist: Bool? = nil,
-                                 requestedDays: Int? = nil) -> IntentUnderstanding {
+                                 requestedDays: Int? = nil, routeShapeUnstated: Bool = false) -> IntentUnderstanding {
             IntentUnderstanding(
                 summary: Self.text(summary, maximumLength: 200),
                 mustVisitPlaces: Self.texts(mustVisitPlaces, count: 3, maximumLength: 80),
@@ -778,7 +778,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
                 maximumElevationGainMeters: Self.bounded(maximumElevationGainMeters, 10...5_000),
                 bikeType: bikeType,
                 bikeAssist: bikeAssist,
-                requestedDays: requestedDays
+                requestedDays: requestedDays,
+                routeShapeUnstated: routeShapeUnstated
             )
         }
 
@@ -858,7 +859,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
         return remote?.intentUnderstanding(
             bikeType: biking ? bikeType.flatMap(IntentUnderstanding.BikeType.init(rawValue:)) : nil,
             bikeAssist: biking ? bikeAssist : nil,
-            requestedDays: requestedDays
+            requestedDays: requestedDays,
+            routeShapeUnstated: routeType == nil
         )
     }
 
@@ -1031,6 +1033,8 @@ enum IntentClarificationQuestion {
     nonisolated static let multiDayEnd = "Where should the multi-day tour end?"
     /// Shown under a multi-day question, so the user sees how the request is being read.
     nonisolated static let multiDaySupportingText = "Multi-day tours run from the start to a different destination. Places to stay are shown only where they are mapped."
+    /// Asked once when a request may span several days but also reads like one day.
+    nonisolated static let tripLength = "Multi-day tour or day route?"
     /// Shown when the end given for a multi-day tour is the start's place again.
     nonisolated static let multiDaySameEnd = "The destination has to be a different place from the start. Choose another destination."
 }

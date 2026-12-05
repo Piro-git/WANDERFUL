@@ -5,9 +5,9 @@ import Foundation
 /// "multi-day trek". It mirrors `statedDurationDays` in the backend's `parseIntent.js`; keep both
 /// in step.
 ///
-/// It is used only when no remote reading exists (the local fallback parser). A remote reading
-/// is decided by the intent step's `durationDays` alone, so "Wir sind 3 Tage im Harz, 12 km
-/// Runde" or "I hiked 3 days ago" never turn a day hike into a multi-day tour here.
+/// It is used only when no remote reading exists (the local fallback parser), and then only ever
+/// asks "multi-day tour or day route?": it never switches a request to the multi-day flow by
+/// itself. A remote reading is decided by the intent step's `durationDays` alone.
 ///
 /// Deliberately narrow: "in 3 Tagen" / "in 3 days" can name a date, so it never counts; a stated
 /// single day ("Tagestour", "day hike", "1 Tag wandern") always wins, while "1 Tag Pause" in a
@@ -59,8 +59,13 @@ enum MultiDayPromptReading {
     }
 
     private static let dayNumber = #"\d{1,2}|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|two|three|four|five|six|seven|eight|nine|ten"#
-    // A count stands alone: no letter, digit or decimal mark before it, and no decimal after it.
-    private static let dayCountGroup = #"(?<![\p{L}\p{N}.,])("# + dayNumber + #")(?![.,]\d)"#
+    // A count stands alone: no letter, digit, decimal mark or fraction slash before it ("1/2 days"),
+    // and no decimal or fraction after it.
+    private static let dayCountGroup = #"(?<![\p{L}\p{N}.,/])(?<!/\s)("# + dayNumber + #")(?![.,/]\d)(?!\s/\s?\d)"#
+    // "2 Tage später", "zwei Tage danach" say when, not how long.
+    private static let notALengthAfter = #"(?!\s(?:spater|danach|darauf|zuvor|vorher|fruher|her)(?![\p{L}]))"#
+    // "3-day hiking forecast": weather or tickets, not the outing.
+    private static let notTheOutingAfter = #"(?![\p{L}])(?![\s-]?(?:forecast|weather|wetter|vorhersage|ticket|pass)(?![\p{L}]))"#
     // Words that make a day count describe something else: the past, a date, a stay.
     private static let contextBefore = #"(?<!\b(?:in|vor|seit|letzten|vergangenen|nachsten|kommenden|next|past|last|within|innerhalb von|innerhalb) )"#
     private static let outingNoun = #"[\p{L}-]*(?:wanderung|tour(?!ist)|trek|hike|hiking|walk|ride|riding|backpacking|bikepacking)\p{L}*"#
@@ -71,9 +76,9 @@ enum MultiDayPromptReading {
 
     private static let countedOutingPatterns: [NSRegularExpression?] = [
         // "3-tägige Wanderung", "dreitägige Tour", "3-Tage-Rundtour", "3-day hike"
-        regex(contextBefore + dayCountGroup + #"(?:[ -]?tagig\p{L}*|-tages-?|\s?tages-|[ -]tage[ -]|[ -]days?[ -])\s?(?:[\p{L}-]+\s)?"# + outingNoun),
+        regex(contextBefore + dayCountGroup + #"(?:[ -]?tagig\p{L}*|-tages-?|\s?tages-|[ -]tage[ -]|[ -]days?[ -])\s?(?:[\p{L}-]+\s)?"# + outingNoun + notTheOutingAfter),
         // "3 Tage wandern", "drei Tage auf dem Rennsteig wandern"
-        regex(contextBefore + dayCountGroup + #"\s?tage(?:\slang)?"# + fillerWords + #"\s"# + outingVerb + #"(?![\p{L}])"#),
+        regex(contextBefore + dayCountGroup + #"\s?tage"# + notALengthAfter + #"(?:\slang)?"# + fillerWords + #"\s"# + outingVerb + #"(?![\p{L}])"#),
         // "hike for 5 days"
         regex(englishOutingVerb + #"\s(?:for\s)?(?:about\s|around\s|roughly\s)?"# + dayCountGroup + #"\sdays(?!\s+ago)(?![\p{L}])"#),
         // "3 days of hiking"

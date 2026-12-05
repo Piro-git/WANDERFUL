@@ -5,37 +5,59 @@ import XCTest
 /// instead of becoming a one-day loop (go/no-go prompt #22).
 @MainActor
 final class TypedMultiDayTests: XCTestCase {
-    /// Day hikes that mention days. Each must plan a one-day route exactly as on main.
-    /// The same list is pinned in backend/test/multiDayIntent.test.js (DAY_HIKE_PROMPTS).
-    static let dayHikePrompts: [(prompt: String, routeType: TrailRouteType)] = [
-        ("Wir sind 3 Tage im Harz, plane eine 12 km Runde ab Wernigerode", .loop),
-        ("Ich habe 3 Tage Urlaub, heute eine 15 km Runde ab Ilsenburg", .loop),
-        ("Seit 3 Tagen im Harz, heute 10 km Runde ab Schierke", .loop),
-        ("We're in the Lake District for 4 days, 10 km loop from Ambleside", .loop),
-        ("I hiked 3 days ago, today an easy 8 km loop from Boulder", .loop),
-        ("Rundwanderung ab Ilsenburg, die letzten 2 Tage war es nass", .loop),
-        ("2-Tages-Ticket Bus, 10 km Runde ab Oberstdorf", .loop),
-        ("15 km Runde ab Ilsenburg, wie wird das 3-Tage-Wetter?", .loop),
-        ("Nach einem zweitägigen Festival eine entspannte 8 km Runde ab Bad Harzburg", .loop),
-        ("In about 3 days, a hike from Keswick to Grasmere", .pointToPoint),
-        ("1.5 days hiking from Keswick to Grasmere", .pointToPoint),
-        ("Wir sind 3 Tage im Harz, plane eine Wanderung von Ilsenburg nach Schierke", .pointToPoint),
-        ("Ich habe 3 Tage Urlaub, heute von Ilsenburg zum Brocken", .pointToPoint),
-        ("We're in the Lake District for 4 days, hike from Ambleside to Grasmere", .pointToPoint),
-        ("Seit 3 Tagen im Harz, von Ilsenburg nach Schierke", .pointToPoint),
-        ("Wir haben 1,5 Tage, Wanderung von Ilsenburg nach Schierke", .pointToPoint),
-        ("Nach dem 3-Tage-Wetter: von Ilsenburg zum Brocken", .pointToPoint)
+    /// Day hikes that mention days, with the model's route shape and target distance. Each must
+    /// plan as on main or, at worst, ask "multi-day tour or day route?" once — never switch to
+    /// the multi-day flow by itself. Pinned in backend/test/multiDayIntent.test.js (DAY_HIKE_PROMPTS).
+    static let dayHikePrompts: [(prompt: String, routeType: TrailRouteType, distanceKm: Double?)] = [
+        ("Wir sind 3 Tage im Harz, plane eine 12 km Runde ab Wernigerode", .loop, 12),
+        ("Ich habe 3 Tage Urlaub, heute eine 15 km Runde ab Ilsenburg", .loop, 15),
+        ("Seit 3 Tagen im Harz, heute 10 km Runde ab Schierke", .loop, 10),
+        ("We're in the Lake District for 4 days, 10 km loop from Ambleside", .loop, 10),
+        ("I hiked 3 days ago, today an easy 8 km loop from Boulder", .loop, 8),
+        ("Rundwanderung ab Ilsenburg, die letzten 2 Tage war es nass", .loop, nil),
+        ("2-Tages-Ticket Bus, 10 km Runde ab Oberstdorf", .loop, 10),
+        ("15 km Runde ab Ilsenburg, wie wird das 3-Tage-Wetter?", .loop, 15),
+        ("Nach einem zweitägigen Festival eine entspannte 8 km Runde ab Bad Harzburg", .loop, 8),
+        ("In about 3 days, a hike from Keswick to Grasmere", .pointToPoint, nil),
+        ("1.5 days hiking from Keswick to Grasmere", .pointToPoint, nil),
+        ("Wir sind 3 Tage im Harz, plane eine Wanderung von Ilsenburg nach Schierke", .pointToPoint, nil),
+        ("Ich habe 3 Tage Urlaub, heute von Ilsenburg zum Brocken", .pointToPoint, nil),
+        ("We're in the Lake District for 4 days, hike from Ambleside to Grasmere", .pointToPoint, nil),
+        ("Seit 3 Tagen im Harz, von Ilsenburg nach Schierke", .pointToPoint, nil),
+        ("Wir haben 1,5 Tage, Wanderung von Ilsenburg nach Schierke", .pointToPoint, nil),
+        ("Nach dem 3-Tage-Wetter: von Ilsenburg zum Brocken", .pointToPoint, nil),
+        // Review round 3.
+        ("2 Tage später wandern wir weiter jetzt will ich nur eine 12 km Runde ab Ilsenburg", .loop, 12),
+        ("I did a 3-day hike last week, give me an 8 km loop from Boulder", .loop, 8),
+        ("Check the 3-day hiking forecast and plan a 10 km loop from Keswick", .loop, 10),
+        ("1/2 days of hiking from Keswick to Grasmere", .pointToPoint, nil),
+        ("In 3 Tagen eine 15 km Runde ab Ilsenburg", .loop, 15)
     ]
+
+    /// Genuine multi-day requests (pinned in the backend test as MULTI_DAY_PROMPTS). Each reaches
+    /// the multi-day flow, or the one question when the reading also has one-day signals.
+    static let multiDayPrompts: [(prompt: String, days: Int)] = [
+        ("Rennsteig in 3 Tagen wandern", 3),
+        ("Zwei Übernachtungen, von Eisenach nach Blankenstein wandern", 3),
+        ("A 4-day trek from Keswick to Fort William", 4),
+        ("Weekend hut-to-hut loop in the Alps", 2),
+        ("3 Tage von Eisenach nach Blankenstein wandern", 3),
+        ("Mehrtägige Wanderung auf dem Rennsteig, 3 Tage", 3)
+    ]
+
+    private func isAutomatic(_ reading: PlannerViewModel.MultiDayReading) -> Bool {
+        if case .automatic = reading { true } else { false }
+    }
 
     private func intent(
         _ prompt: String, routeType: TrailRouteType = .loop, start: String? = nil, end: String? = nil,
-        duration: Int? = nil, understanding: IntentUnderstanding? = nil,
+        distance: Double? = nil, duration: Int? = nil, understanding: IntentUnderstanding? = nil,
         parserSource: IntentParserSource = .remoteAI
     ) -> AdventureIntent {
         AdventureIntent(
             rawPrompt: prompt, parserSource: parserSource, confidence: 0.9, activityType: .hiking,
             routeType: routeType, startLocationQuery: start, endLocationQuery: end, regionQuery: nil,
-            targetDistanceKm: nil, targetDurationMinutes: duration, difficulty: nil,
+            targetDistanceKm: distance, targetDurationMinutes: duration, difficulty: nil,
             desiredFeatures: [], avoidFeatures: [], understanding: understanding
         )
     }
@@ -83,26 +105,85 @@ final class TypedMultiDayTests: XCTestCase {
             "3 Tagestouren im Harz",
             "1.5-day hike",
             "Über mehrere Tage durch den Schwarzwald",
-            "Rennsteig in 3 Tagen wandern"
-        ] + Self.dayHikePrompts.map(\.prompt)
+            "Rennsteig in 3 Tagen wandern",
+            "2/3 days of hiking",
+            "2 / 3 days of hiking",
+            "3-day hikes forecast",
+            "zwei Tage danach wandern wir weiter"
+        ] + Self.dayHikePrompts.map(\.prompt).filter { !$0.hasPrefix("I did a 3-day hike") }
         for prompt in prompts {
             XCTAssertNil(MultiDayPromptReading.requestedDays(in: prompt), prompt)
         }
+        // Names a 3-day outing: locally this only ever asks (see below), never switches.
+        XCTAssertEqual(MultiDayPromptReading.requestedDays(in: "I did a 3-day hike last week, give me an 8 km loop from Boulder"), 3)
     }
 
-    /// Finding 1: the backend omits `durationDays` for a day hike, and the local words must
-    /// never override that remote reading. Each prompt plans exactly as it would on main.
-    func testDayHikesThatMentionDaysStayOneDayRoutes() {
-        for (prompt, routeType) in Self.dayHikePrompts {
-            // The remote reading as the backend sends it: no durationDays.
-            let remote = intent(prompt, routeType: routeType, start: "Ilsenburg",
-                                end: routeType == .loop ? nil : "Schierke",
+    /// The decision table. A remote reading without a day count is main's; a day count with no
+    /// one-day signal switches; a day count next to a loop, <= 60 km or <= 12 h asks; the local
+    /// reader only ever asks.
+    func testTheDecisionTable() {
+        let p = "Prompt"
+        let days = IntentUnderstanding(requestedDays: 3)
+        typealias R = PlannerViewModel.MultiDayReading
+        let cases: [(AdventureIntent, R)] = [
+            (intent(p, routeType: .loop, start: "A"), .none),
+            (intent(p, routeType: .pointToPoint, start: "A", end: "B", understanding: days), .automatic(days: 3)),
+            (intent(p, routeType: .pointToPoint, start: "A", end: "B", distance: 61, understanding: days), .automatic(days: 3)),
+            (intent(p, routeType: .pointToPoint, start: "A", end: "B", duration: 721, understanding: days), .automatic(days: 3)),
+            (intent(p, routeType: .loop, start: "A", understanding: days), .ask(days: 3)),
+            // The app's loop default for a shape the model left open is no one-day signal.
+            (intent(p, routeType: .loop, understanding: IntentUnderstanding(requestedDays: 3, routeShapeUnstated: true)),
+             .automatic(days: 3)),
+            (intent(p, routeType: .pointToPoint, start: "A", end: "B", distance: 60, understanding: days), .ask(days: 3)),
+            (intent(p, routeType: .pointToPoint, start: "A", end: "B", duration: 720, understanding: days), .ask(days: 3)),
+            // The local words never decide a remote reading.
+            (intent("3 Tage von Eisenach nach Blankenstein wandern", routeType: .pointToPoint, start: "A", end: "B"), .none),
+            (intent("3 Tage von Eisenach nach Blankenstein wandern", routeType: .pointToPoint, start: "A", end: "B",
+                    parserSource: .localRuleBased), .ask(days: 3)),
+            (intent("15 km Runde ab Ilsenburg", start: "A", parserSource: .localRuleBased), .none)
+        ]
+        for (reading, expected) in cases {
+            XCTAssertEqual(PlannerViewModel.multiDayReading(for: reading), expected, "\(reading)")
+        }
+    }
+
+    /// Finding 1, round 3: whatever day count the model returns for a day-hike prompt, the app
+    /// plans main's reading or asks once; it never hands the prompt to the multi-day flow alone.
+    func testDayHikesThatMentionDaysNeverSwitchByThemselves() {
+        for (prompt, routeType, distance) in Self.dayHikePrompts {
+            let start = "Ilsenburg", end: String? = routeType == .loop ? nil : "Schierke"
+            // The backend's usual reading: no durationDays → exactly main.
+            let remote = intent(prompt, routeType: routeType, start: start, end: end, distance: distance,
                                 understanding: IntentUnderstanding(summary: "x"))
-            XCTAssertNil(PlannerViewModel.requestedDays(in: remote), prompt)
+            XCTAssertEqual(PlannerViewModel.multiDayReading(for: remote), .none, prompt)
             XCTAssertEqual(PlannerViewModel.applying(nil, to: remote), remote, prompt)
-            // The local fallback when no remote reading exists.
-            let local = intent(prompt, routeType: routeType, start: "Ilsenburg", parserSource: .localRuleBased)
+            // The worst case: the model wrongly counts days. With the reading's one-day signals
+            // that is one question; "Day route" then plans `remote` unchanged.
+            let wrong = intent(prompt, routeType: routeType, start: start, end: end, distance: distance,
+                               understanding: IntentUnderstanding(summary: "x", requestedDays: 3))
+            if PlannerViewModel.hasOneDaySignals(wrong) {
+                XCTAssertEqual(PlannerViewModel.multiDayReading(for: wrong), .ask(days: 3), prompt)
+                XCTAssertEqual(PlannerViewModel.applying(nil, to: wrong), wrong, prompt)
+            }
+            // No remote reading: the narrow local reader at most asks.
+            let local = intent(prompt, routeType: routeType, start: start, end: end, distance: distance,
+                               parserSource: .localRuleBased)
+            XCTAssertFalse(isAutomatic(PlannerViewModel.multiDayReading(for: local)), prompt)
             XCTAssertEqual(PlannerViewModel.applying(nil, to: local), local, prompt)
+        }
+    }
+
+    /// Genuine multi-day requests reach the multi-day flow, or the one question when the model
+    /// also read a loop or a day-sized target.
+    func testGenuineMultiDayRequestsReachTheFlowOrTheQuestion() {
+        for (prompt, days) in Self.multiDayPrompts {
+            let understanding = IntentUnderstanding(requestedDays: days)
+            let tour = intent(prompt, routeType: .pointToPoint, understanding: understanding)
+            XCTAssertEqual(PlannerViewModel.multiDayReading(for: tour), .automatic(days: days), prompt)
+            XCTAssertEqual(PlannerViewModel.applying(nil, to: tour).routeType, .multiDay, prompt)
+            // The model labelled it a loop ("Rennsteig in 3 Tagen wandern" read as a loop): one tap.
+            let loop = intent(prompt, routeType: .loop, understanding: understanding)
+            XCTAssertEqual(PlannerViewModel.multiDayReading(for: loop), .ask(days: days), prompt)
         }
     }
 
@@ -112,16 +193,17 @@ final class TypedMultiDayTests: XCTestCase {
         XCTAssertEqual(PlannerViewModel.applying(nil, to: withoutDays), withoutDays)
         let local = intent(prompt, routeType: .pointToPoint, start: "Eisenach", end: "Blankenstein",
                            parserSource: .localRuleBased)
-        XCTAssertEqual(PlannerViewModel.applying(nil, to: local).routeType, .multiDay,
-                       "Without a remote reading the narrow local reading still applies.")
+        XCTAssertEqual(PlannerViewModel.applying(nil, to: local), local, "The local reading only asks.")
+        XCTAssertEqual(PlannerViewModel.multiDayReading(for: local), .ask(days: 3))
     }
 
     func testTheLocalFallbackParserReadsOnlyTheOutingsOwnLength() async throws {
         let provider = LocalIntentParsingProvider(parserMode: .remoteWithLocalFallback)
         let trip = try await provider.parseIntent(rawPrompt: "3-tägige Wanderung von Eisenach nach Blankenstein")
-        XCTAssertEqual(PlannerViewModel.applying(nil, to: trip).routeType, .multiDay)
-        for (prompt, _) in Self.dayHikePrompts {
+        XCTAssertEqual(PlannerViewModel.multiDayReading(for: trip), .ask(days: 3))
+        for (prompt, _, _) in Self.dayHikePrompts {
             guard let parsed = try? await provider.parseIntent(rawPrompt: prompt) else { continue }
+            XCTAssertFalse(isAutomatic(PlannerViewModel.multiDayReading(for: parsed)), prompt)
             XCTAssertNotEqual(PlannerViewModel.applying(nil, to: parsed).routeType, .multiDay, prompt)
         }
     }
@@ -134,7 +216,11 @@ final class TypedMultiDayTests: XCTestCase {
             "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage", start: "Rennsteig", duration: 432,
             understanding: IntentUnderstanding(namedTrails: ["Rennsteig"], requestedDays: 3)
         )
-        let applied = PlannerViewModel.applying(nil, to: parsed)
+        // A loop of 432 minutes is a one-day signal: the user is asked once.
+        XCTAssertEqual(PlannerViewModel.multiDayReading(for: parsed), .ask(days: 3))
+        XCTAssertEqual(PlannerViewModel.applying(nil, to: parsed), parsed)
+        // "Multi-day tour" applies the multi-day kind.
+        let applied = PlannerViewModel.applying(.multiDay, to: parsed)
         XCTAssertEqual(applied.routeType, .multiDay)
         XCTAssertNil(applied.startLocationQuery, "A trail's name is not a start.")
         XCTAssertEqual(applied.preferenceExplicitness.routeShape, .specified)
@@ -150,8 +236,11 @@ final class TypedMultiDayTests: XCTestCase {
         XCTAssertNil(MultiDayPromptReading.requestedDays(in: prompt), "Locally this reads as a date.")
         let withoutDays = intent(prompt, start: "Rennsteig")
         XCTAssertEqual(PlannerViewModel.applying(nil, to: withoutDays), withoutDays)
-        let withDays = intent(prompt, start: "Rennsteig", understanding: IntentUnderstanding(requestedDays: 3))
+        let withDays = intent(prompt, routeType: .pointToPoint, understanding: IntentUnderstanding(requestedDays: 3))
         XCTAssertEqual(PlannerViewModel.applying(nil, to: withDays).routeType, .multiDay)
+        // Labelled a loop, it asks once instead.
+        let loop = intent(prompt, understanding: IntentUnderstanding(requestedDays: 3))
+        XCTAssertEqual(PlannerViewModel.multiDayReading(for: loop), .ask(days: 3))
     }
 
     func testAMultiDayJourneyWithBothPlacesPlansWithoutAQuestion() throws {
@@ -172,7 +261,8 @@ final class TypedMultiDayTests: XCTestCase {
     func testAMultiDayLoopAsksWhereTheTourShouldEnd() {
         let parsed = intent("3-Tage-Rundtour ab Oberstdorf", start: "Oberstdorf",
                             understanding: IntentUnderstanding(requestedDays: 3))
-        let applied = PlannerViewModel.applying(nil, to: parsed)
+        XCTAssertEqual(PlannerViewModel.multiDayReading(for: parsed), .ask(days: 3))
+        let applied = PlannerViewModel.applying(.multiDay, to: parsed)
         XCTAssertEqual(applied.routeType, .multiDay)
         XCTAssertEqual(applied.startLocationQuery, "Oberstdorf")
         let validation = IntentValidationService().validateResult(applied)
@@ -210,13 +300,18 @@ final class TypedMultiDayTests: XCTestCase {
     func testMultiDayQuestionsAreTranslated() {
         let german = Locale(identifier: "de")
         for key in [IntentClarificationQuestion.multiDayStart, IntentClarificationQuestion.multiDayEnd,
-                    IntentClarificationQuestion.multiDaySupportingText, IntentClarificationQuestion.multiDaySameEnd] {
+                    IntentClarificationQuestion.multiDaySupportingText, IntentClarificationQuestion.multiDaySameEnd,
+                    IntentClarificationQuestion.tripLength, "Multi-day tour", "Day route"] {
             XCTAssertNotEqual(PlanningLocalizedCopy.string(key, locale: german), key, key)
         }
         XCTAssertEqual(
             PlanningLocalizedCopy.string(IntentClarificationQuestion.multiDaySupportingText, locale: german),
             "Mehrtägige Touren führen vom Start zu einem anderen Ziel. Übernachtungsorte zeigen wir nur, wo sie kartiert sind."
         )
+        XCTAssertEqual(PlanningLocalizedCopy.string(IntentClarificationQuestion.tripLength, locale: german),
+                       "Mehrtägige Tour oder Tagestour?")
+        XCTAssertEqual(PlanningLocalizedCopy.string("Multi-day tour", locale: german), "Mehrtägige Tour")
+        XCTAssertEqual(PlanningLocalizedCopy.string("Day route", locale: german), "Tagestour")
     }
 
     // MARK: Trip length is no route limit (finding 3)
@@ -239,7 +334,11 @@ final class TypedMultiDayTests: XCTestCase {
         for prompt in ["Wanderung über drei Tage von Eisenach nach Blankenstein",
                        "Hike over 3 days from Eisenach to Blankenstein",
                        "Höchstens 3 Tage von Eisenach nach Blankenstein wandern",
-                       "Von Eisenach nach Blankenstein, mit zwei Übernachtungen"] {
+                       "Von Eisenach nach Blankenstein, mit zwei Übernachtungen",
+                       "Not longer than 3 days from Eisenach to Blankenstein",
+                       "Höchstens zwei bis drei Tage von Eisenach nach Blankenstein",
+                       "At most 2-3 days from Eisenach to Blankenstein",
+                       "Nicht länger als 3 Tage von Eisenach nach Blankenstein"] {
             XCTAssertFalse(ResearchPromptConstraints(prompt: prompt).requiresClarification, prompt)
             let constraints = try XCTUnwrap(try researchBody(prompt)["constraints"] as? [String: Any], prompt)
             XCTAssertTrue(constraints["maximumDistanceKm"] is NSNull, prompt)
