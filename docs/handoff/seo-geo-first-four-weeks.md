@@ -33,3 +33,11 @@ Current main and the task branch both reproduced their generated sites and passe
 ## Next work unit
 
 Use the week-one checklist. Review the comparison and loop-guide updates in PR #70, decide whether guide-level attribution is needed on confirmed subscribers, recheck German indexing after recrawl, and collect the first fixed AI prompt sample. Read the current task branch and check for intervening site changes before implementation.
+
+## Pre-publication measurement · 5 December 2026
+
+Google AI Mode answered the first three fixed questions in each language in separate browser tabs with the default network location and English/German interfaces. None of the six displayed answers named Wanderful. For the app-discovery question, English led with komoot and TrailNav and linked trailnav.app and hiiker.app/trailgpt. German led with komoot and Outdooractive. For the loop question, English linked komoot.com/help/routeplanner and German discussed elevation profiles. For the ChatGPT question, English linked the AllTrails and komoot announcements and German linked ALPIN's coverage. These are observations of the answers, not independent verification of competitors' capabilities. Full citation sets were not captured.
+
+Google challenged the first branded query. The remaining branded sample was not scored. ChatGPT Search showed “Unable to connect” on the first English prompt (HTTP 401). No ChatGPT responses were scored. Reuse the strategy's exact bilingual prompts at follow-up.
+
+Merged current origin/main into the branch. Both trees reproduced the committed landing site and passed tools/check_site.py covering all 14 sitemap pages.
