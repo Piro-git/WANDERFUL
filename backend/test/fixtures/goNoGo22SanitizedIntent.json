@@ -1,12 +1,15 @@
 {
   "activityType": "hiking",
   "routeType": "loop",
-  "startLocationQuery": null,
+  "startLocationQuery": "Rennsteig",
   "endLocationQuery": null,
   "regionQuery": null,
   "targetDistanceKm": null,
   "targetDurationMinutes": 432,
   "durationDays": 3,
+  "trailEndpoints": [
+    "Rennsteig"
+  ],
   "difficulty": null,
   "desiredFeatures": [],
   "avoidFeatures": [],
@@ -24,9 +27,7 @@
     "wishes": [],
     "wishKinds": [],
     "requiredWishKinds": [],
-    "namedTrails": [
-      "Rennsteig"
-    ],
+    "namedTrails": [],
     "maximumDistanceKm": null,
     "maximumDurationMinutes": null,
     "maximumElevationGainMeters": null

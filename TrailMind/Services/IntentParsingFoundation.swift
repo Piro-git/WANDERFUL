@@ -739,6 +739,9 @@ private struct RemoteAdventureIntentResponse: Decodable {
     let bikeAssist: Bool?
     // Optional: present only on multi-day readings; older backends never send it.
     let durationDays: LenientNumber?
+    // Optional, multi-day readings only: endpoints that are also a named trail ("Rennsteig").
+    // The legacy fields keep main's reading; only the multi-day flow treats these as no place.
+    let trailEndpoints: LenientTexts?
 
     /// A value that must never fail the whole reading: anything but a number reads as absent.
     struct LenientNumber: Decodable {
@@ -746,6 +749,15 @@ private struct RemoteAdventureIntentResponse: Decodable {
 
         init(from decoder: Decoder) throws {
             value = try? decoder.singleValueContainer().decode(Double.self)
+        }
+    }
+
+    /// A list of texts that must never fail the whole reading: anything else reads as empty.
+    struct LenientTexts: Decodable {
+        let values: [String]
+
+        init(from decoder: Decoder) throws {
+            values = (try? decoder.singleValueContainer().decode([String].self)) ?? []
         }
     }
 
@@ -763,7 +775,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
         let maximumElevationGainMeters: Double?
 
         func intentUnderstanding(bikeType: IntentUnderstanding.BikeType? = nil, bikeAssist: Bool? = nil,
-                                 requestedDays: Int? = nil, routeShapeUnstated: Bool = false) -> IntentUnderstanding {
+                                 requestedDays: Int? = nil, routeShapeUnstated: Bool = false,
+                                 trailEndpoints: [String]? = nil) -> IntentUnderstanding {
             IntentUnderstanding(
                 summary: Self.text(summary, maximumLength: 200),
                 mustVisitPlaces: Self.texts(mustVisitPlaces, count: 3, maximumLength: 80),
@@ -779,7 +792,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
                 bikeType: bikeType,
                 bikeAssist: bikeAssist,
                 requestedDays: requestedDays,
-                routeShapeUnstated: routeShapeUnstated
+                routeShapeUnstated: routeShapeUnstated,
+                trailEndpoints: Self.texts(trailEndpoints, count: 2, maximumLength: 80)
             )
         }
 
@@ -860,7 +874,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
             bikeType: biking ? bikeType.flatMap(IntentUnderstanding.BikeType.init(rawValue:)) : nil,
             bikeAssist: biking ? bikeAssist : nil,
             requestedDays: requestedDays,
-            routeShapeUnstated: routeType == nil
+            routeShapeUnstated: routeType == nil,
+            trailEndpoints: trailEndpoints?.values
         )
     }
 

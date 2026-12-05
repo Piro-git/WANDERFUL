@@ -113,15 +113,23 @@ test('genuine multi-day requests keep the model count, including loop readings',
   }
 });
 
-test('the multi-day trail clearing also applies when the model labels the reading a loop', () => {
+test('a multi-day loop keeps its trail-named start as on main; the trail endpoint is reported beside it', () => {
   const prompt = 'Rennsteig in 3 Tagen wandern';
   const intent = sanitizeIntent(raw(prompt, {routeType: 'loop', startLocationQuery: 'Rennsteig', durationDays: 3}), prompt);
-  assert.equal(intent.startLocationQuery, null);
-  assert.deepEqual(intent.understanding.namedTrails, ['Rennsteig']);
+  // The legacy reading is main's: older apps and the app's "Day route" answer keep the start.
+  assert.equal(intent.startLocationQuery, 'Rennsteig');
+  assert.deepEqual(intent.understanding.namedTrails, [], 'Deduplicated against the start, as on main.');
+  // Only the app's multi-day flow reads this and asks for a real start instead.
+  assert.deepEqual(intent.trailEndpoints, ['Rennsteig']);
   assert.equal(intent.durationDays, 3);
-  // Without a day count the same reading keeps its start exactly as on main.
+  // Without a day count neither multi-day field exists.
   const day = sanitizeIntent(raw(prompt, {routeType: 'loop', startLocationQuery: 'Rennsteig'}), prompt);
   assert.equal(day.startLocationQuery, 'Rennsteig');
+  assert.ok(!('trailEndpoints' in day) && !('durationDays' in day));
+  // A start that is no trail is never reported.
+  const place = sanitizeIntent(raw('3 Tage von Eisenach nach Blankenstein wandern', {routeType: 'pointToPoint',
+    startLocationQuery: 'Eisenach', endLocationQuery: 'Blankenstein', durationDays: 3}), '3 Tage von Eisenach nach Blankenstein wandern');
+  assert.ok(!('trailEndpoints' in place));
 });
 
 test('an explicit one-day choice turns off the overnight research the words would ask for', () => {
@@ -133,35 +141,64 @@ test('an explicit one-day choice turns off the overnight research the words woul
   }
 });
 
-test('go/no-go #22: a trail-only start is cleared and the trail is kept, so the app asks for start and end', async () => {
-  const prompt = 'Mehrtägige Wanderung auf dem Rennsteig, 3 Tage';
-  // Session 4's reading: a loop starting at "Rennsteig", 432 minutes.
-  const model = {
-    activityType: 'hiking', routeType: 'loop', startLocationQuery: 'Rennsteig', endLocationQuery: null, regionQuery: null,
-    targetDistanceKm: null, targetDurationMinutes: 432, durationDays: 3, difficulty: null, desiredFeatures: [], avoidFeatures: [],
-    mustHaveExperiences: [], preferredExperiences: [], maxElevationGainMeters: null, transportMode: 'walking', rawPrompt: prompt,
-    parserSource: 'remoteAI', confidence: 0.6,
-    understanding: {summary: 'Dreitägige Wanderung auf dem Rennsteig.', mustVisitPlaces: [], companions: [], wishes: [], wishKinds: [],
-      requiredWishKinds: [], namedTrails: ['Rennsteig'], maximumDistanceKm: null, maximumDurationMinutes: null, maximumElevationGainMeters: null}
-  };
-  const intent = await parseIntentEndpoint({prompt, locale: 'de'}, {
+const MODEL_READINGS = JSON.parse(readFileSync(new URL('./fixtures/multiDayModelReadings.json', import.meta.url), 'utf8'));
+// parseIntentEndpoint output of origin/main 876927d (before durationDays existed) for the same
+// model readings, generated once from main's own code and pinned here.
+const MAIN_OUTPUT = JSON.parse(readFileSync(new URL('./fixtures/multiDayMainSanitizedIntents.json', import.meta.url), 'utf8'));
+const MULTI_DAY_ONLY_FIELDS = ['durationDays', 'trailEndpoints'];
+
+async function endpointReading(name) {
+  const {prompt, model} = MODEL_READINGS[name];
+  return parseIntentEndpoint({prompt, locale: name === 'goNoGo22' ? 'de' : 'en'}, {
     env: {AI_PROVIDER: 'google', GOOGLE_API_KEY: 'offline-test-key'},
     fetchImpl: async () => new Response(JSON.stringify({
       status: 'completed', steps: [{type: 'model_output', content: [{type: 'text', text: JSON.stringify(model)}]}]
     }), {headers: {'Content-Type': 'application/json'}})
   });
-  assert.equal(intent.startLocationQuery, null);
+}
+
+function withoutMultiDayFields(intent) {
+  return Object.fromEntries(Object.entries(intent).filter(([key]) => !MULTI_DAY_ONLY_FIELDS.includes(key)));
+}
+
+test('multi-day readings are byte-identical to main apart from the multi-day-only fields', async () => {
+  for (const name of ['goNoGo22', 'highLine']) {
+    const intent = await endpointReading(name);
+    // Same keys, same order, same values as main once the multi-day-only keys are taken out.
+    assert.equal(JSON.stringify(withoutMultiDayFields(intent)), JSON.stringify(MAIN_OUTPUT[name]), name);
+    // The same reading without a day count is main's output with no extra key at all.
+    const {prompt, model} = MODEL_READINGS[name];
+    assert.equal(JSON.stringify(sanitizeIntent({...model, durationDays: null}, prompt)), JSON.stringify(MAIN_OUTPUT[name]), name);
+  }
+});
+
+test('go/no-go #22: main\'s start is kept and the trail endpoint is reported, so the multi-day flow asks for start and end', async () => {
+  const intent = await endpointReading('goNoGo22');
+  assert.equal(intent.startLocationQuery, 'Rennsteig');
   assert.equal(intent.endLocationQuery, null);
-  assert.deepEqual(intent.understanding.namedTrails, ['Rennsteig']);
+  assert.deepEqual(intent.understanding.namedTrails, []);
+  assert.deepEqual(intent.trailEndpoints, ['Rennsteig']);
   assert.equal(intent.durationDays, 3);
-  // The app's test (TypedMultiDayTests) decodes this exact payload.
+  // The app's tests (PlannerViewModelTests, TypedMultiDayTests) decode this exact payload.
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/goNoGo22SanitizedIntent.json', import.meta.url), 'utf8'));
   assert.deepEqual(intent, fixture);
 
-  // An end that is only the trail is cleared the same way.
+  // An end that is only the trail is reported the same way and kept as on main.
+  const prompt = MODEL_READINGS.goNoGo22.prompt;
   const end = sanitizeIntent(raw(prompt, {routeType: 'pointToPoint', startLocationQuery: null, endLocationQuery: 'Rennsteig', durationDays: 3}), prompt);
-  assert.equal(end.endLocationQuery, null);
-  assert.deepEqual(end.understanding.namedTrails, ['Rennsteig']);
+  assert.equal(end.endLocationQuery, 'Rennsteig');
+  assert.deepEqual(end.trailEndpoints, ['Rennsteig']);
+});
+
+test('"starting at the High Line" on a 3-day stay keeps its start for older apps and the day route', async () => {
+  const intent = await endpointReading('highLine');
+  assert.equal(intent.startLocationQuery, 'High Line');
+  assert.equal(intent.routeType, 'loop');
+  assert.equal(intent.targetDistanceKm, 12);
+  assert.equal(intent.durationDays, 3);
+  assert.deepEqual(intent.trailEndpoints, ['High Line']);
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/highLineSanitizedIntent.json', import.meta.url), 'utf8'));
+  assert.deepEqual(intent, fixture);
 });
 
 test('a day hike keeps a trail-named start exactly as before', () => {
@@ -170,6 +207,7 @@ test('a day hike keeps a trail-named start exactly as before', () => {
   assert.equal(intent.startLocationQuery, 'Rennsteig');
   assert.deepEqual(intent.understanding.namedTrails, [], 'Deduplicated against the start, as on main.');
   assert.ok(!('durationDays' in intent));
+  assert.ok(!('trailEndpoints' in intent));
 });
 
 test('the rule parser reads only plainly stated multi-day lengths', () => {

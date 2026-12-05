@@ -744,14 +744,17 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
 
   // A place the user never wrote is not theirs: "zum Brocken wandern" must not start in
   // a "Harz" the model filled in. Missing places become a question in the app instead.
-  // On a multi-day trip a named trail is the way, not a place to start or end: "auf dem
-  // Rennsteig" must not start on a street called Rennsteig. The endpoint is cleared (the app
-  // asks for it) and the trail stays in namedTrails instead of being deduplicated away.
-  const trailKeys = durationDays === null ? new Set() : groundedTrailKeys(repairedIntent.understanding, rawPrompt);
-  const unlessTrail = (value) => value !== null && trailKeys.has(comparableText(value)) ? null : value;
-  const startLocationQuery = unlessTrail(currentLocationQuery(repairedIntent.startLocationQuery, rawPrompt) ??
-    groundedLocationOrNull(repairedIntent.startLocationQuery, rawPrompt));
-  const endLocationQuery = unlessTrail(groundedLocationOrNull(repairedIntent.endLocationQuery, rawPrompt));
+  const startLocationQuery = currentLocationQuery(repairedIntent.startLocationQuery, rawPrompt) ??
+    groundedLocationOrNull(repairedIntent.startLocationQuery, rawPrompt);
+  const endLocationQuery = groundedLocationOrNull(repairedIntent.endLocationQuery, rawPrompt);
+  // The reading above stays exactly main's, also on multi-day intents: an app that ignores
+  // durationDays, and the app's "Day route" answer, keep the start the user wrote ("starting at
+  // the High Line"). namedTrails is deduplicated against these endpoints below, so an endpoint
+  // that is also a named trail is reported separately. Only the app's multi-day flow treats it
+  // as no place ("auf dem Rennsteig" must not start on a street called Rennsteig).
+  const trailEndpoints = durationDays === null ? [] : namedTrailEndpoints(
+    [startLocationQuery, endLocationQuery], repairedIntent.understanding, rawPrompt
+  );
   const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt);
   const understanding = sanitizeUnderstanding(repairedIntent.understanding, {
     startLocationQuery,
@@ -799,8 +802,9 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     targetDistanceKm: capped(targetDistanceKm, understanding.maximumDistanceKm),
     targetDurationMinutes: capped(targetDurationMinutes, understanding.maximumDurationMinutes),
     // Present only on multi-day requests, so every other intent and its receipts are
-    // unchanged. Apps that predate the field ignore it.
+    // unchanged. Apps that predate these fields ignore them.
     ...(durationDays === null ? {} : { durationDays }),
+    ...(trailEndpoints.length === 0 ? {} : { trailEndpoints }),
     difficulty: enumOrNull(repairedIntent.difficulty, ALLOWED_DIFFICULTIES),
     desiredFeatures: uniqueAllowed(repairedIntent.desiredFeatures, ALLOWED_DESIRED_FEATURES),
     avoidFeatures: uniqueAllowed(repairedIntent.avoidFeatures, ALLOWED_AVOID_FEATURES),
@@ -821,13 +825,22 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   };
 }
 
-function groundedTrailKeys(rawUnderstanding, rawPrompt) {
+/// The endpoints (as returned) that are also a named trail the user wrote. Used only on multi-day
+/// intents, where the app asks for a real start or end instead of geocoding a trail's name.
+function namedTrailEndpoints(endpoints, rawUnderstanding, rawPrompt) {
   const trails = rawUnderstanding && typeof rawUnderstanding === "object" && !Array.isArray(rawUnderstanding)
     ? uniqueTexts(rawUnderstanding.namedTrails, UNDERSTANDING_LIMITS.placeLength)
     : [];
-  return new Set(trails
+  const trailKeys = new Set(trails
     .filter((trail) => groundedLocationOrNull(trail, rawPrompt) !== null)
     .map(comparableText));
+  const seen = new Set();
+  return endpoints.filter((endpoint) => {
+    const key = comparableText(endpoint);
+    if (!key || !trailKeys.has(key) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /// The model's restatement of the request. Every value stays a requested preference:

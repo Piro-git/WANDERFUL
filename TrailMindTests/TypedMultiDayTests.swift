@@ -231,6 +231,37 @@ final class TypedMultiDayTests: XCTestCase {
         XCTAssertEqual(validation.missingFields, [.startLocationQuery, .endLocationQuery])
     }
 
+    /// Review finding: the backend keeps main's endpoints (older apps and "Day route" keep the
+    /// start). Only the multi-day flow treats an endpoint the backend reported as a trail as no place.
+    func testATrailOnlyEndpointIsNoPlaceOnlyForTheMultiDayTour() {
+        let highLine = intent(
+            "We'll be in New York for 3 days. Plan a 12 km loop starting at the High Line.",
+            start: "High Line", distance: 12,
+            understanding: IntentUnderstanding(requestedDays: 3, trailEndpoints: ["High Line"])
+        )
+        XCTAssertEqual(PlannerViewModel.multiDayReading(for: highLine), .ask(days: 3))
+        XCTAssertEqual(PlannerViewModel.applying(nil, to: highLine).startLocationQuery, "High Line",
+                       "Before the answer, and for \"Day route\", the start stays.")
+        XCTAssertNil(PlannerViewModel.applying(.multiDay, to: highLine).startLocationQuery)
+
+        let trailEnd = intent(
+            "3 Tage von Eisenach bis zum Rennsteig wandern", routeType: .pointToPoint,
+            start: "Eisenach", end: "Rennsteig",
+            understanding: IntentUnderstanding(requestedDays: 3, trailEndpoints: ["Rennsteig"])
+        )
+        let tour = PlannerViewModel.applying(nil, to: trailEnd)
+        XCTAssertEqual(tour.routeType, .multiDay)
+        XCTAssertEqual(tour.startLocationQuery, "Eisenach")
+        XCTAssertNil(tour.endLocationQuery, "The trail is no destination: the end is asked for.")
+        XCTAssertEqual(IntentValidationService().validateResult(tour).missingFields, [.endLocationQuery])
+
+        // A pinned start ("From here") is never dropped, and a one-day reading keeps everything.
+        XCTAssertEqual(PlannerViewModel.applying(.multiDay, to: highLine, pinnedStartName: "High Line").startLocationQuery,
+                       "High Line")
+        XCTAssertEqual(IntentUnderstanding(trailEndpoints: ["High Line"]).trailEndpoints, [],
+                       "Without a day count there is no multi-day reading to apply them to.")
+    }
+
     func testTheIntentStepsDayCountDecidesWhenTheWordsAreAmbiguous() {
         let prompt = "Rennsteig in 3 Tagen wandern"
         XCTAssertNil(MultiDayPromptReading.requestedDays(in: prompt), "Locally this reads as a date.")
@@ -350,6 +381,44 @@ final class TypedMultiDayTests: XCTestCase {
         XCTAssertFalse(both.requiresClarification)
         // And an unresolved route limit still asks, as before.
         XCTAssertTrue(ResearchPromptConstraints(prompt: "nicht unter 2 Stunden").requiresClarification)
+    }
+
+    /// Review finding: without any day count, route limits read exactly as on main, even when a
+    /// trip-length phrase follows the limit's own qualifier ("15 km max. In 3 Tagen").
+    func testWithoutADayCountRouteLimitsReadAsOnMain() throws {
+        let cases: [(prompt: String, distance: Double?, minutes: Double?, ascent: Double?)] = [
+            ("Rundwanderung ab Ilsenburg, 15 km max. In 3 Tagen.", 15, nil, nil),
+            ("Rundwanderung ab Ilsenburg, 3 Stunden max. In 3 Tagen.", nil, 180, nil),
+            ("Rundwanderung ab Ilsenburg, 500 hm max. In 3 Tagen.", nil, nil, 500),
+            // Main-equivalence cases.
+            ("Rundwanderung ab Ilsenburg, max 15 km", 15, nil, nil),
+            ("Rundwanderung ab Ilsenburg, höchstens 3 Stunden", nil, 180, nil),
+            ("Rundwanderung ab Ilsenburg, unter 500 Höhenmeter", nil, nil, Double(500).nextDown),
+            ("15 km max, in 3 Tagen", 15, nil, nil),
+            // A trip length alone is still set aside, never asked about.
+            ("Not longer than 3 days from Eisenach to Blankenstein", nil, nil, nil)
+        ]
+        for (prompt, distance, minutes, ascent) in cases {
+            let constraints = ResearchPromptConstraints(prompt: prompt)
+            XCTAssertEqual(constraints.maximumDistanceKm, distance, prompt)
+            XCTAssertEqual(constraints.maximumDurationMinutes, minutes, prompt)
+            XCTAssertEqual(constraints.maximumElevationGainMeters, ascent, prompt)
+            XCTAssertFalse(constraints.requiresClarification, prompt)
+        }
+
+        // The cap reaches research for a one-day loop without any day count.
+        let prompt = "Rundwanderung ab Ilsenburg, 15 km max. In 3 Tagen."
+        let parsed = intent(prompt, start: "Ilsenburg", distance: 15)
+        XCTAssertEqual(PlannerViewModel.applying(nil, to: parsed), parsed)
+        let validated = try XCTUnwrap(IntentValidationService().validateResult(parsed).validatedIntent)
+        let context = ResearchLedPlanningContext(intent: validated, distanceFromProfile: false, preferencesFromProfile: false)
+        XCTAssertFalse(context.requiresConstraintClarification)
+        let body = try BackendDynamicResearchPlanningClient.requestBody(
+            prompt: prompt, request: RoutePlanningRequest(validatedIntent: validated),
+            start: Coordinate(latitude: 51.86, longitude: 10.68), end: nil, context: context)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let constraints = try XCTUnwrap(object["constraints"] as? [String: Any])
+        XCTAssertEqual(constraints["maximumDistanceKm"] as? Double, 15)
     }
 
     func testAnExplicitBoundLongerThanADayIsNotSent() throws {
