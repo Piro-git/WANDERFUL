@@ -283,8 +283,12 @@ With these answers, the computed rating is most likely **4+**.
   - Outdoor routes carry physical risk. This is not a rating question, but a higher
     rating fits the "plan with care" message.
 
-**Decided (owner, 2026-12-05): 16+ for now**, so the rating matches the privacy
-policy. Raise it to 18+ only if the Gemini terms check requires it.
+**Decided (owner, 2026-12-06): 18+.** Google's Gemini API terms (effective
+2026-03-23, "Age Requirements") forbid API clients "directed towards or likely to be
+accessed by individuals under the age of 18". The privacy policy's minimum age moves
+from 16 to 18 to match (PR #83). In App Store Connect, set the age rating manually to
+18+ (the questionnaire alone would compute 4+). Revisit only if planning moves to a
+Gemini offer whose terms allow younger users.
 
 ## 5. App Review notes (English, paste into "Notes")
 
@@ -426,12 +430,14 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
    false and the backend URL, Superwall key and product IDs empty. A Release build
    from `main` today cannot plan a route or show the paywall. Everything in this
    pack assumes those values are set before the archive.
-2. **Gemini tier.** The live privacy policy says "free tier" and that Google may use
+2. **Gemini tier.** The Gemini API terms allow only Paid Services for apps offered
+   to users in the EEA, Switzerland and the UK, so the paid tier is required before
+   launch. The live privacy policy says "free tier" and that Google may use
    the content to improve its products. The scope document plans a paid tier for
    EEA/UK/CH. This changes the App Privacy purposes (section 3) and the privacy
    policy text. Also check the Gemini terms' age clause (section 4).
-3. **Age rating: decided 16+ (owner, 2026-12-05).** Still check the Gemini terms'
-   age clause; only that could move it to 18+. See section 4.
+3. **Age rating: decided 18+ (owner, 2026-12-06)**, required by the Gemini API
+   terms; privacy policy updated to 18 in PR #83. See section 4.
 4. **Audio Data and Search History** in App Privacy: declare or not (section 3).
    Recommendation: declare Audio Data; Search History is optional.
 5. **Privacy manifest:** add Precise Location, Other User Content (and Audio Data if
