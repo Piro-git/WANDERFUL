@@ -51,6 +51,10 @@ jobs:
       - name: Check backend JavaScript
         working-directory: backend
         run: npm run build
+      # Release proof and receipt fixtures enforce the canonical /private/tmp
+      # paths used on macOS. Give the Linux runner its own private directory.
+      - name: Create temporary directory for release fixtures
+        run: sudo install -d -m 0700 -o "$(id -u)" -g "$(id -g)" /private/tmp
       - name: Run backend fixture tests (no provider or database credentials)
         working-directory: backend
         run: npm test -- --test-concurrency=2 --test-reporter=tap
