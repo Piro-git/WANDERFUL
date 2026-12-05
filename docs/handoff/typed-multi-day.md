@@ -1,8 +1,8 @@
 # Task handoff: typed multi-day requests
 
 - Task / branch: typed multi-day / `codex/typed-multi-day` (from `origin/main` 876927d)
-- Status: round-3 design change done (draft PR); live go/no-go #22 not yet re-run
-- Last writer: local (round 3, 2026-12-05); active
+- Status: final-review regressions fixed (round 4, draft PR); live go/no-go #22 not yet re-run
+- Last writer: local (round 4, 2026-12-05); active
 - Goal: owner decision 2026-12-03. A typed or spoken multi-day request (go/no-go #22,
   "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage") takes the existing multi-day flow
   (today only reachable through the route-type picker) instead of a silent one-day loop.
@@ -34,6 +34,42 @@
 - No day count travels to the planning request: the multi-day flow has no such field. The
   user's own words (and the existing "(mehrtägige Tour mit Übernachtung)" suffix) still reach
   the research planner. No stages are claimed anywhere.
+
+## Round 4 (2026-12-05): final-review regressions fixed
+
+Merge rule: block only regressions against main. Three blocking findings and one follow-up.
+
+1. **The legacy reading is main's again (backend).** `sanitizeIntent` no longer clears a
+   trail-only start or end. "We'll be in New York for 3 days. Plan a 12 km loop starting at the
+   High Line." keeps "High Line" for older apps and for "Tagestour". Main deduplicates
+   `namedTrails` against the endpoints, so no main field can tell the app that "Rennsteig" is a
+   trail. A multi-day reading therefore also carries `trailEndpoints` (the endpoints that are a
+   grounded named trail), emitted only next to `durationDays` and only when non-empty. With both
+   multi-day-only keys removed, the output is byte-identical to main (same keys, order, values),
+   pinned against main's own output in `backend/test/fixtures/multiDayMainSanitizedIntents.json`
+   (generated once from `origin/main` 876927d). Raw model readings:
+   `backend/test/fixtures/multiDayModelReadings.json`; endpoint outputs:
+   `goNoGo22SanitizedIntent.json` (regenerated) and `highLineSanitizedIntent.json`.
+   - **App:** `PlannerViewModel.applying(.multiDay, …)` drops a start or end that equals a
+     `namedTrails` or `trailEndpoints` entry (`isTrailOnly`), only when the multi-day flow is
+     entered (automatic reading, "Mehrtägige Tour", or the picker). A pinned start is never dropped.
+   - **#22 with the regenerated fixture:** start "Rennsteig", `namedTrails` [], `trailEndpoints`
+     ["Rennsteig"], loop, 432 min, `durationDays` 3 → "Mehrtägige Tour oder Tagestour?";
+     "Mehrtägige Tour" asks for the start (Rennsteig never geocoded), then the end; "Tagestour"
+     plans main's loop from "Rennsteig" (main's behaviour).
+2. **Route limits before a trip length.** `ResearchPromptConstraints` reads limits from the
+   original text (exactly main) and masks trip-length phrases only for the limiting-word check,
+   offset-preserving, never over a qualifier already read as part of a limit. "15 km max. In
+   3 Tagen", "3 Stunden max. …", "500 hm max. …" keep their caps; "Not longer than 3 days" is
+   still not asked about.
+3. **Cancel → Try again after a refused end.** `PreparedAttempt.awaitsDifferentEnd` marks an
+   attempt whose end was refused within 250 m. Retrying (and any resolution of such an attempt)
+   brings back the end question with the start kept; the refused end is never looked up again,
+   and only a new end that passes validation resumes routing.
+4. **"Plan a one-day route instead" keeps a resolved or picked start**, not just its words. The
+   start the user gave for the tour wins over the one-day reading's start (for #22 that was the
+   trail). `PendingClarification.retainedSelections` keeps the picked start through the one-day
+   reading's own end question.
 
 ## Round 3 (2026-12-05): ask once instead of guessing (lead decision)
 
@@ -112,6 +148,32 @@ Two reviews blocked the PR. Owner rule: ordinary day hikes must never behave wor
 
 ## Checks
 
+Round 4 (2026-12-05; fixes on `d1a7030`, then `origin/main` dbc66ee merged in. Main's new
+commits touch only the landing site, docs and a CI workflow, no app or backend file):
+
+- Backend, Node 22.22: `npm ci --ignore-scripts`; `npm run build` (589 files, no failures);
+  `npm test` 2,592 tests: 2,574 pass / 0 fail / 18 skipped; `routeAcceptance.test.js` 10/10;
+  `configure-research-app.js --check` verified. `node_modules` deleted afterwards.
+- Backend main-equivalence: for the #22 and High Line model readings, the endpoint output minus
+  `durationDays`/`trailEndpoints` is byte-identical to `origin/main` 876927d's own output
+  (pinned fixture), and without a day count it equals main's output exactly.
+- iOS Debug build-for-testing succeeded. Unit tests (`TrailMindTests`, iPhone 17 Pro simulator
+  iOS 26.5, `-parallel-testing-enabled NO`): 1,241 run, 3 skipped, 3 failures = the 3 known
+  StoreKit simulator failures on main; no new failure. (The 1-min load read 49 as this run
+  started, directly after the targeted run; it completed in 57 s.)
+- UI, **incomplete** because the Mac ran out of disk (free space fell from 4 GB to 0.24 GB as
+  swap grew during simulator runs; a guard stopped xcodebuild below 0.4–0.6 GB), and then went
+  onto battery power:
+  - `TrailMindCriticalPathUITests`: **50/50 passed**: 27 in one run, which the guard stopped
+    with no failure, then the other 23 in three chunks with the simulator shut down in between.
+  - `TrailBuddyRemainingScreensUITests`: 4/10 passed (`testDarkScreens`,
+    `testGermanSavedEmptyState`, `testLanguageChoiceUpdatesContinueButtonBeforeSaving`,
+    `testLargestTextScreens`); the other 6 were stopped by the guard before reporting a result.
+  - `RouteStaysUITests`: not run.
+- **Not run:** Release simulator build and `scripts/verify-release-artifact.sh simulator-app`
+  (no AC power, under 1 GB free). Also not run: a manual simulator look, a physical iPhone, the
+  live backend.
+
 Round 3 (2026-12-05, branch on `origin/main` 876927d, which had not moved; Mac on AC power,
 load checked before each Xcode run):
 
@@ -152,6 +214,9 @@ Round 2 (2026-12-04, branch on `origin/main` 876927d, which had not moved):
 
 ## Remaining and next action
 
+- **Before merge, on a Mac with AC power and several GB free:** the 6 remaining
+  `TrailBuddyRemainingScreensUITests`, `RouteStaysUITests` (3), the Release simulator build
+  and `verify-release-artifact.sh simulator-app` (45 checks).
 - A manual look at "Mehrtägige Tour oder Tagestour?" and the multi-day questions (label,
   "Start: X", "Plan a one-day route instead") on a simulator or phone.
 - Owner review of the draft PR, then merge (backend deploys from `main`).
