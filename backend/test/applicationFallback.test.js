@@ -109,3 +109,44 @@ test('the fallback never works around a named destination, a rejection or cancel
   await assert.rejects(planDynamicResearch(request(),cancelled.deps,{signal:controller.signal}),{code:'request_cancelled'});
   assert.deepEqual(cancelled.seen.routes,[]);
 });
+
+// Reviewer reproductions with the opt-in application fallback. On main each malformed batch
+// below ended planning and the fallback routed the waterfall without the prompt-only
+// mandatory stop. A call with required or user-named stop semantics that never finished
+// validation now keeps main's failure instead.
+const malformedRequired=[
+  ['resolve required true',[call('n','resolve_named_place',{name:'Raven Castle',radiusMeters:20001,required:true})],'invalid_tool_arguments'],
+  ['resolve required omitted',[call('n','resolve_named_place',{name:'Raven Castle',radiusMeters:20001})],'invalid_tool_arguments'],
+  ['resolve beside route_itinerary',[call('n','resolve_named_place',{name:'Raven Castle',radiusMeters:20001,required:true}),call('r','route_itinerary',{placeIds:[falls.id]})],'invalid_tool_call'],
+  ['valid resolve beside route_itinerary',[call('n','resolve_named_place',{name:'Raven Castle',radiusMeters:9000}),call('r','route_itinerary',{placeIds:[falls.id]})],'invalid_tool_call'],
+  ['resolve beside an invalid sibling ID',[call('n','resolve_named_place',{name:'Raven Castle',radiusMeters:20001,required:true}),call('','search_places',{radiusMeters:4000,kinds:['viewpoint']})],'invalid_tool_call'],
+  ['resolve after a malformed search',[call('s','search_places',{radiusMeters:99,kinds:['viewpoint']}),call('n','resolve_named_place',{name:'Raven Castle',radiusMeters:9000})],'invalid_tool_arguments'],
+  ['route with duplicate required IDs',[call('r','route_itinerary',{placeIds:[brocken.id],requiredPlaceIds:[brocken.id,brocken.id]})],'invalid_tool_arguments'],
+  ['route with an extra field',[call('r','route_itinerary',{placeIds:[brocken.id],requiredPlaceIds:[brocken.id],extra:true})],'unread_or_unknown_place_id'],
+  ['route with siblings',[call('r','route_itinerary',{placeIds:[brocken.id],requiredPlaceIds:[brocken.id]}),call('s','search_places',{radiusMeters:4000,kinds:['viewpoint']})],'invalid_tool_call']
+];
+for(const [name,steps,code] of malformedRequired)test('a malformed batch with a mandatory stop is not rescued by the fallback: '+name,async()=>{
+  const {seen,deps}=fixture({interact:async s=>s.turns===1?{steps}:{steps:[]}});
+  let resolutions=0;deps.resolve=async()=>{resolutions++;return {state:'no_match_in_region'};};
+  await assert.rejects(planDynamicResearch(request(),deps),{code});
+  assert.deepEqual([seen.routes,resolutions],[[],0]);
+});
+
+test('a malformed user-named alias lookup marked optional is not rescued by the fallback',async()=>{
+  const steps=[call('n','resolve_named_place',{name:'Brocken, Harz',radiusMeters:20001,required:false})];
+  const {seen,deps}=fixture({interact:async s=>s.turns===1?{steps}:{steps:[]}});
+  await assert.rejects(planDynamicResearch(request({mustVisitPlaces:['Brocken','Ilsefälle']}),deps),{code:'invalid_tool_arguments'});
+  assert.deepEqual(seen.routes,[]);
+});
+
+for(const [name,steps] of [
+  ['optional resolve',[call('n','resolve_named_place',{name:'Cafe',radiusMeters:20001,required:false})]],
+  ['malformed search after the repair turn',[call('s','search_places',{radiusMeters:99,kinds:['viewpoint']})]]
+])test('a malformed batch without stop requirements keeps main fallback behaviour: '+name,async()=>{
+  const {seen,deps}=fixture({interact:async()=>({steps:[{...steps[0],id:'c'+seen.turns}]})});
+  const result=await planDynamicResearch(request(),deps);
+  assert.equal(result.plannerSource,'application_selection');
+  assert.deepEqual(seen.routes,[[falls.id]]);
+  // A malformed search gets one repair turn first; an optional lookup fails at once, as on main.
+  assert.equal(seen.turns,name==='optional resolve'?1:2);
+});

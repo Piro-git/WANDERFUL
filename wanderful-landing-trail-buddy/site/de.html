@@ -286,16 +286,6 @@ button{font:inherit;color:inherit}
 .tile{background:var(--card);border:2.5px solid var(--edge);border-radius:var(--r-lg);padding:24px;box-shadow:var(--shadow);min-width:0}
 .tile-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .tile-head h3{font-size:1.35rem}
-.samples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
-.sample{border-radius:18px;padding:12px;background:var(--page);border:2px solid var(--field);display:grid;gap:2px;justify-items:start}
-.sample small{font-weight:900;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
-.sample .wxi{width:40px;height:40px;margin:4px 0}
-.sample b{font-size:1.5rem;font-weight:900;line-height:1}
-.sample span{color:var(--ink-2);font-weight:700;font-size:.86rem;line-height:1.35}
-@media (max-width:420px){.samples{grid-template-columns:1fr}.sample{grid-template-columns:auto 1fr;column-gap:12px}.sample .wxi{grid-row:span 4}}
-.dl-msg{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--ok-bg);font-weight:700;line-height:1.45}
-.dl-msg.warn{background:var(--warn-bg);color:var(--warn)}
-.dl-msg svg{width:22px;height:22px;flex:none;margin-top:1px}
 .fine{margin-top:12px;font-size:.84rem;color:var(--ink-2);line-height:1.5}
 .plist{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:4px}
 .plist label{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:10px 10px;border-radius:14px;cursor:pointer;min-height:48px}
@@ -381,9 +371,7 @@ footer p{flex-basis:100%;line-height:1.55}
 .route-cap{margin-top:16px;color:var(--on-dark-2);font-size:.92rem;font-weight:600}
 
 /* before you go */
-.duo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:22px;align-items:start}
-@media (max-width:900px){.duo{grid-template-columns:1fr;max-width:620px;margin-inline:auto}}
-.duo .dl-msg{margin-top:14px}
+.solo{max-width:620px;margin-inline:auto}
 .fine{text-align:center;max-width:70ch;margin:18px auto 0}
 .feats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 28px;margin:clamp(64px,8vw,96px) 0 0;list-style:none;padding:0}
 .feats li{display:grid;justify-items:center;text-align:center;gap:10px}
@@ -575,8 +563,6 @@ footer p{flex-basis:100%;line-height:1.55}
 @media (max-width:460px){.wait{flex-direction:column;align-items:stretch;border-radius:26px;padding:8px}.wait input{padding:0 12px;text-align:center}.wait .btn{width:100%}}
 
 .valley + .forest{padding-top:clamp(8px,2vw,24px)}
-.sample .wxi{background:#f4f1e6;border-radius:50%;padding:4px;border:2px solid var(--edge)}
-.dl-msg svg{background:#f4f1e6;color:#1f2b25;border-radius:50%;padding:2px;width:24px;height:24px}
 
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -616,8 +602,6 @@ footer p{flex-basis:100%;line-height:1.55}
     <symbol id="i-no" viewBox="0 0 24 24"><g fill="none" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2" fill="#fdebd9" stroke="#c0643c"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#c0643c"/></g></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></g></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.8A8 8 0 0 1 9.2 4.5a8 8 0 1 0 10.3 10.3Z" fill="#fff1b8" stroke="#1f2b25" stroke-width="1.7" stroke-linejoin="round"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><g stroke="#1f2b25" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.6" fill="#ffd66b"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5" fill="none"/></g></symbol>
-    <symbol id="i-cloudsun" viewBox="0 0 24 24"><g stroke="#1f2b25" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><circle cx="9" cy="9" r="3.8" fill="#ffd66b"/><path d="M9 2.4v1.4M2.4 9h1.4M4.3 4.3l1 1M13.7 4.3l-1 1" fill="none"/><path d="M8.2 19.6h10.3a3.3 3.3 0 0 0 .3-6.6 4.6 4.6 0 0 0-8.8.8 2.9 2.9 0 0 0-1.8 5.8Z" fill="#fff"/></g></symbol>
 
     <!-- Trail Buddy, the Wanderful guide -->
     <symbol id="buddy" viewBox="0 0 200 210">
@@ -1075,23 +1059,10 @@ footer p{flex-basis:100%;line-height:1.55}
     <div class="head-c">
       <p class="eyebrow">Vor dem Start</p>
       <h2 class="h2" id="prep-title">Gut vorbereitet losziehen.</h2>
-      <p class="lead">Die Beispieltour zeigt dir, wie Wetter, Tageslicht und eine Packliste bei der Planung helfen.</p>
+      <p class="lead">Die Beispieltour zeigt dir, wie eine Packliste entsteht.</p>
     </div>
 
-    <div class="duo">
-      <article class="tile" aria-labelledby="wx-title">
-        <div class="tile-head">
-          <span class="disc mint" aria-hidden="true"><svg class="ico"><use href="#i-cloudsun"/></svg></span>
-          <h3 id="wx-title">Wetter entlang deiner Route</h3>
-        </div>
-        <div class="samples">
-          <div class="sample"><small>Start · km 0</small><svg class="wxi" aria-hidden="true"><use href="#i-sun"/></svg><b class="num">9°</b><span class="num">09:00 · 1.500 m</span><span>Leichter Wind · trocken</span></div>
-          <div class="sample"><small>Hütte · km 6,2</small><svg class="wxi" aria-hidden="true"><use href="#i-cloudsun"/></svg><b class="num">11°</b><span class="num">11:10 · 1.915 m</span><span>Wind bis 20 km/h</span></div>
-          <div class="sample"><small>Ziel · km 12,6</small><svg class="wxi" aria-hidden="true"><use href="#i-sun"/></svg><b class="num">15°</b><span class="num">13:10 · 1.500 m</span><span>Leichter Wind · trocken</span></div>
-        </div>
-        <p class="dl-msg"><svg aria-hidden="true"><use href="#i-sun"/></svg><span>Zurück gegen 13:10 Uhr – mit über sechs Stunden Tageslicht als Puffer.</span></p>
-      </article>
-
+    <div class="solo">
       <article class="tile" aria-labelledby="pack-title">
         <div class="tile-head">
           <span class="disc sun" aria-hidden="true"><svg class="ico"><use href="#i-saved"/></svg></span>
@@ -1099,7 +1070,7 @@ footer p{flex-basis:100%;line-height:1.55}
         </div>
         <ul class="plist" id="plist">
           <li><label for="pk-water"><input type="checkbox" id="pk-water"><span><b>Wasser · ca. 2 l</b><small>Ob du unterwegs nachfüllen kannst, ist nicht geprüft.</small></span></label></li>
-          <li><label for="pk-layer"><input type="checkbox" id="pk-layer"><span><b>Warme Kleidung</b><small>Beim Start rund 9 °C.</small></span></label></li>
+          <li><label for="pk-layer"><input type="checkbox" id="pk-layer"><span><b>Warme Kleidung</b><small>Morgens kann es in den Bergen kühl sein.</small></span></label></li>
           <li><label for="pk-jacket"><input type="checkbox" id="pk-jacket"><span><b>Regenjacke</b><small>In den Bergen schlägt das Wetter schnell um.</small></span></label></li>
           <li><label for="pk-boots"><input type="checkbox" id="pk-boots" checked><span><b>Wanderschuhe</b></span></label></li>
           <li><label for="pk-phone"><input type="checkbox" id="pk-phone" checked><span><b>Handy &amp; Powerbank</b></span></label></li>
@@ -1110,7 +1081,7 @@ footer p{flex-basis:100%;line-height:1.55}
         </div>
       </article>
     </div>
-    <p class="fine">Die Wetterwerte sind ein Beispiel für die Seebensee-Wanderung Anfang September. Prüfe vor dem Start die aktuelle Vorhersage und offizielle Warnungen.</p>
+    <p class="fine">Die Packliste ist ein Beispiel für die Seebensee-Wanderung. Prüfe vor dem Start die aktuelle Vorhersage und offizielle Warnungen.</p>
 
     <ul class="feats">
       <li><span class="disc sun" aria-hidden="true"><svg class="ico"><use href="#i-loop"/></svg></span><b>Runde, Strecke oder mehrere Tage</b><p>Rundtouren, Streckentouren oder mehrere Tage am Stück.</p></li>
@@ -1162,7 +1133,7 @@ footer p{flex-basis:100%;line-height:1.55}
       <p class="bubble">Wenn es um deine Sicherheit geht, sage ich lieber „Weiß ich nicht“, als zu raten.</p>
     </div>
 
-    <p class="built">Basiert auf offenen Daten: <b>OpenStreetMap</b> · <b>GraphHopper</b> · <b>MET Norway</b> · <b>Wikidata</b> · <b>Wikimedia Commons</b></p>
+    <p class="built">Basiert auf offenen Daten: <b>OpenStreetMap</b> · <b>GraphHopper</b> · <b>Wikidata</b> · <b>Wikimedia Commons</b></p>
     <div class="disclaim"><span class="disc" aria-hidden="true"><svg class="ico"><use href="#i-shield"/></svg></span><span>Wanderful hilft dir beim Planen. Prüfe vor dem Start Wetter, örtliche Regeln und Wegzustand. <a href="/ratgeber/rundwanderung-planen#check-route">So prüfst du eine geplante Route</a>.</span></div>
   </div>
 </section>
@@ -1223,7 +1194,7 @@ footer p{flex-basis:100%;line-height:1.55}
     <nav aria-label="Fußzeile">
       <a href="#yours">Deine Route</a><a href="#along">Unterwegs</a><a href="#ways">Wandern, Laufen, Radfahren</a><a href="#prepare">Vor dem Start</a><a href="#research">So funktioniert’s</a><a href="#trust">Transparenz</a><a href="#faq">FAQ</a><a href="/ratgeber/rundwanderung-planen">Rundwanderung planen</a><a href="/ratgeber/ki-wanderroute-pruefen">KI-Wanderroute prüfen</a><a href="/ratgeber/komoot-alltrails-ki">Komoot und AllTrails mit KI</a><a href="/ratgeber">Alle Ratgeber</a><a href="/" lang="en" hreflang="en">English</a><a href="/support">Support</a><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a>
     </nav>
-    <p id="map-credits">Kartendaten © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, Vektorkacheln von OpenFreeMap und OpenMapTiles; Beispielrouten berechnet mit BRouter. Geländeschattierung: Terrain Tiles auf AWS; Geländedaten Österreich © offene Daten Österreichs – Digitales Geländemodell (DGM); EU-DEM erstellt mit Copernicus-Daten und Informationen, finanziert von der Europäischen Union; SRTM-Daten vom U.S. Geological Survey. Wetterdaten: MET Norway (CC BY 4.0). Fotos über Wikimedia Commons, zugeschnitten: <a href="https://commons.wikimedia.org/wiki/File:Seebensee_mit_Wettersteingebirge.jpg">Seebensee</a> von Christian Pulfrich (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Coburger_Huette_1.jpg">Coburger Hütte</a> von Thomas Then (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Drachensee_4.jpg">Drachensee</a> von Tiia Monto (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>). Die Beispielrouten wurden auf OpenStreetMap-Wegen vermessen; Zeiten sind geschätzt. Wetter und Rechercheergebnisse sind Beispiele. App Store ist eine Dienstleistungsmarke von Apple Inc.</p>
+    <p id="map-credits">Kartendaten © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, Vektorkacheln von OpenFreeMap und OpenMapTiles; Beispielrouten berechnet mit BRouter. Geländeschattierung: Terrain Tiles auf AWS; Geländedaten Österreich © offene Daten Österreichs – Digitales Geländemodell (DGM); EU-DEM erstellt mit Copernicus-Daten und Informationen, finanziert von der Europäischen Union; SRTM-Daten vom U.S. Geological Survey. Fotos über Wikimedia Commons, zugeschnitten: <a href="https://commons.wikimedia.org/wiki/File:Seebensee_mit_Wettersteingebirge.jpg">Seebensee</a> von Christian Pulfrich (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Coburger_Huette_1.jpg">Coburger Hütte</a> von Thomas Then (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Drachensee_4.jpg">Drachensee</a> von Tiia Monto (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>). Die Beispielrouten wurden auf OpenStreetMap-Wegen vermessen; Zeiten sind geschätzt. Packliste und Rechercheergebnisse sind Beispiele. App Store ist eine Dienstleistungsmarke von Apple Inc.</p>
   </div>
 </footer>
 

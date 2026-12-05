@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync, mkdtempSync, writeFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {DEFAULT_ENV_FILE, parseEnvFile, runPublicLaneChecks, formatReport, main} from '../scripts/check-public-lane-config.js';
+
+const example = () => parseEnvFile(readFileSync(DEFAULT_ENV_FILE, 'utf8'));
+const failing = (env) => runPublicLaneChecks(env).filter((item) => item.status === 'fail').map((item) => item.id);
+const run = (env) => { let out = ''; const code = main([writeTemp(env)], (text) => { out += text; }); return {code, out}; };
+let directory;
+test.before(() => { directory = mkdtempSync(join(tmpdir(), 'public-lane-dry-run-')); });
+test.after(() => { rmSync(directory, {recursive: true, force: true}); });
+const writeTemp = (env, name = 'case.env') => {
+  const file = join(directory, name);
+  writeFileSync(file, Object.entries(env).filter(([, value]) => value !== undefined).map(([key, value]) => `${key}=${value}`).join('\n'));
+  return file;
+};
+
+test('the committed example is a complete fake set and passes without printing values', () => {
+  const env = example();
+  assert.deepEqual(failing(env), []);
+  let out = '';
+  assert.equal(main([], (text) => { out += text; }), 0);
+  assert.match(out, /RESULT ready/);
+  for (const value of Object.values(env)) if (/FAKE|fake/.test(value)) assert.ok(!out.includes(value), 'value leaked into output');
+  assert.ok(!/FAKE|fakeprojectref|example\.invalid/.test(out));
+  // Only fake placeholders: no real-looking key material or hosts.
+  const text = readFileSync(DEFAULT_ENV_FILE, 'utf8');
+  assert.ok(!/AIza|sk-|eyJ|supabase\.co|vercel\.app/.test(text));
+});
+
+test('each required key missing blocks the lane with a named failing check', () => {
+  const required = [
+    'NODE_ENV','TRAILMIND_RELEASE_STAGE','TRAILMIND_RUNTIME_PROFILE','ROUTE_PROVIDER_ENABLED','INTENT_PROVIDER_ENABLED','LLM_FIRST_PLANNING_ENABLED',
+    'DYNAMIC_RESEARCH_ENABLED','DYNAMIC_WEB_RESEARCH_ENABLED','INTENT_ALLOW_INSECURE_LOCAL_PARSING','INTENT_ALLOW_DETERMINISTIC_MOCK','APP_ATTEST_ALLOW_IN_MEMORY',
+    'AI_PROVIDER','GOOGLE_API_KEY','GRAPHHOPPER_API_KEY','DYNAMIC_RESEARCH_USER_AGENT','DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID','DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT',
+    'APP_ATTEST_APP_ID_PREFIX','APP_ATTEST_BUNDLE_ID','APP_ATTEST_ENVIRONMENT','APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES','APP_ATTEST_ALLOWED_BUNDLE_VERSIONS',
+    'APP_ATTEST_DATABASE_URL','TRAILMIND_APPLICATION_SCHEMA','APP_ATTEST_RUNTIME_ROLE','APP_ATTEST_CONTROL_ROLE','APP_ATTEST_OPERATOR_ROLE',
+    'ROUTE_GLOBAL_MAX_COST','APP_ATTEST_INSTALLATION_MAX_COST','INTENT_GLOBAL_MAX_COST','APP_ATTEST_INTENT_INSTALLATION_MAX_COST',
+    'ROUTE_GLOBAL_WINDOW_SECONDS','APP_ATTEST_INSTALLATION_WINDOW_SECONDS','INTENT_GLOBAL_WINDOW_SECONDS','APP_ATTEST_INTENT_INSTALLATION_WINDOW_SECONDS',
+    'ROUTE_GLOBAL_MAX_CONCURRENCY','INTENT_GLOBAL_MAX_CONCURRENCY'
+  ];
+  for (const key of required) {
+    const env = example();
+    delete env[key];
+    assert.notDeepEqual(failing(env), [], `${key} missing must block`);
+    const {code, out} = run(env);
+    assert.equal(code, 1);
+    assert.match(out, /RESULT blocked/);
+  }
+});
+
+test('public-lane specific mistakes are named', () => {
+  assert.ok(failing({...example(), TRAILMIND_RELEASE_STAGE: 'closed_beta'}).includes('public_lane.release_stage_public'));
+  assert.ok(failing({...example(), PERSONAL_TEST_ENABLED: 'true'}).includes('public_lane.personal_test_lane_disabled'));
+  assert.ok(failing({...example(), OWNER_ACCESS_CAMPAIGN_ENABLED: 'true'}).includes('public_lane.owner_access_campaign_not_blocking'));
+  assert.ok(failing({...example(), APP_ATTEST_RUNTIME_ROLE: 'postgres'}).includes('database.roles_distinct_and_not_privileged'));
+  assert.ok(failing({...example(), APP_ATTEST_CONTROL_ROLE: 'app_security_runtime_role'}).includes('database.roles_distinct_and_not_privileged'));
+  assert.ok(failing({...example(), APP_ATTEST_RUNTIME_ROLE: 'someone_else'}).includes('database.url_user_matches_runtime_role'));
+  const url = example().APP_ATTEST_DATABASE_URL;
+  assert.ok(failing({...example(), APP_ATTEST_DATABASE_URL: url.replace('sslmode=verify-full', 'sslmode=require')}).includes('database.url_verified_tls_shape'));
+  assert.ok(failing({...example(), APP_ATTEST_DATABASE_URL: url.replace(':5432', ':6543')}).includes('database.url_session_mode_port_and_database'));
+  assert.ok(failing({...example(), DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT: '5001'}).includes('production_configuration.dynamic_research_configuration'));
+  assert.ok(failing({...example(), ROUTE_GLOBAL_MAX_COST: '2412'}).includes('production_configuration.dynamic_research_configuration'));
+});
+
+test('1000 plans per day with higher concurrency is accepted, and the shell environment is ignored', () => {
+  const env = {...example(), DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT: '1000', ROUTE_GLOBAL_MAX_COST: '12000', INTENT_GLOBAL_MAX_COST: '12000',
+    DYNAMIC_RESEARCH_CONCURRENCY_CEILING: '4', ROUTE_GLOBAL_MAX_CONCURRENCY: '4', INTENT_GLOBAL_MAX_CONCURRENCY: '4'};
+  assert.deepEqual(failing(env), []);
+  const saved = process.env.GOOGLE_API_KEY;
+  process.env.GOOGLE_API_KEY = 'shell-value-must-not-matter';
+  try {
+    const broken = example(); delete broken.GOOGLE_API_KEY;
+    assert.ok(failing(broken).length > 0);
+  } finally { if (saved === undefined) delete process.env.GOOGLE_API_KEY; else process.env.GOOGLE_API_KEY = saved; }
+});
+
+test('parser errors never echo file content', () => {
+  const secretLine = 'GOOGLE_API_KEY = real-secret-value';
+  assert.throws(() => parseEnvFile(`A=1\n${secretLine}\n`), (error) => error.message === 'env_file_line_2_malformed');
+  assert.throws(() => parseEnvFile('A=1\nA=2\n'), (error) => error.message === 'env_file_line_2_duplicate_key');
+  const file = join(directory, 'bad.env');
+  writeFileSync(file, `${secretLine}\n`);
+  let out = '';
+  assert.equal(main([file], (text) => { out += text; }), 1);
+  assert.ok(!out.includes('real-secret-value'));
+  let missing = '';
+  assert.equal(main([join(directory, 'nope.env')], (text) => { missing += text; }), 1);
+  assert.match(missing, /env_file_unreadable/);
+});
+
+test('the command line exits 0 for the example and 1 for a broken file', () => {
+  const script = new URL('../scripts/check-public-lane-config.js', import.meta.url).pathname;
+  assert.equal(spawnSync(process.execPath, [script], {env: {PATH: process.env.PATH}}).status, 0);
+  const env = example(); delete env.GRAPHHOPPER_API_KEY;
+  const result = spawnSync(process.execPath, [script, writeTemp(env, 'cli.env')], {env: {PATH: process.env.PATH}, encoding: 'utf8'});
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /FAIL production_configuration\.provider_configuration/);
+});
+
+test('a database CA pair is validated when present', (t) => {
+  let pem;
+  try {
+    const key = join(directory, 'ca.key'); const crt = join(directory, 'ca.crt');
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt, '-days', '2', '-subj', '/CN=fake-dry-run-ca',
+      '-addext', 'basicConstraints=critical,CA:TRUE'], {stdio: 'ignore'});
+    pem = readFileSync(crt, 'utf8').trim();
+  } catch { t.skip('openssl unavailable'); return; }
+  const fingerprint = createHash('sha256').update(Buffer.from(pem.replace(/-----[A-Z ]+-----|\s/g, ''), 'base64')).digest('hex');
+  const withCa = {...example(), APP_ATTEST_DATABASE_CA_PEM: pem, APP_ATTEST_DATABASE_CA_SHA256: fingerprint};
+  const report = runPublicLaneChecks(withCa);
+  assert.equal(report.find((item) => item.id === 'database.ca_material').status, 'pass');
+  assert.equal(runPublicLaneChecks({...withCa, APP_ATTEST_DATABASE_CA_SHA256: '0'.repeat(64)}).find((item) => item.id === 'database.ca_material').status, 'fail');
+  assert.equal(formatReport(report).failed, 0);
+});
+
+test('env files from vercel env pull keep multi-line values and drop inline comments', () => {
+  const parsed = parseEnvFile('PEM="line one\\nline two"\nRAW=\'keep\\nas is\'\nLIMIT=200 # owner note\nHASH=a#b\n');
+  assert.equal(parsed.PEM, 'line one\nline two');
+  assert.equal(parsed.RAW, 'keep\\nas is');
+  assert.equal(parsed.LIMIT, '200');
+  assert.equal(parsed.HASH, 'a#b');
+});

@@ -1,5 +1,6 @@
 import {classifyProviderRejection} from './providerRejectionDiagnostics.js';
 import {validDiagnosticURLContext} from './sourceReadDiagnostics.js';
+import {reportProviderUsage} from './interactionMetrics.js';
 import {
   LLMPlanningAdapterError,
   llmPlanningAdapterError
@@ -11,6 +12,9 @@ export async function fetchBoundedJson(options) {
   const settings = validateOptions(options);
   const controller = new AbortController();
   let timedOut = false;
+  let outcome = "no_response";
+  let payload;
+  let dispatched = false;
   let timer;
   const abortFromCaller = () => controller.abort();
   settings.signal?.addEventListener("abort", abortFromCaller, { once: true });
@@ -23,7 +27,8 @@ export async function fetchBoundedJson(options) {
     }, settings.deadlineMs);
 
     assertActive(settings.signal, controller.signal, timedOut);
-    return await raceWithAbort((async () => {
+    payload = await raceWithAbort((async () => {
+      dispatched = true;
       const response = await settings.fetchImpl(settings.url, {
         ...settings.init,
         redirect: "manual",
@@ -32,12 +37,16 @@ export async function fetchBoundedJson(options) {
       assertActive(settings.signal, controller.signal, timedOut);
       return parseResponse(response, settings, controller.signal);
     })(), controller.signal);
+    outcome = "response";
+    return payload;
   } catch (error) {
+    if (controller.signal.aborted) outcome = "aborted";
     throw normalizeError(error, { callerSignal: settings.signal, timedOut });
   } finally {
     if (timer !== undefined) settings.clearTimeoutImpl(timer);
     settings.signal?.removeEventListener("abort", abortFromCaller);
     controller.abort();
+    if (dispatched && options.providerUsage) reportProviderUsage(options.providerUsage, outcome, payload);
   }
 }
 

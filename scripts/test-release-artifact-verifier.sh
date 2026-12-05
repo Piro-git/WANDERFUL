@@ -573,6 +573,17 @@ missing_public_url_key_app="$(clone_simulator_fixture missing-public-url-key)"
 expect_status 1 "$VERIFIER" simulator-app "$missing_public_url_key_app"
 assert_report '.final_status == "failed" and (.failed_check_ids | index("public_link_configuration_contract") != null)'
 
+swapped_privacy_languages_app="$(clone_simulator_fixture swapped-privacy-languages)"
+/usr/libexec/PlistBuddy -c 'Set :WANDERFUL_PRIVACY_POLICY_URL https://getwanderful.app/privacy' "$swapped_privacy_languages_app/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :WANDERFUL_PRIVACY_POLICY_EN_URL https://getwanderful.app/datenschutz' "$swapped_privacy_languages_app/Info.plist"
+expect_status 1 "$VERIFIER" simulator-app "$swapped_privacy_languages_app"
+assert_report '.final_status == "failed" and (.failed_check_ids | index("public_link_configuration_contract") != null)'
+
+empty_terms_url_app="$(clone_simulator_fixture empty-terms-url)"
+/usr/libexec/PlistBuddy -c 'Set :WANDERFUL_TERMS_OF_USE_URL ""' "$empty_terms_url_app/Info.plist"
+expect_status 1 "$VERIFIER" simulator-app "$empty_terms_url_app"
+assert_report '.final_status == "failed" and (.failed_check_ids | index("public_link_configuration_contract") != null)'
+
 extra_permission_app="$(clone_simulator_fixture extra-permission)"
 /usr/libexec/PlistBuddy -c 'Add :NSLocationAlwaysUsageDescription string Unexpected' "$extra_permission_app/Info.plist"
 expect_status 1 "$VERIFIER" simulator-app "$extra_permission_app"

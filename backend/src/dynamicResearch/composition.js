@@ -68,19 +68,25 @@ export function selectedWebResearchFactory(env){
  throw new TypeError('research_configuration_missing');
 }
 
-export function createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl}) {
+export function createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl,directSourceReads=false,logger}) {
   const config=selectedPlanningConfiguration(env);
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
+  const webFactory=selectedWebResearchFactory(env);
+  const useDirectReads=directSourceReads&&webFactory===createStagedGenerateContentWebResearch;
+  const researchOptions={apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse,logger,phase:'currentInformation'};
   return createGenericConditionLookup({
-    researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse}),
-    extractConditions:createGeminiConditionExtraction({apiKey:config.apiKey,model:config.model,fetchImpl}),
+    ...(useDirectReads
+      ?{discoverSourceURLs:webFactory({...researchOptions,discoveryOnly:true})}
+      :{researchWeb:webFactory(researchOptions)}),
+    extractConditions:createGeminiConditionExtraction({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
     publicFetchImpl,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT
   });
 }
 
 const isAccessOutage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
 
-export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,overpassFailover=true}) {
+export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,logger,
+  overpassFailover=true,interactivePlanning=!callBudget&&overpassFailover}) {
   const config=selectedPlanningConfiguration(env);
   // The public lane passes no fetch; it then uses the global one, with the same failover.
   const baseFetch=requestFetch??globalFetch,overpassCache=overpassCacheFor(baseFetch);
@@ -88,16 +94,22 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   // Explicit descriptive client identification is required before any public source request.
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
+  // Initial interactive grounding is opt-in until a bounded trial shows search and
+  // source verification can deliver evidence inside the planner's phase limits.
+  const skipInitialWebResearch=webResearchEnabled&&interactivePlanning&&env.DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED!=='true';
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const route=createDynamicItineraryRouter({provider,onPrivateReplay});
   const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
   let accessOutage=false;
+  // The private verification lanes retain their protocol and time allowances.
   return {
     ...(callBudget?{callBudget}:{}),
-    ...(webResearchEnabled ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse})} : {}),
-    ...(webResearchEnabled ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl})} : {}),
+    ...(interactivePlanning?{phaseMaximumMs:{web:20000,currentInformation:14000,quality:15000,evidence:3000,narration:3000}}:{}),
+    ...(skipInitialWebResearch ? {skipInitialWebResearch:true} : {}),
+    ...(webResearchEnabled&&!skipInitialWebResearch ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse,logger})} : {}),
+    ...(webResearchEnabled ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl,directSourceReads:interactivePlanning,logger})} : {}),
     sourceDocuments:createSourceDocumentLookup({fetchImpl,userAgent,publicFetchImpl}),
     async access(input,options){
       // Geoapify does not publish the OSM version that access evidence is
@@ -117,11 +129,11 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
     nearbyAccess:createNearbyAccessLookup({fetchImpl,userAgent,cache:overpassCache}),
     accessSourceState:()=>accessOutage?'unavailable':'available',
     conditions:createConditionLookup({fetchImpl,userAgent}),
-    reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl}),
+    reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
     // Optional rewording of the guide story; off unless explicitly enabled. Every
     // narration is checked against the fact pack, and the application text stays the fallback.
-    ...(env.GUIDE_STORY_NARRATION==='gemini'?{narrateGuide:createGeminiGuideNarrator({apiKey:config.apiKey,model:config.model,fetchImpl})}:{}),
-    interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl}),
+    ...(env.GUIDE_STORY_NARRATION==='gemini'?{narrateGuide:createGeminiGuideNarrator({apiKey:config.apiKey,model:config.model,fetchImpl,logger})}:{}),
+    interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
     search:sources.search,
     resolve:sources.resolve,
     placeSourceState:sources.state,

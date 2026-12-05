@@ -158,9 +158,9 @@ consent flow. App Privacy must cover Audio Data handled by Apple Speech.
 ## Shared gates (unchanged)
 
 Apple Developer team and signing (`DEVELOPMENT_TEAM` is empty), App Store Connect
-record, age rating, export compliance, EU trader status, public privacy policy /
-support / terms / imprint (`public-site` inputs are all `OWNER_INPUT_REQUIRED`),
-App Privacy from the signed archive's privacy report, 6.9-inch screenshots of the
+record, age rating, export compliance, EU trader status, publishing the public
+privacy policy / support / imprint pages (the app's links are set: see the owner
+decisions of 2026-11-30), App Privacy from the signed archive's privacy report, 6.9-inch screenshots of the
 enabled features only, TestFlight acceptance, and paid hosting where provider
 terms require it (verify Vercel plan for commercial use, Supabase plan without
 auto-pause).
@@ -188,6 +188,21 @@ auto-pause).
 4. Expanding the self-hosted OSM place copy beyond Lower Saxony, Saxony-Anhalt and
    Thuringia can wait until after launch; outside it the planner falls back to
    Geoapify, Wikidata and Overpass. The launch bar is "it works", not "complete".
+
+## Owner decisions 2026-11-30
+
+1. Terms of Use are Apple's Standard EULA
+   (`https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`). Release
+   sets `PRODUCTION_TERMS_OF_USE_URL` to it; the release contract and verifier
+   require it, so the paywall and Profile show a Terms of Use link.
+2. The in-app privacy link follows the interface language: German opens
+   `https://getwanderful.app/datenschutz` (`WANDERFUL_PRIVACY_POLICY_URL`, the
+   authoritative version), English opens `https://getwanderful.app/privacy`
+   (`WANDERFUL_PRIVACY_POLICY_EN_URL`). This matches the per-localization Privacy
+   Policy URL in App Store Connect (`app-store-v1/STORE_LISTING_V1_2026-11.md`).
+3. The privacy policy names every Superwall placement parameter sent when a route
+   is opened: route type, length and whether the free first route was used
+   (`free_route_used`).
 
 ## Findings to fix outside this scope
 

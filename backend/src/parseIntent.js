@@ -1,9 +1,15 @@
 import {safeIntentDiagnostic} from './intentDiagnostics.js';
+import {reportProviderUsage} from './llmPlanning/adapters/interactionMetrics.js';
 import {bikeAssistFromPrompt,promptNamesCycling,resolvedBikeType} from './routing/cycling/bikeType.js';
 import {
   UNDERSTANDING_COMPANIONS,
   WISH_KINDS,
   DEFAULT_GOOGLE_MODEL,
+  DEFAULT_INTENT_PROVIDER_TIMEOUT_MS,
+  MAX_INTENT_PROVIDER_TIMEOUT_MS,
+  DEFAULT_INTENT_PROVIDER_HEDGE_DELAY_MS,
+  MIN_INTENT_PROVIDER_HEDGE_DELAY_MS,
+  MAX_INTENT_PROVIDER_HEDGE_DELAY_MS,
   DEFAULT_OPENROUTER_MODEL,
   EXPERIENCE_VALUES,
   GOOGLE_INTERACTIONS_URL,
@@ -27,6 +33,7 @@ Core fields
   - "pointToPoint" for a journey from one place to a different end point: "von A nach B", "von A zum/zur B", "von A auf den B", "A nach B", "A to B", "from A to B", "A → B", "bis nach B", one-way, Streckenwanderung, or a return by train/bus. A start plus a different goal is a journey unless the user asks for a Runde/Rundtour/loop or says hin und zurück.
   - null when nothing tells you where the outing happens.
 - startLocationQuery: the town, village, trailhead or station where the outing starts, written so a map search finds it (add the region or country the user mentioned, e.g. "Ilsenburg, Harz"). Never put adjectives, activities or wishes into a location field. A goal is never the start: "zum Brocken wandern" without a named start means startLocationQuery null (the app asks) and the Brocken in mustVisitPlaces.
+  For "near me" / "bei mir", keep the location as "near me" / "bei mir". A visit time such as "tomorrow morning" is never part of a place name.
 - endLocationQuery: only for pointToPoint.
 - regionQuery: a broader area when no concrete start is given ("Harz", "Sächsische Schweiz", "Lake District").
 - Never invent a place. "Near me", "bei mir", "in meiner Nähe" without a known place means null locations.
@@ -142,9 +149,8 @@ const FORBIDDEN_OUTPUT_KEYS = new Set([
   "trailStatus"
 ]);
 
-const DEFAULT_PROVIDER_TIMEOUT_MS = 15_000;
 const MIN_PROVIDER_TIMEOUT_MS = 1_000;
-const MAX_PROVIDER_TIMEOUT_MS = 30_000;
+const EARLY_GOOGLE_RETRY_MS = 4_000;
 const DEFAULT_PROVIDER_MAX_RESPONSE_BYTES = 65_536;
 const MIN_PROVIDER_MAX_RESPONSE_BYTES = 1_024;
 const MAX_PROVIDER_MAX_RESPONSE_BYTES = 262_144;
@@ -234,6 +240,7 @@ async function parseWithOpenRouter(request, env, options = {}) {
     env,
     options,
     url: OPENROUTER_CHAT_COMPLETIONS_URL,
+    provider: "openrouter",
     init: {
       method: "POST",
       redirect: "manual",
@@ -265,12 +272,15 @@ async function parseWithOpenRouter(request, env, options = {}) {
 
 async function parseWithGoogle(request, env, options = {}) {
   const apiKey = credential(env.GOOGLE_API_KEY);
-  const model = env.GOOGLE_MODEL || DEFAULT_GOOGLE_MODEL;
+  const model = env.GOOGLE_MODEL?.trim() || DEFAULT_GOOGLE_MODEL;
   return executeProviderRequest({
     request,
     env,
     options,
     url: GOOGLE_INTERACTIONS_URL,
+    provider: "google",
+    // The metered verification lane opts out of any second request.
+    allowSecondAttempt: options.retryIntentEarlyFailure !== false,
     init: {
       method: "POST",
       redirect: "manual",
@@ -280,7 +290,7 @@ async function parseWithGoogle(request, env, options = {}) {
       },
       body: JSON.stringify({
         model,
-        ...(model==='gemini-3.8-flash'?{generation_config:{thinking_level:'low'}}:{}),
+        ...(model===DEFAULT_GOOGLE_MODEL?{generation_config:{thinking_level:'low'}}:{}),
         input: `${SYSTEM_PROMPT}\n\nInput:\n${userPrompt(request)}`,
         response_format: googleResponseFormat
       })
@@ -289,98 +299,175 @@ async function parseWithGoogle(request, env, options = {}) {
   });
 }
 
-async function executeProviderRequest({ request, env, options, url, init, responseText }) {
+function executeProviderRequest({ request, env, options, url, init, responseText, provider, allowSecondAttempt = false }) {
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const setTimeoutImpl = options.setTimeoutImpl ?? setTimeout;
   const clearTimeoutImpl = options.clearTimeoutImpl ?? clearTimeout;
-  const configurationFailure=()=>intentError('configuration_unavailable',{privateDiagnostic:{stage:'intent_configuration',reason:'configuration_invalid'}});
-  if (typeof fetchImpl !== "function") throw configurationFailure();
-  if (typeof setTimeoutImpl !== "function" || typeof clearTimeoutImpl !== "function") {
+  const configurationFailure = () => intentError('configuration_unavailable', {
+    privateDiagnostic: {stage:'intent_configuration', reason:'configuration_invalid'}
+  });
+  if ([fetchImpl, setTimeoutImpl, clearTimeoutImpl].some(fn => typeof fn !== 'function')) {
     throw configurationFailure();
   }
+  let configuration;
+  try { configuration = providerExecutionConfiguration(env); }
+  catch { throw configurationFailure(); }
 
-  let configuration;try{configuration=providerExecutionConfiguration(env);}catch{throw configurationFailure();}
-  let stage='intent_http';
-  const metrics={responseLimitBytes:configuration.maxResponseBytes,deadlineMs:configuration.timeoutMs};
+  const {timeoutMs, hedgeDelayMs, maxResponseBytes} = configuration;
   const callerSignal = options.signal;
-  const controller = new AbortController();
-  let abortCode;
-  let timeout;
-  const abortUpstream = (code) => {
-    if (abortCode) return;
-    abortCode = code;
-    controller.abort();
-  };
-  const abortFromCaller = () => abortUpstream("request_cancelled");
-  const throwIfAborted = () => {
-    if (abortCode) throw intentError(abortCode);
-    if (callerSignal?.aborted) throw intentError("request_cancelled");
-  };
+  const metrics = {responseLimitBytes:maxResponseBytes, deadlineMs:timeoutMs};
+  if (callerSignal?.aborted) throw intentError('request_cancelled', {
+    privateDiagnostic:{...metrics, stage:'intent_http', reason:'caller_cancelled'}
+  });
 
-  if (callerSignal?.aborted) throw intentError('request_cancelled',{privateDiagnostic:{...metrics,stage,reason:'caller_cancelled'}});
-  callerSignal?.addEventListener("abort", abortFromCaller, { once: true });
-  if (callerSignal?.aborted) abortFromCaller();
+  return new Promise((resolve, reject) => {
+    const started = performance.now();
+    const pending = new Set();
+    let backupStarted = false;
+    let primaryError;
+    let settled = false;
+    let deadlineTimer;
+    let hedgeTimer;
 
+    function finish(error, result) {
+      if (settled) return;
+      settled = true;
+      if (deadlineTimer !== undefined) clearTimeoutImpl(deadlineTimer);
+      if (hedgeTimer !== undefined) clearTimeoutImpl(hedgeTimer);
+      callerSignal?.removeEventListener('abort', cancel);
+      for (const attempt of pending) attempt.controller.abort();
+      pending.clear();
+      if (error) reject(error);
+      else resolve(result);
+    }
+
+    function abort(code, reason) {
+      const attempt = pending.values().next().value;
+      finish(intentError(code, {privateDiagnostic:{...(attempt?.metrics ?? metrics),
+        stage:attempt?.stage ?? 'intent_http', reason}}));
+    }
+    function cancel() { abort('request_cancelled', 'caller_cancelled'); }
+
+    function start(call) {
+      if (settled || (call !== 'primary' && backupStarted)) return;
+      if (call !== 'primary') {
+        if (performance.now() - started >= timeoutMs) {
+          abort('intent_timed_out', 'timeout');
+          return;
+        }
+        backupStarted = true;
+      }
+      const controller = new AbortController();
+      const attempt = {controller, metrics:{...metrics}, stage:'intent_http', retryable:false};
+      pending.add(attempt);
+      let reported = false;
+      const report = (outcome, payload) => {
+        if (reported) return;
+        reported = true;
+        reportProviderUsage({logger:options.logger, provider, phase:'intent', call}, outcome, payload);
+      };
+      const reportAbort = () => report('aborted');
+      controller.signal.addEventListener('abort', reportAbort, {once:true});
+      const run = () => readIntentProviderAttempt({attempt, request, responseText, maxResponseBytes,
+        fetchProvider: () => fetchImpl(url, {...init, signal:controller.signal}), report,
+        requireSchemaFields: provider === 'google'});
+      run().then(result => {
+        controller.signal.removeEventListener('abort', reportAbort);
+        if (!settled && performance.now() - started >= timeoutMs) {
+          abort('intent_timed_out', 'timeout');
+          return;
+        }
+        pending.delete(attempt);
+        if (!settled) finish(null, result);
+      }, error => {
+        controller.signal.removeEventListener('abort', reportAbort);
+        pending.delete(attempt);
+        if (settled) return;
+        report('no_response');
+        if (performance.now() - started >= timeoutMs) {
+          abort('intent_timed_out', 'timeout');
+          return;
+        }
+        if (call === 'primary') primaryError = error;
+        // An early transient error and the delayed hedge share the same backup.
+        if (call === 'primary' && allowSecondAttempt && !backupStarted && attempt.retryable &&
+            performance.now() - started < Math.min(EARLY_GOOGLE_RETRY_MS, timeoutMs / 2)) {
+          start('early_retry');
+        } else if (pending.size === 0) {
+          // A failed hedge never replaces the primary's error; an early retry's error stays final, as before hedging.
+          finish(call === 'hedge' && primaryError ? primaryError : error);
+        }
+      });
+    }
+
+    callerSignal?.addEventListener('abort', cancel, {once:true});
+    deadlineTimer = setTimeoutImpl(() => abort('intent_timed_out', 'timeout'), timeoutMs);
+    if (allowSecondAttempt && hedgeDelayMs < timeoutMs) {
+      hedgeTimer = setTimeoutImpl(() => start('hedge'), hedgeDelayMs);
+    }
+    start('primary');
+  });
+}
+
+const INTENT_CORE_FIELDS = Object.freeze(['activityType', 'routeType']);
+
+async function readIntentProviderAttempt({attempt, request, responseText, maxResponseBytes, fetchProvider, report, requireSchemaFields}) {
+  const {metrics, controller:{signal}} = attempt;
   try {
-    throwIfAborted();
-    timeout = setTimeoutImpl(
-      () => abortUpstream("intent_timed_out"),
-      configuration.timeoutMs
-    );
-    throwIfAborted();
-
-    const response = await fetchImpl(url, { ...init, signal: controller.signal });
-    throwIfAborted();
-    if (!isProviderResponse(response)) throw invalidIntent('intent_http','response_shape');
-    metrics.httpStatus=response.status;
-    if (!response.ok) {
+    let response;
+    try { response = await fetchProvider(); }
+    catch (error) {
+      // Fetch uses TypeError for network errors. Admission failures do not retry.
+      attempt.retryable = error instanceof TypeError;
+      throw error;
+    }
+    if (signal.aborted) {
       cancelProviderBody(response);
-      const failure=providerHttpError(response.status);failure.privateIntentDiagnostic={stage,reason:'http_status'};throw failure;
+      signal.throwIfAborted();
+    }
+    if (!isProviderResponse(response)) throw invalidIntent('intent_http','response_shape');
+    metrics.httpStatus = response.status;
+    if (!response.ok) {
+      attempt.retryable = [502, 503, 504].includes(response.status);
+      cancelProviderBody(response);
+      const failure = providerHttpError(response.status);
+      failure.privateIntentDiagnostic = {stage:attempt.stage, reason:'http_status'};
+      throw failure;
     }
 
-    stage='intent_body';
-    const payload = await readBoundedProviderJson(
-      response,
-      configuration.maxResponseBytes,
-      controller.signal,metrics
-    );
-    throwIfAborted();
-    stage='intent_response';
+    attempt.stage = 'intent_body';
+    const payload = await readBoundedProviderJson(response, maxResponseBytes, signal, metrics);
+    signal.throwIfAborted();
+    report('response', payload);
+    attempt.stage = 'intent_response';
     let content;
-    try {
-      content = responseText(payload);
-    } catch (error) {
-      if(error instanceof IntentParseError)throw error;
-      throw invalidIntent(stage,'response_shape');
+    try { content = responseText(payload); }
+    catch (error) {
+      if (error instanceof IntentParseError) throw error;
+      throw invalidIntent(attempt.stage,'response_shape');
     }
-    if (typeof content !== "string" || content.trim().length === 0) {
-      throw invalidIntent(stage,'text_missing');
-    }
+    if (typeof content !== 'string' || !content.trim()) throw invalidIntent(attempt.stage,'text_missing');
 
-    stage='intent_json';
+    attempt.stage = 'intent_json';
     let parsed;
-    try {
-      parsed = JSON.parse(content);
-    } catch (error) {
-      throw invalidIntent(stage,'intent_json');
-    }
+    try { parsed = JSON.parse(content); }
+    catch { throw invalidIntent(attempt.stage,'intent_json'); }
 
-    throwIfAborted();
-    stage='intent_schema';
-    const result = sanitizeIntent(parsed, request.prompt, {
-      parserSource: "remoteAI"
-    });
-    throwIfAborted();
-    return result;
+    attempt.stage = 'intent_schema';
+    // Structured output always states the activity and route shape (null when unclear), so an empty or
+    // unrelated object is malformed and can never win a hedge against a real answer.
+    if (requireSchemaFields && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) ||
+        !INTENT_CORE_FIELDS.every(key => Object.hasOwn(parsed, key)))) {
+      throw intentError('invalid_provider_response');
+    }
+    return sanitizeIntent(parsed, request.prompt, {parserSource:'remoteAI'});
   } catch (error) {
-    const cancelled=abortCode||(callerSignal?.aborted?'request_cancelled':null);
-    const failure=cancelled?intentError(cancelled):error instanceof IntentParseError?error:intentError('intent_unavailable');
-    const detail=cancelled?{reason:cancelled==='intent_timed_out'?'timeout':'caller_cancelled'}:safeIntentDiagnostic(failure.privateIntentDiagnostic);
-    failure.privateIntentDiagnostic=safeIntentDiagnostic({...metrics,stage,reason:stage==='intent_http'?'transport_error':stage==='intent_schema'?'intent_schema':'unexpected_error',...detail});
+    const {stage} = attempt;
+    const failure = error instanceof IntentParseError ? error : intentError('intent_unavailable');
+    failure.privateIntentDiagnostic = safeIntentDiagnostic({...metrics, stage,
+      reason:stage === 'intent_http' ? 'transport_error' : stage === 'intent_schema' ? 'intent_schema' : 'unexpected_error',
+      ...safeIntentDiagnostic(failure.privateIntentDiagnostic)});
     throw failure;
-  } finally {
-    if (timeout !== undefined) clearTimeoutImpl(timeout);
-    callerSignal?.removeEventListener("abort", abortFromCaller);
   }
 }
 
@@ -437,9 +524,15 @@ function completedGoogleIntentText(payload) {
 function providerExecutionConfiguration(env) {
   const timeoutMs = boundedInteger(
     env.INTENT_PROVIDER_TIMEOUT_MS,
-    DEFAULT_PROVIDER_TIMEOUT_MS,
+    DEFAULT_INTENT_PROVIDER_TIMEOUT_MS,
     MIN_PROVIDER_TIMEOUT_MS,
-    MAX_PROVIDER_TIMEOUT_MS
+    MAX_INTENT_PROVIDER_TIMEOUT_MS
+  );
+  const hedgeDelayMs = boundedInteger(
+    env.INTENT_PROVIDER_HEDGE_DELAY_MS,
+    DEFAULT_INTENT_PROVIDER_HEDGE_DELAY_MS,
+    MIN_INTENT_PROVIDER_HEDGE_DELAY_MS,
+    MAX_INTENT_PROVIDER_HEDGE_DELAY_MS
   );
   const maxResponseBytes = boundedInteger(
     env.INTENT_PROVIDER_MAX_RESPONSE_BYTES,
@@ -456,7 +549,7 @@ function providerExecutionConfiguration(env) {
   if (timeoutMs > leaseTtlMs - LEASE_TIMEOUT_MARGIN_MS) {
     throw intentError("configuration_unavailable");
   }
-  return { timeoutMs, maxResponseBytes };
+  return { timeoutMs, hedgeDelayMs, maxResponseBytes };
 }
 
 function boundedInteger(rawValue, fallback, minimum, maximum) {
@@ -636,7 +729,8 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
 
   // A place the user never wrote is not theirs: "zum Brocken wandern" must not start in
   // a "Harz" the model filled in. Missing places become a question in the app instead.
-  const startLocationQuery = groundedLocationOrNull(repairedIntent.startLocationQuery, rawPrompt);
+  const startLocationQuery = currentLocationQuery(repairedIntent.startLocationQuery, rawPrompt) ??
+    groundedLocationOrNull(repairedIntent.startLocationQuery, rawPrompt);
   const endLocationQuery = groundedLocationOrNull(repairedIntent.endLocationQuery, rawPrompt);
   const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt);
   const understanding = sanitizeUnderstanding(repairedIntent.understanding, {
@@ -1193,6 +1287,14 @@ export function groundedLocationOrNull(value, rawPrompt) {
 function cleanStringOrNull(value) {
   const cleaned = cleanString(value);
   return cleaned.length > 0 ? cleaned : null;
+}
+
+function currentLocationQuery(value, prompt) {
+  const explicit = cleanString(prompt).match(/\b(?:near|close to|around) me\b|\b(?:bei mir|in meiner Nähe)\b/iu);
+  if (!explicit) return null;
+  const query = cleanString(value).replace(/\s+(?:tomorrow morning|morgen früh|morgen vormittag)$/iu, "");
+  if (query && !/^(?:(?:(?:near|close to|around) )?me|(?:bei )?mir|(?:in )?meiner nähe)$/iu.test(query)) return null;
+  return /me$/i.test(explicit[0]) ? "near me" : "bei mir";
 }
 
 function cleanLocationStringOrNull(value) {

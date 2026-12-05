@@ -21,7 +21,7 @@ export class RouteError extends Error {
     super(options.message ?? definition[1], { cause: options.cause });
     this.name = "RouteError";
     this.code = ERROR_DEFINITIONS[code] ? code : "routing_unavailable";
-    if (["profile_unavailable", "point_not_found", "outside_coverage"].includes(options.providerReason)) {
+    if (["profile_unavailable", "point_not_found", "outside_coverage", "connection_not_found"].includes(options.providerReason)) {
       this.providerReason = options.providerReason;
     }
     this.statusCode = options.statusCode ?? definition[0];

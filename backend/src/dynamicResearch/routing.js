@@ -125,7 +125,8 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
     let providerResponse;
     try {
-      providerResponse=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true});
+      providerResponse=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true,
+        retryDisconnectedEndpoints:intent.routeType==='pointToPoint'&&places.length===0&&routeRequest.profile==='foot'});
     } catch (error) {
       // A provider-confirmed missing connection is itinerary feedback, not a service outage.
       // The state machine may ask the model for a distinct revision inside the same route budget.

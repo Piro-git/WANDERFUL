@@ -5,6 +5,7 @@ const ERROR_DEFINITIONS = Object.freeze({
   authorization_unavailable: [503, "Outdoor-adventure planning authorization is unavailable."],
   rate_limited: [429, "Outdoor-adventure planning is temporarily busy. Please try again later."],
   unsupported: [422, "This outdoor-adventure planning request is not supported."],
+  expedition_mountaineering: [422, "An Everest summit attempt is a high-altitude mountaineering expedition. Wanderful cannot assess its hazards or plan a summit route. Seek qualified expedition guidance."],
   research_no_acceptable_route: [422, "The checked routes did not provide an acceptable match within this planning attempt. Try adjusting your request; your hard limits were preserved."],
   research_budget_exhausted: [422, "Planning reached its request limit before a complete route could be checked."],
   research_unavailable: [503, "Outdoor research is temporarily unavailable."],
@@ -25,11 +26,14 @@ const RESEARCH_FAILURE_MESSAGES=Object.freeze({
   route_point_not_found: 'No routable path was found near one of the requested points for this activity. Try a nearby mapped trailhead.',
   route_anchor_not_reached: 'The route could not start or finish close enough to the requested point. Choose a nearby mapped trailhead.',
   route_stops_unreachable: 'The checked loop routes could not reach the requested stops on this activity’s routing network. Try other stops or a nearby trailhead.',
-  loop_backtracking: 'The checked routes repeated too much of the same path to form a loop. Try a different start or route distance.',
+  loop_backtracking: 'The checked routes repeated too much of the same path to count as a loop. Try a different trailhead or distance, or plan a one-way route.',
+  loop_no_acceptable_route: 'No loop was confirmed from this start within your request. Try a nearby trailhead, a different distance, or a one-way route.',
+  invalid_tool_arguments: 'The planning assistant could not complete its map or route lookup. Try a shorter request with your intended distance.',
   web_and_map_no_route: 'Web sources could not be verified, and no matching route could be confirmed from map sources. Try a named mapped stop or a nearby trailhead.'
 });
 
 const RESEARCH_FAILURE_MESSAGES_DE=Object.freeze({
+  expedition_mountaineering: 'Eine Besteigung des Everest ist eine Höhenbergsteiger-Expedition. Wanderful kann die Gefahren nicht beurteilen oder eine Gipfelroute planen. Wende dich an eine qualifizierte Expeditionsleitung.',
   highlight_sources_unavailable: 'Die Kartenquellen konnten keine Ziele in der Nähe für diese Rundroute prüfen. Versuche es erneut oder nenne einen kartierten Stopp.',
   loop_highlights_missing: 'Die Kartensuche hat hier keine geeigneten Ziele für eine Rundroute gefunden. Versuche einen kartierten Startpunkt oder eine Route mit Ziel.',
   required_place_unresolved: 'Ein gewünschter Stopp konnte nicht bestätigt werden. Prüfe den Namen oder wähle einen kartierten Stopp in der Nähe.',
@@ -39,7 +43,9 @@ const RESEARCH_FAILURE_MESSAGES_DE=Object.freeze({
   route_point_not_found: 'In der Nähe eines gewünschten Punkts wurde kein passender Weg für diese Aktivität gefunden. Versuche einen kartierten Startpunkt in der Nähe.',
   route_anchor_not_reached: 'Die Route konnte nicht nah genug am gewünschten Punkt starten oder enden. Wähle einen kartierten Startpunkt in der Nähe.',
   route_stops_unreachable: 'Die geprüften Rundrouten konnten die gewünschten Stopps auf dem Wegenetz für diese Aktivität nicht erreichen. Versuche andere Stopps oder einen anderen Startpunkt.',
-  loop_backtracking: 'Die geprüften Routen verliefen zu oft über dieselben Wege, um eine Rundroute zu bilden. Versuche einen anderen Startpunkt oder eine andere Routendistanz.',
+  loop_backtracking: 'Die geprüften Routen verliefen zu lange über dieselben Wege, um als Rundroute zu gelten. Versuche einen anderen Startpunkt, eine andere Distanz oder eine Strecke von A nach B.',
+  loop_no_acceptable_route: 'Für diesen Startpunkt ließ sich keine passende Rundroute bestätigen. Versuche einen Startpunkt in der Nähe, eine andere Distanz oder eine Strecke von A nach B.',
+  invalid_tool_arguments: 'Die Karten- oder Routensuche konnte nicht abgeschlossen werden. Versuche eine kürzere Anfrage mit deiner gewünschten Distanz.',
   web_and_map_no_route: 'Die Webquellen konnten nicht bestätigt werden. Auch anhand der Kartendaten ließ sich keine passende Route bestätigen. Versuche einen kartierten Stopp oder Startpunkt in der Nähe.'
 });
 
@@ -52,8 +58,10 @@ export class OutdoorAdventureOrchestrationError extends Error {
       ? code
       : "internal_failure";
     const researchMessages = options.locale === 'de' ? RESEARCH_FAILURE_MESSAGES_DE : RESEARCH_FAILURE_MESSAGES;
-    const message = ['research_no_acceptable_route','research_unavailable'].includes(safeCode)&&
-      Object.hasOwn(researchMessages,options.researchReason)?researchMessages[options.researchReason]:ERROR_DEFINITIONS[safeCode][1];
+    const message = safeCode === 'expedition_mountaineering' && options.locale === 'de'
+      ? RESEARCH_FAILURE_MESSAGES_DE.expedition_mountaineering
+      : ['research_no_acceptable_route','research_unavailable'].includes(safeCode)&&
+        Object.hasOwn(researchMessages,options.researchReason)?researchMessages[options.researchReason]:ERROR_DEFINITIONS[safeCode][1];
     super(message, { cause: options.cause });
     this.name = "OutdoorAdventureOrchestrationError";
     this.code = safeCode;

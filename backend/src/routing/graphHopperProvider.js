@@ -122,7 +122,11 @@ export function createGraphHopperProvider(options = {}) {
               currentRequest = { ...currentRequest, profile: fallback };
               continue;
             }
-            if (error instanceof RouteError && error.providerReason === "point_not_found" && !snapRecovery) {
+            const disconnectedFootEndpoints = context.retryDisconnectedEndpoints === true && error instanceof RouteError &&
+              error.providerReason === "connection_not_found" && currentRequest.profile === "foot" &&
+              currentRequest.routeType === "pointToPoint" && currentRequest.points.length === 2;
+            if (error instanceof RouteError && !snapRecovery &&
+                (error.providerReason === "point_not_found" || disconnectedFootEndpoints)) {
               snapRecovery = true;
               continue;
             }
@@ -342,6 +346,9 @@ async function normalizeGraphHopperResponse(response, options) {
     }
     if (isFlexibleModePayload(providerPayload)) {
       throw routeError("flexible_mode_unavailable");
+    }
+    if (providerMessages(providerPayload).some(message => /ConnectionNotFoundException/i.test(message))) {
+      throw routeError("route_not_found", { providerReason: "connection_not_found" });
     }
     if (isNoRoutePayload(providerPayload)) throw routeError("route_not_found");
     if (response.status >= 400 && response.status < 500) {

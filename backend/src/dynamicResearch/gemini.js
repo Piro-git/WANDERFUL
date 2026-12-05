@@ -12,14 +12,14 @@ export const RESEARCH_TOOLS = Object.freeze([
 ]);
 
 // Inject the existing durable accounting fetch here. This adapter never retries or probes.
-export function createGeminiResearchInteraction({apiKey,model,fetchImpl=globalThis.fetch}) {
+export function createGeminiResearchInteraction({apiKey,model,fetchImpl=globalThis.fetch,logger}) {
   if(typeof apiKey!=='string'||!apiKey.trim()||typeof model!=='string'||!/^gemini-[a-z0-9.-]+$/.test(model))throw new TypeError('research_configuration_missing');
   return async(input,{signal,allowLookups=true,allowSearches=true,onPrivateMetrics}={})=>{
    // Serialize once: the byte count is of the exact UTF-8 body passed to transport.
    const body=JSON.stringify({model,store:false,input,...(model==='gemini-3.8-flash'?{generation_config:{thinking_level:'low'}}:{}),tools:allowLookups?RESEARCH_TOOLS.filter(t=>allowSearches||t.name!=='search_places'):RESEARCH_TOOLS.filter(t=>t.name==='route_itinerary')});
    const report=value=>{try{onPrivateMetrics?.(safeInteractionMetrics(value));}catch{}};
    report({requestBytes:Buffer.byteLength(body,'utf8'),thinkingMode:model==='gemini-3.8-flash'?'low':'provider_default',callDeadlineMs:30000});
-   const response=await fetchBoundedJson({
+   const response=await fetchBoundedJson({providerUsage:{logger,phase:'selection',call:'turn'},
     url:new URL('https://generativelanguage.googleapis.com/v1beta/interactions'),fetchImpl,signal,
     init:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-goog-api-key':apiKey},
       body},

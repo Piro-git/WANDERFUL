@@ -168,6 +168,19 @@ final class RouteWeatherTests: XCTestCase {
         XCTAssertEqual(friday.map(\.date), [date(7, 9), date(8, 9)])
     }
 
+    func testPromptTomorrowMorningUsesTheExistingLocalMorningTime() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 20)))
+        let expected = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 9))
+        for prompt in ["Hike near me tomorrow morning", "Eine Runde bei mir morgen früh."] {
+            XCTAssertEqual(RouteTripStartOptions.requestedMorning(in: prompt, now: now, calendar: calendar), expected)
+        }
+        for prompt in ["Hike near me", "Hike tomorrow morning at 7", "Today, not tomorrow morning"] {
+            XCTAssertNil(RouteTripStartOptions.requestedMorning(in: prompt, now: now, calendar: calendar))
+        }
+    }
+
     func testFreshnessFollowsExpiryAndModelAge() {
         let value = forecast(start: now.addingTimeInterval(3600), checked: now)
         XCTAssertTrue(value.isFresh(at: now))

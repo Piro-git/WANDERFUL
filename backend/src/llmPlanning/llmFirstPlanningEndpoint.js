@@ -129,7 +129,7 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         const conditions = options.dynamicResearchDependencies?.conditions ?? createConditionLookup({fetchImpl:options.fetchImpl,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT});
         const currentInformation = options.dynamicResearchDependencies?.currentInformation ??
           (options.dynamicResearchDependencies === undefined && env.DYNAMIC_WEB_RESEARCH_ENABLED === "true"
-            ? createCurrentInformationDependency({env,fetchImpl:options.fetchImpl}) : undefined);
+            ? createCurrentInformationDependency({env,fetchImpl:options.fetchImpl,logger}) : undefined);
         const payload = await recheckConditions(request,conditions,{signal:context.signal,currentInformation});
         resultState = "checked";
         return {statusCode:200,payload};
@@ -137,6 +137,9 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
       if (dynamic) {
         const webResearchEnabled = request.researchMode === "web_and_map";
         if (webResearchEnabled && env.DYNAMIC_WEB_RESEARCH_ENABLED !== "true") throw outdoorAdventureOrchestrationError("feature_unavailable");
+        if (requestsEverestSummit(request)) {
+          throw outdoorAdventureOrchestrationError("expedition_mountaineering", { locale: request.locale });
+        }
         if (request.constraints.hardAvoidances.some(x => ["crowds", "steepClimbs"].includes(x))) {
           throw outdoorAdventureOrchestrationError("unsupported");
         }
@@ -287,17 +290,31 @@ function resolveRateLimiter(options, env) {
   return new InMemoryRouteRateLimiter(options.rateLimit);
 }
 
+function requestsEverestSummit({prompt, locationName, understanding}) {
+  // An expedition summit is outside this trail planner's safety scope. Keep
+  // base-camp and other explicitly named destinations eligible for routing.
+  const summitName = /^(?:(?:mount|mt\.?)\s+)?everest(?:\s+summit)?$/i;
+  if (/\b(?:base[ -]?camp|basislager)\b/i.test(prompt)) return false;
+  if (understanding?.mustVisitPlaces?.some(name => summitName.test(name))) return true;
+  return /\b(?:everest|sagarmatha|chomolungma)\b/i.test(prompt) &&
+    (/\b(?:summit|gipfel)\b/i.test(prompt) ||
+      /\b(?:climb|besteig\p{L}*)\b/iu.test(prompt) && summitName.test(locationName));
+}
+
 function normalizeEndpointError(error, locale) {
-  if (error?.code === "research_budget_exhausted") return outdoorAdventureOrchestrationError("research_budget_exhausted");
   if (["research_no_acceptable_route", "research_unavailable"].includes(error?.code)) {
     return outdoorAdventureOrchestrationError(error.code, { researchReason: error.publicResearchReason, locale });
   }
-  if (error?.code === "model_did_not_finish_route" && error.publicResearchReason) {
+  if (["model_did_not_finish_route", "research_budget_exhausted"].includes(error?.code) && error.publicResearchReason) {
     return outdoorAdventureOrchestrationError("research_no_acceptable_route", { researchReason: error.publicResearchReason, locale });
   }
+  if (error?.code === "research_budget_exhausted") return outdoorAdventureOrchestrationError("research_budget_exhausted");
   if (["research_timed_out", "timed_out", "route_timed_out"].includes(error?.code)) return outdoorAdventureOrchestrationError("timed_out");
   if (["request_cancelled", "cancelled"].includes(error?.code)) return outdoorAdventureOrchestrationError("cancelled");
-  if (["invalid_model_response", "model_did_not_finish_route", "invalid_tool_call", "invalid_tool_arguments", "invalid_place_evidence", "unknown_research_tool", "research_history_limit", "unread_or_unknown_place_id", "web_research_unverified", "web_research_unavailable", "invalid_route_evidence", "quality_review_unavailable", "invalid_quality_review", "active_official_restriction"].includes(error?.code)) return outdoorAdventureOrchestrationError("research_unavailable");
+  if (error?.code === "invalid_tool_arguments") {
+    return outdoorAdventureOrchestrationError("research_unavailable", { researchReason: "invalid_tool_arguments", locale });
+  }
+  if (["invalid_model_response", "model_did_not_finish_route", "invalid_tool_call", "invalid_place_evidence", "unknown_research_tool", "research_history_limit", "unread_or_unknown_place_id", "web_research_unverified", "web_research_unavailable", "invalid_route_evidence", "quality_review_unavailable", "invalid_quality_review", "active_official_restriction"].includes(error?.code)) return outdoorAdventureOrchestrationError("research_unavailable");
 
   if (error instanceof RouteError && error.code === "route_not_found") return outdoorAdventureOrchestrationError("research_no_acceptable_route");
   if (error instanceof RouteError && error.code === "configuration_missing") return outdoorAdventureOrchestrationError("feature_unavailable");

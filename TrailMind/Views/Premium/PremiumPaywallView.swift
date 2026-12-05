@@ -162,6 +162,7 @@ struct PremiumPaywallView: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(PremiumAccessStore.self) private var premiumAccess
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var showManageSubscriptions = false
 
     var body: some View {
@@ -350,7 +351,9 @@ struct PremiumPaywallView: View {
     @ViewBuilder
     private var legalLinks: some View {
         HStack(spacing: 22) {
-            if let privacyPolicyURL = premiumAccess.privacyPolicyURL {
+            if let privacyPolicyURL = WanderfulPublicLinks.current.privacyPolicyURL(
+                for: AppLanguage(interfaceLocale: locale)
+            ) ?? premiumAccess.privacyPolicyURL {
                 Link("Privacy Policy", destination: privacyPolicyURL)
                     .accessibilityIdentifier("premium.privacy")
             }

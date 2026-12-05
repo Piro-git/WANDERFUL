@@ -31,6 +31,8 @@ struct OnlinePlanningConsentCopy {
         isGerman = language == .german
     }
 
+    var language: AppLanguage { isGerman ? .german : .english }
+
     private func text(_ english: String, _ german: String) -> String { isGerman ? german : english }
 
     var steps: [Step] {

@@ -7,6 +7,14 @@ function payload({queries=['Relevant source query'],read=false}={}){
 }
 const request={prompt:'Find a loop near a user-selected place with views and Wikimedia photos.',locationName:'User-selected place',intent:{activityType:'hiking',routeType:'loop',targetDistanceKm:15}};
 const factory=(fetchImpl,observeResponse)=>createStagedGenerateContentWebResearch({apiKey:'offline',model:'gemini-3.8-flash',fetchImpl,observeResponse});
+test('current-information discovery returns only validated source URLs without a URL Context call',async()=>{
+ let calls=0;
+ const discover=createStagedGenerateContentWebResearch({apiKey:'offline',model:'gemini-3.8-flash',discoveryOnly:true,
+  fetchImpl:async (_url,init)=>{calls++;assert.deepEqual(JSON.parse(init.body).tools,[{googleSearch:{}}]);return Response.json(payload());}});
+ assert.deepEqual(await discover({...request,purpose:'local_conditions'},
+  {reserveGeneration:()=>assert.fail('Unexpected second generation')}),[url]);
+ assert.equal(calls,1);
+});
 test('search-only then separately reserved URL-only; original prompt and attribution retained without replaying model state',async()=>{
  let calls=0,reserves=0;const first=payload();const observations=[];
  const web=await factory(async(_,init)=>{calls++;const body=JSON.parse(init.body);validateStagedGenerateContentRequest(body);assert.ok(body.contents[0].parts[0].text.includes(request.prompt));

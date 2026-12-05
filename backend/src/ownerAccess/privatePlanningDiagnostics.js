@@ -1,5 +1,5 @@
 import {INTENT_DIAGNOSTIC_CODES,INTENT_DIAGNOSTIC_STAGES,intentFailureFields,privateIntentLogFields} from '../intentDiagnostics.js';
-import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
+import {safeInteractionMetrics,safeProviderUsageEvent} from '../llmPlanning/adapters/interactionMetrics.js';
 import {safeProviderRejection} from '../llmPlanning/adapters/providerRejectionDiagnostics.js';
 import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures,safeSelectedStops} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingEvidence} from '../llmPlanning/backtrackingGeometry.js';
@@ -9,7 +9,7 @@ const GEOMETRY_CAUSES=new Set(GEOMETRY_FAILURE_CAUSES);
 const CODES=new Set([...INTENT_DIAGNOSTIC_CODES,'routing_unavailable','invalid_model_response','model_did_not_finish_route','invalid_tool_call','invalid_tool_arguments','invalid_place_evidence','unknown_research_tool','research_history_limit','unread_or_unknown_place_id','request_cancelled','invalid_research_request','invalid_research_limits','research_configuration_missing','invalid_access_evidence','invalid_route_evaluation','active_official_restriction','planner_unexpected_failure','configuration_missing','cancelled','timed_out','rate_limited','provider_rejected','provider_unavailable','redirect_rejected','invalid_content_type','response_too_large','invalid_response','web_research_unverified','web_research_unavailable','research_budget_exhausted','research_timed_out','invalid_route_evidence','quality_review_unavailable','invalid_quality_review','research_no_acceptable_route','invalid_request','route_session_invalid','route_session_expired','route_session_exhausted','app_attest_rate_limited']);
 const PLANNER_STAGES=new Set(['planner_search_request','planner_search_http','planner_search_response','planner_resolve_request','planner_resolve_http','planner_resolve_response','planner_context','planner_web','planner_access','planner_turn_budget','planner_history','planner_interaction_http','planner_interaction_response','planner_tool_validation','planner_tool_budget','planner_tool_arguments','planner_lookup_budget','planner_search','planner_search_result','planner_resolve','planner_resolve_result','planner_route_budget','planner_route','planner_current_information','planner_route_evidence','planner_quality','planner_finalization','planner_tool_result']);
 const TOOLS=new Set(['search_places','resolve_named_place','route_itinerary']);
-const REASONS=new Set(['step_shape','no_function_call','terminal_siblings','missing_or_invalid_id','duplicate_id','unknown_tool','search_schema','resolve_schema','search_result_shape','place_record','resolution_state','route_ids','review_reservation','interaction_status','required_place_unresolved','required_place_omitted','required_place_unreachable','selection_lookup_reserve','selection_route_reserve','finalization_reserve','call_limit_reached','quality_revision_capacity']);
+const REASONS=new Set(['step_shape','no_function_call','terminal_siblings','missing_or_invalid_id','duplicate_id','unknown_tool','search_schema','resolve_schema','search_result_shape','place_record','resolution_state','route_ids','review_reservation','interaction_status','required_place_unresolved','required_place_omitted','required_place_unreachable','selection_lookup_reserve','selection_route_reserve','finalization_reserve','web_phase_cap','interactive_web_research_disabled','call_limit_reached','quality_revision_capacity']);
 const BUDGETS=new Set(['google','graphhopper','selection','initialResearch','currentInformation','quality','intent','geocode','route','generations','toolCalls','searches','resolutions','routes','qualityReviews','currentInformationGenerations','currentInformationSources','accessChecks','localSources','sourceDocuments','enrichments','photos']);
 const COUNTERS={generations:16,toolCalls:20,searches:2,resolutions:3,routes:5,places:400};
 const STAGES=new Set([...INTENT_DIAGNOSTIC_STAGES,...PLANNER_STAGES,'web_generate_http','web_generate_validation','web_generate_read_http','web_generate_read_validation','web_action_http','web_action_validation','web_search_http','web_search_validation','web_page_validation','web_followup_http','web_followup_validation']);
@@ -41,7 +41,7 @@ function privateRouteFields(value){
  }
  return out;
 }
-const TIMED_PHASES=new Set(['web','model','search','resolve','route','currentInformation','quality','access','evidence','media']);
+const TIMED_PHASES=new Set(['web','model','search','resolve','route','conditions','currentInformation','quality','access','evidence','media']);
 // Why a measured route was delivered with the application's own assessment.
 const QUALITY_FALLBACKS=new Set([...VALIDATION_REASONS].filter(r=>r.startsWith('quality_')).concat(['quality_revision_at_final_review','revision_unfinished_previous_route','quality_review_failed','invalid_quality_review','research_timed_out','timed_out','rate_limited','provider_rejected','provider_unavailable','invalid_response','response_too_large','research_budget_exhausted']));
 export function safePrivateProgress(value) {
@@ -114,6 +114,11 @@ export function createPrivatePlanningLogger(sink){
  return {info(value){
   if(!value||typeof value!=='object')return;
   const out={};
+  if(value.event==='provider_call_usage'){
+    const usage=safeProviderUsageEvent(value);
+    if(usage)try{sink.info({event:value.event,...usage});}catch{}
+    return;
+  }
   if(value.event==='owner_source_health'){
     if(!['primary','replica'].includes(value.endpoint)||!Number.isSafeInteger(value.durationMs)||value.durationMs<0||value.durationMs>120000)return;
     const health={event:'owner_source_health',endpoint:value.endpoint,durationMs:value.durationMs};

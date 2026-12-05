@@ -176,7 +176,7 @@ struct ProfilePreferencesView: View {
                                     footer: nil
                                 )
                             ],
-                            externalLink: publicLinks.privacyPolicy.url.map {
+                            externalLink: publicLinks.privacyPolicyURL(for: languageController.language).map {
                                 AboutExternalLink(
                                     title: "Public privacy policy",
                                     detail: "Read Wanderful's published privacy policy.",
@@ -232,7 +232,7 @@ struct ProfilePreferencesView: View {
                         Link(destination: termsURL) {
                             destinationRow(
                                 title: "Terms of Use",
-                                detail: "Read Wanderful's published terms.",
+                                detail: "Read Apple's standard license agreement (EULA).",
                                 symbol: "doc.text.fill"
                             )
                         }
@@ -296,7 +296,7 @@ struct ProfilePreferencesView: View {
             }
         }
         .sheet(isPresented: $showsOnlinePlanningPermission) {
-            OnlinePlanningPermissionSheet(privacyPolicyURL: publicLinks.privacyPolicy.url)
+            OnlinePlanningPermissionSheet(publicLinks: publicLinks)
         }
     }
 

@@ -150,7 +150,7 @@ export function createOwnerDynamicPlanningEndpoints({repository,configuration,fe
     // boundedFetch already sends Overpass reads through the owner failover.
     const options={env:configuration.providerEnv,authorizer,intentAuthorizer:authorizer,fetchImpl:boundedFetch,publicFetchImpl,logger,overpassFailover:false,...(onPrivateReplay?{onPrivateReplay}:{})};
     if(intentOnly)options.parseIntent=async(input,parseOptions)=>{
-      try{return await parseIntentEndpoint(input,parseOptions);}
+      try{return await parseIntentEndpoint(input,{...parseOptions,retryIntentEarlyFailure:false});}
       catch(error){
         try{logger?.info({event:'owner_provider_attempt_failed',provider:'google',phase:'intent',...safePrivateFailure(error)});}catch{}
         throw error;

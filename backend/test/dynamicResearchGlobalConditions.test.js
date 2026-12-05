@@ -35,6 +35,28 @@ test('optional citation metadata survives nested current-source attribution with
  // Notice extraction still uses independently read document passages, not the model's unspanned text.
  assert.equal(result.notices.length,1);assert.equal(result.notices[0].status,'active');
 });
+test('direct current-information discovery reads cited pages concurrently and validates actual passages',async()=>{
+ const f=fixture(cases[2]),other=f.url+'-blocked';
+ const first=Promise.withResolvers(),second=Promise.withResolvers(),release=Promise.withResolvers();
+ let generations=0;
+ const lookup=createGenericConditionLookup({userAgent:'Offline fixture',now:()=>now,
+  discoverSourceURLs:async()=>[f.url,other,'https://127.0.0.1/'],
+  publicFetchImpl:async url=>{
+   assert.ok([f.url,other].includes(String(url)));
+   if(String(url)===other){second.resolve();return new Response(null,{status:503});}
+   first.resolve();await release.promise;return new Response(f.html,{headers:{'Content-Type':'text/html'}});
+  },extractConditions:async({documents})=>{
+   assert.equal(documents.length,1);assert.equal(documents[0].url,f.url);
+   return {notices:[f.n,{...f.n,excerpt:'A fabricated notice.'}]};
+  }});
+ const pending=lookup(f,{reserveGeneration:()=>{generations++;}});
+ await Promise.all([first.promise,second.promise]);release.resolve();
+ const result=await pending;
+ assert.equal(generations,2);
+ assert.equal(result.notices.length,1);assert.equal(result.notices[0].source.url,f.url);
+ assert.equal(result.notices[0].status,'active');
+ assert.equal(result.researchEvidence,undefined);
+});
 test('same-name remote subject, forged passage, missing identity and invented date rejected',()=>{
  const f=fixture(cases[0]),document=parseSourceDocument(f.html,{url:f.url,retrievedAt:checkedAt,generic:true});
  const validate=(n=f.n,doc=document,request=f.request)=>validateConditionExtraction({notices:[n]},{documents:[doc],request,checkedAt});
