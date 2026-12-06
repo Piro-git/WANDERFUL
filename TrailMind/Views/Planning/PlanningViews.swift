@@ -7,6 +7,10 @@ enum PlanningAccessibilityID {
     static let clarificationQuestion = "planning.clarification.question"
     static let clarificationAnswer = "planning.clarification.answer"
     static let clarificationContinue = "planning.clarification.continue"
+    static let clarificationOneDayInstead = "planning.clarification.oneDayInstead"
+    static let clarificationGivenStart = "planning.clarification.givenStart"
+    static let clarificationMultiDayTour = "planning.clarification.tripLength.multiDay"
+    static let clarificationDayRoute = "planning.clarification.tripLength.dayRoute"
     static let cancel = "generation.cancel"
     static let retry = "planning.retry"
     static let editPrompt = "planning.editPrompt"
@@ -277,6 +281,8 @@ struct PlanningClarificationView: View {
     let onSubmit: (PlannerViewModel.ClarificationAnswer) -> Void
     let onCancel: () -> Void
     let onEditPrompt: () -> Void
+    /// Offered only when the request's own words made it a multi-day tour.
+    var onPlanOneDay: (() -> Void)? = nil
     @State private var textAnswer = ""
     @State private var routeTypeSelection: TrailRouteType?
     @State private var selectedLocationCandidateID: String?
@@ -287,9 +293,23 @@ struct PlanningClarificationView: View {
                 ClarificationHeader(originalPrompt: clarification.originalPrompt)
 
                 VStack(alignment: .leading, spacing: 18) {
-                    Label("One quick detail", systemImage: "questionmark.bubble.fill")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(theme.moss)
+                    Group {
+                        if isMultiDay {
+                            // Two questions can follow (start, then end): name the tour, not "one" detail.
+                            Label("Multi-day", systemImage: "calendar")
+                        } else {
+                            Label("One quick detail", systemImage: "questionmark.bubble.fill")
+                        }
+                    }
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(theme.moss)
+
+                    if let multiDayStartName {
+                        Label("Start: \(multiDayStartName)", systemImage: "mappin.circle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.graphite)
+                            .accessibilityIdentifier(PlanningAccessibilityID.clarificationGivenStart)
+                    }
 
                     Text(locale.language.languageCode?.identifier == "de"
                          ? (clarification.germanQuestion ?? PlanningLocalizedCopy.string(clarification.question, locale: locale))
@@ -316,12 +336,26 @@ struct PlanningClarificationView: View {
 
                     answerContent
 
-                    PrimaryButton(title: "Continue", symbol: "arrow.right") {
-                        submitAnswer()
+                    // The trip-length choice answers with one tap; every other question continues.
+                    if clarification.kind != .tripLength {
+                        PrimaryButton(title: "Continue", symbol: "arrow.right") {
+                            submitAnswer()
+                        }
+                        .disabled(!canContinue)
+                        .opacity(canContinue ? 1 : 0.45)
+                        .accessibilityIdentifier(PlanningAccessibilityID.clarificationContinue)
                     }
-                    .disabled(!canContinue)
-                    .opacity(canContinue ? 1 : 0.45)
-                    .accessibilityIdentifier(PlanningAccessibilityID.clarificationContinue)
+
+                    if let onPlanOneDay {
+                        Button("Plan a one-day route instead", action: onPlanOneDay)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.forest)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Plans this request as a route for one day, without the multi-day questions.")
+                            .accessibilityIdentifier(PlanningAccessibilityID.clarificationOneDayInstead)
+                    }
                 }
                 .trailCard()
 
@@ -335,10 +369,12 @@ struct PlanningClarificationView: View {
                         .accessibilityIdentifier(PlanningAccessibilityID.cancel)
                 }
 
-                Text("Wanderful will only add this answer to the missing part of your request.")
-                    .font(.caption)
-                    .foregroundStyle(theme.secondaryText)
-                    .multilineTextAlignment(.center)
+                if clarification.kind != .tripLength {
+                    Text("Wanderful will only add this answer to the missing part of your request.")
+                        .font(.caption)
+                        .foregroundStyle(theme.secondaryText)
+                        .multilineTextAlignment(.center)
+                }
             }
             .padding(TrailSpacing.page)
         }
@@ -428,7 +464,31 @@ struct PlanningClarificationView: View {
                 }
             }
             .accessibilityIdentifier(PlanningAccessibilityID.clarificationAnswer)
+
+        case .tripLength:
+            VStack(spacing: 10) {
+                TripLengthChoiceButton(title: "Multi-day tour", symbol: "calendar") {
+                    onSubmit(.tripLength(.multiDay))
+                }
+                .accessibilityIdentifier(PlanningAccessibilityID.clarificationMultiDayTour)
+                TripLengthChoiceButton(title: "Day route", symbol: "sun.max") {
+                    onSubmit(.tripLength(.dayRoute))
+                }
+                .accessibilityIdentifier(PlanningAccessibilityID.clarificationDayRoute)
+            }
         }
+    }
+
+    private var isMultiDay: Bool {
+        clarification.intent.routeType == .multiDay
+    }
+
+    /// The start already given, shown on the multi-day end question.
+    private var multiDayStartName: String? {
+        guard isMultiDay, case .location(.endLocationQuery) = clarification.kind else { return nil }
+        let name = clarification.preparedAttempt?.selectedLocations[.startLocationQuery]?.name
+            ?? clarification.intent.startLocationQuery
+        return name.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
     }
 
     private var canContinue: Bool {
@@ -438,6 +498,8 @@ struct PlanningClarificationView: View {
                 || !textAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .routeType:
             routeTypeSelection != nil
+        case .tripLength:
+            false
         }
     }
 
@@ -466,7 +528,47 @@ struct PlanningClarificationView: View {
         case .routeType:
             guard let routeTypeSelection else { return }
             onSubmit(.routeType(routeTypeSelection))
+        case .tripLength:
+            return
         }
+    }
+}
+
+/// One of the two answers to "Multi-day tour or day route?". A tap answers at once.
+private struct TripLengthChoiceButton: View {
+    @Environment(TrailTheme.self) private var theme
+    let title: String
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .foregroundStyle(theme.moss)
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
+                Text(LocalizedStringKey(title))
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(theme.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(theme.graphite)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 14)
+            .frame(minHeight: 52)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(theme.forest.opacity(0.1), lineWidth: 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }
 

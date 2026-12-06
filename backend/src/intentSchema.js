@@ -70,6 +70,7 @@ export const intentJsonSchema = {
     "regionQuery",
     "targetDistanceKm",
     "targetDurationMinutes",
+    "durationDays",
     "difficulty",
     "desiredFeatures",
     "avoidFeatures",
@@ -108,6 +109,11 @@ export const intentJsonSchema = {
     },
     targetDurationMinutes: {
       anyOf: [{ type: "number", minimum: 5, maximum: 10080 }, { type: "null" }]
+    },
+    // Days of a trip the user plainly asks to spread over several days. Null for
+    // an outing of one day or less. The app plans such a trip with its multi-day flow.
+    durationDays: {
+      anyOf: [{ type: "number", minimum: 2, maximum: 30 }, { type: "null" }]
     },
     difficulty: {
       anyOf: [

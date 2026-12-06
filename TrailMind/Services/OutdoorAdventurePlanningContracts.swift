@@ -552,6 +552,9 @@ struct ResearchLedPlanningContext: Encodable, Equatable, Sendable {
     /// the backend accepts the field.
     let understanding: IntentUnderstanding?
 
+    /// The research contract's upper bound for `constraints.maximumDurationMinutes`.
+    static let maximumRouteDurationMinutes: Double = 1_440
+
     static let unspecified = Self(maximumDistanceKm: nil, maximumDurationMinutes: nil,
         distanceOrigin: "planner_suggestion", preferenceOrigin: "planner_suggestion")
 
@@ -575,7 +578,11 @@ struct ResearchLedPlanningContext: Encodable, Equatable, Sendable {
         // patterns cannot see ("höchstens einen halben Tag", "no more than two to three hours").
         maximumElevationGainMeters = constraints.maximumElevationGainMeters ?? understanding?.maximumElevationGainMeters
         maximumDistanceKm = constraints.maximumDistanceKm ?? understanding?.maximumDistanceKm
-        maximumDurationMinutes = constraints.maximumDurationMinutes ?? understanding?.maximumDurationMinutes
+        // The research contract carries at most one day per route. A longer explicit bound
+        // ("at most 48 hours") is a whole-trip length, not a route limit: it is dropped here
+        // instead of being sent (the backend would reject the request).
+        maximumDurationMinutes = (constraints.maximumDurationMinutes ?? understanding?.maximumDurationMinutes)
+            .flatMap { $0 <= Self.maximumRouteDurationMinutes ? $0 : nil }
         let aiResolvedLimit = understanding.map {
             $0.maximumDistanceKm != nil || $0.maximumDurationMinutes != nil || $0.maximumElevationGainMeters != nil
         } ?? false
