@@ -20,6 +20,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>WANDERFUL_OWNER_ACCESS_ORIGIN</key>
 	<string>$(WANDERFUL_OWNER_ACCESS_ORIGIN)</string>
 	<key>WANDERFUL_OWNER_ACCESS_EXPIRES_AT</key>
