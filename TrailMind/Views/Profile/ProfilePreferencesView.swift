@@ -85,19 +85,16 @@ struct ProfilePreferencesView: View {
                     Text("Stored on this iPhone. Relevant defaults are included when you allow online route planning.")
                 }
 
-                Section {
-                    if let account = WanderfulAccountAccess.make() {
+                if let account = WanderfulAccountAccess.make() {
+                    Section {
                         NavigationLink("Account") {
                             AccountView(store: account.store, authenticator: account.authenticator)
                         }
-                    } else {
-                        Text("Account sign-in is not available in this build.")
-                            .foregroundStyle(theme.inkSecondary)
+                    } header: {
+                        Text("Account")
+                    } footer: {
+                        Text("Saved routes and packing lists remain on this iPhone.")
                     }
-                } header: {
-                    Text("Account")
-                } footer: {
-                    Text("Saved routes and packing lists remain on this iPhone.")
                 }
 
                 if routeAccess?.isEnforced == true || premiumAccess.isAvailable {

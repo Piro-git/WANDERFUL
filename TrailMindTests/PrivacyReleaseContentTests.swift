@@ -172,18 +172,28 @@ final class PrivacyReleaseContentTests: XCTestCase {
                 manifest["NSPrivacyCollectedDataTypes"] as? [[String: Any]],
                 "Missing \(label) collected-data declaration."
             )
-            XCTAssertEqual(collectedTypes.count, 1)
-            let deviceIdentifier = try XCTUnwrap(collectedTypes.first)
-            XCTAssertEqual(
-                deviceIdentifier["NSPrivacyCollectedDataType"] as? String,
-                "NSPrivacyCollectedDataTypeDeviceID"
-            )
-            XCTAssertEqual(deviceIdentifier["NSPrivacyCollectedDataTypeLinked"] as? Bool, true)
-            XCTAssertEqual(deviceIdentifier["NSPrivacyCollectedDataTypeTracking"] as? Bool, false)
-            XCTAssertEqual(
-                deviceIdentifier["NSPrivacyCollectedDataTypePurposes"] as? [String],
-                ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
-            )
+            let expectedLinkage = [
+                "NSPrivacyCollectedDataTypeDeviceID": true,
+                "NSPrivacyCollectedDataTypePreciseLocation": false,
+                "NSPrivacyCollectedDataTypeOtherUserContent": false
+            ]
+            let declaredTypes = try collectedTypes.map { item in
+                try XCTUnwrap(item["NSPrivacyCollectedDataType"] as? String)
+            }
+            XCTAssertEqual(declaredTypes.sorted(), expectedLinkage.keys.sorted(), "Unexpected \(label) collected data.")
+
+            for (type, declaration) in zip(declaredTypes, collectedTypes) {
+                XCTAssertEqual(
+                    declaration["NSPrivacyCollectedDataTypeLinked"] as? Bool,
+                    expectedLinkage[type],
+                    "Unexpected \(label) linkage for \(type)."
+                )
+                XCTAssertEqual(declaration["NSPrivacyCollectedDataTypeTracking"] as? Bool, false)
+                XCTAssertEqual(
+                    declaration["NSPrivacyCollectedDataTypePurposes"] as? [String],
+                    ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+                )
+            }
         }
 
         XCTAssertEqual(
