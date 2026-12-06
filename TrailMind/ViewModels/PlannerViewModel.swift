@@ -87,12 +87,32 @@ final class PlannerViewModel {
     enum ClarificationKind: Equatable, Sendable {
         case location(IntentMissingField)
         case routeType
+        /// "Multi-day tour or day route?", asked once when a multi-day reading meets one-day signals.
+        case tripLength
     }
 
     enum ClarificationAnswer: Equatable, Sendable {
         case text(String)
         case locationCandidate(LocationCandidate)
         case routeType(TrailRouteType)
+        case tripLength(TripLengthChoice)
+    }
+
+    /// The user's answer to "Multi-day tour or day route?".
+    enum TripLengthChoice: Equatable, Sendable {
+        case multiDay
+        case dayRoute
+    }
+
+    /// How a request that may span several days is handled. A wrong guess costs the user at most
+    /// one tap: only an unambiguous remote reading switches by itself, everything else asks.
+    enum MultiDayReading: Equatable, Sendable {
+        /// No multi-day reading: planned exactly as on main.
+        case none
+        /// The intent step counted days and read nothing one-day: the multi-day flow.
+        case automatic(days: Int)
+        /// A day count next to one-day signals, or only the local words: ask once.
+        case ask(days: Int)
     }
 
     struct PlanningAttempt: Equatable, Sendable {
@@ -126,6 +146,10 @@ final class PlannerViewModel {
         let validation: ValidationSnapshot
         let parserDebugInfo: IntentParserDebugInfo?
         let selectedLocations: [IntentMissingField: LocationCandidate]
+        /// True after a multi-day end was refused as the start's place. `validatedIntent` still
+        /// names that end, so this attempt never resolves locations again: retrying brings the
+        /// end question back, and only a new end that passes validation resumes routing.
+        let awaitsDifferentEnd: Bool
 
         init(
             id: UUID,
@@ -134,7 +158,8 @@ final class PlannerViewModel {
             validatedIntent: ValidatedAdventureIntent,
             validation: ValidationSnapshot,
             parserDebugInfo: IntentParserDebugInfo?,
-            selectedLocations: [IntentMissingField: LocationCandidate] = [:]
+            selectedLocations: [IntentMissingField: LocationCandidate] = [:],
+            awaitsDifferentEnd: Bool = false
         ) {
             self.id = id
             self.originalPrompt = originalPrompt
@@ -143,6 +168,7 @@ final class PlannerViewModel {
             self.validation = validation
             self.parserDebugInfo = parserDebugInfo
             self.selectedLocations = selectedLocations
+            self.awaitsDifferentEnd = awaitsDifferentEnd
         }
 
         func withID(_ id: UUID) -> PreparedAttempt {
@@ -153,7 +179,8 @@ final class PlannerViewModel {
                 validatedIntent: validatedIntent,
                 validation: validation,
                 parserDebugInfo: parserDebugInfo,
-                selectedLocations: selectedLocations
+                selectedLocations: selectedLocations,
+                awaitsDifferentEnd: awaitsDifferentEnd
             )
         }
 
@@ -171,7 +198,31 @@ final class PlannerViewModel {
                 validatedIntent: validatedIntent,
                 validation: validation,
                 parserDebugInfo: parserDebugInfo,
-                selectedLocations: selections
+                selectedLocations: selections,
+                awaitsDifferentEnd: awaitsDifferentEnd
+            )
+        }
+
+        /// The same attempt without one place: its selection and its words are both dropped,
+        /// every other selection (a resolved or picked start) is kept. A cleared end marks the
+        /// attempt as waiting for a different end (`awaitsDifferentEnd`).
+        func clearing(_ field: IntentMissingField, id: UUID) -> PreparedAttempt {
+            var selections = selectedLocations
+            selections.removeValue(forKey: field)
+            let cleared = switch field {
+            case .startLocationQuery: intent.with(start: nil, end: intent.endLocationQuery)
+            case .endLocationQuery: intent.with(start: intent.startLocationQuery, end: nil)
+            case .regionQuery, .routeType: intent
+            }
+            return PreparedAttempt(
+                id: id,
+                originalPrompt: originalPrompt,
+                intent: cleared,
+                validatedIntent: validatedIntent,
+                validation: validation,
+                parserDebugInfo: parserDebugInfo,
+                selectedLocations: selections,
+                awaitsDifferentEnd: awaitsDifferentEnd || field == .endLocationQuery
             )
         }
     }
@@ -198,6 +249,10 @@ final class PlannerViewModel {
         let researchClarificationContext: ResearchClarificationContext?
         let germanQuestion: String?
         let germanSupportingText: String?
+        /// Places already resolved or picked while the request still needs an answer before it
+        /// validates (no `preparedAttempt` yet). Answering keeps them, so a start picked from a
+        /// list is neither looked up nor offered again.
+        let retainedSelections: [IntentMissingField: LocationCandidate]
 
         init(
             id: UUID,
@@ -213,7 +268,8 @@ final class PlannerViewModel {
             preparedAttempt: PreparedAttempt?,
             researchClarificationContext: ResearchClarificationContext? = nil,
             germanQuestion: String? = nil,
-            germanSupportingText: String? = nil
+            germanSupportingText: String? = nil,
+            retainedSelections: [IntentMissingField: LocationCandidate] = [:]
         ) {
             self.id = id
             self.originalPrompt = originalPrompt
@@ -230,6 +286,33 @@ final class PlannerViewModel {
                 researchClarificationContext
             self.germanQuestion = germanQuestion
             self.germanSupportingText = germanSupportingText
+            self.retainedSelections = retainedSelections
+        }
+
+        /// The same question, help text and kept places under a new id (a fresh answer field).
+        func withID(_ id: UUID) -> Self {
+            Self(
+                id: id, originalPrompt: originalPrompt, intent: intent, validation: validation,
+                parserDebugInfo: parserDebugInfo, question: question, kind: kind,
+                supportingText: supportingText, locationCandidates: locationCandidates,
+                allowsFreeText: allowsFreeText, preparedAttempt: preparedAttempt,
+                researchClarificationContext: researchClarificationContext,
+                germanQuestion: germanQuestion, germanSupportingText: germanSupportingText,
+                retainedSelections: retainedSelections
+            )
+        }
+
+        /// The same question again under a new id (a fresh answer field), with other help text.
+        func asking(id: UUID, supportingText: String) -> Self {
+            Self(
+                id: id, originalPrompt: originalPrompt, intent: intent, validation: validation,
+                parserDebugInfo: parserDebugInfo, question: question, kind: kind,
+                supportingText: supportingText, locationCandidates: locationCandidates,
+                allowsFreeText: allowsFreeText, preparedAttempt: preparedAttempt,
+                researchClarificationContext: researchClarificationContext,
+                germanQuestion: germanQuestion, germanSupportingText: nil,
+                retainedSelections: retainedSelections
+            )
         }
     }
 
@@ -328,6 +411,10 @@ final class PlannerViewModel {
         let preparedAttempt: PreparedAttempt?
         let researchFailureReason: ResearchPlanningContext.LegacyFallbackReason?
         let researchClarificationContext: ResearchClarificationContext?
+        /// A cancelled question that already holds a resolved or picked place
+        /// (`PendingClarification.retainedSelections`, no `preparedAttempt` yet). Retrying asks it
+        /// again with that place kept instead of reading the prompt anew.
+        let retainedClarification: PendingClarification?
 
         init(
             originalPrompt: String,
@@ -337,8 +424,10 @@ final class PlannerViewModel {
             preparedAttempt: PreparedAttempt?,
             researchClarificationContext: ResearchClarificationContext? = nil,
             researchFailureReason: ResearchPlanningContext.LegacyFallbackReason? = nil,
-            messageIsLocalized: Bool = false
+            messageIsLocalized: Bool = false,
+            retainedClarification: PendingClarification? = nil
         ) {
+            self.retainedClarification = retainedClarification
             self.researchFailureReason = researchFailureReason
             self.originalPrompt = originalPrompt
             self.message = message
@@ -464,6 +553,19 @@ final class PlannerViewModel {
     var interfaceLanguage: AppLanguage = .english
     private let dynamicResearchClient: (any DynamicResearchPlanning)?
     @ObservationIgnored private var pinnedStart: LocationCandidate?
+    /// A route kind fixed by what started this attempt (a route idea), not by the picker.
+    /// It lives only as long as the attempt: a new request or Start Over clears it.
+    @ObservationIgnored private var attemptRouteType: TrailRouteType?
+    /// The request as a one-day route, kept while a multi-day reading came from its words alone.
+    private var typedMultiDayOneDayIntent: AdventureIntent?
+    /// The answer to "Multi-day tour or day route?" (or "Plan a one-day route instead") for this
+    /// attempt. A day route also tells research not to look for places to stay.
+    @ObservationIgnored private var attemptTripLength: TripLengthChoice?
+    /// Whether the current multi-day question can offer "Plan a one-day route instead".
+    var canPlanOneDayInstead: Bool {
+        guard case let .awaitingClarification(pending) = state else { return false }
+        return pending.intent.routeType == .multiDay && typedMultiDayOneDayIntent != nil
+    }
     private let researchPlanningCoordinator:
         any OutdoorAdventurePlanningCoordinatingV1
     private let outdoorEvidenceProvider: any OutdoorRouteEvidenceProviding
@@ -476,9 +578,10 @@ final class PlannerViewModel {
     @ObservationIgnored private let researchOperationDidFinish:
         @MainActor @Sendable (UUID) -> Void
     private enum OnlinePlanningAction {
-        case start(String, pinnedStart: LocationCandidate?)
+        case start(String, pinnedStart: LocationCandidate?, routeType: TrailRouteType?)
         case answer(ClarificationAnswer)
         case retry
+        case oneDayInstead
     }
 
     @ObservationIgnored private let allowsOnlinePlanning: @MainActor () -> Bool
@@ -702,8 +805,21 @@ final class PlannerViewModel {
     /// A pinned start (the phone's position for "From here") is used as the exact
     /// route start instead of geocoding the place named in the prompt.
     func startPlanning(prompt: String, pinnedStart: LocationCandidate?) {
+        startPlanning(prompt: prompt, pinnedStart: pinnedStart, routeType: nil)
+    }
+
+    /// Plans a route idea whose kind is already known. The kind applies to this attempt only
+    /// and never changes the shared route-kind picker (`routeTypeChoice`).
+    func startPlanning(prompt: String, routeType: TrailRouteType) {
+        startPlanning(prompt: prompt, pinnedStart: nil, routeType: routeType)
+    }
+
+    private func startPlanning(prompt: String, pinnedStart: LocationCandidate?, routeType: TrailRouteType?) {
         invalidateActiveRequest()
         self.pinnedStart = nil
+        attemptRouteType = nil
+        attemptTripLength = nil
+        typedMultiDayOneDayIntent = nil
         let cleanPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanPrompt.isEmpty else {
             state = .recoverableError(
@@ -717,8 +833,9 @@ final class PlannerViewModel {
             )
             return
         }
-        guard authorize(.start(cleanPrompt, pinnedStart: pinnedStart)) else { return }
+        guard authorize(.start(cleanPrompt, pinnedStart: pinnedStart, routeType: routeType)) else { return }
         self.pinnedStart = pinnedStart
+        attemptRouteType = routeType
         beginUnderstanding(prompt: cleanPrompt)
     }
 
@@ -727,12 +844,28 @@ final class PlannerViewModel {
     }
 
     func answerClarification(_ answer: ClarificationAnswer) {
-        guard case let .awaitingClarification(pending) = state,
-              authorize(.answer(answer)) else { return }
+        guard case let .awaitingClarification(pending) = state else { return }
+        // A second tap on "Multi-day tour"/"Day route" can arrive after the next question is
+        // already showing (the row is still on screen during the transition): ignore it.
+        if case .tripLength = answer, pending.kind != .tripLength { return }
+        guard authorize(.answer(answer)) else { return }
         invalidateActiveRequest()
         let requestID = attemptIDProvider()
+        // A multi-day tour ends somewhere else: an end that repeats the start is asked again.
+        if Self.repeatsMultiDayStart(answer, pending: pending) {
+            activeRequestID = nil
+            state = .awaitingClarification(pending.asking(
+                id: requestID, supportingText: IntentClarificationQuestion.multiDaySameEnd
+            ))
+            return
+        }
 
         do {
+            if case .tripLength = pending.kind {
+                guard case let .tripLength(choice) = answer else { throw PlannerIssue.unsupportedClarification }
+                try chooseTripLength(choice, pending: pending, requestID: requestID)
+                return
+            }
             if let preparedAttempt = pending.preparedAttempt,
                case let .location(field) = pending.kind {
                 try resumeLocationClarification(
@@ -746,12 +879,15 @@ final class PlannerViewModel {
             }
             let mergedIntent = try Self.merge(answer, into: pending.intent, for: pending.kind)
             let validationResult = intentValidationService.validateResult(mergedIntent)
+            var retainedSelections = pending.retainedSelections
+            if case let .location(field) = pending.kind { retainedSelections.removeValue(forKey: field) }
             try continueAfterValidation(
                 validationResult,
                 parsedIntent: mergedIntent,
                 parserDebugInfo: pending.parserDebugInfo,
                 requestID: requestID,
-                originalPrompt: pending.originalPrompt
+                originalPrompt: pending.originalPrompt,
+                selectedLocations: retainedSelections
             )
         } catch {
             transitionToFailure(
@@ -768,13 +904,119 @@ final class PlannerViewModel {
         answerClarification(answer)
     }
 
+    /// Plans a request the words alone made multi-day as the one-day route it would otherwise
+    /// have been. Retrying keeps that kind instead of asking the multi-day questions again.
+    func planOneDayInstead() {
+        guard case let .awaitingClarification(pending) = state, canPlanOneDayInstead,
+              let reading = typedMultiDayOneDayIntent, authorize(.oneDayInstead) else { return }
+        // A start the user already gave for the tour stays: its words, and the place it resolved
+        // to or was picked from a list of matching places, so it is not looked up again.
+        let givenStart = pending.intent.startLocationQuery
+        let oneDay = givenStart.map { reading.with(start: $0, end: reading.endLocationQuery) } ?? reading
+        let resolvedStart = givenStart == nil ? nil
+            : pending.preparedAttempt?.selectedLocations[.startLocationQuery]
+                ?? pending.retainedSelections[.startLocationQuery]
+        invalidateActiveRequest()
+        typedMultiDayOneDayIntent = nil
+        attemptTripLength = .dayRoute
+        let requestID = attemptIDProvider()
+        do {
+            try continueAfterValidation(
+                intentValidationService.validateResult(oneDay),
+                parsedIntent: oneDay,
+                parserDebugInfo: pending.parserDebugInfo,
+                requestID: requestID,
+                originalPrompt: pending.originalPrompt,
+                selectedLocations: resolvedStart.map { [.startLocationQuery: $0] } ?? [:]
+            )
+        } catch {
+            transitionToFailure(
+                error,
+                requestID: nil,
+                originalPrompt: pending.originalPrompt,
+                stage: .understanding,
+                preparedAttempt: nil
+            )
+        }
+    }
+
+    static func repeatsMultiDayStart(_ answer: ClarificationAnswer, pending: PendingClarification) -> Bool {
+        guard pending.intent.routeType == .multiDay, case .location(.endLocationQuery) = pending.kind else { return false }
+        switch answer {
+        case let .text(value):
+            guard let start = pending.intent.startLocationQuery else { return false }
+            return sameText(value, start)
+        case let .locationCandidate(candidate):
+            return pending.preparedAttempt?.selectedLocations[.startLocationQuery]?.id == candidate.id
+        case .routeType, .tripLength:
+            return false
+        }
+    }
+
+    /// "Multi-day tour" takes the multi-day flow; "Day route" plans exactly what main plans for
+    /// this prompt. Either answer holds for the rest of the attempt, retries included.
+    private func chooseTripLength(_ choice: TripLengthChoice, pending: PendingClarification, requestID: UUID) throws {
+        attemptTripLength = choice
+        let intent: AdventureIntent
+        switch choice {
+        case .multiDay:
+            intent = Self.applying(.multiDay, to: pending.intent)
+        case .dayRoute:
+            typedMultiDayOneDayIntent = nil
+            intent = pending.intent
+        }
+        try continueAfterValidation(
+            intentValidationService.validateResult(intent),
+            parsedIntent: intent,
+            parserDebugInfo: pending.parserDebugInfo,
+            requestID: requestID,
+            originalPrompt: pending.originalPrompt
+        )
+    }
+
+    /// Asks for the end of a multi-day tour again when it resolved to the start's place. The
+    /// resolved start (also one picked from a list of matching places) stays; only the end goes.
+    func askForADifferentMultiDayEnd(_ prepared: PreparedAttempt, requestID: UUID) {
+        guard isActive(requestID) else { return }
+        activeRequestID = nil
+        state = .awaitingClarification(Self.differentMultiDayEndQuestion(
+            prepared.clearing(.endLocationQuery, id: requestID)
+        ))
+    }
+
+    /// The end question for an attempt whose end was refused (`awaitsDifferentEnd`).
+    static func differentMultiDayEndQuestion(_ kept: PreparedAttempt) -> PendingClarification {
+        PendingClarification(
+            id: kept.id,
+            originalPrompt: kept.originalPrompt,
+            intent: kept.intent,
+            validation: kept.validation,
+            parserDebugInfo: kept.parserDebugInfo,
+            question: IntentClarificationQuestion.multiDayEnd,
+            kind: .location(.endLocationQuery),
+            supportingText: IntentClarificationQuestion.multiDaySameEnd,
+            locationCandidates: [],
+            allowsFreeText: true,
+            preparedAttempt: kept
+        )
+    }
+
     func retryGeneration() {
         guard let recovery = currentRecovery, authorize(.retry) else { return }
         invalidateActiveRequest()
         if let preparedAttempt = recovery.preparedAttempt {
             let freshAttempt = preparedAttempt.withID(attemptIDProvider())
+            // A refused end is never looked up again: the end question returns, start kept.
+            guard !freshAttempt.awaitsDifferentEnd else {
+                state = .awaitingClarification(Self.differentMultiDayEndQuestion(freshAttempt))
+                return
+            }
             state = .resolvingLocations(freshAttempt)
             launchAttempt(id: freshAttempt.id)
+        } else if let clarification = recovery.retainedClarification {
+            // A resolved or picked place is never looked up or offered again: the question
+            // returns with it kept.
+            state = .awaitingClarification(clarification.withID(attemptIDProvider()))
         } else {
             beginUnderstanding(prompt: recovery.originalPrompt)
         }
@@ -792,9 +1034,10 @@ final class PlannerViewModel {
         guard allowsOnlinePlanning(), let action = pendingOnlinePlanningAction else { return }
         dismissOnlinePlanningConsent()
         switch action {
-        case let .start(prompt, start): startPlanning(prompt: prompt, pinnedStart: start)
+        case let .start(prompt, start, routeType): startPlanning(prompt: prompt, pinnedStart: start, routeType: routeType)
         case let .answer(answer): answerClarification(answer)
         case .retry: retryGeneration()
+        case .oneDayInstead: planOneDayInstead()
         }
     }
 
@@ -824,7 +1067,8 @@ final class PlannerViewModel {
             recovery = cancelledRecovery(
                 prompt: pending.originalPrompt,
                 stage: pending.preparedAttempt == nil ? .understanding : .locations,
-                prepared: pending.preparedAttempt
+                prepared: pending.preparedAttempt,
+                clarification: pending.preparedAttempt == nil && !pending.retainedSelections.isEmpty ? pending : nil
             )
         case let .resolvingLocations(prepared):
             recovery = cancelledRecovery(prompt: prepared.originalPrompt, stage: .locations, prepared: prepared)
@@ -842,6 +1086,9 @@ final class PlannerViewModel {
     func reset() {
         invalidateActiveRequest()
         pinnedStart = nil
+        attemptRouteType = nil
+        attemptTripLength = nil
+        typedMultiDayOneDayIntent = nil
         state = .idle(prompt: "")
     }
 
@@ -1007,7 +1254,7 @@ private extension PlannerViewModel {
                 selectedLocations: retainedSelections
             )
 
-        case .routeType:
+        case .routeType, .tripLength:
             throw PlannerIssue.unsupportedClarification
         }
     }
@@ -1123,10 +1370,16 @@ extension PlannerViewModel {
     /// can read as a loop to the summit, but a picked "Strecke" must stay point to point.
     /// A loop keeps no separate destination. A route with a destination reads a missing one
     /// from the prompt's own "von … nach/zum …" wording; validation asks if that fails too.
+    ///
+    /// Without a picked kind, a remote reading that counts several days and reads nothing
+    /// one-day (`MultiDayReading.automatic`) takes the same path as a picked "Mehrtägig".
+    /// Pass `readsMultiDay: false` once the user has answered "Day route".
     static func applying(
         _ choice: TrailRouteType?, to intent: AdventureIntent,
-        pinnedStartName: String? = nil
+        pinnedStartName: String? = nil, readsMultiDay: Bool = true
     ) -> AdventureIntent {
+        let automatic: Bool = if readsMultiDay, case .automatic = multiDayReading(for: intent) { true } else { false }
+        let choice = choice ?? (automatic ? .multiDay : nil)
         guard let choice, choice != intent.routeType || pinnedStartName != nil else { return intent }
         var preferenceExplicitness = intent.preferenceExplicitness
         var startLocationQuery = pinnedStartName ?? intent.startLocationQuery
@@ -1136,6 +1389,20 @@ extension PlannerViewModel {
            local.routeType != .loop, let localEnd = local.endLocationQuery, !localEnd.isEmpty {
             endLocationQuery = localEnd
             if startLocationQuery?.isEmpty ?? true { startLocationQuery = local.startLocationQuery }
+        }
+        var targetDurationMinutes = intent.targetDurationMinutes
+        if choice == .multiDay {
+            // A trail's name is no place to start or end a multi-day tour ("auf dem Rennsteig"
+            // must not start on a street called Rennsteig); validation then asks for a real one.
+            // Only here: the intent keeps main's reading, so "Day route" and older apps keep it.
+            if pinnedStartName == nil, let start = startLocationQuery, isTrailOnly(start, in: intent) {
+                startLocationQuery = nil
+            }
+            if let end = endLocationQuery, isTrailOnly(end, in: intent) {
+                endLocationQuery = nil
+            }
+            // A whole trip's time is no per-route target, and planning accepts at most one day.
+            if let minutes = targetDurationMinutes, minutes > 1_440 { targetDurationMinutes = nil }
         }
         preferenceExplicitness.routeShape = .specified
         return AdventureIntent(
@@ -1148,15 +1415,58 @@ extension PlannerViewModel {
             endLocationQuery: endLocationQuery,
             regionQuery: intent.regionQuery,
             targetDistanceKm: intent.targetDistanceKm,
-            targetDurationMinutes: intent.targetDurationMinutes,
+            targetDurationMinutes: targetDurationMinutes,
             difficulty: intent.difficulty,
             desiredFeatures: intent.desiredFeatures,
             avoidFeatures: intent.avoidFeatures,
             mustHaveResearchExperiences: intent.mustHaveResearchExperiences,
+            preferredResearchExperiences: intent.preferredResearchExperiences,
+            maximumElevationGainMeters: intent.maximumElevationGainMeters,
             transportMode: intent.transportMode,
             preferenceExplicitness: preferenceExplicitness,
             understanding: intent.understanding
         )
+    }
+
+    /// Decision table (no route kind picked):
+    /// - remote reading without `durationDays` → `.none`, exactly as on main (the local words are
+    ///   never consulted on a remote reading);
+    /// - remote `durationDays` ≥ 2 and no one-day signal → `.automatic` (the multi-day flow);
+    /// - remote `durationDays` ≥ 2 next to a one-day signal (a loop, a target of at most 60 km
+    ///   or 12 h) → `.ask`;
+    /// - no remote reading (local fallback) and the narrow local reader sees several days → `.ask`.
+    static func multiDayReading(for intent: AdventureIntent) -> MultiDayReading {
+        switch intent.parserSource {
+        case .remoteAI:
+            guard let days = intent.understanding?.requestedDays else { return .none }
+            return hasOneDaySignals(intent) ? .ask(days: days) : .automatic(days: days)
+        case .localRuleBased:
+            return MultiDayPromptReading.requestedDays(in: intent.rawPrompt).map { .ask(days: $0) } ?? .none
+        }
+    }
+
+    /// A shape or size that reads like one day: a loop the intent step named (not the app's
+    /// default for a missing shape), at most 60 km or at most 12 hours.
+    static func hasOneDaySignals(_ intent: AdventureIntent) -> Bool {
+        (intent.routeType == .loop && intent.understanding?.routeShapeUnstated != true)
+            || (intent.targetDistanceKm.map { $0 <= 60 } ?? false)
+            || (intent.targetDurationMinutes.map { $0 <= 720 } ?? false)
+    }
+
+    /// Whether a start or end is only the name of a trail the user wants to follow: a named
+    /// trail of the reading, or an endpoint the backend reported as one (`trailEndpoints`;
+    /// the backend deduplicates `namedTrails` against the endpoints, as on main).
+    static func isTrailOnly(_ place: String, in intent: AdventureIntent) -> Bool {
+        guard let understanding = intent.understanding else { return false }
+        return (understanding.namedTrails + understanding.trailEndpoints).contains { sameText($0, place) }
+    }
+
+    static func sameText(_ lhs: String, _ rhs: String) -> Bool {
+        func folded(_ value: String) -> String {
+            value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return folded(lhs) == folded(rhs)
     }
 
     /// Research mode stops here; only the pre-existing unsupported-adapter path
@@ -1363,14 +1673,16 @@ private extension PlannerViewModel {
     func cancelledRecovery(
         prompt: String,
         stage: GenerationStage,
-        prepared: PreparedAttempt?
+        prepared: PreparedAttempt?,
+        clarification: PendingClarification? = nil
     ) -> PlanningRecovery {
         PlanningRecovery(
             originalPrompt: prompt,
             message: "Route planning was cancelled. Your request is still here.",
             stage: stage,
             kind: .unexpected,
-            preparedAttempt: prepared
+            preparedAttempt: prepared,
+            retainedClarification: clarification
         )
     }
 }
@@ -2059,6 +2371,12 @@ private extension PlannerViewModel {
                 guard let prepared = try await understand(attempt) else { return }
                 preparedAttempt = prepared
             case let .resolvingLocations(prepared) where prepared.id == requestID:
+                // Only a new end that passed validation (a fresh attempt) resumes routing.
+                guard !prepared.awaitsDifferentEnd else {
+                    activeRequestID = nil
+                    state = .awaitingClarification(Self.differentMultiDayEndQuestion(prepared))
+                    return
+                }
                 preparedAttempt = prepared
             default:
                 return
@@ -2143,6 +2461,10 @@ private extension PlannerViewModel {
                     )
                 )
                 guard endpointDistance >= 250 else {
+                    if planningRequest.routeType == .multiDay {
+                        askForADifferentMultiDayEnd(workingPrepared, requestID: requestID)
+                        return
+                    }
                     throw GeocodingServiceError.endpointsTooClose
                 }
                 guard !LocationResolutionPolicy.endpointsExceedRouteLimit(
@@ -2183,12 +2505,17 @@ private extension PlannerViewModel {
                       workingPrepared.parserDebugInfo?.remoteSucceeded != false else {
                     throw PlannerIssue.remoteIntentUnavailable
                 }
-                let originalPrompt = workingPrepared.originalPrompt
+                // After "Day route" / "Plan a one-day route instead" the words may still say
+                // "3 Tage": tell research plainly that no places to stay are wanted.
+                let researchPrompt = attemptTripLength == .dayRoute
+                    ? BackendDynamicResearchPlanningClient.oneDayResearchPrompt(
+                        workingPrepared.originalPrompt, language: interfaceLanguage)
+                    : workingPrepared.originalPrompt
                 let instructionLanguage = interfaceLanguage
                 do {
                     // Includes first-install App Attest exchanges plus the 160s planning transport.
                     let result = try await withTimeout(seconds: 260) {
-                        try await dynamicResearchClient.plan(prompt: originalPrompt,
+                        try await dynamicResearchClient.plan(prompt: researchPrompt,
                             request: planningRequest, start: start, end: end, context: researchPlanningContext,
                             language: instructionLanguage)
                     }
@@ -2378,9 +2705,20 @@ private extension PlannerViewModel {
         let understoodIntent = try await withTimeout(seconds: parsingTimeout) {
             try await self.intentParsingProvider.parseIntent(rawPrompt: attempt.originalPrompt)
         }
-        let parsedIntent = Self.applying(pinnedStart == nil ? routeTypeChoice : .loop,
-                                         to: understoodIntent, pinnedStartName: pinnedStart?.name)
+        let pickedKind = pinnedStart == nil ? (attemptRouteType ?? routeTypeChoice) : .loop
+        let tripLength = attemptTripLength
+        let choice = pickedKind ?? (tripLength == .multiDay ? .multiDay : nil)
+        let parsedIntent = Self.applying(choice, to: understoodIntent, pinnedStartName: pinnedStart?.name,
+                                         readsMultiDay: tripLength == nil)
         try ensureActive(attempt.id)
+        let asksTripLength: Bool = if choice == nil, tripLength == nil,
+            case .ask = Self.multiDayReading(for: understoodIntent) { true } else { false }
+        // Only the request's own words made this a multi-day tour: keep the one-day reading,
+        // so the user can plan that instead of answering the multi-day questions.
+        let wordsMadeItMultiDay = pickedKind == nil && tripLength != .dayRoute
+            && (parsedIntent.routeType == .multiDay || asksTripLength)
+        typedMultiDayOneDayIntent = wordsMadeItMultiDay && understoodIntent.routeType != .multiDay
+            ? understoodIntent : nil
         let parserDebugInfo: IntentParserDebugInfo?
         if let debugProvider = intentParsingProvider as? any IntentParsingDebugProviding {
             parserDebugInfo = try? await withTimeout(
@@ -2404,6 +2742,24 @@ private extension PlannerViewModel {
             throw PlannerIssue.remoteIntentUnavailable
         }
         let validationResult = intentValidationService.validateResult(parsedIntent)
+        if asksTripLength {
+            // One tap decides: "Day route" plans `parsedIntent` exactly as main would.
+            activeRequestID = nil
+            state = .awaitingClarification(PendingClarification(
+                id: attempt.id,
+                originalPrompt: attempt.originalPrompt,
+                intent: parsedIntent,
+                validation: ValidationSnapshot(validationResult),
+                parserDebugInfo: parserDebugInfo,
+                question: IntentClarificationQuestion.tripLength,
+                kind: .tripLength,
+                supportingText: nil,
+                locationCandidates: [],
+                allowsFreeText: false,
+                preparedAttempt: nil
+            ))
+            return nil
+        }
 
         return try preparedAttempt(
             from: validationResult,
@@ -2566,10 +2922,13 @@ private extension PlannerViewModel {
                         ?? validationResult.validationError?.localizedDescription
                         ?? IntentClarificationQuestion.vagueArea,
                     kind: kind,
-                    supportingText: nil,
+                    supportingText: pendingIntent.routeType == .multiDay
+                        ? IntentClarificationQuestion.multiDaySupportingText
+                        : nil,
                     locationCandidates: [],
                     allowsFreeText: true,
-                    preparedAttempt: nil
+                    preparedAttempt: nil,
+                    retainedSelections: selectedLocations
                 )
             )
             return nil
@@ -2668,5 +3027,32 @@ private extension PlannerViewModel {
                 race.cancel()
             }
         }
+    }
+}
+
+private extension AdventureIntent {
+    /// The same request with other endpoints (a missing one is asked for by validation).
+    func with(start: String?, end: String?) -> AdventureIntent {
+        AdventureIntent(
+            rawPrompt: rawPrompt,
+            parserSource: parserSource,
+            confidence: confidence,
+            activityType: activityType,
+            routeType: routeType,
+            startLocationQuery: start,
+            endLocationQuery: end,
+            regionQuery: regionQuery,
+            targetDistanceKm: targetDistanceKm,
+            targetDurationMinutes: targetDurationMinutes,
+            difficulty: difficulty,
+            desiredFeatures: desiredFeatures,
+            avoidFeatures: avoidFeatures,
+            mustHaveResearchExperiences: mustHaveResearchExperiences,
+            preferredResearchExperiences: preferredResearchExperiences,
+            maximumElevationGainMeters: maximumElevationGainMeters,
+            transportMode: transportMode,
+            preferenceExplicitness: preferenceExplicitness,
+            understanding: understanding
+        )
     }
 }

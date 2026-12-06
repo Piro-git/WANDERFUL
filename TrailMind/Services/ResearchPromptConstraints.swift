@@ -12,16 +12,21 @@ struct ResearchPromptConstraints: Equatable, Sendable {
     init(prompt: String) {
         let text = prompt.lowercased().replacingOccurrences(of: "’", with: "'")
             .components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        // Route limits are read from the request as written, exactly as before trip lengths were
+        // known: "15 km max. In 3 Tagen" keeps its 15 km cap.
         let distance = Self.limits(text, unit: #"km|kilometers?|kilometres?|kilometern?"#, duration: false)
         let duration = Self.limits(text, unit: #"hours?|hrs?|h|std\.?|stunden?|minutes?|mins?|minuten?|min"#, duration: true)
         let elevation = Self.limits(text, unit: #"höhenmetern?|hoehenmetern?|hm|m(?:eters?|etres?|etern?)?\s+(?:of\s+)?(?:ascent|elevation(?: gain)?|aufstieg)"#, duration: false)
         maximumElevationGainMeters = elevation.value
         maximumDistanceKm = distance.value
         maximumDurationMinutes = duration.value
-        let cueMatches = (try? NSRegularExpression(pattern: Self.relationPattern))?.matches(
-            in: text, range: NSRange(text.startIndex..., in: text)) ?? []
         let recognized = distance.recognized + duration.recognized + elevation.recognized
-        let ns = text as NSString
+        // Only then is a trip length set aside, so its limiting words ("höchstens 3 Tage") are
+        // not asked about. A qualifier already read as part of a route limit is never set aside.
+        let cueText = Self.withoutTripLength(text, keeping: recognized)
+        let cueMatches = (try? NSRegularExpression(pattern: Self.relationPattern))?.matches(
+            in: cueText, range: NSRange(cueText.startIndex..., in: cueText)) ?? []
+        let ns = cueText as NSString
         requiresClarification = distance.ambiguous || duration.ambiguous || elevation.ambiguous || cueMatches.contains { match in
             guard !recognized.contains(where: { NSIntersectionRange($0, match.range).length == match.range.length }) else { return false }
             // A limiting word alone is not a numeric route constraint ("maximal viel Aussicht",
@@ -47,6 +52,37 @@ struct ResearchPromptConstraints: Equatable, Sendable {
             return key
         }
     }
+
+    /// The length of the whole trip in days or nights ("über drei Tage", "over 3 days",
+    /// "höchstens 3 Tage", "zwei Nächte") is no per-route limit the research contract can carry,
+    /// and no unresolved limit either: it is masked before limiting words are checked, so a
+    /// multi-day request is not asked for a maximum distance or time it never meant.
+    /// The mask keeps every UTF-16 offset (a ";" and spaces), so the `recognized` ranges of the
+    /// route limits still apply, and a match never covers them: in "15 km max. In 3 Tagen" the
+    /// "max" belongs to the 15 km and only ". In 3 Tagen" is masked.
+    private static func withoutTripLength(_ text: String, keeping recognized: [NSRange]) -> String {
+        guard let regex = try? NSRegularExpression(pattern: tripLengthPattern) else { return text }
+        let masked = NSMutableString(string: text)
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: masked.length)).reversed() {
+            let end = NSMaxRange(match.range)
+            let start = recognized
+                .filter { NSIntersectionRange($0, match.range).length > 0 }
+                .map(NSMaxRange)
+                .reduce(match.range.location, max)
+            guard start < end else { continue }
+            masked.replaceCharacters(in: NSRange(location: start, length: end - start),
+                                     with: ";" + String(repeating: " ", count: end - start - 1))
+        }
+        return masked as String
+    }
+
+    // Whole leading phrases ("not longer than", "höchstens") and ranges ("zwei bis drei Tage",
+    // "2-3 days") are consumed with the count, so no limiting word is left behind to be asked about.
+    private static let tripLengthPrefix = #"(?:\b(?:über|ueber|uber|over|for|für|fuer|in|within|innerhalb(?: von)?|at most|höchstens|hoechstens|maximal|max\.?|bis zu|up to|no more than|not more than|no longer than|not longer than|nicht mehr als|nicht länger als|nicht laenger als|mindestens|at least|ca\.?|circa|etwa|about|around|approximately|rund)\s+)*"#
+    private static let tripLengthCount = #"(?:\d+(?:[.,]\d+)?|ein(?:e[nmr]?)?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|anderthalb|eineinhalb|one|two|three|four|five|six|seven|eight|nine|ten|mehrere|several|multiple)"#
+    private static let tripLengthPattern = tripLengthPrefix + #"(?<![\p{L}\d.,])"# + tripLengthCount
+        + #"(?:\s*(?:-|–|bis|to|or|oder)\s*"# + tripLengthCount + #")?"#
+        + #"\s*-?\s*(?:tagen?|tages\p{L}*|tägig\p{L}*|days?|nächten?|naechten?|nights?|übernachtungen|uebernachtungen|overnight stays?)(?![\p{L}])"#
 
     // A bounded quantity grammar, not general intent understanding. Unknown numeric limits
     // and unsupported lower bounds must be clarified; soft targets remain the intent layer's job.

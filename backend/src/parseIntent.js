@@ -45,6 +45,12 @@ Size of the outing
   - Ranges: "10–15 km" → 12.5, "2-3 h" → 150. Also set the upper end as the maximum below.
   - Clear everyday phrases: "kurze/kleine Runde", "short walk" → 5 km for hiking; "Feierabendrunde", "after work" → 90 min; "halber Tag", "half day" → 210 min; "Tagestour", "full day" → 360 min; "ein paar Stunden", "a few hours" → 180 min.
   - A duration alone is valid: leave targetDistanceKm null.
+- durationDays: the number of days the outing itself should take, only when the user plainly asks to spread this hike, ride or run over more than one day ("3 Tage wandern", "3-tägige Wanderung", "über drei Tage von Eisenach nach Blankenstein", "den Rennsteig in 3 Tagen", "3-day hike", "multi-day trek", "Mehrtageswanderung", "with two overnight stays"). Use 2 when they ask for several days without a number. Never a fraction: "1.5 days" / "anderthalb Tage" → null. Null for anything of one day or less (Tagestour, Tageswanderung, day hike, a weekend outing without overnight wording) and whenever the days describe something other than the outing:
+  - a stay, holiday or visit around a day outing: "Wir sind 3 Tage im Harz, plane eine 12 km Runde", "Ich habe 3 Tage Urlaub, heute eine 15 km Runde", "We're in the Lake District for 4 days, 10 km loop" → null;
+  - the past or another outing: "vor 3 Tagen", "seit 3 Tagen im Harz", "die letzten 2 Tage war es nass", "I hiked 3 days ago", "I did a 3-day hike last week, now an 8 km loop", "2 Tage später wandern wir weiter, jetzt nur eine 12 km Runde" → null;
+  - a date: "in 3 Tagen eine Runde ab Ilsenburg", "in about 3 days", "in den nächsten 3 Tagen" says when, not how long → null;
+  - weather, tickets, events: "3-Tage-Wetter", "3-day hiking forecast", "2-Tages-Ticket", "nach einem zweitägigen Festival" → null.
+  For a multi-day trip, leave targetDurationMinutes null unless the user gives a time per day.
 - understanding.maximumDistanceKm / maximumDurationMinutes / maximumElevationGainMeters: only for an upper limit the user states ("höchstens", "maximal", "nicht mehr als", "unter", "bis zu", "at most", "no more than", "max", or the top of a range). Otherwise null.
 
 Character of the outing
@@ -101,6 +107,14 @@ Examples (other fields null or empty):
 → hiking, pointToPoint, start "Kinlochleven", end "Fort William", desiredFeatures ["water"], understanding: namedTrails ["West Highland Way"], wishes ["pub"], wishKinds ["waterfall", "food"], summary "Hike on the West Highland Way from Kinlochleven to Fort William with a waterfall and a pub."
 9. "Ich will unbedingt einen Wasserfall sehen, 12 km Runde ab Ilsenburg, darf ruhig steil sein"
 → hiking, loop, start "Ilsenburg", targetDistanceKm 12, difficulty "hard", desiredFeatures ["water"], avoidFeatures [], understanding: wishKinds ["waterfall"], requiredWishKinds ["waterfall"], summary "Anspruchsvolle 12-km-Rundwanderung ab Ilsenburg, auf jeden Fall mit Wasserfall."
+10. "Den Harzer Hexenstieg in 4 Tagen wandern"
+→ hiking, routeType null, all locations null, durationDays 4, understanding: namedTrails ["Harzer Hexenstieg"], confidence 0.35, summary "Viertägige Wanderung auf dem Harzer Hexenstieg – Start und Ziel fehlen noch."
+11. "In 3 Tagen eine 15 km Runde ab Ilsenburg"
+→ hiking, loop, start "Ilsenburg", targetDistanceKm 15, durationDays null, summary "15-km-Rundwanderung ab Ilsenburg."
+12. "Wir sind 3 Tage im Harz, plane eine 12 km Runde ab Wernigerode"
+→ hiking, loop, start "Wernigerode", targetDistanceKm 12, durationDays null, summary "12-km-Rundwanderung ab Wernigerode."
+13. "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage"
+→ hiking, routeType null, all locations null (the Rennsteig is a trail, not a start), durationDays 3, understanding: namedTrails ["Rennsteig"], confidence 0.35, summary "Dreitägige Wanderung auf dem Rennsteig – Start und Ziel fehlen noch."
 `.trim();
 
 const ALLOWED_ACTIVITY_TYPES = new Set(["hiking", "trailRunning", "biking"]);
@@ -715,6 +729,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   const routeType = enumOrNull(repairedIntent.routeType, ALLOWED_ROUTE_TYPES);
   const targetDistanceKm = saneNumberOrNull(repairedIntent.targetDistanceKm, 0.1, 300);
   const targetDurationMinutes = saneNumberOrNull(repairedIntent.targetDurationMinutes, 5, 10080);
+  const durationDays = multiDayCountOrNull(repairedIntent.durationDays, rawPrompt);
 
   let confidence = saneNumberOrNull(repairedIntent.confidence, 0, 1);
   if (confidence === null) {
@@ -732,6 +747,14 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   const startLocationQuery = currentLocationQuery(repairedIntent.startLocationQuery, rawPrompt) ??
     groundedLocationOrNull(repairedIntent.startLocationQuery, rawPrompt);
   const endLocationQuery = groundedLocationOrNull(repairedIntent.endLocationQuery, rawPrompt);
+  // The reading above stays exactly main's, also on multi-day intents: an app that ignores
+  // durationDays, and the app's "Day route" answer, keep the start the user wrote ("starting at
+  // the High Line"). namedTrails is deduplicated against these endpoints below, so an endpoint
+  // that is also a named trail is reported separately. Only the app's multi-day flow treats it
+  // as no place ("auf dem Rennsteig" must not start on a street called Rennsteig).
+  const trailEndpoints = durationDays === null ? [] : namedTrailEndpoints(
+    [startLocationQuery, endLocationQuery], repairedIntent.understanding, rawPrompt
+  );
   const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt);
   const understanding = sanitizeUnderstanding(repairedIntent.understanding, {
     startLocationQuery,
@@ -778,6 +801,10 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     regionQuery,
     targetDistanceKm: capped(targetDistanceKm, understanding.maximumDistanceKm),
     targetDurationMinutes: capped(targetDurationMinutes, understanding.maximumDurationMinutes),
+    // Present only on multi-day requests, so every other intent and its receipts are
+    // unchanged. Apps that predate these fields ignore them.
+    ...(durationDays === null ? {} : { durationDays }),
+    ...(trailEndpoints.length === 0 ? {} : { trailEndpoints }),
     difficulty: enumOrNull(repairedIntent.difficulty, ALLOWED_DIFFICULTIES),
     desiredFeatures: uniqueAllowed(repairedIntent.desiredFeatures, ALLOWED_DESIRED_FEATURES),
     avoidFeatures: uniqueAllowed(repairedIntent.avoidFeatures, ALLOWED_AVOID_FEATURES),
@@ -796,6 +823,24 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     confidence,
     understanding
   };
+}
+
+/// The endpoints (as returned) that are also a named trail the user wrote. Used only on multi-day
+/// intents, where the app asks for a real start or end instead of geocoding a trail's name.
+function namedTrailEndpoints(endpoints, rawUnderstanding, rawPrompt) {
+  const trails = rawUnderstanding && typeof rawUnderstanding === "object" && !Array.isArray(rawUnderstanding)
+    ? uniqueTexts(rawUnderstanding.namedTrails, UNDERSTANDING_LIMITS.placeLength)
+    : [];
+  const trailKeys = new Set(trails
+    .filter((trail) => groundedLocationOrNull(trail, rawPrompt) !== null)
+    .map(comparableText));
+  const seen = new Set();
+  return endpoints.filter((endpoint) => {
+    const key = comparableText(endpoint);
+    if (!key || !trailKeys.has(key) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /// The model's restatement of the request. Every value stays a requested preference:
@@ -1037,6 +1082,7 @@ function mockIntent(request) {
     regionQuery,
     targetDistanceKm,
     targetDurationMinutes,
+    durationDays: statedDurationDays(normalized),
     difficulty: /\b(entspannt|entspannte|entspannten|relaxed|leicht|easy)\b/.test(normalized)
       ? "easy"
       : null,
@@ -1324,6 +1370,118 @@ function firstNumberBefore(text, units) {
   const unitPattern = units.join("|");
   const match = text.match(new RegExp(`(\\d+(?:[,.]\\d+)?)\\s*(?:${unitPattern})\\b`, "i"));
   return match ? Number(match[1].replace(",", ".")) : null;
+}
+
+// Multi-day reading. Mirrored by the app's MultiDayPromptReading.swift: keep both in step.
+// Every pattern runs on foldedDayText (lower case, no diacritics), so "eintägig" and
+// "eintagig" read alike. A day count is never read from a fraction ("1.5 days").
+const DAY_NUMBER_WORDS = Object.freeze({
+  zwei: 2, drei: 3, vier: 4, funf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10,
+  two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10
+});
+const DAY_NUMBER = `\\d{1,2}|${Object.keys(DAY_NUMBER_WORDS).join("|")}`;
+// A count stands alone: no letter, digit, decimal mark or fraction slash before it ("1/2 days"),
+// and no decimal or fraction after it.
+const DAY_COUNT = `(?<![\\p{L}\\p{N}.,/])(?<!/\\s)(${DAY_NUMBER})(?![.,/]\\d)(?!\\s/\\s?\\d)`;
+// "2 Tage später", "zwei Tage danach" say when, not how long.
+const NOT_A_LENGTH_AFTER = "(?!\\s(?:spater|danach|darauf|zuvor|vorher|fruher|her)(?![\\p{L}]))";
+// "3-day hiking forecast", "3-Tage-Wanderwetter": weather or tickets, not the outing.
+const NOT_THE_OUTING_AFTER = "(?![\\p{L}])(?![\\s-]?(?:forecast|weather|wetter|vorhersage|ticket|pass)(?![\\p{L}]))";
+// Words that make a day count describe something else: the past, a date, a stay.
+const DAY_COUNT_CONTEXT_BEFORE = "(?<!\\b(?:in|vor|seit|letzten|vergangenen|nachsten|kommenden|next|past|last|within|innerhalb von|innerhalb) )";
+// The outing itself: a hike, tour, trek or ride ("Wanderung", "Rundtour", "hiking", "trek").
+const OUTING_NOUN = "[\\p{L}-]*(?:wanderung|tour(?!ist)|trek|hike|hiking|walk|ride|riding|backpacking|bikepacking)\\p{L}*";
+const OUTING_VERB = "(?:wandern|wandere|wandert|trekken|laufen|radeln|biken|pilgern|unterwegs)";
+const OUTING_ENGLISH_VERB = "(?<![\\p{L}])(?:hike|hiking|walk|walking|trek|trekking|backpack\\p{L}*|bikepack\\p{L}*|ride|riding|cycle|cycling|bike|biking)";
+// Up to four plain words between a count and its verb ("3 Tage von Eisenach nach Blankenstein wandern").
+const FILLER_WORDS = "(?:\\s(?!und\\b|and\\b|heute\\b|today\\b|aber\\b|but\\b)[\\p{L}-]+){0,4}";
+
+const COUNTED_OUTING_PATTERNS = [
+  // "3-tägige Wanderung", "dreitägige Tour", "3-Tage-Rundtour", "3-day hike", "three-day coastal trek"
+  new RegExp(`${DAY_COUNT_CONTEXT_BEFORE}${DAY_COUNT}(?:[ -]?tagig\\p{L}*|-tages-?|\\s?tages-|[ -]tage[ -]|[ -]days?[ -])\\s?(?:[\\p{L}-]+\\s)?${OUTING_NOUN}${NOT_THE_OUTING_AFTER}`, "u"),
+  // "3 Tage wandern", "drei Tage auf dem Rennsteig wandern"
+  new RegExp(`${DAY_COUNT_CONTEXT_BEFORE}${DAY_COUNT}\\s?tage${NOT_A_LENGTH_AFTER}(?:\\slang)?${FILLER_WORDS}\\s${OUTING_VERB}(?![\\p{L}])`, "u"),
+  // "hike for 5 days", "trekking for about three days"
+  new RegExp(`${OUTING_ENGLISH_VERB}\\s(?:for\\s)?(?:about\\s|around\\s|roughly\\s)?${DAY_COUNT}\\sdays(?!\\s+ago)(?![\\p{L}])`, "u"),
+  // "3 days of hiking"
+  new RegExp(`${DAY_COUNT_CONTEXT_BEFORE}${DAY_COUNT}\\sdays\\sof\\s${OUTING_ENGLISH_VERB}`, "u")
+];
+const SEVERAL_DAYS_OUTING_PATTERN = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:mehrtagig\\p{L}*\\s(?:[\\p{L}-]+\\s)?${OUTING_NOUN}|mehrtages-?${OUTING_NOUN}|` +
+  `(?:multi|several|multiple)[ -]?day\\s(?:[\\p{L}-]+\\s)?${OUTING_NOUN}|` +
+  `(?:mehrtagig|mehrere\\stage)(?:\\slang)?${FILLER_WORDS}\\s${OUTING_VERB}(?![\\p{L}])|` +
+  `(?:several|multiple)\\sdays\\sof\\s${OUTING_ENGLISH_VERB})`,
+  "u"
+);
+// A plain day count next to the several-days wording: "Mehrtägige Wanderung …, 3 Tage".
+const PLAIN_DAY_COUNT_PATTERN = new RegExp(`${DAY_COUNT_CONTEXT_BEFORE}${DAY_COUNT}\\s?(?:tage|days)(?![\\p{L}])`, "u");
+// A stated single day wins. "1 Tag Pause" in a multi-day plan is no single-day outing.
+const SINGLE_DAY_PATTERN = new RegExp(
+  "(?<![\\p{L}\\p{N}])(?<!\\p{N}-)(?:tagestour\\p{L}*|tageswanderung\\p{L}*|tagesausflug\\p{L}*|eintagig\\p{L}*|" +
+  "(?<!(?:\\p{N}|two|three|four|five|six|seven|eight|nine|ten|multi|several|multiple)[ -]?)day[ -]?(?:hike|trip|tour|walk)\\p{L}*|" +
+  `(?:1|one|ein|einen)[ -](?:tag|day)[ -]?(?:[\\p{L}-]+\\s)?${OUTING_NOUN}|` +
+  `(?:1|ein|einen)\\stag(?:\\slang)?\\s${OUTING_VERB}|(?:one|a)\\sday\\sof\\s${OUTING_ENGLISH_VERB})`,
+  "u"
+);
+const SINGLE_DAY_MATCHES = new RegExp(SINGLE_DAY_PATTERN.source, "gu");
+// A single-day word negated right before it is no single-day statement: "keine Tagestour",
+// "keine einfache Tagestour", "nicht als Tagestour", "no day hike", "not a day trip", "isn't a
+// day hike", "rather than a day hike", "instead of a day trip". At most one word may sit between
+// the negation and the single-day word. Mirrored by the app's MultiDayPromptReading.
+const SINGLE_DAY_NEGATION_BEFORE = new RegExp(
+  "(?<![\\p{L}\\p{N}])(?:kein(?:e|en|er|em|es)?|nicht\\s(?:als(?:\\sein(?:e|en|em)?)?|ein(?:e|en|em)?)|no|" +
+  "not(?:\\san?)?|isn'?t(?:\\san?)?|rather\\sthan(?:\\san?)?|instead\\sof(?:\\san?)?)(?:\\s[\\p{L}-]+)?\\s$",
+  "u"
+);
+function statesSingleDayIn(foldedText) {
+  for (const match of foldedText.matchAll(SINGLE_DAY_MATCHES)) {
+    if (!SINGLE_DAY_NEGATION_BEFORE.test(foldedText.slice(0, match.index))) return true;
+  }
+  return false;
+}
+export function foldedDayText(text) {
+  return cleanString(text).normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase()
+    .replace(/ß/g, "ss").replace(/[’‘]/g, "'");
+}
+
+function dayCount(token) {
+  const days = DAY_NUMBER_WORDS[token] ?? Number(token);
+  return Number.isInteger(days) ? days : null;
+}
+
+/// Whether the prompt states a single-day outing ("Tagestour", "day hike", "1 Tag wandern").
+export function statesSingleDay(rawPrompt) {
+  return statesSingleDayIn(foldedDayText(rawPrompt));
+}
+
+/// The model's day count, kept as a whole number of 2–30 days unless the user plainly states a
+/// single day ("Tagestour", "day trip", "eintägig"). No other wording overrules the model: the app
+/// asks "multi-day or day route?" whenever the reading also carries one-day signals (a loop, a
+/// day-sized distance or time), so a wrong count costs the user one tap, never a day hike.
+export function multiDayCountOrNull(value, rawPrompt) {
+  const days = saneNumberOrNull(value, 2, 30);
+  if (days === null || !Number.isInteger(days)) return null;
+  return statesSingleDay(rawPrompt) ? null : days;
+}
+
+/// Deterministic day count for the local rule parser, mirrored by the app's
+/// MultiDayPromptReading: only when the words name a multi-day outing ("3 Tage wandern",
+/// "3-tägige Wanderung", "Mehrtageswanderung", "3-day hike", "multi-day trek").
+/// "in 3 Tagen" / "in 3 days" can name a date, not a length, so it never counts here.
+export function statedDurationDays(prompt) {
+  if (typeof prompt !== "string") return null;
+  const text = foldedDayText(prompt);
+  if (!text || statesSingleDayIn(text)) return null;
+  for (const pattern of COUNTED_OUTING_PATTERNS) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const days = dayCount(match[1]);
+    return days !== null && days >= 2 && days <= 30 ? days : null;
+  }
+  if (!SEVERAL_DAYS_OUTING_PATTERN.test(text)) return null;
+  const plain = text.match(PLAIN_DAY_COUNT_PATTERN);
+  const days = plain ? dayCount(plain[1]) : null;
+  return days !== null && days >= 2 && days <= 30 ? days : 2;
 }
 
 function durationMinutes(text) {
