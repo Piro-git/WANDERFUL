@@ -89,6 +89,44 @@ final class IntentUnderstandingTests: XCTestCase {
         XCTAssertNil(hike.understanding?.bikeAssist)
     }
 
+    func testAMultiDayReadingCarriesItsDayCountOnlyWhenItIsSeveralDays() async throws {
+        let empty = """
+            {"summary": null, "mustVisitPlaces": [], "companions": [], "wishes": [],
+             "maximumDistanceKm": null, "maximumDurationMinutes": null, "maximumElevationGainMeters": null}
+            """
+        let trip = try await parse(response: Self.response(understanding: empty, extra: ", \"durationDays\": 3"))
+        XCTAssertEqual(trip.understanding?.requestedDays, 3)
+        let alone = try await parse(response: Self.response(understanding: nil, extra: ", \"durationDays\": 4"))
+        XCTAssertEqual(alone.understanding?.requestedDays, 4, "A day count reaches the planner without an understanding step.")
+        // Fractions are never rounded into a day count; huge or malformed numbers must neither
+        // trap (Int(1e100) would) nor fail the whole reading.
+        for value in ["1", "31", "2.6", "1.5", "1e100", "-1e100", "1e308", "null", "\"drei\"", "[3]"] {
+            let intent = try await parse(response: Self.response(understanding: empty, extra: ", \"durationDays\": \(value)"))
+            XCTAssertNil(intent.understanding?.requestedDays, value)
+        }
+        let older = try await parse(response: Self.response(understanding: empty))
+        XCTAssertNil(older.understanding?.requestedDays, "A backend without the field reads as no multi-day request.")
+    }
+
+    func testTrailEndpointsAreReadOnlyNextToADayCountAndNeverFailTheReading() async throws {
+        let empty = """
+            {"summary": null, "mustVisitPlaces": [], "companions": [], "wishes": [],
+             "maximumDistanceKm": null, "maximumDurationMinutes": null, "maximumElevationGainMeters": null}
+            """
+        let trip = try await parse(response: Self.response(
+            understanding: empty, extra: ", \"durationDays\": 3, \"trailEndpoints\": [\"Rennsteig\"]"))
+        XCTAssertEqual(trip.understanding?.trailEndpoints, ["Rennsteig"])
+        let withoutDays = try await parse(response: Self.response(
+            understanding: empty, extra: ", \"trailEndpoints\": [\"Rennsteig\"]"))
+        XCTAssertEqual(withoutDays.understanding?.trailEndpoints, [], "Only a multi-day reading carries them.")
+        for value in ["null", "\"Rennsteig\"", "3", "{}", "[3]"] {
+            let intent = try await parse(response: Self.response(
+                understanding: empty, extra: ", \"durationDays\": 3, \"trailEndpoints\": \(value)"))
+            XCTAssertEqual(intent.understanding?.requestedDays, 3, value)
+            XCTAssertEqual(intent.understanding?.trailEndpoints, [], value)
+        }
+    }
+
     func testOlderBackendWithoutUnderstandingStillDecodes() async throws {
         let intent = try await parse(response: Self.response(understanding: nil))
         XCTAssertNil(intent.understanding)

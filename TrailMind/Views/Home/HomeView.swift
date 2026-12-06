@@ -45,6 +45,7 @@ struct PlanFlowView: View {
                         routeTypeChoice: $planner.routeTypeChoice,
                         onPlan: startPlanning,
                         onPlanFromHere: startPlanningFromHere,
+                        onPlanExample: startPlanningExample,
                         onDateChange: { planner.plannedStartAt = $0 },
                         initialPlannedStartAt: planner.plannedStartAt
                     )
@@ -59,7 +60,8 @@ struct PlanFlowView: View {
                         clarification: clarification,
                         onSubmit: planner.submitClarification,
                         onCancel: planner.cancelGeneration,
-                        onEditPrompt: planner.editRequest
+                        onEditPrompt: planner.editRequest,
+                        onPlanOneDay: planOneDayAction
                     )
                     .id(clarification.id)
                     .transition(.opacity.combined(with: .move(edge: .trailing)))
@@ -142,6 +144,19 @@ struct PlanFlowView: View {
         withAnimation(reduceMotion ? nil : .smooth) {
             planner.interfaceLanguage = languageController.language
             planner.startPlanning(prompt: prompt)
+        }
+    }
+
+    /// Offered only while the request's own words made it a multi-day tour.
+    private var planOneDayAction: (() -> Void)? {
+        guard planner.canPlanOneDayInstead else { return nil }
+        return { planner.planOneDayInstead() }
+    }
+
+    private func startPlanningExample(_ prompt: String, routeType: TrailRouteType) {
+        withAnimation(reduceMotion ? nil : .smooth) {
+            planner.interfaceLanguage = languageController.language
+            planner.startPlanning(prompt: prompt, routeType: routeType)
         }
     }
 
@@ -262,6 +277,7 @@ struct HomeView: View {
     @Binding var routeTypeChoice: TrailRouteType?
     let onPlan: (String) -> Void
     var onPlanFromHere: (String, LocationCandidate) -> Void = { _, _ in }
+    var onPlanExample: (String, TrailRouteType) -> Void = { _, _ in }
     var onDateChange: (Date?) -> Void = { _ in }
     var initialPlannedStartAt: Date? = nil
     @State private var schedulesStart = false
@@ -357,9 +373,9 @@ struct HomeView: View {
                 example: example,
                 displayTitle: example.displayTitle(for: languageController.language),
                 onSubmit: { prompt in
-                    // The idea already says which kind of route it is.
-                    routeTypeChoice = example.routeType
-                    onPlan(prompt)
+                    // The idea already says which kind of route it is. That kind belongs to this
+                    // attempt only; the shared picker keeps what the user picked.
+                    onPlanExample(prompt, example.routeType)
                 }
             )
                 .presentationDetents([.large])

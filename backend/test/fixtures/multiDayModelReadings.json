@@ -1,0 +1,72 @@
+{
+  "goNoGo22": {
+    "prompt": "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage",
+    "model": {
+      "activityType": "hiking",
+      "routeType": "loop",
+      "startLocationQuery": "Rennsteig",
+      "endLocationQuery": null,
+      "regionQuery": null,
+      "targetDistanceKm": null,
+      "targetDurationMinutes": 432,
+      "durationDays": 3,
+      "difficulty": null,
+      "desiredFeatures": [],
+      "avoidFeatures": [],
+      "mustHaveExperiences": [],
+      "preferredExperiences": [],
+      "maxElevationGainMeters": null,
+      "transportMode": "walking",
+      "rawPrompt": "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage",
+      "parserSource": "remoteAI",
+      "confidence": 0.6,
+      "understanding": {
+        "summary": "Dreitägige Wanderung auf dem Rennsteig.",
+        "mustVisitPlaces": [],
+        "companions": [],
+        "wishes": [],
+        "wishKinds": [],
+        "requiredWishKinds": [],
+        "namedTrails": ["Rennsteig"],
+        "maximumDistanceKm": null,
+        "maximumDurationMinutes": null,
+        "maximumElevationGainMeters": null
+      }
+    }
+  },
+  "highLine": {
+    "prompt": "We'll be in New York for 3 days. Plan a 12 km loop starting at the High Line.",
+    "model": {
+      "activityType": "hiking",
+      "routeType": "loop",
+      "startLocationQuery": "High Line",
+      "endLocationQuery": null,
+      "regionQuery": null,
+      "targetDistanceKm": 12,
+      "targetDurationMinutes": null,
+      "durationDays": 3,
+      "difficulty": null,
+      "desiredFeatures": [],
+      "avoidFeatures": [],
+      "mustHaveExperiences": [],
+      "preferredExperiences": [],
+      "maxElevationGainMeters": null,
+      "transportMode": "walking",
+      "rawPrompt": "We'll be in New York for 3 days. Plan a 12 km loop starting at the High Line.",
+      "parserSource": "remoteAI",
+      "confidence": 0.7,
+      "understanding": {
+        "summary": "12 km loop starting at the High Line.",
+        "mustVisitPlaces": [],
+        "companions": [],
+        "wishes": [],
+        "wishKinds": [],
+        "requiredWishKinds": [],
+        "namedTrails": ["High Line"],
+        "maximumDistanceKm": null,
+        "maximumDurationMinutes": null,
+        "maximumElevationGainMeters": null
+      }
+    }
+  }
+}
