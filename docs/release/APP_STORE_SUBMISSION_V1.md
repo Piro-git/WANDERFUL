@@ -477,7 +477,9 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
 
 1. Join the Apple Developer Program (paid). Set `DEVELOPMENT_TEAM`.
 2. Agreements, Tax and Banking: accept the Paid Apps Agreement; add tax and bank
-   details. Set EU trader status.
+   details. Set EU trader status. A trader's address and phone number are shown
+   publicly on the EU store page; for a private-person account use a business
+   address or a separate number if the home address should stay private.
 3. Certificates, Identifiers & Profiles: App ID `com.trailmind.app` with App Attest
    (DeviceCheck). Add WeatherKit later, when weather is switched on.
 4. App Store Connect → New App: iOS, name `Wanderful: AI Route Planner`, primary
@@ -505,4 +507,24 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
 14. App Review Information: sign-in required **off**, contact `<owner contact>`, notes
     from section 5.
 15. Version release: choose "Manually release this version".
-16. Submit for review.
+16. Before pressing Submit: run the review-risk checks in section 10.
+17. Submit for review.
+
+## 10. Review-risk checks before submitting (researched 2026-12-07)
+
+The most common 2026 rejections, mapped to this app. Sources are mostly developer
+forums and blogs, not Apple statistics; check the current
+[App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
+
+| Guideline | Typical rejection | Status / check before submitting |
+|---|---|---|
+| 2.1 App completeness | Crash, content does not load, purchases not visible during review | Reviewers often test from the USA, on iPhone and sometimes iPad. Public backend lane live; plan 3–4 US prompts (e.g. a loop near Denver, an A-to-B hike in California) on the TestFlight build. Paywall products load only when the Paid Apps Agreement is active, tax and banking are complete and both subscriptions are "Ready to Submit". |
+| 2.1(b) IAP not submitted | First subscriptions not attached to the version | Known App Store Connect issue: the version page sometimes hides the In-App Purchases section, and "Submit" on a subscription alone sends it separately. Before submitting, open App Review → Draft Submissions and confirm the version **and** both subscriptions are listed. |
+| 3.1.2 Subscriptions | Trial on/off toggle (rejected since Jan 2026); trial shown more prominently than the billed price; missing renewal terms, restore, Terms or Privacy links | Paywall 302366 has no toggle; plan price is the large figure on each card; timeline shows "Day 7 — first charge of {price}"; renewal text, Restore, Terms (Apple EULA) and Privacy are present. Restore also in Profile. |
+| 5.1.1 Privacy | Broken policy link; App Privacy answers that do not match the app or its SDKs | Policy URLs answer 200 (checked 2026-12-07). Enter section 3 exactly, including the Superwall SDK data. Policy names the Superwall route parameters, including the abstract route shape (2026-12-07). |
+| 5.1.2(i) Third-party AI | Personal data sent to an external AI without naming it and asking first | One-time consent before the first online request names Google Gemini (`OnlinePlanningConsent.swift`). Keep it on in the Release build. |
+| 2.5.4 Background location | Reviewer cannot see why the location background mode is needed | Review notes (section 5) explain Route Guidance with the screen locked; the free first route lets the reviewer start guidance without paying. |
+| 2.3 Metadata | Screenshots or text that do not match the app; features not live; discount prices in store images (2.3.14) | Weather is not advertised. Screenshots: real app screens only, no "Save 87%" or prices in the images. |
+| 5.1.1(v) Account deletion | Account creation without in-app deletion | Not applicable: accounts are hidden in V1 (Account section only appears when `WanderfulAccountAccess.make()` returns an account). |
+| 1.5 Support URL | Support link does not work | `/support` answers 200 (checked 2026-12-07). |
+| Tooling | Builds must use Xcode 26 or later (since April 2026) | Local Xcode 26.5. |
