@@ -195,6 +195,7 @@ contract_is_valid() {
     (.privacy_manifest.expected | type == "object") and
     (.privacy_manifest.embedded_expected | type == "object" and length == 2) and
     (.product.background_modes == ["location"]) and
+    (.product.uses_non_exempt_encryption == false) and
     (.forbidden_info_keys | type == "array") and
     (.forbidden_info_value_markers | type == "array" and length > 0) and
     (.required_binary_markers | type == "array" and length > 0) and
@@ -283,6 +284,14 @@ validate_info_contract() {
     record_pass "category_contract"
   else
     record_failure "category_contract"
+  fi
+
+  expected="$(jq -c '.product.uses_non_exempt_encryption' "$RELEASE_VERIFIER_CONTRACT")"
+  if print -r -- "$info_json" | jq -e --argjson expected "$expected" \
+      '.ITSAppUsesNonExemptEncryption == $expected' >/dev/null 2>&1; then
+    record_pass "export_compliance_contract"
+  else
+    record_failure "export_compliance_contract"
   fi
 
   expected="$(jq -r --arg mode "$mode" '.platforms[$mode].dt_platform_name' "$RELEASE_VERIFIER_CONTRACT")"

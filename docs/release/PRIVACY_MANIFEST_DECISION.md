@@ -1,3 +1,5 @@
+> Superseded by [APP_STORE_SUBMISSION_V1.md](APP_STORE_SUBMISSION_V1.md) (2026-12-05).
+
 # TrailMind privacy-manifest decision
 
 Status: provisional implementation decision

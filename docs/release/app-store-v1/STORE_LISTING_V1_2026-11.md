@@ -1,3 +1,5 @@
+> Superseded by [APP_STORE_SUBMISSION_V1.md](../APP_STORE_SUBMISSION_V1.md) (2026-12-05).
+
 # App Store listing for V1 — draft 2026-11-28
 
 Status: **draft for owner review; not entered in App Store Connect.** Replaces the

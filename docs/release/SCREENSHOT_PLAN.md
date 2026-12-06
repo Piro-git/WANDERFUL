@@ -1,3 +1,5 @@
+> Superseded by [APP_STORE_SUBMISSION_V1.md](APP_STORE_SUBMISSION_V1.md) (2026-12-05).
+
 # TrailMind App Store screenshot plan
 
 Status: capture plan only; no approved release screenshots exist

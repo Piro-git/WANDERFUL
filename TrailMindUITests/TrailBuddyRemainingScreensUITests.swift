@@ -56,6 +56,26 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         }
     }
 
+    @MainActor func testProfileHidesAccountSectionWhileAccountsAreDisabled() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailbuddy-review-screen", "profile", "-wanderful.interfaceLanguage", "en"]
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+
+        let accountSection = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label ==[c] %@ OR label == %@",
+            "Account", "Saved routes and packing lists remain on this iPhone."
+        )).firstMatch
+        let language = app.descendants(matching: .any).matching(identifier: "profile.language").firstMatch
+        for _ in 0..<8 {
+            XCTAssertFalse(accountSection.exists)
+            if language.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(language.isHittable)
+        XCTAssertFalse(accountSection.exists)
+    }
+
     @MainActor func testLightScreens() { captureScreens(variant: "light", arguments: ["--trailmind-ui-light-mode"]) }
     @MainActor func testDarkScreens() { captureScreens(variant: "dark", arguments: ["--trailmind-ui-dark-mode"]) }
     @MainActor func testLargestTextScreens() {
