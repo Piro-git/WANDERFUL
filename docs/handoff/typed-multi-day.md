@@ -1,8 +1,9 @@
 # Task handoff: typed multi-day requests
 
 - Task / branch: typed multi-day / `codex/typed-multi-day` (from `origin/main` 876927d)
-- Status: final-review regressions fixed (round 4, draft PR); live go/no-go #22 not yet re-run
-- Last writer: local (round 4, 2026-12-05); active
+- Status: round-5 fixes (negated single day, Cancel → Try again keeps a picked start) on the
+  draft PR; live go/no-go #22 not yet re-run
+- Last writer: local (round 5, 2026-12-06); active
 - Goal: owner decision 2026-12-03. A typed or spoken multi-day request (go/no-go #22,
   "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage") takes the existing multi-day flow
   (today only reachable through the route-type picker) instead of a silent one-day loop.
@@ -34,6 +35,40 @@
 - No day count travels to the planning request: the multi-day flow has no such field. The
   user's own words (and the existing "(mehrtägige Tour mit Übernachtung)" suffix) still reach
   the research planner. No stages are claimed anywhere.
+
+## Round 5 (2026-12-06): two follow-up fixes
+
+1. **A negated single-day word is no single-day statement.** "Mehrtägige Wanderung von Eisenach
+   nach Blankenstein, keine Tagestour" used to drop the model's `durationDays: 3`, because the
+   single-day pattern found "Tagestour" inside "keine Tagestour".
+   - Backend `parseIntent.js`: `statesSingleDay` (used by `multiDayCountOrNull` and
+     `statedDurationDays`) counts a single-day match only when the text right before it is not a
+     negation: `kein/keine/keinen/keiner/keinem/keines`, `nicht als (ein/eine…)`, `nicht
+     ein/eine…`, `no`, `not (a/an)`, `isn't (a/an)`, `rather than (a/an)`, `instead of (a/an)`,
+     with at most one word in between ("keine einfache Tagestour").
+   - App: the same rule in `MultiDayPromptReading.statesSingleDay(in:)`, which
+     `requestedDays(in:)` now uses. The patterns are identical; the app checks the text before
+     each match because ICU look-behinds must be bounded.
+   - Unchanged positives: "Tagestour", "day hike", "eine Tagestour bitte", "1 Tag wandern",
+     "Eine nicht lange Tagestour", "keine Tagestour, sondern eine Tagestour".
+   - Only `durationDays` (and, beside it, `trailEndpoints`) can change: a "…, keine Tagestour"
+     reading minus those keys is byte-identical to the same reading without a day count; the
+     main-equivalence fixture tests are unchanged and pass.
+   - Tests: backend `multiDayIntent.test.js` (`NEGATED_SINGLE_DAY_PROMPTS`,
+     `STATED_SINGLE_DAY_PROMPTS`), Swift `TypedMultiDayTests.testANegatedSingleDayWordIsNoSingleDayStatement`.
+2. **Cancel → Try again keeps a picked start on the one-day end question.** After "Plan a one-day
+   route instead", the day route's end question holds the picked start only in
+   `PendingClarification.retainedSelections` (no `preparedAttempt` yet), so Try again read the
+   prompt anew and offered the matching places again.
+   - `cancelGeneration` now keeps such a question (no `preparedAttempt`, non-empty
+     `retainedSelections`) in `PlanningRecovery.retainedClarification`; `retryGeneration` asks
+     it again under a new id with the place kept, like the `awaitsDifferentEnd` path. Nothing
+     is looked up; a new end then plans from the picked start.
+   - Test: `PlannerViewModelTests.testCancelThenTryAgainOnTheOneDayEndQuestionKeepsThePickedStart`
+     (Neustadt: pick start → one-day instead → end question → Cancel → Try again, twice → a new
+     end plans; the resolver saw only "Neustadt", "Neustadt Süd", "Wunstorf").
+- Not changed (out of scope): a user who types the trail name "Rennsteig" at the multi-day start
+  question gets it looked up as on main.
 
 ## Round 4 (2026-12-05): final-review regressions fixed
 
