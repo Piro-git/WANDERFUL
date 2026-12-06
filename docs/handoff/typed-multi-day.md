@@ -2,8 +2,8 @@
 
 - Task / branch: typed multi-day / `codex/typed-multi-day` (from `origin/main` 876927d)
 - Status: round-5 fixes (negated single day, Cancel → Try again keeps a picked start) on the
-  draft PR; live go/no-go #22 not yet re-run
-- Last writer: local (round 5, 2026-12-06); active
+  draft PR. Local pre-merge checks are recorded below. Live go/no-go #22 is pending.
+- Last writer: local pre-merge verification (2026-12-06)
 - Goal: owner decision 2026-12-03. A typed or spoken multi-day request (go/no-go #22,
   "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage") takes the existing multi-day flow
   (today only reachable through the route-type picker) instead of a silent one-day loop.
@@ -69,6 +69,29 @@
      end plans; the resolver saw only "Neustadt", "Neustadt Süd", "Wunstorf").
 - Not changed (out of scope): a user who types the trail name "Rennsteig" at the multi-day start
   question gets it looked up as on main.
+
+### Round 5 pre-merge checks (2026-12-06)
+
+| Check | Result |
+|---|---|
+| Fetch and merge current main | Merged `origin/main` `f9de8bc` into `4033eb9`. Tested merge `5d29a45`. Main advanced from `dbc66ee` with four landing-site privacy-page changes. |
+| Backend `npm ci --ignore-scripts` (Node 22.22.3) | Passed on branch and main. Removed both dependency directories after testing. |
+| Backend `npm run build` | Passed. 589 files on branch and 588 on main. |
+| Backend `npm test` | The branch rerun passed 2,576 tests with 18 skips and zero failures. The 60-minute first run passed 2,557 tests with 18 skips and 19 failures, including timeouts and certificate checks. None recurred. Main passed 2,560 tests with 18 skips and zero failures. |
+| `node --test backend/quality-gates/routeAcceptance.test.js` | 10/10 passed on branch and main. |
+| `node backend/scripts/configure-research-app.js --check` | Passed on branch and main. |
+| Debug simulator build-for-testing | Passed (iPhone 17 Pro, iOS 26.5). |
+| Full `TrailMindTests` target | Of 1,243 tests, 1,237 passed, 3 skipped and 3 failed. The failures match the known StoreKit simulator baseline. |
+| `TypedMultiDayTests` | 21/21 passed, including `testANegatedSingleDayWordIsNoSingleDayStatement`. |
+| `PlannerViewModelTests` | 60/60 passed, including `testCancelThenTryAgainOnTheOneDayEndQuestionKeepsThePickedStart`. |
+| `TrailMindCriticalPathUITests` | 50/50 passed. The disk guard interrupted two chunks below 1 GB. |
+| `TrailBuddyRemainingScreensUITests` | 10/10 passed. |
+| `RouteStaysUITests` | 3/3 passed. |
+| Release simulator build | Passed. |
+| `scripts/verify-release-artifact.sh simulator-app` (45 checks) | 45 passed, 0 failed. |
+| Known StoreKit failures | `StoreKitCatalogTests.testCatalogLoadsTestOnlyWeeklyAndAnnualSubscriptions` (bundled catalog unavailable), `StoreKitTransactionLifecycleTests.testVerifiedRevocationIsProcessedAndFinishedWithoutGrantingAccess` (`notEntitled`), and `StoreKitTransactionLifecycleTests.testVerifiedStoreKitPurchaseIsGrantedFinishedAndRemovedAfterExpiration` (`notEntitled`). |
+| Xcode gates and cleanup | Ran one `caffeinate -dimsu`-wrapped Xcode command at a time with parallel testing disabled. Waited for AC power, 1-minute load below 15, at least 3.5 GB free and no running `xcodebuild`. UI chunks used `test-without-building` and contained at most 10 tests. Deleted scratch DerivedData and result bundles. Confirmed simulator shutdown. |
+| Completion note | Every unfinished case from the two interrupted UI chunks passed in subsequent runs. The PR remains a draft. |
 
 ## Round 4 (2026-12-05): final-review regressions fixed
 
