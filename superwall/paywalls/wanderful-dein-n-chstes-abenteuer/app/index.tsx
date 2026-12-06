@@ -10,7 +10,7 @@ import {
   useTranslation,
   useVariables,
 } from "superwall/hooks";
-import { GuidanceIcon, MultiDayIcon, RoutesIcon } from "../components/icons";
+import { FitIcon, GuidanceIcon, RoutesIcon } from "../components/icons";
 import { PlanRow } from "../components/PlanRow";
 import { RouteHero } from "../components/RouteHero";
 import { isLoop, readRouteParams } from "../components/route-params";
@@ -30,6 +30,13 @@ function num(value: unknown): number | undefined {
   const n = Number(value);
   return Number.isFinite(n) ? n : undefined;
 }
+
+/** The three outcomes under the hero, in the order of the user's pain: planning, fit, on the trail. */
+const OUTCOMES = [
+  { key: "minute", Icon: RoutesIcon },
+  { key: "fit", Icon: FitIcon },
+  { key: "track", Icon: GuidanceIcon },
+] as const;
 
 type Notice = { tone: "info" | "problem"; message: string };
 
@@ -183,25 +190,18 @@ export default function Index() {
 
       <h1 className="headline enter">{t(personal ? "headline.route" : "headline.generic")}</h1>
 
-      <ul className="benefits">
-        <li className="enter">
-          <span className="benefit-icon">
-            <RoutesIcon />
-          </span>
-          {t("benefits.routes")}
-        </li>
-        <li className="enter">
-          <span className="benefit-icon">
-            <GuidanceIcon />
-          </span>
-          {t("benefits.guidance")}
-        </li>
-        <li className="enter">
-          <span className="benefit-icon">
-            <MultiDayIcon />
-          </span>
-          {t("benefits.multiDay")}
-        </li>
+      <ul className="outcomes">
+        {OUTCOMES.map(({ key, Icon }) => (
+          <li key={key} className="enter">
+            <span className="outcome-icon">
+              <Icon />
+            </span>
+            <span className="outcome-text">
+              <strong className="outcome-title">{t(`outcomes.${key}.title`)}</strong>
+              <span className="outcome-body">{t(`outcomes.${key}.body`)}</span>
+            </span>
+          </li>
+        ))}
       </ul>
 
       <div className="plans" role="radiogroup" aria-label={t("plans.label")}>

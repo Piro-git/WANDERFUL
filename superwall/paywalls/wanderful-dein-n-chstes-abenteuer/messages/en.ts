@@ -39,10 +39,20 @@ export default {
     route: "Open your route — and every one after",
     generic: "Open more routes with Premium",
   },
-  benefits: {
-    routes: "Unlimited routes, planned by AI",
-    guidance: "Route guidance, even with the screen locked",
-    multiDay: "Multi-day trips",
+  // Outcomes, not features: what a trip looks like with the app. No claim beyond what the app does.
+  outcomes: {
+    minute: {
+      title: "Your next adventure, planned in a minute",
+      body: "One sentence, not an evening of research.",
+    },
+    fit: {
+      title: "Routes that fit you",
+      body: "Your distance, your climb — nothing to rebuild.",
+    },
+    track: {
+      title: "Stay on track, phone in your pocket",
+      body: "Route guidance works with the screen locked.",
+    },
   },
   plans: {
     label: "Choose a plan",
@@ -60,7 +70,7 @@ export default {
   },
   timeline: {
     label: "How the free trial works",
-    today: "Today — full access",
+    today: "Today — full access, no payment",
     charge: "Day {days} — first charge of {price}",
     chargeBare: "Day {days} — first charge",
   },

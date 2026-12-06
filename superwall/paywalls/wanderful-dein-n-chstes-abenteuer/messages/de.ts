@@ -37,10 +37,19 @@ export default {
     route: "Öffne deine Route – und alle weiteren",
     generic: "Mehr Routen öffnen mit Premium",
   },
-  benefits: {
-    routes: "Unbegrenzt Routen, von KI geplant",
-    guidance: "Routenführung, auch bei gesperrtem Bildschirm",
-    multiDay: "Mehrtägige Touren",
+  outcomes: {
+    minute: {
+      title: "Dein Abenteuer, in einer Minute geplant",
+      body: "Ein Satz statt eines Abends voller Recherche.",
+    },
+    fit: {
+      title: "Routen, die zu dir passen",
+      body: "Deine Distanz, dein Anstieg – kein Nachbauen.",
+    },
+    track: {
+      title: "Auf Kurs, das Handy in der Tasche",
+      body: "Routenführung auch bei gesperrtem Bildschirm.",
+    },
   },
   plans: {
     label: "Tarif wählen",
@@ -58,7 +67,7 @@ export default {
   },
   timeline: {
     label: "So funktioniert der kostenlose Test",
-    today: "Heute – voller Zugriff",
+    today: "Heute – voller Zugriff, keine Zahlung",
     charge: "Tag {days} – erste Abbuchung von {price}",
     chargeBare: "Tag {days} – erste Abbuchung",
   },

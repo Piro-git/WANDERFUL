@@ -23,6 +23,17 @@ export function RoutesIcon() {
   );
 }
 
+/** An elevation profile on a baseline, with a peak marker: a route sized to you. */
+export function FitIcon() {
+  return (
+    <svg {...common}>
+      <path d="M3 20h18" />
+      <path d="m3 16 4.5-5 3.5 3 4-7 6 9" />
+      <path d="M15 3.5v3.5" />
+    </svg>
+  );
+}
+
 /** A navigation arrow over a closed padlock: guidance while the screen is locked. */
 export function GuidanceIcon() {
   return (
@@ -30,17 +41,6 @@ export function GuidanceIcon() {
       <path d="M11 3 17 16.5l-6-3-6 3z" />
       <rect x="14.5" y="16" width="7" height="5.5" rx="1.3" />
       <path d="M16.2 16v-1.3a1.8 1.8 0 0 1 3.6 0V16" />
-    </svg>
-  );
-}
-
-/** A tent under a moon: nights on the trail. */
-export function MultiDayIcon() {
-  return (
-    <svg {...common}>
-      <path d="M3 20 11 7l8 13H3Z" />
-      <path d="M11 20v-5.5L8.5 20M11 14.5l2.5 5.5" />
-      <path d="M17.5 3.5a3 3 0 1 0 3 4 2.5 2.5 0 0 1-3-4Z" />
     </svg>
   );
 }

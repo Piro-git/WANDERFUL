@@ -8,7 +8,7 @@
     "wanderful-dein-n-chstes-abenteuer": {
       "ios": {
         "paywallId": "302366",
-        "snapshot": "927c12b67cca4179840f0105ac1bba9f715a7b8a5a4f5b1c38c2c1d9adcfdff2"
+        "snapshot": "98067c74c9244519037bf2417a238c50908e91f74f3c4d243facc511146e7afa"
       }
     }
   },
@@ -20,6 +20,6 @@
     }
   },
   "sources": {
-    "org25958-app52425": "38ff61c46487ab1789e1c37cb8dde97d39284fdd"
+    "org25958-app52425": "45aafc106f004b0a6282af5f8a060a3af60552ae"
   }
 }
