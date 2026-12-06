@@ -1,3 +1,5 @@
+> Superseded by [APP_STORE_SUBMISSION_V1.md](APP_STORE_SUBMISSION_V1.md) (2026-12-05).
+
 # Store copy and App Review notes — candidate draft
 
 Status: **draft; use only after the listed evidence gates pass.**

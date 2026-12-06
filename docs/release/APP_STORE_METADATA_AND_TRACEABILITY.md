@@ -1,3 +1,5 @@
+> Superseded by [APP_STORE_SUBMISSION_V1.md](APP_STORE_SUBMISSION_V1.md) (2026-12-05).
+
 # App Store metadata and claim traceability
 
 Status: copy draft; not entered in App Store Connect
