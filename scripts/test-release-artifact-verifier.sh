@@ -274,6 +274,7 @@ make_info_plist() {
       UIDeviceFamily: $c.product.device_family,
       UISupportedInterfaceOrientations: $c.product.orientations,
       LSApplicationCategoryType: $c.product.app_category,
+      ITSAppUsesNonExemptEncryption: $c.product.uses_non_exempt_encryption,
       UIBackgroundModes: $c.product.background_modes,
       CFBundleIcons: {
         CFBundlePrimaryIcon: {
@@ -603,6 +604,23 @@ for background_case in missing extra duplicate; do
   expect_status 1 "$VERIFIER" simulator-app "$background_mode_app"
   assert_report '.final_status == "failed" and (.failed_check_ids | index("permission_contract") != null)'
 done
+
+for encryption_case in missing true string; do
+  encryption_app="$(clone_simulator_fixture "export-compliance-$encryption_case")"
+  case "$encryption_case" in
+    missing) plutil -remove ITSAppUsesNonExemptEncryption "$encryption_app/Info.plist" ;;
+    true) plutil -replace ITSAppUsesNonExemptEncryption -bool true "$encryption_app/Info.plist" ;;
+    string) plutil -replace ITSAppUsesNonExemptEncryption -string NO "$encryption_app/Info.plist" ;;
+  esac
+  expect_status 1 "$VERIFIER" simulator-app "$encryption_app"
+  assert_report '.final_status == "failed" and (.failed_check_ids | index("export_compliance_contract") != null)'
+done
+
+incomplete_privacy_app="$(clone_simulator_fixture incomplete-privacy)"
+/usr/libexec/PlistBuddy -c 'Delete :NSPrivacyCollectedDataTypes:2' \
+  -c 'Delete :NSPrivacyCollectedDataTypes:1' "$incomplete_privacy_app/PrivacyInfo.xcprivacy"
+expect_status 1 "$VERIFIER" simulator-app "$incomplete_privacy_app"
+assert_report '.final_status == "failed" and (.failed_check_ids | index("privacy_manifest_contract") != null)'
 
 missing_privacy_app="$(clone_simulator_fixture missing-privacy)"
 rm -f -- "$missing_privacy_app/PrivacyInfo.xcprivacy"

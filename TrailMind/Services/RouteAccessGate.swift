@@ -147,6 +147,28 @@ final class RouteAccessGate {
         return await paywall.restore()
     }
 
+    static func paywallParams(for route: TrailRoute, freeRouteUsed: Bool) -> [String: Any] {
+        var params: [String: Any] = [
+            "route_type": route.routeType.rawValue,
+            "distance_km": route.distanceKilometers,
+            "free_route_used": freeRouteUsed,
+            "activity": route.activity.rawValue
+        ]
+        // A missing provider ascent can also produce zero when no elevation data exists.
+        let hasKnownZeroAscent = route.elevationGainMeters == 0 && route.path.count >= 2 &&
+            route.path.allSatisfy { $0.elevationMeters?.isFinite == true }
+        if route.elevationGainMeters > 0 || hasKnownZeroAscent {
+            params["ascent_m"] = route.elevationGainMeters
+        }
+        if route.durationHours > 0, let minutes = Int(exactly: (route.durationHours * 60).rounded()) {
+            params["duration_min"] = minutes
+        }
+        if let shape = PaywallRouteShape.encode(route.path) {
+            params["route_shape"] = shape
+        }
+        return params
+    }
+
     #if canImport(SuperwallKit)
     private static var superwallPaywall: Paywall {
         Paywall(
@@ -172,11 +194,7 @@ final class RouteAccessGate {
                 // Superwall calls the feature block for purchases, valid skips and non-gated dismissals.
                 Superwall.shared.register(
                     placement: placement,
-                    params: [
-                        "route_type": route.routeType.rawValue,
-                        "distance_km": route.distanceKilometers,
-                        "free_route_used": freeRouteUsed
-                    ],
+                    params: paywallParams(for: route, freeRouteUsed: freeRouteUsed),
                     handler: handler
                 ) {
                     MainActor.assumeIsolated { complete(.granted) }
