@@ -36,6 +36,9 @@ Whether this is a **go** depends on how the owner reads footnotes ¹ and ². On 
 used for sessions 1–4 ("lenient"), V1 is exactly at the bar. Any one of the strict readings
 puts it below.
 
+**Owner decision (2026-12-06): GO** on the lenient reading. #13, #18, #19, the #8 extra
+question, the #14/#16 latency outliers and the #22 km-per-day copy are post-launch work.
+
 ## #22 multi-day
 
 Prompt: "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage".

@@ -59,3 +59,8 @@
 
 Fetch this task branch, preserve existing work, inspect its commit and read this file
 before editing. Main may not include this unfinished task yet.
+
+## Decision
+
+2026-12-06: the owner decided **GO** on the lenient reading (22/25). Remaining failures are
+post-launch work; see the session-5 results' Next section.
