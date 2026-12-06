@@ -1,0 +1,25 @@
+{
+  "//": "Commit this file: it binds each paywall to its dashboard entry, per app, so every machine and CI push to the same place, and the source commit each app was last synced to. Managed by the Superwall CLI.",
+  "version": 1,
+  "apps": {
+    "ios": "52425"
+  },
+  "paywalls": {
+    "wanderful-dein-n-chstes-abenteuer": {
+      "ios": {
+        "paywallId": "302366",
+        "snapshot": "98067c74c9244519037bf2417a238c50908e91f74f3c4d243facc511146e7afa"
+      }
+    }
+  },
+  "funnels": {},
+  "origins": {
+    "paywall/wanderful-dein-n-chstes-abenteuer": {
+      "paywallId": "267685",
+      "url": "https://user-content.superwalleditor.com/runtime/sha/e66a3eb544e8/store/document/PnRFpCTOt8YPAOChMBgS3"
+    }
+  },
+  "sources": {
+    "org25958-app52425": "45aafc106f004b0a6282af5f8a060a3af60552ae"
+  }
+}

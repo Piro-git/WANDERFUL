@@ -1,0 +1,178 @@
+/*
+ * Element defaults and the shared control classes, built only from
+ * tokens.css. Every paywall imports this after the tokens; a class used by
+ * more than one paywall belongs here, not in a paywall's theme.css.
+ *
+ * Motion rule for every surface: only transform and opacity move, presses
+ * land on :active in 80ms and settle in 200ms, colour changes are instant,
+ * and every :hover sits behind a real-pointer media query.
+ */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  /* rem follows the device's text size, which the layout writes as --text-scale. */
+  font-size: calc(100% * var(--text-scale, 1));
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font-size: var(--text-title);
+  font-weight: var(--weight-heavy);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+
+/* Every control: no tap flash, no callout, press feedback on the finger, no focus ring from a tap. */
+button,
+[role="button"],
+[role="radio"] {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  user-select: none;
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: none;
+}
+
+/* The one filled action per screen. */
+.button {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-forest);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-on-forest);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  text-align: center;
+  cursor: pointer;
+  transition: transform var(--duration-settle) var(--ease-out), opacity var(--duration-settle) var(--ease-out);
+}
+
+.button:active {
+  transform: scale(0.97);
+  transition-duration: var(--duration-press);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover {
+    opacity: 0.92;
+  }
+}
+
+/* Quiet text actions under the button: restore, terms, privacy. The whole 44px box is the target. */
+.link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  padding: 0 var(--space-3);
+  color: var(--color-fg-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: transform var(--duration-settle) var(--ease-out);
+}
+
+.link:active {
+  transform: scale(0.96);
+  transition-duration: var(--duration-press);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    color: var(--color-fg);
+  }
+}
+
+/* iOS close: a small disc at the top right, 44px to the finger. */
+.close {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  padding: 0;
+  color: var(--color-fg);
+  cursor: pointer;
+  transition: transform var(--duration-settle) var(--ease-out);
+}
+
+.close::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.close svg {
+  position: relative;
+}
+
+.close:active {
+  transform: scale(0.92);
+  transition-duration: var(--duration-press);
+}
+
+/* One line of outcome copy above the button; the button stays enabled. */
+.notice {
+  color: var(--color-notice);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Reduced motion is gentler, not none: opacity still explains what happened; nothing travels. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-property: opacity !important;
+  }
+}
