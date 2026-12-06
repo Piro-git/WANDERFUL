@@ -486,10 +486,11 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
    per language, content rights, age rating questionnaire (section 4).
 6. Subscriptions: create the group (e.g. "Wanderful Premium"), add
    `com.trailmind.app.premium.annual` (1 year, USD 39.99 / EUR 39.99, introductory
-   offer 7-day free trial) and `com.trailmind.app.premium.weekly` (1 week, USD 3.99 /
-   EUR 3.99). Add display name and description in EN and DE, a review screenshot of
+   offer 7-day free trial) and `com.trailmind.app.premium.weekly` (1 week, USD 5.99 /
+   EUR 5.99; raised from 3.99 by the owner on 2026-12-06). Add display name and description in EN and DE, a review screenshot of
    the paywall, and review notes.
-7. Connect Superwall to App Store Connect; publish the paywalls; enable the
+7. Connect Superwall to App Store Connect; promote the code-first route paywall 302366
+   (`superwall/`, PR #85) and point campaign 107450's variant from 267685 to it; enable the
    placement (Open questions 7).
 8. App Privacy: enter the answers from section 3; publish.
 9. Pricing and Availability: price Free; choose territories.
