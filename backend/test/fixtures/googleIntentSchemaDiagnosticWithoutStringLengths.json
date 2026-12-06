@@ -9,6 +9,7 @@
     "regionQuery",
     "targetDistanceKm",
     "targetDurationMinutes",
+    "durationDays",
     "difficulty",
     "desiredFeatures",
     "avoidFeatures",
@@ -98,6 +99,18 @@
           "type": "number",
           "minimum": 5,
           "maximum": 10080
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "durationDays": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 30
         },
         {
           "type": "null"

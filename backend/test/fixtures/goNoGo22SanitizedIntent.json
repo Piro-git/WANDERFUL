@@ -1,0 +1,35 @@
+{
+  "activityType": "hiking",
+  "routeType": "loop",
+  "startLocationQuery": "Rennsteig",
+  "endLocationQuery": null,
+  "regionQuery": null,
+  "targetDistanceKm": null,
+  "targetDurationMinutes": 432,
+  "durationDays": 3,
+  "trailEndpoints": [
+    "Rennsteig"
+  ],
+  "difficulty": null,
+  "desiredFeatures": [],
+  "avoidFeatures": [],
+  "mustHaveExperiences": [],
+  "preferredExperiences": [],
+  "maxElevationGainMeters": null,
+  "transportMode": "walking",
+  "rawPrompt": "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage",
+  "parserSource": "remoteAI",
+  "confidence": 0.6,
+  "understanding": {
+    "summary": "Dreitägige Wanderung auf dem Rennsteig.",
+    "mustVisitPlaces": [],
+    "companions": [],
+    "wishes": [],
+    "wishKinds": [],
+    "requiredWishKinds": [],
+    "namedTrails": [],
+    "maximumDistanceKm": null,
+    "maximumDurationMinutes": null,
+    "maximumElevationGainMeters": null
+  }
+}
