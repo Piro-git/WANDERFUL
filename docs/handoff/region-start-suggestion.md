@@ -1,8 +1,8 @@
 # Task handoff: suggested start for area-only requests
 
 - Task / branch: region start suggestion / `codex/region-start-suggestion` (from `origin/main` 489a414)
-- Status: implemented on the branch (backend + app), draft PR. Live check with the real intent
-  model still open (see "Open").
+- Status: implemented and locally checked (backend + app), draft PR #87. Live check with the real
+  intent model still open (see "Open").
 - Last writer: local Mac session (2026-12-07)
 - Goal: owner report 2026-12-07. "Ich möchte in der Sächsischen Schweiz mit ein paar Freunden
   wandern gehen, am besten 3 Tage oder so" asked for a start (and then an end) although the owner
@@ -45,24 +45,31 @@
 
 ## Checks run (2026-12-07)
 
-- Backend (Node 22.22.3, `backend/`): `npm ci --ignore-scripts`, `npm run build` OK. `npm test`:
-  2584 pass, 3 fail, 18 skipped. The 3 failures (`placeDiscovery.test.js` ×2,
-  `publicLaneConfigDryRun.test.js`) come from the space in this checkout's path
-  ("Application Support" → `%20`); `origin/main` in a path without spaces: 2576 pass, 0 fail.
-  New `test/startSuggestion.test.js` passes.
+`origin/main` = 489a414 (base, unchanged), so there was nothing to merge in.
+
+- Backend on the branch, Node 22.22.3, checkout path without spaces: `npm ci --ignore-scripts`,
+  `npm run build` OK; `npm test` 2587 pass, 0 fail, 18 skipped. (In the main checkout under
+  "Application Support", 3 path tests fail on every branch because of the space → `%20`.)
 - Root: `node --test backend/quality-gates/routeAcceptance.test.js` 10/10;
   `node backend/scripts/configure-research-app.js --check` verified.
-- iOS (Debug, iPhone 17 Pro simulator): `xcodebuild test` with `RegionStartSuggestionTests`,
-  `IntentUnderstandingTests`, `TypedMultiDayTests`, `IntentParsingFoundationTests`,
-  `IntentReadingTests`: TEST SUCCEEDED, 79 test cases passed, 0 failed. The Mac had about 1 GB
-  free disk, so a Release build and the full unit/UI suites were not run yet; they are required
-  before merge.
+- iOS Release simulator build (`generic/platform=iOS Simulator`): BUILD SUCCEEDED.
+- iOS Debug, all unit tests (`TrailMindTests`, iPhone 17 Pro sim): 1257 run, 77 failing test
+  cases. The same 77 fail on `origin/main` on this Mac (AppEnvironment, OutdoorAdventurePlanningClient,
+  PlannerViewModel, PlannerViewModelResearchGuidedPlanning, StoreKit), so the branch adds no new
+  failure. They come from this Mac's local configuration (built bundle id
+  `com.piroscheibe.wanderful.local`, research/planning flags), not from this change. The new and
+  directly affected suites pass (RegionStartSuggestion, IntentUnderstanding, TypedMultiDay,
+  IntentParsingFoundation, IntentReading: 79/79).
+- iOS UI tests (affected: location clarification and From here): German missing-location
+  clarification, missing-location clarification without network, research clarification, From
+  here loop suggestions passed. `testClosingStartFromHereIgnoresLateLocationAndLeavesHomeUsable`
+  fails on the branch and on `origin/main` alike.
+- Disk on this Mac stays between 0.1 and 2 GB free; one full unit run hit "No space left on
+  device", which is why the comparison with main was done per failing class.
 
 ## Open
 
 - Live check with the production intent model (owner prompt above, plus "Halbtageswanderung in
   der Sächsischen Schweiz", "3 Tage im Harz", "Wanderung bei mir"), on a preview or after merge.
-- Full iOS pre-merge checks (Debug and Release simulator builds, all unit tests, affected UI
-  tests) once there is disk space.
 - Possible follow-up: check that the suggested start geocodes inside the named area before using
   it (today an implausible suggestion would surface as a normal location error).
