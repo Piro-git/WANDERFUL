@@ -72,7 +72,7 @@ struct IntentUnderstandingView: View {
                 .foregroundStyle(theme.forest)
                 .multilineTextAlignment(style == .planning ? .center : .leading)
                 .fixedSize(horizontal: false, vertical: true)
-            if let reason = understanding.startSuggestion?.reason {
+            if let reason = suggestionReason {
                 Text(reason)
                     .font(.caption)
                     .foregroundStyle(theme.inkSecondary)
@@ -80,9 +80,7 @@ struct IntentUnderstandingView: View {
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(isGerman
-                 ? "Vorschlag, weil du keinen Startort genannt hast. Nenne einen Ort, um woanders zu starten."
-                 : "Suggested because you named no start. Name a place to start somewhere else.")
+            Text(suggestionNote)
                 .font(.caption2)
                 .foregroundStyle(theme.inkSecondary)
                 .multilineTextAlignment(style == .planning ? .center : .leading)
@@ -104,6 +102,23 @@ struct IntentUnderstandingView: View {
             return isGerman ? "Vorgeschlagenes Ziel: \(end)" : "Suggested end: \(end)"
         case (nil, nil):
             return nil
+        }
+    }
+
+    /// The model's reason explains its start, so it is shown only while that start is in use.
+    private var suggestionReason: String? {
+        understanding.suggestedStartInUse == nil ? nil : understanding.startSuggestion?.reason
+    }
+
+    private var suggestionNote: String {
+        if understanding.suggestedStartInUse != nil {
+            isGerman
+                ? "Vorschlag, weil du keinen Startort genannt hast. Nenne einen Ort, um woanders zu starten."
+                : "Suggested because you named no start. Name a place to start somewhere else."
+        } else {
+            isGerman
+                ? "Vorschlag, weil du kein Ziel genannt hast. Nenne einen Ort, um woanders anzukommen."
+                : "Suggested because you named no end. Name a place to finish somewhere else."
         }
     }
 
@@ -135,7 +150,7 @@ struct IntentUnderstandingView: View {
         if style == .planning, let summary = understanding.summary { parts.append(summary) }
         if let suggestedPlacesText {
             parts.append(suggestedPlacesText)
-            if let reason = understanding.startSuggestion?.reason { parts.append(reason) }
+            if let suggestionReason { parts.append(suggestionReason) }
         }
         parts += understanding.mustVisitPlaces.isEmpty ? [] : [(isGerman ? "Über: " : "Via: ") + understanding.mustVisitPlaces.joined(separator: ", ")]
         parts += understanding.companions.map(title(for:))
