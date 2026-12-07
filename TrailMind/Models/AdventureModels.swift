@@ -2098,6 +2098,22 @@ struct IntentUnderstanding: Hashable, Sendable {
     /// intent's start and end keep main's reading; only the multi-day flow treats these as no
     /// place and asks for a real one. Empty without `requestedDays`.
     let trailEndpoints: [String]
+    /// A start (and end) the intent step suggested because the user named only an area
+    /// ("Sächsische Schweiz", "Harz") and no start of their own. A suggestion, not the user's place.
+    let startSuggestion: StartSuggestion?
+    /// The suggested start the app plans from, set once it replaced a missing start. Cleared
+    /// when the user names another start, so the suggestion is never shown for their own place.
+    var suggestedStartInUse: String?
+    /// The suggested end the app plans to, set once it filled a missing multi-day or journey end.
+    var suggestedEndInUse: String?
+
+    /// Shown as "suggested", never as the user's request or a verified fact.
+    struct StartSuggestion: Hashable, Sendable {
+        let start: String
+        let end: String?
+        /// Why the start fits the request, in the user's language; unverified.
+        let reason: String?
+    }
 
     init(summary: String? = nil, mustVisitPlaces: [String] = [], companions: [Companion] = [],
          wishes: [String] = [], wishKinds: [WishKind] = [], requiredWishKinds: [WishKind] = [],
@@ -2105,7 +2121,8 @@ struct IntentUnderstanding: Hashable, Sendable {
          maximumDistanceKm: Double? = nil, maximumDurationMinutes: Double? = nil,
          maximumElevationGainMeters: Double? = nil,
          bikeType: BikeType? = nil, bikeAssist: Bool? = nil, requestedDays: Int? = nil,
-         routeShapeUnstated: Bool = false, trailEndpoints: [String] = []) {
+         routeShapeUnstated: Bool = false, trailEndpoints: [String] = [],
+         startSuggestion: StartSuggestion? = nil) {
         self.summary = summary
         self.mustVisitPlaces = mustVisitPlaces
         self.companions = companions
@@ -2121,10 +2138,16 @@ struct IntentUnderstanding: Hashable, Sendable {
         self.requestedDays = requestedDays.flatMap { MultiDayPromptReading.dayRange.contains($0) ? $0 : nil }
         self.routeShapeUnstated = self.requestedDays != nil && routeShapeUnstated
         self.trailEndpoints = self.requestedDays == nil ? [] : trailEndpoints
+        self.startSuggestion = startSuggestion
     }
 
     var hasPlanningDetails: Bool {
-        !mustVisitPlaces.isEmpty || !companions.isEmpty || !wishes.isEmpty
+        !mustVisitPlaces.isEmpty || !companions.isEmpty || !wishes.isEmpty || usesSuggestedPlaces
+    }
+
+    /// Whether the app plans from a start or end it suggested itself.
+    var usesSuggestedPlaces: Bool {
+        suggestedStartInUse != nil || suggestedEndInUse != nil
     }
 }
 

@@ -960,7 +960,7 @@ final class PlannerViewModel {
         let intent: AdventureIntent
         switch choice {
         case .multiDay:
-            intent = Self.applying(.multiDay, to: pending.intent)
+            intent = Self.applyingStartSuggestion(to: Self.applying(.multiDay, to: pending.intent))
         case .dayRoute:
             typedMultiDayOneDayIntent = nil
             intent = pending.intent
@@ -1310,6 +1310,11 @@ private extension PlannerViewModel {
             throw PlannerIssue.unsupportedClarification
         }
 
+        // An answered place is the user's own: a suggestion it replaces is no longer in use.
+        let understanding = intent.understanding.map {
+            Self.keepingSuggestionsInUse($0, start: startLocationQuery, end: endLocationQuery)
+        }
+
         return AdventureIntent(
             rawPrompt: intent.rawPrompt,
             parserSource: intent.parserSource,
@@ -1332,7 +1337,7 @@ private extension PlannerViewModel {
                 intent.maximumElevationGainMeters,
             transportMode: intent.transportMode,
             preferenceExplicitness: preferenceExplicitness,
-            understanding: intent.understanding
+            understanding: understanding
         )
     }
 
@@ -1426,6 +1431,71 @@ extension PlannerViewModel {
             preferenceExplicitness: preferenceExplicitness,
             understanding: intent.understanding
         )
+    }
+
+    /// When the user named only an area ("3 Tage in der Sächsischen Schweiz"), plan from the start
+    /// (and, for a multi-day tour or a journey, the end) the intent step suggested for that area
+    /// instead of asking for it. A place the user wrote, picked or answered always wins: only a
+    /// missing start, or a loop start that merely repeats the area's name, is replaced.
+    static func applyingStartSuggestion(to intent: AdventureIntent) -> AdventureIntent {
+        guard intent.parserSource == .remoteAI, var understanding = intent.understanding,
+              let suggestion = understanding.startSuggestion else { return intent }
+        func blank(_ value: String?) -> Bool {
+            value?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+        }
+        var startLocationQuery = intent.startLocationQuery
+        var endLocationQuery = intent.endLocationQuery
+        let startIsOnlyTheArea = intent.regionQuery.map { region in
+            startLocationQuery.map { sameText($0, region) } ?? false
+        } ?? false
+        if blank(startLocationQuery) || startIsOnlyTheArea,
+           !(endLocationQuery.map { sameText($0, suggestion.start) } ?? false) {
+            startLocationQuery = suggestion.start
+            understanding.suggestedStartInUse = suggestion.start
+        }
+        if intent.routeType != .loop, blank(endLocationQuery), let end = suggestion.end,
+           !(startLocationQuery.map { sameText($0, end) } ?? false) {
+            endLocationQuery = end
+            understanding.suggestedEndInUse = end
+        }
+        guard startLocationQuery != intent.startLocationQuery || endLocationQuery != intent.endLocationQuery
+        else { return intent }
+        return AdventureIntent(
+            rawPrompt: intent.rawPrompt,
+            parserSource: intent.parserSource,
+            confidence: intent.confidence,
+            activityType: intent.activityType,
+            routeType: intent.routeType,
+            startLocationQuery: startLocationQuery,
+            endLocationQuery: endLocationQuery,
+            regionQuery: intent.regionQuery,
+            targetDistanceKm: intent.targetDistanceKm,
+            targetDurationMinutes: intent.targetDurationMinutes,
+            difficulty: intent.difficulty,
+            desiredFeatures: intent.desiredFeatures,
+            avoidFeatures: intent.avoidFeatures,
+            mustHaveResearchExperiences: intent.mustHaveResearchExperiences,
+            preferredResearchExperiences: intent.preferredResearchExperiences,
+            maximumElevationGainMeters: intent.maximumElevationGainMeters,
+            transportMode: intent.transportMode,
+            preferenceExplicitness: intent.preferenceExplicitness,
+            understanding: understanding
+        )
+    }
+
+    /// Drops the "suggested" label from a start or end the user has since replaced with a place
+    /// of their own, so their answer is never shown as Wanderful's suggestion.
+    static func keepingSuggestionsInUse(
+        _ understanding: IntentUnderstanding, start: String?, end: String?
+    ) -> IntentUnderstanding {
+        var understanding = understanding
+        if let suggested = understanding.suggestedStartInUse, !(start.map { sameText($0, suggested) } ?? false) {
+            understanding.suggestedStartInUse = nil
+        }
+        if let suggested = understanding.suggestedEndInUse, !(end.map { sameText($0, suggested) } ?? false) {
+            understanding.suggestedEndInUse = nil
+        }
+        return understanding
     }
 
     /// Decision table (no route kind picked):
@@ -2708,8 +2778,9 @@ private extension PlannerViewModel {
         let pickedKind = pinnedStart == nil ? (attemptRouteType ?? routeTypeChoice) : .loop
         let tripLength = attemptTripLength
         let choice = pickedKind ?? (tripLength == .multiDay ? .multiDay : nil)
-        let parsedIntent = Self.applying(choice, to: understoodIntent, pinnedStartName: pinnedStart?.name,
-                                         readsMultiDay: tripLength == nil)
+        let parsedIntent = Self.applyingStartSuggestion(to: Self.applying(
+            choice, to: understoodIntent, pinnedStartName: pinnedStart?.name, readsMultiDay: tripLength == nil
+        ))
         try ensureActive(attempt.id)
         let asksTripLength: Bool = if choice == nil, tripLength == nil,
             case .ask = Self.multiDayReading(for: understoodIntent) { true } else { false }
@@ -2718,7 +2789,7 @@ private extension PlannerViewModel {
         let wordsMadeItMultiDay = pickedKind == nil && tripLength != .dayRoute
             && (parsedIntent.routeType == .multiDay || asksTripLength)
         typedMultiDayOneDayIntent = wordsMadeItMultiDay && understoodIntent.routeType != .multiDay
-            ? understoodIntent : nil
+            ? Self.applyingStartSuggestion(to: understoodIntent) : nil
         let parserDebugInfo: IntentParserDebugInfo?
         if let debugProvider = intentParsingProvider as? any IntentParsingDebugProviding {
             parserDebugInfo = try? await withTimeout(

@@ -170,11 +170,12 @@ describe("intent understanding", () => {
     assert.equal(intent.understanding.summary, null);
     assert.deepEqual(intent.understanding.companions, ["dog"]);
     // The model's schema plus the fields the application derives from it. Bike fields
-    // exist only on biking intents, the day count only on multi-day intents.
+    // exist only on biking intents, the day count only on multi-day intents, a start
+    // suggestion only on requests that name an area but no start.
     const bikeFields = ["bikeType", "bikeAssist"];
     assert.deepEqual(
       Object.keys(intent).sort(),
-      [...intentJsonSchema.required, ...DERIVED_INTENT_FIELDS].filter((key) => ![...bikeFields, "durationDays"].includes(key)).sort()
+      [...intentJsonSchema.required, ...DERIVED_INTENT_FIELDS].filter((key) => ![...bikeFields, "durationDays", "startSuggestion"].includes(key)).sort()
     );
     const ride = await parseIntentEndpoint(
       { prompt: "Gravel-Runde ab Potsdam, 60 km", locale: "de" },
@@ -185,7 +186,7 @@ describe("intent understanding", () => {
     assert.equal(ride.bikeAssist, false);
     assert.deepEqual(
       Object.keys(ride).sort(),
-      [...intentJsonSchema.required, ...DERIVED_INTENT_FIELDS].filter((key) => key !== "durationDays").sort()
+      [...intentJsonSchema.required, ...DERIVED_INTENT_FIELDS].filter((key) => !["durationDays", "startSuggestion"].includes(key)).sort()
     );
   });
 });

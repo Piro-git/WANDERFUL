@@ -10,6 +10,7 @@
     "targetDistanceKm",
     "targetDurationMinutes",
     "durationDays",
+    "startSuggestion",
     "difficulty",
     "desiredFeatures",
     "avoidFeatures",
@@ -111,6 +112,50 @@
           "type": "number",
           "minimum": 2,
           "maximum": 30
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "startSuggestion": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "startLocationQuery",
+            "endLocationQuery",
+            "reason"
+          ],
+          "properties": {
+            "startLocationQuery": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "endLocationQuery": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
         },
         {
           "type": "null"

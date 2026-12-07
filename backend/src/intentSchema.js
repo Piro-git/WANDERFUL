@@ -71,6 +71,7 @@ export const intentJsonSchema = {
     "targetDistanceKm",
     "targetDurationMinutes",
     "durationDays",
+    "startSuggestion",
     "difficulty",
     "desiredFeatures",
     "avoidFeatures",
@@ -114,6 +115,24 @@ export const intentJsonSchema = {
     // an outing of one day or less. The app plans such a trip with its multi-day flow.
     durationDays: {
       anyOf: [{ type: "number", minimum: 2, maximum: 30 }, { type: "null" }]
+    },
+    // A start (and, for a journey or multi-day trip, an end) the model suggests when the user
+    // names only an area and no start. A suggestion, never the user's own place: the app shows
+    // it as suggested, and real research and routing check what is actually there.
+    startSuggestion: {
+      anyOf: [
+        {
+          type: "object",
+          additionalProperties: false,
+          required: ["startLocationQuery", "endLocationQuery", "reason"],
+          properties: {
+            startLocationQuery: { type: "string", maxLength: 160 },
+            endLocationQuery: { anyOf: [{ type: "string", maxLength: 160 }, { type: "null" }] },
+            reason: { anyOf: [{ type: "string", maxLength: 160 }, { type: "null" }] }
+          }
+        },
+        { type: "null" }
+      ]
     },
     difficulty: {
       anyOf: [
