@@ -127,6 +127,39 @@ final class IntentUnderstandingTests: XCTestCase {
         }
     }
 
+    func testAStartSuggestionIsDecodedBoundedAndNeverFailsTheReading() async throws {
+        let empty = """
+            {"summary": null, "mustVisitPlaces": [], "companions": [], "wishes": [],
+             "maximumDistanceKm": null, "maximumDurationMinutes": null, "maximumElevationGainMeters": null}
+            """
+        let suggestion = """
+            , "durationDays": 3, "startSuggestion": {"startLocationQuery": "Stadt Wehlen, Sächsische Schweiz",
+              "endLocationQuery": "Bad Schandau, Sächsische Schweiz", "reason": "Über die Bastei."}
+            """
+        let trip = try await parse(response: Self.response(start: "null", understanding: empty, extra: suggestion))
+        XCTAssertEqual(trip.understanding?.startSuggestion, IntentUnderstanding.StartSuggestion(
+            start: "Stadt Wehlen, Sächsische Schweiz", end: "Bad Schandau, Sächsische Schweiz", reason: "Über die Bastei."))
+        XCTAssertNil(trip.startLocationQuery, "The suggestion is no place the user wrote.")
+        XCTAssertNil(trip.understanding?.suggestedStartInUse, "Decoding alone uses nothing.")
+
+        let alone = try await parse(response: Self.response(start: "null", understanding: nil, extra: """
+            , "startSuggestion": {"startLocationQuery": "Keswick", "endLocationQuery": "keswick", "reason": null}
+            """))
+        XCTAssertEqual(alone.understanding?.startSuggestion,
+                       IntentUnderstanding.StartSuggestion(start: "Keswick", end: nil, reason: nil),
+                       "A suggestion reaches the planner without an understanding step; an end equal to the start is dropped.")
+
+        for value in ["null", "\"Keswick\"", "3", "{}", "[]", "{\"startLocationQuery\": 3}",
+                      "{\"startLocationQuery\": \"\"}", "{\"startLocationQuery\": \"\(String(repeating: "x", count: 161))\"}"] {
+            let intent = try await parse(response: Self.response(
+                start: "null", understanding: empty, extra: ", \"durationDays\": 3, \"startSuggestion\": \(value)"))
+            XCTAssertEqual(intent.understanding?.requestedDays, 3, value)
+            XCTAssertNil(intent.understanding?.startSuggestion, value)
+        }
+        let older = try await parse(response: Self.response(understanding: empty))
+        XCTAssertNil(older.understanding?.startSuggestion, "A backend without the field suggests nothing.")
+    }
+
     func testOlderBackendWithoutUnderstandingStillDecodes() async throws {
         let intent = try await parse(response: Self.response(understanding: nil))
         XCTAssertNil(intent.understanding)

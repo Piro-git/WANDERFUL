@@ -30,6 +30,9 @@ struct IntentUnderstandingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            if let suggestedPlacesText {
+                suggestedPlaces(suggestedPlacesText)
+            }
             if style == .results, !visibleChips.isEmpty {
                 Text(isGerman ? "Angefragt · nicht bestätigt" : "Requested · not verified")
                     .font(.caption)
@@ -60,6 +63,56 @@ struct IntentUnderstandingView: View {
         .accessibilityIdentifier("planning.understanding")
     }
 
+    /// The start (and end) Wanderful suggested because the request named only an area. Always
+    /// labelled as a suggestion, with how to choose another place.
+    private func suggestedPlaces(_ places: String) -> some View {
+        VStack(alignment: style == .planning ? .center : .leading, spacing: 4) {
+            Label(places, systemImage: "mappin.and.ellipse")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(theme.forest)
+                .multilineTextAlignment(style == .planning ? .center : .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if let reason = understanding.startSuggestion?.reason {
+                Text(reason)
+                    .font(.caption)
+                    .foregroundStyle(theme.inkSecondary)
+                    .multilineTextAlignment(style == .planning ? .center : .leading)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(isGerman
+                 ? "Vorschlag, weil du keinen Startort genannt hast. Nenne einen Ort, um woanders zu starten."
+                 : "Suggested because you named no start. Name a place to start somewhere else.")
+                .font(.caption2)
+                .foregroundStyle(theme.inkSecondary)
+                .multilineTextAlignment(style == .planning ? .center : .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: style == .planning ? .center : .leading)
+    }
+
+    /// "Vorgeschlagener Start: Stadt Wehlen · Ziel: Bad Schandau", names without the added area.
+    private var suggestedPlacesText: String? {
+        let start = understanding.suggestedStartInUse.map(Self.placeName)
+        let end = understanding.suggestedEndInUse.map(Self.placeName)
+        switch (start, end) {
+        case let (start?, end?):
+            return isGerman ? "Vorgeschlagen: Start \(start) · Ziel \(end)" : "Suggested: start \(start) · end \(end)"
+        case let (start?, nil):
+            return isGerman ? "Vorgeschlagener Start: \(start)" : "Suggested start: \(start)"
+        case let (nil, end?):
+            return isGerman ? "Vorgeschlagenes Ziel: \(end)" : "Suggested end: \(end)"
+        case (nil, nil):
+            return nil
+        }
+    }
+
+    private static func placeName(_ query: String) -> String {
+        let name = query.split(separator: ",", maxSplits: 1).first.map(String.init) ?? query
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? query : trimmed
+    }
+
     private struct Chip: Identifiable {
         let title: String
         let symbol: String
@@ -80,6 +133,10 @@ struct IntentUnderstandingView: View {
     private var accessibilityLabel: String {
         var parts = [isGerman ? "Verstanden" : "Understood"]
         if style == .planning, let summary = understanding.summary { parts.append(summary) }
+        if let suggestedPlacesText {
+            parts.append(suggestedPlacesText)
+            if let reason = understanding.startSuggestion?.reason { parts.append(reason) }
+        }
         parts += understanding.mustVisitPlaces.isEmpty ? [] : [(isGerman ? "Über: " : "Via: ") + understanding.mustVisitPlaces.joined(separator: ", ")]
         parts += understanding.companions.map(title(for:))
         parts += understanding.wishes

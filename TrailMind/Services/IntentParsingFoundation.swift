@@ -742,6 +742,33 @@ private struct RemoteAdventureIntentResponse: Decodable {
     // Optional, multi-day readings only: endpoints that are also a named trail ("Rennsteig").
     // The legacy fields keep main's reading; only the multi-day flow treats these as no place.
     let trailEndpoints: LenientTexts?
+    // Optional: present only when the user named an area but no start; older backends never send it.
+    let startSuggestion: LenientStartSuggestion?
+
+    /// A suggestion that must never fail the whole reading: anything malformed reads as absent.
+    struct LenientStartSuggestion: Decodable {
+        let value: IntentUnderstanding.StartSuggestion?
+
+        private struct Payload: Decodable {
+            let startLocationQuery: String
+            let endLocationQuery: String?
+            let reason: String?
+        }
+
+        init(from decoder: Decoder) throws {
+            guard let payload = try? decoder.singleValueContainer().decode(Payload.self),
+                  let start = RemoteUnderstanding.place(payload.startLocationQuery) else {
+                value = nil
+                return
+            }
+            let end = payload.endLocationQuery.flatMap(RemoteUnderstanding.place)
+            value = IntentUnderstanding.StartSuggestion(
+                start: start,
+                end: end.flatMap { $0.caseInsensitiveCompare(start) == .orderedSame ? nil : $0 },
+                reason: payload.reason.flatMap { RemoteUnderstanding.text($0, maximumLength: 160) }
+            )
+        }
+    }
 
     /// A value that must never fail the whole reading: anything but a number reads as absent.
     struct LenientNumber: Decodable {
@@ -776,7 +803,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
 
         func intentUnderstanding(bikeType: IntentUnderstanding.BikeType? = nil, bikeAssist: Bool? = nil,
                                  requestedDays: Int? = nil, routeShapeUnstated: Bool = false,
-                                 trailEndpoints: [String]? = nil) -> IntentUnderstanding {
+                                 trailEndpoints: [String]? = nil,
+                                 startSuggestion: IntentUnderstanding.StartSuggestion? = nil) -> IntentUnderstanding {
             IntentUnderstanding(
                 summary: Self.text(summary, maximumLength: 200),
                 mustVisitPlaces: Self.texts(mustVisitPlaces, count: 3, maximumLength: 80),
@@ -793,11 +821,17 @@ private struct RemoteAdventureIntentResponse: Decodable {
                 bikeAssist: bikeAssist,
                 requestedDays: requestedDays,
                 routeShapeUnstated: routeShapeUnstated,
-                trailEndpoints: Self.texts(trailEndpoints, count: 2, maximumLength: 80)
+                trailEndpoints: Self.texts(trailEndpoints, count: 2, maximumLength: 80),
+                startSuggestion: startSuggestion
             )
         }
 
-        private static func text(_ value: String?, maximumLength: Int) -> String? {
+        /// A suggested place name: cleaned like every other text, at most 160 characters.
+        static func place(_ value: String) -> String? {
+            text(value, maximumLength: 160)
+        }
+
+        static func text(_ value: String?, maximumLength: Int) -> String? {
             guard let value else { return nil }
             let cleaned = value.components(separatedBy: .controlCharacters).joined(separator: " ")
                 .replacingOccurrences(of: "[<>]", with: " ", options: .regularExpression)
@@ -864,8 +898,10 @@ private struct RemoteAdventureIntentResponse: Decodable {
     private func understandingValue(biking: Bool) -> IntentUnderstanding? {
         // Bounds and wholeness are checked on the Double first: Int(1e100) would trap.
         let requestedDays = MultiDayPromptReading.wholeDays(durationDays?.value)
-        // A day count alone still has to reach the planner, even without an understanding step.
-        let remote = understanding ?? (requestedDays == nil ? nil : RemoteUnderstanding(
+        let suggestion = startSuggestion?.value
+        // A day count or a suggested start alone still has to reach the planner, even without
+        // an understanding step.
+        let remote = understanding ?? (requestedDays == nil && suggestion == nil ? nil : RemoteUnderstanding(
             summary: nil, mustVisitPlaces: nil, companions: nil, wishes: nil, wishKinds: nil,
             requiredWishKinds: nil, namedTrails: nil, maximumDistanceKm: nil,
             maximumDurationMinutes: nil, maximumElevationGainMeters: nil
@@ -875,7 +911,8 @@ private struct RemoteAdventureIntentResponse: Decodable {
             bikeAssist: biking ? bikeAssist : nil,
             requestedDays: requestedDays,
             routeShapeUnstated: routeType == nil,
-            trailEndpoints: trailEndpoints?.values
+            trailEndpoints: trailEndpoints?.values,
+            startSuggestion: suggestion
         )
     }
 
