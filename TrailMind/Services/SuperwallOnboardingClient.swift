@@ -26,6 +26,9 @@ enum SuperwallConfiguration {
             ?? .systemDefault
         let isGerman = language == .german
         let options = SuperwallOptions()
+        // The route offer needs store access, not analytics or install attribution.
+        // Set this before the first configure call, including native onboarding.
+        options.eventTrackingBehavior = .none
         options.paywalls.restoreFailed.title = isGerman ? "Kein Abo gefunden" : "No subscription found"
         options.paywalls.restoreFailed.message = isGerman
             ? "Für deine Apple-ID wurde kein aktives Abo gefunden."

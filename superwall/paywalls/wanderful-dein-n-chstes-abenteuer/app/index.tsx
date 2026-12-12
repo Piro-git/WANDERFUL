@@ -33,12 +33,12 @@ function num(value: unknown): number | undefined {
 
 /** The three outcomes under the hero, in the order of the user's pain: planning, fit, on the trail. */
 const OUTCOMES = [
-  { key: "minute", Icon: RoutesIcon },
+  { key: "request", Icon: RoutesIcon },
   { key: "fit", Icon: FitIcon },
   { key: "track", Icon: GuidanceIcon },
 ] as const;
 
-type Notice = { tone: "info" | "problem"; message: string };
+type Notice = { tone: "info" | "problem"; message: string; missingPriceFor?: ProductReference };
 
 export default function Index() {
   const { t, locale } = useTranslation();
@@ -46,14 +46,15 @@ export default function Index() {
   // With a large text size the fine print scrolls with the page, so the pinned CTA never fills the screen.
   const largeText = textScale(device) > LARGE_TEXT_SCALE;
   const { getProduct } = useProducts();
-  const { purchase } = usePurchase();
-  const { restore, openUrl } = useActions();
+  const { purchase, isPurchasing } = usePurchase();
+  const { restore, openUrl, requestCallback, close } = useActions();
   const { eligible } = useIntroductoryOffer();
   const haptics = useHaptics();
   // The SDK preloads paywalls hidden; the entrance waits for the paywall to be shown.
   const opened = useSuperwallSnapshot().paywall !== undefined;
 
   const [selected, setSelected] = React.useState<ProductReference>("annual");
+  const [retrying, setRetrying] = React.useState(false);
   const [notice, setNotice] = React.useState<Notice>();
 
   const lang = locale?.toLowerCase().startsWith("de") ? "de" : "en";
@@ -101,10 +102,11 @@ export default function Index() {
   const trialDaysRaw = num(annual?.variables.trialPeriodDays);
   const trialDays = trialDaysRaw !== undefined && trialDaysRaw > 0 ? Math.round(trialDaysRaw) : undefined;
   // The store decides eligibility; until it answers, nothing promises a trial.
-  const annualTrial = eligible === true ? trialDays : undefined;
+  const annualTrial = annualPrice && eligible === true ? trialDays : undefined;
   const showTrial = selected === "annual" && annualTrial !== undefined;
 
   const savings = (() => {
+    if (!annualPrice || !weeklyPrice) return undefined;
     const a = num(annual?.variables.rawPrice);
     const w = num(weekly?.variables.rawPrice);
     if (a === undefined || w === undefined || a <= 0 || w <= 0) return undefined;
@@ -126,24 +128,41 @@ export default function Index() {
 
   // ---- CTA and the terms under it, for the selected plan ----
   const selectedPrice = selected === "annual" ? annualPrice : weeklyPrice;
+  const showNotice = notice && (!notice.missingPriceFor || (notice.missingPriceFor === selected && !selectedPrice));
   const period = t(selected === "annual" ? "period.year" : "period.week");
-  const cta = showTrial
-    ? t(`cta.trial_${plural(annualTrial)}`, { days: annualTrial })
-    : selectedPrice
-      ? t(selected === "annual" ? "cta.annual" : "cta.weekly", { price: selectedPrice })
-      : t("cta.bare");
-  const terms = [
-    showTrial
-      ? selectedPrice
-        ? t(`legal.trial_${plural(annualTrial)}`, { days: annualTrial, price: selectedPrice, period })
-        : t(`legal.trialUnpriced_${plural(annualTrial)}`, { days: annualTrial })
-      : selectedPrice
-        ? t("legal.priced", { price: selectedPrice, period })
-        : undefined,
-    t("legal.renewal"),
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const cta = !selectedPrice
+    ? t("cta.retry")
+    : showTrial
+      ? t(`cta.trial_${plural(annualTrial)}`, { days: annualTrial })
+      : t(selected === "annual" ? "cta.annual" : "cta.weekly", { price: selectedPrice });
+  const terms = selectedPrice
+    ? [
+        showTrial
+          ? t(`legal.trial_${plural(annualTrial)}`, { days: annualTrial, price: selectedPrice, period })
+          : t("legal.priced", { price: selectedPrice, period }),
+        t("legal.renewal"),
+      ].join(" ")
+    : t("plans.retryHint");
+
+  // Product data updates automatically. For a stalled request the native host
+  // can register the same gated route again after this presentation closes.
+  const retryPrices = async () => {
+    if (retrying || isPurchasing) return;
+    setRetrying(true);
+    setNotice(undefined);
+    try {
+      const result = await requestCallback("wanderful_retry_prices");
+      if (result.status === "success") {
+        close();
+        return;
+      }
+    } catch {
+      // Older hosts may not have a retry callback.
+    } finally {
+      setRetrying(false);
+    }
+    setNotice({ tone: "problem", message: t("plans.reopen"), missingPriceFor: selected });
+  };
 
   const choose = (reference: ProductReference) => {
     if (reference !== selected) haptics.selection();
@@ -151,6 +170,7 @@ export default function Index() {
   };
 
   const buy = async () => {
+    if (!selectedPrice || retrying || isPurchasing) return;
     haptics.light();
     setNotice(undefined);
     // Never a loading state: the store sheet is the feedback.
@@ -211,7 +231,7 @@ export default function Index() {
           badge={savings !== undefined ? t("plans.save", { percent: savings }) : undefined}
           price={annualPrice ? t("plans.perYear", { price: annualPrice }) : t("plans.unpriced")}
           priced={annualPrice !== undefined}
-          detail={annualDetail}
+          detail={annualPrice ? annualDetail : undefined}
           onSelect={() => choose("annual")}
         />
         <PlanRow
@@ -223,13 +243,11 @@ export default function Index() {
         />
       </div>
 
-      {showTrial ? (
+      {showTrial && annualPrice ? (
         <ol className="timeline" aria-label={t("timeline.label")}>
           <li>{t("timeline.today")}</li>
           <li>
-            {annualPrice
-              ? t("timeline.charge", { days: annualTrial, price: annualPrice })
-              : t("timeline.chargeBare", { days: annualTrial })}
+            {t("timeline.charge", { days: annualTrial, price: annualPrice })}
           </li>
         </ol>
       ) : null}
@@ -237,12 +255,18 @@ export default function Index() {
       {largeText ? <p className="legal">{terms}</p> : null}
 
       <div className="actions">
-        {notice ? (
+        {showNotice ? (
           <p className="notice" role="status" data-tone={notice.tone}>
             {notice.message}
           </p>
         ) : null}
-        <button type="button" className="button" onClick={buy}>
+        <button
+          key={selectedPrice ? "purchase" : "retry"}
+          type="button"
+          className="button"
+          disabled={retrying || isPurchasing}
+          onClick={selectedPrice ? buy : retryPrices}
+        >
           {cta}
         </button>
         {largeText ? null : <p className="legal">{terms}</p>}

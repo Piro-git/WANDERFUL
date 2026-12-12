@@ -21,6 +21,7 @@ final class RouteAccessGate {
     enum PresentationResult {
         case granted
         case dismissed
+        case retryPrices
         case unavailable
     }
 
@@ -101,6 +102,9 @@ final class RouteAccessGate {
                 onGranted()
             case .dismissed:
                 break
+            case .retryPrices:
+                // The user explicitly requested another presentation. Never start a purchase.
+                self.open(route, onGranted: onGranted)
             case .unavailable:
                 if paywall.hasActiveEntitlement() {
                     onGranted()
@@ -170,11 +174,21 @@ final class RouteAccessGate {
     }
 
     #if canImport(SuperwallKit)
+    private final class PriceRetry {
+        var requested = false
+    }
+
     private static var superwallPaywall: Paywall {
         Paywall(
             hasActiveEntitlement: { hasActiveSuperwallEntitlement() },
             register: { route, freeRouteUsed, complete in
                 let handler = PaywallPresentationHandler()
+                let retry = PriceRetry()
+                handler.onCustomCallback { callback in
+                    guard callback.name == "wanderful_retry_prices" else { return .failure() }
+                    await MainActor.run { retry.requested = true }
+                    return .success()
+                }
                 // The SDK delivers presentation callbacks on the main queue, in order.
                 handler.onError { _ in
                     MainActor.assumeIsolated { complete(.unavailable) }
@@ -187,7 +201,8 @@ final class RouteAccessGate {
                             complete(.unavailable)
                         } else if result == .declined, info.featureGatingBehavior == .gated,
                                   info.closeReason != .forNextPaywall {
-                            complete(.dismissed)
+                            // Wait until the old paywall has closed before requesting a fresh one.
+                            complete(retry.requested ? .retryPrices : .dismissed)
                         }
                     }
                 }

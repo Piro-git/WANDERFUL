@@ -9,7 +9,7 @@ reduced V1). Their evidence rules still apply.
 
 ## Owner decision
 
-| Feature | V1 | Today in Release (`Shared.xcconfig`, `release-contract.json`) |
+| Feature | V1 | Today in Release (`Shared.xcconfig`, `ResearchDeployment.xcconfig` flowing into Release) |
 | --- | --- | --- |
 | AI planning (Gemini via backend) | **In** | Off: `RESEARCH_GUIDED_PLANNING_ENABLED`/`REMOTE_INTENT_ENABLED` false, `PRODUCTION_BACKEND_BASE_URL` empty |
 | Payments (subscription) | **In** | Off: `SUPERWALL_ENABLED`/`MONETIZATION_ENABLED` false, keys and product IDs empty |
@@ -40,8 +40,9 @@ requires, among others:
   App Attest App ID prefix/bundle/versions and the 24-hour cost windows.
 - `PERSONAL_TEST_ENABLED` off for the public lane.
 
-App side: set `PRODUCTION_BACKEND_BASE_URL` and `PRODUCTION_RESEARCH_ENABLED=true`
-(`ResearchDeployment.xcconfig`), then update `scripts/release-contract.json`.
+App side: after HTTPS and App Attest verification, update the deployment
+manifest and regenerate the app configuration. The release contract describes the
+required launch build, while the checked-in defaults stay disabled.
 
 Open engineering issues on `main`:
 
@@ -80,9 +81,7 @@ Gates:
   `MONETIZATION_ENABLED` false (it conflicts with `SUPERWALL_ENABLED`).
 - Create the subscription group and products in App Store Connect; Paid Apps
   Agreement, tax and banking active.
-- Superwall path: add "Restore purchases" and "Manage subscription" outside the
-  paywall (Profile). Today they exist only in `PremiumPaywallView`, which the
-  Superwall path does not use.
+- Verify Restore purchases and Manage subscription under Profile on TestFlight.
 - Paywall shows price, period, trial terms, Terms of Use (EULA) and Privacy links
   (Guideline 3.1.2).
 - Decide offline behavior: `RouteAccessGate` currently refuses to open a route when
@@ -139,8 +138,9 @@ not admissible for public load (`docs/handoffs/route-weather-fleet-20260930.md`)
   lists it only while `ROUTE_WEATHER_ENABLED` is on.
 - `routeWeatherAvailable` now depends only on `ROUTE_WEATHER_ENABLED`, not on the
   backend. The flag stays `false` in tracked configuration until the paid team's
-  App ID has the WeatherKit capability and App Service enabled; the Debug and
-  Release entitlements already request `com.apple.developer.weatherkit`. The free
+  App ID has the WeatherKit capability and App Service enabled. Debug requests
+  `com.apple.developer.weatherkit`. Restore it in Release only with matching
+  provisioning and updated release checks. The free
   Personal Team lane cannot use WeatherKit.
 - Open review point before switching on: the tile shows a temperature range and
   rain or wind from WeatherKit without the Apple Weather mark; the mark and legal

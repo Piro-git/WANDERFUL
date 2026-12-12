@@ -72,13 +72,24 @@ enum TrailMindAboutContent {
         )
     ]
 
-    /// Lists the weather flow only while route weather is switched on, so About never
-    /// describes a request the app does not make.
     static var dataFlowItems: [TrailMindAboutItem] {
-        TrailMindBackendConfiguration.routeWeatherEnabled()
-            ? allDataFlowItems
-            : allDataFlowItems.filter { $0.id != routeWeatherDataFlowID }
+        dataFlowItems(
+            weather: TrailMindBackendConfiguration.routeWeatherEnabled(),
+            subscriptions: SuperwallConfiguration.publicAPIKey() != nil
+        )
     }
+
+    static func dataFlowItems(weather: Bool, subscriptions: Bool) -> [TrailMindAboutItem] {
+        allDataFlowItems.filter { item in
+            switch item.id {
+            case routeWeatherDataFlowID: weather
+            case subscriptionDataFlowID: subscriptions
+            default: true
+            }
+        }
+    }
+
+    static let subscriptionDataFlowID = "about.data.subscriptions"
 
     static let routeWeatherDataFlowID = "about.data.weather"
 
@@ -132,6 +143,12 @@ enum TrailMindAboutContent {
             symbol: "waveform.and.mic"
         ),
         TrailMindAboutItem(
+            id: subscriptionDataFlowID,
+            title: "Premium purchases",
+            detail: "Apple handles payment. Superwall uses a random user ID, device details and purchase information to show offers and check access. The offer uses route stats and a simplified outline without coordinates or place names. Superwall event analytics are off.",
+            symbol: "creditcard"
+        ),
+        TrailMindAboutItem(
             id: "about.data.appAttest",
             title: "Request protection",
             detail: "Apple App Attest helps protect backend requests. Its key identifier is stored in the device Keychain. Wanderful's backend keeps an app-scoped installation record and stores a one-way hash of the request connection source for rate limiting. This is not a Wanderful account and is not used for tracking.",
@@ -140,7 +157,7 @@ enum TrailMindAboutContent {
     ]
 
     static let dataFlowFooter =
-        "Wanderful currently has no user accounts, cloud sync, advertising or analytics."
+        "Wanderful has no user accounts, cloud sync or advertising."
 
     static let planningBoundaryItems = [
         TrailMindAboutItem(

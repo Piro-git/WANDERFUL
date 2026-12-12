@@ -262,7 +262,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         )
         XCTAssertTrue(
             app.staticTexts[
-                "Wanderful hat derzeit keine Nutzerkonten, keine Cloud-Synchronisation, keine Werbung und keine Analysedienste."
+                "Wanderful hat keine Nutzerkonten, keine Cloud-Synchronisation und keine Werbung."
             ].exists
         )
         privacy.tap()

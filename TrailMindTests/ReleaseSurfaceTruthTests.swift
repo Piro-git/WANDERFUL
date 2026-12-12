@@ -154,6 +154,12 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(plist.contains("<key>ROUTE_WEATHER_ENABLED</key>\n\t<string>$(ROUTE_WEATHER_ENABLED)</string>"))
         let development = try String(contentsOf: repository.appendingPathComponent("Configuration/Development.xcconfig"), encoding: .utf8)
         XCTAssertTrue(development.contains("ROUTE_WEATHER_ENABLED = false"))
+        let entitlementData = try Data(contentsOf: repository.appendingPathComponent("TrailMind/TrailMindRelease.entitlements"))
+        let entitlements = try XCTUnwrap(
+            PropertyListSerialization.propertyList(from: entitlementData, format: nil) as? [String: Any]
+        )
+        XCTAssertNil(entitlements["com.apple.developer.weatherkit"])
+        XCTAssertEqual(entitlements["com.apple.developer.devicecheck.appattest-environment"] as? String, "production")
         // While weather is off, About does not describe the WeatherKit request.
         XCTAssertFalse(TrailMindBackendConfiguration.routeWeatherEnabled())
         XCTAssertFalse(TrailMindAboutContent.dataFlowItems.contains { $0.id == TrailMindAboutContent.routeWeatherDataFlowID })

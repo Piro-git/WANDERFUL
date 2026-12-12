@@ -33,7 +33,25 @@ scripts/verify-release-artifact.sh distribution-signed-archive /path/to/TrailMin
 
 `simulator-app` checks Release composition without claiming device signing or App Store readiness. `distribution-signed-archive` is intentionally stricter: it accepts only a device archive that is already signed with Apple Distribution and an App Store distribution profile. It is not a verifier for the standard raw automatic-signing archive that Xcode may re-sign during export/upload. That normal export/upload path still requires separate Apple-team evidence.
 
-Current local evidence:
+### V1 submission configuration (2026-12-12)
+
+Both modes reject the current prelaunch defaults. A successful build alone
+does not qualify for submission. For a candidate, verify these checks.
+
+- `feature_flag_contract` requires only `REMOTE_INTENT_ENABLED`,
+  `RESEARCH_GUIDED_PLANNING_ENABLED` and `SUPERWALL_ENABLED` on.
+- `service_configuration_contract` pins the production backend URL and keeps
+  account services and the separate native StoreKit catalog empty.
+- `production_backend_identity` looks for the expected hostname in executable
+  strings. This is a consistency check. Verify the generated configuration with
+  `node backend/scripts/configure-research-app.js --check` and test a real request
+  using production App Attest on TestFlight.
+- `monetization_configuration_contract` checks the public Superwall key format.
+  Confirm the actual app, products and campaign with a sandbox purchase and restore.
+- `entitlement_contract` rejects a WeatherKit entitlement while the feature is off.
+  Before enabling weather, update both the contract and the entitlement checks.
+
+Historical evidence (July 2026, before these gates):
 
 - verifier self-tests: 22 isolated adversarial cases plus stale-report recovery passed;
 - fresh Release Simulator app: 36 checks passed, 0 failed;

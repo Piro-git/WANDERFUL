@@ -290,6 +290,7 @@ make_info_plist() {
     }
     + $c.feature_flags
     + $c.service_configuration
+    + {SUPERWALL_API_KEY: "pk_synthetic_fixture_123"}
     + $c.public_link_configuration
   ' > "$output_path"
   plutil -convert xml1 "$output_path"
@@ -318,6 +319,7 @@ make_app_fixture() {
     "$CONTRACT" > "$app_path/swift-crypto_Crypto.bundle/PrivacyInfo.xcprivacy"
   plutil -convert xml1 "$app_path/swift-crypto_Crypto.bundle/PrivacyInfo.xcprivacy"
   print -r -- 'SYNTHETIC WANDERFUL RELEASE EXECUTABLE' > "$app_path/TrailMind"
+  print -r -- 'backend-zeta-amber-69.vercel.app' >> "$app_path/TrailMind"
   jq -r '.required_binary_markers[]' "$CONTRACT" >> "$app_path/TrailMind"
   jq -r '.monetization.required_binary_markers[]' "$CONTRACT" >> "$app_path/TrailMind"
   chmod +x "$app_path/TrailMind"
@@ -492,10 +494,47 @@ wrong_backend_app="$(clone_simulator_fixture wrong-backend)"
 expect_status 1 "$VERIFIER" simulator-app "$wrong_backend_app"
 assert_report '.final_status == "failed" and (.failed_check_ids | index("service_configuration_contract") != null)'
 
-enabled_research_app="$(clone_simulator_fixture enabled-research)"
-/usr/libexec/PlistBuddy -c 'Set :RESEARCH_GUIDED_PLANNING_ENABLED true' "$enabled_research_app/Info.plist"
-expect_status 1 "$VERIFIER" simulator-app "$enabled_research_app"
-assert_report '.final_status == "failed" and (.failed_check_ids | index("feature_flag_contract") != null)'
+# Reproduce the off-by-default build even with otherwise valid distribution signing.
+cp "$archive_app/Info.plist" "$work_directory/launch.plist"
+for flag in REMOTE_INTENT_ENABLED RESEARCH_GUIDED_PLANNING_ENABLED SUPERWALL_ENABLED; do
+  plutil -replace "$flag" -string false "$archive_app/Info.plist"
+done
+plutil -replace INTENT_BACKEND_BASE_URL -string "" "$archive_app/Info.plist"
+plutil -replace SUPERWALL_API_KEY -string "" "$archive_app/Info.plist"
+expect_status 1 "$VERIFIER" distribution-signed-archive "$archive_path"
+assert_report '
+  (.failed_check_ids | index("feature_flag_contract") != null) and
+  (.failed_check_ids | index("service_configuration_contract") != null) and
+  (.failed_check_ids | index("monetization_configuration_contract") != null)
+'
+mv "$work_directory/launch.plist" "$archive_app/Info.plist"
+
+# A safe, unconfigured development baseline must never pass as a launch candidate.
+for flag in REMOTE_INTENT_ENABLED RESEARCH_GUIDED_PLANNING_ENABLED SUPERWALL_ENABLED; do
+  disabled_app="$(clone_simulator_fixture "disabled-${flag}")"
+  /usr/libexec/PlistBuddy -c "Set :${flag} false" "$disabled_app/Info.plist"
+  expect_status 1 "$VERIFIER" simulator-app "$disabled_app"
+  assert_report '.failed_check_ids | index("feature_flag_contract") != null'
+done
+
+for value in "" "pk_your_value" "sk_invalid" "pk_bad key"; do
+  invalid_sdk_app="$(clone_simulator_fixture "bad-sdk-${command_counter}")"
+  plutil -replace SUPERWALL_API_KEY -string "$value" "$invalid_sdk_app/Info.plist"
+  expect_status 1 "$VERIFIER" simulator-app "$invalid_sdk_app"
+  assert_report '.failed_check_ids | index("monetization_configuration_contract") != null'
+done
+
+missing_host_app="$(clone_simulator_fixture missing-host)"
+sed -i '' '/backend-zeta-amber-69/d' "$missing_host_app/TrailMind"
+expect_status 1 "$VERIFIER" simulator-app "$missing_host_app"
+assert_report '.failed_check_ids | index("production_backend_identity") != null'
+
+weather_entitlements="${work_directory}/weather.plist"
+cp "$archive_entitlements" "$weather_entitlements"
+/usr/libexec/PlistBuddy -c 'Add :com.apple.developer.weatherkit bool true' "$weather_entitlements"
+expect_status 1 env TRAILMIND_RELEASE_STUB_ARCHIVE_ENTITLEMENTS="$weather_entitlements" \
+  "$VERIFIER" distribution-signed-archive "$archive_path"
+assert_report '.failed_check_ids | index("entitlement_contract") != null'
 
 # Account UI must never be accidentally enabled by a build-setting override.
 for account_flag in WANDERFUL_ACCOUNT_ENABLED WANDERFUL_APPLE_SIGN_IN_ENABLED ROUTE_WEATHER_ENABLED; do

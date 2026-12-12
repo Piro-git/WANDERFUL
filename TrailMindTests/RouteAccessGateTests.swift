@@ -53,6 +53,23 @@ final class RouteAccessGateTests: XCTestCase {
         XCTAssertFalse(gate.isPresenting)
     }
 
+    func testPriceRetryPresentsSameRouteWithoutUnlockingOrClaimingAnotherRoute() {
+        let paywall = PaywallStub()
+        let gate = paywall.makeGate()
+        let opened = Counter()
+        let route = TestRouteFixtures.luneburgLoop
+        gate.open(route) { opened.value += 1 }
+        paywall.attempts[0].complete(.retryPrices)
+        paywall.attempts[0].complete(.granted)
+        XCTAssertEqual(paywall.attempts.map(\.routeID), [route.id, route.id])
+        XCTAssertTrue(paywall.attempts.allSatisfy(\.freeRouteUsed))
+        XCTAssertEqual(opened.value, 0)
+        XCTAssertTrue(gate.isPresenting)
+        paywall.attempts[1].complete(.dismissed)
+        XCTAssertFalse(gate.isPresenting)
+        XCTAssertEqual(opened.value, 0)
+    }
+
     func testUnavailablePaywallKeepsRouteClosedAndRetriesOriginalRequest() {
         let paywall = PaywallStub()
         let gate = paywall.makeGate()

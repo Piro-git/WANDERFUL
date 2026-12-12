@@ -7,6 +7,21 @@ import XCTest
 // GPXExporterTests, BackendRouteClientTests and AppAttestServiceTests.
 @MainActor
 final class PrivacyReleaseContentTests: XCTestCase {
+    func testSubscriptionDisclosureFollowsConfigurationAndDisablesSDKEvents() throws {
+        let id = TrailMindAboutContent.subscriptionDataFlowID
+        let disabled = TrailMindAboutContent.dataFlowItems(weather: true, subscriptions: false)
+        XCTAssertFalse(disabled.contains { $0.id == id })
+        let enabled = TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: true)
+        let disclosure = try XCTUnwrap(enabled.first { $0.id == id })
+        for term in ["Superwall", "purchase information", "outline", "event analytics are off"] {
+            XCTAssertTrue(disclosure.detail.contains(term))
+        }
+        XCTAssertFalse(TrailMindAboutContent.dataFlowFooter.contains("analytics"))
+        #if canImport(SuperwallKit)
+        XCTAssertEqual(SuperwallConfiguration.options().eventTrackingBehavior, .none)
+        #endif
+    }
+
     func testDisclosureCoversResearchPlanningBeyondLocalIntentParsing() throws {
         let client = try source(relativePath: "TrailMind/Services/OutdoorAdventurePlanningClient.swift")
         XCTAssertTrue(client.contains("api/llm-plan-route"))
