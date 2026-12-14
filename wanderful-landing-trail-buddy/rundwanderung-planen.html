@@ -9,9 +9,15 @@
   <article>
     <header class="intro">
       <h1>Rundwanderung planen: nach Strecke und Höhenmetern</h1>
-      <p class="lead">Wähle einen Startpunkt, leg einen Streckenbereich und eine Höhenmeter-Grenze fest und prüfe die Route dann an allen drei Vorgaben. Das Beispiel am Eibsee zeigt, wie du deine Wünsche mit dem vergleichst, was die Karte hergibt.</p>
-      <p class="note">Von <a href="/support" rel="author">Wanderful</a> · <a href="#route-method">So haben wir das Beispiel geprüft</a></p>
+      <p class="lead">Rechne deine verfügbare Zeit in Strecke und Höhenmeter um, leg den genauen Punkt fest, zu dem du zurückwillst, und vergleiche von dort mehrere Runden. Wir haben vier Routen ab demselben Punkt am Eibsee berechnet. Zwei sind echte Rundwege. Eine führt auf demselben Weg zurück.</p>
+      <p class="note">Von <a href="/support" rel="author">Wanderful</a> · Routen berechnet am <time datetime="2026-12-14">14. Dezember 2026</time> · <a href="#route-method">So haben wir geprüft</a></p>
     </header>
+
+    <nav class="toc" aria-label="In diesem Ratgeber">
+      <a href="#time-table">Welche Runde passt in deine Zeit?</a>
+      <a href="#same-start">Vier Routen ab einem Start</a>
+      <a href="#compare">Was tun, wenn die Route nicht passt?</a>
+    </nav>
 
     <section aria-labelledby="start">
       <h2 id="start">1. Wähle den Punkt, zu dem du zurückkehren willst</h2>
@@ -25,8 +31,50 @@
       <p>Die Höhenmeter im Aufstieg sind die Summe aller Anstiege. Eine Rundtour endet auf der Höhe des Starts und kann trotzdem viele Höhenmeter haben. Im Höhenprofil siehst du, wo die Anstiege liegen. Dieselbe Summe fühlt sich bei einem langen Anstieg anders an als bei mehreren kurzen Hügeln.</p>
     </section>
 
+    <section aria-labelledby="time-table">
+      <h2 id="time-table">Wie lang darf die Runde für deine Zeit sein?</h2>
+      <p>Such deine verfügbare Zeit in der Tabelle und lies Strecke und Höhenmeter ab. Mit drei Stunden inklusive Pause ist eine 10-km-Runde mit 100 Höhenmetern schon knapp. Eine 8-km-Runde mit 600 Höhenmetern dauert länger als eine 15-km-Runde mit 100 Höhenmetern.</p>
+      <div class="table-scroll" role="region" aria-labelledby="time-caption" tabindex="0">
+        <table>
+          <caption id="time-caption">Geschätzte Gehzeit in Stunden und Minuten, ohne Pausen</caption>
+          <thead><tr><th scope="col">Länge der Runde</th><th scope="col">100 Hm</th><th scope="col">300 Hm</th><th scope="col">600 Hm</th></tr></thead>
+          <tbody>
+          <tr><th scope="row">6 km</th><td>1:45</td><td>2:20</td><td>3:55</td></tr>
+          <tr><th scope="row">8 km</th><td>2:15</td><td>2:50</td><td>4:10</td></tr>
+          <tr><th scope="row">10 km</th><td>2:45</td><td>3:20</td><td>4:25</td></tr>
+          <tr><th scope="row">12 km</th><td>3:15</td><td>3:50</td><td>4:40</td></tr>
+          <tr><th scope="row">15 km</th><td>4:00</td><td>4:35</td><td>5:20</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Gerechnet haben wir nach der <a href="https://www.alpenverein.de/artikel/tourenplanung-so-planst-du-deine-bergwanderung_33b4c02b-bb81-492e-be09-8213b2d00649">Faustregel des Deutschen Alpenvereins</a>: pro Stunde 4 km in der Ebene, 300 Höhenmeter im Aufstieg und 500 im Abstieg. Nimm den größeren Wert aus Streckenzeit und Höhenzeit und addiere die Hälfte des kleineren. Der Alpenverein rechnet Auf- und Abstieg einzeln. Wir haben die Regel einmal auf die ganze Runde angewendet, also nimm das Ergebnis als ersten Richtwert. Plane etwa alle zwei Stunden 15 Minuten Pause dazu.</p>
+    </section>
+
+    <section aria-labelledby="same-start">
+      <h2 id="same-start">Vier Routen ab demselben Start</h2>
+      <p>Alle vier beginnen und enden am selben Punkt am Ostufer des Eibsees. Geändert haben wir nur die Orte, über die sie führen. Die letzte Spalte zeigt, welcher Teil der Route über einen Weg führt, den du schon gegangen bist.</p>
+      <div class="table-scroll" role="region" aria-labelledby="same-caption" tabindex="0">
+        <table>
+          <caption id="same-caption">Berechnet mit BRouter auf OpenStreetMap-Wegen</caption>
+          <thead><tr><th scope="col">Route</th><th scope="col">Strecke</th><th scope="col">Aufstieg</th><th scope="col">Gehzeit</th><th scope="col">Wiederholt</th></tr></thead>
+          <tbody>
+          <tr><th scope="row">Um den See</th><td>7,3 km</td><td>99 Hm</td><td>2:05</td><td>2 %</td></tr>
+          <tr><th scope="row">Über Badersee</th><td>6,7 km</td><td>270 Hm</td><td>2:25</td><td>50 %</td></tr>
+          <tr><th scope="row">Über Grainau</th><td>8,7 km</td><td>302 Hm</td><td>3:00</td><td>30 %</td></tr>
+          <tr><th scope="row">Über Hammersbach</th><td>12,1 km</td><td>428 Hm</td><td>4:10</td><td>1 %</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>Die kürzeste Route dauert länger als die Seerunde.</strong> Über den Badersee sparst du 600 m Strecke, steigst aber 171 m mehr auf. Das kostet rund 20 Minuten.</li>
+        <li><strong>Die Badersee-Route ist keine Runde.</strong> Start und Ziel sind gleich, trotzdem gehst du denselben Weg hin und zurück.</li>
+        <li><strong>Mit mehr Strecke wurde daraus ein Rundweg.</strong> Über Hammersbach fand der Planer einen anderen Rückweg, und nur noch 1 % wiederholt sich. Dafür bist du doppelt so lange unterwegs wie um den See.</li>
+      </ul>
+      <p>Läuft deine Runde zu viel doppelt, nimm einen Ort seitlich des direkten Rückwegs dazu. Wird sie dadurch zu lang, verschiebe lieber den Start.</p>
+    </section>
+
     <section aria-labelledby="example-title">
-      <h2 id="example-title">Durchgerechnetes Beispiel am Eibsee</h2>
+      <h2 id="example-title">Prüfe eine Runde an deiner Anfrage</h2>
       <div class="example">
         <div>
           <h3>Beispielanfrage an Wanderful</h3>
