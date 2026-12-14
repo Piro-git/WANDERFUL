@@ -54,13 +54,13 @@ Status: idea, draft ready, sent (date, only when the owner says so), answered, l
 >
 > Hi Matt,
 >
-> Your piece on point to point vs circular walks defines a circular walk as one that starts and finishes in the same place. We calculated four routes from one point on the Eibsee in Bavaria, and one of them shows an awkward edge case.
+> Your piece on point to point vs circular walks defines a circular walk as one that starts and finishes in the same place. We calculated four routes from one point on the Eibsee in Bavaria, and one is an awkward edge case.
 >
-> It's 6.7 km, starts and finishes at the same spot, and 50% of it repeats ground already walked. On the map it's really an out-and-back. Adding one more village made it 12.1 km and cut the repeat to 1%, at about 4:10 instead of 2:25 walking time.
+> It's 6.7 km, starts and finishes at the same spot, and 50% of it repeats ground already walked. It's really an out-and-back. Adding one more village made it 12.1 km and cut the repeat to 1%, at about 4:10 instead of 2:25 walking time.
 >
 > The table and method are here: https://getwanderful.app/guides/plan-a-loop-hike
 >
-> These are BRouter calculations on OpenStreetMap paths; we haven't walked them. I should also say that we make Wanderful, a hiking app that isn't released yet.
+> These are BRouter calculations on OpenStreetMap paths; we haven't walked them. Full disclosure: we make Wanderful, a hiking app that isn't released yet.
 >
 > Would the example be useful to your readers? You're welcome to use the numbers with a credit.
 >
