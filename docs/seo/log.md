@@ -2,6 +2,11 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-14 · Automatic publishing prepared
+
+- Owner decision: guides may go live without approval after independent review, 18 hours to object and a passed `merge_gate.py`. The owner still approves the first two new PRs. Rules are in the playbook.
+- New review agent Wed and Fri 08:00; the index guard moved to 09:00 so it sees the merge.
+
 ## 2026-12-14 · Outreach, first run
 
 - No confirmed mention of Wanderful yet. Five targets added, five parked, two drafts ready (Wandermagazin, Bondringo). Both use the live loop guide; every number was compared with the live pages. Nothing was sent.
