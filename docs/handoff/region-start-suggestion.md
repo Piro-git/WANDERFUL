@@ -1,8 +1,8 @@
 # Task handoff: suggested start for area-only requests
 
 - Task / branch: region start suggestion / `codex/region-start-suggestion` (from `origin/main` 489a414)
-- Status: implemented and locally checked (backend + app), draft PR #87. Live check with the real
-  intent model still open (see "Open").
+- Status: merged into `main` (PR #87, merge `7553371`), live in production and checked with the
+  real intent model (see "Live check").
 - Last writer: local Mac session (2026-12-07)
 - Goal: owner report 2026-12-07. "Ich möchte in der Sächsischen Schweiz mit ein paar Freunden
   wandern gehen, am besten 3 Tage oder so" asked for a start (and then an end) although the owner
@@ -67,9 +67,28 @@
 - Disk on this Mac stays between 0.1 and 2 GB free; one full unit run hit "No space left on
   device", which is why the comparison with main was done per failing class.
 
+## Live check (2026-12-08, after merge)
+
+Production deployment `dpl_2yVsnxxFEASGyc6q86qugmP4HNLq` (main `7553371`) READY; `/healthz`
+200 on both aliases. Six `parse-intent` requests over the personal test lane, one at a time
+(token read at run time, never printed); no error or warning logged for the deployment.
+
+| Prompt | Time | Reading | Suggestion |
+| --- | --- | --- | --- |
+| Owner prompt (Sächsische Schweiz, "3 Tage oder so") | 6.5 s | shape null, no start, region, 3 days | Stadt Wehlen → Bad Schandau, "Bastei … S-Bahn" |
+| Halbtageswanderung in der Sächsischen Schweiz | 5.4 s | loop, start = area, 210 min | Kurort Rathen (start only) |
+| 3 Tage im Harz wandern | 8.2 s | shape null, 3 days | Ilsenburg → Thale |
+| Wanderung bei mir in der Nähe, ca. 10 km | 5.1 s | loop, "bei mir", 10 km | none (as intended) |
+| Wochenende in der Eifel, 2 Tage, an Maaren vorbei | 5.5 s | shape null, 2 days | Daun → Manderscheid, reason names the Maare |
+| Tageswanderung im Allgäu mit Bergsee und Aussicht | 4.8 s | loop, start = area, 360 min | Oberstdorf, reason names Seealpsee |
+
+The Saxon and Harz answers repeat the prompt examples; Eifel and Allgäu are not in the prompt
+and still follow the wishes. Only the intent step was run; full planning (routing) of these
+suggestions in the app was not.
+
 ## Open
 
-- Live check with the production intent model (owner prompt above, plus "Halbtageswanderung in
-  der Sächsischen Schweiz", "3 Tage im Harz", "Wanderung bei mir"), on a preview or after merge.
+- Plan one of these end to end in the app (simulator or phone) to see the suggested start
+  routed and the "Vorgeschlagener Start" label in place.
 - Possible follow-up: check that the suggested start geocodes inside the named area before using
   it (today an implausible suggestion would surface as a normal location error).
