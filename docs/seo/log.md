@@ -2,6 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-14 · SEO lead and outreach agent added
+
+- The owner approved two more agents (lead, outreach) and a monthly technical check. First lab values are in the playbook.
+- For content: on `/de` Lighthouse reports an ARIA role on an unsuitable element and a skipped heading level. Small; fix with the homepage work (queue 5).
+- Open gap: signups by source are not measured. The Vercel custom-events query needs a paid plan.
+
 ## 2026-12-14 · PR #90 live, AI topics first
 
 - The owner approved PR #90. Both loop guides are live and were submitted to IndexNow. Indexing of `/guides/plan-a-loop-hike` was requested in Search Console on 14 December (through the T3 browser, at the owner's request); Google confirmed "Indexing requested". Do not request it again for this change. Google's last crawl before the request: 14 December, 07:26.
