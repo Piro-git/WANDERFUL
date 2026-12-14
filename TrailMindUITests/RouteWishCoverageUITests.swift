@@ -7,7 +7,7 @@ final class RouteWishCoverageUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Deine Wünsche"].waitForExistence(timeout: 10))
         let met = app.descendants(matching: .any)["route.wish.kind:waterfall"]
         XCTAssertEqual(met.label, "Erfüllt. Wasserfall. Offline source fixture 1 · bei km\u{00A0}3,2")
-        XCTAssertEqual(app.descendants(matching: .any)["route.wish.kind:food"].label, "Offen. Einkehr. Im Suchgebiet nicht kartiert")
+        XCTAssertEqual(app.descendants(matching: .any)["route.wish.kind:food"].label, "Offen. Einkehr. Bei der Kartensuche nicht gefunden")
         XCTAssertEqual(app.descendants(matching: .any)["route.wish.place:0"].label,
                        "Offen. Synthetic summit. In den Kartendaten nicht eindeutig gefunden")
         attach(app, "Wishes — German")

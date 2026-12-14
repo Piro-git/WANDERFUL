@@ -414,6 +414,19 @@ describe("PostGIS outdoor research repository", () => {
     ]);
   });
 
+  it("rejects invalid highlight preferences before calling the database function", async () => {
+    const harness = repositoryHarness({ snapshotRow: activeSnapshotRow() });
+    for (const preferredDistanceMeters of [-1, Number.NaN, Infinity, "2600"]) {
+      await assert.rejects(
+        harness.repository.withConsistentSnapshot({}, session =>
+          session.discoverHighlights({ preferredDistanceMeters, limit: 12 })
+        ),
+        hasCode("invalid_intent")
+      );
+    }
+    assert.ok(!harness.queryCalls.some(call => call.text.includes("research_highlights_v1")));
+  });
+
   it("passes only bounded typed parameters to highlight and route query shapes", async () => {
     const harness = repositoryHarness({
       snapshotRow: activeSnapshotRow(),
@@ -459,7 +472,11 @@ describe("PostGIS outdoor research repository", () => {
       12
     ]);
     assert.equal(highlightCall.values[8], 75);
-    assert.equal(highlightCall.values[9], 2_600);
+    assert.equal(highlightCall.values.length, 9);
+    assert.deepEqual(
+      highlightCall.text.match(/\$\d+/g),
+      highlightCall.values.map((_, index) => `$${index + 1}`)
+    );
     const membershipCall = harness.queryCalls.find((call) =>
       call.text.includes("trailmind_runtime_outdoor_research_route_memberships_v1")
     );

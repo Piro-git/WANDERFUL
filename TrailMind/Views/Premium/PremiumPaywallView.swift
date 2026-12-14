@@ -28,6 +28,7 @@ struct PremiumInvitationView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(theme.meadowText)
+            .foregroundStyle(theme.surface)
             .accessibilityHint("Opens optional subscription choices")
             .accessibilityIdentifier("premium.entry")
         }
@@ -341,7 +342,7 @@ struct PremiumPaywallView: View {
     }
 
     private var renewalDisclosure: some View {
-        Text("Subscriptions automatically renew unless canceled at least 24 hours before the current period ends. Payment is charged to your Apple Account at confirmation. You can manage or cancel in App Store subscription settings.")
+        Text("Subscriptions automatically renew unless canceled at least 24 hours before the current period ends. Apple charges your Apple Account at confirmation or when your free trial ends. You can manage or cancel in App Store subscription settings.")
             .font(.caption)
             .foregroundStyle(theme.inkSecondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -448,6 +449,7 @@ private struct PremiumProductOption: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(theme.meadowText)
+            .foregroundStyle(theme.surface)
             .disabled(
                 premiumAccess.purchaseState.isBusy ||
                     !premiumAccess.canMakePayments

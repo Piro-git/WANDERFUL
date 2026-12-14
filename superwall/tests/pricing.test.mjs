@@ -26,10 +26,11 @@ const hooks = {
   useActions: () => ({
     requestCallback: async name => { host.callbacks.push(name); return { status: host.retryStatus }; },
     close: () => { host.closed++; },
+    openUrl: url => host.links.push(url),
     restore: async () => { host.restored++; return { status: "restored" }; },
   }),
   useSuperwallSnapshot: () => ({ paywall: {} }),
-  useVariables: () => ({ device: {} }),
+  useVariables: () => ({ device: host.device, params: host.params }),
   useHaptics: () => ({ selection() {}, light() {}, success() {} }),
   useIntroductoryOffer: () => ({ eligible: host.eligible }),
   useTranslation: () => ({
@@ -47,7 +48,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 for (const lang of ["en", "de"]) {
   test(`${lang}: missing prices, retry, restore, late data, trial eligibility and plan changes`, async t => {
     Object.assign(host, { lang, products: {}, bought: [], callbacks: [], closed: 0, restored: 0,
-      eligible: true, retryStatus: "failure" });
+      links: [], device: {}, params: {}, eligible: true, retryStatus: "failure" });
     const root = createRoot(document.querySelector("#root"));
     t.after(() => act(() => root.unmount()));
     const render = () => act(() => root.render(createElement(bundle.exports.Paywall)));
@@ -55,6 +56,13 @@ for (const lang of ["en", "de"]) {
     const copy = bundle.exports[lang];
     await render();
     assert.equal(document.querySelector(".button").textContent, copy.cta.retry);
+    assert.match(document.querySelector("h1").textContent, /Wanderful Premium/);
+    await click(".links .link:nth-child(2)");
+    await click(".links .link:nth-child(3)");
+    assert.deepEqual(host.links, [
+      "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
+      "https://getwanderful.app/" + (lang === "de" ? "datenschutz" : "privacy"),
+    ]);
     await click(".button");
     assert.ok(document.body.textContent.includes(copy.plans.reopen));
     host.products.annual = { variables: { price: "€39.99" } };
@@ -73,8 +81,30 @@ for (const lang of ["en", "de"]) {
     assert.equal(host.closed, 1);
     assert.deepEqual(host.callbacks, ["wanderful_retry_prices", "wanderful_retry_prices"]);
     assert.deepEqual(host.bought, []);
-    host.products.annual.variables.price = "€39.99";
+    const annual = host.products.annual.variables;
+    annual.price = "n/a";
     await render();
+    assert.equal(document.querySelector(".button").textContent, copy.cta.retry);
+    assert.equal(document.querySelector(".timeline"), null);
+    annual.price = "€39.99";
+    for (const intro of [undefined, " ", "2.99", false]) {
+      annual.rawTrialPeriodPrice = intro;
+      await render();
+      assert.equal(document.querySelector(".timeline"), null);
+      assert.match(document.querySelector(".button").textContent, /€39\.99/);
+    }
+    annual.rawTrialPeriodPrice = "0.00";
+    annual.currencyCode = "EUR";
+    host.products.weekly.variables.currencyCode = "USD";
+    await render();
+    assert.equal(document.querySelector(".plan-badge"), null);
+    host.products.weekly.variables.currencyCode = "EUR";
+    host.params = { distance_km: 9 };
+    host.device = { fontScale: 1.3 };
+    await render();
+    assert.equal(document.querySelector("h1").textContent, copy.headline.route);
+    assert.ok(document.querySelector(".plan-badge"));
+    assert.equal(document.querySelector(".actions .legal"), null);
     assert.match(document.querySelector(".timeline").textContent, /€39\.99/);
     assert.match(document.querySelector(".legal").textContent, /€39\.99/);
     assert.deepEqual(host.bought, []);

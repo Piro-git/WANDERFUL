@@ -16,12 +16,14 @@ final class RoutePlanningEvidenceTests: XCTestCase {
     }
 
     func testRecordedRegionalFormatsKeepArticleSourcesAndTemporalUncertainty() throws {
+        XCTAssertFalse(Self.conditions().hasCheckedSources)
         for region in ["ilsenburg", "innsbruck"] {
             let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
                 .appendingPathComponent("Fixtures/conditions-\(region)-recorded.json")
             let report = try JSONDecoder().decode(RouteLocalConditions.self, from: Data(contentsOf: url))
             XCTAssertNoThrow(try report.validate())
             XCTAssertEqual(report.coverage, "partial")
+            XCTAssertTrue(report.hasCheckedSources)
             XCTAssertFalse(report.notices.isEmpty)
             if region == "ilsenburg" {
                 XCTAssertTrue(report.notices.contains { $0.source.id == "harz-official-news" && $0.source.url.path.hasPrefix("/de/aktuelles/") })

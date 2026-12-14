@@ -24,9 +24,15 @@ function text(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
 
+// The SDK may return “n/a” if price formatting fails. Accept localized digits.
+function displayedPrice(value: unknown): string | undefined {
+  const price = text(value)?.trim();
+  return price && /\p{Nd}/u.test(price) ? price : undefined;
+}
+
 /** A host-supplied number (often a string on device), or undefined. */
 function num(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "number" && (typeof value !== "string" || value.trim() === "")) return undefined;
   const n = Number(value);
   return Number.isFinite(n) ? n : undefined;
 }
@@ -95,14 +101,17 @@ export default function Index() {
   // ---- Products: everything guarded, nothing invented ----
   const annual = getProduct("annual");
   const weekly = getProduct("weekly");
-  const annualPrice = text(annual?.variables.price);
-  const weeklyPrice = text(weekly?.variables.price);
-  const annualPerWeek = text(annual?.variables.weeklyPrice);
+  const annualPrice = displayedPrice(annual?.variables.price);
+  const weeklyPrice = displayedPrice(weekly?.variables.price);
+  const annualPerWeek = displayedPrice(annual?.variables.weeklyPrice);
 
   const trialDaysRaw = num(annual?.variables.trialPeriodDays);
-  const trialDays = trialDaysRaw !== undefined && trialDaysRaw > 0 ? Math.round(trialDaysRaw) : undefined;
-  // The store decides eligibility; until it answers, nothing promises a trial.
-  const annualTrial = annualPrice && eligible === true ? trialDays : undefined;
+  // A discounted introductory price can also have a duration. Only a
+  // confirmed zero-cost period for an eligible customer is a free trial.
+  const annualTrial = annualPrice && eligible === true &&
+    num(annual?.variables.rawTrialPeriodPrice) === 0 &&
+    trialDaysRaw !== undefined && Number.isInteger(trialDaysRaw) && trialDaysRaw > 0
+    ? trialDaysRaw : undefined;
   const showTrial = selected === "annual" && annualTrial !== undefined;
 
   const savings = (() => {
@@ -112,7 +121,7 @@ export default function Index() {
     if (a === undefined || w === undefined || a <= 0 || w <= 0) return undefined;
     const ca = text(annual?.variables.currencyCode);
     const cw = text(weekly?.variables.currencyCode);
-    if (ca && cw && ca !== cw) return undefined;
+    if (!ca || !/^[A-Z]{3}$/.test(ca) || ca !== cw) return undefined;
     const percent = Math.floor((1 - a / (w * 52)) * 100);
     return percent >= 1 && percent <= 99 ? percent : undefined;
   })();

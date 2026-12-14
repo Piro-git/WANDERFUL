@@ -452,6 +452,7 @@ struct RouteGuidanceView: View {
         .font(.footnote)
         .foregroundStyle(theme.secondaryText)
         .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("guidance.safety")
     }
 
@@ -637,7 +638,7 @@ struct RouteGuidanceView: View {
         .accessibilityIdentifier(identifier ?? "guidance.info")
     }
 
-    private var statusLabel: String {
+    private var statusLabel: LocalizedStringKey {
         switch model.phase {
         case .starting:
             "Locating"
@@ -692,7 +693,7 @@ struct RouteGuidanceView: View {
         }
     }
 
-    private func blockedTitle(_ reason: RouteGuidanceBlockReason) -> String {
+    private func blockedTitle(_ reason: RouteGuidanceBlockReason) -> LocalizedStringKey {
         switch reason {
         case .routeUnavailable:
             "Route Guidance unavailable"
@@ -707,7 +708,7 @@ struct RouteGuidanceView: View {
         }
     }
 
-    private func blockedMessage(_ reason: RouteGuidanceBlockReason) -> String {
+    private func blockedMessage(_ reason: RouteGuidanceBlockReason) -> LocalizedStringKey {
         switch reason {
         case .routeUnavailable:
             "This route is not an intact, verified routing result with usable geometry, so Wanderful won’t start guidance."

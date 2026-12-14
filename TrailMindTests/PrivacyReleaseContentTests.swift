@@ -277,9 +277,19 @@ final class PrivacyReleaseContentTests: XCTestCase {
 
     func testPlacePhotoDisclosureNamesRecipientsAndLimits() throws {
         let detail = try dataFlowDetail(id: "about.data.photos")
-        for phrase in ["Wikidata", "Wikimedia Commons", "network address", "do not confirm current access"] {
+        for phrase in ["Wikidata", "Wikimedia Commons", "network address", "do not confirm current access",
+                       "online planning", "saved ones", "route points rounded"] {
             XCTAssertTrue(detail.contains(phrase))
         }
+    }
+
+    func testLocalReportDisclosureMatchesPermissionInBothLanguages() throws {
+        let detail = try dataFlowDetail(id: "about.data.localReports")
+        XCTAssertEqual(detail, OnlinePlanningConsentCopy(language: .english).recheckDisclosure)
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let german = try XCTUnwrap(Bundle(path: path))
+        XCTAssertEqual(german.localizedString(forKey: detail, value: nil, table: nil),
+                       OnlinePlanningConsentCopy(language: .german).recheckDisclosure)
     }
 
     func testReleaseArtifactPermissionContractMatchesShippingDisclosure() throws {

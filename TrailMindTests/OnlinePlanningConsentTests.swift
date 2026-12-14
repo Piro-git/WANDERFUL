@@ -19,17 +19,42 @@ final class OnlinePlanningConsentTests: XCTestCase {
         XCTAssertFalse(OnlinePlanningConsent.isGranted(storedVersion: OnlinePlanningConsent.currentVersion + 1))
     }
 
+    func testConsentFromBeforeTheAgeNoticeNeedsAnotherDecision() {
+        XCTAssertFalse(OnlinePlanningConsent.isGranted(storedVersion: 1))
+    }
+
     func testEveryPermissionSurfaceNamesTheRecipientsInBothLanguages() {
         for language in AppLanguage.allCases {
             let copy = OnlinePlanningConsentCopy(language: language)
             let disclosure = ([copy.askBody, copy.settingFooter] + copy.steps.map { $0.service + " " + $0.detail })
                 .joined(separator: " ")
-            for recipient in ["Google Gemini", "GraphHopper"] {
+            for recipient in ["Google Gemini", "GraphHopper", "Wikimedia"] {
                 XCTAssertTrue(copy.askBody.contains(recipient), "\(language) ask")
                 XCTAssertTrue(copy.settingFooter.contains(recipient), "\(language) setting")
                 XCTAssertTrue(disclosure.contains(recipient))
             }
-            XCTAssertFalse(copy.sharedData.isEmpty)
+            XCTAssertTrue(copy.sharedData.contains("Google Gemini"))
+            XCTAssertTrue(copy.sharedData.contains("Wikimedia"))
+            XCTAssertTrue(copy.askBody.contains(language == .german ? "gerundete Routenpunkte" : "rounded route points"))
+            let privateReport = copy.recheckDisclosure(includesPlaceDetails: true)
+            let publicReport = copy.recheckDisclosure(includesPlaceDetails: false)
+            XCTAssertTrue(privateReport.contains("Google Gemini"))
+            XCTAssertFalse(publicReport.contains("Google Gemini"))
+            XCTAssertTrue(copy.packingDisclosure.contains("Google Gemini"))
+            XCTAssertTrue(copy.packingDisclosure.contains(language == .german ? "Tourart" : "trip style"))
+            XCTAssertTrue(copy.packingDisclosure.contains(language == .german ? "Dauer" : "duration"))
+            for report in [privateReport, publicReport] {
+                XCTAssertTrue(report.contains(language == .german ? "Routenverlauf" : "route path"))
+                XCTAssertTrue(report.contains(language == .german ? "Startzeit" : "start time"))
+            }
+            for phrase in language == .german ? ["Stoppkoordinaten", "Quellenlinks"] : ["stop coordinates", "source links"] {
+                XCTAssertTrue(privateReport.contains(phrase))
+                XCTAssertFalse(publicReport.contains(phrase))
+            }
+            XCTAssertTrue(publicReport.contains(language == .german ? "regionale Quellen" : "regional sources"))
+            XCTAssertTrue(copy.permissionScope.contains("18"))
+            XCTAssertTrue(copy.permissionScope.contains("Profil"))
+            XCTAssertTrue(copy.allowAndBuildHint.contains("18"))
         }
     }
 

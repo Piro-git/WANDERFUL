@@ -421,6 +421,8 @@ struct HomeView: View {
             Text("WANDERFUL")
                 .font(.system(.headline, design: .rounded, weight: .heavy))
                 .tracking(1.3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(theme.ink)
             Spacer()
         }
@@ -1096,6 +1098,7 @@ struct PromptComposerView: View {
     @Environment(AppLanguageController.self) private var languageController
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     @FocusState private var isFocused: Bool
+    @ScaledMetric(relativeTo: .body) private var minimumHeightForPinnedConsent: CGFloat = 460
     @State private var voiceModel: VoicePlanningModel
     @Binding private var language: VoicePlanningLanguage
 
@@ -1126,16 +1129,18 @@ struct PromptComposerView: View {
     private var consentCopy: OnlinePlanningConsentCopy { OnlinePlanningConsentCopy(language: languageController.language) }
     private func text(_ english: String, _ german: String) -> String { isGerman ? german : english }
 
-    var body: some View {
-        NavigationStack {
+    private func composerContent(height: CGFloat) -> some View {
+        // Keep consent with the button. On short screens the keyboard can
+        // otherwise leave just a single visible line of the route request.
+        let inlineAction = dynamicTypeSize.isAccessibilitySize ||
+            (!allowsOnlinePlanning && height < minimumHeightForPinnedConsent)
+        return VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     greeting
-                    if !allowsOnlinePlanning && dynamicTypeSize.isAccessibilitySize {
-                        OnlinePlanningSubmitDisclosure(copy: consentCopy)
-                    }
                     promptField
                     voiceStatus
+                    if inlineAction { submitControls }
                     if allowsOnlinePlanning {
                         OnlinePlanningStatusRow()
                     } else {
@@ -1149,7 +1154,20 @@ struct PromptComposerView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
-            .safeAreaInset(edge: .bottom, spacing: 0) { buildBar }
+            if !inlineAction {
+                submitControls
+                    .padding(.horizontal, TrailSpacing.page)
+                    .padding(.top, 10)
+                    .padding(.bottom, 8)
+            }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { viewport in
+                composerContent(height: viewport.size.height)
+            }
             .background {
                 LinearGradient(
                     colors: [theme.valleyTop, theme.valleyBottom],
@@ -1503,9 +1521,9 @@ struct PromptComposerView: View {
         .accessibilityIdentifier("composer.voiceLanguage")
     }
 
-    private var buildBar: some View {
+    private var submitControls: some View {
         VStack(spacing: 6) {
-            if !allowsOnlinePlanning && !dynamicTypeSize.isAccessibilitySize {
+            if !allowsOnlinePlanning {
                 OnlinePlanningSubmitDisclosure(copy: consentCopy)
             }
             ComposerBuildButton(
@@ -1515,18 +1533,6 @@ struct PromptComposerView: View {
             )
             .accessibilityHint(allowsOnlinePlanning ? "" : consentCopy.allowAndBuildHint)
             .accessibilityIdentifier(PlanningAccessibilityID.submit)
-
-        }
-        .padding(.horizontal, TrailSpacing.page)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
-        .background {
-            LinearGradient(
-                stops: [.init(color: theme.valleyBottom.opacity(0), location: 0), .init(color: theme.valleyBottom, location: 0.3)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(.container, edges: .bottom)
         }
     }
 

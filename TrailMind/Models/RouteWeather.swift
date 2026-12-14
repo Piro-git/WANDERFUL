@@ -74,6 +74,11 @@ nonisolated struct RouteWeather: Sendable {
         return expiresAt > now && now.timeIntervalSince(updatedAt) < 24 * 3600
     }
 
+    /// Only show measurements when the matching WeatherKit attribution is available.
+    func displaySource(at now: Date) -> Source? {
+        isFresh(at: now) ? source : nil
+    }
+
     var outlook: RouteWeatherOutlook? { RouteWeatherOutlook(hours: hours) }
 
     var daylightNote: RouteDaylightNote? {

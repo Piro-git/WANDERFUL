@@ -40,10 +40,11 @@ does not qualify for submission. For a candidate, verify these checks.
 
 - `feature_flag_contract` requires only `REMOTE_INTENT_ENABLED`,
   `RESEARCH_GUIDED_PLANNING_ENABLED` and `SUPERWALL_ENABLED` on.
-- `service_configuration_contract` pins the production backend URL and keeps
+- `service_configuration_contract` requires `https://api.getwanderful.app/` and keeps
   account services and the separate native StoreKit catalog empty.
-- `production_backend_identity` looks for the expected hostname in executable
-  strings. This is a consistency check. Verify the generated configuration with
+- `production_backend_identity` looks for the exact hostname in executable
+  strings. A personal lane, a misleading suffix or a temporary URL cannot qualify.
+  A matching string alone cannot prove the connection. Verify the generated configuration with
   `node backend/scripts/configure-research-app.js --check` and test a real request
   using production App Attest on TestFlight.
 - `monetization_configuration_contract` checks the public Superwall key format.
@@ -101,7 +102,7 @@ Complete this for every release candidate:
 - [ ] Release entitlement is `com.apple.developer.devicecheck.appattest-environment = production`.
 - [ ] No Debug entitlement, insecure loopback authorization, test entitlement, or test runner is embedded.
 - [ ] App is iPhone-only and portrait-only.
-- [ ] Minimum OS and supported platforms match [RELEASE_CONFIGURATION.md](RELEASE_CONFIGURATION.md).
+- [ ] Minimum OS and supported platforms match the [release contract](../../scripts/release-contract.json).
 
 ### Bundle contents
 
@@ -119,10 +120,11 @@ Secret scanning must report only file names/rules and redacted findings; it must
 
 - [ ] Generate Xcode's privacy report from the exact archive.
 - [ ] Reconcile every accessed API, collected data type, SDK, and tracking-domain result.
-- [ ] Compare observed release traffic with [DATA_FLOW_RETENTION_AND_DELETION.md](DATA_FLOW_RETENTION_AND_DELETION.md).
-- [ ] Confirm the exact Release executable contains no `RemoteWithLocalFallbackIntentParsingProvider` marker and its Info plist has `REMOTE_INTENT_ENABLED = false`. `RemoteAIIntentParsingProvider` is compiled into Release and gated only by that flag.
-- [ ] Confirm the full typed prompt never reaches a remote AI provider in Release.
-- [ ] Confirm app traffic contains only expected Apple and TrailMind-backend domains; any direct app-to-GraphHopper request is a failure. Verify backend-to-GraphHopper egress separately.
+- [ ] Compare observed release traffic with [V1 App Privacy](APP_STORE_SUBMISSION_V1.md#3-app-privacy-nutrition-label) and the [App Attest retention rules](../handoff/app-attest-retention.md).
+- [ ] Confirm the Release executable has no `RemoteWithLocalFallbackIntentParsingProvider` marker. Both research flags must be true. Never ship a personal or owner credential.
+- [ ] Confirm a request or its contents reach no planning service before explicit consent. Verify turning off permission blocks follow-ups and retries until the next opt-in.
+- [ ] After opt-in, verify the expected request goes through the qualified public backend. Review the data shared with Google Gemini, research and routing services, including the prompt and location. Reject direct app-to-GraphHopper traffic.
+- [ ] Check Apple Speech, image sources, map traffic and Superwall separately. Verify no raw audio reaches the backend and no event tracking or ad attribution is active.
 - [ ] Confirm production logs do not retain prompts, exact coordinates, credentials, tokens, assertions, or raw provider bodies.
 - [ ] Reconcile App Privacy answers and the public policy.
 
@@ -132,6 +134,8 @@ Apple documents privacy-report generation in [Describing data use in privacy man
 
 - [ ] Signed physical-device text point-to-point and loop journeys pass.
 - [ ] Voice grant/deny/revoke/interruption behavior passes on hardware.
+- [ ] Confirm one free route, Keychain persistence, an active subscription, an expired or revoked subscription, trial eligibility, price retry, cancellation, restore and subscription management. Verify both registered product IDs and both languages.
+- [ ] Test precise and reduced location, screen lock, background updates, pause, end and manual resume near a real start. Confirm updates stop after pause and end.
 - [ ] Save/relaunch/reopen/delete-all and backup exclusion are observed on an installed build.
 - [ ] GPX opens successfully in at least one independent third-party GPX consumer.
 - [ ] Production App Attest registration, assertion counter, session, replay rejection, expiry, and recovery pass on TestFlight.

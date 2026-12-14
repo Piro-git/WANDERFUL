@@ -18,23 +18,37 @@ enum SuperwallConfiguration {
     }
 
     #if canImport(SuperwallKit)
-    /// Every `Superwall.configure` call passes these; only the first call takes effect.
-    /// The SDK shows its own alert when a restore finds nothing, so word it in the
-    /// interface language chosen at launch.
+    // The SDK retains the options from the first configuration. Use the same
+    // instance for its restore alert when the interface language changes later.
+    @MainActor static let launchOptions = options()
+
     static func options(defaults: UserDefaults = .standard) -> SuperwallOptions {
         let language = AppLanguage(rawValue: defaults.string(forKey: AppLanguageController.storageKey) ?? "")
             ?? .systemDefault
-        let isGerman = language == .german
         let options = SuperwallOptions()
         // The route offer needs store access, not analytics or install attribution.
         // Set this before the first configure call, including native onboarding.
         options.eventTrackingBehavior = .none
-        options.paywalls.restoreFailed.title = isGerman ? "Kein Abo gefunden" : "No subscription found"
-        options.paywalls.restoreFailed.message = isGerman
-            ? "Für deine Apple-ID wurde kein aktives Abo gefunden."
-            : "No active subscription was found for your Apple ID."
-        options.paywalls.restoreFailed.closeButtonTitle = "OK"
+        options.localeIdentifier = language.rawValue
+        localizeRestoreAlert(in: options, for: language)
         return options
+    }
+
+    @MainActor static func updateLanguage(_ language: AppLanguage) {
+        guard Superwall.isInitialized, Superwall.shared.localeIdentifier != language.rawValue else { return }
+        // The code paywall uses this locale for its copy and Privacy link.
+        // StoreKit still supplies the storefront's own formatted product prices.
+        Superwall.shared.localeIdentifier = language.rawValue
+        localizeRestoreAlert(in: launchOptions, for: language)
+    }
+
+    private static func localizeRestoreAlert(in options: SuperwallOptions, for language: AppLanguage) {
+        let isGerman = language == .german
+        options.paywalls.restoreFailed.title = isGerman ? "Abo nicht wiederhergestellt" : "Couldn’t restore purchases"
+        options.paywalls.restoreFailed.message = isGerman
+            ? "Kein aktives Abo gefunden oder der App Store ist nicht erreichbar. Prüfe deinen Apple Account und versuche es erneut."
+            : "No active subscription was found or the App Store was unavailable. Check your Apple Account and try again."
+        options.paywalls.restoreFailed.closeButtonTitle = "OK"
     }
     #endif
 
@@ -219,7 +233,7 @@ final class SuperwallOnboardingClient: NSObject {
 
         #if canImport(SuperwallKit)
         if shouldConfigure, let apiKey {
-            Superwall.configure(apiKey: apiKey, options: SuperwallConfiguration.options())
+            Superwall.configure(apiKey: apiKey, options: SuperwallConfiguration.launchOptions)
             Superwall.shared.delegate = self
         }
         #endif
@@ -238,7 +252,7 @@ final class SuperwallOnboardingClient: NSObject {
 
         #if canImport(SuperwallKit)
         if shouldConfigure, let apiKey {
-            Superwall.configure(apiKey: apiKey, options: SuperwallConfiguration.options())
+            Superwall.configure(apiKey: apiKey, options: SuperwallConfiguration.launchOptions)
             Superwall.shared.delegate = self
         }
         #endif

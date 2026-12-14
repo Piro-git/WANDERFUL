@@ -299,8 +299,10 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(paywall.waitForExistence(timeout: 5))
         XCTAssertTrue(waitUntilHittable(app.buttons["premium.subscribe.weekly"], in: app))
         XCTAssertTrue(app.staticTexts["Wanderful Premium Weekly"].exists)
+        XCTAssertTrue(app.staticTexts["€5.99"].exists)
         XCTAssertTrue(waitUntilHittable(app.buttons["premium.subscribe.annual"], in: app))
         XCTAssertTrue(app.staticTexts["Wanderful Premium Annual"].exists)
+        XCTAssertTrue(app.staticTexts["€39.99"].exists)
 
         let close = app.buttons["premium.close"]
         XCTAssertTrue(close.exists)
@@ -438,6 +440,23 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testLargestTextKeepsAllTabsReachableInBothLanguages() {
+        for (language, labels) in [("en", ["Saved", "Plan", "Profile"]), ("de", ["Gespeichert", "Planen", "Profil"])] {
+            let app = launch(.core, language: language, extraArguments: ["--trailmind-ui-accessibility-xxxl"])
+            for (identifier, title) in zip(["saved", "plan", "profile"], labels) {
+                let tab = app.buttons["tab.\(identifier)"]
+                XCTAssertTrue(tab.waitForExistence(timeout: 8))
+                XCTAssertTrue(tab.isHittable)
+                XCTAssertEqual(tab.label, title)
+                XCTAssertGreaterThanOrEqual(tab.frame.height, 44)
+                XCTAssertLessThan(tab.frame.height, app.frame.height / 5, "Leave room for the route content.")
+            }
+            captureScreen(named: "tabs-\(language)-accessibility-xxxl")
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testHomeKeepsMainRouteShapeSelectionAcrossTabs() {
         let app = launch(.core)
         let pointToPoint = app.buttons["home.routeShape.pointToPoint"]
@@ -475,6 +494,17 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             XCTAssertTrue(greeting.waitForExistence(timeout: 5), language)
             XCTAssertEqual(prompt.label, inputLabel, language)
             XCTAssertEqual(app.buttons["composer.submit"].label, submitTitle, language)
+            let age = language == "de" ? "mindestens 18" : "18 or older"
+            let disclosure = app.staticTexts.matching(
+                NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Google Gemini", age)
+            ).firstMatch
+            XCTAssertTrue(disclosure.waitForExistence(timeout: 5), language)
+            XCTAssertLessThanOrEqual(prompt.frame.maxY, disclosure.frame.minY, "Consent must not cover the editor.")
+            XCTAssertLessThanOrEqual(disclosure.frame.maxY, app.buttons["composer.submit"].frame.minY)
+            captureScreen(named: "online-planning-\(language)-before-consent")
+            dismissKeyboardIfPresent(in: app)
+            XCTAssertLessThanOrEqual(app.buttons["composer.submit"].frame.maxY, app.frame.maxY)
+            captureScreen(named: "online-planning-\(language)-keyboard-closed")
             app.terminate()
         }
     }
@@ -595,14 +625,14 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         profile.tap()
 
         let privacy = element("about.destination.privacyAndData", in: app)
-        XCTAssertTrue(waitUntilHittable(privacy, in: app, maximumSwipes: 16))
+        XCTAssertTrue(waitUntilHittable(privacy, in: app, maximumSwipes: 16, above: profile))
         privacy.tap()
         XCTAssertTrue(app.navigationBars["Privacy & data"].waitForExistence(timeout: 5))
         XCTAssertFalse(element("about.link.privacyPolicy", in: app).exists)
 
         app.navigationBars.buttons["Profile"].tap()
         let help = element("about.destination.helpAndSafety", in: app)
-        XCTAssertTrue(waitUntilHittable(help, in: app, maximumSwipes: 16))
+        XCTAssertTrue(waitUntilHittable(help, in: app, maximumSwipes: 16, above: profile))
         help.tap()
         XCTAssertTrue(app.navigationBars["Help & safety"].waitForExistence(timeout: 5))
         XCTAssertFalse(element("about.link.supportWebsite", in: app).exists)
@@ -856,8 +886,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let profileTab = app.buttons["tab.profile"]
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
         profileTab.tap()
-        let setting = app.switches["profile.onlinePlanning"]
-        XCTAssertTrue(waitUntilHittable(setting, in: app, maximumSwipes: 6))
+        let setting = onlinePlanningSetting(in: app)
         XCTAssertEqual(setting.value as? String, "0")
         let toggle = setting.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
         toggle.tap()
@@ -983,8 +1012,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let app = launch(.failOnce)
         tapHomeExample("home.example.pointToPoint", in: app, until: element("planning.error", in: app))
         app.buttons["tab.profile"].tap()
-        let setting = app.switches["profile.onlinePlanning"]
-        XCTAssertTrue(waitUntilHittable(setting, in: app, maximumSwipes: 6))
+        let setting = onlinePlanningSetting(in: app)
         XCTAssertEqual(setting.value as? String, "1")
         setting.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertEqual(setting.value as? String, "0")
@@ -1111,9 +1139,8 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         let purpose = element("route.guidancePermissionPurpose", in: app)
         XCTAssertTrue(purpose.waitForExistence(timeout: 5))
-        XCTAssertTrue(
-            purpose.label.contains("only while the guidance screen is open")
-        )
+        XCTAssertTrue(purpose.label.contains("screen is locked or you use another app"))
+        XCTAssertTrue(purpose.label.contains("Pause or end guidance to stop location updates"))
 
         let start = app.buttons["route.startGuidance"]
         XCTAssertTrue(waitUntilHittable(start, in: app, maximumSwipes: 12))
@@ -1176,6 +1203,10 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     func testGermanRouteGuidanceCompletionAndOffRouteUseGermanCopy() {
         let complete = launch(.guidanceComplete, language: "de")
         openPointToPointRoute(in: complete)
+        let purpose = element("route.guidancePermissionPurpose", in: complete)
+        XCTAssertTrue(purpose.waitForExistence(timeout: 5))
+        XCTAssertTrue(purpose.label.contains("gesperrtem Bildschirm"))
+        XCTAssertTrue(purpose.label.contains("Pausiere oder beende"))
         startRouteGuidance(in: complete)
         XCTAssertTrue(element("guidance.completion", in: complete).waitForExistence(timeout: 8))
         XCTAssertTrue(complete.staticTexts["Route abgeschlossen"].exists)
@@ -1190,6 +1221,61 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(warning.label.contains("von der Route abgekommen"), warning.label)
         XCTAssertTrue(warning.label.contains("Der Fortschritt ist pausiert"), warning.label)
         XCTAssertFalse(warning.label.contains("Progress is paused"), warning.label)
+        let safety = element("guidance.safety", in: offRoute)
+        XCTAssertTrue(safety.waitForExistence(timeout: 5))
+        XCTAssertTrue(safety.label.contains("Orientierungshilfe"), safety.label)
+    }
+
+    @MainActor
+    func testGermanDeniedGuidanceExplainsSettingsInGerman() {
+        let app = launch(.guidanceDenied, language: "de")
+        let blockedTitle = app.staticTexts["guidance.blocked"].firstMatch
+        XCTAssertTrue(blockedTitle.waitForExistence(timeout: 5))
+        XCTAssertTrue(blockedTitle.label.contains("Standortzugriff ist deaktiviert"), blockedTitle.label)
+        XCTAssertEqual(app.buttons["guidance.openSettings"].label, "Einstellungen öffnen")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "keinen Standortverlauf")).firstMatch.exists)
+    }
+
+    @MainActor
+    func testLocalReportCheckRequestsPermissionAfterDecliningInBothLanguages() {
+        for language in ["en", "de"] {
+            let app = launch(.core, language: language, extraArguments: [
+                "--trailmind-ui-evidence", "--trailmind-ui-card-photo"
+            ])
+            let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+            XCTAssertTrue(route.waitForExistence(timeout: 8))
+            XCTAssertTrue(waitUntilHittable(route, in: app))
+            route.tap()
+            XCTAssertTrue(app.scrollViews["route.detail"].waitForExistence(timeout: 8))
+            let reports = app.buttons["route.conditions.open"]
+            XCTAssertTrue(waitUntilHittable(reports, in: app, maximumSwipes: 12, above: app.buttons["route.startGuidance"]))
+            reports.tap()
+            let check = app.buttons["route.conditions.recheck"]
+            XCTAssertTrue(check.waitForExistence(timeout: 5))
+            XCTAssertEqual(check.label, language == "de" ? "Lokale Meldungen erneut prüfen" : "Check local reports again")
+            let path = language == "de" ? "Routenverlauf" : "route path"
+            XCTAssertTrue(element("route.conditions.disclosure", in: app).label.contains(path))
+            let allow = app.buttons["planning.permission.allow"]
+            XCTAssertFalse(allow.exists)
+            for attempt in 0..<2 {
+                XCTAssertTrue(waitUntilHittable(check, in: app))
+                check.tap()
+                XCTAssertTrue(allow.waitForExistence(timeout: 5))
+                XCTAssertEqual(allow.label, language == "de" ? "Erlauben & Meldungen prüfen" : "Allow & check reports")
+                let info = element("planning.permission.reports", in: app)
+                XCTAssertTrue(info.label.contains("Google Gemini") && info.label.contains(path), info.label)
+                if attempt == 0 {
+                    let screenshot = XCTAttachment(screenshot: app.screenshot())
+                    screenshot.name = "local-reports-permission-" + language
+                    screenshot.lifetime = .keepAlways
+                    add(screenshot)
+                }
+                app.buttons["planning.permission.later"].tap()
+                XCTAssertTrue(allow.waitForNonExistence(timeout: 5))
+                XCTAssertTrue(check.isEnabled)
+            }
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -1567,6 +1653,20 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    private func onlinePlanningSetting(in app: XCUIApplication) -> XCUIElement {
+        let setting = app.switches["profile.onlinePlanning"]
+        // A full swipe on iPhone SE jumps past the switch into the privacy text.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.68))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.34))
+        for _ in 0..<6 {
+            if setting.exists && setting.isHittable { return setting }
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
+        XCTAssertTrue(setting.exists && setting.isHittable, "Profile should expose the online planning switch.")
+        return setting
+    }
+
+    @MainActor
     private func waitUntilHittable(
         _ element: XCUIElement,
         in app: XCUIApplication,
@@ -1626,6 +1726,16 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     @MainActor
     private func dismissKeyboardIfPresent(in app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
+
+        // A fresh simulator can put the system's QuickPath tutorial over
+        // the keyboard toolbar. Dismiss only that introduction.
+        let introduction = app.otherElements["UIContinuousPathIntroductionView"]
+        if introduction.exists {
+            let next = introduction.buttons.firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 3))
+            next.tap()
+            XCTAssertTrue(introduction.waitForNonExistence(timeout: 5))
+        }
 
         let exampleDone = app.buttons["home.example.keyboardDone"]
         let semanticDone = exampleDone.exists ? exampleDone : app.buttons["composer.keyboardDone"]

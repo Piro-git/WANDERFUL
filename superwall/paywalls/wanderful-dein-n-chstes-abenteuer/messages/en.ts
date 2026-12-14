@@ -36,8 +36,8 @@ export default {
     },
   },
   headline: {
-    route: "Open your route — and every one after",
-    generic: "Open more routes with Premium",
+    route: "Open your route with Wanderful Premium",
+    generic: "Open more routes with Wanderful Premium",
   },
   // Outcomes, not features: what a trip looks like with the app. No claim beyond what the app does.
   outcomes: {
@@ -47,11 +47,11 @@ export default {
     },
     fit: {
       title: "Routes that fit you",
-      body: "Your distance, your climb — nothing to rebuild.",
+      body: "Compare distance and climb before you go.",
     },
     track: {
-      title: "Stay on track, phone in your pocket",
-      body: "Route guidance works with the screen locked.",
+      title: "Follow your route",
+      body: "See your position and progress on the map.",
     },
   },
   plans: {

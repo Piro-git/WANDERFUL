@@ -4,6 +4,39 @@ import XCTest
 final class TrailBuddyRemainingScreensUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
+    @MainActor func testForecastAttributionAndOptionalPackingPermission() {
+        for screen in ["weather-tile", "weather-loaded", "preparation-weather"] {
+            let app = XCUIApplication()
+            let packing = screen == "preparation-weather"
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", screen, "-wanderful.interfaceLanguage", packing ? "de" : "en",
+                                   packing ? "--trailmind-ui-dark-mode" : "--trailmind-ui-light-mode"]
+            app.launch()
+            let credit = app.descendants(matching: .any)["route.weather.attribution"].firstMatch
+            XCTAssertTrue(credit.waitForExistence(timeout: 8), screen)
+            for _ in 0..<8 where !credit.isHittable { app.swipeUp() }
+            XCTAssertTrue(credit.isHittable)
+            XCTAssertTrue(credit.label.contains("Apple Weather"), credit.label)
+            XCTAssertTrue(credit.label.contains(packing ? "Datenquellen" : "Other data sources"), credit.label)
+            XCTAssertGreaterThanOrEqual(credit.frame.height, 44)
+            capture(screen + "-attribution")
+            if packing {
+                let suggest = app.buttons["preparation.suggest"]
+                for _ in 0..<18 where !suggest.isHittable { app.swipeUp() }
+                XCTAssertTrue(suggest.isHittable)
+                suggest.tap()
+                let notice = app.staticTexts["planning.permission.packing"].firstMatch
+                XCTAssertTrue(notice.waitForExistence(timeout: 5))
+                XCTAssertTrue(notice.label.contains("Google Gemini") && notice.label.contains("Tourart"), notice.label)
+                XCTAssertEqual(app.buttons["planning.permission.allow"].label, "Erlauben & Extras vorschlagen")
+                app.buttons["planning.permission.later"].tap()
+                XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+                XCTAssertTrue(suggest.isEnabled)
+            }
+            app.terminate()
+        }
+    }
+
     @MainActor func testLanguageChoiceUpdatesContinueButtonBeforeSaving() {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailbuddy-review-screen", "language", "-wanderful.interfaceLanguage", "en"]

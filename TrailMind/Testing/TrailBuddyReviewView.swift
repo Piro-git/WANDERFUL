@@ -59,6 +59,11 @@ struct TrailBuddyReviewView: View {
             NavigationStack { AccountView(store: account, authenticator: AppleAccountAuthenticator()) }
         case "language": AppLanguageSelectionView()
         case "preparation": HikePreparationView(route: route)
+        case "preparation-weather":
+            HikePreparationView(route: route,
+                                context: .make(forecast: Self.weatherFixture, dark: nil, timeZone: nil,
+                                               distanceKM: route.distanceKilometers),
+                                offersOnlineSuggestions: true)
         case "copilot": NavigationStack { RouteEditAIView(route: route) }
         case "offline": RouteOfflinePreparationView(route: route, savedRoutes: appModel.savedRoutes)
         case "paywall": PremiumPaywallView()
@@ -82,6 +87,11 @@ struct TrailBuddyReviewView: View {
         let fixture = ResearchPresentationPreviewFixtures.complete
         switch screen {
         case "weather": RouteWeatherCard(route: route, start: .constant(nil))
+        case "weather-tile":
+            RouteBeforeYouGoSection(route: route, copy: RouteLocalizedCopy(route: route, language: .english),
+                                    showsWeather: true, forecast: Self.weatherFixture,
+                                    conditions: nil, showsConditionsCheck: false, daylight: nil,
+                                    onWeather: {}, onConditions: {})
         case "weather-loaded":
             Text("Synthetic offline forecast fixture").font(.caption)
             RouteWeatherCard(route: route, start: .constant(Self.weatherFixture.plannedStartAt),

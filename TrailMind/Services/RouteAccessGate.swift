@@ -55,7 +55,7 @@ final class RouteAccessGate {
                      isAutomation: Bool = SuperwallConfiguration.isAutomation()) {
         #if canImport(SuperwallKit)
         if let publicAPIKey, !isAutomation {
-            Superwall.configure(apiKey: publicAPIKey, options: SuperwallConfiguration.options())
+            Superwall.configure(apiKey: publicAPIKey, options: SuperwallConfiguration.launchOptions)
             self.init(paywall: Self.superwallPaywall, claimStore: KeychainFreeRouteClaimStore())
             return
         }
@@ -237,10 +237,15 @@ final class RouteAccessGate {
         // The SDK loads its last subscription status from disk during configuration.
         guard case let .active(entitlements) = Superwall.shared.subscriptionStatus else { return false }
         let now = Date()
-        return entitlements.contains { entitlement in
-            entitlement.isActive && entitlement.isRevoked != true &&
-                (entitlement.expiresAt.map { $0 > now } ?? true)
-        }
+        return entitlements.contains { grantsPremium($0, now: now) }
+    }
+
+    static func grantsPremium(_ entitlement: Entitlement, now: Date) -> Bool {
+        guard entitlement.id == "wanderful_premium",
+              entitlement.isActive, entitlement.isRevoked != true else { return false }
+        // An active billing grace period can extend beyond the normal renewal date.
+        if entitlement.isInGracePeriod == true { return true }
+        return entitlement.expiresAt.map { $0 > now } ?? true
     }
     #endif
 }

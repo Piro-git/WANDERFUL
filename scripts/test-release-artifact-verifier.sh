@@ -290,7 +290,7 @@ make_info_plist() {
     }
     + $c.feature_flags
     + $c.service_configuration
-    + {SUPERWALL_API_KEY: "pk_synthetic_fixture_123"}
+    + {SUPERWALL_API_KEY: "pk_A1B2C3D4E5F6G7H8J9K0"}
     + $c.public_link_configuration
   ' > "$output_path"
   plutil -convert xml1 "$output_path"
@@ -319,7 +319,7 @@ make_app_fixture() {
     "$CONTRACT" > "$app_path/swift-crypto_Crypto.bundle/PrivacyInfo.xcprivacy"
   plutil -convert xml1 "$app_path/swift-crypto_Crypto.bundle/PrivacyInfo.xcprivacy"
   print -r -- 'SYNTHETIC WANDERFUL RELEASE EXECUTABLE' > "$app_path/TrailMind"
-  print -r -- 'backend-zeta-amber-69.vercel.app' >> "$app_path/TrailMind"
+  print -r -- 'api.getwanderful.app' >> "$app_path/TrailMind"
   jq -r '.required_binary_markers[]' "$CONTRACT" >> "$app_path/TrailMind"
   jq -r '.monetization.required_binary_markers[]' "$CONTRACT" >> "$app_path/TrailMind"
   chmod +x "$app_path/TrailMind"
@@ -494,6 +494,12 @@ wrong_backend_app="$(clone_simulator_fixture wrong-backend)"
 expect_status 1 "$VERIFIER" simulator-app "$wrong_backend_app"
 assert_report '.final_status == "failed" and (.failed_check_ids | index("service_configuration_contract") != null)'
 
+# The current personal-test deployment cannot be shipped in a public build.
+personal_app="$(clone_simulator_fixture personal-backend)"
+plutil -replace INTENT_BACKEND_BASE_URL -string "https://backend-zeta-amber-69.vercel.app/" "$personal_app/Info.plist"
+expect_status 1 "$VERIFIER" simulator-app "$personal_app"
+assert_report '.failed_check_ids | index("service_configuration_contract") != null'
+
 # Reproduce the off-by-default build even with otherwise valid distribution signing.
 cp "$archive_app/Info.plist" "$work_directory/launch.plist"
 for flag in REMOTE_INTENT_ENABLED RESEARCH_GUIDED_PLANNING_ENABLED SUPERWALL_ENABLED; do
@@ -517,7 +523,7 @@ for flag in REMOTE_INTENT_ENABLED RESEARCH_GUIDED_PLANNING_ENABLED SUPERWALL_ENA
   assert_report '.failed_check_ids | index("feature_flag_contract") != null'
 done
 
-for value in "" "pk_your_value" "sk_invalid" "pk_bad key"; do
+for value in "" "pk_your_value" "sk_invalid" "pk_bad key" "pk_test_example123" "pk_synthetic_fixture_123"; do
   invalid_sdk_app="$(clone_simulator_fixture "bad-sdk-${command_counter}")"
   plutil -replace SUPERWALL_API_KEY -string "$value" "$invalid_sdk_app/Info.plist"
   expect_status 1 "$VERIFIER" simulator-app "$invalid_sdk_app"
@@ -525,7 +531,8 @@ for value in "" "pk_your_value" "sk_invalid" "pk_bad key"; do
 done
 
 missing_host_app="$(clone_simulator_fixture missing-host)"
-sed -i '' '/backend-zeta-amber-69/d' "$missing_host_app/TrailMind"
+sed -i '' '/api[.]getwanderful[.]app/d' "$missing_host_app/TrailMind"
+print -r -- 'api.getwanderful.app.invalid' >> "$missing_host_app/TrailMind"
 expect_status 1 "$VERIFIER" simulator-app "$missing_host_app"
 assert_report '.failed_check_ids | index("production_backend_identity") != null'
 

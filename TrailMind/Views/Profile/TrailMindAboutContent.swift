@@ -115,8 +115,14 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: "about.data.photos",
             title: "Place photos",
-            detail: "Opening route stops can send mapped place identifiers and photo file names to Wikidata and Wikimedia Commons. Images load from Wikimedia servers; these services receive your network address. Photos do not confirm current access or route conditions.",
+            detail: "With online planning on, viewing routes, including saved ones, can send place identifiers, filenames or route points rounded to about 100 m to Wikidata and Wikimedia Commons. These services receive your network address. Photos do not confirm current access or route conditions.",
             symbol: "photo"
+        ),
+        TrailMindAboutItem(
+            id: "about.data.localReports",
+            title: "Local reports",
+            detail: OnlinePlanningConsentCopy(language: .english).recheckDisclosure,
+            symbol: "list.bullet.clipboard"
         ),
         TrailMindAboutItem(
             id: routeWeatherDataFlowID,

@@ -68,7 +68,12 @@ struct RouteBeforeYouGoSection: View {
     private func tile(_ tile: Tile, wide: Bool) -> some View {
         switch tile {
         case .weather:
-            RouteWeatherTile(forecast: forecast, copy: copy, action: onWeather)
+            VStack(alignment: .leading, spacing: 6) {
+                RouteWeatherTile(forecast: forecast, copy: copy, action: onWeather)
+                if let source = forecast?.displaySource(at: .now) {
+                    RouteWeatherAttribution(source: source)
+                }
+            }
         case .pack:
             HikePreparationTile(route: route, title: copy.text("Packing list", "Packliste"), wide: wide,
                                 context: preparationContext)
@@ -89,9 +94,7 @@ struct RouteBeforeYouGoSection: View {
                     .background(WanderfulSticker.skyLight, in: Circle())
                     .overlay { Circle().strokeBorder(WanderfulSticker.ink, lineWidth: 1.5) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(conditions == nil
-                         ? copy.text("Check local reports", "Lokale Meldungen prüfen")
-                         : copy.text("No reports found for this route", "Keine Meldungen zur Route gefunden"))
+                    Text(reportTitle)
                         .font(.system(.subheadline, design: .rounded, weight: .heavy))
                     Text(copy.text("Not a confirmation that paths are open", "Keine Bestätigung, dass Wege offen sind"))
                         .font(.caption.weight(.semibold))
@@ -108,6 +111,17 @@ struct RouteBeforeYouGoSection: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("route.conditions.open")
+    }
+
+    private var reportTitle: String {
+        guard let conditions else { return copy.text("Check local reports", "Lokale Meldungen prüfen") }
+        guard conditions.hasCheckedSources else {
+            return copy.text("Local reports unavailable", "Lokale Meldungen nicht verfügbar")
+        }
+        if conditions.needsRefresh(at: .now) {
+            return copy.text("Check local reports again", "Lokale Meldungen erneut prüfen")
+        }
+        return copy.text("No reports found for this route", "Keine Meldungen zur Route gefunden")
     }
 }
 
@@ -137,7 +151,7 @@ struct RouteWeatherTile: View {
     let action: () -> Void
 
     private var available: RouteWeather? {
-        guard let forecast, forecast.state == .available, forecast.isFresh(at: .now), !forecast.hours.isEmpty else { return nil }
+        guard let forecast, forecast.displaySource(at: .now) != nil else { return nil }
         return forecast
     }
 

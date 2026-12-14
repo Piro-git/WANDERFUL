@@ -174,7 +174,7 @@ contract_is_valid() {
       .value == (if (.key == "REMOTE_INTENT_ENABLED" or .key == "RESEARCH_GUIDED_PLANNING_ENABLED" or
                      .key == "SUPERWALL_ENABLED") then "true" else "false" end))) and
     (.service_configuration == {
-      INTENT_BACKEND_BASE_URL: "https://backend-zeta-amber-69.vercel.app/",
+      INTENT_BACKEND_BASE_URL: "https://api.getwanderful.app/",
       SUPABASE_PROJECT_URL: "",
       SUPABASE_PUBLISHABLE_KEY: "",
       WANDERFUL_PREMIUM_WEEKLY_PRODUCT_ID: "",
@@ -366,7 +366,7 @@ validate_info_contract() {
       $info[$m.annual_product_info_key] == "" and
       ($info.SUPERWALL_API_KEY | type == "string" and
         test("\\Apk_[A-Za-z0-9_-]{6,}\\z") and
-        (ascii_downcase | test("placeholder|your_") | not))
+        (ascii_downcase | test("placeholder|your_|^pk_(test|example|fixture|synthetic|dummy|sandbox)_") | not))
     ' >/dev/null 2>&1; then
     record_pass "monetization_configuration_contract"
   else
@@ -577,7 +577,7 @@ validate_binary() {
   # AppEnvironment rejects a URL override without the generated, compiled host.
   local production_host
   production_host="$(jq -r '.service_configuration.INTENT_BACKEND_BASE_URL | ltrimstr("https://") | rtrimstr("/")' "$RELEASE_VERIFIER_CONTRACT")"
-  if [[ -n "$production_host" && "$binary_strings" == *"$production_host"* ]]; then
+  if [[ -n "$production_host" ]] && grep -Fxq -- "$production_host" <<< "$binary_strings"; then
     record_pass "production_backend_identity"
   else
     record_failure "production_backend_identity"

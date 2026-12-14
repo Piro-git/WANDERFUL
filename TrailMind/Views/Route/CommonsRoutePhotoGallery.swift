@@ -42,11 +42,13 @@ final class CommonsRoutePhotoGalleryModel: ObservableObject {
 
 struct CommonsRoutePhotoGallery: View {
     @Environment(AppLanguageController.self) private var languageController
+    @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     let stops: [DynamicResearchStop]
     @StateObject private var model = CommonsRoutePhotoGalleryModel()
     @State private var selectedPhoto: CommonsRoutePhoto?
 
     private var items: [(DynamicResearchStop, CommonsRoutePhoto)] {
+        guard OnlinePlanningConsent.isGranted(storedVersion: consentVersion) else { return [] }
         var seen: Set<URL> = []
         return stops.compactMap { stop in
             guard let photo = model.photos[stop.id] ?? CommonsRoutePhotoGalleryModel.storedPhoto(for: stop),

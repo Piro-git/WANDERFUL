@@ -102,6 +102,7 @@ actor RouteCardStopPhotoService {
     private let resolver: WikimediaCommonsPhotoResolver
     private let nearbySearch: WikimediaCommonsNearbyPhotoSearch?
     private let session: URLSession
+    private let allowsOnlinePhotos: @Sendable () -> Bool
     private var busy = false
     private var images: [String: UIImage] = [:]
     private var imageOrder: [String] = []
@@ -124,9 +125,11 @@ actor RouteCardStopPhotoService {
     init(
         resolver: WikimediaCommonsPhotoResolver = .shared,
         nearbySearch: WikimediaCommonsNearbyPhotoSearch? = .shared,
-        session: URLSession? = nil
+        session: URLSession? = nil,
+        allowsOnlinePhotos: @escaping @Sendable () -> Bool = { OnlinePlanningConsent.isGranted() }
     ) {
         self.resolver = resolver
+        self.allowsOnlinePhotos = allowsOnlinePhotos
         self.nearbySearch = nearbySearch
         if let session {
             self.session = session
@@ -389,6 +392,8 @@ actor RouteCardStopPhotoService {
     }
 
     private func fetchImage(for url: URL, maximumPixelSize: Int) async throws -> UIImage {
+        try Task.checkCancellation()
+        guard allowsOnlinePhotos() else { throw CancellationError() }
         let cacheKey = "\(maximumPixelSize):" + url.absoluteString
         var request = URLRequest(url: url)
         request.cachePolicy = .returnCacheDataElseLoad

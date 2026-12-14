@@ -48,7 +48,7 @@
     "ROUTE_WEATHER_ENABLED": "false"
   },
   "service_configuration": {
-    "INTENT_BACKEND_BASE_URL": "https://backend-zeta-amber-69.vercel.app/",
+    "INTENT_BACKEND_BASE_URL": "https://api.getwanderful.app/",
     "SUPABASE_PROJECT_URL": "",
     "SUPABASE_PUBLISHABLE_KEY": "",
     "WANDERFUL_PREMIUM_WEEKLY_PRODUCT_ID": "",

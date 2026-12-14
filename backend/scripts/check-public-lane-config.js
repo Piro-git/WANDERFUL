@@ -77,6 +77,14 @@ export function runPublicLaneChecks(env) {
       throw new Error("profile");
     }
   });
+  // The public iOS planning build offers optional packing suggestions on
+  // verified hikes. A disabled endpoint would return 503 for every tap.
+  check("public_lane.packing_suggestions_enabled", () => {
+    if (env.PREPARATION_AI_ENABLED !== "true") throw new Error("preparation");
+  });
+  check("public_lane.search_grounding_disabled", () => {
+    if (env.DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED === "true") throw new Error("grounding");
+  });
   check("public_lane.personal_test_lane_disabled", () => {
     if (personalTestEnabled(env)) throw new Error("personal");
   });

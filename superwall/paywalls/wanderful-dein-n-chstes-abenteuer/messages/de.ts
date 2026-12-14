@@ -34,8 +34,8 @@ export default {
     },
   },
   headline: {
-    route: "Öffne deine Route – und alle weiteren",
-    generic: "Mehr Routen öffnen mit Premium",
+    route: "Öffne deine Route mit Wanderful Premium",
+    generic: "Mehr Routen mit Wanderful Premium",
   },
   outcomes: {
     request: {
@@ -44,11 +44,11 @@ export default {
     },
     fit: {
       title: "Routen, die zu dir passen",
-      body: "Deine Distanz, dein Anstieg – kein Nachbauen.",
+      body: "Vergleiche Distanz und Anstieg vor dem Start.",
     },
     track: {
-      title: "Auf Kurs, das Handy in der Tasche",
-      body: "Routenführung auch bei gesperrtem Bildschirm.",
+      title: "Folge deiner Route",
+      body: "Sieh auf der Karte, wie weit du schon bist.",
     },
   },
   plans: {
