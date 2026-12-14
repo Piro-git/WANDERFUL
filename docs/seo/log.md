@@ -2,6 +2,10 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-15 · Sign-ups by source prepared
+
+- PR #91 counts launch-list sign-ups by source and first page on the free Vercel plan. It changes the privacy pages, so the owner merges it. Until then there is no data. It is not one of the owner's first two article approvals.
+
 ## 2026-12-14 · Automatic publishing prepared
 
 - Owner decision: guides may go live without approval after independent review, 18 hours to object and a passed `merge_gate.py`. The owner still approves the first two new PRs. Rules are in the playbook.

@@ -114,6 +114,7 @@ On the first Monday run of each month the index guard runs `zsh docs/seo/tech_ch
 
 ## What the numbers can tell us
 
+- Sign-ups by source (from the merge of PR #91 on): Vercel page views of the project `wanderful-site` whose path starts with `/signup/`, grouped by `requestPath`. The path reads source, first page, language and form. Ignore `/signup/qa-test/`. It counts submitted forms, not confirmed addresses, and misses visitors with script blockers. Subtract these views from page totals. The SEO lead reports them every Friday, as counts and not as rates while numbers are this small.
 - Search Console is the source for our own positions. It hides rare queries, so query rows never add up to the total.
 - There is no paid keyword tool. Never invent search volumes or difficulty scores; write what the evidence is (own impressions, result types, competitor pages).
 - "Crawled - currently not indexed" comes without a reason from Google. State causes as hypotheses.
