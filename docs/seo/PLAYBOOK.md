@@ -8,6 +8,15 @@ The wider strategy is `docs/research/seo-geo-first-four-weeks.md`. This file win
 Hikers in German- and English-speaking countries who know what kind of day they want (time, start, distance, climb) and need a route that fits. Trail runners and cyclists come second. The business goal before launch is a signup to the iPhone launch list.
 A topic fits when a real hiker asks it while planning a route AND Wanderful's route planning is a natural next step. Gear reviews, "best hikes in X" lists and general outdoor news do not fit.
 
+## Topic priority (owner decision, 14 December 2026)
+
+AI hiking topics come first, in both languages: KI-Wander-App, KI-Wanderplaner, Wandern mit ChatGPT / AI hiking app, AI hike planner, AI route generator, ChatGPT hiking prompts.
+
+- As a guide, two of every three content runs go to an AI topic. The third may be a general planning topic from our own query data. Every general page still links to an AI page.
+- The keyword analyst researches at least one AI theme in each weekly run and keeps at least three allowed AI rows in the queue as long as real, separate intents exist.
+- Each AI page owns one intent: homepages = AI hiking app and planner; check guide = can AI plan a hike; Komoot/AllTrails guide = those two assistants. Never publish several pages that only vary the keyword.
+- Wanderful is not released. In comparisons, say that we make it, and describe competitors only from opened sources or our own documented test.
+
 ## Agents and state
 
 | Agent | When (Berlin) | Writes |
@@ -24,7 +33,7 @@ A topic fits when a real hiker asks it while planning a route AND Wanderful's ro
 ## Before adding a page
 
 1. **One intent, one page.** Check `keyword-plan.md` and the existing guides. If a page already serves the intent, improve it.
-2. **Index first.** A content page that Google crawled and left out gets fixed before new pages are added. If a page was changed in the last 21 days, wait for the recrawl and move on.
+2. **Index first.** A content page that Google crawled and left out gets fixed before new pages are added. After a change, wait until Google has recrawled the page or 21 days have passed, then judge it. If Google crawled the changed version and still left it out, repair it right away.
 3. **Brake.** With two open SEO content PRs, finish or improve those and open no third. If fewer than 60% of guides older than 21 days are indexed, only improve existing pages.
 4. **Something of our own.** Every page needs at least one thing a reader cannot get from the current top results: calculated routes, a real app recording, a test, a worked example, a useful table. If there is none, do not write the page.
 
