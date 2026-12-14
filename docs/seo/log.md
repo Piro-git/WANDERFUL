@@ -2,6 +2,14 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-14 · Outreach, first run
+
+- No confirmed mention of Wanderful yet. Five targets added, five parked, two drafts ready (Wandermagazin, Bondringo). Both use the live loop guide; every number was compared with the live pages. Nothing was sent.
+- No third draft: the other good targets need the AI test or the released app.
+- For content: the measured AI test (queue 1) is the piece most worth linking to. The Guardian reported on 13 December about rescues of hikers who had planned with chatbots (read as a [copy on KioskNews](https://kiosknews.app/article/c2ffa42effd0bbe4), original not opened). Include one starting point in Britain in the English test; Live for the Outdoors would then be a strong match.
+- For the analyst: the ich-geh-wandern winter daylight article listed as a source for queue 6 contains a cannabis shop link. Use the German Alpine Club or an astronomical source instead of linking to it.
+- Recommendation: owner sends the two drafts; next run checks for replies only after the owner says what was sent.
+
 ## 2026-12-14 · SEO lead and outreach agent added
 
 - The owner approved two more agents (lead, outreach) and a monthly technical check. First lab values are in the playbook.
