@@ -5,7 +5,7 @@
 ## Guides
 
 - [All hiking route guides](https://getwanderful.app/guides)
-- [How to Plan a Loop Hike by Distance and Elevation](https://getwanderful.app/guides/plan-a-loop-hike): Choose a trailhead, set a distance and climbing limit, and check your route before setting out. Follow a mapped Eibsee loop example.
+- [How to Plan a Loop Hike by Distance and Elevation](https://getwanderful.app/guides/plan-a-loop-hike): Find out how long a loop fits your day, with a walking-time table and four mapped routes from one start, including one that comes back the way it went.
 - [Can AI Plan a Hike? How to Check an AI-Generated Route](https://getwanderful.app/guides/check-ai-hiking-route): Check an AI hiking route for a misplaced start, a closed trail, and a finish time that leaves room for stops. Follow three worked examples.
 - [Planning a hike with Komoot or AllTrails in chat](https://getwanderful.app/guides/komoot-alltrails-ai): Find hikes in chat with Komoot or AllTrails. See how to change the start, build a custom route, and check distance and ascent before you go.
 
@@ -13,7 +13,7 @@
 
 - [Wanderful auf Deutsch](https://getwanderful.app/de): KI-Routenplaner fürs Wandern auf dem iPhone
 - [Alle Ratgeber zur Wanderplanung](https://getwanderful.app/ratgeber)
-- [Rundwanderung planen: nach Strecke und Höhenmetern](https://getwanderful.app/ratgeber/rundwanderung-planen): Wähle einen Startpunkt, leg Streckenbereich und Höhenmeter-Grenze fest und prüfe die Route vor dem Start. Mit kartiertem Beispiel am Eibsee.
+- [Rundwanderung planen: nach Strecke und Höhenmetern](https://getwanderful.app/ratgeber/rundwanderung-planen): Welche Runde passt in deine Zeit? Mit Gehzeit-Tabelle nach Strecke und Höhenmetern und vier berechneten Routen ab demselben Startpunkt am Eibsee.
 - [Kann KI eine Wanderung planen? So prüfst du eine KI-Wanderroute](https://getwanderful.app/ratgeber/ki-wanderroute-pruefen): Prüfe eine KI-Wanderroute auf einen falschen Startpunkt, gesperrte Wege und eine zu knappe Zeitplanung. Mit drei durchgerechneten Beispielen.
 - [Eine Wanderung mit Komoot oder AllTrails im Chat planen](https://getwanderful.app/ratgeber/komoot-alltrails-ki): Finde Wanderungen mit Komoot oder AllTrails im Chat. So passt du den Startpunkt an, planst eine eigene Route und prüfst Strecke und Höhenmeter.
 
