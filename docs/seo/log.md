@@ -4,7 +4,7 @@ Newest entry first. Facts with dates, then one recommendation.
 
 ## 2026-12-14 · PR #90 live, AI topics first
 
-- The owner approved PR #90. Both loop guides are live and were submitted to IndexNow. The owner still needs to request indexing of `/guides/plan-a-loop-hike` by hand.
+- The owner approved PR #90. Both loop guides are live and were submitted to IndexNow. Indexing of `/guides/plan-a-loop-hike` was requested in Search Console on 14 December (through the T3 browser, at the owner's request); Google confirmed "Indexing requested". Do not request it again for this change. Google's last crawl before the request: 14 December, 07:26.
 - Owner decision: prioritise AI hiking keywords. Queue and playbook changed accordingly. Evidence for these topics is result types only; Search Console shows almost no AI queries yet.
 
 ## 2026-12-14 · Baseline
