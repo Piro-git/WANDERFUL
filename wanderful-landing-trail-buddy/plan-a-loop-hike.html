@@ -9,9 +9,15 @@
   <article>
     <header class="intro">
       <h1>How to Plan a Loop Hike by Distance and Elevation</h1>
-      <p class="lead">Choose a starting point, set a distance range and a climbing limit, then check the route against all three. The Eibsee example shows how to compare what you asked for with what the map gives you.</p>
-      <p class="note">By <a href="/support" rel="author">Wanderful</a> · <a href="#route-method">How we checked the example</a></p>
+      <p class="lead">Turn the time you have into a distance and a climbing limit, pick the exact spot you want to return to, and compare a few loops from there. We calculated four routes from one point on the shore of the Eibsee in Bavaria. Two are proper circuits. One comes back the way it went.</p>
+      <p class="note">By <a href="/support" rel="author">Wanderful</a> · Routes calculated <time datetime="2026-12-14">December 14, 2026</time> · <a href="#route-method">How we checked them</a></p>
     </header>
+
+    <nav class="toc" aria-label="In this guide">
+      <a href="#time-table">How long a loop fits your day?</a>
+      <a href="#same-start">Four routes from one start</a>
+      <a href="#compare">What to change when a route misses</a>
+    </nav>
 
     <section aria-labelledby="start">
       <h2 id="start">1. Choose the spot you want to return to</h2>
@@ -25,8 +31,50 @@
       <p>Total climb is the sum of the uphill sections. A loop finishes at its starting elevation and can still involve a lot of climbing. Use the elevation profile to see where that climb happens. The same total climb can feel different on one sustained ascent and on several short hills.</p>
     </section>
 
+    <section aria-labelledby="time-table">
+      <h2 id="time-table">How long a loop fits the time you have?</h2>
+      <p>Look up your available time and read off the distance and climb. If you have three hours including a break, a 10 km loop with 100 m of climbing is already tight. An 8 km loop with 600 m takes longer than a 15 km loop with 100 m.</p>
+      <div class="table-scroll" role="region" aria-labelledby="time-caption" tabindex="0">
+        <table>
+          <caption id="time-caption">Estimated walking time in hours and minutes, without breaks</caption>
+          <thead><tr><th scope="col">Loop length</th><th scope="col">100 m climb</th><th scope="col">300 m climb</th><th scope="col">600 m climb</th></tr></thead>
+          <tbody>
+          <tr><th scope="row">6 km</th><td>1:45</td><td>2:20</td><td>3:55</td></tr>
+          <tr><th scope="row">8 km</th><td>2:15</td><td>2:50</td><td>4:10</td></tr>
+          <tr><th scope="row">10 km</th><td>2:45</td><td>3:20</td><td>4:25</td></tr>
+          <tr><th scope="row">12 km</th><td>3:15</td><td>3:50</td><td>4:40</td></tr>
+          <tr><th scope="row">15 km</th><td>4:00</td><td>4:35</td><td>5:20</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>We calculated these with the <a href="https://www.alpenverein.de/artikel/tourenplanung-so-planst-du-deine-bergwanderung_33b4c02b-bb81-492e-be09-8213b2d00649">German Alpine Club’s rule</a>: 4 km an hour on the flat, 300 m an hour uphill and 500 m an hour downhill. Take the larger of the flat time and the up-and-down time, then add half of the smaller one. The club applies it to each ascent and descent. We applied it once to the whole loop, so treat the result as a starting figure. Add about 15 minutes of rest for every two hours.</p>
+    </section>
+
+    <section aria-labelledby="same-start">
+      <h2 id="same-start">Four routes from the same start</h2>
+      <p>All four start and finish at the same point on the east shore of the Eibsee. We changed only the places they pass through. The last column shows how much of the route goes over ground you have already walked.</p>
+      <div class="table-scroll" role="region" aria-labelledby="same-caption" tabindex="0">
+        <table>
+          <caption id="same-caption">Calculated with BRouter on OpenStreetMap paths</caption>
+          <thead><tr><th scope="col">Route</th><th scope="col">Distance</th><th scope="col">Climb</th><th scope="col">Walking time</th><th scope="col">Repeated</th></tr></thead>
+          <tbody>
+          <tr><th scope="row">Around the lake</th><td>7.3 km</td><td>99 m</td><td>2:05</td><td>2%</td></tr>
+          <tr><th scope="row">Via Badersee</th><td>6.7 km</td><td>270 m</td><td>2:25</td><td>50%</td></tr>
+          <tr><th scope="row">Via Grainau</th><td>8.7 km</td><td>302 m</td><td>3:00</td><td>30%</td></tr>
+          <tr><th scope="row">Via Hammersbach</th><td>12.1 km</td><td>428 m</td><td>4:10</td><td>1%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>The shortest route is slower than the lake loop.</strong> The Badersee route saves 600 m of distance and adds 171 m of climbing, so it takes about 20 minutes longer.</li>
+        <li><strong>The Badersee route is an out-and-back.</strong> It starts and finishes in the same place, so it can pass for a loop on paper. On the ground you walk the same path there and back.</li>
+        <li><strong>Going further closed the circuit.</strong> Adding Hammersbach gave the planner another way back, and the repeated share fell to 1%. It also doubled the time of the lake loop.</li>
+      </ul>
+      <p>If your loop retraces too much, add a place to one side of the direct way back. If that makes it too long, move the start instead.</p>
+    </section>
+
     <section aria-labelledby="example-title">
-      <h2 id="example-title">Worked example around Eibsee</h2>
+      <h2 id="example-title">Check one loop against your request</h2>
       <div class="example">
         <div>
           <h3>Example prompt for Wanderful</h3>
