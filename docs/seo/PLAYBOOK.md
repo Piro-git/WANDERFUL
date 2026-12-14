@@ -54,7 +54,12 @@ AI hiking topics come first, in both languages: KI-Wander-App, KI-Wanderplaner, 
 ## After the owner merges
 
 - Confirm the live page, then run `SSL_CERT_FILE=/etc/ssl/cert.pem python3 tools/indexnow.py --submit <changed URLs>` once per release (Bing and others).
-- Google has no API for requesting indexing of normal pages. Give the owner the exact URLs to request by hand in Search Console, at most once per content change.
+- Google has no API for requesting indexing of normal pages. The index guard does it in Search Console through the T3 preview browser (owner decision, 14 December 2026), under these limits:
+  - Only for pages whose content changed in a PR the owner merged, after the live page is confirmed. Once per page and content change; check `log.md` first. At most five per run.
+  - Open `https://search.google.com/search-console?resource_id=sc-domain%3Agetwanderful.app` in a new tab with the default profile. Click the search field at the top, type the full URL, press Enter. When the result shows, check that the inspected URL is the right one, then click "Request indexing". The live test takes up to two minutes.
+  - It counts only when the visible dialog says "Indexing requested". The page contains hidden copies of such texts, so check with a screenshot. Log URL, date and result, then close the tab.
+  - If a login, captcha, quota message or error appears, stop. Never sign in, enter credentials or switch accounts. Log it and give the owner the URLs to request by hand. Retry a quota or error case in the next run only.
+  - Click nothing else in Search Console: no removals, settings, users, sitemaps or validations.
 - Recheck after 7, 14 and 28 days. Judge a page on 28 days of data, not on single days.
 
 ## What the numbers can tell us
