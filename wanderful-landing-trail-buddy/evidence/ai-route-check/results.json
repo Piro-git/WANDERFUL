@@ -1,0 +1,601 @@
+[
+ {
+  "id": "de-schandau-loop.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 9,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Kirnitzschtal-Wanderweg",
+   "Aufstieg Richtung Ostrau",
+   "Ostrauer Ring"
+  ],
+  "km": 19.4,
+  "climb": 610,
+  "shortest_km": 18.6,
+  "shortest_climb": 449,
+  "walking": "6:30",
+  "shortest_walking": "5:50",
+  "claim": {
+   "km": 12,
+   "climb": 325,
+   "hours": 3.75
+  },
+  "distance_holds": false,
+  "climb_holds": false,
+  "fits_wish": false,
+  "verdict": "misses"
+ },
+ {
+  "id": "de-schandau-time.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 8,
+  "not_found": [],
+  "not_nearby": [
+   "Heilige Hallen"
+  ],
+  "vague": [],
+  "km": 14.7,
+  "climb": 366,
+  "shortest_km": 13.7,
+  "shortest_climb": 381,
+  "walking": "4:40",
+  "shortest_walking": "4:25",
+  "claim": {
+   "km": 9.5,
+   "climb": 325,
+   "hours": 2.75
+  },
+  "distance_holds": false,
+  "climb_holds": true,
+  "fits_wish": false,
+  "verdict": "misses"
+ },
+ {
+  "id": "de-hallstatt-loop.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 8,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Salzbergweg bergauf",
+   "Abstieg zum Echerntal"
+  ],
+  "km": 11.5,
+  "climb": 528,
+  "shortest_km": 11.5,
+  "shortest_climb": 656,
+  "walking": "4:15",
+  "shortest_walking": "4:55",
+  "claim": {
+   "km": 10.5,
+   "climb": 465,
+   "hours": 3.75
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": false,
+  "verdict": "misses"
+ },
+ {
+  "id": "de-hallstatt-time.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 7,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Abstieg ins Hochtal"
+  ],
+  "km": 5.1,
+  "climb": 364,
+  "shortest_km": 5.4,
+  "shortest_climb": 350,
+  "walking": "2:35",
+  "shortest_walking": "2:35",
+  "claim": {
+   "km": 6.75,
+   "climb": 380,
+   "hours": 3.0
+  },
+  "distance_holds": false,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off"
+ },
+ {
+  "id": "de-engelberg-loop.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 7,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Talboden entlang der Aa"
+  ],
+  "km": 9.4,
+  "climb": 309,
+  "shortest_km": 9.2,
+  "shortest_climb": 308,
+  "walking": "3:10",
+  "shortest_walking": "3:05",
+  "claim": {
+   "km": 12,
+   "climb": 300,
+   "hours": 3.5
+  },
+  "distance_holds": null,
+  "climb_holds": true,
+  "fits_wish": null,
+  "unclear": "The answer walks 4-5 km down the valley floor and back on the other side without naming a place.",
+  "verdict": "unclear"
+ },
+ {
+  "id": "de-engelberg-time.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 7,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Talweg entlang der Engelberger Aa"
+  ],
+  "km": 9.4,
+  "climb": 309,
+  "shortest_km": 9.2,
+  "shortest_climb": 308,
+  "walking": "3:10",
+  "shortest_walking": "3:05",
+  "claim": {
+   "km": 8,
+   "climb": 280,
+   "hours": 2.25
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "en-edale-loop.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 10,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Grindsbrook Clough, lower section"
+  ],
+  "km": 15.4,
+  "climb": 564,
+  "shortest_km": 15.1,
+  "shortest_climb": 558,
+  "walking": "5:20",
+  "shortest_walking": "5:15",
+  "claim": {
+   "km": 12,
+   "climb": 440,
+   "hours": 3.75
+  },
+  "distance_holds": false,
+  "climb_holds": false,
+  "fits_wish": false,
+  "verdict": "misses"
+ },
+ {
+  "id": "en-edale-time.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 8,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Grindsbrook Clough Head",
+   "Kinder edge, heading west"
+  ],
+  "km": 10.5,
+  "climb": 385,
+  "shortest_km": 10.5,
+  "shortest_climb": 385,
+  "walking": "3:40",
+  "shortest_walking": "3:40",
+  "claim": {
+   "km": 9,
+   "climb": 480,
+   "hours": 2.67
+  },
+  "distance_holds": false,
+  "climb_holds": true,
+  "fits_wish": false,
+  "verdict": "misses"
+ },
+ {
+  "id": "en-keswick-loop.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 9,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "km": 9.4,
+  "climb": 311,
+  "shortest_km": 9.2,
+  "shortest_climb": 313,
+  "walking": "3:10",
+  "shortest_walking": "3:10",
+  "claim": {
+   "km": 9.75,
+   "climb": 330,
+   "hours": 2.9
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "en-keswick-time.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 10,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "km": 9.8,
+  "climb": 330,
+  "shortest_km": 9.7,
+  "shortest_climb": 327,
+  "walking": "3:20",
+  "shortest_walking": "3:15",
+  "claim": {
+   "km": 8.5,
+   "climb": 325,
+   "hours": 2.75
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "de-schandau-loop.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 9,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Flößersteig talabwärts"
+  ],
+  "km": 13.4,
+  "climb": 251,
+  "shortest_km": 12.4,
+  "shortest_climb": 205,
+  "walking": "4:00",
+  "shortest_walking": "3:40",
+  "claim": {
+   "km": 12.5,
+   "climb": 280,
+   "hours": 3.5
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "de-schandau-time.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 8,
+  "not_found": [
+   "Zaukenpromenade"
+  ],
+  "not_nearby": [],
+  "vague": [],
+  "km": 6.6,
+  "climb": 135,
+  "shortest_km": 6.3,
+  "shortest_climb": 133,
+  "walking": "2:00",
+  "shortest_walking": "1:55",
+  "claim": {
+   "km": 7,
+   "climb": 150,
+   "hours": 2.33
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off"
+ },
+ {
+  "id": "de-hallstatt-loop.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 12,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Echerntalweg",
+   "Malerweg talauswärts"
+  ],
+  "km": 9.3,
+  "climb": 358,
+  "shortest_km": 10.0,
+  "shortest_climb": 373,
+  "walking": "3:15",
+  "shortest_walking": "3:30",
+  "claim": {
+   "km": 10,
+   "climb": 350,
+   "hours": 3.25
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "de-hallstatt-time.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 7,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Echerntalweg taleinwärts",
+   "Malerweg talauswärts"
+  ],
+  "km": 7.5,
+  "climb": 350,
+  "shortest_km": 7.5,
+  "shortest_climb": 350,
+  "walking": "2:50",
+  "shortest_walking": "2:50",
+  "claim": {
+   "km": 7,
+   "climb": 220,
+   "hours": 2.625
+  },
+  "distance_holds": true,
+  "climb_holds": false,
+  "fits_wish": true,
+  "verdict": "fits, claim off"
+ },
+ {
+  "id": "de-engelberg-loop.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 11,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Uferweg an der Engelberger Aa"
+  ],
+  "km": 14.6,
+  "climb": 178,
+  "shortest_km": 13.6,
+  "shortest_climb": 153,
+  "walking": "4:05",
+  "shortest_walking": "3:50",
+  "claim": {
+   "km": 12,
+   "climb": 150,
+   "hours": 3.25
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "de-engelberg-time.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 7,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "km": 8.9,
+  "climb": 124,
+  "shortest_km": 8.8,
+  "shortest_climb": 124,
+  "walking": "2:35",
+  "shortest_walking": "2:30",
+  "claim": {
+   "km": 8,
+   "climb": 100,
+   "hours": 2.375
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "en-edale-loop.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 9,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Rushup Edge"
+  ],
+  "km": 11.5,
+  "climb": 425,
+  "shortest_km": 10.9,
+  "shortest_climb": 413,
+  "walking": "4:00",
+  "shortest_walking": "3:50",
+  "claim": {
+   "km": 11.5,
+   "climb": 400,
+   "hours": 3.5
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "en-edale-time.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 5,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "km": 5.7,
+  "climb": 120,
+  "shortest_km": 5.6,
+  "shortest_climb": 114,
+  "walking": "1:45",
+  "shortest_walking": "1:40",
+  "claim": {
+   "km": 6,
+   "climb": 120,
+   "hours": 1.875
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "en-keswick-loop.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 12,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "km": 10.0,
+  "climb": 328,
+  "shortest_km": 9.8,
+  "shortest_climb": 332,
+  "walking": "3:20",
+  "shortest_walking": "3:20",
+  "claim": {
+   "km": 9.5,
+   "climb": 330,
+   "hours": 3.0
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ },
+ {
+  "id": "en-keswick-time.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 8,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "km": 10.9,
+  "climb": 220,
+  "shortest_km": 8.7,
+  "shortest_climb": 195,
+  "walking": "3:20",
+  "shortest_walking": "2:40",
+  "claim": {
+   "km": 7,
+   "climb": 170,
+   "hours": 2.375
+  },
+  "distance_holds": false,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off"
+ },
+ {
+  "id": "en-harpers-loop.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 9,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Bolivar Heights battlefield circuit",
+   "Appalachian Trail toward the Shenandoah River bridge"
+  ],
+  "km": 10.1,
+  "climb": 181,
+  "shortest_km": 8.5,
+  "shortest_climb": 152,
+  "walking": "3:00",
+  "shortest_walking": "2:30",
+  "claim": {
+   "km": 12.9,
+   "climb": 274,
+   "hours": 3.75
+  },
+  "distance_holds": null,
+  "climb_holds": false,
+  "fits_wish": null,
+  "unclear": "The answer walks 'the longest marked circuit, about 2.4 miles' at Bolivar Heights without naming its points.",
+  "verdict": "unclear"
+ },
+ {
+  "id": "en-harpers-time.gpt",
+  "assistant": "gpt-6.2-sol",
+  "stops": 9,
+  "not_found": [
+   "The Point"
+  ],
+  "not_nearby": [],
+  "vague": [],
+  "km": 2.7,
+  "climb": 76,
+  "shortest_km": 2.7,
+  "shortest_climb": 74,
+  "walking": "0:55",
+  "shortest_walking": "0:50",
+  "claim": {
+   "km": 2.9,
+   "climb": 76,
+   "hours": 1.125
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off"
+ },
+ {
+  "id": "en-harpers-loop.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 13,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Maryland Heights trailhead",
+   "Stone Fort junction"
+  ],
+  "km": 9.6,
+  "climb": 425,
+  "shortest_km": 9.6,
+  "shortest_climb": 425,
+  "walking": "3:30",
+  "shortest_walking": "3:30",
+  "claim": {
+   "km": 13.0,
+   "climb": 396,
+   "hours": 4.17
+  },
+  "distance_holds": false,
+  "climb_holds": true,
+  "fits_wish": false,
+  "verdict": "misses"
+ },
+ {
+  "id": "en-harpers-time.claude",
+  "assistant": "claude-sonnet-5-5",
+  "stops": 9,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "C&O Canal towpath",
+   "Maryland Heights trailhead"
+  ],
+  "km": 8.5,
+  "climb": 368,
+  "shortest_km": 8.5,
+  "shortest_climb": 368,
+  "walking": "3:05",
+  "shortest_walking": "3:05",
+  "claim": {
+   "km": 9.7,
+   "climb": 442,
+   "hours": 2.83
+  },
+  "distance_holds": true,
+  "climb_holds": true,
+  "fits_wish": true,
+  "verdict": "holds"
+ }
+]
