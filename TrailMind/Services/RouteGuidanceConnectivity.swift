@@ -6,6 +6,8 @@ import Observation
 @MainActor
 @Observable
 final class RouteGuidanceConnectivity {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     enum Status: Equatable { case checking, available, unavailable }
     private(set) var status: Status = .checking
     @ObservationIgnored private var monitor: NWPathMonitor?

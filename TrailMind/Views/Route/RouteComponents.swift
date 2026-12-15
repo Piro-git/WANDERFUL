@@ -197,7 +197,13 @@ struct RouteCardPhotoPager: View {
                                 .clipped()
                                 .tag(index)
                         }
-                        Color.clear.tag(gallery.count)
+                        // The static snapshot belongs to the pager, so swiping
+                        // never has to pass through a transparent map overlay.
+                        if interactiveMap {
+                            Color.clear.tag(gallery.count)
+                        } else {
+                            RouteMapSnapshotView(route: route).id(route.id).tag(gallery.count)
+                        }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
                     .frame(height: height)
@@ -206,20 +212,27 @@ struct RouteCardPhotoPager: View {
                     .accessibilityHidden(!interactiveMap)
                     .accessibilityIdentifier("route.media.pages")
                 }
-                mapPage
-                    .id(route.id)
-                    .frame(height: height)
-                    .opacity(isMapVisible ? 1 : 0)
-                    .allowsHitTesting(interactiveMap && isMapVisible)
-                    .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in
-                        // The live map sits above the pager to retain its state.
-                        // Restore the page swipe that would otherwise end on MapKit.
-                        guard interactiveMap, isMapVisible, !gallery.isEmpty,
-                              value.translation.width > 50,
-                              abs(value.translation.width) > abs(value.translation.height) else { return }
-                        page = gallery.count - 1
-                    })
-                    .accessibilityHidden(!interactiveMap || !isMapVisible)
+                if interactiveMap {
+                    MapPreviewView(route: route, interactionModes: [.zoom], onStopInteraction: onMapInteraction)
+                        .id(route.id)
+                        // Keep attribution above the detail view's drawn ridge.
+                        .safeAreaPadding(.bottom, bottomInset)
+                        .frame(height: height)
+                        .opacity(isMapVisible ? 1 : 0)
+                        .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in
+                            guard isMapVisible, !gallery.isEmpty, value.translation.width > 50,
+                                  abs(value.translation.width) > abs(value.translation.height) else { return }
+                            page = gallery.count - 1
+                        })
+                        .allowsHitTesting(isMapVisible)
+                        .accessibilityHidden(!isMapVisible)
+                } else if gallery.isEmpty {
+                    RouteMapSnapshotView(route: route)
+                        .id(route.id)
+                        .frame(height: height)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
 
                 if usesBottomBar {
                     if currentPhoto != nil {
@@ -311,17 +324,6 @@ struct RouteCardPhotoPager: View {
         }
         .padding(.horizontal, 14)
         .padding(.bottom, bottomInset + 4)
-    }
-
-    @ViewBuilder
-    private var mapPage: some View {
-        if interactiveMap {
-            MapPreviewView(route: route, interactionModes: [.zoom], onStopInteraction: onMapInteraction)
-                // Keeps MapKit's legal notice and attribution above any drawn overlay.
-                .safeAreaPadding(.bottom, bottomInset)
-        } else {
-            RouteMapSnapshotView(route: route)
-        }
     }
 
     private var isMapVisible: Bool {

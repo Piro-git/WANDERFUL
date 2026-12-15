@@ -208,6 +208,8 @@ struct SuperwallOnboardingSessionState {
 
 @MainActor
 final class SuperwallOnboardingClient: NSObject {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     typealias PreferencesHandler = @MainActor ([String: Any]) -> Void
 
     let isConfigured: Bool

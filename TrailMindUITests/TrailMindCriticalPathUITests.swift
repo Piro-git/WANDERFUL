@@ -110,7 +110,12 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             ("en", "Say what you feel like. We’ll find the way.", "How often do you head outside?")
         ] {
             let app = XCUIApplication()
-            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "onboarding", "--trailmind-ui-language-onboarding", "-hasCompletedTrailMindOnboarding", "NO"]
+            // The Release simulator uses the real defaults and ignores Debug-only test arguments.
+            // Start both launches at the language picker, even after the first choice was saved.
+            app.launchArguments = [
+                "--trailmind-ui-testing", "--trailmind-ui-scenario", "onboarding", "--trailmind-ui-language-onboarding",
+                "-wanderful.didChooseInterfaceLanguage", "NO", "-hasCompletedTrailMindOnboarding", "NO"
+            ]
             app.launch()
             let languageButton = app.buttons["languageSelection.\(language)"]
             XCTAssertTrue(languageButton.waitForExistence(timeout: 10), language)
@@ -1150,7 +1155,12 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         let pause = app.buttons["guidance.pause"]
         XCTAssertTrue(pause.waitForExistence(timeout: 8))
-        XCTAssertTrue(element("guidance.mapSummary", in: app).exists)
+        let map = element("guidance.mapSummary", in: app)
+        XCTAssertTrue(map.exists)
+        let preparation = app.buttons["guidance.offline.prepare"]
+        XCTAssertTrue(preparation.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(map.frame.maxY, preparation.frame.minY,
+                                 "The card must leave MapKit attribution unobstructed.")
         XCTAssertTrue(element("guidance.safety", in: app).exists)
         captureScreen(named: "route-guidance-normal")
 
@@ -1224,6 +1234,11 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let safety = element("guidance.safety", in: offRoute)
         XCTAssertTrue(safety.waitForExistence(timeout: 5))
         XCTAssertTrue(safety.label.contains("Orientierungshilfe"), safety.label)
+        let map = element("guidance.mapSummary", in: offRoute)
+        XCTAssertGreaterThan(map.frame.height, offRoute.frame.height * 0.2,
+                             "The warning must leave room for the route and current position.")
+        XCTAssertTrue(offRoute.buttons["guidance.recenter"].isHittable)
+        captureScreen(named: "route-guidance-de-off-route")
     }
 
     @MainActor
@@ -1739,10 +1754,11 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         let exampleDone = app.buttons["home.example.keyboardDone"]
         let semanticDone = exampleDone.exists ? exampleDone : app.buttons["composer.keyboardDone"]
-        if semanticDone.waitForExistence(timeout: 2) {
+        if semanticDone.waitForExistence(timeout: 5) {
+            XCTAssertTrue(semanticDone.wait(for: \.isHittable, toEqual: true, timeout: 5))
             semanticDone.tap()
             XCTAssertTrue(
-                app.keyboards.firstMatch.waitForNonExistence(timeout: 2),
+                app.keyboards.firstMatch.waitForNonExistence(timeout: 6),
                 "The semantic Done action should dismiss the keyboard."
             )
             return

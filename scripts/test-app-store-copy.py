@@ -33,6 +33,9 @@ class SubmissionCopyTests(unittest.TestCase):
                 self.assertIn("18", (beta / "description.txt").read_text(encoding="utf-8"))
                 self.assertIn("TestFlight", (beta / "what-to-test.txt").read_text(encoding="utf-8"))
             review = target / "review/app.txt"
+            instructions = review.read_text(encoding="utf-8")
+            self.assertIn("route path and planned start time", instructions)
+            self.assertNotIn("stops, sources", instructions)
             review.write_text("owner edits", encoding="utf-8")
             self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
             self.assertEqual(review.read_text(encoding="utf-8"), "owner edits")

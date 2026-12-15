@@ -3,6 +3,8 @@ import UIKit
 
 @Observable
 final class TrailTheme {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     // Text, icon, and line colors adapt independently from filled brand
     // surfaces. Keeping those roles separate prevents a dark-mode accent from
     // becoming an illegible button or hero background.

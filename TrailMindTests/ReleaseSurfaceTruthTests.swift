@@ -5,6 +5,31 @@ import XCTest
 
 @MainActor
 final class ReleaseSurfaceTruthTests: XCTestCase {
+    @TaskLocal private static var inSynchronousScope = false
+
+    // Older Swift runtimes can abort inside the implicit MainActor deallocator
+    // when an object is released synchronously under a task-local binding.
+    // Keep this test synchronous to exercise that path on iOS 26.0–26.2.
+    func testPlanningStateCanBeReleasedInsideASynchronousTaskLocalScope() {
+        Self.$inSynchronousScope.withValue(true) {
+            weak var language: AppLanguageController?
+            weak var packing: PreparationStore?
+            weak var gate: RouteAccessGate?
+            do {
+                let controller = AppLanguageController()
+                let store = PreparationStore()
+                let access = RouteAccessGate.unenforced()
+                language = controller
+                packing = store
+                gate = access
+                XCTAssertFalse(access.isEnforced)
+            }
+            XCTAssertNil(language)
+            XCTAssertNil(packing)
+            XCTAssertNil(gate)
+        }
+    }
+
     func testReleaseCompositionExcludesMockAndDeveloperSurfaces() throws {
         let repositoryURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

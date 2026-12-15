@@ -110,6 +110,8 @@ private struct GroundedSearchSuggestions: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
+        nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
         var loadedHTML: String?
         let openLink: (URL) -> Void
         init(openLink: @escaping (URL) -> Void) { self.openLink = openLink }

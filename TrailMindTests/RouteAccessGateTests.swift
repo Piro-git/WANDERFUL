@@ -279,7 +279,10 @@ final class RouteAccessGateTests: XCTestCase {
         let first = TestRouteFixtures.luneburgLoop
         let second = TestRouteFixtures.sunsetRidge
         let opened = Counter()
-        PaywallStub().makeGate(claims: claims).open(first) { opened.value += 1 }
+        let initialPaywall = PaywallStub()
+        initialPaywall.makeGate(claims: claims).open(first) { opened.value += 1 }
+        XCTAssertTrue(initialPaywall.attempts.isEmpty)
+        XCTAssertEqual(opened.value, 1)
 
         // A relaunch builds a new gate over the same Keychain item.
         let relaunchedPaywall = PaywallStub()

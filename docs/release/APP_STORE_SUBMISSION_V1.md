@@ -287,21 +287,22 @@ the manifest, disclosures and App Store Connect answers together.
 
 ## 4. Age rating
 
-Apple's questionnaire (updated in 2025, with ratings 4+, 9+, 13+, 16+, 18+). The
-exact wording of each question must be read in App Store Connect; answers below are
-from the code.
+Use [Apple's current age rating definitions](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/)
+and the exact questions in App Store Connect. These draft answers describe the
+planned public build. Check the final products, content and links on TestFlight.
 
 | Question area | Answer | Why |
 | --- | --- | --- |
 | Parental controls / age assurance (in-app controls) | Verify the current questionnaire | The permission prompt includes an 18+ self-declaration. No parental controls, birth date, ID check or verified age range. |
-| Unrestricted web access | **No** | The only web view shows Google search suggestions in a locked `WKWebView`: JavaScript off, strict content policy, no navigation; a tapped link opens in Safari (`DynamicWebResearchView.swift:86-120`). Source links also open outside the app. |
-| User-generated content | No | No sharing between users. GPX goes out through the system share sheet. |
-| Messaging and chat | No | No chat between people. The AI is not an open chat. |
+| Unrestricted web access | No, verify | The public service omits Google Search suggestions. Source links open externally. Confirm the Superwall offer and its legal links cannot be used to browse arbitrary sites within the app. |
+| User-generated content and social media | No | There is no public feed or in-app distribution of other users’ content. |
+| Shared location | Verify | Guidance does not broadcast the user’s position. The system share sheet can send a GPX file with a planned route, including a start near the device. Check the exact question against this export. |
+| Messaging, chat and dating | No | No messaging between users or personal companion. The AI interprets route requests. |
 | Advertising | No | |
 | Profanity, horror, alcohol/tobacco/drugs, sexual content, violence, weapons | None | |
 | Gambling, contests, loot boxes | None | |
 | Medical or treatment information | None | |
-| Health or wellness topics | None (verify wording) | Route planning, not health advice. If Apple's definition includes fitness activity, choose "Infrequent". |
+| Health or wellness topics | Verify | Apple includes exercise recommendations. Review activity suggestions and packing guidance on food, hydration and sun protection against the live questionnaire. |
 | AI-generated content (if asked) | Yes | Route descriptions, "why it fits" text, packing suggestions ("AI-selected option") and research notes are AI-written. Answer honestly if the form asks. |
 
 **Owner decision on 2026-12-06 — 18+.** Complete the questionnaire accurately
@@ -329,7 +330,7 @@ SUBSCRIPTIONS
 Premium unlocks additional routes. The yearly subscription (com.trailmind.app.premium.annual) offers a 7-day free trial to eligible new subscribers. The weekly subscription (com.trailmind.app.premium.weekly) has no trial. Use Profile > Premium subscription to restore purchases or manage a subscription. Terms and Privacy are linked on the offer and available under Profile > Help & legal.
 
 DATA AND PERMISSIONS
-Online planning sends the request, relevant preferences and places or coordinates to our backend. Google Gemini interprets the request, research services look up places and GraphHopper calculates the route. With online planning on, Wikimedia can receive rounded route points for photos. A local report check sends the route path, stops, sources and planned time to our server for research. Optional AI packing suggestions send only trip style, distance and duration to our server and Gemini. Turn off online planning in Profile. Routes are planning aids. Review conditions before starting.
+Online planning sends the request, relevant preferences and places or coordinates to our backend. Google Gemini interprets the request, research services look up places and GraphHopper calculates the route. With online planning on, Wikimedia can receive rounded route points for photos. To check local reports, Wanderful sends the route path and planned start time to our server. Regional coverage varies. Optional AI packing suggestions send only trip style, distance and duration to our server and Gemini. Turn off online planning in Profile. Routes are planning aids. Review conditions before starting.
 “Near me” uses location once to set a start. Voice input is optional. Tap the microphone to dictate and review the transcript before sending it. Apple Speech may process audio on Apple servers. Our backend receives the submitted transcript and no audio.
 ```
 

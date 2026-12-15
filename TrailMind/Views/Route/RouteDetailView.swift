@@ -1427,6 +1427,8 @@ nonisolated struct GPXTaskMainActorDispatcher: GPXMainActorDispatching {
 
 @MainActor
 private final class GPXShareLifecycleCallbacks {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     let onComplete: @MainActor (GPXShareOutcome) -> Void
     let onTeardown: @MainActor (UUID) -> Void
 
@@ -1673,7 +1675,8 @@ private struct RouteShapingSummaryView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
-            (Text(title) + Text(verbatim: ": \(preferences.map { RouteLocalizedCopy.shapingPreference($0, language: languageController.language) }.joined(separator: ", "))"))
+            let names = preferences.map { RouteLocalizedCopy.shapingPreference($0, language: languageController.language) }
+            Text("\(Text(title)): \(names.joined(separator: ", "))")
                 .font(.caption)
                 .foregroundStyle(theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)

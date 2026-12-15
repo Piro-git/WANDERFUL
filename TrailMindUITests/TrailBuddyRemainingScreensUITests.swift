@@ -4,6 +4,25 @@ import XCTest
 final class TrailBuddyRemainingScreensUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
+    @MainActor func testMissingLocalCoverageDoesNotLookLikeACompletedCheck() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "conditions-unavailable", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let german = language == "de"
+            let row = app.buttons["route.conditions.open"]
+            XCTAssertTrue(row.waitForExistence(timeout: 8))
+            XCTAssertTrue(row.label.contains(german ? "Lokale Meldungen nicht verfügbar" : "Local reports unavailable"), row.label)
+            let message = german ? "Für diese Route konnte keine lokale Quelle geprüft werden."
+                                 : "No local source could be checked for this route."
+            XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", german ? "Geprüft:" : "Checked:")).firstMatch.exists)
+            capture("local-coverage-unavailable-" + language)
+            app.terminate()
+        }
+    }
+
     @MainActor func testForecastAttributionAndOptionalPackingPermission() {
         for screen in ["weather-tile", "weather-loaded", "preparation-weather"] {
             let app = XCUIApplication()

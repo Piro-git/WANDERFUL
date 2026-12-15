@@ -38,10 +38,8 @@ struct RouteMapSnapshotView: View {
             )) {
                 let geometry = RouteThumbnailService.shared.geometry(for: route)
                 guard proxy.size.width >= 40, proxy.size.height >= 40, geometry.mapPoints.count >= 2 else { return }
-                let traits = UITraitCollection(traitsFrom: [
-                    UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light),
-                    UITraitCollection(accessibilityContrast: contrast == .increased ? .high : .normal)
-                ])
+                let traits = RouteMapSnapshotRequest.traits(isDark: colorScheme == .dark,
+                                                            isHighContrast: contrast == .increased)
                 let request = RouteMapSnapshotRequest(
                     routeID: route.id,
                     points: geometry.mapPoints.map {
@@ -68,6 +66,13 @@ struct RouteMapSnapshotView: View {
 }
 
 struct RouteMapSnapshotRequest {
+    static func traits(isDark: Bool, isHighContrast: Bool) -> UITraitCollection {
+        UITraitCollection {
+            $0.userInterfaceStyle = isDark ? .dark : .light
+            $0.accessibilityContrast = isHighContrast ? .high : .normal
+        }
+    }
+
     struct Key: Hashable {
         let routeID: UUID
         let width: Int
@@ -128,6 +133,8 @@ struct RouteMapSnapshotRequest {
 /// does not start many map renders at once.
 @MainActor
 final class RouteMapSnapshotRenderer {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     static let shared = RouteMapSnapshotRenderer()
 
     private var cache: [RouteMapSnapshotRequest.Key: UIImage] = [:]
@@ -160,10 +167,8 @@ final class RouteMapSnapshotRenderer {
         options.region = request.region
         options.size = request.size
         options.scale = request.scale
-        options.traitCollection = UITraitCollection(traitsFrom: [
-            UITraitCollection(userInterfaceStyle: request.isDark ? .dark : .light),
-            UITraitCollection(accessibilityContrast: request.isHighContrast ? .high : .normal)
-        ])
+        options.traitCollection = RouteMapSnapshotRequest.traits(isDark: request.isDark,
+                                                                isHighContrast: request.isHighContrast)
         let configuration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
         configuration.pointOfInterestFilter = .excludingAll
         options.preferredConfiguration = configuration

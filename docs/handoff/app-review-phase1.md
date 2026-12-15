@@ -43,65 +43,91 @@ production database work, campaign activation or App Store submission.
 - The Superwall language follows the in-app choice. Compact layouts give the
   composer, large text and route actions more space. Guidance explains background
   updates and has German status messages. The weather tile, forecast and packing
-  list share a source link and withhold measurements without attribution.
+  list share a source link and withhold uncredited or expired measurements.
+  Missing local coverage uses a question mark in place of a checkmark.
+- Route Guidance keeps the location and legal link clear of warnings and
+  controls. The 3D preview reserves the space for its controls too. Static
+  snapshots are pages of the card carousel. Only the interactive detail map
+  stays mounted to preserve its camera and selected stop.
+- The inactive account flow fails cleanly when no active window can present
+  the Apple dialog. It no longer creates a window detached from its scene.
+  Accounts remain disabled.
 - The public stage keeps Gemini planning, mapped places and direct report
   sources. It omits the experimental Search-to-page reader on initial plans and
   rechecks. Public rechecks omit stop names, source links and stop identifiers.
   An area without a checked source is identified explicitly.
 
-## Local evidence on 2026-12-12
+## Verification on 2026-12-14
 
-- Xcode 26.5, iPhone 17 Pro simulator 26.5. Debug and Release compiled on the
-  branch and main. Branch unit run with a local HTTP stub had 1,257 passes,
-  two live-provider skips and three StoreKit failures. The stub confirmed both
-  expected routing calls. Main had 1,251 passes, three skips including the
-  opt-in stub, and the same three failures. First branch run without the stub
-  had 1,256 passes. The catalog fixture passes, but the runtime cannot save the
-  StoreKit test configuration. The empty catalog and two `notEntitled` errors
-  reproduced on a new simulator. See [Apple Developer Forums](https://developer.apple.com/forums/thread/826971).
-- All 20 affected UI tests passed on both revisions. Both price and accessibility
-  tests passed again after adjusting the native fixture. The screenshot confirmed
-  the new prices and dark foreground. The native test catalog is separate from
-  a live Superwall and App Store transaction.
-- Release verifier self-tests passed on the branch (81 cases plus stale-report
-  recovery) and main (69 plus recovery). The old verifier accepted disabled
-  settings on main. The new one blocked the prelaunch Release simulator app on
-  precisely the four expected flag, service, monetization and compiled-host checks.
-- Node 22.22.3 clean install, build, acceptance (10/10), generated configuration
-  and synthetic public-service preflight passed on both versions. Backend tests
-  passed 2,588 on branch and 2,587 on main with 18 skips on each. A disposable
-  PostgreSQL 17 and PostGIS instance passed all 56 integration cases on branch.
-  Fourteen failed on main. Fifty benchmark requests validated offline in both
-  web-and-map and mapped-places modes. No provider or production data used.
-- Superwall clean install, typecheck, both locale test suites and build passed.
-  Site regeneration matched and all 14 pages passed on both versions. Draft
-  export and negative tests, evaluation harness and 36 supporting verifier
-  tests passed. No live route or screenshot is claimed by this evidence.
+Compared the branch with `origin/main` at `8bd458c`, including the site changes
+from PR #90. All provider and database checks below used local test data.
 
-## Follow-up verification on 2026-12-14
+- Node 22.22.3 on both revisions. Clean install with scripts disabled, build
+  (590 checks), 10 route acceptance tests and generated configuration passed.
+  The backend had 2,589 passes, 18 skips and no failures on the branch. Main
+  had 2,584 passes, 18 skips and three failures in a checkout with spaces.
+  Two place pipeline tests and the public configuration CLI now use decoded paths.
+- The disposable PostgreSQL 17 and PostGIS instance passed all 56 tests on
+  the branch. Main passed 42 and failed 14. The local cluster is stopped.
+  Public configuration passed 24 branch checks and 22 main checks. Each
+  omitted optional CA material. No live service was qualified.
+- The release verifier passed 81 isolated cases plus stale-report recovery on
+  the branch and 69 plus recovery on main. The evaluation harness and all 36
+  supporting verifier tests passed. Fifty benchmark requests previously
+  validated offline in both web-and-map and mapped-places modes.
+- Site generation reproduced both tracked sites and all 14 pages passed.
+  Superwall clean install, typecheck, locale tests and iOS build passed. The
+  private version matched the lock and build again. Campaign and audience
+  disabled, Apple Search Ads unconfigured, App Store Connect disconnected.
+- Checked all 33 draft fields, rejected malformed copies and verified the
+  export preserves owner edits. The private ZIP also includes 27 device checks
+  and 25 example requests, all explicitly untested on TestFlight. No field,
+  image or build went to Apple.
 
-- Rechecked Superwall version 4, local lock, disabled placement and audience,
-  current variant, disabled Apple Search Ads and disconnected store. No new upload.
-- Node 22 clean install, build, backend suite, route acceptance and generated
-  configuration passed again on both revisions with the counts above. The
-  offline public preflight passed 23 checks on the branch and 22 on main with
-  one optional CA check skipped on each. Repeated the release verifier suite
-  on both revisions with the same results.
-- Validated the 33 fields and rejected malformed examples with
-  `python3 scripts/test-app-store-copy.py`. The private local ZIP includes 26
-  device checks and 25 example requests, all explicitly untested on TestFlight.
-  No field, image or build went to Apple.
+## Simulator verification on 2026-12-14 and 2026-12-15
 
-## Verification in progress
+- Xcode 26.5 with a local HTTP provider. The iPhone 17 Pro on iOS 26.5 ran
+  1,257 tests on main. 1,252 passed, two live tests skipped and three StoreKit
+  tests failed. The failures reproduced on another simulator. See
+  [Apple’s response](https://developer.apple.com/forums/thread/826971).
+- With owner approval, used Apple's temporary iOS 26.1 simulator. All four
+  StoreKit tests passed on main in isolation. Stopped the full main run after
+  repeated Swift runtime aborts, including in the packing store and route gate.
+  A cancellation test also timed out before the request started.
+- Explicit nonisolated deinitializers keep the affected app classes out of
+  [Swift issue 88036](https://github.com/swiftlang/swift/issues/88036)
+  on older iOS versions. Method and property access remains actor-isolated.
+  A regression releases models synchronously inside a task-local scope.
+  Transport tests now wait for a request before cancellation. The expiration
+  test independently confirms StoreKit has removed the entitlement before
+  asking the app to reload once.
+- On 26.1 the branch passed three iterations of eight focused tests, including
+  all four StoreKit cases. The full rerun passed 1,273 of 1,275 with only
+  the two live evaluation tests skipped. It included all 1,257 original test
+  identities and passed every case that crashed, failed or was interrupted
+  on main. The stub received two expected requests. The temporary runtime,
+  its exported bundle and all its new device records were removed. The prior
+  26.5 installation was preserved. No live purchase or sandbox is implied.
+- On 26.5 the branch passed 1,270 unit tests. The same two tests were
+  skipped and the same three StoreKit cases failed as on main. Compared all
+  test identifiers in the two result bundles. All 18 new tests passed.
 
-The site-only PR #90 moved main to `8bd458c`. Xcode 26.5 ran 1,257 unit tests on
-that revision with the loopback fixture. 1,252 passed, two skipped and the same
-three StoreKit tests failed. Both expected route requests reached the stub.
-Before a restart the compact simulator passed 165 focused unit tests, the
-weather and packing checks, both report prompts, the composer and largest-text
-tabs. The map swipe, German safety label and privacy navigation need a repeat.
-The updated public source policy and configuration passed 18 focused backend
-tests. Keep the PR in draft pending the final local comparison and archive checks.
+- On current main, Xcode built Debug and Release for iOS 26.5. With simulator
+  signing, all 46 original Release checks passed. The unsigned control failed
+  the four signature checks. No simulator result proves distribution signing.
+- Main passed 50 critical and 38 of 41 additional offline UI tests. The
+  remaining tests missed the detail map, used stale German wording or tapped
+  an oversized variant card above the screen. The branch targets the pager
+  and the visible portion of the card, and checks the actual German wording.
+  On iPhone SE, the photo-to-map interaction passed three consecutive runs
+  after the static snapshot moved into the pager. All 19 account tests passed.
+- A wider iPhone SE run passed 252 focused unit tests and 26 of 27 UI tests.
+  A full swipe in the largest German text test overshot the intended card. Short
+  measured drags fixed that. I checked the screenshots and tightened the test
+  to require the entire disclosure above both stacked action buttons.
+  The final version passed twice in succession.
+
+Keep the PR in draft pending the final UI comparison and archive checks.
 
 ## Remaining acceptance
 
@@ -109,7 +135,7 @@ Keep the app out of submission until the public service, paid commercial
 rights, signed build, agreements, names and App Privacy answers are confirmed.
 Use the exact TestFlight build for voice, background guidance, public requests,
 both purchase paths, billing lifecycle, restores, price retry, review examples
-and screenshots. Repeat StoreKit with a compatible simulator runtime. See
+and screenshots. See
 [archive verification](../release/ARCHIVE_VERIFICATION.md) and the [route
 checks](../release/FUNCTIONAL_GO_NO_GO_PROMPTS_V1.md). Fetch the latest branch
 or merged main before continuing.

@@ -35,6 +35,8 @@ enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
 
 @Observable
 final class AppLanguageController {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     static let storageKey = "wanderful.interfaceLanguage"
     static let didChooseLanguageStorageKey = "wanderful.didChooseInterfaceLanguage"
 

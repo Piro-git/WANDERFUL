@@ -145,11 +145,11 @@ struct RouteWeatherAttribution: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
                     mark
-                    Text(label).fixedSize()
+                    Text(label).underline().fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 5) {
                     mark
-                    Text(label).fixedSize(horizontal: false, vertical: true)
+                    Text(label).underline().fixedSize(horizontal: false, vertical: true)
                 }
             }
             .font(.caption.weight(.semibold))
@@ -159,13 +159,15 @@ struct RouteWeatherAttribution: View {
             .background(.background, in: RoundedRectangle(cornerRadius: 12))
             .contentShape(.rect)
         }
+        // Override the packing list's green tint on the system background.
+        .tint(Color(uiColor: .label))
         .accessibilityLabel(source.serviceName + ", " + label)
         .accessibilityIdentifier("route.weather.attribution")
     }
 
     private var mark: some View {
         AsyncImage(url: colorScheme == .dark ? source.markDarkURL : source.markLightURL) { image in
-            image.resizable().scaledToFit().frame(height: 15)
+            image.renderingMode(.original).resizable().scaledToFit().frame(height: 15)
         } placeholder: {
             Text(source.serviceName).foregroundStyle(.primary)
         }

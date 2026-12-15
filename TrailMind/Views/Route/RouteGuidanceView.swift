@@ -34,27 +34,38 @@ struct RouteGuidanceView: View {
     }
 
     var body: some View {
-        ZStack {
+        GeometryReader { proxy in
             guidanceMap
                 .overlay(alignment: .trailing) {
                     if !dynamicTypeSize.isAccessibilitySize {
-                        MapCompass(scope: mapScope).frame(width: 44, height: 44).contentShape(.circle).padding(.trailing, 14)
+                        MapCompass(scope: mapScope)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.circle)
+                            .padding(.trailing, 14)
                     }
                 }
-                .ignoresSafeArea()
-
-            VStack(spacing: 10) {
-                topStatusBar
-                if showsReliableInstruction, !dynamicTypeSize.isAccessibilitySize {
-                    nextInstruction
+                // MapKit needs both insets to center the position between the
+                // instructions and card, and keep its legal link reachable.
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        VStack(spacing: 10) {
+                            topStatusBar
+                            if showsReliableInstruction {
+                                ViewThatFits(in: .vertical) {
+                                    nextInstruction
+                                    ScrollView { nextInstruction }
+                                }
+                                .frame(maxHeight: proxy.size.height * 0.22, alignment: .top)
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.top, 8)
+                    }
                 }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 8)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            guidanceCard
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    guidanceCard
+                        .frame(maxHeight: proxy.size.height * 0.62, alignment: .bottom)
+                }
         }
         .background(theme.sand)
         .task {
@@ -94,7 +105,9 @@ struct RouteGuidanceView: View {
     }
 
     private var guidanceMap: some View {
-        Map(
+        // MapKit resolves a localized key against the device language.
+        let copy = RouteLocalizedCopy(route: model.route, language: languageController.language)
+        return Map(
             position: $cameraPosition,
             interactionModes: [.pan, .zoom, .rotate],
             scope: mapScope
@@ -116,7 +129,7 @@ struct RouteGuidanceView: View {
                     .tint(theme.brandFill)
             }
             if let finish = routeCoordinates.last {
-                Marker("Finish", systemImage: "flag.checkered", coordinate: finish)
+                Marker(copy.text("Finish", "Ziel"), systemImage: "flag.checkered", coordinate: finish)
                     .tint(theme.warning)
             }
 
@@ -129,7 +142,7 @@ struct RouteGuidanceView: View {
                 .foregroundStyle(Color.blue.opacity(0.14))
                 .stroke(Color.blue.opacity(0.46), lineWidth: 1)
 
-                Annotation("Your position", coordinate: coordinate) {
+                Annotation(copy.text("Your position", "Dein Standort"), coordinate: coordinate) {
                     ZStack {
                         Circle()
                             .fill(.white)
@@ -153,7 +166,7 @@ struct RouteGuidanceView: View {
         .mapControls {
             MapScaleView()
         }
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Route Guidance map")
         .accessibilityValue(model.mapAccessibilitySummary)
         .accessibilityHint("Use the guidance summary and controls below as an accessible alternative to the map.")
@@ -193,9 +206,7 @@ struct RouteGuidanceView: View {
                 ScrollView {
                     guidanceCardContent
                 }
-                .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: 560)
             } else {
                 guidanceCardContent
             }
@@ -219,6 +230,9 @@ struct RouteGuidanceView: View {
 
     private var guidanceCardContent: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if dynamicTypeSize.isAccessibilitySize {
+                topStatusBar
+            }
             switch model.phase {
             case .starting:
                 startingContent
@@ -269,20 +283,19 @@ struct RouteGuidanceView: View {
 
     private var activeContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if shouldConstrainActiveDetails {
-                ScrollView {
-                    activeDetails
-                }
-                .scrollIndicators(.hidden)
-                .scrollBounceBehavior(.basedOnSize)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxHeight: 370)
-            } else {
+            if dynamicTypeSize.isAccessibilitySize {
+                // The whole card already scrolls at accessibility sizes.
                 activeDetails
+            } else {
+                ViewThatFits(in: .vertical) {
+                    activeDetails.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { activeDetails }
+                        .scrollBounceBehavior(.basedOnSize)
+                }
             }
 
-            safetyLine
-            activeControls
+            safetyLine.layoutPriority(1)
+            activeControls.layoutPriority(1)
         }
     }
 
@@ -330,13 +343,6 @@ struct RouteGuidanceView: View {
             if let progress = model.snapshot?.metrics.progressFraction { buddyProgress(progress) }
             metrics
         }
-    }
-
-    private var shouldConstrainActiveDetails: Bool {
-        guard !dynamicTypeSize.isAccessibilitySize else { return false }
-        if case .paused(.appBackgrounded) = model.phase { return true }
-        if case .offRoute = model.snapshot?.adherence { return true }
-        return model.isLocationDelayed || connectivity.status == .unavailable
     }
 
     /// Never promote an old turn above a stale-location or off-route warning.
@@ -470,6 +476,7 @@ struct RouteGuidanceView: View {
                 recenterControl
                 endControl
             }
+            .labelStyle(GuidanceControlLabelStyle())
         }
     }
 
@@ -773,6 +780,21 @@ struct RouteGuidanceView: View {
                 cameraPosition = position
             }
         }
+    }
+}
+
+/// Keep controls on one line on compact phones, including longer localized titles.
+private struct GuidanceControlLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                configuration.icon
+                configuration.title
+            }
+            configuration.title
+            configuration.icon
+        }
+        .lineLimit(1)
     }
 }
 

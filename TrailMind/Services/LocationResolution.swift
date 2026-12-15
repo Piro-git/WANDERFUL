@@ -592,6 +592,8 @@ enum LocationResolutionPolicy {
 
 @MainActor
 final class LocationResolutionService: LocationResolving {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private let provider: any LocationCandidateProviding
     private var cache: [LocationQueryContext: LocationResolution] = [:]
 
@@ -635,6 +637,8 @@ final class LocationResolutionService: LocationResolving {
 
 @MainActor
 final class LegacyGeocodingLocationResolver: LocationResolving {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private let geocodingService: any GeocodingService
 
     init(geocodingService: any GeocodingService) {

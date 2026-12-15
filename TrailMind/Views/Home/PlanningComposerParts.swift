@@ -78,7 +78,7 @@ struct OnlinePlanningSteps: View {
                         .overlay { Circle().strokeBorder(ComposerPalette.ink, lineWidth: 1.5) }
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                         .accessibilityHidden(true)
-                    (Text(step.service).bold() + Text(" " + step.detail))
+                    Text("\(Text(step.service).bold()) \(step.detail)")
                         .font(.footnote)
                         .fixedSize(horizontal: false, vertical: true)
                 }

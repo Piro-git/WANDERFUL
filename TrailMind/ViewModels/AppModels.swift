@@ -4,6 +4,8 @@ import Observation
 
 @Observable
 final class AppModel {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     let savedRoutes: SavedRoutesModel
     private let preferencesStore: UserPreferencesStore?
     private let hikingProfileStore: (any HikingPreferenceProfileStoreV1)?
@@ -204,6 +206,8 @@ struct UserPreferencesStore {
 #if DEBUG
 @Observable
 final class RouteEditViewModel {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     enum MessageKind {
         case user
         case copilot

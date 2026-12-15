@@ -2,6 +2,8 @@ import SwiftUI
 
 @MainActor
 final class CommonsRoutePhotoGalleryModel: ObservableObject {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     @Published private(set) var photos: [String: CommonsRoutePhoto] = [:]
     @Published private(set) var hasLoaded = false
     private let resolver: WikimediaCommonsPhotoResolver

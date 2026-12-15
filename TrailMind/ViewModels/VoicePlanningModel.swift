@@ -25,6 +25,8 @@ enum VoicePlanningState: Equatable {
 @MainActor
 @Observable
 final class VoicePlanningModel {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private let service: any VoicePlanningService
     private var recognitionTask: Task<Void, Never>?
     private var durationTask: Task<Void, Never>?

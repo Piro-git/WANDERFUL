@@ -322,7 +322,7 @@ actor RouteCardStopPhotoService {
         } else {
             request = Task {
                 try await self.acquireSlot()
-                defer { Task { await self.releaseSlot() } }
+                defer { self.releaseSlot() }
                 return try await resolver.photo(for: stop)
             }
             resolutionRequests[stop] = ResolutionRequest(task: request, waiters: [waiter])
@@ -360,7 +360,7 @@ actor RouteCardStopPhotoService {
         } else {
             request = Task {
                 try await self.acquireSlot()
-                defer { Task { await self.releaseSlot() } }
+                defer { self.releaseSlot() }
                 return try await self.fetchImage(for: url, maximumPixelSize: maximumPixelSize)
             }
             imageRequests[cacheKey] = ImageRequest(task: request, waiters: [waiter])

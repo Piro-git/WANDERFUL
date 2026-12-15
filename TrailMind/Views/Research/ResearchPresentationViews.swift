@@ -165,6 +165,7 @@ struct VerifiedResearchHighlightsView: View {
         .accessibilityAddTraits(.isHeader)
 
         ForEach(highlights) { highlight in
+          let summary = Text(verbatim: "\(highlight.title). \(highlight.evidenceLabel)")
           HStack(alignment: .top, spacing: 12) {
             Image(systemName: highlight.symbol)
                 .dynamicTypeSize(.large)
@@ -221,10 +222,7 @@ struct VerifiedResearchHighlightsView: View {
           )
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(
-            Text(verbatim: "\(highlight.title). \(highlight.evidenceLabel)")
-              + (highlight.isMustHave
-                ? Text(". Requested must-have")
-                : Text(verbatim: ""))
+            highlight.isMustHave ? Text("\(summary)\(Text(". Requested must-have"))") : summary
           )
           .accessibilityIdentifier(
             "research.detail.highlight.\(highlight.id)"

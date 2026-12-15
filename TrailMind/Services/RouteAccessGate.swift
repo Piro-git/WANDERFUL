@@ -12,6 +12,8 @@ import SuperwallKit
 @MainActor
 @Observable
 final class RouteAccessGate {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     static let placement = "personal_route_preview"
 
     enum Failure: Equatable {
@@ -175,6 +177,8 @@ final class RouteAccessGate {
 
     #if canImport(SuperwallKit)
     private final class PriceRetry {
+        nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
         var requested = false
     }
 

@@ -1098,7 +1098,7 @@ struct PromptComposerView: View {
     @Environment(AppLanguageController.self) private var languageController
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     @FocusState private var isFocused: Bool
-    @ScaledMetric(relativeTo: .body) private var minimumHeightForPinnedConsent: CGFloat = 460
+    @ScaledMetric(relativeTo: .body) private var minimumHeightForPinnedConsent: CGFloat = 600
     @State private var voiceModel: VoicePlanningModel
     @Binding private var language: VoicePlanningLanguage
 
@@ -1130,8 +1130,8 @@ struct PromptComposerView: View {
     private func text(_ english: String, _ german: String) -> String { isGerman ? german : english }
 
     private func composerContent(height: CGFloat) -> some View {
-        // Keep consent with the button. On short screens the keyboard can
-        // otherwise leave just a single visible line of the route request.
+        // Allow space for the whole disclosure and its details button, including
+        // the longer German copy. On short screens they scroll with the editor.
         let inlineAction = dynamicTypeSize.isAccessibilitySize ||
             (!allowsOnlinePlanning && height < minimumHeightForPinnedConsent)
         return VStack(spacing: 0) {

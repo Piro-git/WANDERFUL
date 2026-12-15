@@ -1422,19 +1422,21 @@ final class GraphHopperClientTests: XCTestCase {
 
     @MainActor
     func testCallerCancellationStopsTransportAndLateResponseCannotSucceed() async throws {
+        let started = expectation(description: "The transport accepted the request")
         URLProtocolStub.reset(
             responses: [
                 .init(
                     statusCode: 200,
                     data: try Self.routeResponseData(distanceMeters: 1_000, timeMilliseconds: 1_000),
                     delay: 0.2,
-                    deliversAfterStop: true
+                    deliversAfterStop: true,
+                    started: started
                 )
             ]
         )
         let client = try makeClient()
         let task = Task { try await self.calculateStandardRoute(using: client) }
-        try await Task.sleep(for: .milliseconds(30))
+        await fulfillment(of: [started], timeout: 5)
         task.cancel()
 
         do {
@@ -1452,6 +1454,7 @@ final class GraphHopperClientTests: XCTestCase {
 
     @MainActor
     func testPointToPointVariantsCancellationStopsTransportAndRejectsLateSuccess() async throws {
+        let started = expectation(description: "The transport accepted the request")
         URLProtocolStub.reset(
             responses: [
                 .init(
@@ -1463,7 +1466,8 @@ final class GraphHopperClientTests: XCTestCase {
                         ]
                     ),
                     delay: 0.2,
-                    deliversAfterStop: true
+                    deliversAfterStop: true,
+                    started: started
                 )
             ]
         )
@@ -1475,7 +1479,7 @@ final class GraphHopperClientTests: XCTestCase {
                 end: Coordinate(latitude: 51.7636, longitude: 10.6647)
             )
         }
-        try await Task.sleep(for: .milliseconds(30))
+        await fulfillment(of: [started], timeout: 5)
         task.cancel()
 
         do {
@@ -1777,6 +1781,7 @@ final class URLProtocolStub: URLProtocol, @unchecked Sendable {
         let delay: TimeInterval
         let failureCode: URLError.Code?
         let deliversAfterStop: Bool
+        let started: XCTestExpectation?
 
         init(
             statusCode: Int,
@@ -1785,7 +1790,8 @@ final class URLProtocolStub: URLProtocol, @unchecked Sendable {
             chunkSize: Int? = nil,
             delay: TimeInterval = 0,
             failureCode: URLError.Code? = nil,
-            deliversAfterStop: Bool = false
+            deliversAfterStop: Bool = false,
+            started: XCTestExpectation? = nil
         ) {
             self.statusCode = statusCode
             if let chunkSize, chunkSize > 0 {
@@ -1799,6 +1805,7 @@ final class URLProtocolStub: URLProtocol, @unchecked Sendable {
             self.delay = delay
             self.failureCode = failureCode
             self.deliversAfterStop = deliversAfterStop
+            self.started = started
         }
     }
 
@@ -1848,6 +1855,7 @@ final class URLProtocolStub: URLProtocol, @unchecked Sendable {
             ? Response(statusCode: 500, data: Data(#"{"message":"missing test response"}"#.utf8))
             : Self.responses.removeFirst()
         Self.lock.unlock()
+        response.started?.fulfill()
 
         let deliver: @Sendable () -> Void = { [weak self] in
             self?.deliver(response)

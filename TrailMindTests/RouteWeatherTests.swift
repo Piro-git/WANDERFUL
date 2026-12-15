@@ -203,8 +203,15 @@ final class RouteWeatherTests: XCTestCase {
     func testFreshnessFollowsExpiryAndModelAge() {
         let value = forecast(start: now.addingTimeInterval(3600), checked: now)
         XCTAssertTrue(value.isFresh(at: now))
+        let expiry = now.addingTimeInterval(3600)
+        XCTAssertEqual(value.freshUntil, expiry)
+        XCTAssertEqual(value.displaySource(at: expiry.addingTimeInterval(-1)), source)
+        XCTAssertNil(value.displaySource(at: expiry))
+        XCTAssertNil(PreparationRouteContext.make(forecast: value, dark: nil, timeZone: nil,
+                                                    distanceKM: 8, now: expiry).weather)
         XCTAssertFalse(value.isFresh(at: now.addingTimeInterval(3601)))
         let empty = RouteWeather.unavailable(.outsideHorizon, start: now, durationHours: 4, now: now)
+        XCTAssertNil(empty.freshUntil)
         XCTAssertFalse(empty.isFresh(at: now))
         XCTAssertNil(empty.source)
         XCTAssertEqual(value.daylightNote, .closeToSunset(sunset: now.addingTimeInterval(5.5 * 3600), minutesLeft: 30))

@@ -106,14 +106,16 @@ final class RouteCardPhotoUITests: XCTestCase {
 
     @MainActor
     private func swipeCardToMap(in app: XCUIApplication, source: XCUIElement, page: XCUIElement) {
-        // Both controls belong to the photo. The card width and the photo
-        // height change with screen size and Dynamic Type.
+        // Swipe across the image between the comparison badge and photo
+        // credit, clear of the screen edges and the row's source button.
         XCTAssertTrue(page.waitForExistence(timeout: 5))
-        let y = (source.frame.midY + page.frame.midY) / 2
+        XCTAssertTrue(source.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let y = source.frame.midY + (page.frame.midY - source.frame.midY) * 0.25
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let right = source.frame.midX
-        origin.withOffset(CGVector(dx: right, dy: y)).press(forDuration: 0.1,
-            thenDragTo: origin.withOffset(CGVector(dx: app.frame.width - right, dy: y)))
+        let inset = app.frame.width * 0.2
+        let start = origin.withOffset(CGVector(dx: app.frame.width - inset, dy: y))
+        let end = origin.withOffset(CGVector(dx: inset, dy: y))
+        start.press(forDuration: 0.1, thenDragTo: end)
     }
 
     @MainActor
