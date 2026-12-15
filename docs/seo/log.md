@@ -2,6 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-15 · Content: AI route check test (PR #92)
+
+- Queue 1 done as draft PR #92: 24 AI answers (Claude Sonnet 5.5, GPT-6.2; German and English starts) recalculated with BRouter. 11 hold, 5 fit with one figure off, 6 miss (all Claude), 2 unclear. Evidence in `wanderful-landing-trail-buddy/evidence/ai-route-check/`.
+- For outreach: once live, this is the measured test worth offering; the English page has Edale and Keswick (Britain).
+- For content: queue 2 (prompts) must not reuse this table.
+
 ## 2026-12-15 · Sign-ups by source prepared
 
 - PR #91 counts launch-list sign-ups by source and first page on the free Vercel plan. It changes the privacy pages, so the owner merges it. Until then there is no data. It is not one of the owner's first two article approvals.
