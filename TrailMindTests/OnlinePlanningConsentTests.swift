@@ -21,6 +21,7 @@ final class OnlinePlanningConsentTests: XCTestCase {
 
     func testConsentFromBeforeTheAgeNoticeNeedsAnotherDecision() {
         XCTAssertFalse(OnlinePlanningConsent.isGranted(storedVersion: 1))
+        XCTAssertFalse(OnlinePlanningConsent.isGranted(storedVersion: 2))
     }
 
     func testEveryPermissionSurfaceNamesTheRecipientsInBothLanguages() {
@@ -28,10 +29,11 @@ final class OnlinePlanningConsentTests: XCTestCase {
             let copy = OnlinePlanningConsentCopy(language: language)
             let disclosure = ([copy.askBody, copy.settingFooter] + copy.steps.map { $0.service + " " + $0.detail })
                 .joined(separator: " ")
-            for recipient in ["Google Gemini", "GraphHopper", "Wikimedia"] {
+            for recipient in ["Google Gemini", "GraphHopper", "openrouteservice", "HeiGIT", "Geoapify", "Wikimedia"] {
                 XCTAssertTrue(copy.askBody.contains(recipient), "\(language) ask")
                 XCTAssertTrue(copy.settingFooter.contains(recipient), "\(language) setting")
                 XCTAssertTrue(disclosure.contains(recipient))
+                XCTAssertTrue(copy.sharedData.contains(recipient))
             }
             XCTAssertTrue(copy.sharedData.contains("Google Gemini"))
             XCTAssertTrue(copy.sharedData.contains("Wikimedia"))

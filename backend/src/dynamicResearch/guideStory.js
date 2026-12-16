@@ -1,10 +1,11 @@
+import {routingName} from '../routing/hikingProviders.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {DEFAULT_GOOGLE_MODEL} from '../intentSchema.js';
 import {distanceMeters,safeLabel} from './places.js';
 import {foldedName,kindLabel,km,openWishParts,pathProfile,routeApproach,routeStopPositions,WISH_COVERAGE_LIMITS} from './wishCoverage.js';
 
 // The guide story: the measured route told stop by stop, like a hiking guide, from a
-// closed fact pack. Every number is a GraphHopper measurement (distance, elevation
+// closed fact pack. Every number is a routing measurement (distance, elevation
 // along the 3D path, way names, road class, surface, SAC rating) or a mapped value
 // (OSM name, category, ele; Wikidata elevation and description with its source).
 // Nothing about views, safety, water, access or opening hours is ever stated.
@@ -36,7 +37,7 @@ function profileAt(profile,coordinates) {
     return coordinates[lo][2]+t*(coordinates[hi][2]-coordinates[lo][2]);
   };
   // Climb and descent between two positions on the measured 3D path. The sum
-  // over all legs equals GraphHopper's ascend/descend for the same points.
+  // can differ from provider totals when those use smoothing.
   const climb=(from,to)=>{
     const start=elevationAt(from);
     if(start===null)return null;
@@ -47,7 +48,7 @@ function profileAt(profile,coordinates) {
   };
   return {elevationAt,climb};
 }
-// GraphHopper path details are [fromIndex,toIndex,value] vertex intervals.
+// Normalized path details are [fromIndex,toIndex,value] vertex intervals.
 function detailMeters(profile,detail,from=0,to=Infinity) {
   const totals=new Map();
   for(const entry of Array.isArray(detail)?detail:[]) {
@@ -58,7 +59,7 @@ function detailMeters(profile,detail,from=0,to=Infinity) {
   }
   return totals;
 }
-// Named ways of a leg, from the instruction street names GraphHopper returns.
+// Named ways of a leg, from the returned instruction street names.
 function legWays(profile,instructions,from,to,exclude) {
   const totals=new Map();
   for(const instruction of Array.isArray(instructions)?instructions:[]) {
@@ -95,7 +96,7 @@ function description(evidence,language) {
  * `placeEvidence` maps a stop ID to optional Wikidata facts bound to that stop
  * ({descriptions:{de,en}, elevationMeters, sourceURL}).
  */
-export function buildGuideFacts({request,coverage,path,statistics,selectedPlaces=[],places=[],localConditions=null,placeEvidence=new Map()}) {
+export function buildGuideFacts({request,coverage,geometryProvider='graphhopper',path,statistics,selectedPlaces=[],places=[],localConditions=null,placeEvidence=new Map()}) {
   const coordinates=path?.points?.coordinates;
   const profile=pathProfile(coordinates);
   const total=statistics?.distanceMeters;
@@ -129,7 +130,7 @@ export function buildGuideFacts({request,coverage,path,statistics,selectedPlaces
       km:km(language,along),offPathMeters:distance>25?meters(language,distance):null,
       elevation:osmElevation!==null?{meters:meters(language,osmElevation),source:'openstreetmap'}
         :wikidataElevation!==null?{meters:meters(language,wikidataElevation),source:'wikidata'}
-        :pathElevation!==null?{meters:meters(language,pathElevation),source:'graphhopper'}:null,
+        :pathElevation!==null?{meters:meters(language,pathElevation),source:geometryProvider}:null,
       description:description(evidence,language),
       legBefore:leg(previous,along),turnsBack:turnsBackAfter(profile,path.instructions,along)};
     previous=along;
@@ -143,14 +144,14 @@ export function buildGuideFacts({request,coverage,path,statistics,selectedPlaces
     ...places.filter(p=>p?.category==='food'&&!stopIds.has(p.id)).map(p=>({name:p.name,a:routeApproach(coordinates,p.coordinate)}))
       .filter(x=>x.a&&x.a.distance<=WISH_COVERAGE_LIMITS.onRouteMeters).map(x=>({name:x.name,along:x.a.along}))]
     .filter(x=>safeLabel(x.name,80)).sort((a,b)=>a.along-b.along).slice(0,GUIDE_LIMITS.food).map(x=>({name:x.name,km:km(language,x.along)}));
-  // Way character from GraphHopper path details (OSM road class and surface).
+  // Way character from Normalized path details (OSM road class and surface).
   const classes=detailMeters(profile,path.details?.road_class),surfaces=detailMeters(profile,path.details?.surface);
   const classified=[...classes.values()].reduce((a,b)=>a+b,0);
   const trail=[...classes].filter(([k])=>TRAIL_CLASSES.has(k)).reduce((a,[,v])=>a+v,0);
   const paved=[...surfaces].filter(([k])=>PAVED.has(k)).reduce((a,[,v])=>a+v,0);
   const unpaved=[...surfaces].filter(([k])=>UNPAVED.has(k)).reduce((a,[,v])=>a+v,0);
   const ratings=(Array.isArray(path.details?.hike_rating)?path.details.hike_rating:[]).map(e=>e?.[2]).filter(v=>Number.isInteger(v)&&v>=0&&v<=6);
-  const ways=classified>=length*0.5?{trailPercent:share(trail,classified),streetPercent:share(classified-trail,classified),
+  const ways=classified>=length-0.01?{trailPercent:share(trail,classified),streetPercent:share(classified-trail,classified),
     unpavedPercent:share(unpaved,length),pavedPercent:share(paved,length),steps:(classes.get('steps')??0)>0,maxSacScale:ratings.length?Math.max(...ratings):null}:null;
   const minutes=Number.isFinite(statistics?.durationSeconds)?Math.max(5,Math.round(statistics.durationSeconds/300)*5):null;
   // Active official weather, fire and flood notices from the checked condition sources.
@@ -168,7 +169,7 @@ export function buildGuideFacts({request,coverage,path,statistics,selectedPlaces
       descent:Number.isFinite(path?.descend)?meters(language,path.descend):null,
       hours:minutes===null?null:String(Math.floor(minutes/60)),minutes:minutes===null?null:String(minutes%60)},
     stops,food,ways,notices,open,unchecked,dated:Boolean(localConditions?.visitTime),
-    providers:[...new Set(['graphhopper',...selectedPlaces.map(p=>p.source?.provider).filter(Boolean),...stops.filter(s=>s.description).map(()=>'wikidata'),
+    providers:[...new Set([geometryProvider,...selectedPlaces.map(p=>p.source?.provider).filter(Boolean),...stops.filter(s=>s.description).map(()=>'wikidata'),
       ...selectedPlaces.filter(p=>p.source?.distributor==='geoapify').map(()=>'geoapify')])]};
 }
 
@@ -189,11 +190,11 @@ function stopObject(language,stop) {
     :`${object} ${stop.name}`;
 }
 const elevationPhrase=(language,elevation)=>!elevation?'':
-  language==='de'?` auf ${elevation.meters} m${elevation.source==='graphhopper'?'':` (Höhe laut ${elevation.source==='wikidata'?'Wikidata':'OpenStreetMap'})`}`
-    :` at ${elevation.meters} m${elevation.source==='graphhopper'?'':` (elevation from ${elevation.source==='wikidata'?'Wikidata':'OpenStreetMap'})`}`;
+  language==='de'?` auf ${elevation.meters} m${routingName(elevation.source)?'':` (Höhe laut ${elevation.source==='wikidata'?'Wikidata':'OpenStreetMap'})`}`
+    :` at ${elevation.meters} m${routingName(elevation.source)?'':` (elevation from ${elevation.source==='wikidata'?'Wikidata':'OpenStreetMap'})`}`;
 
 export function deterministicGuideSections(facts) {
-  const de=facts.language==='de',L=facts.language;
+  const de=facts.language==='de',L=facts.language,providerName=routingName(facts.providers[0]);
   const sections=[];
   const first=facts.stops[0]??null;
   const startPlace=facts.start.name?(de?` in ${facts.start.name}`:` in ${facts.start.name}`):'';
@@ -225,7 +226,7 @@ export function deterministicGuideSections(facts) {
   if(total.hours!==null){
     const duration=de?`${total.hours!=='0'?`${total.hours} Std.`:''}${total.hours!=='0'&&total.minutes!=='0'?' ':''}${total.minutes!=='0'?`${total.minutes} Min.`:''}`
       :`${total.hours!=='0'?`${total.hours} h`:''}${total.hours!=='0'&&total.minutes!=='0'?' ':''}${total.minutes!=='0'?`${total.minutes} min`:''}`;
-    finish.push(de?`GraphHopper rechnet mit etwa ${duration} reiner Gehzeit, ohne Pausen.`:`GraphHopper estimates about ${duration} of moving time, without breaks.`);
+    finish.push(de?`${providerName} rechnet mit etwa ${duration} reiner Gehzeit, ohne Pausen.`:`${providerName} estimates about ${duration} of moving time, without breaks.`);
   }
   sections.push({kind:'finish',text:finish.join(' ')});
   if(facts.food.length)sections.push({kind:'food',text:de
@@ -245,7 +246,7 @@ export function deterministicGuideSections(facts) {
     if(w.maxSacScale>=2)hints.push(de?`Abschnitte sind in OpenStreetMap bis SAC T${w.maxSacScale} bewertet.`:`Some sections are rated up to SAC T${w.maxSacScale} in OpenStreetMap.`);
   }
   for(const title of facts.notices)hints.push(de?`Aktuelle Meldung: ${title}.`:`Current notice: ${title}.`);
-  hints.push(de?'Höhen ohne Quellenangabe stammen aus dem Höhenmodell von GraphHopper.':'Elevations without a named source come from GraphHopper\'s elevation model.');
+  hints.push(de?`Höhen ohne Quellenangabe stammen aus dem Höhenmodell von ${providerName}.`:`Elevations without a named source come from ${providerName}'s elevation model.`);
   if(!facts.dated)hints.push(de?'Ohne Datum ist das Wetter für deinen Wandertag nicht geprüft.':'Without a date, the weather for your day is not checked.');
   hints.push(de?'Kartierte Orte sind keine Garantie für Aussicht, Zugang oder Sicherheit; prüfe vor dem Start Wetter und Wegzustand.'
     :'Mapped places do not guarantee views, access or safety; check weather and trail conditions before you start.');
@@ -259,8 +260,8 @@ export function deterministicGuideSections(facts) {
 const NARRATED=new Set(['start','stop','finish']);
 // Capitalised words a narration may use besides the names in the pack.
 const ALLOWED_WORDS=Object.freeze({
-  de:'Du Dich Dir Dein Deine Deinen Deinem Deiner Danach Dann Dort Dabei Dazu Hier Von Vom Nach Bei Beim Bis Zum Zur Über Ab Auf Am An Im In Mit Ohne Unterwegs Weiter Zuerst Zunächst Schließlich Kurz Gleich Insgesamt Anschließend Jetzt Nun Erst Zuletzt Hinter Vor Entlang Richtung Ziel Start Startpunkt Stopp Stopps Etappe Abschnitt Abschnitte Strecke Route Rundtour Runde Tour Wanderung Weg Wege Wegen Pfad Pfade Pfaden Anstieg Aufstieg Abstieg Höhenmeter Höhenmetern Höhe Kilometer Km Meter Gehzeit Pausen Pause Laut Wikidata OpenStreetMap GraphHopper Kartendaten Karte Ort Orte Stück Der Die Das Den Dem Des Ein Eine Einen Einem Einer Es Er Sie Wo Wenn Sobald Während Und Oder Aussichtspunkt Gipfel Wasserfall See Hütte Schutzhütte Denkmal Burg Schloss Höhle Schlucht Felsen Einkehr Badestelle Quelle Std Min Los Schluss Ende Anfang Rast Gehe Geh Folge Halte Lauf Laufe Wandere Ab Gemessen Messung Kurzem Später Zurück Rückweg Hinweg Talweg Gipfelweg'.split(' '),
-  en:'You Your After Then There Here From At On In Into Along Past Up Down Next First Finally Soon Now Once The A An It Its This That Which With Without Towards Toward Before Beyond Over Through Start Finish Destination Route Loop Stretch Section Path Paths Track Trail Climb Descent Wikidata OpenStreetMap GraphHopper Map And Or If When While By To Of For Km I Continue Keep Head Follow Walk Walking Soon Later Afterwards Ahead Back Return Last Final Begin Set Off Leaving From Total Overall Moving Time Waterfall Lake Summit Viewpoint Hut Monument Castle Cave Gorge Rock Spring'.split(' ')});
+  de:'Du Dich Dir Dein Deine Deinen Deinem Deiner Danach Dann Dort Dabei Dazu Hier Von Vom Nach Bei Beim Bis Zum Zur Über Ab Auf Am An Im In Mit Ohne Unterwegs Weiter Zuerst Zunächst Schließlich Kurz Gleich Insgesamt Anschließend Jetzt Nun Erst Zuletzt Hinter Vor Entlang Richtung Ziel Start Startpunkt Stopp Stopps Etappe Abschnitt Abschnitte Strecke Route Rundtour Runde Tour Wanderung Weg Wege Wegen Pfad Pfade Pfaden Anstieg Aufstieg Abstieg Höhenmeter Höhenmetern Höhe Kilometer Km Meter Gehzeit Pausen Pause Laut Wikidata OpenStreetMap Kartendaten Karte Ort Orte Stück Der Die Das Den Dem Des Ein Eine Einen Einem Einer Es Er Sie Wo Wenn Sobald Während Und Oder Aussichtspunkt Gipfel Wasserfall See Hütte Schutzhütte Denkmal Burg Schloss Höhle Schlucht Felsen Einkehr Badestelle Quelle Std Min Los Schluss Ende Anfang Rast Gehe Geh Folge Halte Lauf Laufe Wandere Ab Gemessen Messung Kurzem Später Zurück Rückweg Hinweg Talweg Gipfelweg'.split(' '),
+  en:'You Your After Then There Here From At On In Into Along Past Up Down Next First Finally Soon Now Once The A An It Its This That Which With Without Towards Toward Before Beyond Over Through Start Finish Destination Route Loop Stretch Section Path Paths Track Trail Climb Descent Wikidata OpenStreetMap Map And Or If When While By To Of For Km I Continue Keep Head Follow Walk Walking Soon Later Afterwards Ahead Back Return Last Final Begin Set Off Leaving From Total Overall Moving Time Waterfall Lake Summit Viewpoint Hut Monument Castle Cave Gorge Rock Spring'.split(' ')});
 const FORBIDDEN=Object.freeze([/aussicht|ausblick|blick|panorama|fernsicht|\bview|vista|scenic|panoram/i,/sicher|gefahr|gefährlich|\bsafe|safety|danger|risk|risiko/i,
   /wasser(?!fall|fälle)|trinkwasser|\bwater(?!fall)|drink|potable|brunnen|\bfountain/i,/zugang|zugänglich|barrierefrei|erlaubt|verboten|access|permit|allowed|forbidden|legal/i,
   /geöffnet|öffnungs|bewirtet|ruhetag|\bopen|\bclosed|opening|hours of/i,/wetter|weather|regen|rain|schnee|snow|\beis\b|\bice\b|sonne|\bsun|kalt|\bcold|warm|wind|nebel|fog/i,
@@ -272,7 +273,7 @@ const NUMBER_WORDS=/\b(?:zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zw
 const NUMBER=/\d+(?:[.,  ]\d+)*/g;
 
 function packTexts(facts) {
-  const texts=[facts.start.name,facts.finish.name,...facts.stops.flatMap(s=>[s.name,s.categoryLabel,s.description?.text,...s.legBefore.ways]),...facts.finish.legBefore.ways];
+  const texts=[routingName(facts.providers[0]),facts.start.name,facts.finish.name,...facts.stops.flatMap(s=>[s.name,s.categoryLabel,s.description?.text,...s.legBefore.ways]),...facts.finish.legBefore.ways];
   return texts.filter(t=>typeof t==='string'&&t);
 }
 function packNumbers(facts) {
@@ -304,6 +305,7 @@ export function verifyGuideNarration(raw,facts,draft=deterministicGuideSections(
     if(!text||text.length>GUIDE_LIMITS.sectionChars||/[<>\u0000-\u001f*_#`]|https?:/i.test(text))narrationFail('section_shape');
     // Every number must be one of the pack's formatted numbers.
     const own=ownWords(text,facts);
+    if (/\b(?:graphhopper|openrouteservice|geoapify)\b/i.test(own)) narrationFail('unknown_name');
     if((own.match(NUMBER)??[]).some(n=>!numbers.has(n))||NUMBER_WORDS.test(own))narrationFail('unknown_number');
     // Every capitalised word must be a pack name or a plain guide word.
     if((own.match(/\p{Lu}[\p{L}\p{M}'’-]*/gu)??[]).some(w=>!allowed.has(w.toLocaleLowerCase(facts.language))))narrationFail('unknown_name');

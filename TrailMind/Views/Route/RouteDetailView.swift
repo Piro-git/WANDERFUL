@@ -627,6 +627,18 @@ struct RouteDetailView: View {
                 detailsRow
                 footer
                 exportCleanupNotice
+                if case let .routed(evidence) = route.provenance, evidence.provider != .graphHopper {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if evidence.provider == .openRouteService {
+                            Text("© [openrouteservice](https://openrouteservice.org/) by HeiGIT · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)")
+                        } else {
+                            Text("[Powered by Geoapify](https://www.geoapify.com/)")
+                        }
+                        Text("© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)")
+                    }
+                    .font(.footnote)
+                    .tint(theme.ink)
+                }
             }
             if premiumAccess.canOfferPremium(after: route) {
                 PremiumInvitationView(route: route)
@@ -643,7 +655,7 @@ struct RouteDetailView: View {
                 verificationNotice
                 ResearchRouteComparisonNotice(route: route)
                 if webResearchUnavailable {
-                    RouteWebResearchUnavailableNotice()
+                    RouteWebResearchUnavailableNotice(route: route)
                 }
                 if isBlocked {
                     Button { showsConditions = true } label: {

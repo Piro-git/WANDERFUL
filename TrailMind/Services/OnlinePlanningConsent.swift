@@ -4,8 +4,9 @@ import Foundation
 /// before the first request) covers later requests until it is turned off in
 /// Profile. Ask again when recipients or the permission terms change.
 /// Version 2 includes the existing 18+ policy without storing a date of birth.
+/// Version 3 names each possible recipient of routing coordinates.
 nonisolated enum OnlinePlanningConsent {
-    static let currentVersion = 2
+    static let currentVersion = 3
     static let storageKey = "wanderful.onlinePlanningConsentVersion"
 
     /// Only private development and staging use place names and source links
@@ -50,7 +51,7 @@ struct OnlinePlanningConsentCopy {
                  detail: text("understands your request and plans the route.", "versteht deinen Wunsch und plant die Route.")),
             Step(id: "research", service: text("Research services", "Recherche-Dienste"),
                  detail: text("look for matching places such as viewpoints or lakes.", "suchen passende Orte wie Aussichten oder Seen.")),
-            Step(id: "graphhopper", service: "GraphHopper",
+            Step(id: "routing", service: text("GraphHopper, openrouteservice (HeiGIT) or Geoapify", "GraphHopper, openrouteservice (HeiGIT) oder Geoapify"),
                  detail: text("calculates the real path from coordinates.", "berechnet den echten Weg aus Koordinaten."))
         ]
     }
@@ -58,16 +59,16 @@ struct OnlinePlanningConsentCopy {
     /// What is sent, named once in full wherever permission is asked.
     var sharedData: String {
         text(
-            "Wanderful sends your request, places or coordinates and relevant Trail Profile preferences to its server. Google Gemini interprets the request, research services receive searches and GraphHopper receives coordinates and routing preferences. This includes follow-ups and retries. For photos, the app sends place IDs, filenames or rounded route points to Wikimedia, including on saved routes.",
-            "Wanderful sendet deine Anfrage, Orte oder Koordinaten und passende Profilangaben an seinen Server. Google Gemini deutet die Anfrage, Recherche-Dienste erhalten Suchanfragen und GraphHopper erhält Koordinaten und Routenvorgaben. Das gilt auch bei Rückfragen und neuen Versuchen. Für Fotos sendet die App auch bei gespeicherten Routen Ortskennungen, Dateinamen oder gerundete Routenpunkte an Wikimedia."
+            "Wanderful sends your request, places or coordinates and relevant Trail Profile preferences to its server. Google Gemini interprets the request, research services receive searches and the selected routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) receives coordinates and routing preferences. This includes follow-ups and retries. For photos, the app sends place IDs, filenames or rounded route points to Wikimedia, including on saved routes.",
+            "Wanderful sendet deine Anfrage, Orte oder Koordinaten und passende Profilangaben an seinen Server. Google Gemini deutet die Anfrage, Recherche-Dienste erhalten Suchanfragen und der gewählte Routendienst (GraphHopper, openrouteservice von HeiGIT oder Geoapify) erhält Koordinaten und Routenvorgaben. Das gilt auch bei Rückfragen und neuen Versuchen. Für Fotos sendet die App auch bei gespeicherten Routen Ortskennungen, Dateinamen oder gerundete Routenpunkte an Wikimedia."
         )
     }
 
     var askTitle: String { text("Allow online planning?", "Online-Planung erlauben?") }
     var askBody: String {
         text(
-            "For planning, Wanderful shares parts of your request, locations and profile preferences with Google Gemini, research services and GraphHopper. Wikimedia receives rounded route points for photos.",
-            "Zur Planung teilt Wanderful Teile deiner Anfrage, Orte und Profilangaben mit Google Gemini, Recherche-Diensten und GraphHopper. Für Fotos erhält Wikimedia gerundete Routenpunkte."
+            "For planning, Wanderful shares parts of your request, locations and profile preferences with Google Gemini, research services and one routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify). Wikimedia receives rounded route points for photos.",
+            "Zur Planung teilt Wanderful Teile deiner Anfrage, Orte und Profilangaben mit Google Gemini, Recherche-Diensten und einem Routendienst (GraphHopper, openrouteservice von HeiGIT oder Geoapify). Für Fotos erhält Wikimedia gerundete Routenpunkte."
         )
     }
     var permissionScope: String {
@@ -117,8 +118,8 @@ struct OnlinePlanningConsentCopy {
     var settingTitle: String { text("Online planning", "Online-Planung") }
     var settingFooter: String {
         text(
-            "Uses Google Gemini, research services and GraphHopper for planning, and Wikimedia for photos. Turn off to stop photo lookups. Wanderful will ask again before planning, checking reports or suggesting packing extras. Saved routes stay available.",
-            "Verwendet Google Gemini, Recherche-Dienste und GraphHopper für die Planung und Wikimedia für Fotos. Wenn du ausschaltest, stoppt die Fotosuche. Vor der Planung, dem Prüfen von Meldungen oder neuen KI-Packtipps fragt Wanderful erneut. Gespeicherte Routen bleiben verfügbar."
+            "Uses Google Gemini, research services and one routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) for planning, and Wikimedia for photos. Turn off to stop photo lookups. Wanderful will ask again before planning, checking reports or suggesting packing extras. Saved routes stay available.",
+            "Verwendet Google Gemini, Recherche-Dienste und einen Routendienst (GraphHopper, openrouteservice von HeiGIT oder Geoapify) für die Planung und Wikimedia für Fotos. Wenn du ausschaltest, stoppt die Fotosuche. Vor der Planung, dem Prüfen von Meldungen oder neuen KI-Packtipps fragt Wanderful erneut. Gespeicherte Routen bleiben verfügbar."
         )
     }
 }
