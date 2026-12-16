@@ -3,6 +3,7 @@ import {createGenericConditionLookup,createGeminiConditionExtraction} from './ge
 import {createSourceDocumentLookup} from './sourceDocuments.js';
 import {createGeminiQualityReview} from './quality.js';
 import {createGeminiGuideNarrator} from './guideStory.js';
+import {hikingProviderFor} from '../routing/hikingProviders.js';
 import {createAccessLookup,createNearbyAccessLookup,createOverpassCache} from './access.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
@@ -89,7 +90,7 @@ export function createCurrentInformationDependency({env,fetchImpl,observeResearc
 
 const isAccessOutage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
 
-export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,logger,
+export function createDynamicDependencies({callBudget,request,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,logger,
   overpassFailover=true,interactivePlanning=!callBudget&&overpassFailover}) {
   const config=selectedPlanningConfiguration(env);
   // The public lane passes no fetch; it then uses the global one, with the same failover.
@@ -106,7 +107,12 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
   const skipInitialWebResearch=webResearchEnabled&&(publicRelease||
     (interactivePlanning&&env.DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED!=='true'));
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
-  const route=createDynamicItineraryRouter({provider,onPrivateReplay});
+  const selected=hikingProviderFor({env,request,provider,fetchImpl,callBudget,onPrivateReplay});
+  const route=createDynamicItineraryRouter({provider:selected,onPrivateReplay});
+  // Repair probes stitch GraphHopper-specific segments and must never cross providers.
+  const repairs=selected===provider?{
+    legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})
+  }:{};
   const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
@@ -150,7 +156,7 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
     route,
-    routeCandidates:createDynamicCircuitRouter({route,legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})}),
+    routeCandidates:createDynamicCircuitRouter({route,...repairs}),
     // Measured variants from the same research; set to "disabled" to deliver the primary route only.
     routeVariants:env.DYNAMIC_RESEARCH_ROUTE_VARIANTS!=='disabled',
     // Opt-in: a route the application selects itself when the planning model cannot finish.

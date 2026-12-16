@@ -86,7 +86,7 @@ nonisolated struct RouteWishCoverage: Codable, Hashable, Sendable {
 }
 
 /// The backend's guide story: the measured route told stop by stop in the prompt's
-/// language. It is built from a closed fact pack (GraphHopper measurements, mapped
+/// language. It is built from a closed fact pack (routing measurements, mapped
 /// names and categories, Wikidata descriptions); a model may only reword it after a
 /// deterministic check. Malformed stories are dropped; the route stays usable.
 nonisolated struct RouteGuideStory: Codable, Hashable, Sendable {
@@ -102,7 +102,7 @@ nonisolated struct RouteGuideStory: Codable, Hashable, Sendable {
     let sections: [Section]
     let providers: [String]
 
-    static let knownProviders: Set<String> = ["graphhopper", "openstreetmap", "wikidata", "geoapify"]
+    static let knownProviders: Set<String> = ["graphhopper", "openrouteservice", "openstreetmap", "wikidata", "geoapify"]
 
     func validate(stopIDs: Set<String>) -> Bool {
         guard schemaVersion == 1, ["de", "en"].contains(language), ["application", "model"].contains(narratedBy),
@@ -173,8 +173,18 @@ enum TrailRouteType: String, Hashable, Sendable {
     case multiDay = "Multi-day"
 }
 
-enum RouteProviderIdentity: String, Decodable, Hashable, Sendable {
+nonisolated enum RouteProviderIdentity: String, Decodable, Hashable, Sendable {
     case graphHopper = "graphhopper"
+    case openRouteService = "openrouteservice"
+    case geoapify
+
+    var displayName: String {
+        switch self {
+        case .graphHopper: "GraphHopper"
+        case .openRouteService: "openrouteservice"
+        case .geoapify: "Geoapify"
+        }
+    }
 }
 
 enum RouteRoutingStrategy: String, Hashable, Sendable {

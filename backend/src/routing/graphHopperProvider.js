@@ -481,7 +481,7 @@ async function readProviderError(response, options) {
   }
 }
 
-async function readBoundedProviderBody(response, maximumBytes, signal) {
+export async function readBoundedProviderBody(response, maximumBytes, signal) {
   const declaredLength = contentLength(response);
   if (declaredLength !== undefined && declaredLength > maximumBytes) {
     cancelResponseBody(response);

@@ -141,7 +141,7 @@ export const GEOMETRY_FAILURE_CAUSES = Object.freeze([
   "approach_limit", ...ROUTE_PATH_FAILURE_CAUSES, "unexpected_type_error", "unexpected_range_error", "unexpected_exception"
 ]);
 
-export function evaluateLLMRouteCandidateV1(input) {
+export function evaluateLLMRouteCandidateV1(input, expectedProvider = 'graphhopper') {
   let backtrackingEvidence, rejectedCandidateDistanceMeters, unreachedWaypointIndices, waypointFailures, geometryCause;
   try {
     const maximumWaypointApproachMeters = input.maximumWaypointApproachMeters ??
@@ -155,7 +155,9 @@ export function evaluateLLMRouteCandidateV1(input) {
     if (input.routeRequest.profile !== expectedProfile) reject("activity_profile_mismatch");
     const expectedRouteType = input.intent.routeType;
     if (input.routeRequest.routeType !== expectedRouteType) reject("route_type_mismatch");
-    if (!input.providerResponse || input.providerResponse.provider !== "graphhopper") {
+    if (!input.providerResponse || input.providerResponse.provider !== expectedProvider ||
+        (expectedProvider !== 'graphhopper' && (input.intent.activityType !== 'hiking' ||
+          !['openrouteservice','geoapify'].includes(expectedProvider)))) {
       reject("invalid_provider_provenance");
     }
     if (!Array.isArray(input.providerResponse.paths) || input.providerResponse.paths.length < 1) {

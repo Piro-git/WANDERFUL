@@ -713,6 +713,12 @@ nonisolated private struct PersistedRoute: Codable {
                     throw PersistedRouteError.invalidProvenance
                 }
                 routeProvenance = try provenance.value
+                if case let .routed(source) = routeProvenance {
+                    guard source.provider == .graphHopper || (source.strategy == .backend && activity == .hiking),
+                          researchVariant == nil || researchVariant?.geometryProvider == source.provider else {
+                        throw PersistedRouteError.invalidProvenance
+                    }
+                }
             default:
                 throw PersistedRouteError.unsupportedSchema
             }
