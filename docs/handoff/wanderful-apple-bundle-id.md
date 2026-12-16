@@ -1,6 +1,6 @@
 # Wanderful production App ID
 
-Work is in progress on `codex/wanderful-apple-bundle-id` from `7a0a10c`.
+Locally verified on `codex/wanderful-apple-bundle-id` from `7a0a10c`.
 
 ## Decisions and evidence
 
@@ -25,7 +25,24 @@ Both revisions used Node 22, `npm ci --ignore-scripts`, `npm run build` and
 evidence files from `7a0a10c`. Nine additional failures on the first baseline
 run cleared at the lower concurrency. All ten route checks and the research
 configuration checks passed on both. The store drafts passed offline checks.
-Simulator builds, unit tests, Release UI tests and verifier comparisons are in progress.
+
+- Debug and Release simulator builds passed on both revisions with Xcode 26.5.
+  On iOS 26.5, 1,270 unit tests passed on main and 1,271 on the branch. All
+  1,276 shared outcomes matched. The new production rejection test passed.
+  The same three StoreKit simulator cases failed on both (catalog, revocation
+  and expiration). Of three skipped tests, the offline HTTP case passed
+  separately on both with two mock requests each. Two live evaluations remain
+  skipped. See [Apple's simulator issue](https://developer.apple.com/forums/thread/826971).
+- Both bilingual Release UI tests passed on the first branch run. On main,
+  English onboarding timed out on first launch. Both passed on a warm rerun.
+- Release verifier self-tests passed on main (81) and branch (82) plus stale
+  report recovery. Both simulator products passed 43/47 checks. Flags, service
+  configuration, monetization and compiled production host still block release.
+  The new built plist, simulator signature and launch log show `app.getwanderful.ios`.
+  Both store-copy tests passed and all 33 draft fields validated.
+- The branch diff passed `git diff --check`. The two automatic deployments
+  were READY on the base commit before merge. Check the merge revision after
+  deployment and verify backend health.
 
 ## Remaining
 
