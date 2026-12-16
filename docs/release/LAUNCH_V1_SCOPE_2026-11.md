@@ -18,7 +18,7 @@ steps, store copy and pricing. Earlier dates below record prior decisions.
 | Payments (subscription) | **In** | Off: `SUPERWALL_ENABLED`/`MONETIZATION_ENABLED` false, keys and product IDs empty |
 | Accounts / Sign in with Apple | **Later** | Off — keep `WANDERFUL_ACCOUNT_ENABLED`/`WANDERFUL_APPLE_SIGN_IN_ENABLED` false |
 | Route Guidance with background location | **In** | Compiled in; `location` background mode and When-In-Use string present; no physical acceptance |
-| Route weather | **In** | Off: `ROUTE_WEATHER_ENABLED` false; moved to on-device WeatherKit, needs the App ID capability |
+| Route weather | **In** | Off: `ROUTE_WEATHER_ENABLED` false; moved to on-device WeatherKit, needs signed device validation |
 | Voice input (Apple Speech) | **In** | Compiled in; microphone/Speech strings present; no physical acceptance |
 
 The current Release defaults cannot plan a route. The public planning host and
@@ -143,8 +143,7 @@ not admissible for public load (`docs/handoffs/route-weather-fleet-20260930.md`)
   for the start point reach Apple; the About data-flow list discloses this, and
   lists it only while `ROUTE_WEATHER_ENABLED` is on.
 - `routeWeatherAvailable` now depends only on `ROUTE_WEATHER_ENABLED`, not on the
-  backend. The flag stays `false` in tracked configuration until the paid team's
-  App ID has the WeatherKit capability and App Service enabled. Debug requests
+  backend. The flag stays `false` pending signed device validation. Debug requests
   `com.apple.developer.weatherkit`. Restore it in Release only with matching
   provisioning and updated release checks. The free
   Personal Team lane cannot use WeatherKit.
@@ -163,9 +162,14 @@ Physical acceptance: grant, deny, revoke, interruption, transcript entering the 
 consent flow. Confirm raw audio is handled only by Apple Speech. Check transcript
 retention and any other audio processing against Apple’s App Privacy definitions.
 
-## Shared gates (unchanged)
+## Shared gates
 
-Apple Developer team and signing (`DEVELOPMENT_TEAM` is empty), App Store Connect
+On 2026-12-16 the owner confirmed Apple Developer Program membership.
+Apple registered `app.getwanderful.ios` with In-App Purchase. The owner confirmed
+both WeatherKit settings on that identifier. Signing, App Attest and real
+WeatherKit responses still require verification on a device.
+
+Remaining checks include selection of the paid team (`DEVELOPMENT_TEAM` is empty), App Store Connect
 record, age rating, export compliance, EU trader status, verification of public
 privacy policy, support and imprint pages (the app's links are set: see the owner
 decisions of 2026-11-30), App Privacy from the signed archive's privacy report, 6.9-inch screenshots of the

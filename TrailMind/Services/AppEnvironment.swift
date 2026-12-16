@@ -60,7 +60,7 @@ nonisolated enum WanderfulSignedLaneIdentity {
     #elseif TRAILMIND_ENV_PRODUCTION
     static let value = WanderfulLaneIdentityPolicy(
         environment: .production,
-        bundleIdentifier: "com.trailmind.app",
+        bundleIdentifier: "app.getwanderful.ios",
         displayName: "Wanderful",
         appAttestEnvironment: .production,
         backend: ResearchDeploymentIdentity.productionHost.map(WanderfulBackendIdentityPolicy.exactHost) ?? .unavailable,

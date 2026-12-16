@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "product": {
-    "bundle_identifier": "com.trailmind.app",
+    "bundle_identifier": "app.getwanderful.ios",
     "bundle_name": "TrailMind",
     "display_name": "Wanderful",
     "package_type": "APPL",

@@ -221,13 +221,17 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
 
         XCTAssertTrue(productionConfiguration.contains("TRAILMIND_DISPLAY_NAME = Wanderful"))
         XCTAssertFalse(productionConfiguration.contains("TRAILMIND_DISPLAY_NAME = TrailMind"))
-        XCTAssertTrue(
-            productionConfiguration.contains(
-                "TRAILMIND_PRODUCT_BUNDLE_IDENTIFIER = com.trailmind.app"
-            )
-        )
         XCTAssertEqual(product["display_name"] as? String, "Wanderful")
-        XCTAssertEqual(product["bundle_identifier"] as? String, "com.trailmind.app")
+        let bundleID = try XCTUnwrap(product["bundle_identifier"] as? String)
+        XCTAssertEqual(bundleID, "app.getwanderful.ios")
+        XCTAssertTrue(productionConfiguration.components(separatedBy: "\n").contains(
+            "TRAILMIND_PRODUCT_BUNDLE_IDENTIFIER = \(bundleID)"
+        ))
+        let backendExample = try String(
+            contentsOf: repositoryURL.appendingPathComponent("backend/config.example.env"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(backendExample.components(separatedBy: "\n").contains("APP_ATTEST_BUNDLE_ID=\(bundleID)"))
         XCTAssertEqual(product["marketing_version"] as? String, "1.0")
         XCTAssertEqual(product["build_number"] as? String, "1")
         XCTAssertTrue(project.contains("MARKETING_VERSION = 1.0;"))

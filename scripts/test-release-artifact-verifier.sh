@@ -76,7 +76,7 @@ stub_codesign() {
   fi
 
   if [[ "$joined" == *' -dv '* ]]; then
-    print -u2 -r -- 'Identifier=com.trailmind.app'
+    print -u2 -r -- 'Identifier=app.getwanderful.ios'
     if [[ "$archive" == true ]]; then
       if [[ "${TRAILMIND_RELEASE_STUB_SCENARIO:-pass}" == "development_identity" ]]; then
         print -u2 -r -- 'Authority=Apple Development: Deterministic Fixture'
@@ -192,7 +192,7 @@ jq -n '{}' > "$simulator_entitlements"
 plutil -convert xml1 "$simulator_entitlements"
 
 jq -n '{
-  "application-identifier": "TEAMTEST12.com.trailmind.app",
+  "application-identifier": "TEAMTEST12.app.getwanderful.ios",
   "com.apple.developer.team-identifier": "TEAMTEST12",
   "com.apple.developer.devicecheck.appattest-environment": "production",
   "get-task-allow": false
@@ -200,7 +200,7 @@ jq -n '{
 plutil -convert xml1 "$archive_entitlements"
 
 jq -n '{
-  "application-identifier": "TEAMTEST12.com.trailmind.app",
+  "application-identifier": "TEAMTEST12.app.getwanderful.ios",
   "com.apple.developer.team-identifier": "TEAMTEST12",
   "com.apple.developer.devicecheck.appattest-environment": "development",
   "get-task-allow": false
@@ -208,7 +208,7 @@ jq -n '{
 plutil -convert xml1 "$development_entitlements"
 
 jq -n '{
-  "application-identifier": "LEGACYPREFIX.com.trailmind.app",
+  "application-identifier": "LEGACYPREFIX.app.getwanderful.ios",
   "com.apple.developer.team-identifier": "TEAMTEST12",
   "com.apple.developer.devicecheck.appattest-environment": "production",
   "get-task-allow": false
@@ -220,7 +220,7 @@ jq -n '{
   ApplicationIdentifierPrefix: ["TEAMTEST12"],
   ExpirationDate: "temporary-string",
   Entitlements: {
-    "application-identifier": "TEAMTEST12.com.trailmind.app",
+    "application-identifier": "TEAMTEST12.app.getwanderful.ios",
     "com.apple.developer.team-identifier": "TEAMTEST12",
     "com.apple.developer.devicecheck.appattest-environment": "production",
     "get-task-allow": false,
@@ -246,7 +246,7 @@ plutil -remove 'Entitlements.beta-reports-active' "$missing_beta_profile"
 
 cp "$decoded_profile" "$legacy_prefix_profile"
 plutil -replace ApplicationIdentifierPrefix.0 -string 'LEGACYPREFIX' "$legacy_prefix_profile"
-plutil -replace 'Entitlements.application-identifier' -string 'LEGACYPREFIX.com.trailmind.app' "$legacy_prefix_profile"
+plutil -replace 'Entitlements.application-identifier' -string 'LEGACYPREFIX.app.getwanderful.ios' "$legacy_prefix_profile"
 
 export TRAILMIND_RELEASE_STUB_SIMULATOR_ENTITLEMENTS="$simulator_entitlements"
 export TRAILMIND_RELEASE_STUB_ARCHIVE_ENTITLEMENTS="$archive_entitlements"
@@ -467,6 +467,11 @@ assert_report '.final_status == "failed" and (.failed_check_ids | index("bundle_
 wrong_bundle_identifier_app="$(clone_simulator_fixture wrong-bundle-identifier)"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.trailmind.app.staging' "$wrong_bundle_identifier_app/Info.plist"
 expect_status 1 "$VERIFIER" simulator-app "$wrong_bundle_identifier_app"
+assert_report '.final_status == "failed" and (.failed_check_ids | index("bundle_identity") != null)'
+
+retired_identifier_app="$(clone_simulator_fixture retired-identifier)"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.trailmind.app' "$retired_identifier_app/Info.plist"
+expect_status 1 "$VERIFIER" simulator-app "$retired_identifier_app"
 assert_report '.final_status == "failed" and (.failed_check_ids | index("bundle_identity") != null)'
 
 wrong_marketing_version_app="$(clone_simulator_fixture wrong-marketing-version)"

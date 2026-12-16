@@ -110,7 +110,7 @@ Complete this for every release candidate:
 | macOS build host | **[UNRESOLVED]** |
 | Scheme/configuration | `TrailMind` / `Release` |
 | Marketing/build version | **[UNRESOLVED]** |
-| Bundle ID | `com.trailmind.app` |
+| Bundle ID | `app.getwanderful.ios` |
 | Team ID | **[UNRESOLVED]** |
 | Archive path | **[UNRESOLVED]** |
 | Archive SHA-256 | **[UNRESOLVED]** |
