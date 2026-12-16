@@ -1,10 +1,17 @@
 # App Store submission pack — Wanderful V1
 
-**Draft updated 2026-12-15.** Verify the final TestFlight build and the active
+**Draft updated 2026-12-16.** Verify the final TestFlight build and the active
 Superwall campaign before using these notes. The checked-in build still has
 planning and subscriptions disabled. Paywall 302366 version 4 is private. The
-campaign is disabled and points at the older paywall. No App Store Connect changes
-were made. Do not submit the checked-in defaults or present a rehearsal as a live test.
+campaign is disabled and points at the older paywall. Do not submit
+the checked-in defaults or present a rehearsal as a live test.
+
+Apple registered the explicit bundle ID `app.getwanderful.ios` for Wanderful on
+2026-12-16. A separate API read confirmed In-App Purchase and no store record.
+The former candidate `com.trailmind.app` was unavailable. The subscription
+product IDs in section 1 are independent and remain unchanged. Set the same
+registered bundle ID in the production App Attest configuration and verify
+the App ID prefix against the signed build before admitting public traffic.
 
 This file replaces these older drafts (they stay in the repository as history):
 `APP_STORE_METADATA_AND_TRACEABILITY.md`, `STORE_COPY_2026-09-15.md`,
@@ -28,7 +35,7 @@ Rules for using this pack:
 
 | Fact | Where it is in the code | Status |
 | --- | --- | --- |
-| Display name "Wanderful", bundle `com.trailmind.app`, version 1.0 (1), iPhone only, portrait, iOS 26.0+ | `Configuration/Production.xcconfig`, `scripts/release-contract.json` | Confirmed |
+| Display name "Wanderful", bundle `app.getwanderful.ios`, version 1.0 (1), iPhone only, portrait, iOS 26.0+ | `Configuration/Production.xcconfig`, `scripts/release-contract.json` | Confirmed |
 | Hike, trail run and bike planning; loop, A→B and multi-day route types | `TrailMind/Views/Home/HomeView.swift` (`kinds: [.loop, .pointToPoint, .multiDay]`), "Day by day" in `TrailMind/Views/Route/RouteDetailView.swift` | Confirmed |
 | Typed or spoken request goes to the Wanderful backend; Gemini reads it; GraphHopper calculates the path | `TrailMind/Services/OnlinePlanningConsent.swift` (consent copy names Google Gemini, research services, GraphHopper) | Confirmed in source; needs `PRODUCTION_RESEARCH_ENABLED` and a backend URL in Release (see Open questions) |
 | Opt-in before the first online request and again after revocation or a permission version change. Saved routes stay readable. | `OnlinePlanningConsent`, `OnlinePlanningConsentCard`, `RouteDetailView` and the photo services | Confirmed in source |
@@ -431,9 +438,10 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
    Superwall reported Apple Search Ads unconfigured on 2026-12-14. Check again
    before submission. The SDK controls that token separately from event tracking.
    If enabled, reconcile provider data and disclosures before shipping.
-6. **Weather is planned for V1.** Keep the feature and Release entitlement off
-   until the Apple membership, WeatherKit capability and App Service exist.
-   Refresh provisioning, restore the entitlement and revise the verifier together.
+6. **Weather is planned for V1.** On 2026-12-16 the owner confirmed WeatherKit
+   under both Capabilities and App Services for `app.getwanderful.ios`.
+   Keep the release flag off pending signed device checks. Refresh provisioning,
+   restore the Release entitlement and revise the verifier together.
    Confirm the [Apple Weather mark and legal link](https://developer.apple.com/weatherkit/)
    on the tile, detail sheet and packing list. Verify actual coordinates sent to
    Apple, update App Privacy, publish both weather policy paragraphs, and test
@@ -498,13 +506,13 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
 
 ## 9. App Store Connect checklist (in order)
 
-1. Join the Apple Developer Program (paid). Set `DEVELOPMENT_TEAM`.
+1. The owner confirmed individual membership. Select the paid team for signing.
 2. Complete agreements, tax and banking. The account holder accepts the Paid Apps
    Agreement. Confirm EU trader status and complete verification as applicable.
-3. Certificates, Identifiers & Profiles: App ID `com.trailmind.app` with App Attest
-   (DeviceCheck). Complete the WeatherKit setup in section 8 before enabling weather.
+3. Verify App Attest for the registered `app.getwanderful.ios` App ID and signed profile.
+   Complete the WeatherKit setup in section 8 before enabling weather.
 4. App Store Connect → New App: iOS, name `Wanderful: AI Route Planner`, primary
-   language English (U.S.), bundle ID `com.trailmind.app`, SKU of your choice.
+   language English (U.S.), bundle ID `app.getwanderful.ios`, SKU of your choice.
 5. App Information: subtitle (EN/DE), category Navigation + Travel, privacy policy URL
    per language, content rights, age rating questionnaire (section 4).
    If the [Digital Goods and Services questionnaire](https://developer.apple.com/help/app-store-connect/manage-app-information/complete-the-digital-goods-and-services-questionnaire/)

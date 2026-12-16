@@ -52,6 +52,14 @@ final class AppEnvironmentTests: XCTestCase {
         )
     }
 
+    func testProductionRejectsTheUnavailableBundleIdentifier() {
+        assertEnvironmentError(
+            replacing(validEntries(for: .production), "CFBundleIdentifier", "com.trailmind.app"),
+            .bundleIdentifierMismatch,
+            signedIdentity: identityPolicy(for: .production)
+        )
+    }
+
     func testSignedBuildMarkerCannotBeOverriddenByInfoPlist() {
         assertEnvironmentError(
             validEntries(for: .staging),
@@ -301,7 +309,7 @@ final class AppEnvironmentTests: XCTestCase {
         }
         entries = replacing(entries, WanderfulAppConfiguration.superwallKey, "pk_test_local_only")
         let identity = WanderfulLaneIdentityPolicy(
-            environment: .production, bundleIdentifier: "com.trailmind.app",
+            environment: .production, bundleIdentifier: "app.getwanderful.ios",
             displayName: "Wanderful", appAttestEnvironment: .production,
             backend: .exactHost("api.getwanderful.app"), supabase: .unavailable
         )
@@ -585,7 +593,7 @@ final class AppEnvironmentTests: XCTestCase {
         XCTAssertFalse(production.contains("Local.xcconfig"))
         XCTAssertFalse(production.contains("STAGING_"))
         XCTAssertTrue(production.contains("TRAILMIND_APP_ENVIRONMENT = production"))
-        XCTAssertTrue(production.contains("TRAILMIND_PRODUCT_BUNDLE_IDENTIFIER = com.trailmind.app\n"))
+        XCTAssertTrue(production.contains("TRAILMIND_PRODUCT_BUNDLE_IDENTIFIER = app.getwanderful.ios\n"))
         XCTAssertFalse(production.contains("com.trailmind.app.staging"))
         XCTAssertFalse(production.contains("EXPECTED_HOST"))
         XCTAssertFalse(production.contains("EXPECTED_PROJECT_REF"))
@@ -782,7 +790,7 @@ final class AppEnvironmentTests: XCTestCase {
         case .production:
             WanderfulLaneIdentityPolicy(
                 environment: .production,
-                bundleIdentifier: "com.trailmind.app",
+                bundleIdentifier: "app.getwanderful.ios",
                 displayName: "Wanderful",
                 appAttestEnvironment: .production,
                 backend: .exactHost("api.example.com"),

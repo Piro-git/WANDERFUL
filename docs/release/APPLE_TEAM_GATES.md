@@ -1,7 +1,7 @@
 # Apple team and external release gates
 
 Status: owner/account checklist
-Evidence date: 2026-07-17
+Evidence date: 2026-07-17 (membership and identifier updated 2026-12-16)
 
 This file separates repository work that can proceed now from actions that require the owner's Apple team, signed hardware, provider authority, or public legal/support infrastructure.
 
@@ -36,8 +36,8 @@ These items should not wait for App Store Connect access.
 
 ## Requires Apple Developer Program/team access
 
-1. Confirm active program membership and roles.
-2. Register or confirm the explicit App ID for `com.trailmind.app`.
+1. The owner confirmed individual program membership. Verify the signing team.
+2. Apple registered `app.getwanderful.ios` with In-App Purchase. Use this ID for the store record.
 3. Enable the App Attest capability for that identifier and align it with the Xcode target.
 4. Set the correct `DEVELOPMENT_TEAM` and regenerate affected provisioning profiles.
 5. Confirm distribution certificate/provisioning ownership.
@@ -88,7 +88,7 @@ The complete checklist is in [ARCHIVE_VERIFICATION.md](ARCHIVE_VERIFICATION.md).
 2. Finish current-source verification and release-verifier tooling.
 3. Verify disposable PostgreSQL plus deployed production configuration.
 4. Obtain legal/support/privacy/provider-retention decisions.
-5. Join the final Apple team and configure the explicit App ID/App Attest capability.
+5. Select the paid team and verify App Attest and WeatherKit for the registered App ID.
 6. Prove development App Attest and voice on physical hardware.
 7. Create and inspect the signed archive and privacy report.
 8. Upload to TestFlight and prove production App Attest.
