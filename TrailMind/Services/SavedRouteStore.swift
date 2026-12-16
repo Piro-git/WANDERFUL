@@ -641,6 +641,8 @@ nonisolated private struct PersistedRoute: Codable {
     let verifiedCharacteristics: PersistedVerifiedCharacteristics?
     let localConditions: RouteLocalConditions?
     let dynamicResearchStops: [DynamicResearchStop]?
+    let hikingDayCount: Int?
+    let mappedTrailLines: [MappedTrailLine]?
     let routeStays: RouteStays?
     let dynamicResearchExplanation: String?
     // Additive optional fields: existing schema records decode without migration.
@@ -681,6 +683,8 @@ nonisolated private struct PersistedRoute: Codable {
         routeInstructions = route.routeInstructions.map(PersistedInstruction.init)
         planningMetadata = route.planningMetadata.map(PersistedPlanningMetadata.init)
         verifiedCharacteristics = route.verifiedCharacteristics.map(PersistedVerifiedCharacteristics.init)
+        hikingDayCount = route.hikingDayCount
+        mappedTrailLines = route.mappedTrailLines.isEmpty ? nil : route.mappedTrailLines
         routeStays = route.routeStays
         localConditions = route.localConditions
         dynamicResearchStops = route.dynamicResearchStops.isEmpty ? nil : route.dynamicResearchStops
@@ -742,6 +746,12 @@ nonisolated private struct PersistedRoute: Codable {
                 intentDebugMetadata: nil,
                 verifiedCharacteristics: verifiedCharacteristics?.value
             )
+            if route.activity == .hiking {
+                if route.routeType == .multiDay, let hikingDayCount, (2...30).contains(hikingDayCount) {
+                    route.hikingDayCount = hikingDayCount
+                }
+                route.mappedTrailLines = MappedTrailLine.checked(mappedTrailLines ?? [], now: .now)
+            }
             if let routeStays, (try? routeStays.validate(path: route.path)) != nil {
                 route.routeStays = routeStays
             }

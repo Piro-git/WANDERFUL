@@ -72,6 +72,34 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(route.dynamicWebResearchStatus, .unavailable)
     }
 
+    func testMeasuredMultiDayHikeKeepsTrailLayerSeparateFromRoute() throws {
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload.removeValue(forKey: "webResearch")
+        payload["webResearchStatus"] = "unavailable"
+        payload["places"] = []
+        let end = Coordinate(latitude: 57.21, longitude: -4.68)
+        payload["path"] = [
+            "distance": 1_650, "time": 1_500_000, "ascend": 25, "descend": 0,
+            "points": ["type": "LineString", "coordinates": [[start.longitude, start.latitude], [-4.69,57.205], [end.longitude, end.latitude]]]
+        ] as [String: Any]
+        payload["trailLines"] = [["id":"37.0","version":1,"snapshotAt":ISO8601DateFormatter().string(from: WikidataPlanningFixture.now),
+                                  "points":[[-4.7,57.2],[-4.68,57.21]]] as [String:Any]]
+        envelope["route"] = payload
+        let request = RoutePlanningRequest(routeType: .multiDay, startQuery: "Offline village", endQuery: "Offline destination",
+            activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: nil,
+            targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [])
+        let route = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: start, end: end, context: .unspecified,
+            now: WikidataPlanningFixture.now, requiresWebResearch: true).suggestion.route
+        XCTAssertTrue(route.isVerifiedRoutedResult)
+        XCTAssertEqual(route.hikingDayCount, 2)
+        XCTAssertEqual(route.mappedTrailLines.count, 1)
+        XCTAssertEqual(route.path.count, 3)
+        XCTAssertEqual(route.withPlanningMetadata(nil).mappedTrailLines, route.mappedTrailLines)
+        XCTAssertEqual(route.withPlanningMetadata(nil).hikingDayCount, 2)
+    }
+
     func testWebOutageStillRequiresValidRoutingAndIndependentStopEvidence() throws {
         var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
         var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
