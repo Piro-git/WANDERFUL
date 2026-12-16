@@ -168,19 +168,21 @@ final class BackendRouteClientTests: XCTestCase {
     }
 
     func testBackendGatewayCancellationStopsTransportAndRejectsLateResponse() async throws {
+        let started = expectation(description: "The transport accepted the request")
         URLProtocolStub.reset(
             responses: [
                 .init(
                     statusCode: 200,
                     data: Self.routeResponse,
                     delay: 0.2,
-                    deliversAfterStop: true
+                    deliversAfterStop: true,
+                    started: started
                 )
             ]
         )
         let gateway = makeGateway()
         let task = Task { try await gateway.route(Self.backendRequest) }
-        try await Task.sleep(for: .milliseconds(30))
+        await fulfillment(of: [started], timeout: 5)
         task.cancel()
 
         do {

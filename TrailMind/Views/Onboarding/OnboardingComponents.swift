@@ -196,6 +196,7 @@ struct OnboardingWelcomePage: View {
                             .multilineTextAlignment(.center)
                             .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("onboarding.welcome.summary")
                     }
                     .frame(maxWidth: 340)
 

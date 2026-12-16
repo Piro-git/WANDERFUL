@@ -1,9 +1,10 @@
 # Functional go/no-go before buying anything — draft 2026-11-28
 
-Status: **prompt list for owner approval; nothing has been run.** Running it sends
+**Draft for owner approval.** No live run is recorded here. Running it sends
 real requests through the production planning lane (Gemini, GraphHopper, Geoapify,
-Wikidata/Overpass), so it costs a small amount of provider quota. The free
-GraphHopper tier is acceptable for this test; it is not cleared for public use.
+Wikidata/Overpass) and consumes provider quota. Confirm provider authorization,
+applicable terms, remaining quota and a cost cap before a live test. The offline
+request-shape checks and simulated UI scenarios do not count as results here.
 
 ## Bar
 
@@ -56,9 +57,15 @@ distance vs request, note.
 
 ## How to run
 
-1. App built for the production lane (`PRODUCTION_BACKEND_BASE_URL` set,
-   `PRODUCTION_RESEARCH_ENABLED=true`, personal test lane off) on the simulator.
-   Until App Attest can be signed, the owner's personal test lane is the only
-   route to the backend; record which lane was used.
-2. One prompt at a time; note the result in a copy of the table.
-3. Do not paste results with exact personal locations into Git.
+1. For a submission decision, use the signed candidate on a real iPhone through
+   TestFlight with public HTTPS, production App Attest and no personal credentials.
+   A simulator with fixture responses cannot qualify the production service.
+   Record any earlier development-only test separately.
+2. Run one prompt at a time with the correct interface language. Record build,
+   service revision, outcome, duration, distance and any caveats. Use a public
+   location for the two nearby examples. Test denied location separately.
+3. For the review notes, confirm cases 10 and 11 on the exact build. Replace
+   an example if it does not demonstrate a repeatable, working route. Do not
+   promise a particular distance, view, safety or coverage.
+4. Keep evidence private. Exclude exact personal locations, real user prompts,
+   service access data and transaction identifiers from Git.

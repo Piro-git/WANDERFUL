@@ -16,6 +16,8 @@ enum FreeRouteClaimStoreError: Error, Equatable {
 
 /// Device-only Keychain item, so reinstalling the app does not reset the free route.
 final class KeychainFreeRouteClaimStore: FreeRouteClaimStoring {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private let service: String
     private let account = "free-route-claim-v1"
 
@@ -57,6 +59,8 @@ final class KeychainFreeRouteClaimStore: FreeRouteClaimStoring {
 
 /// Test and preview storage; shared instances model the same Keychain across gate instances.
 final class InMemoryFreeRouteClaimStore: FreeRouteClaimStoring {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     var claimedRouteID: UUID?
     var loadFailure: FreeRouteClaimStoreError?
     var saveFailure: FreeRouteClaimStoreError?

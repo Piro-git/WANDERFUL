@@ -493,7 +493,7 @@ final class PremiumAccessTests: XCTestCase {
                 tier: .weekly,
                 displayName: "Weekly",
                 description: "Wanderful Premium",
-                displayPrice: "$3.99",
+                displayPrice: "$5.99",
                 periodDescription: "1 week",
                 introductoryOffer: nil
             ),

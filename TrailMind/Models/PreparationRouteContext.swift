@@ -18,6 +18,7 @@ nonisolated struct PreparationRouteContext: Equatable {
     var dark: Date?
     var timeZone: TimeZone = .current
     var weather: Weather?
+    var weatherSource: RouteWeather.Source?
 
     static let rainMmPerHour = 0.3
     static let coldC = 5.0
@@ -34,8 +35,9 @@ nonisolated struct PreparationRouteContext: Equatable {
                      distanceKM: Double, now: Date = .now) -> PreparationRouteContext {
         var context = PreparationRouteContext()
         if let timeZone { context.timeZone = timeZone }
-        guard let forecast, forecast.state == .available, forecast.isFresh(at: now),
+        guard let forecast, let source = forecast.displaySource(at: now),
               let start = forecast.plannedStartAt else { return context }
+        context.weatherSource = source
         context.plannedStart = start
         context.dark = dark
         // Each hour is taken at the sampled point the mapped pace reaches in that hour.

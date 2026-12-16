@@ -12,6 +12,7 @@ app (52425, iOS); commit it and `superwall.d.ts`, never edit either by hand.
 npm ci                    # once; node_modules stays out of git
 npx superwall dev         # the studio on :6100
 npm run typecheck
+npm test                  # offline paywall tests in English and German
 npx superwall push        # seals a version; production untouched
 ```
 
@@ -22,3 +23,12 @@ Promoting a version or switching campaign 107450 to it is an owner decision; see
 
 Follow the `superwall-framework` skill (layout, insets, mobile design, the CLI) and read
 `DESIGN.md` first. Docs: `curl -sL https://superwall.com/docs/framework/llms.txt`.
+
+## Release check
+
+Use the app build that handles `wanderful_retry_prices` with this paywall.
+When a selected price is missing, the purchase action is replaced by a retry.
+The callback asks the app to present the same gated route again after dismissal.
+Test this with both products, missing prices and a returning subscriber in
+TestFlight. A retry must never initiate a transaction. Keep event collection
+and Apple Search Ads attribution off and test the campaign without attribution.

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Check or export the English and German version 1.0 fields. No external calls."""
+import argparse
+import json
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+GUIDE = ROOT / "docs/release/APP_STORE_SUBMISSION_V1.md"
+PAYWALL = ROOT / "superwall/paywalls/wanderful-dein-n-chstes-abenteuer/config.ts"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def unique(pattern, source, field):
+    matches = re.findall(pattern, source, re.MULTILINE)
+    require(len(matches) == 1, f"Expected one {field} in the submission guide")
+    return matches[0]
+
+
+def fields(guide, contract, paywall):
+    result = {}
+    links = contract["public_link_configuration"]
+
+    def add(key, value, limit, minimum=1):
+        require(minimum <= len(value) <= limit and value.strip() == value,
+                f"{key} must contain {minimum}–{limit} characters without surrounding spaces")
+        require(not re.search(r"<[^>]*>|\b(?:TODO|TBD|placeholder)\b", value, re.I),
+                f"{key} contains markup or unfinished text")
+        result[key + ".txt"] = value
+
+    def note(header, name):
+        copy = unique(header + r"[^\n]*\n(?:(?!^```).*\n)*^```text\n([\s\S]*?)\n```$", guide, name)
+        add("review/" + name, copy, 4000)
+        return copy
+
+    review = note(r"^## 5\. App Review notes", "app")
+    products = dict(re.findall(r'^\s+(weekly|annual): "([^"]+)"', paywall, re.MULTILINE))
+    require(products.keys() == {"annual", "weekly"} and len(set(products.values())) == 2,
+            "Expected two distinct subscription IDs in the code paywall")
+    for period, product in products.items():
+        require(product in review, f"Missing {period} product ID in App Review notes")
+        note(f"^Review notes for the {period} product", period)
+        add(f"subscriptions/{period}/product-id", product, 100)
+
+    for index, (locale, title, labels, privacy_key) in enumerate((
+        ("en-US", "English", ["Name", "Subtitle", "Promotional text", "Keywords"], "EN_"),
+        ("de-DE", "German", ["Name", "Untertitel", "Werbetext", "Keywords"], ""),
+    )):
+        section = unique(r"^### " + title + r" .*\n([\s\S]+?)^### ", guide, locale)
+        for header, key in (("Beta App Description", "description"), ("What to Test", "what-to-test")):
+            beta = unique(r"^### " + header + r" \(" + locale + r"\)\n\n```text\n([\s\S]*?)\n```$",
+                          guide, f"{locale} {header}")
+            add(f"testflight/{locale}/{key}", beta, 4000)
+        for label, key, limit in zip(labels, ["name", "subtitle", "promotional-text", "keywords"],
+                                     [30, 30, 170, 100]):
+            value, count = unique(r"^\| " + label + r" \| `([^`]+)` \| ([^|]+) \|$", section, label)
+            add(f"{locale}/{key}", value, limit, 2 if key == "name" else 1)
+            require(count.split()[0] == str(len(value)), f"Stale {locale} {key} count")
+            if key == "keywords":
+                size = len(value.encode("utf-8"))
+                require(size <= 100 and all(len(w.strip()) > 2 for w in value.split(",")),
+                        f"{locale} keywords must fit 100 UTF-8 bytes with at least 3 characters per term")
+                if size != len(value):
+                    require(count.endswith(f"/ {size} Bytes"), f"Stale {locale} byte count")
+
+        count, description = unique(
+            r"^(?:Description|Beschreibung) — ([\d,.]+) / .*\n\n```text\n([\s\S]*?)\n```$",
+            section, f"{locale} description")
+        add(f"{locale}/description", description, 4000)
+        require(int(re.sub(r"\D", "", count)) == len(description), f"Stale {locale} description count")
+        privacy = links[f"WANDERFUL_PRIVACY_POLICY_{privacy_key}URL"]
+        require(privacy in description and links["WANDERFUL_TERMS_OF_USE_URL"] in description,
+                f"Check {locale} privacy and EULA links")
+        for label, key, expected in (
+            ("Support", "support-url", links["WANDERFUL_SUPPORT_URL"]),
+            ("Privacy Policy", "privacy-policy-url", privacy),
+            ("Marketing", "optional-marketing-url-after-launch", None),
+        ):
+            row = unique(r"^\| " + label + r" URL [^\n]+$", guide, label)
+            urls = re.findall(r"`(https://[^`\s]+)`", row)
+            require(len(urls) == 2 and (expected is None or urls[index] == expected),
+                    f"Check {locale} {label} URL")
+            add(f"{locale}/{key}", urls[index], 2048)
+        for period, product in products.items():
+            name, detail = unique(r"^\| " + locale + r" \| `" + re.escape(product)
+                                  + r"` \| `([^`\n]+)` \| `([^`\n]+)` \|$", guide, f"{locale} {period}")
+            add(f"subscriptions/{period}/{locale}/display-name", name, 30, 2)
+            add(f"subscriptions/{period}/{locale}/description", detail, 45)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, help="Create a new directory of plain-text drafts")
+    args = parser.parse_args()
+    guide = GUIDE.read_text(encoding="utf-8")
+    contract = json.loads((ROOT / "scripts/release-contract.json").read_text(encoding="utf-8"))
+    try:
+        copy = fields(guide, contract, PAYWALL.read_text(encoding="utf-8"))
+        if args.output:
+            args.output.mkdir()
+            for filename, value in copy.items():
+                target = args.output / filename
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(value, encoding="utf-8")
+            (args.output / GUIDE.name).write_text(guide, encoding="utf-8")
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+    print(f"Checked {len(copy)} draft fields for two languages and two subscriptions. No upload.")
+
+
+if __name__ == "__main__":
+    main()

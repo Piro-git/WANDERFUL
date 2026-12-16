@@ -701,10 +701,12 @@ final class SavedRouteStoreTests: XCTestCase {
 
         var updated = older
         updated.plannedStartAt = Date(timeIntervalSince1970: 1_800_000_000)
+        updated.localConditions = RoutePlanningEvidenceTests.conditions()
         await model.updateSaved(updated)
 
         XCTAssertEqual(model.routes.map(\.id), [newer.id, older.id])
         XCTAssertEqual(model.routes.last?.plannedStartAt, updated.plannedStartAt)
+        XCTAssertEqual(model.routes.last?.localConditions, updated.localConditions)
         XCTAssertEqual(model.recentSnapshots.first { $0.id == older.id }?.savedAt, savedAt)
 
         await model.remove(routeID: older.id)

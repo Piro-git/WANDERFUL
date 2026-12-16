@@ -5,6 +5,8 @@ import Foundation
 /// once, with When In Use permission, only when a request names the person's location.
 @MainActor
 final class CurrentLocationAwareResolver: LocationResolving {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private let base: any LocationResolving
     private let makeCurrentLocation: @MainActor () -> any CurrentLocationProviding
 

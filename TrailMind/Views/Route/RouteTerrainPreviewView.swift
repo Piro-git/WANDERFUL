@@ -99,6 +99,7 @@ nonisolated struct RouteFlyoverPlan: Equatable, Sendable {
 /// Full-screen satellite view of the route over real terrain, with an optional flyover.
 struct RouteTerrainPreviewView: View {
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -136,7 +137,7 @@ struct RouteTerrainPreviewView: View {
                         .tint(theme.brandFill)
                 }
                 if let end = coordinates.last, !isLoop {
-                    Marker("Finish", systemImage: "flag.checkered", coordinate: end)
+                    Marker(AppLanguage(interfaceLocale: locale) == .german ? "Ziel" : "Finish", systemImage: "flag.checkered", coordinate: end)
                         .tint(theme.warning)
                 }
             }
@@ -146,7 +147,6 @@ struct RouteTerrainPreviewView: View {
                 MapPitchToggle()
                 MapScaleView()
             }
-            .ignoresSafeArea(edges: .bottom)
             .safeAreaInset(edge: .bottom) { controls }
             .navigationTitle("3D preview")
             .navigationBarTitleDisplayMode(.inline)

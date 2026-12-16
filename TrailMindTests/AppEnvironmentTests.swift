@@ -289,6 +289,40 @@ final class AppEnvironmentTests: XCTestCase {
         }
     }
 
+    func testV1ReleaseContractSelectsPublicPlanningAndOnlySuperwall() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("scripts/release-contract.json"))
+        let contract = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var entries = validEntries(for: .production)
+        for group in ["feature_flags", "service_configuration", "public_link_configuration"] {
+            for (key, value) in try XCTUnwrap(contract[group] as? [String: String]) {
+                entries = replacing(entries, key, value)
+            }
+        }
+        entries = replacing(entries, WanderfulAppConfiguration.superwallKey, "pk_test_local_only")
+        let identity = WanderfulLaneIdentityPolicy(
+            environment: .production, bundleIdentifier: "com.trailmind.app",
+            displayName: "Wanderful", appAttestEnvironment: .production,
+            backend: .exactHost("api.getwanderful.app"), supabase: .unavailable
+        )
+        let launch = try resolve(entries, signedIdentity: identity)
+        XCTAssertEqual(enabledFeatureCount(launch.features), 3)
+        XCTAssertTrue(launch.features.remoteIntent)
+        XCTAssertTrue(launch.diagnostics.researchGuidedPlanningAvailable)
+        XCTAssertTrue(launch.diagnostics.superwallAvailable)
+        XCTAssertFalse(launch.diagnostics.monetizationAvailable)
+        XCTAssertFalse(launch.routeWeatherAvailable)
+        XCTAssertTrue(DynamicResearchPlanningClientFactory.make(configuration: launch)
+                      is BackendDynamicResearchPlanningClient)
+        let personal = replacing(entries, WanderfulAppConfiguration.backendURLKey,
+                                 "https://backend-zeta-amber-69.vercel.app/")
+        let rejected = try resolve(personal, signedIdentity: identity)
+        XCTAssertEqual(rejected.backend, .invalid(.identityMismatch))
+        XCTAssertFalse(rejected.diagnostics.researchGuidedPlanningAvailable)
+        XCTAssertThrowsError(try DynamicResearchPlanningClientFactory.make(configuration: rejected)?
+            .validateConfiguration())
+    }
+
     func testBlankServicesSelectOnlyNoOpClientsAndNoCapabilities() throws {
         let configuration = try resolve(validEntries(for: .local), as: .local)
 

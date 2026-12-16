@@ -11,18 +11,31 @@ struct RouteLocalConditionsView: View {
                     .font(.wanderfulSection)
                 if let conditions {
                     let stale = conditions.needsRefresh(at: context.date)
-                    Text(stale ? "Saved information needs a fresh check." : "A limited check of local sources.")
+                    let status: LocalizedStringKey = if !conditions.hasCheckedSources {
+                        "No local source could be checked for this route."
+                    } else if stale {
+                        "Saved information needs a fresh check."
+                    } else {
+                        "A limited check of local sources."
+                    }
+                    Text(status)
                         .font(.subheadline.weight(.medium))
                         .accessibilityIdentifier("route.conditions.status")
-                    Text(conditions.visitTime == nil
-                         ? "No hiking date was provided. These reports describe the checked time, not a future trip."
-                         : "Reports were compared with your planned start. Conditions can still change.")
-                        .font(.caption).foregroundStyle(theme.inkSecondary)
+                    if conditions.hasCheckedSources {
+                        let timing: LocalizedStringKey = conditions.visitTime == nil
+                             ? "No hiking date was provided. These reports describe the checked time, not a future trip."
+                             : "Reports were compared with your planned start. Conditions can still change."
+                        Text(timing)
+                            .font(.caption).foregroundStyle(theme.inkSecondary)
+                    } else {
+                        Text("Review official local notices, weather and signs before starting.")
+                            .font(.caption).foregroundStyle(theme.inkSecondary)
+                    }
                     if conditions.sources.contains(where: { $0.reason == "final_itinerary_changed" }) {
                         Text("The route changed after the local search. Added areas or stops have not been checked.")
                             .font(.subheadline).foregroundStyle(theme.inkSecondary)
                     }
-                    if conditions.notices.isEmpty {
+                    if conditions.hasCheckedSources && conditions.notices.isEmpty {
                         Text("No relevant report was returned by the listed sources. This does not confirm that paths are open.")
                             .font(.subheadline).foregroundStyle(theme.inkSecondary)
                     }
@@ -45,8 +58,9 @@ struct RouteLocalConditionsView: View {
                                     if let url = source.url {
                                         Link(destination: url) { Text(source.name).frame(minHeight: 44, alignment: .leading) }
                                     } else { Text(source.name) }
-                                    Text(source.state == "checked" ? "Checked within the search area; coverage is limited."
-                                         : source.state == "unavailable" ? "Could not be checked." : "Not checked for this area.")
+                                    let coverage: LocalizedStringKey = source.state == "checked" ? "Checked within the search area; coverage is limited."
+                                         : source.state == "unavailable" ? "Could not be checked." : "Not checked for this area."
+                                    Text(coverage)
                                         .foregroundStyle(theme.inkSecondary)
                                 }
                             }
@@ -59,7 +73,7 @@ struct RouteLocalConditionsView: View {
                     if let research = conditions.researchEvidence, research.isAvailable(at: context.date) {
                         DynamicRouteEvidenceView(stops: [], explanation: nil, research: research)
                     }
-                    if let checked = PlanningEvidenceDate.parse(conditions.checkedAt) {
+                    if conditions.hasCheckedSources, let checked = PlanningEvidenceDate.parse(conditions.checkedAt) {
                         Text("Checked: \(checked.formatted(date: .abbreviated, time: .shortened))")
                             .font(.caption2).foregroundStyle(theme.inkSecondary)
                     }
@@ -79,9 +93,10 @@ struct RouteLocalConditionsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(notice.title).font(.system(.subheadline, design: .rounded, weight: .bold))
             Text(notice.areaLabel).font(.caption)
-            Text(notice.spatial == "route" ? "The route intersects the reported area."
+            let location: LocalizedStringKey = notice.spatial == "route" ? "The route intersects the reported area."
                  : notice.spatial == "area" ? "Reported in the surrounding area; route impact is unconfirmed."
-                 : "Location could not be matched to the route.")
+                 : "Location could not be matched to the route."
+            Text(location)
                 .font(.caption).foregroundStyle(theme.inkSecondary)
             Text(validityLabel(notice, stale: stale)).font(.caption.weight(.medium))
             if let start = PlanningEvidenceDate.parse(notice.validFrom),
@@ -106,7 +121,7 @@ struct RouteLocalConditionsView: View {
         }.padding(.vertical, 4)
     }
 
-    private func validityLabel(_ notice: RouteLocalConditions.Notice, stale: Bool) -> String {
+    private func validityLabel(_ notice: RouteLocalConditions.Notice, stale: Bool) -> LocalizedStringKey {
         if stale { return "Saved report — check the source again." }
         switch notice.validity {
         case "active": return "Reported as active for the checked time."

@@ -5,6 +5,31 @@ import XCTest
 
 @MainActor
 final class ReleaseSurfaceTruthTests: XCTestCase {
+    @TaskLocal private static var inSynchronousScope = false
+
+    // Older Swift runtimes can abort inside the implicit MainActor deallocator
+    // when an object is released synchronously under a task-local binding.
+    // Keep this test synchronous to exercise that path on iOS 26.0–26.2.
+    func testPlanningStateCanBeReleasedInsideASynchronousTaskLocalScope() {
+        Self.$inSynchronousScope.withValue(true) {
+            weak var language: AppLanguageController?
+            weak var packing: PreparationStore?
+            weak var gate: RouteAccessGate?
+            do {
+                let controller = AppLanguageController()
+                let store = PreparationStore()
+                let access = RouteAccessGate.unenforced()
+                language = controller
+                packing = store
+                gate = access
+                XCTAssertFalse(access.isEnforced)
+            }
+            XCTAssertNil(language)
+            XCTAssertNil(packing)
+            XCTAssertNil(gate)
+        }
+    }
+
     func testReleaseCompositionExcludesMockAndDeveloperSurfaces() throws {
         let repositoryURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -74,7 +99,9 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(trustPage?.body.contains("AI-assisted planning with routed geometry and estimated stats") == true)
         XCTAssertTrue(trustPage?.body.contains("Review the route and current conditions before starting.") == true)
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("routed option"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("distance, time and elevation"))
+        XCTAssertTrue(OnboardingView.pages.first?.body.localizedCaseInsensitiveContains(
+            "distance, estimated time and elevation gain"
+        ) == true)
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("requested preferences"))
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("optional"))
         let personaCopy = TrailPersona.ExperienceLevel.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
@@ -154,6 +181,12 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(plist.contains("<key>ROUTE_WEATHER_ENABLED</key>\n\t<string>$(ROUTE_WEATHER_ENABLED)</string>"))
         let development = try String(contentsOf: repository.appendingPathComponent("Configuration/Development.xcconfig"), encoding: .utf8)
         XCTAssertTrue(development.contains("ROUTE_WEATHER_ENABLED = false"))
+        let entitlementData = try Data(contentsOf: repository.appendingPathComponent("TrailMind/TrailMindRelease.entitlements"))
+        let entitlements = try XCTUnwrap(
+            PropertyListSerialization.propertyList(from: entitlementData, format: nil) as? [String: Any]
+        )
+        XCTAssertNil(entitlements["com.apple.developer.weatherkit"])
+        XCTAssertEqual(entitlements["com.apple.developer.devicecheck.appattest-environment"] as? String, "production")
         // While weather is off, About does not describe the WeatherKit request.
         XCTAssertFalse(TrailMindBackendConfiguration.routeWeatherEnabled())
         XCTAssertFalse(TrailMindAboutContent.dataFlowItems.contains { $0.id == TrailMindAboutContent.routeWeatherDataFlowID })

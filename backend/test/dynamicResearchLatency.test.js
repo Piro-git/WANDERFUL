@@ -5,7 +5,8 @@ import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner
 import {createPlanningCallBudget} from '../src/dynamicResearch/callBudget.js';
 import {spatialSelectionHints} from '../src/dynamicResearch/selectionHints.js';
 import {distanceMeters} from '../src/dynamicResearch/places.js';
-import {createDynamicDependencies} from '../src/dynamicResearch/composition.js';
+import {createDynamicDependencies, createCurrentInformationDependency} from '../src/dynamicResearch/composition.js';
+import {recheckConditions} from '../src/dynamicResearch/recheck.js';
 import {safePrivateFailure} from '../src/ownerAccess/privatePlanningDiagnostics.js';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const anchor={latitude:57.2,longitude:-4.7};
@@ -83,6 +84,38 @@ const readPayload = {
   urlContextMetadata:{urlMetadata:[{retrievedUrl:sourceURL,urlRetrievalStatus:'URL_RETRIEVAL_STATUS_SUCCESS'}]}}],
  usageMetadata:{promptTokenCount:750,candidatesTokenCount:12,thoughtsTokenCount:30}
 };
+
+test('public plans and rechecks use mapped places and direct report sources without Search link extraction', async () => {
+ const fetches = [];
+ const fetchImpl = async url => { fetches.push(String(url)); throw Error('unexpected network request'); };
+ for (const protocol of ['interactions', 'generate_content']) {
+  // An old configuration must not bypass the public restriction.
+  const env = {TRAILMIND_RELEASE_STAGE:'public', AI_PROVIDER:'google', GOOGLE_API_KEY:'offline',
+   DYNAMIC_RESEARCH_USER_AGENT:'Offline fixture', DYNAMIC_WEB_RESEARCH_ENABLED:'true',
+   DYNAMIC_WEB_RESEARCH_PROTOCOL:protocol, DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED:'true'};
+  const deps = createDynamicDependencies({env, webResearchEnabled:true, fetchImpl, publicFetchImpl:fetchImpl});
+  assert.equal(deps.skipInitialWebResearch, true);
+  for (const name of ['researchWeb','currentInformation','sourceDocuments']) assert.equal(deps[name], undefined);
+  for (const name of ['conditions','search','resolve','interact','reviewPlan','route']) assert.equal(typeof deps[name], 'function');
+  const route = await planDynamicResearch({...request,researchMode:'web_and_map',locationName:'Fixture village'}, {
+   skipInitialWebResearch:deps.skipInitialWebResearch, search:async()=>places, interact:async()=>answer,
+   route:async()=>({accepted:true,statistics:{distanceMeters:12000},limitations:[]}),
+   reviewPlan:async()=>({decision:'complete', summary:'Measured route to a selected stop.',remainingWishes:[],evidenceIds:[places[21].id]})
+  });
+  assert.equal(route.webResearchStatus, 'unavailable');
+  assert.ok(route.limitations.some(text=>text.startsWith('Web sources were not checked')));
+  assert.equal(route.counts.qualityReviews, 1);
+  assert.equal(route.statistics.distanceMeters, 12000);
+  const currentInformation = createCurrentInformationDependency({env, fetchImpl, publicFetchImpl:fetchImpl});
+  assert.equal(currentInformation, undefined);
+  const checked = await recheckConditions({path:[[165.01,-35.01],[165.02,-35.02]], plannedStartAt:null},
+   deps.conditions, {currentInformation});
+  assert.ok(checked.localConditions.sources.some(s=>s.state==='not_checked'));
+  assert.equal(checked.localConditions.sources.some(s=>s.state==='checked'), false);
+  assert.deepEqual(checked.localConditions.notices, []);
+ }
+ assert.deepEqual(fetches, []);
+});
 
 for (const [label, enabled, readDelay] of [
  ['skips grounding by default', false, 9_000],

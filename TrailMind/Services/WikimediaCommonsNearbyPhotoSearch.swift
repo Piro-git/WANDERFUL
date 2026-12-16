@@ -56,6 +56,7 @@ actor WikimediaCommonsNearbyPhotoSearch {
         "(karte|plan|wappen|schild|tafel|wegweiser|luftbild|innenansicht|innenraum)\\b|\\b(innen|inside)\\b"
 
     private let session: URLSession
+    private let allowsOnlinePhotos: @Sendable () -> Bool
     private let capacity: Int
     /// Commons reports short overloads ("too busy"); a probe retries after each delay before giving up.
     private let retryDelays: [Duration]
@@ -65,9 +66,11 @@ actor WikimediaCommonsNearbyPhotoSearch {
     init(
         session: URLSession = .shared,
         capacity: Int = 24,
-        retryDelays: [Duration] = [.seconds(1), .milliseconds(2_500)]
+        retryDelays: [Duration] = [.seconds(1), .milliseconds(2_500)],
+        allowsOnlinePhotos: @escaping @Sendable () -> Bool = { OnlinePlanningConsent.isGranted() }
     ) {
         self.session = session
+        self.allowsOnlinePhotos = allowsOnlinePhotos
         self.capacity = max(1, capacity)
         self.retryDelays = retryDelays
     }
@@ -81,6 +84,7 @@ actor WikimediaCommonsNearbyPhotoSearch {
         let probes = Self.probes(path: path, anchors: anchors)
         guard !probes.isEmpty, limit > 0 else { return [] }
         if let cached = cache[probes] { return Array(cached.prefix(limit)) }
+        guard allowsOnlinePhotos() else { return [] }
 
         // At most `maximumConcurrentProbes` run at once: Commons answers bursts of geosearch
         // requests with "too busy". Results keep probe order so selection stays deterministic.
@@ -363,6 +367,9 @@ actor WikimediaCommonsNearbyPhotoSearch {
 
     /// Overload errors, 5xx/429 responses and transport failures are worth one more try; 4xx are not.
     private func attempt(_ request: URLRequest) async -> Attempt {
+        // A saved route can be opened with permission off, or permission can
+        // change while a probe waits for a retry. Each query carries a point.
+        guard !Task.isCancelled, allowsOnlinePhotos() else { return .permanentFailure }
         guard let (data, response) = try? await session.data(for: request),
               let http = response as? HTTPURLResponse else {
             return Task.isCancelled ? .permanentFailure : .retryableFailure

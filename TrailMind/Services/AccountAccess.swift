@@ -2,6 +2,8 @@ import Foundation
 
 @MainActor
 final class AccountAccessCache {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     typealias Access = (store: AccountStore, authenticator: AppleAccountAuthenticator)
     private var cachedAccess: Access?
 

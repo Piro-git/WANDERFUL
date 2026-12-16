@@ -99,6 +99,8 @@ struct NormalizedRoutePoint: Equatable, Sendable {
 
 @MainActor
 final class RouteThumbnailService {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     static let shared = RouteThumbnailService()
     nonisolated static let maximumThumbnailPointCount = 512
     nonisolated static let maximumMapPointCount = 4_096

@@ -69,9 +69,18 @@ nonisolated struct RouteWeather: Sendable {
              windowEnd: nil, source: nil, hours: [], points: [], daylight: nil, updatedAt: nil, expiresAt: nil)
     }
 
+    var freshUntil: Date? {
+        guard state == .available, !hours.isEmpty, let updatedAt, let expiresAt else { return nil }
+        return min(expiresAt, updatedAt.addingTimeInterval(24 * 3600))
+    }
+
     func isFresh(at now: Date) -> Bool {
-        guard state == .available, !hours.isEmpty, let updatedAt, let expiresAt else { return false }
-        return expiresAt > now && now.timeIntervalSince(updatedAt) < 24 * 3600
+        freshUntil.map { now < $0 } ?? false
+    }
+
+    /// Only show measurements when the matching WeatherKit attribution is available.
+    func displaySource(at now: Date) -> Source? {
+        isFresh(at: now) ? source : nil
     }
 
     var outlook: RouteWeatherOutlook? { RouteWeatherOutlook(hours: hours) }

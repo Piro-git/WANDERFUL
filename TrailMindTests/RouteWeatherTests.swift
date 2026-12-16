@@ -30,7 +30,7 @@ final class RouteWeatherTests: XCTestCase {
         values.map { RouteWeather.TripHour(pointFraction: 0, conditions: $0) }
     }
 
-    private func forecast(start: Date, checked: Date) -> RouteWeather {
+    private func forecast(start: Date, checked: Date, hasAttribution: Bool = true) -> RouteWeather {
         let values = (0..<5).map { index -> RouteWeather.Conditions in
             let hour = start.addingTimeInterval(Double(index) * 3600)
             return conditions(hour, temperature: 8 + Double(index), chance: index == 3 ? 0.7 : 0.1,
@@ -44,7 +44,7 @@ final class RouteWeatherTests: XCTestCase {
         }
         return RouteWeather(
             state: .available, plannedStartAt: start, durationHours: 4, checkedAt: checked,
-            windowEnd: start.addingTimeInterval(4 * 3600), source: source,
+            windowEnd: start.addingTimeInterval(4 * 3600), source: hasAttribution ? source : nil,
             hours: zip(fractions, values).map { RouteWeather.TripHour(pointFraction: $0, conditions: $1) },
             points: points,
             daylight: .init(sunrise: start.addingTimeInterval(-3 * 3600), sunset: start.addingTimeInterval(4.5 * 3600)),
@@ -181,11 +181,37 @@ final class RouteWeatherTests: XCTestCase {
         }
     }
 
+    func testDisplayAndPackingNeedFreshWeatherWithAttribution() {
+        let start = now.addingTimeInterval(3600)
+        let current = forecast(start: start, checked: now)
+        let uncredited = forecast(start: start, checked: now, hasAttribution: false)
+        let expired = forecast(start: start, checked: now.addingTimeInterval(-3601))
+        for unavailable in [uncredited, expired] {
+            XCTAssertNil(unavailable.displaySource(at: now))
+            let context = PreparationRouteContext.make(forecast: unavailable, dark: nil, timeZone: nil,
+                                                       distanceKM: 8, now: now)
+            XCTAssertNil(context.weather)
+            XCTAssertNil(context.weatherSource)
+        }
+        XCTAssertEqual(current.displaySource(at: now), source)
+        let context = PreparationRouteContext.make(forecast: current, dark: nil, timeZone: nil,
+                                                   distanceKM: 8, now: now)
+        XCTAssertNotNil(context.weather)
+        XCTAssertEqual(context.weatherSource, source)
+    }
+
     func testFreshnessFollowsExpiryAndModelAge() {
         let value = forecast(start: now.addingTimeInterval(3600), checked: now)
         XCTAssertTrue(value.isFresh(at: now))
+        let expiry = now.addingTimeInterval(3600)
+        XCTAssertEqual(value.freshUntil, expiry)
+        XCTAssertEqual(value.displaySource(at: expiry.addingTimeInterval(-1)), source)
+        XCTAssertNil(value.displaySource(at: expiry))
+        XCTAssertNil(PreparationRouteContext.make(forecast: value, dark: nil, timeZone: nil,
+                                                    distanceKM: 8, now: expiry).weather)
         XCTAssertFalse(value.isFresh(at: now.addingTimeInterval(3601)))
         let empty = RouteWeather.unavailable(.outsideHorizon, start: now, durationHours: 4, now: now)
+        XCTAssertNil(empty.freshUntil)
         XCTAssertFalse(empty.isFresh(at: now))
         XCTAssertNil(empty.source)
         XCTAssertEqual(value.daylightNote, .closeToSunset(sunset: now.addingTimeInterval(5.5 * 3600), minutesLeft: 30))

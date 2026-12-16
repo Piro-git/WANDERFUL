@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import TrailMind
 
 @MainActor
@@ -166,8 +167,43 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
         XCTAssertEqual(Search.select([first, second], limit: 2).count, 2)
     }
 
+    func testPermissionOffNeverSendsRoutePointsAndDoesNotCacheDenial() async {
+        let allowed = OSAllocatedUnfairLock(initialState: false)
+        let search = Search(session: fixtureSession(), allowsOnlinePhotos: { allowed.withLock { $0 } })
+        NearbyCommonsURLProtocol.handler = { _ in
+            Self.response(["query": ["pages": [Self.page(file: "Close view.jpg", latitude: 51.8003, longitude: 10.64)]]])
+        }
+        let denied = await search.photos(along: path, anchors: [])
+        XCTAssertTrue(denied.isEmpty)
+        XCTAssertEqual(NearbyCommonsURLProtocol.requestCount, 0)
+        allowed.withLock { $0 = true }
+        let granted = await search.photos(along: path, anchors: [])
+        XCTAssertEqual(granted.count, 1)
+        let sent = NearbyCommonsURLProtocol.requestCount
+        XCTAssertGreaterThan(sent, 0)
+        allowed.withLock { $0 = false }
+        let cached = await search.photos(along: path, anchors: [])
+        XCTAssertEqual(cached.count, 1)
+        XCTAssertEqual(NearbyCommonsURLProtocol.requestCount, sent)
+    }
+
+    func testRevocationCancelsNearbyPhotoRetries() async {
+        let allowed = OSAllocatedUnfairLock(initialState: true)
+        let search = Search(session: fixtureSession(), retryDelays: [.milliseconds(1)],
+                            allowsOnlinePhotos: { allowed.withLock { $0 } })
+        let seen = FirstRequestTracker()
+        NearbyCommonsURLProtocol.handler = { request in
+            XCTAssertTrue(seen.isFirst(request.url?.query ?? ""), "A revoked probe must not be retried.")
+            allowed.withLock { $0 = false }
+            return Self.response(["error": "busy"], statusCode: 503)
+        }
+        let result = await search.photos(along: path, anchors: [])
+        XCTAssertTrue(result.isEmpty)
+        XCTAssertGreaterThan(NearbyCommonsURLProtocol.requestCount, 0)
+    }
+
     func testPhotosQueriesOnlyCommonsAndCachesCompleteResults() async throws {
-        let search = Search(session: fixtureSession())
+        let search = Search(session: fixtureSession(), allowsOnlinePhotos: { true })
         NearbyCommonsURLProtocol.handler = { request in
             XCTAssertEqual(request.url?.host, "commons.wikimedia.org")
             XCTAssertTrue(request.url?.query?.contains("generator=geosearch") == true)
@@ -182,7 +218,7 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
     }
 
     func testOverloadedCommonsIsRetriedBeforeGivingUp() async {
-        let search = Search(session: fixtureSession(), retryDelays: [.milliseconds(10)])
+        let search = Search(session: fixtureSession(), retryDelays: [.milliseconds(10)], allowsOnlinePhotos: { true })
         let firstRequests = FirstRequestTracker()
         NearbyCommonsURLProtocol.handler = { request in
             if firstRequests.isFirst(request.url?.query ?? "") { return Self.response(["error": ["code": "cirrussearch-too-busy-error"]]) }
@@ -193,7 +229,7 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
     }
 
     func testFailedProbesYieldNoPhotosAndAreNotCached() async {
-        let search = Search(session: fixtureSession(), retryDelays: [.milliseconds(10)])
+        let search = Search(session: fixtureSession(), retryDelays: [.milliseconds(10)], allowsOnlinePhotos: { true })
         for (body, status) in [(["error": "busy"], 503), (["error": ["code": "cirrussearch-too-busy-error"]], 200)] as [([String: Any], Int)] {
             NearbyCommonsURLProtocol.requestCount = 0
             NearbyCommonsURLProtocol.handler = { _ in Self.response(body, statusCode: status) }

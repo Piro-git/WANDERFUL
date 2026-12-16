@@ -33,6 +33,8 @@ enum RouteGuidancePhase: Equatable, Sendable {
 @MainActor
 @Observable
 final class RouteGuidanceModel {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     let route: TrailRoute
     let policy: RouteGuidancePolicy
     let eligibility: RouteGuidanceEligibility

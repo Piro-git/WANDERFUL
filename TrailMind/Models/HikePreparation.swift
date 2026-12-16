@@ -198,6 +198,8 @@ nonisolated enum PreparationCatalogue {
 /// Versioned local UserDefaults records, following the preference-store convention.
 /// A damaged/newer record is preserved. The screen blocks edits when loading fails.
 @MainActor final class PreparationStore {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private let defaults: UserDefaults
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
     func key(_ id: UUID) -> String { "trailmind.preparation.v1." + id.uuidString }

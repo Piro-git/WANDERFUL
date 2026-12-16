@@ -20,10 +20,10 @@ struct RouteBeforeYouGoSection: View {
 
     /// Weather and daylight for the packing list. Nil when the forecast feature is off,
     /// so the list never asks for a start time it can't use.
-    private var preparationContext: PreparationRouteContext? {
+    private func preparationContext(at date: Date) -> PreparationRouteContext? {
         guard showsWeather else { return nil }
         return .make(forecast: forecast, dark: daylight?.daylight.dark, timeZone: daylight?.timeZone,
-                     distanceKM: route.distanceKilometers)
+                     distanceKM: route.distanceKilometers, now: date)
     }
 
     private var tiles: [Tile] {
@@ -41,37 +41,55 @@ struct RouteBeforeYouGoSection: View {
     }
 
     var body: some View {
+        // Refresh an open detail screen only when a displayed result expires.
+        // The tile, credit and packing list must agree on forecast availability.
+        let now = Date.now
+        let forecastExpiry = showsWeather ? forecast?.freshUntil : nil
+        let reportExpiry = conditions.flatMap { PlanningEvidenceDate.parse($0.expiresAt) }
+        let changes = [forecastExpiry, reportExpiry].compactMap { $0 }.filter { $0 > now }.sorted()
+        TimelineView(.explicit([now] + changes)) { context in
+            grid(at: context.date)
+        }
+    }
+
+    private func grid(at date: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             let tiles = tiles
             if dynamicTypeSize.isAccessibilitySize {
-                ForEach(tiles, id: \.self) { tile($0, wide: true) }
+                ForEach(tiles, id: \.self) { tile($0, wide: true, at: date) }
             } else {
                 ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { start in
                     if start + 1 < tiles.count {
                         HStack(alignment: .top, spacing: 12) {
-                            tile(tiles[start], wide: false)
-                            tile(tiles[start + 1], wide: false)
+                            tile(tiles[start], wide: false, at: date)
+                            tile(tiles[start + 1], wide: false, at: date)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        tile(tiles[start], wide: true)
+                        tile(tiles[start], wide: true, at: date)
                     }
                 }
             }
             if notices.isEmpty, showsConditionsCheck {
-                noReportsRow
+                noReportsRow(at: date)
             }
         }
     }
 
     @ViewBuilder
-    private func tile(_ tile: Tile, wide: Bool) -> some View {
+    private func tile(_ tile: Tile, wide: Bool, at date: Date) -> some View {
         switch tile {
         case .weather:
-            RouteWeatherTile(forecast: forecast, copy: copy, action: onWeather)
+            VStack(alignment: .leading, spacing: 6) {
+                let source = forecast?.displaySource(at: date)
+                RouteWeatherTile(available: source == nil ? nil : forecast, copy: copy, action: onWeather)
+                if let source {
+                    RouteWeatherAttribution(source: source)
+                }
+            }
         case .pack:
             HikePreparationTile(route: route, title: copy.text("Packing list", "Packliste"), wide: wide,
-                                context: preparationContext)
+                                context: preparationContext(at: date))
         case .notice:
             RouteNoticeTile(notices: notices, blocking: !(conditions?.blockingNoticeIds.isEmpty ?? true), copy: copy, action: onConditions)
         case .daylight:
@@ -79,23 +97,22 @@ struct RouteBeforeYouGoSection: View {
         }
     }
 
-    private var noReportsRow: some View {
-        Button(action: onConditions) {
+    private func noReportsRow(at date: Date) -> some View {
+        let report = reportSummary(at: date)
+        return Button(action: onConditions) {
             HStack(spacing: 12) {
-                Image(systemName: conditions == nil ? "magnifyingglass" : "checkmark")
+                Image(systemName: report.symbol)
+                    .accessibilityHidden(true)
                     .font(.footnote.weight(.black))
                     .foregroundStyle(WanderfulSticker.forest)
                     .frame(width: 28, height: 28)
                     .background(WanderfulSticker.skyLight, in: Circle())
                     .overlay { Circle().strokeBorder(WanderfulSticker.ink, lineWidth: 1.5) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(conditions == nil
-                         ? copy.text("Check local reports", "Lokale Meldungen prüfen")
-                         : copy.text("No reports found for this route", "Keine Meldungen zur Route gefunden"))
+                    Text(report.title)
                         .font(.system(.subheadline, design: .rounded, weight: .heavy))
                     Text(copy.text("Not a confirmation that paths are open", "Keine Bestätigung, dass Wege offen sind"))
                         .font(.caption.weight(.semibold))
-                        .opacity(0.8)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -108,6 +125,19 @@ struct RouteBeforeYouGoSection: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("route.conditions.open")
+    }
+
+    private func reportSummary(at date: Date) -> (title: String, symbol: String) {
+        guard let conditions else {
+            return (copy.text("Check local reports", "Lokale Meldungen prüfen"), "magnifyingglass")
+        }
+        guard conditions.hasCheckedSources else {
+            return (copy.text("Local reports unavailable", "Lokale Meldungen nicht verfügbar"), "questionmark")
+        }
+        if conditions.needsRefresh(at: date) {
+            return (copy.text("Check local reports again", "Lokale Meldungen erneut prüfen"), "arrow.clockwise")
+        }
+        return (copy.text("No reports found for this route", "Keine Meldungen zur Route gefunden"), "doc.text.magnifyingglass")
     }
 }
 
@@ -131,15 +161,10 @@ private struct TileLabel: View {
     }
 }
 
-struct RouteWeatherTile: View {
-    let forecast: RouteWeather?
+private struct RouteWeatherTile: View {
+    let available: RouteWeather?
     let copy: RouteLocalizedCopy
     let action: () -> Void
-
-    private var available: RouteWeather? {
-        guard let forecast, forecast.state == .available, forecast.isFresh(at: .now), !forecast.hours.isEmpty else { return nil }
-        return forecast
-    }
 
     /// Hourly values along the route, each at the point the mapped pace reaches in that hour.
     private func conditions(_ forecast: RouteWeather) -> [RouteWeather.Conditions] { forecast.hours.map(\.conditions) }

@@ -7,6 +7,21 @@ import XCTest
 // GPXExporterTests, BackendRouteClientTests and AppAttestServiceTests.
 @MainActor
 final class PrivacyReleaseContentTests: XCTestCase {
+    func testSubscriptionDisclosureFollowsConfigurationAndDisablesSDKEvents() throws {
+        let id = TrailMindAboutContent.subscriptionDataFlowID
+        let disabled = TrailMindAboutContent.dataFlowItems(weather: true, subscriptions: false)
+        XCTAssertFalse(disabled.contains { $0.id == id })
+        let enabled = TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: true)
+        let disclosure = try XCTUnwrap(enabled.first { $0.id == id })
+        for term in ["Superwall", "purchase information", "outline", "event analytics are off"] {
+            XCTAssertTrue(disclosure.detail.contains(term))
+        }
+        XCTAssertFalse(TrailMindAboutContent.dataFlowFooter.contains("analytics"))
+        #if canImport(SuperwallKit)
+        XCTAssertEqual(SuperwallConfiguration.options().eventTrackingBehavior, .none)
+        #endif
+    }
+
     func testDisclosureCoversResearchPlanningBeyondLocalIntentParsing() throws {
         let client = try source(relativePath: "TrailMind/Services/OutdoorAdventurePlanningClient.swift")
         XCTAssertTrue(client.contains("api/llm-plan-route"))
@@ -262,9 +277,19 @@ final class PrivacyReleaseContentTests: XCTestCase {
 
     func testPlacePhotoDisclosureNamesRecipientsAndLimits() throws {
         let detail = try dataFlowDetail(id: "about.data.photos")
-        for phrase in ["Wikidata", "Wikimedia Commons", "network address", "do not confirm current access"] {
+        for phrase in ["Wikidata", "Wikimedia Commons", "network address", "do not confirm current access",
+                       "online planning", "saved ones", "route points rounded"] {
             XCTAssertTrue(detail.contains(phrase))
         }
+    }
+
+    func testLocalReportDisclosureMatchesPermissionInBothLanguages() throws {
+        let detail = try dataFlowDetail(id: "about.data.localReports")
+        XCTAssertEqual(detail, OnlinePlanningConsentCopy(language: .english).recheckDisclosure)
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let german = try XCTUnwrap(Bundle(path: path))
+        XCTAssertEqual(german.localizedString(forKey: detail, value: nil, table: nil),
+                       OnlinePlanningConsentCopy(language: .german).recheckDisclosure)
     }
 
     func testReleaseArtifactPermissionContractMatchesShippingDisclosure() throws {

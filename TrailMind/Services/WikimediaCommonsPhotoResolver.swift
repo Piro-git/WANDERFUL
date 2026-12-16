@@ -38,12 +38,15 @@ actor WikimediaCommonsPhotoResolver {
     static let shared = WikimediaCommonsPhotoResolver()
 
     private let session: URLSession
+    private let allowsOnlinePhotos: @Sendable () -> Bool
     private let capacity: Int
     private var cache: [String: CommonsRoutePhoto] = [:]
     private var insertionOrder: [String] = []
 
-    init(session: URLSession = .shared, capacity: Int = 48) {
+    init(session: URLSession = .shared, capacity: Int = 48,
+         allowsOnlinePhotos: @escaping @Sendable () -> Bool = { OnlinePlanningConsent.isGranted() }) {
         self.session = session
+        self.allowsOnlinePhotos = allowsOnlinePhotos
         self.capacity = max(1, capacity)
     }
 
@@ -175,6 +178,8 @@ actor WikimediaCommonsPhotoResolver {
             var request = URLRequest(url: url)
             // Photos enhance a route but must never hold up the route itself.
             request.timeoutInterval = 5
+            try Task.checkCancellation()
+            guard allowsOnlinePhotos() else { throw CancellationError() }
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200, data.count <= 1_000_000 else {
                 throw WikimediaCommonsPhotoFailure.unavailable

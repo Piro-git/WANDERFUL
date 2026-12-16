@@ -385,7 +385,6 @@ struct RouteBuddyNote: View {
                 .padding(.leading, 8)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Trail Buddy: " + text)
         .accessibilityIdentifier("route.buddyNote")
     }
 }

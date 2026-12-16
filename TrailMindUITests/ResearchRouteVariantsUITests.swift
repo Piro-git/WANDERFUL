@@ -62,13 +62,22 @@ final class ResearchRouteVariantsUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(variant.frame.height, 44)
         XCTAssertTrue(variant.label.contains(language == "de" ? "5,5 km" : "5.5 km"))
         if largest {
-            for _ in 0..<8 {
-                if variant.frame.maxY < app.frame.maxY - 80 { break }
-                app.swipeUp()
-            }
+            alignBottom(of: variant, above: app.frame.maxY - 80, in: app)
         }
         capture(app, "variants-card-" + language + (largest ? "-xxxl" : "-" + appearance))
-        variant.tap()
+        if largest {
+            // The accessibility-sized card can be taller than the screen.
+            // Tap its visible content below navigation, even when its center is offscreen.
+            let visible = variant.frame.intersection(app.frame.insetBy(dx: 0, dy: 100))
+            guard visible.height >= 44, visible.width >= 44 else {
+                XCTFail("The route card must leave a reachable target below navigation.")
+                return
+            }
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: visible.midX, dy: visible.midY)).tap()
+        } else {
+            variant.tap()
+        }
         let detail = app.scrollViews["route.detail"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         let notice = app.descendants(matching: .any).matching(identifier: "route.variant.disclosure").firstMatch
@@ -80,21 +89,33 @@ final class ResearchRouteVariantsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["route.quality.summary"].exists)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", language == "de" ? "5,5 km" : "5.5 km")).firstMatch.exists)
         if largest {
-            let actions = app.buttons["route.exportGPX"]
-            for _ in 0..<6 {
-                if notice.frame.maxY + 12 < actions.frame.minY { break }
-                let offset = min(100, notice.frame.maxY + 20 - actions.frame.minY)
-                let origin = app.coordinate(withNormalizedOffset: .zero)
-                let from = origin.withOffset(CGVector(dx: app.frame.midX, dy: app.frame.height * 0.55))
-                let to = origin.withOffset(CGVector(dx: app.frame.midX, dy: app.frame.height * 0.55 - offset))
-                from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
-            }
+            // The start and export buttons stack at accessibility sizes.
+            let start = app.buttons["route.startGuidance"]
+            let export = app.buttons["route.exportGPX"]
+            XCTAssertTrue(start.exists)
+            XCTAssertTrue(export.exists)
+            let firstAction = min(start.frame.minY, export.frame.minY)
+            alignBottom(of: notice, above: firstAction, in: app)
             XCTAssertGreaterThan(notice.frame.minY, app.frame.minY + 100, "The disclosure remains below navigation")
-            XCTAssertLessThan(notice.frame.maxY, actions.frame.minY, "The complete disclosure remains above the fixed actions")
+            XCTAssertLessThan(notice.frame.maxY, firstAction, "The complete disclosure remains above the fixed actions")
         }
         capture(app, "variants-detail-" + language + (largest ? "-xxxl" : "-" + appearance))
         app.terminate()
     }
+    // A full swipe can pass a disclosure entirely on smaller phones. Use
+    // short drags in either direction and remeasure after the scroll settles.
+    @MainActor private func alignBottom(of item: XCUIElement, above limit: CGFloat, in app: XCUIApplication) {
+        let height = app.frame.height
+        for _ in 0..<12 {
+            let delta = item.frame.maxY - (limit - 28)
+            if abs(delta) < 22 { return }
+            let distance = min(height * 0.35, abs(delta))
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: delta > 0 ? 0.63 : 0.28))
+            let end = start.withOffset(CGVector(dx: 0, dy: delta > 0 ? -distance : distance))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+    }
+
     @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)

@@ -2,11 +2,20 @@ import Foundation
 
 /// One-time permission for online planning. Granting it once (in onboarding or
 /// before the first request) covers later requests until it is turned off in
-/// Profile. Bump `currentVersion` whenever the recipients named in the
-/// disclosure change, so everyone is asked again.
-enum OnlinePlanningConsent {
-    static let currentVersion = 1
+/// Profile. Ask again when recipients or the permission terms change.
+/// Version 2 includes the existing 18+ policy without storing a date of birth.
+nonisolated enum OnlinePlanningConsent {
+    static let currentVersion = 2
     static let storageKey = "wanderful.onlinePlanningConsentVersion"
+
+    /// Only private development and staging use place names and source links
+    /// for additional searches. A public or unconfigured build omits them.
+    static var usesReportPlaceDetails: Bool {
+        switch WanderfulAppConfigurationSnapshot.configuration?.environment {
+        case .local, .staging: true
+        case .production, nil: false
+        }
+    }
 
     static func isGranted(storedVersion: Int) -> Bool {
         storedVersion == currentVersion
@@ -49,23 +58,46 @@ struct OnlinePlanningConsentCopy {
     /// What is sent, named once in full wherever permission is asked.
     var sharedData: String {
         text(
-            "Wanderful sends your request, places or coordinates and relevant Trail Profile preferences to its backend. Gemini interprets the request, research services receive relevant searches, and GraphHopper receives routing coordinates and constraints. This also applies to follow-up answers and retries.",
-            "Wanderful sendet deine Anfrage, Orte oder Koordinaten und relevante Einstellungen deines Wanderprofils an sein Backend. Gemini versteht die Anfrage, Recherche-Dienste erhalten passende Suchanfragen und GraphHopper erhält Koordinaten und Routing-Vorgaben. Das gilt auch bei Rückfragen und erneuten Versuchen."
+            "Wanderful sends your request, places or coordinates and relevant Trail Profile preferences to its server. Google Gemini interprets the request, research services receive searches and GraphHopper receives coordinates and routing preferences. This includes follow-ups and retries. For photos, the app sends place IDs, filenames or rounded route points to Wikimedia, including on saved routes.",
+            "Wanderful sendet deine Anfrage, Orte oder Koordinaten und passende Profilangaben an seinen Server. Google Gemini deutet die Anfrage, Recherche-Dienste erhalten Suchanfragen und GraphHopper erhält Koordinaten und Routenvorgaben. Das gilt auch bei Rückfragen und neuen Versuchen. Für Fotos sendet die App auch bei gespeicherten Routen Ortskennungen, Dateinamen oder gerundete Routenpunkte an Wikimedia."
         )
     }
 
-    var askTitle: String { text("One quick yes first", "Einmal kurz Ja sagen") }
+    var askTitle: String { text("Allow online planning?", "Online-Planung erlauben?") }
     var askBody: String {
         text(
-            "To plan routes, Wanderful shares parts of your request, locations and relevant profile preferences with Google Gemini, research services and GraphHopper.",
-            "Zur Routenplanung teilt Wanderful Teile deiner Anfrage, Ortsdaten und passende Profilpräferenzen mit Google Gemini, Recherche-Diensten und GraphHopper."
+            "For planning, Wanderful shares parts of your request, locations and profile preferences with Google Gemini, research services and GraphHopper. Wikimedia receives rounded route points for photos.",
+            "Zur Planung teilt Wanderful Teile deiner Anfrage, Orte und Profilangaben mit Google Gemini, Recherche-Diensten und GraphHopper. Für Fotos erhält Wikimedia gerundete Routenpunkte."
         )
     }
     var permissionScope: String {
-        text("Also applies to future routes. Turn it off anytime in Profile.",
-             "Gilt auch für spätere Routen. Im Profil jederzeit widerrufbar.")
+        text("By allowing, you confirm you’re 18 or older. Permission covers future routes. Turn it off in Profile.",
+             "Mit deiner Zustimmung bestätigst du, mindestens 18 zu sein. Sie gilt auch für spätere Routen. Im Profil widerrufbar.")
     }
     var allowOnlinePlanning: String { text("Allow online planning", "Online-Planung erlauben") }
+    var allowAndRecheck: String { text("Allow & check reports", "Erlauben & Meldungen prüfen") }
+    var allowAndSuggest: String { text("Allow & suggest extras", "Erlauben & Extras vorschlagen") }
+    var packingDisclosure: String {
+        text(
+            "For optional packing suggestions, Wanderful sends your trip style, mapped distance and duration to its server and Google Gemini. Your route path and personal packing items stay on this device.",
+            "Für optionale Packtipps sendet Wanderful deine Tourart, die berechnete Strecke und die Dauer an seinen Server und Google Gemini. Dein Routenverlauf und deine persönlichen Packeinträge bleiben bei dieser Anfrage auf deinem Gerät."
+        )
+    }
+    var recheckDisclosure: String {
+        recheckDisclosure(includesPlaceDetails: OnlinePlanningConsent.usesReportPlaceDetails)
+    }
+    func recheckDisclosure(includesPlaceDetails: Bool) -> String {
+        if !includesPlaceDetails {
+            return text(
+                "To check local reports, Wanderful sends the route path and planned start time to its server. The server checks regional sources where available. Some areas have no coverage.",
+                "Um lokale Meldungen zu prüfen, sendet Wanderful den Routenverlauf und die geplante Startzeit an seinen Server. Der Server prüft verfügbare regionale Quellen. Für manche Gebiete gibt es keine Abdeckung."
+            )
+        }
+        return text(
+            "To check local reports, Wanderful sends the route path, place and stop names, stop coordinates, source links and planned start time to its server. Google Gemini and research services may receive the route area, start location, stop details, links and planned time.",
+            "Um lokale Meldungen zu prüfen, sendet Wanderful den Routenverlauf, Orts- und Stoppnamen, Stoppkoordinaten, Quellenlinks und die geplante Startzeit an seinen Server. Google Gemini und Recherche-Dienste können das Gebiet, den Startort, Angaben zu Stopps, Links und die geplante Uhrzeit erhalten."
+        )
+    }
     var notNow: String { text("Not now", "Später") }
     var howItWorks: String { text("How it works", "So funktioniert's") }
     var statusTitle: String { text("Online planning is on", "Online-Planung ist an") }
@@ -78,15 +110,15 @@ struct OnlinePlanningConsentCopy {
     var build: String { text("Build route", "Route bauen") }
     var allowAndBuild: String { text("Allow & build route", "Erlauben & Route bauen") }
     var allowAndBuildHint: String {
-        text("Allows online planning for this and later requests, then builds the route.",
-             "Erlaubt die Online-Planung für diese und spätere Anfragen und baut dann die Route.")
+        text("Confirms you’re 18 or older, allows online planning for this and later requests, then builds the route.",
+             "Bestätigt, dass du mindestens 18 bist, erlaubt die Online-Planung für diese und spätere Anfragen und baut dann die Route.")
     }
     // Profile
     var settingTitle: String { text("Online planning", "Online-Planung") }
     var settingFooter: String {
         text(
-            "Sends route requests to Google Gemini, research services and GraphHopper. When off, Wanderful asks before your next request. Saved routes stay available.",
-            "Sendet Routenanfragen an Google Gemini, Recherche-Dienste und GraphHopper. Wenn aus, fragt Wanderful vor deiner nächsten Anfrage. Gespeicherte Routen bleiben verfügbar."
+            "Uses Google Gemini, research services and GraphHopper for planning, and Wikimedia for photos. Turn off to stop photo lookups. Wanderful will ask again before planning, checking reports or suggesting packing extras. Saved routes stay available.",
+            "Verwendet Google Gemini, Recherche-Dienste und GraphHopper für die Planung und Wikimedia für Fotos. Wenn du ausschaltest, stoppt die Fotosuche. Vor der Planung, dem Prüfen von Meldungen oder neuen KI-Packtipps fragt Wanderful erneut. Gespeicherte Routen bleiben verfügbar."
         )
     }
 }

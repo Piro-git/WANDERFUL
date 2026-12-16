@@ -93,10 +93,7 @@ final class RouteCardPhotoUITests: XCTestCase {
         XCTAssertTrue(source.waitForExistence(timeout: 10))
         let page = app.descendants(matching: .any)["route.media.pageControl"]
         XCTAssertTrue(page.exists)
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        let y = source.frame.midY + 100
-        origin.withOffset(CGVector(dx: source.frame.midX, dy: y))
-            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
+        swipeCardToMap(in: app, source: source, page: page)
         XCTAssertTrue(NSPredicate(format: "value CONTAINS %@", "Route map").evaluate(with: page)
                       || waitForMap(page))
         XCTAssertFalse(source.exists, "The map must not claim attribution for a photo that is not showing.")
@@ -105,6 +102,21 @@ final class RouteCardPhotoUITests: XCTestCase {
         let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
         route.tap()
         XCTAssertTrue(app.scrollViews["route.detail"].waitForExistence(timeout: 8))
+    }
+
+    @MainActor
+    private func swipeCardToMap(in app: XCUIApplication, source: XCUIElement, page: XCUIElement) {
+        // Swipe across the image between the comparison badge and photo
+        // credit, clear of the screen edges and the row's source button.
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertTrue(source.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        let y = source.frame.midY + (page.frame.midY - source.frame.midY) * 0.25
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let inset = app.frame.width * 0.14
+        let start = origin.withOffset(CGVector(dx: app.frame.width - inset, dy: y))
+        let end = origin.withOffset(CGVector(dx: inset, dy: y))
+        // Cross the page midpoint even when the simulator coalesces touch events.
+        start.press(forDuration: 0.15, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
     }
 
     @MainActor
@@ -182,11 +194,8 @@ final class RouteCardPhotoUITests: XCTestCase {
             let app = launch(extra: ["--card-photo-map-stops"] + arguments)
             let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch
             XCTAssertTrue(source.waitForExistence(timeout: 10))
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let y = source.frame.midY + 100
-            origin.withOffset(CGVector(dx: 350, dy: y)).press(forDuration: 0.1,
-                thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
             let page = app.descendants(matching: .any)["route.media.pageControl"]
+            swipeCardToMap(in: app, source: source, page: page)
             XCTAssertTrue(waitForMap(page))
             // The static map stays hidden from VoiceOver to avoid duplicate
             // route actions. Verify the rendered berry pins in the screenshot.
@@ -344,33 +353,37 @@ final class RouteCardPhotoUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         let cardSource = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.card.photoSource.")).firstMatch
         XCTAssertTrue(cardSource.waitForExistence(timeout: 10))
-        let cardOrigin = app.coordinate(withNormalizedOffset: .zero)
-        let cardY = cardSource.frame.midY + 100
-        cardOrigin.withOffset(CGVector(dx: 350, dy: cardY)).press(forDuration: 0.1,
-            thenDragTo: cardOrigin.withOffset(CGVector(dx: 35, dy: cardY)))
         let page = app.descendants(matching: .any)["route.media.pageControl"]
+        swipeCardToMap(in: app, source: cardSource, page: page)
         XCTAssertTrue(waitForMap(page))
         XCTAssertFalse(app.buttons["route.stop.marker.1"].exists, "Result cards use a static snapshot.")
         capture(app, "Result card · numbered stop snapshot")
         card.tap()
         let source = app.buttons["route.detail.photoSource"]
         XCTAssertTrue(source.waitForExistence(timeout: 10))
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        let y = source.frame.midY + 100
-        origin.withOffset(CGVector(dx: 350, dy: y)).press(forDuration: 0.1,
-            thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
+        // The source button sits at the bottom of the photo on standard text
+        // sizes. Swipe within the pager and verify the actual page transition.
+        let pager = app.descendants(matching: .any)["route.detail.photos"].firstMatch
+        let left = pager.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5))
+        let right = pager.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5))
+        right.press(forDuration: 0.1, thenDragTo: left)
+        XCTAssertTrue(waitForMap(page))
         let marker = app.buttons["route.stop.marker.1"]
-        XCTAssertTrue(marker.waitForExistence(timeout: 8)); marker.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["route.stop.selected"].firstMatch.label.contains("1."))
+        XCTAssertTrue(marker.waitForExistence(timeout: 8))
+        XCTAssertTrue(marker.isHittable)
+        marker.tap()
+        let selected = app.descendants(matching: .any)["route.stop.selected"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertTrue(selected.label.contains("1."))
         capture(app, "Detail pager · interactive stop map")
         // The map remains alive while swiping to a photo and back.
-        origin.withOffset(CGVector(dx: 35, dy: y)).press(forDuration: 0.1,
-            thenDragTo: origin.withOffset(CGVector(dx: 350, dy: y)))
+        left.press(forDuration: 0.1, thenDragTo: right)
         XCTAssertTrue(source.waitForExistence(timeout: 8))
-        origin.withOffset(CGVector(dx: 350, dy: y)).press(forDuration: 0.1,
-            thenDragTo: origin.withOffset(CGVector(dx: 35, dy: y)))
+        right.press(forDuration: 0.1, thenDragTo: left)
+        XCTAssertTrue(waitForMap(page))
         XCTAssertTrue(marker.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.descendants(matching: .any)["route.stop.selected"].firstMatch.label.contains("1."))
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertTrue(selected.label.contains("1."))
         app.terminate()
     }
 
@@ -378,7 +391,8 @@ final class RouteCardPhotoUITests: XCTestCase {
     private func launch(language: String = "en", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
-            "--trailmind-ui-evidence", "--trailmind-ui-card-photo", "-wanderful.interfaceLanguage", language] + extra
+            "--trailmind-ui-evidence", "--trailmind-ui-card-photo", "--trailmind-ui-online-planning-allowed",
+            "-wanderful.interfaceLanguage", language] + extra
         app.launch()
         return app
     }

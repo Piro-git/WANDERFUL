@@ -242,7 +242,7 @@ struct OnboardingView: View {
             step: .welcome,
             eyebrow: "FROM IDEA TO TRAIL",
             title: "Say what you feel like. We’ll find the way.",
-            body: "Describe your day outside. Wanderful plans a routed option with distance, time and elevation, and shows photos of places along the way where available."
+            body: "Describe your trip. See your route, distance, estimated time and elevation gain."
         ),
         Page(
             step: .experience,

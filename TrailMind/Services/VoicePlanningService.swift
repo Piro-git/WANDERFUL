@@ -395,6 +395,8 @@ final class AppleSpeechVoicePlanningService: VoicePlanningService {
 
 @MainActor
 private final class AppleVoicePermissionAuthorizer: VoicePermissionAuthorizing {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     var microphoneStatus: VoiceAuthorizationStatus {
         switch AVAudioApplication.shared.recordPermission {
         case .undetermined: .notDetermined
@@ -520,6 +522,8 @@ private final class AppleVoiceRecognitionSession: VoiceRecognitionSession, @unch
 
 @MainActor
 private final class AppleVoiceRecognitionManager: VoiceRecognitionManaging {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     func isAvailable(language: VoicePlanningLanguage) -> Bool {
         SFSpeechRecognizer(locale: Locale(identifier: language.rawValue))?.isAvailable == true
     }
@@ -616,6 +620,8 @@ private final class AppleVoiceAudioLifecycleObserver: VoiceAudioLifecycleObservi
 #if DEBUG
 @MainActor
 final class FakeVoicePlanningService: VoicePlanningService {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     var permissionResult: VoicePermissionResult = .granted
     var startError: Error?
     private(set) var startCount = 0

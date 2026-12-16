@@ -1614,7 +1614,8 @@ ${outdoorResearchRepositoryQueriesForTesting.trailAccessCandidates}`,
           10_000,
           ["entity_category", "viewpoint_presence"],
           12,
-          75
+          75,
+          2_600 // Preferred distance used by the standalone query's $10.
         ]
       );
       const text = JSON.stringify(plan.rows[0]["QUERY PLAN"]);

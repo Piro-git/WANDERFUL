@@ -1,4 +1,4 @@
-# Launch V1 scope — owner decision 2026-11-01, updated 2026-11-28
+# Launch V1 scope — owner decision 2026-11-01, gates reviewed 2026-12-14
 
 Status: **scope decided; release NO-GO until every gate below closes.**
 Base reviewed: `main` @ `81ef09b`; the route weather section was re-checked against
@@ -7,9 +7,12 @@ parts of `CURRENT_RELEASE_CHECKLIST_2026-09-15.md`, `RELEASE_GATE_MATRIX.md` and
 `RELEASE_BLOCKERS_V1.json` (their "keep disabled" dispositions described an earlier
 reduced V1). Their evidence rules still apply.
 
+See [the submission pack](APP_STORE_SUBMISSION_V1.md) for the current review
+steps, store copy and pricing. Earlier dates below record prior decisions.
+
 ## Owner decision
 
-| Feature | V1 | Today in Release (`Shared.xcconfig`, `release-contract.json`) |
+| Feature | V1 | Today in Release (`Shared.xcconfig`, `ResearchDeployment.xcconfig` flowing into Release) |
 | --- | --- | --- |
 | AI planning (Gemini via backend) | **In** | Off: `RESEARCH_GUIDED_PLANNING_ENABLED`/`REMOTE_INTENT_ENABLED` false, `PRODUCTION_BACKEND_BASE_URL` empty |
 | Payments (subscription) | **In** | Off: `SUPERWALL_ENABLED`/`MONETIZATION_ENABLED` false, keys and product IDs empty |
@@ -18,10 +21,9 @@ reduced V1). Their evidence rules still apply.
 | Route weather | **In** | Off: `ROUTE_WEATHER_ENABLED` false; moved to on-device WeatherKit, needs the App ID capability |
 | Voice input (Apple Speech) | **In** | Compiled in; microphone/Speech strings present; no physical acceptance |
 
-Today a Release build can build and launch but cannot plan a route: every
-production service value is empty and the backend accepts only the personal test
-lane. The personal test lane (`PERSONAL_TEST_*`, static bearer token) must never
-ship in a public build.
+The current Release defaults cannot plan a route. The public planning host and
+production paywall key are unset. The owner-only and personal test lanes must
+never ship in a public build.
 
 ## Per-feature gates
 
@@ -30,32 +32,36 @@ ship in a public build.
 Backend production admission (`backend/src/operations/productionConfiguration.js`)
 requires, among others:
 
-- Durable PostgreSQL for `APP_ATTEST_DATABASE_URL`, `OUTDOOR_RESEARCH_DATABASE_URL`
-  and `OUTDOOR_RESEARCH_CANCELLATION_DATABASE_URL`, with verified TLS and applied
-  migrations. None is set on the Vercel production target today; the Supabase
-  project "TrailMind" is paused and only "TrailMind Outdoor Staging V1" is active.
+- Durable PostgreSQL for `APP_ATTEST_DATABASE_URL` with verified TLS, restricted
+  access and the App Attest migrations. When `OUTDOOR_RESEARCH_PLANNING_ENABLED`
+  and `OUTDOOR_EVIDENCE_PROVIDER_ENABLED` are false, their separate product,
+  cancellation and evidence database URLs are not required. Run
+  `node backend/scripts/check-public-lane-config.js` offline to exercise the
+  example. It cannot establish readiness of a deployed service.
 - `TRAILMIND_RUNTIME_PROFILE=dynamic-research-v1`, `AI_PROVIDER=google`,
   `DYNAMIC_WEB_RESEARCH_ENABLED`, `LLM_FIRST_PLANNING_ENABLED`,
   `INTENT_PROVIDER_ENABLED`, `ROUTE_PROVIDER_ENABLED`, `DYNAMIC_RESEARCH_USER_AGENT`,
   App Attest App ID prefix/bundle/versions and the 24-hour cost windows.
 - `PERSONAL_TEST_ENABLED` off for the public lane.
 
-App side: set `PRODUCTION_BACKEND_BASE_URL` and `PRODUCTION_RESEARCH_ENABLED=true`
-(`ResearchDeployment.xcconfig`), then update `scripts/release-contract.json`.
+The public stage accepts the app's existing `web_and_map` request format and
+returns explicit missing web coverage. Keep `DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED`
+off. The experimental reader uses Search result links for automated page reads,
+which [Google restricts](https://ai.google.dev/gemini-api/terms#grounding-with-google-search).
+The public stage omits that path on initial plans and report rechecks. Gemini
+planning, mapped place data, direct regional sources and quality review remain.
+Check both supported and uncovered locations before launch.
 
-Open engineering issues on `main`:
+Qualify the chosen public origin `https://api.getwanderful.app/` and App Attest
+before filling in the deployment manifest and regenerating the app configuration.
+The release contract describes the required launch build. Keep the prelaunch
+defaults disabled until the public service is verified.
 
-- CI "Release review" is red since 2026-10-27: nine planner fixture tests fail
-  (`backtrackingFeedback`, `interactionMetrics`, `loopCircuitRevision`,
-  `plannerFailureDiagnostics`, `routeCorrectionFeedback`, `routeFailureDiagnostics`),
-  first failure `invalid_research_limits`.
-- The daily "OSM places refresh" workflow fails with `HTTP 403 invalid_load_token`,
-  so the self-hosted place copy the planner reads is going stale.
-
-Owner/legal: Gemini paid tier for EEA/UK/CH users (verify current Google terms),
-provider retention facts for the privacy policy, cost ceilings and alerting. The
-in-app third-party AI consent (App Review Guideline 5.1.2(i)) already exists in
-`HomeView`.
+Recheck place coverage, provider quotas and freshness of any self-hosted place
+data against the final deployment. Confirm the Gemini paid service for EEA,
+UK and Switzerland, retention, age restrictions, cost ceilings and alerting.
+Consent version 2 names Google Gemini, discloses the recipients and asks users to
+confirm they are at least 18. Verify revocation, retries and denial in TestFlight.
 
 ### Payments
 
@@ -68,11 +74,12 @@ rejects `MONETIZATION_ENABLED` together with `SUPERWALL_ENABLED`):
 2. **Native StoreKit** — `PremiumPaywallView` with weekly/annual product IDs,
    restore and manage-subscription buttons.
 
-Superwall dashboard state (2026-10-31): products `com.trailmind.app.premium.annual`
-(USD 39.99/year, 7-day trial) and `…premium.weekly` (USD 3.99/week), entitlement
-`wanderful_premium`; all three paywalls are drafts; the `personal_route_preview`
-placement and audience are disabled; App Store Connect is not connected; the app is
-marked not integrated.
+Dashboard checked 2026-12-12. Products `com.trailmind.app.premium.annual`
+(USD 39.99/year, 7-day trial for eligible subscribers) and
+`com.trailmind.app.premium.weekly` (USD 5.99/week, no trial) map to
+`wanderful_premium`. Paywall 302366 version 4 is private. Campaign 107450
+still targets the older 267685 with placement and audience disabled.
+App Store Connect is disconnected.
 
 Gates:
 
@@ -80,13 +87,12 @@ Gates:
   `MONETIZATION_ENABLED` false (it conflicts with `SUPERWALL_ENABLED`).
 - Create the subscription group and products in App Store Connect; Paid Apps
   Agreement, tax and banking active.
-- Superwall path: add "Restore purchases" and "Manage subscription" outside the
-  paywall (Profile). Today they exist only in `PremiumPaywallView`, which the
-  Superwall path does not use.
+- Verify Restore purchases and Manage subscription under Profile on TestFlight.
 - Paywall shows price, period, trial terms, Terms of Use (EULA) and Privacy links
   (Guideline 3.1.2).
-- Decide offline behavior: `RouteAccessGate` currently refuses to open a route when
-  the paywall cannot load.
+- With the service unavailable, check reopening the claimed free route and an
+  active subscriber’s route. For other routes, test error recovery and price retry
+  without an automatic purchase. Test the actual gated campaign on TestFlight.
 - Sandbox/TestFlight acceptance: purchase, cancel, restore, expiry, refund/revoke.
 - App Privacy: Purchases (and any Superwall identifiers) declared.
 
@@ -103,9 +109,8 @@ required.
   manual resume, no network, battery over a long route.
 - Background location is justified only while guidance runs (Guideline 2.5.4); keep
   the indicator and no Always authorization.
-- If near-me planning from `claude/onboarding-v2` ships, location is also used for
-  planning: update `NSLocationWhenInUseUsageDescription`, the About disclosure,
-  `PrivacyReleaseContentTests`, the privacy policy and App Privacy.
+- Near-me planning also uses location once. Check denial, typed fallback, consent
+  and the location disclosures in both languages.
 - No offline-map or turn-by-turn safety claim in metadata.
 
 ### Route weather
@@ -139,12 +144,14 @@ not admissible for public load (`docs/handoffs/route-weather-fleet-20260930.md`)
   lists it only while `ROUTE_WEATHER_ENABLED` is on.
 - `routeWeatherAvailable` now depends only on `ROUTE_WEATHER_ENABLED`, not on the
   backend. The flag stays `false` in tracked configuration until the paid team's
-  App ID has the WeatherKit capability and App Service enabled; the Debug and
-  Release entitlements already request `com.apple.developer.weatherkit`. The free
+  App ID has the WeatherKit capability and App Service enabled. Debug requests
+  `com.apple.developer.weatherkit`. Restore it in Release only with matching
+  provisioning and updated release checks. The free
   Personal Team lane cannot use WeatherKit.
-- Open review point before switching on: the tile shows a temperature range and
-  rain or wind from WeatherKit without the Apple Weather mark; the mark and legal
-  link are in the sheet. Check Apple's current attribution rules then.
+- The forecast tile, forecast sheet and packing highlights use a shared Apple
+  Weather mark and legal link. Measurements without fresh source information
+  are withheld. Verify [Apple’s attribution requirements](https://developer.apple.com/weatherkit/)
+  with real WeatherKit responses on a signed device before activation.
 - Acceptance: live forecast on a signed device build, light and dark attribution
   mark, offline/error state, App Privacy reconciliation (location sent to Apple
   for the forecast). Decide later whether to remove the unused backend weather
@@ -153,13 +160,14 @@ not admissible for public load (`docs/handoffs/route-weather-fleet-20260930.md`)
 ### Voice input
 
 Physical acceptance: grant, deny, revoke, interruption, transcript entering the AI
-consent flow. App Privacy must cover Audio Data handled by Apple Speech.
+consent flow. Confirm raw audio is handled only by Apple Speech. Check transcript
+retention and any other audio processing against Apple’s App Privacy definitions.
 
 ## Shared gates (unchanged)
 
 Apple Developer team and signing (`DEVELOPMENT_TEAM` is empty), App Store Connect
-record, age rating, export compliance, EU trader status, publishing the public
-privacy policy / support / imprint pages (the app's links are set: see the owner
+record, age rating, export compliance, EU trader status, verification of public
+privacy policy, support and imprint pages (the app's links are set: see the owner
 decisions of 2026-11-30), App Privacy from the signed archive's privacy report, 6.9-inch screenshots of the
 enabled features only, TestFlight acceptance, and paid hosting where provider
 terms require it (verify Vercel plan for commercial use, Supabase plan without
@@ -168,8 +176,7 @@ auto-pause).
 ## Owner decisions 2026-11-01
 
 1. Payments use **Superwall**; prices stay USD 39.99/year with a 7-day trial and
-   USD 3.99/week, and the same amounts in EUR (set per storefront in App Store
-   Connect).
+   USD 3.99/week (superseded by the 2026-12-06 decision below).
 2. Route weather uses **Apple WeatherKit** (see above).
 3. `claude/onboarding-v2` becomes the V1 onboarding, with the Sign in with Apple
    step hidden while accounts are deferred and the avatar step resolved before
@@ -200,14 +207,15 @@ auto-pause).
    authoritative version), English opens `https://getwanderful.app/privacy`
    (`WANDERFUL_PRIVACY_POLICY_EN_URL`). This matches the per-localization Privacy
    Policy URL in App Store Connect (`app-store-v1/STORE_LISTING_V1_2026-11.md`).
-3. The privacy policy names every Superwall placement parameter sent when a route
-   is opened: route type, length and whether the free first route was used
-   (`free_route_used`).
+3. Disclose the route attributes sent to the Superwall placement. The current
+   set includes type, activity, distance, free-route status and, when available,
+   ascent, duration and an abstract outline.
 
-## Findings to fix outside this scope
+## Owner decisions 2026-12-06
 
-- `ReleaseSurfaceTruthTests.testRouteSuggestionsExposeOneCompleteOuterAccessibilityAction`
-  fails on `main`: `PlanningViews.swift` no longer contains the route comparison
-  accessibility summary it expects (changed with the Superwall route gate).
-- About data-flow items render through `Text(String)` and are not in the string
-  catalog, so the German interface shows them in English.
+- The annual plan stays at 39.99 with an eligible 7-day introductory trial.
+  The weekly plan is now 5.99 without a trial. The intended amounts apply to USD
+  and EUR. Verify storefront pricing and local billing language before release.
+- The intended audience is adults 18 and up. Complete the age questionnaire
+  accurately, apply the higher age override where needed and verify the provider
+  requirements separately.

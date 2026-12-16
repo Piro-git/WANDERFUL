@@ -3,6 +3,25 @@ import XCTest
 
 @MainActor
 final class SuperwallOnboardingClientTests: XCTestCase {
+    #if canImport(SuperwallKit)
+    func testPaywallAndRestoreAlertFollowTheSavedInterfaceLanguage() throws {
+        let suiteName = "SuperwallLanguageTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let controller = AppLanguageController(defaults: defaults)
+
+        for language in [AppLanguage.english, .german, .english] {
+            controller.select(language)
+            let options = SuperwallConfiguration.options(defaults: defaults)
+            XCTAssertEqual(options.localeIdentifier, language.rawValue)
+            XCTAssertEqual(options.eventTrackingBehavior, .none)
+            let alert = options.paywalls.restoreFailed
+            XCTAssertEqual(alert.title, language == .german ? "Abo nicht wiederhergestellt" : "Couldn’t restore purchases")
+            XCTAssertTrue(alert.message.contains(language == .german ? "nicht erreichbar" : "unavailable"))
+        }
+    }
+    #endif
+
     func testAPIKeyNormalizationRejectsMissingAndUnexpandedValues() {
         XCTAssertNil(SuperwallConfiguration.normalizedPublicAPIKey(nil))
         XCTAssertNil(SuperwallConfiguration.normalizedPublicAPIKey(""))
