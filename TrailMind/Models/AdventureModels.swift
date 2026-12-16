@@ -1657,6 +1657,8 @@ enum IntentDebugFormatter {
 }
 
 struct TrailRoute: Identifiable, Hashable {
+    var hikingDayCount: Int? = nil
+    var mappedTrailLines: [MappedTrailLine] = []
     var routeStays: RouteStays? = nil
     var dynamicWebResearch: DynamicWebResearch? = nil
     var dynamicWebResearchStatus: DynamicWebResearchStatus? = nil
@@ -1791,6 +1793,8 @@ struct TrailRoute: Identifiable, Hashable {
             intentDebugMetadata: intentDebugMetadata,
             verifiedCharacteristics: verifiedCharacteristics
         )
+        result.hikingDayCount = hikingDayCount
+        result.mappedTrailLines = mappedTrailLines
         result.routeStays = routeStays
         result.localConditions = localConditions
         result.dynamicWebResearch = dynamicWebResearch
@@ -1832,6 +1836,8 @@ struct TrailRoute: Identifiable, Hashable {
             intentDebugMetadata: metadata,
             verifiedCharacteristics: verifiedCharacteristics
         )
+        result.hikingDayCount = hikingDayCount
+        result.mappedTrailLines = mappedTrailLines
         result.routeStays = routeStays
         result.localConditions = localConditions
         result.dynamicWebResearch = dynamicWebResearch
@@ -1879,6 +1885,8 @@ struct TrailRoute: Identifiable, Hashable {
             intentDebugMetadata: intentDebugMetadata,
             verifiedCharacteristics: verifiedCharacteristics
         )
+        result.hikingDayCount = hikingDayCount
+        result.mappedTrailLines = mappedTrailLines
         result.routeStays = routeStays
         result.localConditions = localConditions
         result.dynamicWebResearch = dynamicWebResearch

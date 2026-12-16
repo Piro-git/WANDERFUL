@@ -143,6 +143,23 @@ final class RouteCardPhotoUITests: XCTestCase {
     }
 
     @MainActor
+    func testStageOpensMapWithOptionalTrails() {
+        let app = launch(language: "de", extra: ["--card-photo-map-stops", "--card-photo-point-to-point", "--card-photo-stages"])
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        let stage = app.buttons["route.stage.1"]
+        for _ in 0..<15 where !stage.exists || !stage.isHittable { app.swipeUp() }
+        XCTAssertTrue(stage.isHittable)
+        stage.tap()
+        let toggle = app.switches["route.map.trails"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 8))
+        let initial = toggle.value as? String
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertNotEqual(toggle.value as? String, initial)
+    }
+
+    @MainActor
     func testStopListOpensSourcedMapMarkersForLoopAndPointToPoint() {
         for (mode, language) in [("loop", "en"), ("point", "de"), ("largest", "de")] {
             let app = launch(language: language, extra: ["--card-photo-map-stops"] + (mode == "point" ? ["--card-photo-point-to-point", "--trailmind-ui-dark-mode"] : mode == "largest" ? ["--trailmind-ui-accessibility-xxxl", "-UIAccessibilityReduceMotionEnabled", "YES"] : []))
