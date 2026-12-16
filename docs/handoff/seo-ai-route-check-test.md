@@ -30,6 +30,12 @@ Queue row 1 of `docs/seo/keyword-plan.md` (branch `codex/seo-ops`): Google crawl
 - Both pages viewed at 390 px in headless Chrome (inside a 390 px frame, because headless windows cannot be that narrow), dark appearance. Light appearance not viewed.
 - Every figure on the page comes from `python3 measure.py` (offline). Routes are calculated, not walked.
 
+## Pre-merge checks (2026-12-16, owner said "mergen")
+
+- Merged current `origin/main` (07624a8) into the branch; no conflicts.
+- Branch: a fresh `make_site.py` build matches `site/`; `check_site.py site` passes 14 pages.
+- `origin/main`: a fresh build matches `site/`; `check_site.py site` passes 14 pages. The branch adds no failure.
+
 ## For the reviewer
 
 - Recalculate: `cd wanderful-landing-trail-buddy/evidence/ai-route-check && python3 measure.py`.
@@ -37,4 +43,4 @@ Queue row 1 of `docs/seo/keyword-plan.md` (branch `codex/seo-ops`): Google crawl
 
 ## Next
 
-Owner review and merge. After the merge: IndexNow, request indexing for the German URL, recheck after 7, 14 and 28 days. Queue row 2 (ChatGPT prompts) should not reuse this table.
+Merged on the owner's "mergen" (2026-12-16). Next: IndexNow, request indexing for the German URL, recheck after 7, 14 and 28 days. Queue row 2 (ChatGPT prompts) should not reuse this table.
