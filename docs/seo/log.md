@@ -2,6 +2,11 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-16 · PR #92 merged
+
+- Owner said "mergen". Current main merged into the branch; fresh build and `check_site.py` (14 pages) passed on the branch and on main. Merged as 7a0a10c. First of the owner's two approvals used.
+- Next: IndexNow and request indexing for the German URL; recheck after 7, 14 and 28 days.
+
 ## 2026-12-15 · Content: AI route check test (PR #92)
 
 - Queue 1 done as draft PR #92: 24 AI answers (Claude Sonnet 5.5, GPT-6.2; German and English starts) recalculated with BRouter. 11 hold, 5 fit with one figure off, 6 miss (all Claude), 2 unclear. Evidence in `wanderful-landing-trail-buddy/evidence/ai-route-check/`.
