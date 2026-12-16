@@ -1,0 +1,450 @@
+{
+ "Bahnhof Bad Schandau": {
+  "lon": 14.138283,
+  "lat": 50.9194385,
+  "osm": "way/734284741",
+  "name": "Bahnhof Bad Schandau, Krippen, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Markt, Bad Schandau": {
+  "lon": 14.1530441,
+  "lat": 50.9177136,
+  "osm": "node/475115331",
+  "name": "Markt, Marktplatz, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Lichtenhainer Wasserfall": {
+  "lon": 14.2427024,
+  "lat": 50.9294338,
+  "osm": "node/1162404733",
+  "name": "Lichtenhainer Wasserfall, Lichtenhain, Sebnitz, Sächsische Schweiz-Osterzgebirge, Sachsen, 01855, Deutschland"
+ },
+ "Ostrauer Scheibe": {
+  "lon": 14.1733332,
+  "lat": 50.919871,
+  "osm": "way/67908695",
+  "name": "ehem. Hotel Ostrauer Scheibe, Alter Schulweg, Ostrau, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Personenaufzug Bad Schandau": {
+  "lon": 14.160229,
+  "lat": 50.9165771,
+  "osm": "node/475095122",
+  "name": "Personenaufzug, Rudolf-Sendig-Straße, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Postelwitz, Bad Schandau": {
+  "lon": 14.1700346,
+  "lat": 50.9140024,
+  "osm": "relation/20429521",
+  "name": "Postelwitz, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, Deutschland"
+ },
+ "Schrammsteinbaude": {
+  "lon": 14.1870775,
+  "lat": 50.917012,
+  "osm": "way/160374576",
+  "name": "Schrammsteinbaude, 5, Zahnsgrund, Ostrau, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Schrammsteinaussicht": {
+  "lon": 14.2043301,
+  "lat": 50.91245,
+  "osm": "node/251875058",
+  "name": "Schrammsteinaussicht, Vordere Promenade, Ostrau, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Zahnsgrund, Bad Schandau": {
+  "lon": 14.186138,
+  "lat": 50.9146389,
+  "osm": "way/34680488",
+  "name": "Zahnsgrund, Ostrau, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Marktplatz, Hallstatt": {
+  "lon": 13.6490459,
+  "lat": 47.5623952,
+  "osm": "way/135659962",
+  "name": "Marktplatz, Lahn, Hallstatt, Bezirk Gmunden, Oberösterreich, 4830, Österreich"
+ },
+ "Salzbergbahn Talstation, Hallstatt": {
+  "lon": 13.6453047,
+  "lat": 47.5560359,
+  "osm": "way/515564912",
+  "name": "Talstation Salzbergbahn, 21, Salzbergstraße, Lahn, Hallstatt, Bezirk Gmunden, Oberösterreich, 4830, Österreich"
+ },
+ "Rudolfsturm, Hallstatt": {
+  "lon": 13.6430677,
+  "lat": 47.5610867,
+  "osm": "way/131561797",
+  "name": "Rudolfsturm, 1, Salzberg, Hallstatt, Bezirk Gmunden, Oberösterreich, 4830, Österreich"
+ },
+ "Waldbachstrub": {
+  "lon": 13.6152924,
+  "lat": 47.5497893,
+  "osm": "node/2528570829",
+  "name": "Waldbachstrub, Hallstatt, Bezirk Gmunden, Oberösterreich, 4830, Österreich"
+ },
+ "Welterbeblick, Hallstatt": {
+  "lon": 13.643534,
+  "lat": 47.5612036,
+  "osm": "way/441601222",
+  "name": "Aussichtsplattform Welterbeblick, Salzberg, Lahn, Hallstatt, Bezirk Gmunden, Oberösterreich, 4830, Österreich"
+ },
+ "Heilige Hallen Sächsische Schweiz": {
+  "lon": 14.307878,
+  "lat": 50.9754836,
+  "osm": "way/488836730",
+  "name": "Heilige Hallen, Sebnitz, Sächsische Schweiz-Osterzgebirge, Sachsen, Deutschland"
+ },
+ "Hallstatt Lahn": {
+  "lon": 13.647488,
+  "lat": 47.556787,
+  "osm": "way/835451469",
+  "name": "Hallstatt Lahn, Lahnstraße, Lahn, Hallstatt, Bezirk Gmunden, Oberösterreich, 4830, Österreich"
+ },
+ "Bahnhof Engelberg": {
+  "lon": 8.4026245,
+  "lat": 46.819526,
+  "osm": "node/3097782203",
+  "name": "Engelberg, 9, Bahnhofstrasse, Engelberg, Obwalden, 6390, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Kloster Engelberg": {
+  "lon": 8.4103349,
+  "lat": 46.8202085,
+  "osm": "way/289885554",
+  "name": "Kloster Engelberg, Wydenstrasse, Nassboden, Engelberg, Obwalden, 6390, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Eugenisee, Engelberg": {
+  "lon": 8.3904333,
+  "lat": 46.8185453,
+  "osm": "way/19804516",
+  "name": "Eugenisee, Engelberg, Obwalden, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Talstation Titlis, Engelberg": {
+  "lon": 8.3958613,
+  "lat": 46.8162014,
+  "osm": "node/7637819012",
+  "name": "Talstation Titlis-Bahn, Gerschnistrasse, Engelberg, Obwalden, 6390, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Gerschnialp": {
+  "lon": 8.3926459,
+  "lat": 46.8108766,
+  "osm": "node/12413297777",
+  "name": "Gerschnialp, Engelberg, Obwalden, 6390, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Edale railway station": {
+  "lon": -1.8172462,
+  "lat": 53.3648176,
+  "osm": "node/6331419601",
+  "name": "Edale, Station Approach, Grindsbrook Booth, Edale, High Peak, Derbyshire, East Midlands, England, S33 7ZP, United Kingdom"
+ },
+ "Old Nag's Head, Edale": null,
+ "Golden Clough, Edale": {
+  "lon": -1.8165378,
+  "lat": 53.3818967,
+  "osm": "node/3639801958",
+  "name": "Golden Clough, Edale, High Peak, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Grindslow Knoll": {
+  "lon": -1.8362735,
+  "lat": 53.3782905,
+  "osm": "node/3170610650",
+  "name": "Grindslow Knoll, High Peak, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Edale Cross": {
+  "lon": -1.8854159,
+  "lat": 53.3716524,
+  "osm": "node/1004504020",
+  "name": "Edale Cross, Jacob's Ladder, Edale, Upper Booth, High Peak, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Jacob's Ladder, Edale": {
+  "lon": -1.8696865,
+  "lat": 53.3733756,
+  "osm": "way/24229271",
+  "name": "Jacob's Ladder, Edale, Upper Booth, High Peak, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Barber Booth": {
+  "lon": -1.8311532,
+  "lat": 53.3595739,
+  "osm": "node/29133501",
+  "name": "Barber Booth, Edale, Upper Booth, High Peak, Derbyshire, East Midlands, England, S33 7ZL, United Kingdom"
+ },
+ "Grindsbrook Clough": {
+  "lon": -1.8318199,
+  "lat": 53.3819254,
+  "osm": "node/3170610649",
+  "name": "Grindsbrook Clough, Edale, High Peak, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Nether Booth": {
+  "lon": -1.7874571,
+  "lat": 53.3716396,
+  "osm": "node/3639801969",
+  "name": "Nether Booth, Edale, High Peak, Derbyshire, East Midlands, England, S33 7ZH, United Kingdom"
+ },
+ "Keswick bus station": {
+  "lon": -3.1418401,
+  "lat": 54.6015566,
+  "osm": "node/2821759041",
+  "name": "Keswick Bus Station, The Headlands, Great Crosthwaite, Keswick, Cumberland, England, CA12 5EA, United Kingdom"
+ },
+ "Friar's Crag": {
+  "lon": -3.1408812,
+  "lat": 54.5899187,
+  "osm": "node/686809517",
+  "name": "Friar's Crag, Lake Road, Great Crosthwaite, Keswick, Cumberland, England, CA12 5DJ, United Kingdom"
+ },
+ "Cockshot Wood, Keswick": {
+  "lon": -3.1385246,
+  "lat": 54.5940203,
+  "osm": "way/83015345",
+  "name": "Cockshot Wood, Great Crosthwaite, Keswick, Cumberland, England, United Kingdom"
+ },
+ "Great Wood car park, Keswick": null,
+ "Cat Gill, Keswick": null,
+ "Walla Crag": {
+  "lon": -3.1203416,
+  "lat": 54.5815985,
+  "osm": "node/5480592821",
+  "name": "Walla Crag, Borrowdale, Cumberland, England, United Kingdom"
+ },
+ "Rakefoot, Keswick": null,
+ "Springs Road, Keswick": {
+  "lon": -3.1265502,
+  "lat": 54.5956122,
+  "osm": "way/46162745",
+  "name": "Springs Road, Chestnut Hill, Keswick, Cumberland, England, CA12 4BG, United Kingdom"
+ },
+ "Hope Park, Keswick": {
+  "lon": -3.1394319,
+  "lat": 54.597519,
+  "osm": "way/987731159",
+  "name": "Hope Park, Great Crosthwaite, Keswick, Cumberland, England, CA12 5DG, United Kingdom"
+ },
+ "Great Wood, Keswick": {
+  "lon": -3.1244695,
+  "lat": 54.5843235,
+  "osm": "relation/6863926",
+  "name": "Great Wood, Borrowdale, Cumberland, England, United Kingdom"
+ },
+ "Elbbrücke Bad Schandau": {
+  "lon": 14.1354667,
+  "lat": 50.921837,
+  "osm": "way/452328479",
+  "name": "Elbbrücke Bad Schandau, Basteistraße, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Rathmannsdorfer Höhe": null,
+ "Altendorf, Sebnitz": {
+  "lon": 14.1821646,
+  "lat": 50.9350215,
+  "osm": "relation/21085108",
+  "name": "Altendorf, Sebnitz, Sächsische Schweiz-Osterzgebirge, Sachsen, Deutschland"
+ },
+ "Ostrauer Mühle": {
+  "lon": 14.1899038,
+  "lat": 50.9298951,
+  "osm": "node/206142983",
+  "name": "Ostrauer Mühle, Altendorf, Sebnitz, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Kurpark Bad Schandau": {
+  "lon": 14.1575389,
+  "lat": 50.9197358,
+  "osm": "way/184351143",
+  "name": "Kurpark, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, Deutschland"
+ },
+ "Wendischfähre, Bad Schandau": {
+  "lon": 14.1325296,
+  "lat": 50.9253237,
+  "osm": "node/4775024769",
+  "name": "Wendischfähre, Rathmannsdorf, Bad Schandau, Sächsische Schweiz-Osterzgebirge, Sachsen, 01814, Deutschland"
+ },
+ "Zaukenpromenade, Bad Schandau": null,
+ "Gletschergarten, Hallstatt": {
+  "lon": 13.619714,
+  "lat": 47.5454167,
+  "osm": "way/129397046",
+  "name": "Gletschergarten, Hallstatt, Bezirk Gmunden, Oberösterreich, 4830, Österreich"
+ },
+ "Gosaumühlstraße, Hallstatt": {
+  "lon": 13.6490812,
+  "lat": 47.5633547,
+  "osm": "way/448011937",
+  "name": "Gosaumühlstraße, Lahn, Hallstatt, Bezirk Gmunden, Oberösterreich, 4830, Österreich"
+ },
+ "Brunnibahn, Engelberg": {
+  "lon": 8.415305,
+  "lat": 46.818651,
+  "osm": "node/2774192183",
+  "name": "Brunnibahn, Wydenstrasse, Nassboden, Engelberg, Obwalden, 6390, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Schweizerhaus, Engelberg": {
+  "lon": 8.4266522,
+  "lat": 46.8184304,
+  "osm": "way/334176186",
+  "name": "Schweizerhausstrasse, Nassboden, Engelberg, Obwalden, 6391, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Eienwäldli, Engelberg": {
+  "lon": 8.4212296,
+  "lat": 46.809686,
+  "osm": "node/469901183",
+  "name": "Eienwäldli, Professorenweg, Engelberg, Obwalden, 6391, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Restaurant Wasserfall, Engelberg": {
+  "lon": 8.4461654,
+  "lat": 46.8047033,
+  "osm": "way/309383964",
+  "name": "Wasserfall, 220, Wasserfallstrasse, Dagenstal, Engelberg, Obwalden, 6390, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Fürenalp Talstation, Engelberg": {
+  "lon": 8.449212,
+  "lat": 46.8017646,
+  "osm": "way/173948336",
+  "name": "Talstation Engelberg (Fürenalp), 222, Wasserfallstrasse, Engelberg, Obwalden, 6390, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Bänklialp, Engelberg": {
+  "lon": 8.4071039,
+  "lat": 46.8161319,
+  "osm": "way/1421894054",
+  "name": "Bänklialpweg, Nassboden, Engelberg, Obwalden, 6390, Schweiz / Suisse / Svizzera / Svizra"
+ },
+ "Hollins Cross": {
+  "lon": -1.7972644,
+  "lat": 53.3573686,
+  "osm": "node/36488389",
+  "name": "Hollins Cross, Castleton, Edale, High Peak, Derbyshire, East Midlands, England, S33 7ZB, United Kingdom"
+ },
+ "Mam Tor": {
+  "lon": -1.8096423,
+  "lat": 53.3492577,
+  "osm": "node/749931231",
+  "name": "Mam Tor, High Peak, Derbyshire, East Midlands, England, S33 8WA, United Kingdom"
+ },
+ "Mam Nick": {
+  "lon": -1.8153039,
+  "lat": 53.3459118,
+  "osm": "way/166416602",
+  "name": "Mam Nick, A625, Peak Forest, High Peak, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Lord's Seat, High Peak": {
+  "lon": -1.8333614,
+  "lat": 53.348054,
+  "osm": "node/293381321",
+  "name": "Lord's Seat, High Peak, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Chapel Gate, Edale": {
+  "lon": -1.8417245,
+  "lat": 53.3529886,
+  "osm": "way/618590466",
+  "name": "Chapel Gate, Barber Booth, Edale, Upper Booth, High Peak, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Market Square, Keswick": {
+  "lon": -3.1368822,
+  "lat": 54.6005355,
+  "osm": "way/23450171",
+  "name": "Market Square, Great Crosthwaite, Keswick, Cumberland, England, CA12 5BD, United Kingdom"
+ },
+ "Springs Wood, Keswick": {
+  "lon": -3.1208487,
+  "lat": 54.5933275,
+  "osm": "way/335753424",
+  "name": "Springs Wood, Chestnut Hill, Keswick, Cumberland, England, United Kingdom"
+ },
+ "Calfclose Bay": {
+  "lon": -3.1322909,
+  "lat": 54.5822095,
+  "osm": "node/2821724845",
+  "name": "Calfclose Bay, Borrowdale, Cumberland, England, United Kingdom"
+ },
+ "Strandshag Bay": {
+  "lon": -3.137658,
+  "lat": 54.5886089,
+  "osm": "node/2821784406",
+  "name": "Strandshag Bay, Borrowdale, Cumberland, England, CA12 5DL, United Kingdom"
+ },
+ "Keswick Landing Stages": null,
+ "Springs Farm, Keswick": {
+  "lon": -3.1241277,
+  "lat": 54.5935063,
+  "osm": "way/490856503",
+  "name": "Springs Farm, Chestnut Hill, Keswick, Cumberland, England, CA12 4AN, United Kingdom"
+ },
+ "Castlerigg Stone Circle": {
+  "lon": -3.098376,
+  "lat": 54.6028511,
+  "osm": "way/32973419",
+  "name": "Castlerigg Stone Circle, St. John's Castlerigg and Wythburn, Cumberland, England, United Kingdom"
+ },
+ "Chestnut Hill, Keswick": {
+  "lon": -3.1182048,
+  "lat": 54.5997311,
+  "osm": "node/12996005479",
+  "name": "Chestnut Hill, Keswick, Cumberland, England, CA12 4LT, United Kingdom"
+ },
+ "Harpers Ferry station": {
+  "lon": -77.7310118,
+  "lat": 39.3245156,
+  "osm": "node/3101298641",
+  "name": "Harpers Ferry, Potomac Street, Lower Town, Harpers Ferry, Jefferson County, West Virginia, 25425, United States"
+ },
+ "Jefferson Rock": {
+  "lon": -77.7333132,
+  "lat": 39.322636,
+  "osm": "way/424624361",
+  "name": "Jefferson Rock, Harpers Ferry, Jefferson County, West Virginia, United States"
+ },
+ "Camp Hill, Harpers Ferry": {
+  "lon": -77.7413067,
+  "lat": 39.3240063,
+  "osm": "node/356535576",
+  "name": "Camp Hill, Harpers Ferry, Jefferson County, West Virginia, 25410, United States"
+ },
+ "Bolivar Heights, West Virginia": {
+  "lon": -77.7623834,
+  "lat": 39.3218605,
+  "osm": "way/545232240",
+  "name": "Bolivar Heights Trail, Bolivar, Jefferson County, West Virginia, 25425, United States"
+ },
+ "Appalachian Trail Conservancy, Harpers Ferry": {
+  "lon": -77.7405397,
+  "lat": 39.3255503,
+  "osm": "node/13281416556",
+  "name": "Appalachian Trail Conservancy Headquarters and Visitor Center, 799, Washington Street, Lower Town, Harpers Ferry, Jefferson County, West Virginia, 25425, United States"
+ },
+ "Virginius Island": {
+  "lon": -77.7391595,
+  "lat": 39.3214898,
+  "osm": "node/356526311",
+  "name": "Virginius Island, Harpers Ferry, Jefferson County, West Virginia, 25410, United States"
+ },
+ "The Point, Harpers Ferry": null,
+ "John Brown's Fort": {
+  "lon": -77.7295324,
+  "lat": 39.3230502,
+  "osm": "way/136439783",
+  "name": "John Brown's Fort, Lower Town Trail, Lower Town, Harpers Ferry, Jefferson County, West Virginia, 25410, United States"
+ },
+ "St. Peter's Catholic Church, Harpers Ferry": {
+  "lon": -77.731328,
+  "lat": 39.3227171,
+  "osm": "way/136439816",
+  "name": "Saint Peter's Roman Catholic Church, 100, Cliff Street, Lower Town, Harpers Ferry, Jefferson County, West Virginia, 25410, United States"
+ },
+ "Harper Cemetery, Harpers Ferry": {
+  "lon": -77.7340822,
+  "lat": 39.3234047,
+  "osm": "way/136439750",
+  "name": "Harper Cemetery, Harpers Ferry, Jefferson County, West Virginia, United States"
+ },
+ "Goodloe Byron Memorial Footbridge": {
+  "lon": -77.7276039,
+  "lat": 39.323851,
+  "osm": "way/10867588",
+  "name": "Goodloe Byron Memorial Footbridge, Harpers Ferry, Washington County, Maryland, 21758, United States"
+ },
+ "Maryland Heights Trailhead": null,
+ "Overlook Cliff, Maryland Heights": {
+  "lon": -77.7272916,
+  "lat": 39.3305573,
+  "osm": "node/4241896012",
+  "name": "Maryland Heights, Overlook Cliff Trail (Red Blaze), Washington County, Maryland, 21758, United States"
+ },
+ "Naval Battery, Maryland Heights": null,
+ "Upper Booth, High Peak": {
+  "lon": -1.8465173,
+  "lat": 53.3644597,
+  "osm": "node/29622195",
+  "name": "Upper Booth, High Peak, Derbyshire, East Midlands, England, S33 7ZJ, United Kingdom"
+ }
+}
