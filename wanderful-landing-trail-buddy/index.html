@@ -541,6 +541,46 @@ footer p{flex-basis:100%;line-height:1.55}
   .route-line.draw path.d{stroke-dashoffset:0}
   .route-line.draw path.w{opacity:1}
 }
+
+/* ---------- phones ---------- */
+/* Most visitors looking for an iPhone app arrive on a phone: keep the sign-up
+   reachable, the first screen short and every tap target at least 44 pt. */
+body{margin:0}
+.sticky-cta{display:none}
+@media (max-width:720px){
+  .sticky-cta{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--card) 90%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-top:1px solid color-mix(in srgb,var(--edge) 14%,transparent);box-shadow:0 -10px 28px -18px rgba(0,0,0,.45);transform:translateY(110%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s linear .28s}
+  .sticky-cta.show{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s}
+  .sticky-cta .app-ico{width:40px;height:40px;border-radius:11px;background:linear-gradient(180deg,#c4e8db,#8fc6a9);display:grid;place-items:end center;overflow:hidden;flex:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}
+  .sticky-cta .app-ico svg{width:34px;height:36px;margin-bottom:-5px}
+  .sticky-cta .txt{min-width:0;flex:1;line-height:1.2}
+  .sticky-cta b{display:block;font-weight:900;font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sticky-cta small{display:block;font-weight:700;font-size:.8rem;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sticky-cta .btn{min-height:44px;padding:.4em 1.1em;font-size:.95rem;box-shadow:0 3px 0 var(--ink-fixed);flex:none}
+
+  /* first screen: headline, promise and the sign-up form without scrolling */
+  .hero-grid{padding-top:22px}
+  .hero h1{margin-top:10px}
+  .hero .lead{margin-top:14px;font-size:1.06rem;line-height:1.5}
+  .hero .launch{margin-top:20px;gap:10px}
+  .hero .wait-lead{margin-top:0;font-size:.98rem}
+  .store{padding:6px 16px 6px 6px;border-radius:16px}
+  .store .app-ico{width:40px;height:40px;border-radius:11px}
+  .store .app-ico svg{width:34px;height:36px;margin-bottom:-5px}
+  .store b{font-size:1.18rem}
+
+  /* shorter scroll: small cards put the illustration beside the text */
+  .yours-grid .way.stack,.ways .way:not(.main){grid-template-columns:64px minmax(0,1fr);gap:16px;padding:20px}
+  .yours-grid .way.stack .art,.ways .way:not(.main) .art{width:64px;height:64px}
+  .feats{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
+
+  /* 44 pt tap targets */
+  .language-switch a{min-width:44px;min-height:44px}
+  footer nav{gap:0 18px}
+  footer nav a{display:inline-flex;align-items:center;min-height:44px}
+}
+@media (max-width:380px){.hero h1{font-size:2.2rem}.hero .eyebrow{font-size:.72rem;letter-spacing:.1em}}
+@media (max-width:340px){.sticky-cta small{display:none}.feats{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){.sticky-cta,.sticky-cta.show{transition:none}}
 </style>
 
 <!-- ============ sprites ============ -->
@@ -1168,6 +1208,12 @@ footer p{flex-basis:100%;line-height:1.55}
   </div>
 </footer>
 
+<div class="sticky-cta" id="stickyCta">
+  <span class="app-ico" aria-hidden="true"><svg viewBox="0 0 200 210"><use href="#buddy"/></svg></span>
+  <span class="txt"><b>Wanderful for iPhone</b><small>Coming soon</small></span>
+  <a class="btn btn-sun" href="#waitlist">Get notified</a>
+</div>
+
 <script>
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
@@ -1386,6 +1432,39 @@ footer p{flex-basis:100%;line-height:1.55}
       btn.disabled = false; btn.textContent = 'Notify me';
     }
   }));
+
+  /* Phone sign-up bar: shown once the hero form has scrolled away, hidden while
+     a sign-up form or the footer is on screen and after signing up. */
+  const ctaBar = $('#stickyCta'), heroLaunch = $('.hero .launch'), endSection = $('#waitlist');
+  if (ctaBar && heroLaunch && endSection && 'IntersectionObserver' in window) {
+    const onScreen = new Map();
+    let pastHero = false;
+    const updateBar = () => {
+      const show = pastHero && !!$('form.wait') && ![...onScreen.values()].some(Boolean);
+      ctaBar.classList.toggle('show', show);
+    };
+    const barIO = new IntersectionObserver(es => {
+      es.forEach(e => {
+        onScreen.set(e.target, e.isIntersecting);
+        if (e.target === heroLaunch) pastHero = !e.isIntersecting && e.boundingClientRect.top < 0;
+      });
+      updateBar();
+    });
+    [heroLaunch, endSection, $('footer')].forEach(el => el && barIO.observe(el));
+    $('a', ctaBar).addEventListener('click', e => {
+      const form = $('form.wait', endSection);
+      if (!form) return;
+      e.preventDefault();
+      form.dataset.source = 'sticky';
+      // Jump instead of smooth-scrolling: demos above resize while they are
+      // passed, which would leave a smooth scroll short of or past the form.
+      const root = document.documentElement;
+      root.style.scrollBehavior = 'auto';
+      form.scrollIntoView({ block: 'center' });
+      root.style.scrollBehavior = '';
+      $('input[type="email"]', form).focus({ preventScroll: true });
+    });
+  }
 
   /* Research desk */
   const RS = {

@@ -11,6 +11,7 @@ Planned|Für dich
 for you.|geplant.
 Describe where to start, how far to hike and how much to climb. Wanderful uses AI to understand your request and maps a route on real paths.|Sag einfach, wo du startest, wie weit du gehen willst und wie viele Höhenmeter es sein dürfen. Wanderful versteht deinen Wunsch und plant dir eine Route auf echten Wegen.
 Coming soon to the|Bald im
+Coming soon|Bald im App Store
 Be first on the trail. We’ll email you the day it launches.|Sei vom ersten Tag an dabei. Wir schreiben dir, sobald Wanderful im App Store ist.
 Email address|E-Mail-Adresse
 Notify me|Jetzt vormerken
