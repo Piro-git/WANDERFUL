@@ -180,8 +180,9 @@ final class SavedRoutePhotoCacheTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [SavedPhotoFixtureProtocol.self]
         let session = URLSession(configuration: config)
-        let service = RouteCardStopPhotoService(resolver: WikimediaCommonsPhotoResolver(session: session),
-            nearbySearch: WikimediaCommonsNearbyPhotoSearch(session: session, retryDelays: []), session: session)
+        let service = RouteCardStopPhotoService(resolver: WikimediaCommonsPhotoResolver(session: session, allowsOnlinePhotos: { true }),
+            nearbySearch: WikimediaCommonsNearbyPhotoSearch(session: session, retryDelays: [], allowsOnlinePhotos: { true }),
+            session: session, allowsOnlinePhotos: { true })
         let loaded = await service.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path)
         XCTAssertEqual(loaded.count, 2)
         XCTAssertNil(loaded.first?.placeName)
@@ -191,8 +192,9 @@ final class SavedRoutePhotoCacheTests: XCTestCase {
         await cache.store(loaded, for: route, request: try XCTUnwrap(token))
         SavedPhotoFixtureProtocol.offline = true; SavedPhotoFixtureProtocol.count = 0
         let freshSession = URLSession(configuration: config)
-        let freshService = RouteCardStopPhotoService(resolver: WikimediaCommonsPhotoResolver(session: freshSession),
-            nearbySearch: WikimediaCommonsNearbyPhotoSearch(session: freshSession, retryDelays: []), session: freshSession)
+        let freshService = RouteCardStopPhotoService(resolver: WikimediaCommonsPhotoResolver(session: freshSession, allowsOnlinePhotos: { true }),
+            nearbySearch: WikimediaCommonsNearbyPhotoSearch(session: freshSession, retryDelays: [], allowsOnlinePhotos: { true }),
+            session: freshSession, allowsOnlinePhotos: { true })
         let reopened = await SavedRoutePhotoCache(directory: directory).gallery(for: route)
         let displayed = reopened.isEmpty ? await freshService.loadGallery(stops: route.dynamicResearchStops, path: route.path) : reopened
         XCTAssertEqual(displayed.count, 2)

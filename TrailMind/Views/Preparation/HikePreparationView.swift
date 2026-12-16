@@ -135,6 +135,7 @@ struct HikePreparationTile: View {
 struct HikePreparationView: View {
     let route: TrailRoute
     var context: PreparationRouteContext? = nil
+    private let offersOnlineSuggestions: Bool
     @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.locale) private var locale
@@ -143,7 +144,9 @@ struct HikePreparationView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var state: PreparationState
     @State private var loaded = false
-    @State private var enriching = false
+    @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
+    @State private var showsPackingPermission = false
+    @State private var enrichmentTask: Task<Void, Never>?
     @State private var enrichmentMessage: String?
     @State private var blocked = false
     @State private var error: String?
@@ -156,9 +159,11 @@ struct HikePreparationView: View {
     @State private var recentAdditions: [String] = []
     private let store = PreparationStore()
 
-    init(route: TrailRoute, context: PreparationRouteContext? = nil) {
+    init(route: TrailRoute, context: PreparationRouteContext? = nil,
+         offersOnlineSuggestions: Bool = TrailMindBackendConfiguration.researchGuidedPlanningEnabled()) {
         self.route = route
         self.context = context
+        self.offersOnlineSuggestions = offersOnlineSuggestions
         _state = State(initialValue: PreparationState(routeID: route.id))
     }
 
@@ -191,7 +196,7 @@ struct HikePreparationView: View {
                     if progress.total > 0 { filterControl }
                     itemSections
                     additions
-                    if route.activity == .hiking && route.isVerifiedRoutedResult { personalization }
+                    if offersOnlineSuggestions && route.activity == .hiking && route.isVerifiedRoutedResult { personalization }
                     departureChecks
                     aboutThisList
                 }
@@ -223,6 +228,13 @@ struct HikePreparationView: View {
                 recentAdditions = store.recentAdditions()
                 loaded = true
             }
+            .sheet(isPresented: $showsPackingPermission) {
+                OnlinePlanningPermissionSheet(purpose: .packing, onAllow: requestPackingSuggestions)
+            }
+            .onChange(of: consentVersion) { _, version in
+                if !OnlinePlanningConsent.isGranted(storedVersion: version) { cancelPackingSuggestions() }
+            }
+            .onDisappear(perform: cancelPackingSuggestions)
             .alert(editor?.id == "new" ? copy.text("Add an item", "Etwas hinzufügen") : copy.text("Edit item", "Eintrag bearbeiten"),
                    isPresented: Binding(get: { editor != nil }, set: { if !$0 { editor = nil } })) {
                 TextField(copy.text("Item name", "Name"), text: $draft)
@@ -352,6 +364,7 @@ struct HikePreparationView: View {
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("preparation.stay")
                 .onChange(of: state.stay) { _, _ in
+                    cancelPackingSuggestions()
                     state = PreparationCatalogue.reconcile(state, input: input)
                     persist()
                 }
@@ -390,6 +403,9 @@ struct HikePreparationView: View {
                 if let item = activeItems.first(where: { $0.id == highlight.itemID }) {
                     highlightCard(highlight, item: item)
                 }
+            }
+            if let source = context?.weatherSource {
+                RouteWeatherAttribution(source: source)
             }
         }
     }
@@ -738,26 +754,17 @@ struct HikePreparationView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(copy.text("A little more personal", "Etwas persönlicher"))
                 .font(.system(.subheadline, design: .rounded, weight: .heavy))
-            Text(copy.text("Optional suggestions use only your trip style and the mapped distance and duration. No weather, water, access, campsite or safety claim is generated.",
-                           "Optionale Vorschläge nutzen nur deine Tourart sowie Strecke und Dauer. Es entstehen keine Aussagen zu Wetter, Wasser, Zugang, Zeltplätzen oder Sicherheit."))
+            Text(OnlinePlanningConsentCopy(language: languageController.language).packingDisclosure)
                 .font(.footnote).foregroundStyle(WanderfulSticker.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
-                enriching = true
-                enrichmentMessage = nil
-                Task {
-                    defer { enriching = false }
-                    do {
-                        state.enrichment = try await PreparationPersonalizationClient().suggestions(input: input, stay: state.stay)
-                        state = PreparationCatalogue.reconcile(state, input: input)
-                        persist()
-                        enrichmentMessage = copy.text("Review the optional additions before packing.", "Prüfe die optionalen Ergänzungen vor dem Packen.")
-                    } catch {
-                        enrichmentMessage = copy.text("AI suggestions are unavailable. Your packing list is unchanged.", "KI-Vorschläge sind gerade nicht verfügbar. Deine Liste bleibt unverändert.")
-                    }
+                if OnlinePlanningConsent.isGranted() {
+                    requestPackingSuggestions()
+                } else {
+                    showsPackingPermission = true
                 }
             } label: {
-                Label(enriching ? copy.text("Getting suggestions…", "Vorschläge werden geladen…") : copy.text("Suggest extras with AI", "Extras mit KI vorschlagen"),
+                Label(enrichmentTask != nil ? copy.text("Getting suggestions…", "Vorschläge werden geladen…") : copy.text("Suggest extras with AI", "Extras mit KI vorschlagen"),
                       systemImage: "sparkles")
                     .font(.system(.subheadline, design: .rounded, weight: .heavy))
                     .foregroundStyle(WanderfulSticker.ink)
@@ -766,13 +773,42 @@ struct HikePreparationView: View {
                     .wanderfulSticker(WanderfulSticker.mint, cornerRadius: 16, lift: 2)
             }
             .buttonStyle(.plain)
-            .disabled(enriching)
+            .disabled(enrichmentTask != nil)
+            .accessibilityIdentifier("preparation.suggest")
             if let enrichmentMessage { Text(enrichmentMessage).font(.footnote).foregroundStyle(WanderfulSticker.inkSecondary) }
         }
         .foregroundStyle(WanderfulSticker.ink)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .wanderfulSticker(WanderfulSticker.cream)
+    }
+
+    private func requestPackingSuggestions() {
+        guard offersOnlineSuggestions, enrichmentTask == nil, OnlinePlanningConsent.isGranted() else { return }
+        let stay = state.stay
+        enrichmentMessage = nil
+        enrichmentTask = Task {
+            defer { if !Task.isCancelled { enrichmentTask = nil } }
+            do {
+                let result = try await PreparationPersonalizationClient().suggestions(input: input, stay: stay)
+                guard !Task.isCancelled, stay == state.stay, OnlinePlanningConsent.isGranted() else { return }
+                state.enrichment = result
+                state = PreparationCatalogue.reconcile(state, input: input)
+                persist()
+                enrichmentMessage = copy.text("Review the optional additions before packing.", "Prüfe die optionalen Ergänzungen vor dem Packen.")
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled, OnlinePlanningConsent.isGranted() else { return }
+                enrichmentMessage = copy.text("AI suggestions are unavailable. Your packing list is unchanged.", "KI-Vorschläge sind gerade nicht verfügbar. Deine Liste bleibt unverändert.")
+            }
+        }
+    }
+
+    private func cancelPackingSuggestions() {
+        enrichmentTask?.cancel()
+        enrichmentTask = nil
+        enrichmentMessage = nil
     }
 
     // MARK: Before you go

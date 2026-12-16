@@ -37,7 +37,7 @@ extension View {
     }
 }
 
-/// The sun-yellow primary action that sits right above the keyboard.
+/// The primary action for online planning.
 struct ComposerBuildButton: View {
     let title: String
     var isEnabled = true
@@ -53,12 +53,11 @@ struct ComposerBuildButton: View {
             .foregroundStyle(ComposerPalette.ink)
             .frame(maxWidth: .infinity, minHeight: 54)
             .padding(.horizontal, 12)
-            .composerSticker(ComposerPalette.sun, cornerRadius: 19, lift: 4)
+            .composerSticker(isEnabled ? ComposerPalette.sun : ComposerPalette.sand, cornerRadius: 19, lift: 4)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.5)
     }
 }
 
@@ -79,7 +78,7 @@ struct OnlinePlanningSteps: View {
                         .overlay { Circle().strokeBorder(ComposerPalette.ink, lineWidth: 1.5) }
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                         .accessibilityHidden(true)
-                    (Text(step.service).bold() + Text(" " + step.detail))
+                    Text("\(Text(step.service).bold()) \(step.detail)")
                         .font(.footnote)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -210,10 +209,23 @@ struct OnlinePlanningConsentCard: View {
 }
 
 struct OnlinePlanningPermissionSheet: View {
+    enum Purpose {
+        case route, localReports, packing
+
+        func buttonTitle(_ copy: OnlinePlanningConsentCopy) -> String {
+            switch self {
+            case .route: copy.allowOnlinePlanning
+            case .localReports: copy.allowAndRecheck
+            case .packing: copy.allowAndSuggest
+            }
+        }
+    }
+
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.dismiss) private var dismiss
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     var publicLinks: WanderfulPublicLinks = .current
+    var purpose: Purpose = .route
     var onAllow: () -> Void = {}
 
     var body: some View {
@@ -224,6 +236,15 @@ struct OnlinePlanningPermissionSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(copy.permissionScope)
                         .font(.subheadline.weight(.semibold))
+                    if purpose == .localReports {
+                        Text(copy.recheckDisclosure)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("planning.permission.reports")
+                    } else if purpose == .packing {
+                        Text(copy.packingDisclosure)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("planning.permission.packing")
+                    }
                     OnlinePlanningSteps(copy: copy)
                     if let privacyPolicyURL {
                         Link(copy.privacyPolicy, destination: privacyPolicyURL)
@@ -236,7 +257,7 @@ struct OnlinePlanningPermissionSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .accessibilityIdentifier("planning.permissionSheet")
             .safeAreaInset(edge: .bottom) {
-                ComposerBuildButton(title: copy.allowOnlinePlanning) {
+                ComposerBuildButton(title: purpose.buttonTitle(copy)) {
                     consentVersion = OnlinePlanningConsent.currentVersion
                     onAllow()
                     dismiss()

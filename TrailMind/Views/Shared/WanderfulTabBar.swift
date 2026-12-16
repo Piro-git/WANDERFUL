@@ -18,8 +18,9 @@ struct WanderfulTabBar: View {
             if dynamicTypeSize.isAccessibilitySize { sideTab(.plan, title: "Plan", icon: .plan) } else { planTab }
             sideTab(.profile, title: "Profile", icon: .profile)
         }
-        .padding(.horizontal, 20)
-        .frame(height: scaledBarHeight)
+        .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 12 : 20)
+        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 6 : 0)
+        .frame(height: dynamicTypeSize.isAccessibilitySize ? nil : scaledBarHeight)
         .background {
             TabBarHumpShape(rise: Self.humpRise)
                 .fill(theme.mint)
@@ -45,12 +46,18 @@ struct WanderfulTabBar: View {
                     .foregroundStyle(theme.inkSecondary)
                 Text(title)
                     .font(.wanderfulTabLabel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .foregroundStyle(isSelected ? theme.meadowText : theme.inkSecondary)
             }
+            // Keep persistent navigation compact. A long press shows the full
+            // label at the user's preferred accessibility size.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .frame(maxWidth: .infinity, minHeight: 50)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer { Text(title) }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("tab.\(tab)")
     }

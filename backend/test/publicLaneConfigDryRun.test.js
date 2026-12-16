@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFileSync, mkdtempSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -35,7 +36,7 @@ test('the committed example is a complete fake set and passes without printing v
 test('each required key missing blocks the lane with a named failing check', () => {
   const required = [
     'NODE_ENV','TRAILMIND_RELEASE_STAGE','TRAILMIND_RUNTIME_PROFILE','ROUTE_PROVIDER_ENABLED','INTENT_PROVIDER_ENABLED','LLM_FIRST_PLANNING_ENABLED',
-    'DYNAMIC_RESEARCH_ENABLED','DYNAMIC_WEB_RESEARCH_ENABLED','INTENT_ALLOW_INSECURE_LOCAL_PARSING','INTENT_ALLOW_DETERMINISTIC_MOCK','APP_ATTEST_ALLOW_IN_MEMORY',
+    'DYNAMIC_RESEARCH_ENABLED','DYNAMIC_WEB_RESEARCH_ENABLED','PREPARATION_AI_ENABLED','INTENT_ALLOW_INSECURE_LOCAL_PARSING','INTENT_ALLOW_DETERMINISTIC_MOCK','APP_ATTEST_ALLOW_IN_MEMORY',
     'AI_PROVIDER','GOOGLE_API_KEY','GRAPHHOPPER_API_KEY','DYNAMIC_RESEARCH_USER_AGENT','DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID','DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT',
     'APP_ATTEST_APP_ID_PREFIX','APP_ATTEST_BUNDLE_ID','APP_ATTEST_ENVIRONMENT','APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES','APP_ATTEST_ALLOWED_BUNDLE_VERSIONS',
     'APP_ATTEST_DATABASE_URL','TRAILMIND_APPLICATION_SCHEMA','APP_ATTEST_RUNTIME_ROLE','APP_ATTEST_CONTROL_ROLE','APP_ATTEST_OPERATOR_ROLE',
@@ -54,6 +55,10 @@ test('each required key missing blocks the lane with a named failing check', () 
 });
 
 test('public-lane specific mistakes are named', () => {
+  assert.deepEqual(failing({...example(), DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED: 'true'}), ['public_lane.search_grounding_disabled']);
+  for (const disabled of ['false', '1', 'TRUE', '']) {
+    assert.deepEqual(failing({...example(), PREPARATION_AI_ENABLED: disabled}), ['public_lane.packing_suggestions_enabled']);
+  }
   assert.ok(failing({...example(), TRAILMIND_RELEASE_STAGE: 'closed_beta'}).includes('public_lane.release_stage_public'));
   assert.ok(failing({...example(), PERSONAL_TEST_ENABLED: 'true'}).includes('public_lane.personal_test_lane_disabled'));
   assert.ok(failing({...example(), OWNER_ACCESS_CAMPAIGN_ENABLED: 'true'}).includes('public_lane.owner_access_campaign_not_blocking'));
@@ -94,7 +99,7 @@ test('parser errors never echo file content', () => {
 });
 
 test('the command line exits 0 for the example and 1 for a broken file', () => {
-  const script = new URL('../scripts/check-public-lane-config.js', import.meta.url).pathname;
+  const script = fileURLToPath(new URL('../scripts/check-public-lane-config.js', import.meta.url));
   assert.equal(spawnSync(process.execPath, [script], {env: {PATH: process.env.PATH}}).status, 0);
   const env = example(); delete env.GRAPHHOPPER_API_KEY;
   const result = spawnSync(process.execPath, [script, writeTemp(env, 'cli.env')], {env: {PATH: process.env.PATH}, encoding: 'utf8'});

@@ -69,6 +69,10 @@ export function selectedWebResearchFactory(env){
 }
 
 export function createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl,directSourceReads=false,logger}) {
+  // This lookup discovers links from Search grounding and fetches the pages
+  // automatically. Keep it out of both public planning and saved-route checks.
+  // The independent, geographically bounded condition registry remains active.
+  if(env.TRAILMIND_RELEASE_STAGE==='public')return undefined;
   const config=selectedPlanningConfiguration(env);
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   const webFactory=selectedWebResearchFactory(env);
@@ -96,7 +100,11 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
   // Initial interactive grounding is opt-in until a bounded trial shows search and
   // source verification can deliver evidence inside the planner's phase limits.
-  const skipInitialWebResearch=webResearchEnabled&&interactivePlanning&&env.DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED!=='true';
+  // The app requests the web_and_map contract even when web evidence is
+  // unavailable. Do not feed Search results to the public planner or reader.
+  const publicRelease=env.TRAILMIND_RELEASE_STAGE==='public';
+  const skipInitialWebResearch=webResearchEnabled&&(publicRelease||
+    (interactivePlanning&&env.DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED!=='true'));
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const route=createDynamicItineraryRouter({provider,onPrivateReplay});
   const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
@@ -109,8 +117,8 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
     ...(interactivePlanning?{phaseMaximumMs:{web:20000,currentInformation:14000,quality:15000,evidence:3000,narration:3000}}:{}),
     ...(skipInitialWebResearch ? {skipInitialWebResearch:true} : {}),
     ...(webResearchEnabled&&!skipInitialWebResearch ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse,logger})} : {}),
-    ...(webResearchEnabled ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl,directSourceReads:interactivePlanning,logger})} : {}),
-    sourceDocuments:createSourceDocumentLookup({fetchImpl,userAgent,publicFetchImpl}),
+    ...(webResearchEnabled&&!publicRelease ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl,directSourceReads:interactivePlanning,logger})} : {}),
+    ...(!publicRelease ? {sourceDocuments:createSourceDocumentLookup({fetchImpl,userAgent,publicFetchImpl})} : {}),
     async access(input,options){
       // Geoapify does not publish the OSM version that access evidence is
       // pinned to, so its records keep access unknown.

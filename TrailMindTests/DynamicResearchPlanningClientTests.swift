@@ -563,7 +563,7 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
     func testRideReachesAStopOffTheBikeNetworkAtTheVerifiedNetworkPoint() throws {
         let fixtureURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("Fixtures/dynamic-research-offline.json")
-        var envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
+        let envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: fixtureURL)) as? [String: Any])
         var route = try XCTUnwrap(envelope["route"] as? [String: Any])
         var places = try XCTUnwrap(route["places"] as? [[String: Any]])
         let id = try XCTUnwrap(places[0]["id"] as? String)

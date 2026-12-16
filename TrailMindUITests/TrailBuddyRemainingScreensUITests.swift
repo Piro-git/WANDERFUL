@@ -4,16 +4,72 @@ import XCTest
 final class TrailBuddyRemainingScreensUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
+    @MainActor func testMissingLocalCoverageDoesNotLookLikeACompletedCheck() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "conditions-unavailable", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let german = language == "de"
+            let row = app.buttons["route.conditions.open"]
+            XCTAssertTrue(row.waitForExistence(timeout: 8))
+            XCTAssertTrue(row.label.contains(german ? "Lokale Meldungen nicht verfügbar" : "Local reports unavailable"), row.label)
+            let message = german ? "Für diese Route konnte keine lokale Quelle geprüft werden."
+                                 : "No local source could be checked for this route."
+            XCTAssertTrue(app.staticTexts[message].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", german ? "Geprüft:" : "Checked:")).firstMatch.exists)
+            capture("local-coverage-unavailable-" + language)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testForecastAttributionAndOptionalPackingPermission() {
+        for screen in ["weather-tile", "weather-loaded", "preparation-weather"] {
+            let app = XCUIApplication()
+            let packing = screen == "preparation-weather"
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", screen, "-wanderful.interfaceLanguage", packing ? "de" : "en",
+                                   packing ? "--trailmind-ui-dark-mode" : "--trailmind-ui-light-mode"]
+            app.launch()
+            let credit = app.descendants(matching: .any)["route.weather.attribution"].firstMatch
+            XCTAssertTrue(credit.waitForExistence(timeout: 8), screen)
+            for _ in 0..<8 where !credit.isHittable { app.swipeUp() }
+            XCTAssertTrue(credit.isHittable)
+            XCTAssertTrue(credit.label.contains("Apple Weather"), credit.label)
+            XCTAssertTrue(credit.label.contains(packing ? "Datenquellen" : "Other data sources"), credit.label)
+            XCTAssertGreaterThanOrEqual(credit.frame.height, 44)
+            capture(screen + "-attribution")
+            if packing {
+                let suggest = app.buttons["preparation.suggest"]
+                for _ in 0..<18 where !suggest.isHittable { app.swipeUp() }
+                XCTAssertTrue(suggest.isHittable)
+                suggest.tap()
+                let notice = app.staticTexts["planning.permission.packing"].firstMatch
+                XCTAssertTrue(notice.waitForExistence(timeout: 5))
+                XCTAssertTrue(notice.label.contains("Google Gemini") && notice.label.contains("Tourart"), notice.label)
+                XCTAssertEqual(app.buttons["planning.permission.allow"].label, "Erlauben & Extras vorschlagen")
+                app.buttons["planning.permission.later"].tap()
+                XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+                XCTAssertTrue(suggest.isEnabled)
+            }
+            app.terminate()
+        }
+    }
+
     @MainActor func testLanguageChoiceUpdatesContinueButtonBeforeSaving() {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailbuddy-review-screen", "language", "-wanderful.interfaceLanguage", "en"]
         app.launch()
         let next = app.buttons["languageSelection.continue"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
-        app.buttons["languageSelection.de"].tap()
-        XCTAssertEqual(next.label, "Weiter")
-        app.buttons["languageSelection.en"].tap()
-        XCTAssertEqual(next.label, "Continue")
+        for (code, title) in [("de", "Weiter"), ("en", "Continue")] {
+            let option = app.buttons["languageSelection.\(code)"]
+            XCTAssertTrue(option.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            // Keep each tap down long enough to register on a busy simulator.
+            option.press(forDuration: 0.15)
+            XCTAssertTrue(option.wait(for: \.isSelected, toEqual: true, timeout: 5))
+            XCTAssertTrue(next.wait(for: \.label, toEqual: title, timeout: 5), next.label)
+        }
     }
 
     @MainActor func testGermanSavedEmptyState() {

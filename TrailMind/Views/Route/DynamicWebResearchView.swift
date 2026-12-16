@@ -78,6 +78,7 @@ struct DynamicWebResearchView: View {
 
 private struct GroundedSearchSuggestions: UIViewRepresentable {
     @ScaledMetric(relativeTo: .body) private var fontSize: CGFloat = 16
+    @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     let html: String
     let openLink: (URL) -> Void
 
@@ -99,7 +100,9 @@ private struct GroundedSearchSuggestions: UIViewRepresentable {
 
     func updateUIView(_ view: WKWebView, context: Context) {
         // The snippet is unchanged. The container prevents scripts, forms and arbitrary subresource requests.
-        let policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data: https://www.gstatic.com https://www.google.com; base-uri 'none'; form-action 'none'"
+        let remoteImages = OnlinePlanningConsent.isGranted(storedVersion: consentVersion)
+            ? " https://www.gstatic.com https://www.google.com" : ""
+        let policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:\(remoteImages); base-uri 'none'; form-action 'none'"
         let document = "<html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"\(policy)\"></head><body style=\"color:black;background:white;margin:12px;font-family:-apple-system,sans-serif;font-size:\(fontSize)px\">\(html)</body></html>"
         guard context.coordinator.loadedHTML != document else { return }
         context.coordinator.loadedHTML = document
@@ -107,6 +110,8 @@ private struct GroundedSearchSuggestions: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
+        nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
         var loadedHTML: String?
         let openLink: (URL) -> Void
         init(openLink: @escaping (URL) -> Void) { self.openLink = openLink }

@@ -34,21 +34,21 @@ export default {
     },
   },
   headline: {
-    route: "Öffne deine Route – und alle weiteren",
-    generic: "Mehr Routen öffnen mit Premium",
+    route: "Öffne deine Route mit Wanderful Premium",
+    generic: "Mehr Routen mit Wanderful Premium",
   },
   outcomes: {
-    minute: {
-      title: "Dein Abenteuer, in einer Minute geplant",
-      body: "Ein Satz statt eines Abends voller Recherche.",
+    request: {
+      title: "Deine Idee wird zur Route",
+      body: "Sag oder schreib, was du vorhast.",
     },
     fit: {
       title: "Routen, die zu dir passen",
-      body: "Deine Distanz, dein Anstieg – kein Nachbauen.",
+      body: "Vergleiche Distanz und Anstieg vor dem Start.",
     },
     track: {
-      title: "Auf Kurs, das Handy in der Tasche",
-      body: "Routenführung auch bei gesperrtem Bildschirm.",
+      title: "Folge deiner Route",
+      body: "Sieh auf der Karte, wie weit du schon bist.",
     },
   },
   plans: {
@@ -57,7 +57,9 @@ export default {
     weekly: "Wöchentlich",
     perYear: "{price} / Jahr",
     perWeek: "{price} / Woche",
-    unpriced: "Preis im App Store",
+    unpriced: "Preis nicht verfügbar",
+    retryHint: "Der App Store hat noch keinen Preis geliefert. Prüfe deine Verbindung.",
+    reopen: "Schließe das Angebot und öffne die Route erneut.",
     trialEquivalent_one: "{days} Tag kostenlos · ≈ {price}/Woche",
     trialEquivalent_other: "{days} Tage kostenlos · ≈ {price}/Woche",
     trialOnly_one: "{days} Tag kostenlos",
@@ -69,20 +71,17 @@ export default {
     label: "So funktioniert der kostenlose Test",
     today: "Heute – voller Zugriff, keine Zahlung",
     charge: "Tag {days} – erste Abbuchung von {price}",
-    chargeBare: "Tag {days} – erste Abbuchung",
   },
   cta: {
     trial_one: "{days} Tag kostenlos testen",
     trial_other: "{days} Tage kostenlos testen",
     annual: "Weiter · {price} / Jahr",
     weekly: "Weiter · {price} / Woche",
-    bare: "Weiter",
+    retry: "Preise erneut laden",
   },
   legal: {
     trial_one: "{days} Tag kostenlos, danach {price}/{period}.",
     trial_other: "{days} Tage kostenlos, danach {price}/{period}.",
-    trialUnpriced_one: "{days} Tag kostenlos.",
-    trialUnpriced_other: "{days} Tage kostenlos.",
     priced: "{price}/{period}.",
     renewal:
       "Verlängert sich automatisch, bis du kündigst. Kündige mindestens 24 Stunden vor Ende des Zeitraums in den Einstellungen deines Apple Accounts. Die Zahlung wird deinem Apple Account belastet.",

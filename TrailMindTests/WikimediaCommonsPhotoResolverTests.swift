@@ -4,6 +4,20 @@ import XCTest
 final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     override func tearDown() { CommonsURLProtocol.handler = nil; super.tearDown() }
 
+    func testPermissionOffNeverSendsStopIdentifiersOrFilenames() async throws {
+        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession(), allowsOnlinePhotos: { false })
+        CommonsURLProtocol.handler = { _ in
+            XCTFail("Photo metadata must stay on the device when permission is off.")
+            return Self.response([:], statusCode: 403)
+        }
+        for id: String? in ["Q42", nil] {
+            do {
+                _ = try await resolver.photo(for: fixtureStop(wikidataID: id, commonsFile: "Stop.jpg"))
+                XCTFail("Expected a cancelled lookup")
+            } catch is CancellationError {}
+        }
+    }
+
     func testDatedIlsesteinPreferredCoordinateAndGermanPortedLicenseMetadata() async throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("Fixtures/wikidata-ilsestein-media-offline.json")
@@ -18,7 +32,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
         let snak = try XCTUnwrap(preferred["mainsnak"] as? [String: Any])
         let value = try XCTUnwrap((snak["datavalue"] as? [String: Any])?["value"] as? [String: Any])
         let latitude = try XCTUnwrap(value["latitude"] as? Double), longitude = try XCTUnwrap(value["longitude"] as? Double)
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { request in
             Self.response(request.url?.host == "www.wikidata.org" ? wikidata : fixture["commons"]!)
         }
@@ -32,7 +46,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
 
     func testBestRankMediaRejectsAmbiguityAndInvalidPreferredInsteadOfUsingNormal() async throws {
         for mode in ["ambiguous_coordinate", "invalid_preferred", "ambiguous_image"] {
-            let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+            let resolver = fixtureResolver()
             CommonsURLProtocol.handler = { _ in
                 var payload = Self.wikidataFixture(), entities = payload["entities"] as! [String: Any]
                 var entity = entities["Q42"] as! [String: Any], claims = entity["claims"] as! [String: Any]
@@ -55,7 +69,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
 
     func testGermanLicenseAndCommonsTrackingNormalizationRemainExact() async throws {
         for mode in ["accepted", "generic_license", "other_deed", "unknown_query", "wrong_tracking", "duplicate_tracking"] {
-            let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+            let resolver = fixtureResolver()
             CommonsURLProtocol.handler = { _ in
                 let licenseURL = mode == "generic_license" ? "https://creativecommons.org/licenses/by/3.0/" :
                     mode == "other_deed" ? "https://creativecommons.org/licenses/by/3.0/de/deed.fr" : "https://creativecommons.org/licenses/by/3.0/de/deed.en"
@@ -77,7 +91,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testResolvesOnlyWikidataP18WithVerifiedCommonsMetadata() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession(), capacity: 1)
+        let resolver = fixtureResolver(capacity: 1)
         CommonsURLProtocol.handler = { request in
             if request.url?.host == "www.wikidata.org" {
                 return Self.response(Self.wikidataFixture())
@@ -94,7 +108,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testRejectsMissingLicenceAndDoesNotCacheIt() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { request in
             if request.url?.host == "www.wikidata.org" {
                 return Self.response(Self.wikidataFixture())
@@ -108,7 +122,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testSkipsStopsWithoutIdentityInsteadOfNameSearching() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         let photo = try await resolver.photo(for: fixtureStop(wikidataID: nil))
         XCTAssertNil(photo)
     }
@@ -125,7 +139,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
             XCTFail("No structured media identity: no name search or waterfall substitution is allowed")
             return Self.response([:])
         }
-        let absent = try await WikimediaCommonsPhotoResolver(session: fixtureSession()).photo(for:
+        let absent = try await fixtureResolver().photo(for:
             fixtureStop(id: "osm:node:6297791485", name: tags["name"]!, wikidataID: nil,
                         latitude: latitude, longitude: longitude))
         XCTAssertNil(absent)
@@ -138,7 +152,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
                 licenceURL: "https://creativecommons.org/licenses/by/4.0/", author: "Synthetic fixture author",
                 title: "File:Viewpoint.jpg", fileName: "Viewpoint.jpg"))
         }
-        let linked = try await WikimediaCommonsPhotoResolver(session: fixtureSession()).photo(for:
+        let linked = try await fixtureResolver().photo(for:
             fixtureStop(id: "osm:node:6297791485", name: tags["name"]!, wikidataID: nil,
                         commonsFile: "Viewpoint.jpg", latitude: latitude, longitude: longitude))
         XCTAssertEqual(linked?.sourceURL.lastPathComponent, "File:Viewpoint.jpg")
@@ -146,7 +160,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testRejectsACommonsPageWhoseFileNameDoesNotMatchWikidataP18() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { request in
             request.url?.host == "www.wikidata.org"
                 ? Self.response(Self.wikidataFixture())
@@ -158,7 +172,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
 
     func testRejectsAttributionPageAndThumbnailForDifferentFiles() async throws {
         for change in ["descriptionurl", "thumburl"] {
-            let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+            let resolver = fixtureResolver()
             CommonsURLProtocol.handler = { request in
                 if request.url?.host == "www.wikidata.org" { return Self.response(Self.wikidataFixture()) }
                 var payload = Self.commonsFixture(licence: "CC BY 4.0", licenceURL: "https://creativecommons.org/licenses/by/4.0/", author: "Ada")
@@ -176,7 +190,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testSameIDWithChangedCoordinatesDoesNotReuseCachedPhoto() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { request in
             request.url?.host == "www.wikidata.org" ? Self.response(Self.wikidataFixture()) : Self.response(Self.commonsFixture(licence: "CC BY 4.0", licenceURL: "https://creativecommons.org/licenses/by/4.0/", author: "Ada"))
         }
@@ -187,14 +201,14 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testNormalizesCommonsSpacesAndLicenseTransport() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { _ in Self.response(Self.commonsFixture(licence: "CC BY 4.0", licenceURL: "//creativecommons.org/licenses/by/4.0", author: "Ada", title: "File:Mapped_peak.jpg", fileName: "Mapped_peak.jpg")) }
         let photo = try await resolver.photo(for: fixtureStop(wikidataID: nil, commonsFile: "Mapped peak.jpg"))
         XCTAssertEqual(photo?.sourceURL.lastPathComponent, "File:Mapped_peak.jpg")
     }
 
     func testRejectsAnImageWithoutAnAttributableAuthor() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { request in
             request.url?.host == "www.wikidata.org"
                 ? Self.response(Self.wikidataFixture())
@@ -205,7 +219,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testCacheHasBoundedRetentionAcrossDifferentStopsAndRegions() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession(), capacity: 1)
+        let resolver = fixtureResolver(capacity: 1)
         CommonsURLProtocol.handler = { request in
             request.url?.host == "www.wikidata.org" ? Self.response(Self.wikidataFixture()) : Self.response(Self.commonsFixture(licence: "CC BY 4.0", licenceURL: "https://creativecommons.org/licenses/by/4.0/", author: "Ada"))
         }
@@ -216,7 +230,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testIdenticallyNamedStopsRemainBoundToTheirOwnWikidataP18Photo() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { request in
             let items = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
             if request.url?.host == "www.wikidata.org" {
@@ -238,7 +252,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testMissingP18IsOmittedWithoutCaching() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { _ in Self.response(["entities": ["Q42": ["claims": [:]]]]) }
         let photo = try await resolver.photo(for: fixtureStop(wikidataID: "Q42"))
         XCTAssertNil(photo)
@@ -247,7 +261,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testDirectMappedCommonsFileResolvesWithoutWikidata() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { _ in
             Self.response(Self.commonsFixture(licence: "CC BY 4.0", licenceURL: "https://creativecommons.org/licenses/by/4.0/", author: "Mapper", title: "File:Mapped.jpg", fileName: "Mapped.jpg"))
         }
@@ -259,7 +273,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     }
 
     func testNetworkFailureIsNotCached() async throws {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { request in
             request.url?.host == "www.wikidata.org" ? Self.response(Self.wikidataFixture()) : Self.response([:], statusCode: 503)
         }
@@ -273,7 +287,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
 
     @MainActor
     func testGalleryModelFinishesWithAnHonestEmptyStateWhenPhotosCannotBeVerified() async {
-        let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+        let resolver = fixtureResolver()
         CommonsURLProtocol.handler = { _ in Self.response([:], statusCode: 503) }
         let model = CommonsRoutePhotoGalleryModel(resolver: resolver)
 
@@ -308,7 +322,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
 
     func testRejectsMismatchedWikidataEntityAndAmbiguousP18() async throws {
         for mode in ["identity", "ambiguous", "deprecated"] {
-            let resolver = WikimediaCommonsPhotoResolver(session: fixtureSession())
+            let resolver = fixtureResolver()
             CommonsURLProtocol.handler = { _ in
                 var payload = Self.wikidataFixture()
                 var entities = payload["entities"] as! [String: Any]
@@ -337,7 +351,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
                 }
                 return Self.response(Self.archiveFixture(file: file, mime: mime))
             }
-            let photo = try await WikimediaCommonsPhotoResolver(session: fixtureSession())
+            let photo = try await fixtureResolver()
                 .photo(for: fixtureStop(name: "El Capitan Bridge", wikidataID: "Q97028828"))
             XCTAssertEqual(photo?.sourceURL.lastPathComponent, "File:" + file)
             XCTAssertEqual(photo?.imageURL.lastPathComponent, "1280px-" + file + ".png")
@@ -349,7 +363,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
     func testPublicDomainWithoutLicenceURLUsesCommonsPageAndRequiresAuthor() async throws {
         for licence in WikimediaCommonsPhotoResolver.publicDomainLicences.sorted() {
             CommonsURLProtocol.handler = { _ in Self.response(Self.archiveFixture(licence: licence, licenceURL: "")) }
-            let photo = try await WikimediaCommonsPhotoResolver(session: fixtureSession())
+            let photo = try await fixtureResolver()
                 .photo(for: fixtureStop(wikidataID: nil, commonsFile: "Bridge.tif"))
             XCTAssertEqual(photo?.licence, licence)
             XCTAssertEqual(photo?.licenceURL, photo?.sourceURL)
@@ -371,7 +385,7 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
                 page["imageinfo"] = [info]; pages["7"] = page; query["pages"] = pages; payload["query"] = query
                 return Self.response(payload)
             }
-            let photo = try await WikimediaCommonsPhotoResolver(session: fixtureSession())
+            let photo = try await fixtureResolver()
                 .photo(for: fixtureStop(wikidataID: nil, commonsFile: "Bridge.tif"))
             XCTAssertNil(photo, mode)
         }
@@ -389,6 +403,10 @@ final class WikimediaCommonsPhotoResolverTests: XCTestCase {
         info["thumburl"] = (info["thumburl"] as! String) + ".png"
         page["imageinfo"] = [info]; pages["7"] = page; query["pages"] = pages; payload["query"] = query
         return payload
+    }
+
+    private func fixtureResolver(capacity: Int = 48) -> WikimediaCommonsPhotoResolver {
+        WikimediaCommonsPhotoResolver(session: fixtureSession(), capacity: capacity, allowsOnlinePhotos: { true })
     }
 
     private func fixtureSession() -> URLSession {

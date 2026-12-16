@@ -113,6 +113,8 @@ protocol PremiumStorefront: AnyObject {
 
 @MainActor
 final class NoOpPremiumStorefront: PremiumStorefront {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     var canMakePayments: Bool { false }
 
     func loadProducts(
@@ -152,6 +154,8 @@ final class NoOpPremiumStorefront: PremiumStorefront {
 
 @MainActor
 final class StoreKitPremiumStorefront: PremiumStorefront {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private var storeProducts: [String: Product] = [:]
     private var unfinishedTransactions: [UInt64: Transaction] = [:]
     private var finishedTransactionIdentifiers: Set<UInt64> = []
@@ -429,6 +433,8 @@ protocol PremiumEntitlementCaching: AnyObject {
 
 @MainActor
 final class UserDefaultsPremiumEntitlementCache: PremiumEntitlementCaching {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private static let key = "wanderful.premium.verified-entitlement.v1"
     private let defaults: UserDefaults
     private let encoder = JSONEncoder()
@@ -455,6 +461,8 @@ final class UserDefaultsPremiumEntitlementCache: PremiumEntitlementCaching {
 
 @MainActor
 final class InMemoryPremiumEntitlementCache: PremiumEntitlementCaching {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private(set) var entitlement: PremiumCachedEntitlement?
 
     init(entitlement: PremiumCachedEntitlement? = nil) {
@@ -524,6 +532,8 @@ struct PremiumPresentationPolicy: Equatable, Sendable {
 @MainActor
 @Observable
 final class PremiumAccessStore {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private static let maximumOfflineCacheAge: TimeInterval = 72 * 60 * 60
     private let configuration: WanderfulPremiumConfiguration?
     private let storefront: any PremiumStorefront

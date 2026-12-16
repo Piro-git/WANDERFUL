@@ -152,6 +152,19 @@ final class AccountAuthenticationTests: XCTestCase {
     }
 
     @MainActor
+    func testMissingPresentationWindowLeavesNoPendingSignIn() async {
+        let authenticator = AppleAccountAuthenticator()
+        for _ in 0..<2 {
+            do {
+                _ = try await authenticator.signIn(presentingIn: nil)
+                XCTFail("Sign-in requires a window from an active scene.")
+            } catch {
+                XCTAssertEqual(error as? AppleAccountAuthenticationError, .unavailable)
+            }
+        }
+    }
+
+    @MainActor
     func testNativeRequestPreventsASecondControllerBasedSignIn() async {
         let authenticator = AppleAccountAuthenticator()
         authenticator.prepare(ASAuthorizationAppleIDProvider().createRequest())

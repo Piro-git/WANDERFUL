@@ -247,15 +247,20 @@ private struct ActiveRouteGuidance: Identifiable {
 }
 
 struct RouteDetailView: View {
+    private static let guidanceLocationNotice: LocalizedStringKey =
+        "Wanderful uses your precise location during active Route Guidance, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
+
     @Environment(AppLanguageController.self) private var languageController
     @Environment(TrailTheme.self) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppModel.self) private var appModel
     @Environment(\.routeGuidanceDependencies) private var guidanceDependencies
     @Environment(PremiumAccessStore.self) private var premiumAccess
+    @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
+    @State private var showsReportPermission = false
     @State private var checkedConditions: RouteLocalConditions?
     @State private var recheckTask: Task<Void, Never>?
-    @State private var recheckError: String?
+    @State private var recheckError: LocalizedStringKey?
     /// One planned start shared by the weather forecast, local reports and daylight.
     @State private var tripStart: Date?
     /// The start as last written (or as opened); only a change from it is saved, because
@@ -308,23 +313,32 @@ struct RouteDetailView: View {
         trailStops = RouteDetailInsights.trailStops(on: route)
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                if dynamicTypeSize.isAccessibilitySize {
-                    // Large text moves the photo credit below the image; keep it fully visible.
-                    RouteDetailPhotoPager(route: route, photoService: photoService, height: 390)
-                    RouteDetailRidge().background(theme.surface)
-                } else {
-                    RouteDetailPhotoPager(route: route, photoService: photoService,
-                                          height: 450, bottomInset: RouteDetailRidge.height - 8)
-                        .overlay(alignment: .bottom) { RouteDetailRidge() }
+    private var scrollableDetail: some View {
+        GeometryReader { viewport in
+            // Panning the map doesn't scroll the page. Leave space below it
+            // for the route summary and a vertical swipe on smaller iPhones.
+            let availableHeight = max(260, viewport.size.height - 280)
+            ScrollView {
+                VStack(spacing: 0) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        // Large text moves the photo credit below the image; keep it fully visible.
+                        RouteDetailPhotoPager(route: route, photoService: photoService, height: min(390, availableHeight))
+                        RouteDetailRidge().background(theme.surface)
+                    } else {
+                        RouteDetailPhotoPager(route: route, photoService: photoService,
+                                              height: min(450, availableHeight), bottomInset: RouteDetailRidge.height - 8)
+                            .overlay(alignment: .bottom) { RouteDetailRidge() }
+                    }
+                    valleyContent
                 }
-                valleyContent
             }
+            .accessibilityIdentifier("route.detail")
         }
+    }
+
+    var body: some View {
+        scrollableDetail
         .ignoresSafeArea(.container, edges: .top)
-        .accessibilityIdentifier("route.detail")
         .safeAreaInset(edge: .bottom, spacing: 0) { detailActions }
         .background(theme.valleyBottom.ignoresSafeArea())
         .preference(key: WanderfulTabBarHiddenKey.self, value: true)
@@ -358,7 +372,7 @@ struct RouteDetailView: View {
             }
         }
         .alert(
-            "Saved Routes",
+            "Saved routes",
             isPresented: Binding(
                 get: { appModel.savedRoutes.errorMessage != nil },
                 set: { if !$0 { appModel.savedRoutes.clearError() } }
@@ -499,7 +513,7 @@ struct RouteDetailView: View {
                     .buttonStyle(.plain)
                     .disabled(isBlocked)
                     .accessibilityLabel("Start Route Guidance")
-                    .accessibilityHint("Requests When In Use location permission if needed, then opens foreground guidance.")
+                    .accessibilityHint(Self.guidanceLocationNotice)
                     .accessibilityIdentifier("route.startGuidance")
                 }
                 export.frame(maxWidth: guidanceEligibility.isEligible && !dynamicTypeSize.isAccessibilitySize ? 58 : .infinity)
@@ -717,7 +731,7 @@ struct RouteDetailView: View {
             Text(copy.text("Planning aid: check weather, local rules, trail conditions and water availability before starting.",
                            "Planungshilfe: Prüfe vor dem Start Wetter, lokale Regeln, Wegzustand und Wasserversorgung."))
             if guidanceEligibility.isEligible {
-                Label("Uses your precise location only while the guidance screen is open. Your position and track aren’t stored or sent.", systemImage: "location.fill")
+                Label(Self.guidanceLocationNotice, systemImage: "location.fill")
                     .accessibilityIdentifier("route.guidancePermissionPurpose")
             }
         }
@@ -779,28 +793,26 @@ struct RouteDetailView: View {
         safety
     }
 
-    @ViewBuilder
     private var localConditionsCheck: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let consentCopy = OnlinePlanningConsentCopy(language: languageController.language)
+        let buttonLabel: LocalizedStringKey = recheckTask == nil ? "Check local reports again" : "Checking local reports…"
+        return VStack(alignment: .leading, spacing: 12) {
             RouteLocalConditionsView(conditions: currentConditions)
             DatePicker("Check for", selection: Binding(get: { tripStart ?? .now }, set: { tripStart = $0 }),
                        displayedComponents: [.date, .hourAndMinute])
+                .disabled(recheckTask != nil)
                 .accessibilityIdentifier("route.conditions.date")
-            Button(recheckTask == nil ? "Check local reports again" : "Checking local reports…") {
-                recheckTask = Task {
-                    defer { recheckTask = nil }
-                    do {
-                        guard let client = DynamicResearchPlanningClientFactory.makeDefault() else { throw OutdoorAdventurePlanningClientFailure.unavailable }
-                        try client.validateConfiguration()
-                        let evidence = try await client.recheck(route: route, plannedStartAt: tripStart ?? .now)
-                        checkedConditions = evidence; recheckError = nil
-                        if appModel.savedRoutes.isSaved(route) {
-                            var updated = routeWithTripStart; updated.localConditions = evidence
-                            await appModel.savedRoutes.save(updated)
-                        }
-                    } catch is CancellationError { }
-                    catch { recheckError = "The check could not be completed. Your route is unchanged. Try again when connected." }
+            Text(consentCopy.recheckDisclosure)
+                .font(.footnote)
+                .accessibilityIdentifier("route.conditions.disclosure")
+            Button {
+                if OnlinePlanningConsent.isGranted() {
+                    startReportCheck()
+                } else {
+                    showsReportPermission = true
                 }
+            } label: {
+                Text(buttonLabel).frame(minHeight: 44).contentShape(.rect)
             }
             .disabled(recheckTask != nil)
             .accessibilityIdentifier("route.conditions.recheck")
@@ -809,7 +821,46 @@ struct RouteDetailView: View {
                 Text("A reported restriction affects this route. Review the notice before setting off.").font(.subheadline.weight(.semibold))
             }
         }
-        .onDisappear { recheckTask?.cancel(); recheckTask = nil }
+        .sheet(isPresented: $showsReportPermission) {
+            OnlinePlanningPermissionSheet(purpose: .localReports, onAllow: startReportCheck)
+        }
+        .onChange(of: onlinePlanningConsentVersion) { _, version in
+            if !OnlinePlanningConsent.isGranted(storedVersion: version) { cancelReportCheck() }
+        }
+        .onDisappear(perform: cancelReportCheck)
+    }
+
+    private func startReportCheck() {
+        guard recheckTask == nil, OnlinePlanningConsent.isGranted() else { return }
+        let plannedStart = tripStart ?? .now
+        recheckError = nil
+        recheckTask = Task {
+            defer { if !Task.isCancelled { recheckTask = nil } }
+            do {
+                guard let client = DynamicResearchPlanningClientFactory.makeDefault() else {
+                    throw OutdoorAdventurePlanningClientFailure.unavailable
+                }
+                try client.validateConfiguration()
+                let evidence = try await client.recheck(route: route, plannedStartAt: plannedStart)
+                guard !Task.isCancelled, OnlinePlanningConsent.isGranted() else { return }
+                checkedConditions = evidence
+                if appModel.savedRoutes.isSaved(route) {
+                    var updated = routeWithTripStart
+                    updated.localConditions = evidence
+                    await appModel.savedRoutes.updateSaved(updated)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled, OnlinePlanningConsent.isGranted() else { return }
+                recheckError = "The check could not be completed. Your route is unchanged. Try again when connected."
+            }
+        }
+    }
+
+    private func cancelReportCheck() {
+        recheckTask?.cancel()
+        recheckTask = nil
     }
 
     // MARK: Derived copy
@@ -1376,6 +1427,8 @@ nonisolated struct GPXTaskMainActorDispatcher: GPXMainActorDispatching {
 
 @MainActor
 private final class GPXShareLifecycleCallbacks {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     let onComplete: @MainActor (GPXShareOutcome) -> Void
     let onTeardown: @MainActor (UUID) -> Void
 
@@ -1622,7 +1675,8 @@ private struct RouteShapingSummaryView: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
-            (Text(title) + Text(verbatim: ": \(preferences.map { RouteLocalizedCopy.shapingPreference($0, language: languageController.language) }.joined(separator: ", "))"))
+            let names = preferences.map { RouteLocalizedCopy.shapingPreference($0, language: languageController.language) }
+            Text("\(Text(title)): \(names.joined(separator: ", "))")
                 .font(.caption)
                 .foregroundStyle(theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)

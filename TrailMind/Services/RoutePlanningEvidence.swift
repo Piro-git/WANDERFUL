@@ -167,6 +167,8 @@ nonisolated struct RouteLocalConditions: Codable, Hashable, Sendable {
         try values.encode(limitations, forKey: .limitations)
     }
 
+    var hasCheckedSources: Bool { sources.contains { $0.state == "checked" } }
+
     func needsRefresh(at now: Date) -> Bool {
         guard let expires = PlanningEvidenceDate.parse(expiresAt) else { return true }
         return expires <= now

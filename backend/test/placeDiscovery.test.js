@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -260,7 +261,7 @@ test('a one-way plan searches the corridor once and lets the model ask for castl
 });
 
 test('extract pipeline and SQL allow-list use the same kinds as places.js',()=>{
- const transform=new URL('../../scripts/osm-places/transform.py',import.meta.url).pathname;
+ const transform=fileURLToPath(new URL('../../scripts/osm-places/transform.py',import.meta.url));
  let kinds;
  try {
   kinds=JSON.parse(execFileSync('python3',['-I','-c','import ast,json,sys;src=open(sys.argv[1]).read();tree=ast.parse(src);'+
@@ -277,7 +278,7 @@ test('extract pipeline and SQL allow-list use the same kinds as places.js',()=>{
 });
 
 test('transform.py assigns the new kinds, keeps bathing places and the Wikipedia link',()=>{
- const transform=new URL('../../scripts/osm-places/transform.py',import.meta.url).pathname;
+ const transform=fileURLToPath(new URL('../../scripts/osm-places/transform.py',import.meta.url));
  const feature=(id,tags,coordinates=[10.6612964,51.8468853])=>JSON.stringify({type:'Feature',geometry:{type:'Point',coordinates},
   properties:{'@type':'node','@id':id,'@version':1,'@timestamp':'2026-01-01T00:00:00Z',...tags}});
  const input=[feature(1,{name:'Ilsestein',natural:'rock',tourism:'attraction',historic:'memorial',wikipedia:'de:Ilsestein'}),

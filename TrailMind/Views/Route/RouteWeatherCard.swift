@@ -132,9 +132,50 @@ private struct RouteTripStartChip: View {
     }
 }
 
-struct RouteWeatherCard: View {
+/// One accessible link for the WeatherKit mark and legal page, including on
+/// narrow tiles. Keep the service name when the mark cannot be downloaded.
+struct RouteWeatherAttribution: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
+    let source: RouteWeather.Source
+
+    var body: some View {
+        let label = RouteWeatherCopy.text("Other data sources", locale: locale)
+        Link(destination: source.legalPageURL) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    mark
+                    Text(label).underline().fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    mark
+                    Text(label).underline().fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .background(.background, in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(.rect)
+        }
+        // Override the packing list's green tint on the system background.
+        .tint(Color(uiColor: .label))
+        .accessibilityLabel(source.serviceName + ", " + label)
+        .accessibilityIdentifier("route.weather.attribution")
+    }
+
+    private var mark: some View {
+        AsyncImage(url: colorScheme == .dark ? source.markDarkURL : source.markLightURL) { image in
+            image.renderingMode(.original).resizable().scaledToFit().frame(height: 15)
+        } placeholder: {
+            Text(source.serviceName).foregroundStyle(.primary)
+        }
+    }
+}
+
+struct RouteWeatherCard: View {
+    @Environment(\.locale) private var locale
     @Environment(TrailTheme.self) private var theme
     let route: TrailRoute
     @Binding var start: Date?
@@ -162,7 +203,7 @@ struct RouteWeatherCard: View {
                     .font(.wanderfulRowTitle)
                 RouteTripStartPicker(start: $start, now: context.date)
                 if let start, start >= context.date.addingTimeInterval(-3600) {
-                    if let forecast, forecast.plannedStartAt == start, forecast.isFresh(at: context.date),
+                    if let forecast, forecast.plannedStartAt == start, forecast.displaySource(at: context.date) != nil,
                        let outlook = forecast.outlook {
                         summary(forecast, outlook: outlook)
                     } else {
@@ -184,7 +225,7 @@ struct RouteWeatherCard: View {
     /// Loads automatically once a start is chosen; a short pause lets the date picker settle.
     private func load() async {
         guard let start else { loading = false; onForecast(nil); return }
-        if let forecast, forecast.plannedStartAt == start, forecast.isFresh(at: .now) {
+        if let forecast, forecast.plannedStartAt == start, forecast.displaySource(at: .now) != nil {
             loading = false; onForecast(forecast); return
         }
         loading = true; failed = false; onForecast(nil)
@@ -192,6 +233,11 @@ struct RouteWeatherCard: View {
             try await Task.sleep(for: .milliseconds(600))
             let value = try await client.forecast(route: route, start: start)
             try Task.checkCancellation()
+            guard value.state != .available || value.source != nil else {
+                failed = true
+                loading = false
+                return
+            }
             forecast = value; loading = false; onForecast(value)
         } catch is CancellationError {
         } catch {
@@ -278,7 +324,7 @@ struct RouteWeatherCard: View {
             .font(.subheadline)
             .accessibilityIdentifier("route.weather.details")
             if let source = value.source {
-                attribution(source)
+                RouteWeatherAttribution(source: source)
             }
         }
     }
@@ -349,26 +395,6 @@ struct RouteWeatherCard: View {
             [RouteWeatherCopy.time(value.date, locale: locale), marker, conditions(value)]
                 .compactMap { $0 }.joined(separator: ", ")
         )
-    }
-
-    /// Apple Weather mark and legal link, required next to WeatherKit data.
-    private func attribution(_ source: RouteWeather.Source) -> some View {
-        HStack(spacing: 10) {
-            AsyncImage(url: colorScheme == .dark ? source.markDarkURL : source.markLightURL) { image in
-                image.resizable().scaledToFit()
-            } placeholder: {
-                Text(source.serviceName).font(.caption.weight(.semibold))
-            }
-            .frame(height: 12)
-            .accessibilityLabel(source.serviceName)
-            Link(destination: source.legalPageURL) {
-                Text(text("Other data sources"))
-                    .font(.caption)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-        }
-        .accessibilityIdentifier("route.weather.attribution")
     }
 
     private func headline(_ outlook: RouteWeatherOutlook, start: Date?) -> String {

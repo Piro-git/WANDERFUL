@@ -49,6 +49,8 @@ protocol RouteLocationProviding: AnyObject {
 /// delayed consumer cancellation can be checked without starting device location.
 @MainActor
 final class RouteLocationStreamSource {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private var generation: UUID?
     private var continuation: AsyncThrowingStream<RouteLocationSample, Error>.Continuation?
     private let stopLocation: () -> Void
@@ -94,6 +96,8 @@ final class RouteLocationStreamSource {
 
 @MainActor
 final class CoreLocationRouteLocationService: NSObject, RouteLocationProviding {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private let manager: CLLocationManager
     private var authorizationWaiters:
         [CheckedContinuation<RouteLocationAuthorization, Never>] = []
@@ -251,6 +255,8 @@ protocol RouteGuidanceClock: AnyObject {
 
 @MainActor
 final class SystemRouteGuidanceClock: RouteGuidanceClock {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     func now() -> Date { Date() }
 
     func sleep(seconds: TimeInterval) async throws {
@@ -268,6 +274,8 @@ protocol RouteScreenAwakeControlling: AnyObject {
 final class ApplicationRouteScreenAwakeController:
     RouteScreenAwakeControlling
 {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private var previousIdleTimerValue: Bool?
     private(set) var isGuidanceActive = false
 

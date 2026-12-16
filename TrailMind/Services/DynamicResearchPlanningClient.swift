@@ -261,6 +261,15 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     let baseURL: URL
     let session: URLSession
     let authorizer: any RouteSessionAuthorizing
+    private let allowsReportCheck: @Sendable () -> Bool
+
+    init(baseURL: URL, session: URLSession, authorizer: any RouteSessionAuthorizing,
+         allowsReportCheck: @escaping @Sendable () -> Bool = { OnlinePlanningConsent.isGranted() }) {
+        self.baseURL = baseURL
+        self.session = session
+        self.authorizer = authorizer
+        self.allowsReportCheck = allowsReportCheck
+    }
 
     private var planningEndpointURL: URL {
         #if DEBUG && WANDERFUL_PRIVATE_RESEARCH_OWNER
@@ -344,28 +353,49 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         throw OutdoorAdventurePlanningClientFailure.authorizationFailed
     }
 
+    // Saved routes can outlive a permission grant. Never reuse a permission
+    // snapshot across authorization, a network request or a retry.
+    private func checkReportPermission() throws {
+        try Task.checkCancellation()
+        guard allowsReportCheck() else { throw CancellationError() }
+    }
+
+    static func reportRequestBody(route: TrailRoute, geometryJSON: String, plannedStartAt: Date?,
+                                  includesPlaceDetails: Bool) throws -> Data {
+        var fields: [String: Any] = [
+            "schemaVersion": 4, "geometryJSON": geometryJSON,
+            "plannedStartAt": plannedStartAt.map { ISO8601DateFormatter().string(from: $0) } as Any? ?? NSNull()
+        ]
+        if includesPlaceDetails {
+            fields["locationName"] = route.waypoints.first(where: { $0.kind == .start })?.name ?? route.location
+            fields["routePlaces"] = route.dynamicResearchStops.map { ["name": $0.name,
+                "coordinate": ["latitude": $0.coordinate.latitude, "longitude": $0.coordinate.longitude],
+                "source": ["url": $0.source.url.absoluteString]] as [String: Any] }
+        }
+        return try JSONSerialization.data(withJSONObject: fields)
+    }
+
     func recheck(route: TrailRoute, plannedStartAt: Date?) async throws -> RouteLocalConditions {
+        try checkReportPermission()
         let geometryData = try JSONSerialization.data(withJSONObject: route.path.map { [$0.longitude, $0.latitude] })
         guard geometryData.count <= 500_000, route.path.count <= 20_000,
               let geometryJSON = String(data: geometryData, encoding: .utf8) else {
             throw OutdoorAdventurePlanningClientFailure.requestTooLarge
         }
         let digest = SHA256.hash(data: geometryData).map { String(format: "%02x", $0) }.joined()
-        let body = try JSONSerialization.data(withJSONObject: ["schemaVersion": 4, "geometryJSON": geometryJSON,
-            "locationName": route.waypoints.first(where: { $0.kind == .start })?.name ?? route.location,
-            "routePlaces": route.dynamicResearchStops.map { ["name": $0.name,
-                "coordinate": ["latitude": $0.coordinate.latitude, "longitude": $0.coordinate.longitude],
-                "source": ["url": $0.source.url.absoluteString]] as [String: Any] },
-            "plannedStartAt": plannedStartAt.map { ISO8601DateFormatter().string(from: $0) } as Any? ?? NSNull()])
+        let body = try Self.reportRequestBody(route: route, geometryJSON: geometryJSON, plannedStartAt: plannedStartAt,
+                                              includesPlaceDetails: OnlinePlanningConsent.usesReportPlaceDetails)
         for attempt in 0...1 {
-            try Task.checkCancellation()
+            try checkReportPermission()
             let authorization = try await authorizer.authorization(cost: 12)
             var http = URLRequest(url: planningEndpointURL)
             http.httpMethod = "POST"; http.httpBody = body; http.timeoutInterval = 130
             http.setValue("application/json", forHTTPHeaderField: "Content-Type")
             http.setValue("TrailMindRouteSession \(authorization.token)", forHTTPHeaderField: "Authorization")
             http.setValue(authorization.requestID.uuidString, forHTTPHeaderField: "X-TrailMind-Request-ID")
+            try checkReportPermission()
             let (data, response) = try await BoundedRouteHTTPTransport(session: session, limits: .standard, rejectsRedirects: true).data(for: http)
+            try checkReportPermission()
             guard let response = response as? HTTPURLResponse else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
             if response.statusCode == 401 {
                 await authorizer.invalidate(token: authorization.token)
@@ -385,7 +415,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                   let checked = PlanningEvidenceDate.parse(evidence.checkedAt), checked <= Date.now.addingTimeInterval(300) else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
-            try Task.checkCancellation()
+            try checkReportPermission()
             return evidence
         }
         throw OutdoorAdventurePlanningClientFailure.authorizationFailed

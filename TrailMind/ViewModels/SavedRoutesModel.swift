@@ -43,6 +43,8 @@ struct SavedRoutesFailure: Identifiable, Equatable, Sendable {
 @MainActor
 @Observable
 final class SavedRoutesModel {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     static let recentRouteLimit = 3
 
     private let store: any SavedRouteStore
