@@ -62,10 +62,14 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         app.launch()
         let next = app.buttons["languageSelection.continue"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
-        app.buttons["languageSelection.de"].tap()
-        XCTAssertEqual(next.label, "Weiter")
-        app.buttons["languageSelection.en"].tap()
-        XCTAssertEqual(next.label, "Continue")
+        for (code, title) in [("de", "Weiter"), ("en", "Continue")] {
+            let option = app.buttons["languageSelection.\(code)"]
+            XCTAssertTrue(option.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            // Keep each tap down long enough to register on a busy simulator.
+            option.press(forDuration: 0.15)
+            XCTAssertTrue(option.wait(for: \.isSelected, toEqual: true, timeout: 5))
+            XCTAssertTrue(next.wait(for: \.label, toEqual: title, timeout: 5), next.label)
+        }
     }
 
     @MainActor func testGermanSavedEmptyState() {

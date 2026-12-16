@@ -112,10 +112,11 @@ final class RouteCardPhotoUITests: XCTestCase {
         XCTAssertTrue(source.wait(for: \.isHittable, toEqual: true, timeout: 5))
         let y = source.frame.midY + (page.frame.midY - source.frame.midY) * 0.25
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let inset = app.frame.width * 0.2
+        let inset = app.frame.width * 0.14
         let start = origin.withOffset(CGVector(dx: app.frame.width - inset, dy: y))
         let end = origin.withOffset(CGVector(dx: inset, dy: y))
-        start.press(forDuration: 0.1, thenDragTo: end)
+        // Cross the page midpoint even when the simulator coalesces touch events.
+        start.press(forDuration: 0.15, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
     }
 
     @MainActor

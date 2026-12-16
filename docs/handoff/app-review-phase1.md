@@ -84,50 +84,70 @@ from PR #90. All provider and database checks below used local test data.
   and 25 example requests, all explicitly untested on TestFlight. No field,
   image or build went to Apple.
 
-## Simulator verification on 2026-12-14 and 2026-12-15
+## Simulator verification, 2026-12-14 to 2026-12-16
 
-- Xcode 26.5 with a local HTTP provider. The iPhone 17 Pro on iOS 26.5 ran
-  1,257 tests on main. 1,252 passed, two live tests skipped and three StoreKit
-  tests failed. The failures reproduced on another simulator. See
-  [Apple’s response](https://developer.apple.com/forums/thread/826971).
-- With owner approval, used Apple's temporary iOS 26.1 simulator. All four
-  StoreKit tests passed on main in isolation. Stopped the full main run after
-  repeated Swift runtime aborts, including in the packing store and route gate.
-  A cancellation test also timed out before the request started.
-- Explicit nonisolated deinitializers keep the affected app classes out of
+Xcode 26.5 built Debug and Release for both revisions. The iPhone 17 Pro
+used a local HTTP provider. Results are for local tests only.
+
+| Check | Main at `8bd458c` | Task branch |
+| --- | --- | --- |
+| iOS 26.5 unit | 1,252 passes, 2 skips, 3 failures | 1,271 passes, same 2 skips and 3 failures |
+| Temporary iOS 26.1 unit | Four StoreKit cases passed individually. Full run stopped after repeated Swift aborts. | 1,273 passes, 2 skips and no failures |
+| iOS 26.5 offline interface | 88 of 91 passed | 53 critical and 43 other tests passed, including all 91 original cases |
+| Release simulator verifier | All 46 earlier checks passed | 43 of 47 passed with prelaunch defaults. See below. |
+
+- Matched all 1,257 original unit test identifiers on iOS 26.5. All 19
+  additions passed. The two skips require live evaluation services. The same
+  catalog, expiration and revocation tests failed on both revisions. See
+  [Apple’s response on the simulator issue](https://developer.apple.com/forums/thread/826971).
+  The offline router received both expected requests.
+- On iOS 26.1, explicit nonisolated deinitializers address
   [Swift issue 88036](https://github.com/swiftlang/swift/issues/88036)
-  on older iOS versions. Method and property access remains actor-isolated.
-  A regression releases models synchronously inside a task-local scope.
-  Transport tests now wait for a request before cancellation. The expiration
-  test independently confirms StoreKit has removed the entitlement before
-  asking the app to reload once.
-- On 26.1 the branch passed three iterations of eight focused tests, including
-  all four StoreKit cases. The full rerun passed 1,273 of 1,275 with only
-  the two live evaluation tests skipped. It included all 1,257 original test
-  identities and passed every case that crashed, failed or was interrupted
-  on main. The stub received two expected requests. The temporary runtime,
-  its exported bundle and all its new device records were removed. The prior
-  26.5 installation was preserved. No live purchase or sandbox is implied.
-- On 26.5 the branch passed 1,270 unit tests. The same two tests were
-  skipped and the same three StoreKit cases failed as on main. Compared all
-  test identifiers in the two result bundles. All 18 new tests passed.
+  while leaving methods and stored properties isolated. A regression checks
+  synchronous release within a task-local scope. Cancellation tests wait for
+  actual request startup. Expiration waits for StoreKit’s entitlement change
+  before a single app reload. Eight focused tests including all four StoreKit
+  cases passed three times each. Removed the temporary runtime, exported image
+  and all devices it created. Preserved the original iOS 26.5 simulator.
+- Fixed the map interaction, large German disclosure and route preference
+  checks that failed on main. The 255 associated unit tests and all 13
+  required localization cases passed. Improved navigation checks to submit
+  once and wait for route results and the loop marker. Reviewed four light,
+  dark and large-text captures.
+- On iPhone SE, a combined run passed 252 unit and 28 UI tests. The shorter
+  welcome text fits above Continue in both languages. Help & legal now comes
+  before the long Profile descriptions. Four additional Debug checks passed.
+  Early simulator runs missed a tap and a language choice during first boot,
+  including an Apple Intelligence notification over the app. After setup, the
+  shared `TrailMind Release Checks` scheme passed both tests three times in a
+  row. Inspected ten English and German screenshots of onboarding, relaunch,
+  Terms, privacy and support. Removed the temporary phones.
+- In an interrupted combined rerun, the language selection and photo swipe
+  failed intermittently. Updated the tests to check the selected state and
+  localized label, hold each tap for 150 ms and use a measured swipe. Both
+  passed five consecutive times with a single gesture each.
+  The final combined run on December 16 passed all 351 checks without
+  skips or retries. Verified the test names against main again. All 96
+  offline UI tests, all 255 related unit tests and the localization checks
+  passed on the same revision.
+- On main, both published privacy policies, Support, the Apple EULA and
+  backend health returned HTTP 200. No staging proof or store screenshots
+  were produced.
 
-- On current main, Xcode built Debug and Release for iOS 26.5. With simulator
-  signing, all 46 original Release checks passed. The unsigned control failed
-  the four signature checks. No simulator result proves distribution signing.
-- Main passed 50 critical and 38 of 41 additional offline UI tests. The
-  remaining tests missed the detail map, used stale German wording or tapped
-  an oversized variant card above the screen. The branch targets the pager
-  and the visible portion of the card, and checks the actual German wording.
-  On iPhone SE, the photo-to-map interaction passed three consecutive runs
-  after the static snapshot moved into the pager. All 19 account tests passed.
-- A wider iPhone SE run passed 252 focused unit tests and 26 of 27 UI tests.
-  A full swipe in the largest German text test overshot the intended card. Short
-  measured drags fixed that. I checked the screenshots and tightened the test
-  to require the entire disclosure above both stacked action buttons.
-  The final version passed twice in succession.
+## Artifact checks on 2026-12-15
 
-Keep the PR in draft pending the final UI comparison and archive checks.
+- The real Release simulator build passed 43 of 47 checks. The expected
+  failures cover launch flags, service configuration, subscription settings
+  and compiled backend identity. Leave those checks in place.
+- An isolated copy with a sample SDK key and a synthetic deployment identity
+  passed all 47 simulator checks. Its unsigned generic iOS archive built and
+  passed 45 of 50. Only the two signature checks, signing identity,
+  entitlements and profile checks blocked it. Neither artifact was launched
+  or uploaded. The actual app configuration did not change.
+- All three passed the research bundle inspection. Both languages included
+  all three permission descriptions. The app, SuperwallKit and Swift Crypto
+  privacy manifests parsed. No local StoreKit catalog or test bundle shipped.
+  No signing, App Attest, Organizer, TestFlight or commercial evidence is implied.
 
 ## Remaining acceptance
 

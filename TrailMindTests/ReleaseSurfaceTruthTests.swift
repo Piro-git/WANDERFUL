@@ -99,7 +99,9 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(trustPage?.body.contains("AI-assisted planning with routed geometry and estimated stats") == true)
         XCTAssertTrue(trustPage?.body.contains("Review the route and current conditions before starting.") == true)
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("routed option"))
-        XCTAssertTrue(copy.localizedCaseInsensitiveContains("distance, time and elevation"))
+        XCTAssertTrue(OnboardingView.pages.first?.body.localizedCaseInsensitiveContains(
+            "distance, estimated time and elevation gain"
+        ) == true)
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("requested preferences"))
         XCTAssertTrue(copy.localizedCaseInsensitiveContains("optional"))
         let personaCopy = TrailPersona.ExperienceLevel.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }

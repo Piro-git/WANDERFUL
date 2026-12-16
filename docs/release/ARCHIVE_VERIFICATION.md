@@ -1,7 +1,7 @@
 # TrailMind archive verification record
 
 Status: **no signed distribution archive has been verified**
-Evidence date: 2026-07-17
+Latest local checks on 2026-12-15
 
 ## Current evidence boundary
 
@@ -21,6 +21,26 @@ No evidence currently proves:
 - absence of credentials/debug content in the exact signed archive.
 
 Xcode Organizer's privacy report has not been generated.
+
+## Release interface checks
+
+Set `SIMULATOR_UDID` to an iPhone simulator with no saved onboarding
+progress. Let first boot finish and wait for any system setup notifications
+to clear. The two selected tests use the Release app, keep their screenshots
+in the local test result and leave language and onboarding preferences on the
+simulator.
+
+```sh
+xcodebuild -project TrailMind.xcodeproj -scheme 'TrailMind Release Checks' \
+  -configuration Release -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+  -onlyUsePackageVersionsFromResolvedFile -parallel-testing-enabled NO test
+```
+
+Check that both tests pass. They cover language selection, a normal relaunch,
+and access to the privacy policy, support site and Terms in English and German.
+They inspect the controls without opening a browser. Open each destination
+on TestFlight to confirm the published content. Use the regular `TrailMind`
+scheme for the archive.
 
 ## Automated fail-closed verifier
 
@@ -51,6 +71,24 @@ does not qualify for submission. For a candidate, verify these checks.
   Confirm the actual app, products and campaign with a sandbox purchase and restore.
 - `entitlement_contract` rejects a WeatherKit entitlement while the feature is off.
   Before enabling weather, update both the contract and the entitlement checks.
+
+### Local verification on 2026-12-15
+
+Xcode 26.5 built the app and the verifier rejected the checked-in defaults as
+expected. The isolated rehearsal used a sample SDK key and a generated test
+configuration for the required hostname. It had no provider verification.
+Neither rehearsal artifact was launched, signed for distribution or uploaded.
+
+| Artifact | Checks passed | What blocked approval |
+| --- | --- | --- |
+| Release simulator, checked-in defaults | 43 of 47 | Feature flags, service configuration, subscription configuration and compiled backend identity |
+| Isolated simulator rehearsal | 47 of 47 | No static findings. Provider access and billing still need live evidence. |
+| Isolated device archive with signing disabled | 45 of 50 | Signature integrity, signing identity, entitlements, provisioning profile and final signature recheck |
+
+All three had the expected English and German permission strings, the app,
+SuperwallKit and Swift Crypto privacy manifests, and no embedded test catalog
+or XCTest bundle. Use a new report from the actual signed candidate for the
+checklist below.
 
 Historical evidence (July 2026, before these gates):
 

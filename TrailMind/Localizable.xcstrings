@@ -1080,7 +1080,7 @@
     "Opens the route composer and starts microphone permission handling." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Öffnet die Routeneingabe und fragt gegebenenfalls nach Zugriff auf das Mikrofon."}}}},
     "Opens the route composer with the keyboard." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Öffnet die Routeneingabe mit der Tastatur."}}}},
     "Say what you feel like. We’ll find the way." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Sag, worauf du Lust hast. Wir finden den Weg."}}}},
-    "Describe your day outside. Wanderful plans a routed option with distance, time and elevation, and shows photos of places along the way where available." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Beschreib deinen Tag draußen. Wanderful plant eine berechnete Route mit Distanz, Zeit und Höhenmetern und zeigt Fotos von Orten am Weg, wo es welche gibt."}}}},
+    "Describe your trip. See your route, distance, estimated time and elevation gain." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Beschreib deine Tour. Du siehst die Route mit Länge, geschätzter Dauer und Höhenmetern."}}}},
     "WHERE YOU ARE" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "DEIN STAND"}}}},
     "How often do you head outside?" : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Wie oft bist du draußen unterwegs?"}}}},
     "Every question here is optional. Your first route wish starts from your answer." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Jede Frage hier ist freiwillig. Dein erster Routenwunsch baut auf deiner Antwort auf."}}}},

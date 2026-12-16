@@ -1,6 +1,6 @@
 # App Store submission pack — Wanderful V1
 
-**Draft updated 2026-12-14.** Verify the final TestFlight build and the active
+**Draft updated 2026-12-15.** Verify the final TestFlight build and the active
 Superwall campaign before using these notes. The checked-in build still has
 planning and subscriptions disabled. Paywall 302366 version 4 is private. The
 campaign is disabled and points at the older paywall. No App Store Connect changes
@@ -538,11 +538,16 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
 
 ## 10. Review-risk checks before submitting
 
-Performance was the largest guideline section in Apple’s
-[2025 transparency report](https://www.apple.com/legal/app-store/transparency/2025/),
-with 1,354,418 cited rejections. An app can fail under multiple sections. Apple
-does not break that figure down into individual problems. The checks below apply
-the [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+[Apple’s review guidance](https://developer.apple.com/app-store/review/)
+attributes over 40% of unresolved issues on average to App Completeness (2.1).
+For Wanderful, first try the route and purchase steps in section 5 on a fresh
+install, then repeat them after relaunch with a previously claimed route.
+Confirm that Help, both privacy policies and Terms open from the submitted app.
+
+Apple’s [2025 transparency report](https://www.apple.com/legal/app-store/transparency/2025/)
+lists Performance as the largest section, with 1,354,418 cited rejections.
+These are section counts. Multiple sections can apply to one app. The table
+applies the [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 to Wanderful.
 
 | Guideline | Typical rejection | Status / check before submitting |

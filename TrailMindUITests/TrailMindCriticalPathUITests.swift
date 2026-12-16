@@ -119,11 +119,39 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             app.launch()
             let languageButton = app.buttons["languageSelection.\(language)"]
             XCTAssertTrue(languageButton.waitForExistence(timeout: 10), language)
+            XCTAssertTrue(languageButton.wait(for: \.isHittable, toEqual: true, timeout: 5))
             languageButton.tap()
-            app.buttons["languageSelection.continue"].tap()
+            let confirm = app.buttons["languageSelection.continue"]
+            XCTAssertTrue(languageButton.wait(for: \.isSelected, toEqual: true, timeout: 5))
+            XCTAssertTrue(waitForLabel(language == "de" ? "Weiter" : "Continue", on: confirm))
+            confirm.tap()
             XCTAssertTrue(app.staticTexts[welcome].waitForExistence(timeout: 10), language)
-            app.buttons["onboarding.continue"].tap()
+            let summary = app.staticTexts["onboarding.welcome.summary"]
+            let next = app.buttons["onboarding.continue"]
+            XCTAssertTrue(summary.waitForExistence(timeout: 5))
+            XCTAssertLessThanOrEqual(summary.frame.maxY, next.frame.minY - 6, language)
+            captureScreen(named: "onboarding-welcome-" + language)
+            XCTAssertTrue(next.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            if language == "de" {
+                next.tap()
+            } else {
+                // Check the space between the title and arrow as well as a normal tap.
+                next.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.5)).tap()
+            }
             XCTAssertTrue(app.staticTexts[firstQuestion].waitForExistence(timeout: 10), language)
+            #if !DEBUG
+            // Release persists native progress. A normal relaunch must keep
+            // both the chosen language and the current onboarding question.
+            app.terminate()
+            app.launchArguments = []
+            app.launch()
+            XCTAssertTrue(app.staticTexts[firstQuestion].waitForExistence(timeout: 10), language)
+            XCTAssertFalse(app.buttons["languageSelection.continue"].exists)
+            captureScreen(named: "onboarding-resumed-" + language)
+            #endif
+            // Save the welcome step before the next language starts.
+            app.buttons["onboarding.back"].tap()
+            XCTAssertTrue(app.staticTexts[welcome].waitForExistence(timeout: 10), language)
             app.terminate()
         }
     }
@@ -265,13 +293,12 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             privacy.label,
             "Datenschutz. Prüfe die aktuelle Datennutzung und die lokalen Kontrollen."
         )
-        XCTAssertTrue(
-            app.staticTexts[
-                "Wanderful hat keine Nutzerkonten, keine Cloud-Synchronisation und keine Werbung."
-            ].exists
-        )
         privacy.tap()
         XCTAssertTrue(app.navigationBars["Datenschutz"].waitForExistence(timeout: 5))
+        let disclosure = app.staticTexts[
+            "Wanderful hat keine Nutzerkonten, keine Cloud-Synchronisation und keine Werbung."
+        ]
+        XCTAssertTrue(waitUntilHittable(disclosure, in: app, maximumSwipes: 16))
     }
 
     @MainActor
@@ -642,6 +669,52 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Help & safety"].waitForExistence(timeout: 5))
         XCTAssertFalse(element("about.link.supportWebsite", in: app).exists)
     }
+
+    #if !DEBUG
+    @MainActor
+    func testReleaseProfileShowsPublicLinks() throws {
+        try XCTSkipIf(
+            Bundle(for: Self.self).bundleIdentifier == "com.trailmind.app.staging.uitests",
+            "The public links are only configured for Release."
+        )
+
+        for language in ["en", "de"] {
+            let german = language == "de"
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-wanderful.didChooseInterfaceLanguage", "YES",
+                "-hasCompletedTrailMindOnboarding", "YES",
+                "-wanderful.interfaceLanguage", language
+            ]
+            app.launch()
+            let profile = app.buttons["tab.profile"]
+            XCTAssertTrue(profile.waitForExistence(timeout: 10), language)
+            profile.tap()
+
+            // Inspect the links without leaving the app or contacting a website.
+            for (row, link, title) in [
+                ("privacyAndData", "privacyPolicy", german ? "Öffentliche Datenschutzerklärung" : "Public privacy policy"),
+                ("helpAndSafety", "supportWebsite", german ? "Support-Website" : "Support website")
+            ] {
+                let destination = element("about.destination.\(row)", in: app)
+                XCTAssertTrue(waitUntilHittable(destination, in: app, maximumSwipes: 8, above: profile))
+                destination.tap()
+                let external = element("about.link.\(link)", in: app)
+                XCTAssertTrue(external.waitForExistence(timeout: 5), title)
+                XCTAssertTrue(external.isHittable, title)
+                XCTAssertTrue(external.label.hasPrefix(title), external.label)
+                captureScreen(named: "release-\(language)-\(link)")
+                app.navigationBars.buttons[german ? "Profil" : "Profile"].tap()
+            }
+
+            let terms = element("about.termsOfUse", in: app)
+            XCTAssertTrue(waitUntilHittable(terms, in: app, maximumSwipes: 4, above: profile))
+            XCTAssertTrue(terms.label.hasPrefix(german ? "Nutzungsbedingungen" : "Terms of Use"), terms.label)
+            captureScreen(named: "release-\(language)-terms")
+            app.terminate()
+        }
+    }
+    #endif
 
     @MainActor
     func testAppStoreVisualQAAtStandardSizeInLight() {
@@ -1392,11 +1465,10 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home.example.loop"].waitForExistence(timeout: 5))
         captureScreen(named: "\(label)-home")
 
-        tapHomeExample(
-            "home.example.loop",
-            in: app,
-            until: element("planning.suggestions", in: app)
-        )
+        let suggestions = element("planning.suggestions", in: app)
+        tapHomeExample("home.example.loop", in: app, until: suggestions)
+        // The pushed screen can already exist while most of it is still offscreen.
+        XCTAssertTrue(suggestions.wait(for: \.frame.minX, toEqual: app.frame.minX, timeout: 8))
         XCTAssertTrue(
             routeAction(titled: "Ilsenburg North Loop", in: app)
                 .waitForExistence(timeout: 5)
@@ -1404,6 +1476,11 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         captureScreen(named: "\(label)-route-suggestions")
 
         openRoute(titled: "Ilsenburg North Loop", in: app)
+        // Wait for the loop marker, which comes from the route even without network tiles.
+        let start = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Start/Finish"))
+            .firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
         captureScreen(named: "\(label)-route-detail")
 
         // Route detail intentionally hides the tab bar; return to results first.
@@ -1416,15 +1493,14 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         captureScreen(named: "\(label)-profile")
 
         let privacy = element("about.destination.privacyAndData", in: app)
-        // At the largest text size the profile needs about 24 swipes to reach it.
-        XCTAssertTrue(waitUntilHittable(privacy, in: app, maximumSwipes: 32))
+        XCTAssertTrue(waitUntilHittable(privacy, in: app, maximumSwipes: 16, above: profile))
         privacy.tap()
         XCTAssertTrue(app.navigationBars["Privacy & data"].waitForExistence(timeout: 5))
         captureScreen(named: "\(label)-privacy-and-data")
 
         app.navigationBars.buttons["Profile"].tap()
         let help = element("about.destination.helpAndSafety", in: app)
-        XCTAssertTrue(waitUntilHittable(help, in: app, maximumSwipes: 20))
+        XCTAssertTrue(waitUntilHittable(help, in: app, maximumSwipes: 16, above: profile))
         help.tap()
         XCTAssertTrue(app.navigationBars["Help & safety"].waitForExistence(timeout: 5))
         captureScreen(named: "\(label)-help-and-safety")
@@ -1477,8 +1553,12 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         }
         dismissKeyboardIfPresent(in: app)
         allowOnlinePlanning(in: app)
+        // A single confirmation must be enough, even during a slow navigation transition.
+        XCTAssertTrue(submit.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        XCTAssertTrue(submit.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        submit.tap()
         XCTAssertTrue(
-            tap(submit, until: destination, timeout: 8),
+            destination.waitForExistence(timeout: 30),
             "The selected places should enter the expected planning state."
         )
     }
