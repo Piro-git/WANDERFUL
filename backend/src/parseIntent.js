@@ -250,7 +250,7 @@ export async function parseIntentEndpoint(input, options = {}) {
 
   if (deterministicMockAllowed(env)) {
     return sanitizeIntent(mockIntent(request), request.prompt, {
-      parserSource: "localRuleBased"
+      parserSource: "localRuleBased", locale: request.locale
     });
   }
 
@@ -485,7 +485,7 @@ async function readIntentProviderAttempt({attempt, request, responseText, maxRes
         !INTENT_CORE_FIELDS.every(key => Object.hasOwn(parsed, key)))) {
       throw intentError('invalid_provider_response');
     }
-    return sanitizeIntent(parsed, request.prompt, {parserSource:'remoteAI'});
+    return sanitizeIntent(parsed, request.prompt, {parserSource:'remoteAI', locale:request.locale});
   } catch (error) {
     const {stage} = attempt;
     const failure = error instanceof IntentParseError ? error : intentError('intent_unavailable');
@@ -768,7 +768,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   );
   const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt);
   const startSuggestion = startSuggestionOrNull(repairedIntent.startSuggestion, {
-    startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays, activityType
+    startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays, activityType, locale: options.locale
   });
   const understanding = sanitizeUnderstanding(repairedIntent.understanding, {
     startLocationQuery,
@@ -846,7 +846,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
 /// only when the user's own reading has no start (a loop's start that merely repeats the area
 /// counts as none), so a suggestion never replaces a place the user wrote. It stays separate
 /// from the user's locations and is shown by the app as a suggestion.
-export function startSuggestionOrNull(rawSuggestion, { startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays, activityType }) {
+export function startSuggestionOrNull(rawSuggestion, { startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays, activityType, locale }) {
   if (!rawSuggestion || typeof rawSuggestion !== "object" || Array.isArray(rawSuggestion)) return null;
   const region = comparableText(regionQuery);
   if (!region) return null;
@@ -858,12 +858,15 @@ export function startSuggestionOrNull(rawSuggestion, { startLocationQuery, endLo
   const takesEnd = durationDays !== null || routeType === "pointToPoint";
   const end = takesEnd ? suggestedPlaceOrNull(rawSuggestion.endLocationQuery) : null;
   const usableEnd = end && !isAreaOnly(end, region) && !sameAs(end, start) ? end : null;
+  // The proposed endpoints tell us the trip shape. The model cannot yet
+  // establish which summits, trails or transport links the route will reach.
+  const proposal = usableEnd && routeType !== "loop" && (locale === "de" || locale === "en")
+    ? (locale === "de" ? "Vorschlag für eine Streckenwanderung." : "Suggested point-to-point hike.")
+    : null;
   return {
     startLocationQuery: start,
     endLocationQuery: usableEnd,
-    // A suggested hiking start has no routed evidence yet. A model explanation
-    // can promise a summit which the measured itinerary never visits.
-    reason: activityType === "hiking" ? null : understandingText(rawSuggestion.reason, 160)
+    reason: activityType === "hiking" ? proposal : understandingText(rawSuggestion.reason, 160)
   };
 }
 

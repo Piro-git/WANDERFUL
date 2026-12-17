@@ -142,6 +142,13 @@ test('a proposed hiking corridor cannot promise a summit or turn it into a requi
   }), prompt);
   assert.deepEqual(intent.startSuggestion, {...endpoints, reason: null});
   assert.deepEqual(intent.understanding.mustVisitPlaces, []);
+  for (const [locale, reason] of [['de', 'Vorschlag für eine Streckenwanderung.'], ['en', 'Suggested point-to-point hike.']]) {
+    const localized = sanitizeIntent(raw(prompt, {
+      regionQuery: 'Harz', durationDays: 3,
+      startSuggestion: {...endpoints, reason: 'Führt über den Brocken und durch das Bodetal.'}
+    }), prompt, {locale});
+    assert.deepEqual(localized.startSuggestion, {...endpoints, reason});
+  }
 });
 
 test('other activities retain a short suggested start explanation', () => {
