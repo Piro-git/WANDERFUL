@@ -1,12 +1,12 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
-import {distanceMeters,mappedElevationFact,safeLabel,validCoordinate,withinPlaceCorridor,sameNameSpelling} from './places.js';
+import {distanceMeters,mappedElevationFact,safeLabel,validCoordinate,withinPlaceCorridor,sameNameSpelling,utilityEquipment} from './places.js';
 
 // Geoapify Places serves OpenStreetMap records worldwide. Each feature carries
 // the OSM element type, ID and tags in datasource.raw, so a record keeps the
 // same osm:<type>:<id> identity as the Supabase copy. Geoapify does not publish
 // the element version, edit time or data date; those fields stay absent rather
 // than being estimated. Credits: one per 20 returned places.
-export const GEOAPIFY_LIMITS=Object.freeze({fetchPerKind:100,namedCandidates:6,requestMs:4000,responseBytes:262144});
+export const GEOAPIFY_LIMITS=Object.freeze({fetchPerKind:100,namedCandidates:6,hikingCandidates:20,requestMs:4000,responseBytes:262144});
 export const GEOAPIFY_ATTRIBUTION='Powered by Geoapify';
 const ENDPOINT='https://api.geoapify.com/v2/places';
 const QID=/^Q[1-9][0-9]{0,15}$/;
@@ -89,17 +89,17 @@ export function parseGeoapifyPlaces(payload,request,kind,now=Date.now()) {
 
 // Geoapify's name filter is loose (prefix and partial matches). Only an exact
 // OSM name tag admits an identity, and a saturated or repeated answer is ambiguous.
-export function parseGeoapifyNamedPlace(payload,request,now=Date.now()) {
-  const list=features(payload,GEOAPIFY_LIMITS.namedCandidates);
+export function parseGeoapifyNamedPlace(payload,request,now=Date.now(),limit=GEOAPIFY_LIMITS.namedCandidates) {
+  const list=features(payload,limit);
   const records=new Map();
   for(const feature of list) {
     const raw=feature?.properties?.datasource?.raw;
-    if(!raw||!nameKeys.some(key=>typeof raw[key]==='string'&&sameNameSpelling(raw[key],request.name)))continue;
+    if(!raw||utilityEquipment(raw)||!nameKeys.some(key=>typeof raw[key]==='string'&&sameNameSpelling(raw[key],request.name)))continue;
     const record=featureRecord(feature,request,now,null);
     if(record)records.set(record.id,nameKeys.some(key=>raw[key]===request.name)?{...record,name:request.name}:{...record,
       nameMatch:{requestedName:request.name,kind:'spelling'},limitations:[...record.limitations,'Matched a spelling variant of the mapped name.']});
   }
-  if(list.length===GEOAPIFY_LIMITS.namedCandidates||records.size>1)return {state:'ambiguous'};
+  if(list.length===limit||records.size>1)return {state:'ambiguous'};
   return records.size===1?{state:'resolved',place:[...records.values()][0]}:{state:'no_match_in_region'};
 }
 
@@ -138,9 +138,12 @@ export function createGeoapifyPlaceSource({fetchImpl=globalThis.fetch,apiKey,now
       })));
       return {attempted:asked.length>0,answeredKinds:asked.filter((_,index)=>!answers[index].failed),records:answers.flatMap(a=>a.value??[])};
     },
-    async resolve(request,{signal}={}) {
+    async resolve(request,{signal,hiking=false}={}) {
+      // A proximity-biased prefix query can fill six slots with unrelated
+      // names. Inspect one larger page, retaining the saturation guard.
+      const limit=hiking?GEOAPIFY_LIMITS.hikingCandidates:GEOAPIFY_LIMITS.namedCandidates;
       const answer=await guarded(signal,async()=>parseGeoapifyNamedPlace(await read({categories:allCategories,...area(request),
-        name:request.name,limit:GEOAPIFY_LIMITS.namedCandidates},signal),request,now()));
+        name:request.name,limit},signal),request,now(),limit));
       return answer.failed?null:answer.value;
     }
   };

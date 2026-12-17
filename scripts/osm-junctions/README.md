@@ -1,6 +1,6 @@
-# Regional hiking junction archive
+# Regional hiking archives
 
-This optional server input supplies walking forks for Phase 7 and nearby hints for selected hiking loop stops during a map outage. Routing, stop checks and route acceptance still run. The archive has no place names, forest polygons, navigation geometry or current access guarantees.
+This optional server input supplies walking forks for Phase 7 and nearby hints for selected hiking loop stops during a map outage. Routing, stop checks and route acceptance still run. Junction tiles have no place names. An optional second archive supports named hiking stops. Neither archive supplies forest polygons, navigation geometry or current access guarantees.
 
 ## Build or refresh
 
@@ -28,6 +28,23 @@ The final command above is offline. It verifies source age, index limits, tile o
 
 The HTTPS origin receives index and byte-range requests. Ranges can reveal an approximate area. No prompt, user identity, precise anchor or route is sent in those requests. Use an operator-controlled origin without redirects, signed query strings or embedded credentials. The public Overpass fallback still has its own existing query behavior.
 
+## Optional named hiking stops
+
+The name archive uses the ordinary [places export](../osm-places/extract.sh). Use a fresh scratch directory for each export so previous inputs cannot remain in the merge. The scheduled job already prepares these files.
+
+```sh
+sh scripts/osm-places/extract.sh /path/to/fresh-places /path/to/extracts/*.osm.pbf
+python3 -B scripts/osm-junctions/test_places.py
+python3 -B scripts/osm-junctions/build_places.py /path/to/private-output /path/to/fresh-places
+python3 -B scripts/osm-junctions/publish.py /path/to/private-output --places
+```
+
+Set `DYNAMIC_HIKING_PLACES_ARCHIVE` on the backend to the absolute output directory or an operator-controlled HTTPS directory. It can share the junction directory. The reader uses a separate `places.json` manifest (schema 2), immutable binaries and a separate 8 MiB compressed cache. Tiles span 1/8 degree on each axis. A single HTTP range can include multiple tiles. The host can infer an approximate area. The name comparison runs on the backend. Ordinary external place lookups can still transmit names and coordinates.
+
+For interactive hikes the existing regional database retains priority. When it cannot answer, the optional archive checks mapped name tags within the requested circle, at most 20 km from the lookup anchor. It accepts known spelling variants, skips typo matching and reconciles identities across tile boundaries. Conflicting identities or 12 matches are ambiguous. Missing coverage, expired or damaged data and unusable results leave the usual external sources available. The Geoapify name query on interactive hikes examines one page of up to 20 results. A full page still cannot establish a unique match. Other activities retain the six-result limit.
+
+A name match supplies an OSM identity with its source date and mapped coordinates. Coverage depends on the loaded extracts and the places filter. A map match cannot establish that the route reaches a place, the path is open or that overnight stays are available. Keep the existing routing, access checks and wish review. In the combined rollout the Phase 5 planner submits explicit names before route selection.
+
 ## Optional scheduled publication
 
 The existing [daily places job](../../.github/workflows/osm-places-refresh.yml) can reuse its downloaded extracts at 03:17 UTC. The new steps are off by default. They run only on main when enabled, after a successful download, even if the places import later fails. A manual run also requires the junctions checkbox and the full list of extracts. **Manual dispatch still refreshes the places database.** For a standalone staging test, run the commands above in a private directory and publish only to a staging bucket.
@@ -38,6 +55,8 @@ The initial hosting choice is [Cloudflare R2 Standard](https://developers.cloudf
 2. Use [AWS CLI v2](https://developers.cloudflare.com/r2/examples/aws/aws-cli/) with a bucket-scoped R2 object read/write token. Set repository secrets `JUNCTIONS_R2_ACCESS_KEY_ID` and `JUNCTIONS_R2_SECRET_ACCESS_KEY`. The workflow maps these to `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` only for the final step. Never put them into the backend or app.
 3. Set repository variables `R2_ACCOUNT_ID`, `JUNCTIONS_R2_BUCKET` and `DYNAMIC_HIKING_JUNCTIONS_ARCHIVE` (for example `https://maps.example.org/junctions/`). For standalone publication, supply these variables and the two AWS environment variables in a protected environment and explicitly run `python3 -B scripts/osm-junctions/publish.py /path/to/private-output --publish`.
 4. Verify the hosted path in staging, including a real range read and a second refresh. Only after approval, enable scheduled publication with the repository variable `JUNCTIONS_R2_ENABLED=true`. The backend needs its own archive URL setting. Check the workflow and snapshot age daily. Disable the writer by unsetting the flag. This leaves the ordinary places job running.
+
+To opt in to names separately, also set the repository variable `HIKING_PLACES_ARCHIVE_ENABLED=true`. The same main-branch and dispatch restrictions apply. The name steps depend on successful extraction and can run even if a places upload or the junction build fails. Standalone publication uses the same protected environment, bucket and `--places --publish` flags. Both manifests count against the same storage ceiling. Verify the name archive independently with an explicit destination and the primary source offline. Roll back the names by unsetting the backend name variable or restoring the previous fresh name manifest over `places.json`. Keep the junction pointer separate.
 
 The publisher refuses older snapshots, loss of more than 10% of previously covered cells, truncated listings and a projected prefix over 4 GB. These are conservative operational limits for this pilot. Use a separate bucket for a deliberate coverage change. It publishes the notice and binary, checks the first and last tiles anonymously over HTTPS, then writes a recovery manifest and switches `current.json` last. Failures before that switch preserve the old pointer. A failed final public index check can indicate a cache issue **after** the switch. Inspect the origin before retrying. To restore a fresh generation, stop the writer, verify its binary and copy the matching `<generation>.json` over `current.json` with the same no-cache headers. Allow five minutes for warm readers to update.
 
