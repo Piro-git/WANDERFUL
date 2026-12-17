@@ -37,7 +37,7 @@ test('a multi-day trip in an area keeps the suggested start and end', () => {
   assert.equal(intent.startLocationQuery, null, 'the user named no start');
   assert.equal(intent.regionQuery, 'Sächsische Schweiz');
   assert.equal(intent.durationDays, 3);
-  assert.deepEqual(intent.startSuggestion, saxonSuggestion);
+  assert.deepEqual(intent.startSuggestion, {...saxonSuggestion, reason: null});
 });
 
 test('a loop in an area keeps only the suggested start', () => {
@@ -47,7 +47,7 @@ test('a loop in an area keeps only the suggested start', () => {
   }), prompt);
   // The loop repair copies the area into the start; that is no start of the user's own.
   assert.equal(intent.startLocationQuery, 'Sächsische Schweiz');
-  assert.deepEqual(intent.startSuggestion, {...saxonSuggestion, endLocationQuery: null});
+  assert.deepEqual(intent.startSuggestion, {...saxonSuggestion, endLocationQuery: null, reason: null});
 });
 
 test('a journey in an area keeps the suggested end', () => {
@@ -131,4 +131,31 @@ test('a malformed suggestion is ignored, never a failed reading', () => {
     assert.equal(intent.startSuggestion, undefined);
     assert.equal(intent.regionQuery, 'Harz');
   }
+});
+
+test('a proposed hiking corridor cannot promise a summit or turn it into a required stop', () => {
+  const prompt = 'Ich möchte mit Freunden drei Tage im Harz wandern.';
+  const endpoints = {startLocationQuery: 'Ilsenburg, Harz', endLocationQuery: 'Thale, Harz'};
+  const intent = sanitizeIntent(raw(prompt, {
+    regionQuery: 'Harz', durationDays: 3,
+    startSuggestion: {...endpoints, reason: 'Führt über den Brocken und durch das Bodetal.'}
+  }), prompt);
+  assert.deepEqual(intent.startSuggestion, {...endpoints, reason: null});
+  assert.deepEqual(intent.understanding.mustVisitPlaces, []);
+  for (const [locale, reason] of [['de', 'Vorschlag für eine Streckenwanderung.'], ['en', 'Suggested point-to-point hike.']]) {
+    const localized = sanitizeIntent(raw(prompt, {
+      regionQuery: 'Harz', durationDays: 3,
+      startSuggestion: {...endpoints, reason: 'Führt über den Brocken und durch das Bodetal.'}
+    }), prompt, {locale});
+    assert.deepEqual(localized.startSuggestion, {...endpoints, reason});
+  }
+});
+
+test('other activities retain a short suggested start explanation', () => {
+  const prompt = 'Radtour im Harz';
+  const startSuggestion = {startLocationQuery: 'Ilsenburg, Harz', endLocationQuery: null, reason: 'Start am Ortsrand.'};
+  const intent = sanitizeIntent(raw(prompt, {
+    regionQuery: 'Harz', activityType: 'biking', routeType: 'loop', startSuggestion
+  }), prompt);
+  assert.deepEqual(intent.startSuggestion, startSuggestion);
 });
