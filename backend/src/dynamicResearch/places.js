@@ -84,16 +84,21 @@ export function withinEdits(a,b,maximum) {
   }
   return previous[y.length]<=maximum;
 }
+// Utility equipment can carry the exact same name as a nearby recreation
+// area. Never use that label alone to confirm an outdoor destination.
+export const utilityEquipment=tags=>tags?.power==='substation'||tags?.man_made==='street_cabinet';
 // exact: a mapped name equals the request. spelling: equal after case, umlaut/ß,
 // accent, separator, leading article and (Wasser)Fall/Fälle folding. typo: small
 // edit distance on those keys. Anything else is no match.
-export function placeNameMatch(name,tags) {
+export function placeNameMatch(name,tags,{allowTypo=true}={}) {
+  if(utilityEquipment(tags))return null;
   const mapped=nameKeys.map(key=>tags?.[key]).filter(value=>typeof value==='string'&&value);
   if(typeof name!=='string'||!name)return null;
   if(mapped.includes(name))return 'exact';
   const wanted=nameKeysOf(name),keys=mapped.flatMap(nameKeysOf);
   if(!wanted.length)return null;
   if(keys.some(key=>wanted.includes(key)))return 'spelling';
+  if(!allowTypo)return null;
   const edits=placeNameEdits(wanted[0]);
   return edits&&keys.some(key=>withinEdits(wanted[0],key,edits))?'typo':null;
 }

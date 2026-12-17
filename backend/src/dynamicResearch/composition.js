@@ -11,6 +11,7 @@ import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
 import {selfHostedPlaceSource} from './places.js';
 import {geoapifyPlaceSource} from './geoapifyPlaces.js';
+import {createArchivedPlaceResolver} from './archivedPlaces.js';
 import {junctionArchive} from './junctionArchive.js';
 import {junctionSnapshot} from './junctionSnapshot.js';
 import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './access.js';
@@ -100,6 +101,8 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
   const baseFetch=requestFetch??globalFetch,overpassCache=overpassCacheFor(baseFetch);
   const fetchImpl=overpassFailover?withOverpassFailover(baseFetch):baseFetch;
   const archive=interactivePlanning?junctionArchive({base:env.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE,fetchImpl:baseFetch}):undefined;
+  const hiking=interactivePlanning&&!callBudget&&request?.intent?.activityType==='hiking';
+  const archivedPlaces=hiking?createArchivedPlaceResolver({base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch}):undefined;
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   // Explicit descriptive client identification is required before any public source request.
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
@@ -158,7 +161,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
     protectHikingHighlights:interactivePlanning,
     search:sources.search,
-    resolve:sources.resolve,
+    resolve:hiking?(input,options)=>sources.resolve(input,{...options,hiking,archivedPlaces}):sources.resolve,
     placeSourceState:sources.state,
     unavailablePlaceKinds:sources.unavailableKinds,
     isOutsidePlaceCopy:sources.isOutsideCopy,

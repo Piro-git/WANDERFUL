@@ -101,6 +101,12 @@ export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Dat
   const area=coverage(request);
   const copy=area==='outside'?null:await read(regional,'resolve',request,options);
   if(copy&&(area==='inside'||copy.state!=='no_match_in_region'))return copy;
+  // A local exact match avoids loose prefix searches. A missing tile cannot
+  // establish absence. Continue through the normal worldwide sources.
+  if(options?.archivedPlaces){
+   const archived=await options.archivedPlaces(request,options);
+   if(archived)return archived;
+  }
   const distributed=await osm?.resolve(request,options);
   if(distributed?.state==='resolved')return distributed;
   const mapped=await read(overpass,'resolve',request,options,OVERPASS_PLACE_SLOT_MS);

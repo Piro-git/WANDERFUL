@@ -31,10 +31,10 @@ def timestamp(value):
     return date.astimezone(timezone.utc)
 
 
-def tile(lat, lon):
-    row = min(3599, math.floor(lat * 20) + 1800)
-    column = min(7199, math.floor(lon * 20) + 3600)
-    return row * 7200 + column
+def tile(lat, lon, scale=20):
+    row = min(180 * scale - 1, math.floor(lat * scale) + 90 * scale)
+    column = min(360 * scale - 1, math.floor(lon * scale) + 180 * scale)
+    return row * 360 * scale + column
 
 
 def permitted(tags):
@@ -113,26 +113,30 @@ def tiles(db):
 
 
 def publish(db, output, folder, snapshot):
-    index = output / 'current.json'
+    write_archive(tiles(db), output, folder, snapshot)
+
+
+def write_archive(groups, output, folder, snapshot, name='current.json', schema=1):
+    index = output / name
     if index.exists() and timestamp(json.loads(index.read_bytes())['snapshot']) > snapshot:
         raise ValueError('Refusing to replace a newer snapshot')
     rows, digest = [], hashlib.sha256()
     temp = folder / 'tiles.bin'
     with temp.open('wb') as archive:
-        for cell, data in tiles(db):
+        for cell, data in groups:
             chunk = gzip.compress(data, compresslevel=5, mtime=0)
             rows.append([cell, len(chunk), hashlib.sha256(chunk).hexdigest()])
             digest.update(chunk)
             archive.write(chunk)
     generation = digest.hexdigest()
-    manifest = encoded(dict(schema=1, snapshot=snapshot.isoformat(), generation=generation, tiles=rows))
+    manifest = encoded(dict(schema=schema, snapshot=snapshot.isoformat(), generation=generation, tiles=rows))
     if not rows or len(rows) > 48000 or len(manifest) > INDEX_BYTES:
         raise ValueError('Empty or oversized index, retaining previous generation')
-    (folder / 'current.json').write_bytes(manifest)
+    (folder / name).write_bytes(manifest)
     # The only mutable object is switched last. Readers can finish against the
     # prior immutable archive even while a refresh is being published.
     os.replace(temp, output / (generation + '.bin'))
-    os.replace(folder / 'current.json', index)
+    os.replace(folder / name, index)
     print(f'{len(rows)} tiles, {sum(row[1] for row in rows)} compressed bytes, snapshot {snapshot.isoformat()}')
 
 

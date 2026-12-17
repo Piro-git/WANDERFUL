@@ -47,6 +47,7 @@ jobs:
               "https://download.geofabrik.de/${region}-latest.osm.pbf"
           done
       - name: Extract places
+        id: extract
         run: scripts/osm-places/extract.sh /tmp/osm-places /tmp/extracts/*.osm.pbf
       - name: Upload to Supabase
         env:
@@ -76,3 +77,25 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.JUNCTIONS_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.JUNCTIONS_R2_SECRET_ACCESS_KEY }}
         run: python3 -B scripts/osm-junctions/publish.py /tmp/junctions --publish
+      # Independent manifest, same bucket, lifecycle and storage ceiling.
+      - name: Index named hiking places
+        id: names
+        if: >-
+          !cancelled() && steps.extract.outcome == 'success' &&
+          github.ref == 'refs/heads/main' && vars.JUNCTIONS_R2_ENABLED == 'true' &&
+          vars.HIKING_PLACES_ARCHIVE_ENABLED == 'true' &&
+          (github.event_name == 'schedule' || inputs.junctions)
+        run: |
+          python3 -B scripts/osm-junctions/test_places.py
+          python3 -B scripts/osm-junctions/test_publish.py
+          python3 -B scripts/osm-junctions/build_places.py /tmp/names /tmp/osm-places
+          python3 -B scripts/osm-junctions/publish.py /tmp/names --places
+      - name: Publish verified place names
+        if: "!cancelled() && steps.names.outcome == 'success'"
+        env:
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          JUNCTIONS_R2_BUCKET: ${{ vars.JUNCTIONS_R2_BUCKET }}
+          DYNAMIC_HIKING_JUNCTIONS_ARCHIVE: ${{ vars.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.JUNCTIONS_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.JUNCTIONS_R2_SECRET_ACCESS_KEY }}
+        run: python3 -B scripts/osm-junctions/publish.py /tmp/names --places --publish
