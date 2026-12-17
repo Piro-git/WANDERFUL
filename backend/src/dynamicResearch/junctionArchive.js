@@ -7,10 +7,11 @@ import {ACCESS_LIMITS} from './access.js';
 const MiB=1024*1024;
 const hash=/^[a-f0-9]{64}$/;
 const unavailable=()=>{throw new Error('junction_archive_unavailable');};
-const cacheByTransport=new WeakMap();
+const junctions={index:'current.json',schema:1,scale:20,caches:new WeakMap()};
+const names={index:'places.json',schema:2,scale:8,caches:new WeakMap()};
 
 // Immutable public map chunks only. Never cache requests, routes or user locations.
-function cacheFor(transport,base) {
+function cacheFor(transport,base,cacheByTransport) {
   let cache=cacheByTransport.get(transport);
   if(cache?.base!==base) {
     cache={base,tiles:new Map(),bytes:0};
@@ -67,14 +68,14 @@ async function readRemote(url,range,limit,fetchImpl,signal) {
   return Buffer.concat(chunks,size);
 }
 
-function parseIndex(raw) {
+function parseIndex(raw,format) {
   const {schema,snapshot,generation,tiles}=JSON.parse(raw);
-  if(schema!==1||typeof snapshot!=='string'||typeof generation!=='string'||!hash.test(generation)||
+  if(schema!==format.schema||typeof snapshot!=='string'||typeof generation!=='string'||!hash.test(generation)||
     !Array.isArray(tiles)||!tiles.length||tiles.length>48000)unavailable();
   const cells=new Map();
   let total=0,last=-1;
   for(const [id,length,checksum] of tiles) {
-    if(!Number.isSafeInteger(id)||id<=last||id>=3600*7200||!Number.isSafeInteger(length)||length<1||
+    if(!Number.isSafeInteger(id)||id<=last||id>=180*360*format.scale**2||!Number.isSafeInteger(length)||length<1||
       length>2*MiB||typeof checksum!=='string'||!hash.test(checksum))unavailable();
     cells.set(id,{id,offset:total,length,checksum});
     total+=length;
@@ -85,25 +86,29 @@ function parseIndex(raw) {
 
 // A conservative spherical bounding box, including tiles across the date line.
 // The access assessor applies the exact distance and topology tests afterwards.
-function nearbyCells(index,anchor,radius) {
+function nearbyCells(index,anchor,radius,scale) {
+  const columns=360*scale;
   const rad=Math.PI/180,delta=radius/6371000;
   const y=anchor.latitude*rad;
   if(Math.abs(y)+delta>=Math.PI/2)unavailable();
   const width=Math.asin(Math.sin(delta)/Math.cos(y))/rad;
-  const first=Math.floor((anchor.longitude-width)*20)+3600;
-  const last=Math.floor((anchor.longitude+width)*20)+3600;
-  const south=Math.floor((anchor.latitude-delta/rad)*20)+1800;
-  const north=Math.floor((anchor.latitude+delta/rad)*20)+1800;
+  const first=Math.floor((anchor.longitude-width)*scale)+180*scale;
+  const last=Math.floor((anchor.longitude+width)*scale)+180*scale;
+  const south=Math.floor((anchor.latitude-delta/rad)*scale)+90*scale;
+  const north=Math.floor((anchor.latitude+delta/rad)*scale)+90*scale;
   if((last-first+1)*(north-south+1)>40)unavailable();
   const found=[];
   for(let row=south;row<=north;row++)for(let col=first;col<=last;col++) {
-    const cell=index.cells.get(row*7200+(col+7200)%7200);
+    const cell=index.cells.get(row*columns+(col+columns)%columns);
     if(cell)found.push(cell);
   }
   return found;
 }
 
-export function junctionArchive({base,fetchImpl=globalThis.fetch,now=Date.now}={}) {
+export const junctionArchive=options=>tileArchive(junctions,options);
+export const placeArchive=options=>tileArchive(names,options);
+
+function tileArchive(format,{base,fetchImpl=globalThis.fetch,now=Date.now}={}) {
   if(!base)return undefined;
   const local=isAbsolute(base);
   if(!local) {
@@ -112,7 +117,7 @@ export function junctionArchive({base,fetchImpl=globalThis.fetch,now=Date.now}={
     if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)return undefined;
     base=url.href.replace(/\/+$/,'')+'/';
   }
-  const cache=cacheFor(fetchImpl,base);
+  const cache=cacheFor(fetchImpl,base,format.caches);
   return async({anchors,radius,assess,signal})=>{
     const timeout=AbortSignal.timeout(2500);
     const stop=signal?AbortSignal.any([signal,timeout]):timeout;
@@ -129,7 +134,7 @@ export function junctionArchive({base,fetchImpl=globalThis.fetch,now=Date.now}={
     let index=cache.index;
     if(local||!fresh(index)||at<cache.checked||at-cache.checked>=300000) {
       try {
-        const next=parseIndex(await read('current.json'));
+        const next=parseIndex(await read(format.index),format);
         if(!fresh(next))unavailable();
         index=next;
         if(!local){cache.index=index;cache.checked=at;}
@@ -139,7 +144,7 @@ export function junctionArchive({base,fetchImpl=globalThis.fetch,now=Date.now}={
         if(local||stop.aborted||!fresh(index))throw error;
       }
     }
-    const cells=[...new Set(anchors.flatMap(anchor=>nearbyCells(index,anchor,radius)))].sort((a,b)=>a.offset-b.offset);
+    const cells=[...new Set(anchors.flatMap(anchor=>nearbyCells(index,anchor,radius,format.scale)))].sort((a,b)=>a.offset-b.offset);
     if(cells.length>40||cells.reduce((sum,c)=>sum+c.length,0)>2*MiB)unavailable();
     // Merge consecutive byte ranges, normally one per latitude band.
     const groups=[];
@@ -173,11 +178,11 @@ export function junctionArchive({base,fetchImpl=globalThis.fetch,now=Date.now}={
       expanded+=raw.length;
       if(expanded>12*MiB)unavailable();
       const elements=JSON.parse(raw);
-      const forks=assess({osm3s:{timestamp_osm_base:index.snapshot},elements},at);
-      if(targets.length+forks.length>6000)unavailable();
-      targets.push(...forks);
+      const matches=assess({osm3s:{timestamp_osm_base:index.snapshot},elements},at);
+      if(targets.length+matches.length>6000)unavailable();
+      targets.push(...matches);
     }
     stop.throwIfAborted();
-    return targets;
+    return format===names?{osm3s:{timestamp_osm_base:index.snapshot},elements:targets}:targets;
   };
 }

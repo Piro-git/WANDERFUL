@@ -16,14 +16,15 @@ from build import INDEX_BYTES, TILE_BYTES, timestamp
 
 PREFIX = 'junctions/'
 INDEX = 'current.json'
+PLACES = 'places.json'
 NOTICE = Path(__file__).with_name('NOTICE.txt')
 # Limit retained objects even if an operator forgets to configure expiry.
 MAX_STORED = 4_000_000_000
 DIGEST = re.compile('[0-9a-f]{64}')
 
 
-def validate(folder):
-    index = folder / INDEX
+def validate(folder, name=INDEX):
+    index = folder / name
     if index.stat().st_size > INDEX_BYTES:
         raise ValueError('Index too large')
     manifest = json.loads(index.read_bytes())
@@ -32,7 +33,7 @@ def validate(folder):
     if not now - timedelta(days=7) <= snapshot <= now + timedelta(minutes=5):
         raise ValueError('Unusable snapshot time')
     generation, tiles = manifest['generation'], manifest['tiles']
-    if (manifest['schema'] != 1 or not DIGEST.fullmatch(generation)
+    if (manifest['schema'] != (2 if name == PLACES else 1) or not DIGEST.fullmatch(generation)
             or not 1 <= len(tiles) <= 48000):
         raise ValueError('Invalid index')
     binary = folder / (generation + '.bin')
@@ -40,7 +41,7 @@ def validate(folder):
     previous = -1
     with binary.open('rb') as stream:
         for cell, length, checksum in tiles:
-            if (type(cell) is not int or not previous < cell < 3600 * 7200
+            if (type(cell) is not int or not previous < cell < (1440 * 2880 if name == PLACES else 3600 * 7200)
                     or type(length) is not int or not 0 < length <= TILE_BYTES):
                 raise ValueError('Invalid tile')
             chunk = stream.read(length)
@@ -78,10 +79,10 @@ class R2:
             raise ValueError('Too many objects, check retention')
         return {obj['Key'][len(PREFIX):]: obj['Size'] for obj in listing.get('Contents', [])}
 
-    def current(self):
+    def current(self, name):
         with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / INDEX
-            self.aws('get-object', '--key', PREFIX + INDEX, str(path))
+            path = Path(temp) / name
+            self.aws('get-object', '--key', PREFIX + name, str(path))
             return json.loads(path.read_bytes())
 
     def put(self, path, name=None):
@@ -96,7 +97,7 @@ class R2:
     def check_index(self, index):
         connection = http.client.HTTPSConnection(self.host, timeout=15)
         try:
-            connection.request('GET', '/' + PREFIX + INDEX, headers={'Accept-Encoding': 'identity'})
+            connection.request('GET', '/' + PREFIX + index.name, headers={'Accept-Encoding': 'identity'})
             response = connection.getresponse()
             if response.status != 200 or response.read(INDEX_BYTES + 1) != index.read_bytes():
                 raise ValueError('Index published but not visible, check origin caching')
@@ -119,15 +120,15 @@ class R2:
             connection.close()
 
 
-def publish(folder, storage):
-    manifest, binary = validate(folder)
+def publish(folder, storage, name=INDEX):
+    manifest, binary = validate(folder, name)
     inventory = storage.inventory()
     total = binary.stat().st_size
-    index = folder / INDEX
-    if INDEX in inventory:
-        if inventory[INDEX] > INDEX_BYTES:
+    index = folder / name
+    if name in inventory:
+        if inventory[name] > INDEX_BYTES:
             raise ValueError('Stored index too large')
-        old = storage.current()
+        old = storage.current(name)
         if timestamp(old['snapshot']) > timestamp(manifest['snapshot']):
             raise ValueError('Refusing to replace a newer snapshot')
         cells = {row[0] for row in manifest['tiles']}
@@ -155,10 +156,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--publish', action='store_true', help='Upload to configured R2 storage')
+    parser.add_argument('--places', action='store_true', help='Select the optional named-place archive')
     args = parser.parse_args()
+    name = PLACES if args.places else INDEX
     if args.publish:
-        publish(args.folder, R2())
-        print('Published junction index after public range checks')
+        publish(args.folder, R2(), name)
+        print('Published archive index after public range checks')
     else:
-        validate(args.folder)
-        print('Local junction archive verified')
+        validate(args.folder, name)
+        print('Local archive verified')

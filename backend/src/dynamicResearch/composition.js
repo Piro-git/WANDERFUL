@@ -9,6 +9,7 @@ import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
 import {selfHostedPlaceSource} from './places.js';
 import {geoapifyPlaceSource} from './geoapifyPlaces.js';
+import {createArchivedPlaceResolver} from './archivedPlaces.js';
 import {junctionArchive} from './junctionArchive.js';
 import {junctionSnapshot} from './junctionSnapshot.js';
 import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './access.js';
@@ -91,13 +92,15 @@ export function createCurrentInformationDependency({env,fetchImpl,observeResearc
 
 const isAccessOutage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
 
-export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,logger,
+export function createDynamicDependencies({callBudget,request,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,logger,
   overpassFailover=true,interactivePlanning=!callBudget&&overpassFailover}) {
   const config=selectedPlanningConfiguration(env);
   // The public lane passes no fetch; it then uses the global one, with the same failover.
   const baseFetch=requestFetch??globalFetch,overpassCache=overpassCacheFor(baseFetch);
   const fetchImpl=overpassFailover?withOverpassFailover(baseFetch):baseFetch;
   const archive=interactivePlanning?junctionArchive({base:env.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE,fetchImpl:baseFetch}):undefined;
+  const hiking=interactivePlanning&&!callBudget&&request?.intent?.activityType==='hiking';
+  const archivedPlaces=hiking?createArchivedPlaceResolver({base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch}):undefined;
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   // Explicit descriptive client identification is required before any public source request.
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
@@ -110,7 +113,7 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
     (interactivePlanning&&env.DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED!=='true'));
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const route=createDynamicItineraryRouter({provider,onPrivateReplay});
-  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
+  const sources=createPlaceSources({fetchImpl,userAgent,archivedPlaces,hiking,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
   let accessOutage=false;
