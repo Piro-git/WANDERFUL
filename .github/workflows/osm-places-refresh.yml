@@ -12,6 +12,10 @@ on:
     - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
+      junctions:
+        description: Also refresh the hiking archive from the full region list
+        type: boolean
+        default: false
       regions:
         description: Space-separated Geofabrik extract paths without -latest.osm.pbf
         default: europe/germany/niedersachsen europe/germany/sachsen-anhalt europe/germany/thueringen
@@ -35,6 +39,7 @@ jobs:
       - name: Install tools
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
       - name: Download extracts
+        id: download
         run: |
           mkdir -p /tmp/extracts
           for region in $REGIONS; do
@@ -50,3 +55,24 @@ jobs:
           OSM_PLACES_SUPABASE_KEY: sb_publishable_1HkilRfZ4UA1VFrFerZeaA_RzmJ5P2k
           OSM_PLACES_LOAD_TOKEN: ${{ secrets.OSM_PLACES_LOAD_TOKEN }}
         run: python3 scripts/osm-places/upload.py /tmp/osm-places "$(echo $REGIONS | tr ' ' _)"
+      # Independent of the places upload. Never publish a manual subset by default.
+      - name: Build and verify hiking junctions
+        id: junctions
+        if: >-
+          !cancelled() && steps.download.outcome == 'success' &&
+          github.ref == 'refs/heads/main' && vars.JUNCTIONS_R2_ENABLED == 'true' &&
+          (github.event_name == 'schedule' || inputs.junctions)
+        run: |
+          python3 -B scripts/osm-junctions/test_build.py
+          python3 -B scripts/osm-junctions/test_publish.py
+          python3 -B scripts/osm-junctions/build.py /tmp/junctions /tmp/extracts/*.osm.pbf
+          python3 -B scripts/osm-junctions/publish.py /tmp/junctions
+      - name: Publish verified hiking archive
+        if: "!cancelled() && steps.junctions.outcome == 'success'"
+        env:
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          JUNCTIONS_R2_BUCKET: ${{ vars.JUNCTIONS_R2_BUCKET }}
+          DYNAMIC_HIKING_JUNCTIONS_ARCHIVE: ${{ vars.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.JUNCTIONS_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.JUNCTIONS_R2_SECRET_ACCESS_KEY }}
+        run: python3 -B scripts/osm-junctions/publish.py /tmp/junctions --publish
