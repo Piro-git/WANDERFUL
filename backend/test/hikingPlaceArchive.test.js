@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {planDynamicResearch} from '../src/dynamicResearch/planner.js';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {createDynamicDependencies} from '../src/dynamicResearch/composition.js';
@@ -132,5 +134,58 @@ test('only interactive hikes use the optional archive, other profiles keep the o
     assert.equal(result.place.id,limits.length?'osm:node:14':'osm:node:12');
     assert.deepEqual(calls,limits);
     assert.equal(server.calls.length,interactivePlanning&&activityType==='hiking'?2:0);
+  }
+});
+
+test('a resolved requested waterfall is handed to routing and checked against a recorded hike',async()=>{
+  const {brocken:{request,route}}=JSON.parse(readFileSync(new URL('./fixtures/guideStory20261109.json',import.meta.url)));
+  const [cliff,falls]=route.places;
+  const item=point(Number(falls.id.split(':').at(-1)),falls.name,falls.coordinate.latitude,falls.coordinate.longitude);
+  item.tags={name:falls.name,waterway:'waterfall'};
+  const server=origin([item]);
+  const input={...request,parserSource:'remoteAI',researchMode:'web_and_map',constraints:{hardAvoidances:[]},
+    prompt:'Von Ilsenburg über die Ilsefälle auf den Brocken mit Aussichtspunkt.',
+    understanding:{mustVisitPlaces:[falls.name],companions:[],wishes:[],wishKinds:['viewpoint']}};
+  const env={AI_PROVIDER:'google',GOOGLE_API_KEY:'offline',DYNAMIC_RESEARCH_USER_AGENT:'Offline fixture',
+    DYNAMIC_HIKING_PLACES_ARCHIVE:base};
+  const deps=createDynamicDependencies({env,request:input,fetchImpl:server.fetchImpl});
+  let turn=0,stops;
+  const result=await planDynamicResearch(input,{
+    skipInitialWebResearch:true,resolve:deps.resolve,protectHikingHighlights:deps.protectHikingHighlights,
+    search:async()=>[cliff],
+    interact:async()=>({steps:[turn++===0?
+      {id:'lookup',type:'function_call',name:'resolve_named_place',arguments:{name:falls.name,radiusMeters:20000,required:true}}:
+      {id:'plan',type:'function_call',name:'route_itinerary',arguments:{placeIds:[cliff.id,falls.id],requiredPlaceIds:[falls.id]}}]}),
+    route:async({places})=>{
+      stops=places.map(p=>p.id);
+      return {accepted:true,path:route.path,statistics:route.statistics,stopVisits:route.stopVisits};
+    },
+    reviewPlan:async()=>({decision:'complete',summary:'Offline fixture.',remainingWishes:[],evidenceIds:[]})
+  });
+  assert.deepEqual(stops,[cliff.id,falls.id]);
+  assert.equal(result.counts.resolutions,1);
+  const wish=result.wishCoverage.items.find(item=>item.type==='place');
+  assert.equal(wish.status,'on_route');
+  assert.equal(wish.place.id,falls.id);
+  assert.ok(wish.place.distanceFromRouteMeters<=20);
+});
+
+test('healthy regional results win, including ambiguity, and an outage can use the name archive',async()=>{
+  for(const [items,state,id] of [
+    [[point(31,'Brocken')],'resolved','osm:node:31'],
+    [[point(31,'Brocken'),point(32,'Brocken',51.81)],'ambiguous',undefined],
+    [null,'resolved','osm:node:12']]) {
+    const server=origin([peak]);
+    const sources=createPlaceSources({userAgent:'Test fixture',now:()=>now,
+      selfHosted:{url:'https://fixture.supabase.co/',key:'fixture'},
+      fetchImpl:async url=>{
+        assert.equal(url.hostname,'fixture.supabase.co');
+        if(!items)return new Response('',{status:503});
+        return Response.json({osm3s:{timestamp_osm_base:iso(now-1000)},elements:items});
+      }});
+    const result=await sources.resolve(input,{archivedPlaces:server.resolve,hiking:true});
+    assert.equal(result.state,state);
+    assert.equal(result.place?.id,id);
+    assert.equal(server.calls.length,items?0:2);
   }
 });
