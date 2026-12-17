@@ -186,11 +186,14 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
   // Requested destinations: the user's own names, plus names the planner had to
   // treat as required but could not confirm, so a drop is never silent.
   const mustVisit=texts(request?.understanding?.mustVisitPlaces,WISH_COVERAGE_LIMITS.places);
-  const unconfirmed=[...resolutionOutcomes.entries()].filter(([name,o])=>o.required&&o.state!=='resolved'&&!mustVisit.some(m=>sameName(m,name))).map(([name])=>name);
-  [...mustVisit,...texts(unconfirmed,WISH_COVERAGE_LIMITS.places)].forEach((name,i)=>{
+  const unconfirmed=[...resolutionOutcomes.entries()].filter(([name,o])=>o.required&&o.state!=='resolved'&&!mustVisit.some(m=>m===name||sameName(m,name))).map(([name])=>name);
+  // Reserve room for all explicit requests within the app's 16-item envelope.
+  const trails=texts(request?.understanding?.namedTrails,WISH_COVERAGE_LIMITS.trails);
+  const extraSlots=Math.min(WISH_COVERAGE_LIMITS.places,16-items.length-mustVisit.length-trails.length);
+  [...mustVisit,...texts(unconfirmed,extraSlots)].forEach((name,i)=>{
     // A destination the user named is always a requirement.
     const base={id:`place:${i}`,type:'place',wish:name,required:true};
-    const outcomes=[...resolutionOutcomes.entries()].filter(([query])=>sameName(query,name)).map(([,o])=>o);
+    const outcomes=[...resolutionOutcomes.entries()].filter(([query])=>query===name||sameName(query,name)).map(([,o])=>o);
     const resolvedIds=new Set(outcomes.filter(o=>o.state==='resolved').map(o=>o.placeId));
     const state=outcomes.at(-1)?.state;
     const settled=resolvedIds.size?settle(base,p=>resolvedIds.has(p.id)):
@@ -201,7 +204,7 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
   });
   // Named trails: GraphHopper geometry carries no route relation, so following a
   // named trail cannot be confirmed here. Say so instead of implying it.
-  texts(request?.understanding?.namedTrails,WISH_COVERAGE_LIMITS.trails).forEach((name,i)=>
+  trails.forEach((name,i)=>
     items.push({id:`trail:${i}`,type:'trail',wish:name,status:'not_checked',reason:'trail_not_checked',place:null}));
   return {schemaVersion:1,language:promptLanguage(request),allowedDistanceMeters:allowed===null?null:Math.round(allowed),items};
 }
