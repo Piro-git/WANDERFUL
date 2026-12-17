@@ -43,7 +43,7 @@ Start suggestion
 - startSuggestion: only when the user names an area (regionQuery) but no start of their own, for example "in der Sächsischen Schweiz wandern", "3 Tage im Harz", "a day hike in the Lake District". Otherwise null: always null when the user names a start, says "near me" / "bei mir", or names no area.
   - startLocationQuery: the town, village, station or well-known trailhead inside that area where this outing should best start, chosen for what the user asked: the most fitting highlights, paths and views for their wishes, size, difficulty and companions, and a start that is easy to reach (ideally by train or bus). Written so a map search finds it, with the area added ("Bad Schandau, Sächsische Schweiz"). Never the area's own name, never a peak, sight or trail that is not a place to start from.
   - endLocationQuery: for a multi-day trip (durationDays set) or a journey (routeType "pointToPoint"), a different town, village or station in or at the edge of the same area where the trip should end, chosen so the whole trip fits the days and the user's wishes. Null for a loop or a one-day outing without a separate destination.
-  - reason: one short sentence (max 140 characters) in the user's language saying why this start fits the request, e.g. which well-known places it leads to. Name only places you are sure exist there; never promise conditions, safety, views, open huts or availability.
+  - reason: null for hiking. No route has been calculated. Keep possible stops, transit and route claims out of the suggestion and summary. For other activities, at most 140 characters in the user's language explaining the choice of start without promising conditions, access or a specific itinerary.
   - The user's own place always wins: a suggestion is never copied into startLocationQuery, endLocationQuery or regionQuery, and the app shows it as a suggestion they can change.
 
 Size of the outing
@@ -105,11 +105,11 @@ Examples (other fields null or empty):
 4. "Gravel ride from Keswick to Ambleside, 40-50 km, quiet lanes please"
 → biking, pointToPoint, start "Keswick", end "Ambleside", targetDistanceKm 45, desiredFeatures ["quiet"], avoidFeatures ["majorRoads"], understanding: maximumDistanceKm 50, summary "Quiet gravel ride from Keswick to Ambleside, about 45 km."
 5. "Halbtageswanderung in der Sächsischen Schweiz mit Hund, nicht mehr als 500 Höhenmeter"
-→ hiking, loop, region "Sächsische Schweiz", targetDurationMinutes 210, startSuggestion {start "Kurort Rathen, Sächsische Schweiz", end null, reason "Kurze Wege zur Bastei und in den Amselgrund, gut mit der S-Bahn erreichbar."}, understanding: companions ["dog"], maximumElevationGainMeters 500, summary "Halbtageswanderung mit Hund in der Sächsischen Schweiz, höchstens 500 Höhenmeter."
+→ hiking, loop, region "Sächsische Schweiz", targetDurationMinutes 210, startSuggestion {start "Kurort Rathen, Sächsische Schweiz", end null, reason null}, understanding: companions ["dog"], maximumElevationGainMeters 500, summary "Halbtageswanderung mit Hund in der Sächsischen Schweiz, höchstens 500 Höhenmeter."
 6. "Was Schönes zum Abschalten am Wochenende"
 → hiking, routeType null, all locations null, desiredFeatures ["quiet"], confidence 0.3, summary "Ruhige Wanderung zum Abschalten am Wochenende – der Ort fehlt noch."
 7. "Ich möchte im Harz über den Brocken wandern und noch einen Wasserfall sehen"
-→ hiking, loop, region "Harz", desiredFeatures ["water"], startSuggestion {start "Ilsenburg, Harz", end null, reason "Von Ilsenburg führt der Weg an den Ilsefällen vorbei auf den Brocken."}, understanding: mustVisitPlaces ["Brocken"], wishKinds ["waterfall"], summary "Wanderung im Harz über den Brocken mit einem Wasserfall unterwegs."
+→ hiking, loop, region "Harz", desiredFeatures ["water"], startSuggestion {start "Ilsenburg, Harz", end null, reason null}, understanding: mustVisitPlaces ["Brocken"], wishKinds ["waterfall"], summary "Wanderung im Harz über den Brocken mit einem Wasserfall unterwegs."
 8. "Hike a stretch of the West Highland Way from Kinlochleven to Fort William, with a waterfall and a pub at the end"
 → hiking, pointToPoint, start "Kinlochleven", end "Fort William", desiredFeatures ["water"], understanding: namedTrails ["West Highland Way"], wishes ["pub"], wishKinds ["waterfall", "food"], summary "Hike on the West Highland Way from Kinlochleven to Fort William with a waterfall and a pub."
 9. "Ich will unbedingt einen Wasserfall sehen, 12 km Runde ab Ilsenburg, darf ruhig steil sein"
@@ -123,9 +123,9 @@ Examples (other fields null or empty):
 13. "Mehrtägige Wanderung auf dem Rennsteig, 3 Tage"
 → hiking, routeType null, all locations null (the Rennsteig is a trail, not a start), durationDays 3, startSuggestion null (no area), understanding: namedTrails ["Rennsteig"], confidence 0.35, summary "Dreitägige Wanderung auf dem Rennsteig – Start und Ziel fehlen noch."
 14. "3 Tage im Harz wandern mit Freunden, gern mit schönen Aussichten"
-→ hiking, routeType null, start null, region "Harz", durationDays 3, desiredFeatures ["viewpoint"], startSuggestion {start "Ilsenburg, Harz", end "Thale, Harz", reason "Führt über den Brocken und durch das Bodetal; Start und Ziel sind mit dem Zug erreichbar."}, understanding: wishKinds ["viewpoint"], summary "Dreitägige Wanderung mit Freunden im Harz mit schönen Aussichten."
+→ hiking, routeType null, start null, region "Harz", durationDays 3, desiredFeatures ["viewpoint"], startSuggestion {start "Ilsenburg, Harz", end "Thale, Harz", reason null}, understanding: wishKinds ["viewpoint"], summary "Dreitägige Wanderung mit Freunden im Harz mit schönen Aussichten."
 15. "A day hike in the Lake District with great views"
-→ hiking, loop, region "Lake District", desiredFeatures ["viewpoint"], startSuggestion {start "Keswick, Lake District", end null, reason "Close to Catbells and the fells around Derwentwater."}, understanding: wishKinds ["viewpoint"], summary "Day hike in the Lake District with great views."
+→ hiking, loop, region "Lake District", desiredFeatures ["viewpoint"], startSuggestion {start "Keswick, Lake District", end null, reason null}, understanding: wishKinds ["viewpoint"], summary "Day hike in the Lake District with great views."
 `.trim();
 
 const ALLOWED_ACTIVITY_TYPES = new Set(["hiking", "trailRunning", "biking"]);
@@ -768,7 +768,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   );
   const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt);
   const startSuggestion = startSuggestionOrNull(repairedIntent.startSuggestion, {
-    startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays
+    startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays, activityType
   });
   const understanding = sanitizeUnderstanding(repairedIntent.understanding, {
     startLocationQuery,
@@ -846,7 +846,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
 /// only when the user's own reading has no start (a loop's start that merely repeats the area
 /// counts as none), so a suggestion never replaces a place the user wrote. It stays separate
 /// from the user's locations and is shown by the app as a suggestion.
-export function startSuggestionOrNull(rawSuggestion, { startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays }) {
+export function startSuggestionOrNull(rawSuggestion, { startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays, activityType }) {
   if (!rawSuggestion || typeof rawSuggestion !== "object" || Array.isArray(rawSuggestion)) return null;
   const region = comparableText(regionQuery);
   if (!region) return null;
@@ -861,7 +861,9 @@ export function startSuggestionOrNull(rawSuggestion, { startLocationQuery, endLo
   return {
     startLocationQuery: start,
     endLocationQuery: usableEnd,
-    reason: understandingText(rawSuggestion.reason, 160)
+    // A suggested hiking start has no routed evidence yet. A model explanation
+    // can promise a summit which the measured itinerary never visits.
+    reason: activityType === "hiking" ? null : understandingText(rawSuggestion.reason, 160)
   };
 }
 
