@@ -17,6 +17,28 @@ final class GeocodingServiceTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testExplicitHikingParkingKeepsTheWholeQueryAndExcludesStreetMatches() throws {
+        for prefix in ["Waldparkplatz", "Wanderparkplatz", "Parkplatz"] {
+            let query = "\(prefix) Rote Schleuse, Lüneburg"
+            let request = NativeGeocodingService.placeSearchRequest(query: query, near: nil, hikingLoopStart: true)
+            XCTAssertEqual(request.naturalLanguageQuery, query)
+            XCTAssertEqual(request.resultTypes, .pointOfInterest)
+            let filter = try XCTUnwrap(request.pointOfInterestFilter)
+            XCTAssertTrue(filter.includes(.parking))
+            XCTAssertFalse(filter.includes(.park))
+        }
+    }
+
+    @MainActor
+    func testOrdinaryPlaceAndOtherRouteTypesKeepAddressResults() {
+        for (query, hiking) in [("Am Parkplatz 3", true), ("Tiergarten, Lüneburg", true), ("Waldparkplatz", false)] {
+            let request = NativeGeocodingService.placeSearchRequest(query: query, near: nil, hikingLoopStart: hiking)
+            XCTAssertTrue(request.resultTypes.contains(.address))
+            XCTAssertNil(request.pointOfInterestFilter)
+        }
+    }
+
     func testUserFacingErrorsAreDeterministicEnglish() {
         let cases: [(GeocodingServiceError, String)] = [
             (.emptyQuery, "Enter a place name."),

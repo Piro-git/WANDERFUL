@@ -72,6 +72,27 @@ test('pair proposals are deterministic, non-collinear and subject to the hard ma
   assert.deepEqual(junctionCircuits({...request,constraints:{maximumDistanceKm:2}},mapped),[]);
 });
 
+test('a second loop tries two different turns before reusing a busy approach',()=>{
+  const centered={...request,anchor:{latitude:0,longitude:0}};
+  const turns=[0,55,110,180,245].map(degrees=>{
+    const angle=degrees*Math.PI/180;
+    return {id:String(degrees),trailJunction:true,coordinate:{
+      latitude:Math.cos(angle)*0.0106,longitude:Math.sin(angle)*0.0106
+    }};
+  });
+  const proposals=nodes=>junctionCircuits(centered,nodes).map(pair=>pair.stops.map(p=>p.id).sort());
+  // Two of the strongest triangles share the middle junction. The opposite
+  // side should get a chance before a retry through that same junction.
+  const dense=proposals(turns);
+  assert.equal(dense.length,3);
+  assert.ok(dense[0].includes('55'));
+  assert.deepEqual(dense[1],['180','245']);
+  assert.ok(dense[2].includes('55'));
+  assert.deepEqual(proposals([...turns].reverse()),dense);
+  // A sparse network can still offer two viable circuits with one shared turn.
+  assert.deepEqual(proposals(turns.slice(0,3)),[dense[0],dense[2]]);
+});
+
 test('automatic circuit retries a rejected line and keeps the accepted geometry through quality review',async()=>{
   let attempts=0,reviewed,accepted;
   const deps=dependencies(async input=>{

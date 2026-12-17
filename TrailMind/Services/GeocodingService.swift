@@ -121,7 +121,7 @@ final class NativeGeocodingService: GeocodingService, LocationCandidateProviding
         // Natural-language route endpoints include landmarks and trailheads,
         // which address-only geocoding can silently turn into unrelated streets.
         let search = MKLocalSearch(request: Self.placeSearchRequest(
-            query: contextualQuery, near: context.preferredCoordinate
+            query: contextualQuery, near: context.preferredCoordinate, hikingLoopStart: context.isHikingLoopStart
         ))
 
         do {
@@ -186,11 +186,20 @@ final class NativeGeocodingService: GeocodingService, LocationCandidateProviding
 
     static func placeSearchRequest(
         query: String,
-        near preferredCoordinate: Coordinate?
+        near preferredCoordinate: Coordinate?,
+        hikingLoopStart: Bool = false
     ) -> MKLocalSearch.Request {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
-        request.resultTypes = [.address, .pointOfInterest]
+        // An address search can turn a named hiking car park into a similar street.
+        // Keep the entire query, including the locality, and constrain only explicit parking starts.
+        let first = LocationLanguageContext.normalizedWords(query).split(separator: " ").first
+        if hikingLoopStart, let first, ["waldparkplatz", "wanderparkplatz", "parkplatz"].contains(String(first)) {
+            request.resultTypes = .pointOfInterest
+            request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.parking])
+        } else {
+            request.resultTypes = [.address, .pointOfInterest]
+        }
         if let region = searchRegion(for: query, near: preferredCoordinate) {
             request.region = MKCoordinateRegion(
                 center: region.center,

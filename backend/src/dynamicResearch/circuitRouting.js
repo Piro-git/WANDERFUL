@@ -154,11 +154,21 @@ export function junctionCircuits(request,shapingPlaces) {
     pairs.push({stops,score:score+Math.min(density.get(a),density.get(b),40)*0.003,key:keyOf(stops),shaped:true});
   }
   pairs.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key));
-  // Try a different corridor before spending a reservation on a near duplicate.
+  // Keep the strongest pair first. For the remaining calls prefer pairs with
+  // both turns outside the corridors already tried. A shared approach can
+  // otherwise send every retry back along the same path. Sparse networks
+  // retain the previous one-distinct-turn fallback.
   const distinct=[];
-  for(const pair of pairs) {
-    if(distinct.every(other=>pair.stops.some(p=>other.stops.every(q=>distanceMeters(p.coordinate,q.coordinate)>target*0.09))))distinct.push(pair);
-    if(distinct.length===CIRCUIT_LIMITS.candidates)break;
+  for(const requireBoth of [true,false]) {
+    const separation=target*(requireBoth?0.16:0.09);
+    for(const pair of pairs) {
+      const different=distinct.every(other=>{
+        const isNewTurn=p=>other.stops.every(q=>distanceMeters(p.coordinate,q.coordinate)>separation);
+        return requireBoth?pair.stops.every(isNewTurn):pair.stops.some(isNewTurn);
+      });
+      if(different)distinct.push(pair);
+      if(distinct.length===CIRCUIT_LIMITS.candidates)return distinct;
+    }
   }
   return distinct;
 }
