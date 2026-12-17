@@ -57,3 +57,20 @@ Release configuration, and the App Store Connect checklist in order.
 
 Fetch this task branch, preserve existing work, inspect its commit and read this
 file before editing. Main may not include this unfinished task yet.
+
+## Apple account setup — 2026-12-16 / 2026-12-17
+
+- Done in App Store Connect by the owner: app record (`app.getwanderful.ios`, SKU
+  `WANDERFUL-IOS-001`), temporary Admin key revoked, Paid Apps Agreement Active,
+  bank account Active, U.S. Certificate of Foreign Status and W-8BEN Active.
+  EU Digital Services Act trader status submitted with the Gewerbeanmeldung:
+  In Review as of 2026-12-17.
+- Done through the API with the App Manager key `Wanderful Subscriptions`
+  (key file stays on the owner's Mac): subscription group and both products, see
+  `docs/release/APP_STORE_SUBMISSION_V1.md` → Subscription fields. Prices: USD base,
+  Apple equalization everywhere (owner chose EUR 44.99 / 6.99 over 39.99 / 5.99).
+  Verified by a separate read.
+- Open: review screenshots (TestFlight), Small Business Program enrollment (owner),
+  Superwall: app 52425 still has bundle ID `com.trailmind.app`; owner runs
+  `superwall apps update` and `superwall asc keys create api_key --key-file …`
+  locally (Superwall's tooling must not handle the `.p8` for them).

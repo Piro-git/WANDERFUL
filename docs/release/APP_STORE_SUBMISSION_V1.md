@@ -178,10 +178,18 @@ fields empty until the pages reflect release availability.
 ### Subscription fields
 
 Use one `Wanderful Premium` group in both languages and the same subscription
-level (1) for both durations. Both grant `wanderful_premium`. The intended prices
-are 39.99 yearly and 5.99 weekly in USD and EUR, subject to the selected storefront
-price points. Set a one-week introductory free trial on the annual product only.
-The customer’s real price and eligibility come from the App Store.
+level (1) for both durations. Both grant `wanderful_premium`. The base prices are
+USD 39.99 yearly and USD 5.99 weekly; every other storefront uses Apple's automatic
+equalization (owner decision 2026-12-17), which gives EUR 44.99 / EUR 6.99 in Germany
+and most euro storefronts. Set a one-week introductory free trial on the annual
+product only. The customer’s real price and eligibility come from the App Store.
+
+Configured in App Store Connect on 2026-12-17 through the API and read back: group
+`Wanderful Premium` (EN/DE names), both products at level 1 with EN/DE display names,
+descriptions and the review notes below, availability in all 175 storefronts with new
+storefronts enabled, Family Sharing off, and the 7-day free trial on the annual
+product in all 175 storefronts. Both products stay in `MISSING_METADATA` until the
+App Review screenshot of the real purchase screen is attached from a TestFlight build.
 
 | Locale | Product ID | Display name | Description |
 | --- | --- | --- | --- |
@@ -520,10 +528,11 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
    Superwall presents the offer. Confirm those answers against the final campaign.
    If the questionnaire is absent, Apple requires no action on it.
 6. Subscriptions: create the group (e.g. "Wanderful Premium"), add
-   `com.trailmind.app.premium.annual` (1 year, USD 39.99 / EUR 39.99, introductory
-   offer 7-day free trial) and `com.trailmind.app.premium.weekly` (1 week, USD 5.99 /
-   EUR 5.99; raised from 3.99 by the owner on 2026-12-06). Add display name and description in EN and DE, a review screenshot of
-   the paywall, and review notes.
+   `com.trailmind.app.premium.annual` (1 year, USD 39.99, Apple-equalized elsewhere,
+   e.g. EUR 44.99; introductory offer 7-day free trial) and
+   `com.trailmind.app.premium.weekly` (1 week, USD 5.99, e.g. EUR 6.99; raised from 3.99
+   by the owner on 2026-12-06, equalized prices chosen 2026-12-17). Done on 2026-12-17
+   except the review screenshot of the paywall, which needs a TestFlight build.
 7. Connect Superwall to App Store Connect; after owner approval, publish the tested revision of paywall 302366
    (`superwall/`, with the matching native price retry callback) and point campaign 107450's variant from 267685 to it; enable the
    placement (Open questions 7).
