@@ -11,7 +11,8 @@ import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
 import {selfHostedPlaceSource} from './places.js';
 import {geoapifyPlaceSource} from './geoapifyPlaces.js';
-import {unknownAccess} from './access.js';
+import {junctionSnapshot} from './junctionSnapshot.js';
+import {createLoopJunctionLookup,unknownAccess} from './access.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
@@ -159,6 +160,8 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     placeSourceState:sources.state,
     unavailablePlaceKinds:sources.unavailableKinds,
     isOutsidePlaceCopy:sources.isOutsideCopy,
+    ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,
+      snapshot:junctionSnapshot(env.DYNAMIC_HIKING_JUNCTIONS_FILE)})}:{}),
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
     route,

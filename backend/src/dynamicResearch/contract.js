@@ -32,7 +32,7 @@ function understanding(value) {
 }
 export function validateDynamicRequest(body) {
   if(Buffer.byteLength(JSON.stringify(body)??'')>16384)fail();
-  fields(body,['schemaVersion','prompt','anchor','end','intent','constraints','parserSource'],['researchMode','locationName','endLocationName','plannedStartAt','preferences','locale','understanding','clientFeatures']);
+  fields(body,['schemaVersion','prompt','anchor','end','intent','constraints','parserSource'],['researchMode','locationName','endLocationName','plannedStartAt','preferences','locale','understanding','clientFeatures','allowJunctionLoop']);
   // Response shapes a newer client can verify. Older clients omit it and keep the stricter shape.
   if(body.clientFeatures!==undefined&&(!Array.isArray(body.clientFeatures)||body.clientFeatures.length>CLIENT_FEATURES.length||
     new Set(body.clientFeatures).size!==body.clientFeatures.length||body.clientFeatures.some(x=>!CLIENT_FEATURES.includes(x))))fail();
@@ -62,6 +62,8 @@ export function validateDynamicRequest(body) {
   if(body.intent.bikeType!==undefined&&body.intent.bikeType!==null&&(!biking||!BIKE_TYPES.includes(body.intent.bikeType)))fail();
   if(body.intent.bikeAssist!==undefined&&body.intent.bikeAssist!==null&&(!biking||typeof body.intent.bikeAssist!=='boolean'))fail();
   if(body.intent.targetDistanceKm!==null&&(!Number.isFinite(body.intent.targetDistanceKm)||body.intent.targetDistanceKm<1||body.intent.targetDistanceKm>100))fail();
+  if(body.allowJunctionLoop!==undefined&&(body.allowJunctionLoop!==true||body.intent.activityType!=='hiking'||
+    body.intent.routeType!=='loop'||body.intent.targetDistanceKm<2||body.intent.targetDistanceKm>20))fail();
   if(body.intent.routeType==='pointToPoint')coordinate(body.end);else if(body.end!==null)fail();
   fields(body.constraints,['maximumDistanceKm','maximumDurationMinutes','maximumElevationGainMeters','hardAvoidances']);
   for(const [key,max] of [['maximumDistanceKm',100],['maximumDurationMinutes',1440],['maximumElevationGainMeters',10000]]) {

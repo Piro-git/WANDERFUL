@@ -4,6 +4,7 @@ import {prefersTrailWays} from './routing.js';
 import {applyForestEstimate,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces} from './circuitRouting.js';
 import {PLANNING_TIME,reservedTimeForPhase} from './planningTime.js';
+import {allowsJunctionLoop,junctionCircuits} from './circuitRouting.js';
 import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
 import {PlanningCallLimitError} from './callBudget.js';
 import {initialPlaceSearch,spatialSelectionHints,loopCircuitSelection} from './selectionHints.js';
@@ -693,7 +694,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       // The reviewer did not accept this itinerary as complete.
       qualityReview:publicQualityReview({...c.qualityReview,decision:'partial'},{statistics:c.measured.statistics,coverage:coverage,request,guide:told?.guide??null}),
       ...(told?{guide:told.guide}:{}),wishCoverage:publicWishCoverage(coverage),
-      ...publicWeb(c.finalWeb),plannerSource:'gemini_tools',counts:{...counts}};
+      ...publicWeb(c.finalWeb),plannerSource:c.measured.junctionLoop?'application_selection':'gemini_tools',counts:{...counts}};
   };
   const fallbackEligible=error=>{
     if(deps.applicationFallback!==true||pendingRequiredCalls.size)return false;
@@ -823,6 +824,25 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     await prepareNamedHighlights();
     const pendingLoopSearch=()=>counts.searches<limits.searches&&counts.toolCalls+1<limits.toolCalls
       ?searches.find(search=>!searchKeys.has(JSON.stringify([search.radiusMeters,search.kinds]))):null;
+    // Only the application can propose an empty stop list. The client opts in,
+    // the intent must be free of specific destinations, and two sourced trail
+    // junctions must already form a plausible pair. Leave room for normal planning.
+    let junctionSearchDone=false;
+    const prepareJunctionLoop=async()=>{
+      if(junctionSearchDone||!allowsJunctionLoop(request)||initialSearch||requiredPlaceIds.size||deps.callBudget||
+        !deps.loopJunctions||!deps.routeCandidates||counts.routes||limits.routes<3||counts.toolCalls+1>=limits.toolCalls)return null;
+      junctionSearchDone=true;
+      if(!reserveBackground('accessChecks'))return null;
+      try {
+        const routingTargets=await perform(phaseSignal=>deps.loopJunctions({anchor:request.anchor,targetDistanceKm:request.intent.targetDistanceKm},{signal:phaseSignal}));
+        active();
+        const registered=[{access:{routingTargets}}];
+        return junctionCircuits(request,circuitShapingPlaces(registered,'hiking')).length?registered:null;
+      } catch {
+        active();
+        return null;
+      }
+    };
     const recoverLoop=async({allowSearch=true}={})=>{
       if(!repairableLoop()||loopRecoveryUsed||reviewedCandidate||counts.routes>=limits.routes||
         counts.toolCalls>=limits.toolCalls||
@@ -877,11 +897,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         modelSelectedName:[...resolvedIdentities.values()].includes(solePlace.id),modelDisclosed:modelSubmittedIds.has(solePlace.id)}:null;
       const allowSearches=!(initialDiscovery&&deps.placeSourceState?.()==='named_fallback');
       const disclosedIds=new Set(places.keys());
+      const junctionSources=await prepareJunctionLoop();
       const recoveryIds=deps.phaseMaximumMs&&lastRouteFailure==='loop_backtracking'&&canRevise()
         ?await recoverLoop({allowSearch:false}):null;
       let callContext,calls,coverageSelection=null;
-      if(recoveryIds) {
-        coverageSelection={id:'application-coverage-route-'+counts.toolCalls,name:'route_itinerary',arguments:{placeIds:recoveryIds}};
+      if(junctionSources||recoveryIds) {
+        coverageSelection={id:'application-coverage-route-'+counts.toolCalls,name:'route_itinerary',arguments:{placeIds:junctionSources?[]:recoveryIds}};
         calls=[coverageSelection];
       } else if(applicationSelection) {
         calls=[applicationSelection];
@@ -1078,7 +1099,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           }
           pendingRequiredCalls.delete(call);
         } else if(call.name==='route_itinerary') {
-          if(!(exactKeys(args,['placeIds'])||exactKeys(args,['placeIds','requiredPlaceIds']))||!Array.isArray(args.placeIds)||args.placeIds.length<(request.intent.routeType==='pointToPoint'?0:1)||
+          if(!(exactKeys(args,['placeIds'])||exactKeys(args,['placeIds','requiredPlaceIds']))||!Array.isArray(args.placeIds)||args.placeIds.length<(request.intent.routeType==='pointToPoint'||(junctionSources&&call===coverageSelection)?0:1)||
             new Set(args.placeIds).size!==args.placeIds.length||args.placeIds.some(id=>!disclosedIds.has(id)))fail('unread_or_unknown_place_id','route_ids');
           if(args.requiredPlaceIds!==undefined) {
             if(!Array.isArray(args.requiredPlaceIds)||new Set(args.requiredPlaceIds).size!==args.requiredPlaceIds.length||args.requiredPlaceIds.some(id=>!args.placeIds.includes(id)))fail('invalid_tool_arguments','route_ids');
@@ -1147,7 +1168,16 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 ...(safeWaypointFailure(measured?.waypointEvidence,measured?.reasonCode)?{waypointEvidence:safeWaypointFailure(measured.waypointEvidence,measured.reasonCode)}:{})});
             };
             let measured;
-            if(typeof deps.routeCandidates==='function') {
+            if(junctionSources) {
+              const circuit=await perform(phaseSignal=>deps.routeCandidates({request,places:[],registeredPlaces:junctionSources},
+                {signal:phaseSignal,reserveCandidate:stops=>!phaseSignal.aborted&&reserveCandidate(stops),
+                  remainingCandidates:limits.routes-counts.routes,attemptedKeys:candidateKeys,onCandidate}));
+              if(circuit.accepted&&(!circuit.junctionLoop||circuit.circuitEvidence?.shapingTargets?.length!==2||
+                circuit.stopVisits?.length!==0||circuit.selectedPlaceIds?.length!==0||!circuit.path?.points?.coordinates))
+                fail('invalid_route_evaluation');
+              const {selectedPlaceIds,...publicMeasurement}=circuit;
+              measured=publicMeasurement;
+            } else if(typeof deps.routeCandidates==='function') {
               measured=await perform(phaseSignal=>deps.routeCandidates({request,places:selected,registeredPlaces:[...places.values()].filter(p=>!failedPlaces.has(p.id)),requiredPlaceIds:[...requiredPlaceIds]},
                 {signal:phaseSignal,reserveCandidate:stops=>!phaseSignal.aborted&&reserveCandidate(stops),remainingCandidates:limits.routes-counts.routes,attemptedKeys:candidateKeys,onCandidate,nearbyForDetour,preservesWishes}));
               if(measured.accepted&&Array.isArray(measured.selectedPlaceIds)) {
