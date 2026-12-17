@@ -75,7 +75,11 @@ const turnsBackAfter=(profile,instructions,along)=>(Array.isArray(instructions)?
   Number.isInteger(i?.interval?.[0])&&i.interval[0]<profile.along.length&&Math.abs(profile.along[i.interval[0]]-along)<=300);
 const share=(part,total)=>total>0?Math.round(part/total*20)*5:0;
 
-// Wishes the app cannot check against map data (forest, quiet paths, free text).
+// Only the mapped forest estimate can answer the plain forest preference.
+// A free-text wish such as "quiet shaded forest" remains unverified.
+export function remainingUnchecked(wishes,forestShare) {
+  return forestShare>0?wishes.filter(w=>!/^(forest|wald)$/i.test(w)):wishes;
+}
 const UNCHECKED_FEATURES=Object.freeze({forest:['Wald','forest'],quiet:['ruhige Wege','quiet paths'],sunset:['Sonnenuntergang','sunset']});
 export function uncheckedWishes(request,language) {
   const index=language==='de'?0:1;
@@ -332,6 +336,14 @@ export function routeGuide(facts,narration=null) {
       sections=draft.map(s=>NARRATED.has(s.kind)?told[next++]:s);narratedBy='model';
     } catch(error){narrationFallback=error?.privateGuideNarrationReason??'invalid';}
   }
+  // Keep the map observation outside the narrator's text and the safety hints.
+  if(facts.forestPercent) {
+    const estimate=facts.language==='de'
+      ?'Die Stichprobe entlang der Route ergibt rund '+facts.forestPercent+' % Waldanteil laut OpenStreetMap.'
+      :'Sampling along the route suggests about '+facts.forestPercent+'% lies in woodland mapped in OpenStreetMap.';
+    const finish=sections.find(s=>s.kind==='finish');
+    finish.text=estimate+' '+clip(finish.text,GUIDE_LIMITS.sectionChars-estimate.length-1);
+  }
   return {guide:{schemaVersion:1,language:facts.language,narratedBy,sections,providers:facts.providers},narrationFallback};
 }
 /** Short one-paragraph form for qualityReview.summary (≤ 600 characters, ends with the caveat). */
@@ -345,7 +357,7 @@ export function guideSummary(sections) {
 // What the narrator sees: the pack plus the draft sections it may reword.
 export function narrationInput(facts) {
   const draft=deterministicGuideSections(facts).filter(s=>NARRATED.has(s.kind)).map(s=>s.text);
-  const {open,unchecked,notices,food,ways,dated,providers,...pack}=facts;
+  const {open,unchecked,notices,food,ways,dated,providers,forestPercent,...pack}=facts;
   return {language:facts.language,facts:pack,draft,allowedCapitalisedWords:ALLOWED_WORDS[facts.language]};
 }
 const GUIDE_TOOL={type:'function',name:'write_guide_story',description:'Return the reworded guide sections, one string per draft section, in the same order.',
