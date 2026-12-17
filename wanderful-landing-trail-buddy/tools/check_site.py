@@ -151,6 +151,7 @@ def check_site(directory):
     guide_pairs = [
         ('/guides/plan-a-loop-hike', '/ratgeber/rundwanderung-planen'),
         ('/guides/check-ai-hiking-route', '/ratgeber/ki-wanderroute-pruefen'),
+        ('/guides/chatgpt-hiking-prompts', '/ratgeber/chatgpt-prompt-wanderung'),
         ('/guides/komoot-alltrails-ai', '/ratgeber/komoot-alltrails-ki'),
     ]
     for english, german_route in guide_pairs:

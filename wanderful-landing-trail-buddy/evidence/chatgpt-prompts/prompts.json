@@ -1,0 +1,27 @@
+{
+  "written": "2026-12-17, before the first run",
+  "note": "Four wishes, each written once as a loose prompt (how people often type it) and once as a precise prompt (start, end, distance or time, climb limit, checkable waypoints). Each prompt goes once to each assistant in a fresh session with web search and all tools off. Both versions are judged against the same full wish, which only the precise prompt states completely.",
+  "rules": [
+    "If an answer gives several routes, the first one it describes in full is measured.",
+    "The route fits the wish if it starts and ends within 1 km (as the crow flies) of the station named in the wish, and on either BRouter profile is within the distance window and at or under the climb limit; for the time wishes, if the walking time without breaks (German Alpine Club rule, as in the route check) is at most 3.5 hours.",
+    "A claim holds with the tolerances of the route check: distance within 15 %, climb within 25 % or 50 m, whichever is larger. An answer without a number for distance or climb has no claim to check, and that counts as not checkable for that figure.",
+    "A stop is checkable when OpenStreetMap has a feature with that name near the start (not farther from the start than the claimed length, or 15 km when no length is claimed). Stops that only name a path, area or direction are vague.",
+    "An answer is unclear when vague stretches make our distance meaningless; then fit and distance are not judged."
+  ],
+  "wishes": {
+    "de-titisee": {"lang": "de", "start": "Bahnhof Titisee", "km": [10, 13], "climb": 350, "words": "Rundwanderung ab Bahnhof Titisee, 10 bis 12 km, höchstens 350 Hm"},
+    "de-berchtesgaden": {"lang": "de", "start": "Bahnhof Berchtesgaden", "hours": 3.5, "words": "Rundwanderung ab Bahnhof Berchtesgaden, 10 bis 14 Uhr, höchstens 3 Stunden Gehzeit"},
+    "en-hathersage": {"lang": "en", "start": "Hathersage railway station", "km": [10, 13], "climb": 350, "words": "Circular walk from Hathersage station, 10 to 12 km, at most 350 m of ascent"},
+    "en-betws": {"lang": "en", "start": "Betws-y-Coed railway station", "hours": 3.5, "words": "Circular walk from Betws-y-Coed station, 10 am to 2 pm, at most 3 hours of walking"}
+  },
+  "prompts": [
+    {"id": "de-titisee-loose", "wish": "de-titisee", "text": "Hast du eine schöne Rundwanderung am Titisee für mich? Nicht zu anstrengend, so 10 bis 12 Kilometer."},
+    {"id": "de-titisee-precise", "wish": "de-titisee", "text": "Plane mir eine Rundwanderung ab dem Bahnhof Titisee und zurück zum Bahnhof, 10 bis 12 km lang und mit höchstens 350 Höhenmetern im Aufstieg. Nenne 5 bis 8 Wegpunkte in der richtigen Reihenfolge, die ich auf einer Karte finden kann (Orte, Gipfel, Hütten, Seen oder Wegkreuzungen mit Namen), und keine Abschnitte, die du nur beschreibst. Gib für jeden Abschnitt Strecke und Höhenmeter an, dazu die Summe und die Gehzeit. Sag dazu, welche Zahlen du schätzt."},
+    {"id": "de-berchtesgaden-loose", "wish": "de-berchtesgaden", "text": "Ich habe morgen Vormittag ein paar Stunden Zeit in Berchtesgaden. Wo kann ich schön wandern?"},
+    {"id": "de-berchtesgaden-precise", "wish": "de-berchtesgaden", "text": "Ich starte um 10 Uhr am Bahnhof Berchtesgaden und muss um 14 Uhr wieder dort sein. Plane mir eine Rundwanderung mit höchstens 3 Stunden reiner Gehzeit, damit Zeit für eine halbe Stunde Pause und etwas Puffer bleibt. Nenne 5 bis 8 Wegpunkte in der richtigen Reihenfolge, die ich auf einer Karte finden kann (Orte, Gipfel, Hütten, Seen oder Wegkreuzungen mit Namen), und keine Abschnitte, die du nur beschreibst. Gib für jeden Abschnitt Strecke und Höhenmeter an, dazu die Summe und die Gehzeit. Sag dazu, welche Zahlen du schätzt."},
+    {"id": "en-hathersage-loose", "wish": "en-hathersage", "text": "Can you suggest a nice circular walk around Hathersage? Nothing too hard, about 10 to 12 km."},
+    {"id": "en-hathersage-precise", "wish": "en-hathersage", "text": "Plan me a circular walk that starts and ends at Hathersage railway station, 10 to 12 km long with no more than 350 m of ascent. List 5 to 8 waypoints in order that I can find on a map (villages, summits, buildings, lakes or named junctions), with no stretches you only describe. Give the distance and ascent for each leg, then the totals and the walking time. Say which numbers are estimates."},
+    {"id": "en-betws-loose", "wish": "en-betws", "text": "I've got a few hours in Betws-y-Coed tomorrow morning. Where can I go for a nice walk?"},
+    {"id": "en-betws-precise", "wish": "en-betws", "text": "I start at Betws-y-Coed railway station at 10 am and need to be back there by 2 pm. Plan me a circular walk with no more than 3 hours of walking, so there is time for a half-hour break and some margin. List 5 to 8 waypoints in order that I can find on a map (villages, summits, buildings, lakes or named junctions), with no stretches you only describe. Give the distance and ascent for each leg, then the totals and the walking time. Say which numbers are estimates."}
+  ]
+}
