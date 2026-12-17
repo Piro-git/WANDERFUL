@@ -6,8 +6,9 @@ import {PlanningCallLimitError} from './callBudget.js';
 import {initialPlaceSearch,spatialSelectionHints,loopCircuitSelection} from './selectionHints.js';
 import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
+import {routingName} from '../routing/hikingProviders.js';
 import {GEOMETRY_FAILURE_CAUSES} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
-import {VARIANT_LIMITS,VARIANT_REVIEW_LIMITATION,variantCandidates,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
+import {VARIANT_LIMITS,variantReviewLimitation,variantCandidates,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
 import {computeWishCoverage,matchesKind,publicWishCoverage,requestedWishKinds,requiredWishKinds,wishRevision,sameName} from './wishCoverage.js';
@@ -21,15 +22,16 @@ import {applicationItineraries,APPLICATION_SELECTION_LIMITATION} from './applica
 import {WATERFALL_APPROACH_KIND,waterfallApproachOffset} from './waterfallApproach.js';
 
 const QUALITY_REVIEW_UNAVAILABLE_LIMITATION='The route was measured and checked against available evidence. The planning review of the full request was unavailable.';
-const WEB_RESEARCH_LIMITATION=Object.freeze({
-  en:'Web sources could not be verified. This route is based on map data and GraphHopper routing.',
-  de:'Webquellen konnten nicht bestätigt werden. Diese Route basiert auf Kartendaten und der Routenberechnung von GraphHopper.'
-});
-// Initial web research is off by default to save its paid search; say it was not checked, not that it failed.
-const WEB_RESEARCH_SKIPPED_LIMITATION=Object.freeze({
-  en:'Web sources were not checked for this route. It is based on map data and GraphHopper routing.',
-  de:'Für diese Route wurden keine Webquellen geprüft. Sie basiert auf Kartendaten und der Routenberechnung von GraphHopper.'
-});
+// A skipped search is distinct from a failed lookup.
+function webResearchLimitation(locale, skipped, provider) {
+  const name = routingName(provider);
+  if (locale === 'de') {
+    const status = skipped ? 'Für diese Route wurden keine Webquellen geprüft. Sie' : 'Webquellen konnten nicht bestätigt werden. Diese Route';
+    return status + ' basiert auf Kartendaten und der Routenberechnung von ' + name + '.';
+  }
+  const status = skipped ? 'Web sources were not checked for this route. It' : 'Web sources could not be verified. This route';
+  return status + ' is based on map data and ' + name + ' routing.';
+}
 const OPTIONAL_WEB_ERRORS=new Set(['web_research_unverified','provider_unavailable','invalid_response',
   'invalid_content_type','redirect_rejected','response_too_large','timed_out']);
 const SAFETY_FINISHES=new Set(['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','SPII','RECITATION']);
@@ -58,7 +60,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   let timedOut=false,sourceUnavailable=false,finished=false,fallbackActive=false,webResearch=null;
   let initialWebFailure=null,loopRecoveryUsed=false,toolArgumentRepairUsed=false;
   const publicWeb=web=>web?{webResearch:web}:initialWebFailure?{webResearchStatus:'unavailable'}:{};
-  const routeLimitations=measured=>[...(measured.limitations??[]),...(initialWebFailure?[(initialWebFailure.privatePlannerReason==='interactive_web_research_disabled'?WEB_RESEARCH_SKIPPED_LIMITATION:WEB_RESEARCH_LIMITATION)[request.locale==='de'?'de':'en']]:[])];
+  const routeLimitations=measured=>{
+    const limitations=[...(measured.limitations??[])];
+    if(initialWebFailure)limitations.push(webResearchLimitation(request.locale,
+      initialWebFailure.privatePlannerReason==='interactive_web_research_disabled',measured.geometryProvider));
+    return limitations;
+  };
   const loop=request.intent.routeType==='loop';
   const footLoop=loop&&['hiking','trailRunning'].includes(request.intent.activityType);
   const focusWaterfall=footLoop&&requestedWishKinds(request).includes('waterfall');
@@ -491,6 +498,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         catch{continue;}
         const path=measured?.path?.points?.coordinates;
         if(measured?.accepted!==true||!Array.isArray(path)||path.length<2||!measured.statistics)continue;
+        if((measured.geometryProvider??'graphhopper')!==(primary.geometryProvider??'graphhopper'))continue;
         // Only the area whose sources were already checked; no extra lookups.
         if(!containsBounds(conditionSnapshot.area,boundsFor(path.map(p=>({longitude:p[0],latitude:p[1]})))))continue;
         const stops=candidate.stops.filter(p=>p.routingRole!=='shaping').map(p=>selected.find(s=>carried.has(s.id)&&s.id===p.id)??places.get(p.id));
@@ -513,12 +521,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     return {labels:labels.primary,alternatives:items.map((item,i)=>{
       const m=item.measured;
       return {variantId:`variant-${i+1}`,kind:item.kind,labels:labels.variants[i],accepted:true,qualityReviewed:false,reviewState:'geometry_checked',
-        geometryProvider:'graphhopper',statistics:m.statistics,path:m.path,
+        geometryProvider:m.geometryProvider??'graphhopper',statistics:m.statistics,path:m.path,
         stopVisits:(m.stopVisits??[]).filter(v=>item.stops.some(p=>p.id===v.placeId)),
         places:item.stops.map(place=>{const {routingTargets,...access}=place.access??{};
           return {...structuredClone(place),...(place.access?{access}:{}),photo:completedMedia.get(place.id)?.photo??null};}),
         localConditions:item.localConditions,wishCoverage:publicWishCoverage(item.coverage),
-        limitations:[...(m.limitations??[]),VARIANT_REVIEW_LIMITATION],...(typeof m.explanation==='string'?{explanation:m.explanation}:{})};
+        limitations:[...(m.limitations??[]),variantReviewLimitation(m.geometryProvider)],...(typeof m.explanation==='string'?{explanation:m.explanation}:{})};
     })};
   };
   const unavailable={error:'source_temporarily_unavailable',instruction:'No further map lookups are available for this request. Inspect the already returned evidence and route discovered IDs if they satisfy the request. Never invent a missing place.'};
@@ -591,14 +599,14 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       active();
       const refreshed=measured.path?.points?.coordinates?conditionsForRoute(measured.path.points.coordinates,selected):measured.localConditions;
       if(refreshed.blockingNoticeIds.length)continue;
-      const guideFacts=buildGuideFacts({request,coverage,path:measured.path,statistics:measured.statistics,selectedPlaces:sourcedPlaces,
+      const guideFacts=buildGuideFacts({request,coverage,geometryProvider:measured.geometryProvider,path:measured.path,statistics:measured.statistics,selectedPlaces:sourcedPlaces,
         places:[...places.values()],localConditions:refreshed,placeEvidence});
       const told=guideFacts?routeGuide(guideFacts,null):null;
       const km=(measured.statistics.distanceMeters/1000).toFixed(1),target=request.intent.targetDistanceKm;
       return {...measured,routeId,places:sourcedPlaces,localConditions:refreshed,
         limitations:[...routeLimitations(measured),APPLICATION_SELECTION_LIMITATION],
         explanation:'Wanderful selected and ordered sourced places because the planning assistant could not finish. '+
-          (target==null?'GraphHopper calculated the route.':`GraphHopper measured ${km} km against your requested ${target} km.`),
+          (target==null?`${routingName(measured.geometryProvider)} calculated the route.`:`${routingName(measured.geometryProvider)} measured ${km} km against your requested ${target} km.`),
         ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(null,{statistics:measured.statistics,coverage,request,guide:told?.guide??null})}:{}),
         ...(told?{guide:told.guide}:{}),
         wishCoverage:publicWishCoverage(coverage),
@@ -1126,7 +1134,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               if(refreshed.blockingNoticeIds.length)fail('active_official_restriction');
               // The guide story from the closed fact pack. An optional model may only
               // reword it; any failure, timeout or doubt keeps the application text.
-              const guideFacts=buildGuideFacts({request,coverage,path:measured.path,statistics:measured.statistics,selectedPlaces:sourcedPlaces,
+              const guideFacts=buildGuideFacts({request,coverage,geometryProvider:measured.geometryProvider,path:measured.path,statistics:measured.statistics,selectedPlaces:sourcedPlaces,
                 places:[...places.values()],localConditions:refreshed,placeEvidence});
               let narration=null;
               if(guideFacts&&typeof deps.narrateGuide==='function'&&!deps.callBudget&&deadlineAt-now()>GUIDE_LIMITS.narrationReserveMs) {
@@ -1153,7 +1161,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 ...publicWeb(finalWeb),
                 ...(initialWebFailure||qualityFallback&&!qualityReview?{limitations:[...routeLimitations(measured),
                   ...(qualityFallback&&!qualityReview?[QUALITY_REVIEW_UNAVAILABLE_LIMITATION]:[])]}:{}),
-                ...(call===coverageSelection?{explanation:'Wanderful selected these sourced stops. GraphHopper calculated the route.'}:{}),
+                ...(call===coverageSelection?{explanation:`Wanderful selected these sourced stops. ${routingName(measured.geometryProvider)} calculated the route.`}:{}),
                 plannerSource:call===coverageSelection?'application_selection':'gemini_tools',counts:{...counts},...(variants??{})};
             } else {
               reviewReserved=false; // Rejected geometry did not consume its held quality turn.
@@ -1201,11 +1209,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 ...(Number.isFinite(target)&&target>0?{requestedDistanceMeters:target*1000,
                   acceptedDistanceRangeMeters:{minimum:target*800,maximum:target*1300}}:{}),
                 revisionInstruction:(backtrackingEvidence?'The rejected candidate also exceeds the measured backtracking limit. Repair both the waypoint issue (if reported) and the shared return path in the same correction. Choose a different sourced spatial circuit; simply reversing the same itinerary does not remove shared paths. This measurement is not evidence that any stop was reached. ':'')+(unreachable.size
-                  ?'Repair the previous candidate within the requested distance and all hard constraints. Preserve every requiredPlaceId. Replace or omit an optional failed stop if the remaining itinerary still satisfies the request; a replacement is not mandatory. '+(loopSelection?'For this loop, a deletion-only start-single-survivor-start correction has no separate return-side shaping point: use circuitSelection and existing source records to preserve a loop before routing. ':'')+'Compare the rejected candidate length, requested distance, and sourced spatial hints before adding a detour. Unverified stops are candidates, not confirmed visits. Prefer nearby evidenced alternatives over a complete redesign; do not repeat a failed ID or shift source coordinates. Candidate length is not proof of acceptable geometry, access or safety; GraphHopper must validate the correction.'
+                  ?'Repair the previous candidate within the requested distance and all hard constraints. Preserve every requiredPlaceId. Replace or omit an optional failed stop if the remaining itinerary still satisfies the request; a replacement is not mandatory. '+(loopSelection?'For this loop, a deletion-only start-single-survivor-start correction has no separate return-side shaping point: use circuitSelection and existing source records to preserve a loop before routing. ':'')+'Compare the rejected candidate length, requested distance, and sourced spatial hints before adding a detour. Unverified stops are candidates, not confirmed visits. Prefer nearby evidenced alternatives over a complete redesign; do not repeat a failed ID or shift source coordinates. Candidate length is not proof of acceptable geometry, access or safety; the routing service must validate the correction.'
                   :measured.reasonCode==='soft_distance_deviation'
                     ?'Adjust this measured itinerary toward the requested distance: add a discovered stop if too short, or remove/replace a distant stop if too long. Keep useful reached stops. Use IDs from the complete discovered records.'
                     :measured.reasonCode==='excessive_backtracking'
-                      ?'Choose a different spatial circuit using the already discovered source places. Replace or reorder corridor stops so the return follows a different plausible side of the loop. Simply reversing the same itinerary does not remove shared paths. Coordinates are selection hints, not verified connections; GraphHopper must measure the revised route. Preserve hard limits and all validation thresholds.'
+                      ?'Choose a different spatial circuit using the already discovered source places. Replace or reorder corridor stops so the return follows a different plausible side of the loop. Simply reversing the same itinerary does not remove shared paths. Coordinates are selection hints, not verified connections; the routing service must measure the revised route. Preserve hard limits and all validation thresholds.'
                       :'Revise the itinerary using the reported evidence. Never relax route validation.')};
             }
           }

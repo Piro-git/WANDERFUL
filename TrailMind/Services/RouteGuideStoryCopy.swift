@@ -12,6 +12,7 @@ extension RouteLocalizedCopy {
         let names = story.providers.compactMap { provider -> String? in
             switch provider {
             case "graphhopper": "GraphHopper"
+            case "openrouteservice": "openrouteservice"
             case "openstreetmap": "OpenStreetMap"
             case "wikidata": "Wikidata"
             case "geoapify": "Geoapify"

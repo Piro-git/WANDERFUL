@@ -27,7 +27,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
         XCTAssertTrue(client.contains("api/llm-plan-route"))
         let detail = try dataFlowDetail(id: "about.data.promptParsing")
         XCTAssertEqual(detail, TrailMindAboutContent.releasePromptParsingDetail)
-        for recipient in ["backend", "Google Gemini", "GraphHopper"] {
+        for recipient in ["backend", "Google Gemini", "GraphHopper", "openrouteservice", "HeiGIT", "Geoapify"] {
             XCTAssertTrue(detail.contains(recipient))
             XCTAssertTrue(TrailMindAboutContent.onlinePlanningPermissionDetail.contains(recipient))
         }
@@ -124,7 +124,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
 
         XCTAssertEqual(
             try dataFlowDetail(id: "about.data.routing"),
-            "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which asks GraphHopper to calculate the route."
+            "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which selects GraphHopper, openrouteservice by HeiGIT or Geoapify for routing."
         )
     }
 

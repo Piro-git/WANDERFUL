@@ -187,6 +187,34 @@ final class ResearchRouteVariantTests: XCTestCase {
         XCTAssertNotEqual(RouteThumbnailService.cacheKey(for: route), RouteThumbnailService.cacheKey(for: result.suggestion.route))
     }
 
+    func testHikingVariantsKeepTheirProviderAcrossSaveAndRejectMixedSources() async throws {
+        for provider in [RouteProviderIdentity.openRouteService, .geoapify] {
+            let result = try mutate { route in
+                route["geometryProvider"] = provider.rawValue
+                var entries = route["alternatives"] as! [[String: Any]]
+                entries[1]["geometryProvider"] = provider.rawValue
+                route["alternatives"] = entries
+            }
+            XCTAssertEqual(result.alternatives.count, 1)
+            let selected = try XCTUnwrap(result.alternatives.first?.route)
+            XCTAssertEqual(selected.researchVariant?.variantId, "variant-2")
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            _ = try await LocalSavedRouteStore(directoryURL: directory).save(selected, at: WikidataPlanningFixture.now)
+            let reopened = try await LocalSavedRouteStore(directoryURL: directory).load()
+            let restored = try XCTUnwrap(reopened.snapshots.first?.route)
+            XCTAssertEqual(restored.provenance, selected.provenance)
+            XCTAssertEqual(restored.researchVariant?.geometryProvider, provider)
+            XCTAssertTrue(restored.isVerifiedRoutedResult)
+            let data = try await DefaultGPXService().encodedGPX(for: restored)
+            let xml = String(decoding: data, as: UTF8.self)
+            XCTAssertTrue(xml.contains("<src>"))
+            XCTAssertTrue(xml.contains(provider.displayName))
+            XCTAssertTrue(xml.contains("OpenStreetMap contributors"))
+            XCTAssertFalse(xml.contains("GraphHopper"))
+        }
+    }
+
     func testSaveAndReopenSelectedVariantPreservesItsIdentityEvidenceAndDisclosure() async throws {
         let routes = try validate(envelope()).suggestions.map(\.route)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
