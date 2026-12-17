@@ -70,7 +70,10 @@ file before editing. Main may not include this unfinished task yet.
   `docs/release/APP_STORE_SUBMISSION_V1.md` → Subscription fields. Prices: USD base,
   Apple equalization everywhere (owner chose EUR 44.99 / 6.99 over 39.99 / 5.99).
   Verified by a separate read.
+- Superwall (2026-12-17, at the owner's request, through the local CLI session):
+  app 52425 bundle ID changed from `com.trailmind.app` to `app.getwanderful.ios`
+  (no SDK devices reported), API key `6DG8XQAZ2Q` saved and accepted by Apple, and
+  Apple's production and sandbox server notification URLs set to this app's Superwall
+  URL (verified `already_set` / `this_app`). Revenue provider left unset.
 - Open: review screenshots (TestFlight), Small Business Program enrollment (owner),
-  Superwall: app 52425 still has bundle ID `com.trailmind.app`; owner runs
-  `superwall apps update` and `superwall asc keys create api_key --key-file …`
-  locally (Superwall's tooling must not handle the `.p8` for them).
+  Superwall In-App Purchase key (`purchase_key`) not yet saved.
