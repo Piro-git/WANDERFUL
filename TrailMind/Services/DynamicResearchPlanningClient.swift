@@ -673,6 +673,15 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 route.routeStays = evidence
             }
         }
+        if request.activityType == .hiking {
+            if request.routeType == .multiDay {
+                route.hikingDayCount = context.understanding?.requestedDays ?? 2
+            }
+            if let raw = result["trailLines"] as? [Any], raw.count <= 48,
+               let lines = try? JSONDecoder().decode([MappedTrailLine].self, from: JSONSerialization.data(withJSONObject: raw)) {
+                route.mappedTrailLines = MappedTrailLine.checked(lines, now: now)
+            }
+        }
         route.dynamicResearchStops = stops
         if let raw = result["wishCoverage"] as? [String: Any],
            let coverage = try? JSONDecoder().decode(RouteWishCoverage.self, from: JSONSerialization.data(withJSONObject: raw)),

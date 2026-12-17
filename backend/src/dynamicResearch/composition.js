@@ -117,6 +117,8 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
   let accessOutage=false;
+  const trailLines=new Map();
+  const nearby=createNearbyAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // The private verification lanes retain their protocol and time allowances.
   return {
     ...(callBudget?{callBudget}:{}),
@@ -134,13 +136,14 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
       // refusing or overloaded, access stays explicitly unknown instead of
       // failing a plan whose places came from the self-hosted copy.
       // After an outage in this request, later checks stay unknown without another wait.
-      try{checked=mapped.length&&!accessOutage&&sources.state()!=='named_fallback'?await access({...input,places:mapped},options):[];}
+      try{checked=mapped.length&&!accessOutage&&sources.state()!=='named_fallback'?await access({...input,places:mapped},{...options,trailLines}):[];}
       catch(error){if(options?.signal?.aborted||!isAccessOutage(error))throw error;accessOutage=true;}
       return input.places.map(p=>checked.find(c=>c.placeId===p.id)??unknownAccess(p,'source_unavailable'));
     },
     // Junctions around stops that are not on a mapped path, for loop shaping only.
     // Outages are tolerated by the planner; the itinerary is then routed as before.
-    nearbyAccess:createNearbyAccessLookup({fetchImpl,userAgent,cache:overpassCache}),
+    trailLines,
+    nearbyAccess:(input,options)=>nearby(input,{...options,trailLines}),
     accessSourceState:()=>accessOutage?'unavailable':'available',
     conditions:createConditionLookup({fetchImpl,userAgent}),
     reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
