@@ -97,6 +97,7 @@ struct LocationQueryContext: Hashable, Sendable {
     let requestedField: IntentMissingField
     let preferredCoordinate: Coordinate?
     let explicitlyRequestsNearby: Bool
+    let requiresAccessibleStart: Bool
 
     init(
         originalQuery: String,
@@ -106,7 +107,8 @@ struct LocationQueryContext: Hashable, Sendable {
         activityType: ActivityType,
         requestedField: IntentMissingField,
         preferredCoordinate: Coordinate? = nil,
-        explicitlyRequestsNearby: Bool = false
+        explicitlyRequestsNearby: Bool = false,
+        requiresAccessibleStart: Bool = false
     ) {
         self.originalQuery = originalQuery
         self.originalPrompt = originalPrompt
@@ -116,6 +118,7 @@ struct LocationQueryContext: Hashable, Sendable {
         self.requestedField = requestedField
         self.preferredCoordinate = preferredCoordinate
         self.explicitlyRequestsNearby = explicitlyRequestsNearby
+        self.requiresAccessibleStart = requiresAccessibleStart
     }
 
     var explicitCountryCode: String? {
@@ -615,6 +618,13 @@ final class LocationResolutionService: LocationResolving {
         do {
             let candidates = try await provider.candidates(for: context)
             try Task.checkCancellation()
+            if let search = provider as? any HikingStartProviding,
+               let entry = try await HikingStartSearch.resolve(context, candidates: candidates, using: search) {
+                try Task.checkCancellation()
+                // A failed lookup or ambiguous entrance may be transient.
+                if case .resolved = entry { cache[context] = entry }
+                return entry
+            }
             let resolution = LocationResolutionPolicy.resolve(context: context, candidates: candidates)
             cache[context] = resolution
             return resolution

@@ -128,7 +128,10 @@ final class NativeGeocodingService: GeocodingService, LocationCandidateProviding
             let mapItems = try await search.start().mapItems
             try Task.checkCancellation()
             var candidates = mapItems.enumerated().map { index, mapItem in
-                Self.candidate(from: mapItem, query: cleanQuery, providerRank: index)
+                Self.candidate(
+                    from: mapItem, query: cleanQuery, providerRank: index,
+                    detectHikingArea: context.isHikingLoopStart
+                )
             }
             if let preferredCoordinate = context.preferredCoordinate,
                Self.shouldPreferNearbyResults(for: cleanQuery, near: preferredCoordinate) {
@@ -251,14 +254,17 @@ final class NativeGeocodingService: GeocodingService, LocationCandidateProviding
         return [
             LocationLanguageContext.normalizedWords(context.originalQuery),
             context.explicitCountryCode ?? "none",
-            coordinateKey
+            coordinateKey,
+            context.isHikingLoopStart ? "hikingArea" : "place"
         ].joined(separator: "|")
     }
 
-    private static func candidate(
+    static func candidate(
         from mapItem: MKMapItem,
         query: String,
-        providerRank: Int
+        providerRank: Int,
+        detectHikingArea: Bool = false,
+        kind: LocationSemanticKind? = nil
     ) -> LocationCandidate {
         let location = mapItem.location
         let coordinate = Coordinate(
@@ -278,11 +284,14 @@ final class NativeGeocodingService: GeocodingService, LocationCandidateProviding
             cityContext == nil ? country : nil
         ]
         let displayName = deduplicatedComponents(components).joined(separator: ", ")
-        let semanticKind = LocationSemanticClassifier.classify(
+        let area = detectHikingArea && HikingStartSearch.isArea(
+            name: name, locality: locality, category: mapItem.pointOfInterestCategory
+        )
+        let semanticKind = kind ?? (area ? .park : LocationSemanticClassifier.classify(
             query: query,
             hasLocality: locality != nil,
             hasAreaOfInterest: mapItem.pointOfInterestCategory != nil
-        )
+        ))
         let stableCoordinate = String(format: "%.5f,%.5f", coordinate.latitude, coordinate.longitude)
         return LocationCandidate(
             id: "apple:\(stableCoordinate):\(LocationLanguageContext.normalizedWords(displayName))",
