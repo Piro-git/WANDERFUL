@@ -100,8 +100,55 @@ function shapeScore(anchor,stops,target) {
   // claimed walking distance, connectivity test or positive visit measurement.
   return {perimeter,score:area/Math.max(perimeter**2,1)-(target?Math.abs(perimeter-target*0.7)/target*0.1:0)};
 }
+export function allowsJunctionLoop(request) {
+  const {intent,understanding}=request;
+  return request.allowJunctionLoop===true&&intent.activityType==='hiking'&&intent.routeType==='loop'&&
+    Number.isFinite(intent.targetDistanceKm)&&intent.targetDistanceKm>=2&&intent.targetDistanceKm<=20&&
+    prefersTrailWays(request)&&!!understanding&&!understanding.mustVisitPlaces?.length&&!understanding.namedTrails?.length&&
+    !understanding.requiredWishKinds?.length&&!requestedWishKinds(request).length;
+}
+
+// A loop without named stops needs two independent turns. Keep a bounded
+// sample across directions before scoring pairs, even in a dense path network.
+// Chords only rank proposals. The normal router measures and checks every leg.
+export function junctionCircuits(request,shapingPlaces) {
+  const {anchor,intent}=request,target=intent.targetDistanceKm*1000;
+  if(!allowsJunctionLoop(request))return [];
+  const sectors=Array.from({length:16},()=>[]);
+  for(const p of shapingPlaces) {
+    if(!p.trailJunction)continue;
+    const d=distanceMeters(anchor,p.coordinate);
+    if(d<target*0.14||d>target*0.36)continue;
+    const east=((p.coordinate.longitude-anchor.longitude+540)%360-180)*Math.cos(anchor.latitude*Math.PI/180);
+    const bearing=Math.atan2(east,p.coordinate.latitude-anchor.latitude);
+    const sector=sectors[Math.floor((bearing/Math.PI+1)*8)%16];
+    sector.push({p,error:Math.abs(d-target*0.25)});
+  }
+  const sample=sectors.flatMap(list=>list.sort((a,b)=>a.error-b.error||a.p.id.localeCompare(b.p.id)).slice(0,3).map(x=>x.p));
+  const maximum=(request.constraints?.maximumDistanceKm??Infinity)*1000;
+  // Local density of other independent junctions favours trail networks
+  // with options to return a different way. It is not a forest measurement.
+  const density=new Map(sample.map(p=>[p,shapingPlaces.filter(q=>q.trailJunction&&
+    distanceMeters(p.coordinate,q.coordinate)<Math.min(500,target*0.09)).length]));
+  const pairs=[];
+  for(const [i,a] of sample.entries())for(const b of sample.slice(i+1)) {
+    const stops=[a,b],{score,perimeter}=shapeScore(anchor,stops,target);
+    if(perimeter>maximum||perimeter<target*0.55||perimeter>target*0.92||score<0.022)continue;
+    pairs.push({stops,score:score+Math.min(density.get(a),density.get(b),40)*0.003,key:keyOf(stops),shaped:true});
+  }
+  pairs.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key));
+  // Try a different corridor before spending a reservation on a near duplicate.
+  const distinct=[];
+  for(const pair of pairs) {
+    if(distinct.every(other=>pair.stops.some(p=>other.stops.every(q=>distanceMeters(p.coordinate,q.coordinate)>target*0.09))))distinct.push(pair);
+    if(distinct.length===CIRCUIT_LIMITS.candidates)break;
+  }
+  return distinct;
+}
+
 export function buildCircuitCandidates({request,places,shapingPlaces,failedIds=new Set()}) {
   const primary=places.filter(p=>!failedIds.has(p.id));
+  if(!places.length)return junctionCircuits(request,shapingPlaces.filter(p=>!failedIds.has(p.id)));
   if(!primary.length)return [];
   const target=request.intent.targetDistanceKm*1000;
   const maximum=request.constraints?.maximumDistanceKm==null?null:request.constraints.maximumDistanceKm*1000;
@@ -228,9 +275,12 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
   return async({request,places,registeredPlaces,requiredPlaceIds=[]},{signal,reserveCandidate,remainingCandidates,attemptedKeys=new Set(),onCandidate}={})=>{
     if(typeof reserveCandidate!=='function'||!Number.isInteger(remainingCandidates)||remainingCandidates<1)throw new TypeError('invalid_circuit_budget');
     const shaping=circuitShapingPlaces(registeredPlaces,request.intent.activityType);
+    if(!places.length&&request.intent.routeType==='loop'&&(!shaping.length||requiredPlaceIds.length))
+      return {accepted:false,reasonCode:'loop_circuit_unavailable'};
     const failed=new Set(),attempts=[],required=new Set(requiredPlaceIds);
     const proposedIds=new Set(places.map(p=>p.id));
-    const limit=Math.min(CIRCUIT_LIMITS.candidates,remainingCandidates);
+    const automatic=request.intent.routeType==='loop'&&!places.length;
+    const limit=Math.min(CIRCUIT_LIMITS.candidates,remainingCandidates-(automatic?CIRCUIT_LIMITS.reservedRouteCalls:0));
     let last={accepted:false,reasonCode:'loop_circuit_unavailable'},best=null;
     const accept=(measured,candidate)=>{
       const stops=candidate.stops.filter(p=>p.routingRole!=='shaping');
@@ -240,7 +290,8 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         const {waterfallApproach,...point}=stop;
         return waterfallApproach?[{selectedId:selectedId(stop),point}]:[];
       });
-      return {...measured,stopVisits:measured.stopVisits.filter(v=>stops.some(p=>p.id===v.placeId)),selectedPlaceIds,
+      return {...measured,...(automatic?{junctionLoop:true,explanation:'Wanderful selected two mapped trail junctions for this loop.'}:{}),
+        stopVisits:measured.stopVisits.filter(v=>stops.some(p=>p.id===v.placeId)),selectedPlaceIds,
         ...(approachPlaces.length?{approachPlaces}:{}),
         circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,
           omittedPlaceIds:places.filter(p=>failed.has(p.id)&&!selectedPlaceIds.includes(p.id)).map(p=>p.id),
@@ -393,6 +444,10 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         // tried against retracing must retrace clearly less and be no worse otherwise.
         if(candidate.repeatRepair){if(lessRepeatedBikeCharacter(entry.character,best.character))best=entry;}
         else if(!best||betterCharacter(entry.character,best.character))best=entry;
+        // With no named stops to reach, even a moderate amount of retracing
+        // is worth comparing against one more corridor. Keep the first route
+        // if the extra attempt fails. The automatic limit already holds two calls.
+        if(automatic&&used===1&&used<limit&&best.character.repeat>0.10)continue;
         if(loop&&ride&&!shaping.length&&characterWeaknesses(best.character).includes('repeat')) {
           repeatRepairs??=repeatRepairCandidates(request,candidate.stops,required);
           const next=nextRepeatRepair();
