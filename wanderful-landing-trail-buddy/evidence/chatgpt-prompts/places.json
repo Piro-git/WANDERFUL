@@ -1,0 +1,130 @@
+{
+ "Bahnhof Titisee": {
+  "lon": 8.1555716,
+  "lat": 47.903354,
+  "osm": "node/4241577676",
+  "name": "Titisee, Parkstraße, Titisee, Titisee-Neustadt, VVG der Stadt Titisee-Neustadt, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, 79822, Deutschland"
+ },
+ "Bahnhof Berchtesgaden": {
+  "lon": 12.9997241,
+  "lat": 47.626717,
+  "osm": "node/3261599953",
+  "name": "Berchtesgaden Hauptbahnhof, Bahnhofplatz, Untersalzberg II, Mitterbach, Berchtesgaden, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "Hathersage railway station": {
+  "lon": -1.6533922,
+  "lat": 53.3270697,
+  "osm": "node/7435704624",
+  "name": "Hathersage (Railway Station), Station Approach, Hathersage Booths, Hathersage, Derbyshire Dales, Derbyshire, East Midlands, England, S32 1BF, United Kingdom"
+ },
+ "Betws-y-Coed railway station": {
+  "lon": -3.800542,
+  "lat": 53.092687,
+  "osm": "node/3510166604",
+  "name": "Betws-y-Coed, Betws Y Coed Station Footbridge, Betws-y-coed, Conwy, Cymru / Wales, LL24 0AE, United Kingdom"
+ },
+ "Hochfirstschanze": {
+  "lon": 8.217836,
+  "lat": 47.9036013,
+  "osm": "way/161584316",
+  "name": "Skisprungstadion Hochfirstschanze, Bockhalde, Neustadt, Titisee-Neustadt, VVG der Stadt Titisee-Neustadt, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, 79822, Deutschland"
+ },
+ "Hochfirst, Titisee-Neustadt": {
+  "lon": 8.1843711,
+  "lat": 47.9011606,
+  "osm": "node/391237974",
+  "name": "Hochfirst, Auf dem Hochfirst, Neustadt, Titisee-Neustadt, VVG der Stadt Titisee-Neustadt, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, 79822, Deutschland"
+ },
+ "Jostal, Titisee-Neustadt": {
+  "lon": 8.1600599,
+  "lat": 47.9550507,
+  "osm": "node/2011030912",
+  "name": "Jostal, Titisee, Titisee-Neustadt, VVG der Stadt Titisee-Neustadt, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, 79822, Deutschland"
+ },
+ "Strandbad Titisee": {
+  "lon": 8.1493138,
+  "lat": 47.9006442,
+  "osm": "way/39225051",
+  "name": "Strandbadstraße, Titisee, Titisee-Neustadt, VVG der Stadt Titisee-Neustadt, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, 79822, Deutschland"
+ },
+ "Parkplatz Königssee, Schönau am Königssee": {
+  "lon": 12.9895294,
+  "lat": 47.5918189,
+  "osm": "way/23631323",
+  "name": "Königssee, Seestraße, Königssee, Schönau am Königssee, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "Malerwinkel, Schönau am Königssee": {
+  "lon": 12.9927764,
+  "lat": 47.5827685,
+  "osm": "node/475569754",
+  "name": "Malerwinkel, Rundweg Malerwinkel, Königssee, Schönau am Königssee, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "Berchtesgaden Hauptbahnhof": {
+  "lon": 12.9997241,
+  "lat": 47.626717,
+  "osm": "node/3261599953",
+  "name": "Berchtesgaden Hauptbahnhof, Bahnhofplatz, Untersalzberg II, Mitterbach, Berchtesgaden, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "Haus der Berge, Berchtesgaden": {
+  "lon": 12.9919942,
+  "lat": 47.6266798,
+  "osm": "node/8959510741",
+  "name": "Haus der Berge, Hanielstraße, Mitterbach, Berchtesgaden, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "Pfarrkirche, Schönau am Königssee": null,
+ "Seelände, Schönau am Königssee": {
+  "lon": 12.9888353,
+  "lat": 47.5880308,
+  "osm": "node/21635071",
+  "name": "Königssee Seelände, Steg 1, Königssee, Schönau am Königssee, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "St Michael and All Angels, Hathersage": null,
+ "North Lees Hall": {
+  "lon": -2.4592524,
+  "lat": 54.983152,
+  "osm": "way/782033044",
+  "name": "Lees Hall, Haltwhistle, Northumberland, North East, England, United Kingdom"
+ },
+ "High Neb": {
+  "lon": -1.658595,
+  "lat": 53.3645071,
+  "osm": "node/2587189074",
+  "name": "High Neb, Sheffield, South Yorkshire, England, United Kingdom"
+ },
+ "Hathersage Booths": {
+  "lon": -1.6402674,
+  "lat": 53.3243245,
+  "osm": "node/1832292573",
+  "name": "Hathersage Booths, Hathersage, Derbyshire Dales, Derbyshire, East Midlands, England, S32 1DA, United Kingdom"
+ },
+ "Moorseats": {
+  "lon": -1.6441734,
+  "lat": 53.3375503,
+  "osm": "way/274851612",
+  "name": "Moorseats Hall, Hathersage, Derbyshire Dales, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Miners Bridge, Betws-y-Coed": {
+  "lon": -3.8235825,
+  "lat": 53.0955743,
+  "osm": "way/1064411904",
+  "name": "Miners' Bridge, Betws-y-coed, Conwy, Cymru / Wales, LL24 0DA, United Kingdom"
+ },
+ "Llyn Elsi": {
+  "lon": -3.8178938,
+  "lat": 53.0800008,
+  "osm": "relation/3837164",
+  "name": "Llyn Elsi, Rhiwddolion, Betws-y-coed, Conwy, Cymru / Wales, United Kingdom"
+ },
+ "Pont-y-Pair, Betws-y-Coed": {
+  "lon": -3.8064993,
+  "lat": 53.0936335,
+  "osm": "node/3200039580",
+  "name": "Pont-y-Pair (after), Ffordd Caergybi, Betws-y-coed, Conwy, Cymru / Wales, LL24 0BN, United Kingdom"
+ },
+ "St Michael's Church, Betws-y-Coed": {
+  "lon": -3.7993803,
+  "lat": 53.0926397,
+  "osm": "node/1303944058",
+  "name": "St Michael's Church, Sappers suspension bridge, Betws-y-coed, Conwy, Cymru / Wales, LL24 0AL, United Kingdom"
+ }
+}
