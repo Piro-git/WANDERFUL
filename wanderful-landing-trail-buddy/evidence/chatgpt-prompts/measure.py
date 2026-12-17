@@ -8,6 +8,8 @@
 The rules are fixed in prompts.json ("rules"), before the first run. Tolerances and the walking-time rule are the
 ones of ../ai-route-check/measure.py: distance within 15 %, climb within 25 % or 50 m; walking time by the German
 Alpine Club rule (4 km/h, 300 m up and 500 m down per hour, larger part plus half the smaller).
+A stop marked 'approx' has no OSM feature with exactly its name; it is placed at the feature named in waypoints.json
+(a path or hamlet of the same name) and listed in results.json.
 Distances and climbs are calculated on OpenStreetMap paths, not walked.
 """
 import json
@@ -126,11 +128,13 @@ for answer in answers:
     row = {'id': answer['id'], 'assistant': answer['assistant'], 'wish': answer['wish'],
            'prompt': answer['id'].split('.')[0].rsplit('-', 1)[1], 'claim': claim, 'stops': len(answer['stops']),
            'not_found': [s['name'] for s in groups['not_found']], 'not_nearby': [s['name'] for s in groups['not_nearby']],
-           'vague': [s['name'] for s in groups['vague']]}
-    if answer.get('no_route'):
-        row.update(verdict='no route to check', no_route=answer['no_route'])
+           'vague': [s['name'] for s in groups['vague']],
+           'approx': [s['name'] for s in groups['routed'] if s.get('approx')]}
+    if answer.get('no_route') or not answer['stops']:
+        reason = answer.get('no_route') or answer['unclear']
+        row.update(verdict='no route to check' if answer.get('no_route') else 'unclear', reason=reason)
         results.append(row)
-        print(f"{answer['id']:34} no route: {answer['no_route']}")
+        print(f"{answer['id']:34} {row['verdict']}: {reason}")
         continue
     measured = []
     for suffix in PROFILES.values():

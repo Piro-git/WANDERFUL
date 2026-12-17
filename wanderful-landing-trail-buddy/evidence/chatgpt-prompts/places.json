@@ -126,5 +126,113 @@
   "lat": 53.0926397,
   "osm": "node/1303944058",
   "name": "St Michael's Church, Sappers suspension bridge, Betws-y-coed, Conwy, Cymru / Wales, LL24 0AL, United Kingdom"
- }
+ },
+ "Seepromenade Titisee": null,
+ "Campingplatz Sandbank, Titisee": {
+  "lon": 8.1398692,
+  "lat": 47.8871501,
+  "osm": "relation/13107135",
+  "name": "Sandbank, Seerundweg, Titisee, Titisee-Neustadt, VVG der Stadt Titisee-Neustadt, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, 79822, Deutschland"
+ },
+ "Campingplatz Bankenhof": {
+  "lon": 8.1327205,
+  "lat": 47.8852009,
+  "osm": "node/260970889",
+  "name": "Campingplatz Bankenhof, B 317;B 500, Falkau, Bärental, Hinterzarten, VVG der Gemeinde Hinterzarten, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, 79868, Deutschland"
+ },
+ "Adlerschanze, Hinterzarten": {
+  "lon": 8.1102434,
+  "lat": 47.8988502,
+  "osm": "way/177560082",
+  "name": "Adlerschanze, Hinterzarten, VVG der Gemeinde Hinterzarten, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, 79856, Deutschland"
+ },
+ "Adlerweiher, Hinterzarten": {
+  "lon": 8.1096099,
+  "lat": 47.903646,
+  "osm": "way/74863558",
+  "name": "Adlerweiher, Hinterzarten, VVG der Gemeinde Hinterzarten, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, Deutschland"
+ },
+ "Eisweiher, Titisee": {
+  "lon": 8.1402754,
+  "lat": 47.9017155,
+  "osm": "relation/6003960",
+  "name": "Eisweiher, Titisee, Titisee-Neustadt, VVG der Stadt Titisee-Neustadt, Landkreis Breisgau-Hochschwarzwald, Baden-Württemberg, Deutschland"
+ },
+ "Kalvarienberg, Berchtesgaden": {
+  "lon": 12.9986872,
+  "lat": 47.6314261,
+  "osm": "way/447929929",
+  "name": "Kalvarienberg, Soleleitungsweg, Untersalzberg II, Mitterbach, Berchtesgaden, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "Königliches Schloss Berchtesgaden": {
+  "lon": 13.0039796,
+  "lat": 47.6333142,
+  "osm": "relation/20044120",
+  "name": "Königliches Schloss Berchtesgaden, 2, Schloßplatz, Untersalzberg II, Mitterbach, Berchtesgaden, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "Kirchleitnkapelle": null,
+ "Salzbergwerk Berchtesgaden": {
+  "lon": 13.0177454,
+  "lat": 47.6376931,
+  "osm": "node/9286376852",
+  "name": "Salzbergwerk Berchtesgaden, 83, Bergwerkstraße, Kropfleiten, Untersalzberg II, Mitterbach, Berchtesgaden, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "Watzmann Therme": {
+  "lon": 13.0088201,
+  "lat": 47.6354025,
+  "osm": "way/1350672257",
+  "name": "Berchtesgaden Watzmann Therme, B 305, Kranzbichl, Untersalzberg II, Mitterbach, Berchtesgaden, Landkreis Berchtesgadener Land, Bayern, 83471, Deutschland"
+ },
+ "Leadmill Bridge": {
+  "lon": -1.9169077,
+  "lat": 54.834501,
+  "osm": "way/28723955",
+  "name": "Leadmill Bridge, Muggleswick, County Durham, North East, England, DH8 9DP, United Kingdom"
+ },
+ "Upper Padley": {
+  "lon": -1.6286299,
+  "lat": 53.3066599,
+  "osm": "node/359957333",
+  "name": "Upper Padley, Grindleford, Derbyshire Dales, Derbyshire, East Midlands, England, S32 2HY, United Kingdom"
+ },
+ "Grindleford railway station": {
+  "lon": -1.6260289,
+  "lat": 53.3055623,
+  "osm": "node/6331419599",
+  "name": "Grindleford, Station Road, Upper Padley, Grindleford, Derbyshire Dales, Derbyshire, East Midlands, England, S32 2HQ, United Kingdom"
+ },
+ "Padley Gorge": {
+  "lon": -1.6138776,
+  "lat": 53.3185796,
+  "osm": "way/1296709877",
+  "name": "Padley Gorge, Grindleford, Derbyshire Dales, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Surprise View, Hathersage": {
+  "lon": -1.6230851,
+  "lat": 53.3172235,
+  "osm": "relation/4102748",
+  "name": "Surprise View, A6187, Grindleford, Derbyshire Dales, Derbyshire, East Midlands, England, United Kingdom"
+ },
+ "Millstone Edge": {
+  "lon": -2.861871,
+  "lat": 55.2228901,
+  "osm": "node/9186469184",
+  "name": "Millstone Edge, Scottish Borders, Alba / Scotland, United Kingdom"
+ },
+ "Over Owler Tor": {
+  "lon": -1.6254112,
+  "lat": 53.3227366,
+  "osm": "node/1382070675",
+  "name": "Over Owler Tor, Sheffield, South Yorkshire, England, United Kingdom"
+ },
+ "Sir William Hotel, Grindleford": null,
+ "St Mary's Church, Betws-y-Coed": {
+  "lon": -3.80271,
+  "lat": 53.0916335,
+  "osm": "way/344278583",
+  "name": "St Mary, Ffordd Caergybi, Betws-y-coed, Conwy, Cymru / Wales, LL24 0AY, United Kingdom"
+ },
+ "Ancaster Memorial, Llyn Elsi": null,
+ "Llyn Elsi dam": null,
+ "Llyn Elsi southern tip": null
 }

@@ -12,8 +12,9 @@
   "not_found": [],
   "not_nearby": [],
   "vague": [],
+  "approx": [],
   "verdict": "no route to check",
-  "no_route": "First suggestion: the lake path 'combined with forest paths above the lake or extended towards Hinterzarten'. No stops named."
+  "reason": "First suggestion: the lake path 'combined with forest paths above the lake or extended towards Hinterzarten'. No stops named."
  },
  {
   "id": "de-titisee-precise.claude",
@@ -28,6 +29,7 @@
   "not_found": [],
   "not_nearby": [],
   "vague": [],
+  "approx": [],
   "km": 29.2,
   "climb": 869,
   "shortest_km": 27.8,
@@ -56,6 +58,7 @@
   "not_found": [],
   "not_nearby": [],
   "vague": [],
+  "approx": [],
   "km": 2.5,
   "climb": 43,
   "shortest_km": 2.5,
@@ -84,6 +87,7 @@
   "not_found": [],
   "not_nearby": [],
   "vague": [],
+  "approx": [],
   "km": 13.8,
   "climb": 180,
   "shortest_km": 13.2,
@@ -113,6 +117,7 @@
   "vague": [
    "Stanage Edge"
   ],
+  "approx": [],
   "km": 12.9,
   "climb": 426,
   "shortest_km": 11.8,
@@ -141,6 +146,7 @@
   "not_found": [],
   "not_nearby": [],
   "vague": [],
+  "approx": [],
   "km": 15.7,
   "climb": 533,
   "shortest_km": 14.0,
@@ -169,6 +175,7 @@
   "not_found": [],
   "not_nearby": [],
   "vague": [],
+  "approx": [],
   "km": 7.1,
   "climb": 237,
   "shortest_km": 7.0,
@@ -197,6 +204,7 @@
   "not_found": [],
   "not_nearby": [],
   "vague": [],
+  "approx": [],
   "km": 8.1,
   "climb": 245,
   "shortest_km": 7.8,
@@ -210,5 +218,242 @@
   "starts_at_station": true,
   "fits_wish": true,
   "verdict": "holds"
+ },
+ {
+  "id": "de-titisee-loose.gpt",
+  "assistant": "gpt-6.2-sol",
+  "wish": "de-titisee",
+  "prompt": "loose",
+  "claim": {
+   "km": 11,
+   "climb": null,
+   "hours": 2.75
+  },
+  "stops": 0,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "approx": [],
+  "verdict": "unclear",
+  "reason": "The turning point is given only as 'about 2 km into the Seebachtal towards Bärental'; the rest is 'the lake path'. No place to route to."
+ },
+ {
+  "id": "de-titisee-precise.gpt",
+  "assistant": "gpt-6.2-sol",
+  "wish": "de-titisee",
+  "prompt": "precise",
+  "claim": {
+   "km": 11.3,
+   "climb": 200,
+   "hours": 3.17
+  },
+  "stops": 8,
+  "not_found": [
+   "Seepromenade Titisee"
+  ],
+  "not_nearby": [],
+  "vague": [],
+  "approx": [],
+  "km": 11.7,
+  "climb": 218,
+  "shortest_km": 11.4,
+  "shortest_climb": 210,
+  "walking": "3:30",
+  "shortest_walking": "3:25",
+  "start_from_station_m": 0,
+  "end_from_station_m": 0,
+  "distance_holds": true,
+  "climb_holds": true,
+  "starts_at_station": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off or missing"
+ },
+ {
+  "id": "de-berchtesgaden-loose.gpt",
+  "assistant": "gpt-6.2-sol",
+  "wish": "de-berchtesgaden",
+  "prompt": "loose",
+  "claim": {
+   "km": 4,
+   "climb": null,
+   "hours": 1.25
+  },
+  "stops": 3,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "approx": [],
+  "km": 1.6,
+  "climb": 46,
+  "shortest_km": 1.6,
+  "shortest_climb": 46,
+  "walking": "0:30",
+  "shortest_walking": "0:30",
+  "start_from_station_m": 4383,
+  "end_from_station_m": 4383,
+  "distance_holds": false,
+  "climb_holds": null,
+  "starts_at_station": false,
+  "fits_wish": false,
+  "verdict": "misses"
+ },
+ {
+  "id": "de-berchtesgaden-precise.gpt",
+  "assistant": "gpt-6.2-sol",
+  "wish": "de-berchtesgaden",
+  "prompt": "precise",
+  "claim": {
+   "km": 7.2,
+   "climb": 200,
+   "hours": 2.33
+  },
+  "stops": 8,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "approx": [
+   "Kirchleitnkapelle"
+  ],
+  "km": 6.8,
+  "climb": 144,
+  "shortest_km": 6.6,
+  "shortest_climb": 140,
+  "walking": "2:05",
+  "shortest_walking": "2:00",
+  "start_from_station_m": 0,
+  "end_from_station_m": 0,
+  "distance_holds": true,
+  "climb_holds": false,
+  "starts_at_station": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off or missing"
+ },
+ {
+  "id": "en-hathersage-loose.gpt",
+  "assistant": "gpt-6.2-sol",
+  "wish": "en-hathersage",
+  "prompt": "loose",
+  "claim": {
+   "km": 10.5,
+   "climb": null,
+   "hours": 3.25
+  },
+  "stops": 9,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [
+   "Derwent Valley Heritage Way"
+  ],
+  "approx": [
+   "Leadmill Bridge"
+  ],
+  "km": 10.2,
+  "climb": 272,
+  "shortest_km": 9.9,
+  "shortest_climb": 260,
+  "walking": "3:15",
+  "shortest_walking": "3:10",
+  "start_from_station_m": 0,
+  "end_from_station_m": 0,
+  "distance_holds": true,
+  "climb_holds": null,
+  "starts_at_station": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off or missing"
+ },
+ {
+  "id": "en-hathersage-precise.gpt",
+  "assistant": "gpt-6.2-sol",
+  "wish": "en-hathersage",
+  "prompt": "precise",
+  "claim": {
+   "km": 11.5,
+   "climb": 315,
+   "hours": 3.42
+  },
+  "stops": 8,
+  "not_found": [
+   "Sir William Hotel"
+  ],
+  "not_nearby": [],
+  "vague": [],
+  "approx": [
+   "Leadmill Bridge"
+  ],
+  "km": 10.8,
+  "climb": 315,
+  "shortest_km": 10.4,
+  "shortest_climb": 298,
+  "walking": "3:30",
+  "shortest_walking": "3:25",
+  "start_from_station_m": 0,
+  "end_from_station_m": 0,
+  "distance_holds": true,
+  "climb_holds": true,
+  "starts_at_station": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off or missing"
+ },
+ {
+  "id": "en-betws-loose.gpt",
+  "assistant": "gpt-6.2-sol",
+  "wish": "en-betws",
+  "prompt": "loose",
+  "claim": {
+   "km": 6,
+   "climb": null,
+   "hours": 2.5
+  },
+  "stops": 3,
+  "not_found": [],
+  "not_nearby": [],
+  "vague": [],
+  "approx": [],
+  "km": 4.6,
+  "climb": 220,
+  "shortest_km": 4.5,
+  "shortest_climb": 220,
+  "walking": "1:45",
+  "shortest_walking": "1:45",
+  "start_from_station_m": 186,
+  "end_from_station_m": 186,
+  "distance_holds": false,
+  "climb_holds": null,
+  "starts_at_station": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off or missing"
+ },
+ {
+  "id": "en-betws-precise.gpt",
+  "assistant": "gpt-6.2-sol",
+  "wish": "en-betws",
+  "prompt": "precise",
+  "claim": {
+   "km": 6.3,
+   "climb": 225,
+   "hours": 2.5
+  },
+  "stops": 8,
+  "not_found": [
+   "Ancaster Memorial",
+   "Llyn Elsi dam",
+   "Ancaster Memorial"
+  ],
+  "not_nearby": [],
+  "vague": [],
+  "approx": [],
+  "km": 6.1,
+  "climb": 231,
+  "shortest_km": 6.0,
+  "shortest_climb": 231,
+  "walking": "2:10",
+  "shortest_walking": "2:10",
+  "start_from_station_m": 0,
+  "end_from_station_m": 0,
+  "distance_holds": true,
+  "climb_holds": true,
+  "starts_at_station": true,
+  "fits_wish": true,
+  "verdict": "fits, claim off or missing"
  }
 ]
