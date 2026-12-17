@@ -189,3 +189,20 @@ test('healthy regional results win, including ambiguity, and an outage can use t
     assert.equal(server.calls.length,items?0:2);
   }
 });
+
+test('a same-name electrical cabinet cannot stand in for the Tiergarten reserve',async()=>{
+  const query={...input,anchor:{latitude:53.21,longitude:10.42},name:'Tiergarten'};
+  const area='Lüneburger Ilmenauniederung mit Tiergarten';
+  const way=(id,tags)=>({type:'way',id,version:1,timestamp:peak.timestamp,
+    center:{lat:53.21,lon:10.42},tags});
+  const reserve=way(1,{name:area,leisure:'nature_reserve'});
+  for(const tag of [{power:'substation'},{man_made:'street_cabinet'}]) {
+    const cabinet=way(2,{name:query.name,...tag});
+    const server=origin([cabinet,reserve]);
+    assert.equal(await server.resolve(query),null);
+    assert.equal((await server.resolve({...query,name:area})).place.id,'osm:way:1');
+    const sources=createPlaceSources({userAgent:'Test fixture',now:()=>now,
+      fetchImpl:async()=>Response.json({osm3s:{timestamp_osm_base:iso(now-1000)},elements:[cabinet]})});
+    assert.equal((await sources.resolve(query)).state,'no_match_in_region');
+  }
+});

@@ -1,5 +1,5 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
-import {distanceMeters,mappedElevationFact,safeLabel,validCoordinate,withinPlaceCorridor,sameNameSpelling} from './places.js';
+import {distanceMeters,mappedElevationFact,safeLabel,validCoordinate,withinPlaceCorridor,sameNameSpelling,utilityEquipment} from './places.js';
 
 // Geoapify Places serves OpenStreetMap records worldwide. Each feature carries
 // the OSM element type, ID and tags in datasource.raw, so a record keeps the
@@ -94,7 +94,7 @@ export function parseGeoapifyNamedPlace(payload,request,now=Date.now(),limit=GEO
   const records=new Map();
   for(const feature of list) {
     const raw=feature?.properties?.datasource?.raw;
-    if(!raw||!nameKeys.some(key=>typeof raw[key]==='string'&&sameNameSpelling(raw[key],request.name)))continue;
+    if(!raw||utilityEquipment(raw)||!nameKeys.some(key=>typeof raw[key]==='string'&&sameNameSpelling(raw[key],request.name)))continue;
     const record=featureRecord(feature,request,now,null);
     if(record)records.set(record.id,nameKeys.some(key=>raw[key]===request.name)?{...record,name:request.name}:{...record,
       nameMatch:{requestedName:request.name,kind:'spelling'},limitations:[...record.limitations,'Matched a spelling variant of the mapped name.']});

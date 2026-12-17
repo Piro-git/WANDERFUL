@@ -15,7 +15,7 @@ from build import TILE_BYTES, encoded, tile, timestamp, write_archive
 NAMES = {'name', 'name:en', 'name:de', 'official_name', 'short_name'}
 TAGS = NAMES | {'natural', 'water', 'tourism', 'historic', 'waterway', 'amenity', 'leisure',
                 'wikidata', 'wikipedia', 'wikimedia_commons', 'image', 'ele', 'access',
-                'disused', 'abandoned'}
+                'disused', 'abandoned', 'man_made', 'power'}
 
 
 def place_tiles(db, source, snapshot):
