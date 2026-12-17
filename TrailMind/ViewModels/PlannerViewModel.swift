@@ -2859,7 +2859,10 @@ private extension PlannerViewModel {
             activityType: preparedAttempt.validatedIntent.activityType,
             requestedField: field,
             preferredCoordinate: preferredCoordinate,
-            explicitlyRequestsNearby: Self.explicitlyRequestsNearby(preparedAttempt.originalPrompt)
+            explicitlyRequestsNearby: Self.explicitlyRequestsNearby(preparedAttempt.originalPrompt),
+            requiresAccessibleStart: preparedAttempt.validatedIntent.understanding?.companions.contains {
+                $0 == .stroller || $0 == .wheelchair
+            } == true
         )
         let resolution = try await withTimeout(seconds: operationTimeouts.geocodingSeconds) {
             try await self.locationResolver.resolve(context)
