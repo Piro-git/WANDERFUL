@@ -245,3 +245,37 @@ test('the guide story never costs the route: a narrator that fails, times out or
   const plain=await planDynamicResearch(brockenRequest,budgeted.deps);
   assert.equal(calls,0);assert.equal(plain.guide.narratedBy,'application');
 });
+
+test('a successful waterfall repair must not bypass a named highlight passed on the first path',async()=>{
+  const ridge=place(12,'Named Ridge','peak',at(51.82,10.61));
+  const f=brockenFixture({repair:{accepted:true,path:{points:{coordinates:[[10.6,51.8],[10.66,51.82],[10.62,51.84],[10.6,51.84],[10.6,51.8]]}},
+    statistics:{distanceMeters:14100,durationSeconds:18000,elevationGainMeters:880}}});
+  f.deps.search=async()=>[brocken,radau,ridge];
+  const result=await planDynamicResearch({...brockenRequest,understanding:{...brockenRequest.understanding,mustVisitPlaces:['Brocken',ridge.name]}},f.deps);
+  assert.equal(f.seen.routes.length,2);
+  assert.deepEqual(result.places.map(p=>p.id),[brocken.id]);
+  assert.equal(result.wishCoverage.items.find(i=>i.wish===ridge.name).place.role,'passed');
+  assert.equal(result.wishCoverage.items.find(i=>i.wish==='waterfall').status,'not_on_route');
+});
+
+test('excluded, failed or wrongly identified nearby places cannot confirm a wish',()=>{
+  const coverage=(p,options)=>computeWishCoverage({request,path,places:[p],...options}).items.find(i=>i.wish===waterfall.name);
+  assert.equal(coverage({...waterfall,access:{state:'excluded'}}).reason,'access_excluded');
+  assert.equal(coverage(waterfall,{failedPlaces:new Map([[waterfall.id,'unreachable']])}).status,'not_on_route');
+  const resolution=outcome=>({resolutionOutcomes:new Map([[waterfall.name,outcome]])});
+  assert.equal(coverage(waterfall,resolution({state:'ambiguous'})).reason,'ambiguous_match');
+  assert.notEqual(coverage(waterfall,resolution({state:'resolved',placeId:'osm:node:99'})).status,'on_route');
+});
+
+test('one named castle satisfies both the named stop and required category within three slots',()=>{
+  const closer=place(19,'Other castle','castle',at(51.812,10.61));
+  const hike={...request,intent:{...request.intent,targetDistanceKm:10},
+    understanding:{mustVisitPlaces:[castle.name],wishKinds:['castle'],requiredWishKinds:['castle']}};
+  const selectedPlaces=[waterfall,viewpoint],places=[...selectedPlaces,closer,castle];
+  const coverage=computeWishCoverage({request:hike,path,selectedPlaces,places});
+  assert.equal(coverage.items[0].candidateIds[0],closer.id);
+  for(const stops of [selectedPlaces,[waterfall]]) {
+    const repair=wishRevision(coverage,{request:hike,selectedPlaces:stops,places,requiredPlaceIds:new Set(stops.map(p=>p.id))});
+    assert.deepEqual(repair.insertedPlaceIds,[castle.id]);
+  }
+});

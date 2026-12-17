@@ -244,3 +244,54 @@ test('a street-bound loop from the real itinerary router still comes back when n
   const result=await router({request:f.request,places:f.places,registeredPlaces:f.places},{remainingCandidates:5,reserveCandidate:()=>true});
   assert.equal(result.accepted,true);assert.equal(measuredStreetShare(result.path),1);assert.equal(calls,3);
 });
+
+test('one-way hikes can cut retracing without road data, with the same stops and budget',async()=>{
+  for(const [scenario,expected] of [['cleaner',2],['too long',1],['no evidence',1],['negligible',1],['more streets',1],
+      ['lost streets',1],['reserved',1],['lost wish',1],['rejected',1]]) {
+    const f=circuitFixture(),end={latitude:40,longitude:-104.9};
+    const request={...f.request,end,intent:{...f.request.intent,routeType:'pointToPoint',targetDistanceKm:null}};
+    const stops=[...f.places,{...f.places[0],id:'osm:node:88',coordinate:{latitude:40,longitude:-104.93}}];
+    let calls=0;
+    const router=createDynamicCircuitRouter({route:async({places})=>{
+      const first=++calls===1;
+      assert.deepEqual(places.filter(p=>p.routingRole!=='shaping'),stops);
+      if(!first&&scenario==='rejected')return {accepted:false,reasonCode:'hard_constraint_exceeded'};
+      const coordinates=[request.anchor,...places.map(p=>p.coordinate),end].map(p=>[p.longitude,p.latitude]);
+      const road=first?'path':scenario==='more streets'?'residential':null;
+      const details=['more streets','lost streets'].includes(scenario)&&road?{road_class:[[0,coordinates.length-1,road]]}:{};
+      const repeat=first?0.3412:scenario==='negligible'?0.32:scenario==='no evidence'?null:0.08;
+      return {accepted:true,call:calls,stopVisits:places.map(p=>({placeId:p.id})),path:{points:{coordinates},details},
+        statistics:{distanceMeters:first?10000:scenario==='too long'?13000:11000},metrics:{backtrackingRatio:repeat}};
+    }});
+    const result=await router({request,places:stops,registeredPlaces:f.places,requiredPlaceIds:stops.map(p=>p.id)},
+      {remainingCandidates:scenario==='reserved'?3:5,reserveCandidate:()=>true,preservesWishes:()=>scenario!=='lost wish'});
+    assert.equal(calls,scenario==='reserved'?1:2,scenario);
+    assert.equal(result.call,expected,scenario);
+    assert.deepEqual(result.selectedPlaceIds,stops.map(p=>p.id));
+    assert.equal(result.circuitEvidence.shapingTargets.length,expected-1);
+  }
+});
+
+test('paving is length-weighted even without road classes, with unknown gaps and no inference for wheel users',async()=>{
+  const f=circuitFixture();
+  const coordinates=[[0,0],[0.001,0],[0.004,0]];
+  const path=surface=>({points:{coordinates},details:{surface}});
+  const mixed=[[0,1,'gravel'],[1,2,'asphalt']];
+  const character=surface=>routeCharacter({path:path(surface)},f.request);
+  assert.equal(character(mixed).paved,null);
+  f.request.preferences.desiredFeatures=['Forest'];
+  assert.ok(Math.abs(character(mixed).paved-0.75)<0.001);
+  assert.deepEqual(characterWeaknesses(character(mixed)),['paved']);
+  for(const unknown of [[],[[1,2,'asphalt']],[[0,2,'other']],[[0,2,'gravel'],[1,2,'paved']]])
+    assert.equal(character(unknown).paved,null);
+  let calls=0;
+  const router=createDynamicCircuitRouter({route:async()=>({accepted:true,stopVisits:[],statistics:{distanceMeters:10000},
+    path:path(++calls===1?mixed:[[0,2,'ground']])})});
+  const result=await router({request:f.request,places:f.places,registeredPlaces:f.places},{remainingCandidates:5,reserveCandidate:()=>true});
+  assert.equal(calls,2);
+  assert.equal(result.path.details.surface[0][2],'ground');
+  for(const companion of ['stroller','wheelchair']) {
+    f.request.understanding={companions:[companion]};
+    assert.equal(character(mixed).paved,null);
+  }
+});
