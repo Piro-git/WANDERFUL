@@ -444,6 +444,10 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         // tried against retracing must retrace clearly less and be no worse otherwise.
         if(candidate.repeatRepair){if(lessRepeatedBikeCharacter(entry.character,best.character))best=entry;}
         else if(!best||betterCharacter(entry.character,best.character))best=entry;
+        // With no named stops to reach, even a moderate amount of retracing
+        // is worth comparing against one more corridor. Keep the first route
+        // if the extra attempt fails. The automatic limit already holds two calls.
+        if(automatic&&used===1&&used<limit&&best.character.repeat>0.10)continue;
         if(loop&&ride&&!shaping.length&&characterWeaknesses(best.character).includes('repeat')) {
           repeatRepairs??=repeatRepairCandidates(request,candidate.stops,required);
           const next=nextRepeatRepair();

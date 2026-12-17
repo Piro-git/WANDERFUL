@@ -156,3 +156,17 @@ test('a failed optional lookup still allows an ordinary named itinerary to succe
   assert.equal(result.junctionLoop,undefined);
   assert.deepEqual(result.places.map(p=>p.id),places.map(p=>p.id));
 });
+
+test('one additional corridor can remove moderate backtracking without risking the accepted route',async()=>{
+  for(const retry of [true,false]) {
+    let calls=0;
+    const deps=dependencies(async input=>{
+      if(calls++===0)return {...measured(input),metrics:{backtrackingRatio:0.21}};
+      if(!retry)throw Object.assign(Error('offline'),{code:'routing_unavailable'});
+      return {...measured(input),metrics:{backtrackingRatio:0}};
+    });
+    const result=await planDynamicResearch(request,deps);
+    assert.equal(calls,2);
+    assert.equal(result.metrics.backtrackingRatio,retry?0:0.21);
+  }
+});
