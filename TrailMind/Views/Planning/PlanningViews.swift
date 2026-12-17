@@ -944,8 +944,8 @@ struct RouteSuggestionsView: View {
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(PlanningAccessibilityID.requestSummary)
-                if suggestions.first?.route.dynamicWebResearchStatus == .unavailable {
-                    RouteWebResearchUnavailableNotice()
+                if let route = suggestions.first?.route, route.dynamicWebResearchStatus == .unavailable {
+                    RouteWebResearchUnavailableNotice(route: route)
                 }
                 requestChips
                 if routeAccess?.offersFreeRoute == true {
@@ -1098,6 +1098,13 @@ private struct PlanningNoticeView: View {
 }
 
 struct RouteWebResearchUnavailableNotice: View {
+    let route: TrailRoute
+
+    private var providerName: String {
+        guard case let .routed(evidence) = route.provenance else { return "OpenStreetMap" }
+        return evidence.provider.displayName
+    }
+
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -1105,7 +1112,7 @@ struct RouteWebResearchUnavailableNotice: View {
             message: PlanningLocalizedCopy.string(
                 "Web sources could not be verified. This route is based on map data and GraphHopper routing.",
                 locale: locale
-            ),
+            ).replacingOccurrences(of: "GraphHopper", with: providerName),
             symbol: "info.circle"
         )
         .fixedSize(horizontal: false, vertical: true)

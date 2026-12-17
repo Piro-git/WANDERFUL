@@ -154,7 +154,7 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
   const settle=(base,matching)=>{
     const stop=stops.find(s=>matching(s.place)&&!approached.has(s.place.id));
     if(stop)return {...base,status:'on_route',reason:null,place:placeView(stop.place,stop.a,'stop')};
-    const pass=others.filter(p=>matching(p)&&!waterfallApproaches.has(p.id)&&passed(p)).sort(byRoute)[0];
+    const pass=others.filter(p=>matching(p)&&p.access?.state!=='excluded'&&!failedPlaces.has(p.id)&&!waterfallApproaches.has(p.id)&&passed(p)).sort(byRoute)[0];
     if(pass)return {...base,status:'on_route',reason:null,place:placeView(pass,passed(pass),'passed')};
     // Reported with its measured distance, never offered again as a repair candidate.
     const short=stops.find(s=>matching(s.place)&&approached.has(s.place.id));
@@ -186,21 +186,25 @@ export function computeWishCoverage({request,selectedPlaces=[],path,places=[],fa
   // Requested destinations: the user's own names, plus names the planner had to
   // treat as required but could not confirm, so a drop is never silent.
   const mustVisit=texts(request?.understanding?.mustVisitPlaces,WISH_COVERAGE_LIMITS.places);
-  const unconfirmed=[...resolutionOutcomes.entries()].filter(([name,o])=>o.required&&o.state!=='resolved'&&!mustVisit.some(m=>sameName(m,name))).map(([name])=>name);
-  [...mustVisit,...texts(unconfirmed,WISH_COVERAGE_LIMITS.places)].forEach((name,i)=>{
+  const unconfirmed=[...resolutionOutcomes.entries()].filter(([name,o])=>o.required&&o.state!=='resolved'&&!mustVisit.some(m=>m===name||sameName(m,name))).map(([name])=>name);
+  // Reserve room for all explicit requests within the app's 16-item envelope.
+  const trails=texts(request?.understanding?.namedTrails,WISH_COVERAGE_LIMITS.trails);
+  const extraSlots=Math.min(WISH_COVERAGE_LIMITS.places,16-items.length-mustVisit.length-trails.length);
+  [...mustVisit,...texts(unconfirmed,extraSlots)].forEach((name,i)=>{
     // A destination the user named is always a requirement.
     const base={id:`place:${i}`,type:'place',wish:name,required:true};
-    const outcomes=[...resolutionOutcomes.entries()].filter(([query])=>sameName(query,name)).map(([,o])=>o);
+    const outcomes=[...resolutionOutcomes.entries()].filter(([query])=>query===name||sameName(query,name)).map(([,o])=>o);
     const resolvedIds=new Set(outcomes.filter(o=>o.state==='resolved').map(o=>o.placeId));
-    const settled=settle(base,p=>resolvedIds.has(p.id)||sameName(p.name,name));
-    if(settled)return items.push(settled);
     const state=outcomes.at(-1)?.state;
+    const settled=resolvedIds.size?settle(base,p=>resolvedIds.has(p.id)):
+      state==='ambiguous'||state==='no_match_in_region'?null:settle(base,p=>sameName(p.name,name));
+    if(settled)return items.push(settled);
     items.push(state==='ambiguous'||state==='no_match_in_region'?{...base,status:'not_found',reason:state==='ambiguous'?'ambiguous_match':'no_match',place:null}
       :{...base,status:'not_checked',reason:state==='unavailable'?'source_unavailable':'not_searched',place:null});
   });
   // Named trails: GraphHopper geometry carries no route relation, so following a
   // named trail cannot be confirmed here. Say so instead of implying it.
-  texts(request?.understanding?.namedTrails,WISH_COVERAGE_LIMITS.trails).forEach((name,i)=>
+  trails.forEach((name,i)=>
     items.push({id:`trail:${i}`,type:'trail',wish:name,status:'not_checked',reason:'trail_not_checked',place:null}));
   return {schemaVersion:1,language:promptLanguage(request),allowedDistanceMeters:allowed===null?null:Math.round(allowed),items};
 }
@@ -210,15 +214,27 @@ export function publicWishCoverage(coverage) {
   return {schemaVersion:1,language:coverage.language,items:coverage.items.map(({candidateIds,...item})=>item)};
 }
 
+// A new route can bypass a wish that was previously passed between stops.
+// Only a newly met requirement may displace a preference, never a requirement.
+export function improvesWishCoverage(before,after) {
+  const fulfilled=new Set(after.items.filter(i=>i.status==='on_route').map(i=>i.id));
+  const gained=before.items.filter(i=>i.status!=='on_route'&&fulfilled.has(i.id));
+  const gainedRequired=gained.some(i=>i.required);
+  return gained.length>0&&before.items.every(i=>i.status!=='on_route'||fulfilled.has(i.id)||(gainedRequired&&!i.required));
+}
+
 // Application-side wish repair: insert the closest still-possible candidate of each
 // missing wish into the itinerary at the cheapest straight-line position (at most
 // three stops; an optional stop that serves no wish may give way). A candidate whose
 // straight-line itinerary already exceeds the size frame cannot fit and is reported.
 export function wishRevision(coverage,{request,selectedPlaces,places,requiredPlaceIds}) {
   // Requirements are repaired first: with three stops at most, a preference
-  // must never take the place a requirement needs. Sorting is stable.
+  // must never take the place a requirement needs. On a hike a named
+  // destination may itself meet a required category and save a stop.
+  const hiking=request.intent?.activityType==='hiking';
+  const priority=i=>hiking&&i.type==='place'?2:Number(i.required===true);
   const missing=coverage.items.filter(i=>i.status==='not_on_route'&&i.candidateIds?.length)
-    .sort((a,b)=>Number(b.required===true)-Number(a.required===true));
+    .sort((a,b)=>priority(b)-priority(a));
   if(!missing.length)return null;
   const byId=new Map(places.map(p=>[p.id,p]));
   const end=request.intent?.routeType==='loop'?request.anchor:request.end;
@@ -228,6 +244,7 @@ export function wishRevision(coverage,{request,selectedPlaces,places,requiredPla
   const serving=servedBy(false),servingRequired=servedBy(true);
   let itinerary=[...selectedPlaces];const inserted=[],tooFar=[];
   for(const wish of missing) {
+    if(hiking&&wish.type==='kind'&&inserted.some(id=>matchesKind(wish.wish,byId.get(id).category)))continue;
     for(const id of wish.candidateIds) {
       const candidate=byId.get(id);
       if(!candidate||itinerary.some(p=>p.id===id))continue;

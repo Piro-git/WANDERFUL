@@ -1516,6 +1516,38 @@ final class PlannerViewModelTests: XCTestCase {
         XCTAssertNil(resolver.contexts.first?.preferredCoordinate)
     }
 
+    func testConfirmedForestParkingIsTheOnlyCoordinateSentToTheRouter() async throws {
+        let prompt = "5 km Rundwanderung im Tiergarten, Lüneburg"
+        let provider = HikingStartFixture()
+        provider.areas = [LocationCandidate(
+            id: "area", name: "Tiergarten", displayName: "Tiergarten, Deutsch Evern",
+            coordinate: Coordinate(latitude: 53.2075865, longitude: 10.4267127),
+            semanticKind: .park, provider: .appleGeocoder
+        )]
+        let entry = LocationCandidate(
+            id: "entry", name: "Waldparkplatz", displayName: "Waldparkplatz, Lüneburg",
+            coordinate: Coordinate(latitude: 53.208614, longitude: 10.414929),
+            semanticKind: .landmark, provider: .appleGeocoder
+        )
+        provider.entries = [entry]
+        let router = StubRoutingCoordinator(route: verifiedRoute(routeType: .loop))
+        let viewModel = PlannerViewModel(
+            intentParsingProvider: FixedIntentParsingProvider(intent: makeIntent(
+                rawPrompt: prompt, routeType: .loop, start: "Tiergarten, Lüneburg", end: nil, distance: 5
+            )),
+            locationResolver: LocationResolutionService(provider: provider),
+            routingCoordinator: router
+        )
+        viewModel.startPlanning(prompt: prompt)
+        await viewModel.generate()
+        XCTAssertTrue(router.intents.isEmpty)
+        XCTAssertEqual(viewModel.currentClarification?.locationCandidates, [entry])
+        viewModel.submitClarification(.locationCandidate(entry))
+        await viewModel.generate()
+        XCTAssertEqual(router.intents.map(\.start), [entry.coordinate])
+        XCTAssertEqual(provider.checks, 1)
+    }
+
     func testAmbiguousCandidateChoiceDeterministicallyResumesRouting() async throws {
         let prompt = "Wanderung bei Neustadt"
         let first = locationCandidate(

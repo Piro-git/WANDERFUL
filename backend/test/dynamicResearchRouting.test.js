@@ -186,3 +186,15 @@ test('a greener alternative that fails a hard limit never costs the valid first 
  const greener=await router({request:directRequest('hiking',{constraints:{maximumDistanceKm:trailNearby.distance/1000+1}}),places:[]});
  assert.equal(greener.statistics.distanceMeters,trailNearby.distance);
 });
+
+test('direct hiking alternatives can improve paving for a forest wish without trading paths for streets',async()=>{
+ const first=directPath({latitude:57.215,longitude:-4.7},'path','asphalt');
+ const street=directPath({latitude:57.215,longitude:-4.696},'residential','gravel');
+ const router=createDynamicItineraryRouter({provider:{route:async()=>({provider:'graphhopper',
+   snapped_waypoints:geom([directStart,directEnd]),paths:structuredClone([first,street,trailNearby])})}});
+ const distance=async desiredFeatures=>(await router({request:directRequest('hiking',{preferences:{desiredFeatures}}),places:[]})).statistics.distanceMeters;
+ assert.equal(await distance([]),first.distance);
+ assert.equal(await distance(['forest']),trailNearby.distance);
+ first.details.surface=[[0,1,'asphalt']];
+ assert.equal(await distance(['forest']),first.distance);
+});

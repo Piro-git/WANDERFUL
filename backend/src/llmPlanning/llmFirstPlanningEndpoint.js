@@ -1,3 +1,4 @@
+import {nearbyTrailLines} from '../dynamicResearch/access.js';
 import {safePrivateFailure,safePrivateProgress} from '../ownerAccess/privatePlanningDiagnostics.js';
 import {validateConditionRecheck,recheckConditions} from '../dynamicResearch/recheck.js';
 import {createConditionLookup} from '../dynamicResearch/conditionSources.js';
@@ -144,7 +145,7 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
           throw outdoorAdventureOrchestrationError("unsupported");
         }
         provider ??= createGraphHopperProvider({ ...options, env });
-        const dependencies = options.dynamicResearchDependencies ?? createDynamicDependencies({ ...options, env, provider, webResearchEnabled });
+        const dependencies = options.dynamicResearchDependencies ?? createDynamicDependencies({ ...options, env, provider, request, webResearchEnabled });
         // Schema 3 never falls back to an unresearched planner. Record the
         // explicit zero in the privacy-safe completion receipt as well.
         fallbackAttemptCount = 0;
@@ -163,6 +164,12 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         }
         if (Buffer.byteLength(JSON.stringify(payload), "utf8") > POLICY.limits.maximumResponseBytes) {
           throw outdoorAdventureOrchestrationError("response_too_large");
+        }
+        // Optional cartography must never push a measured plan or its variants out.
+        if(request.intent.activityType==='hiking'&&dependencies.trailLines?.size) {
+          const trailLines=nearbyTrailLines(dependencies.trailLines,route.path?.points?.coordinates);
+          const enriched={...payload,route:{...payload.route,trailLines}};
+          if(trailLines.length&&Buffer.byteLength(JSON.stringify(enriched),'utf8')<=POLICY.limits.maximumResponseBytes)payload=enriched;
         }
         // Count only: the primary route plus delivered measured variants, never places.
         resultState = "routed"; fallbackAttemptCount = 0;

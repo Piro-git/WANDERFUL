@@ -755,7 +755,7 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
         try Task.checkCancellation()
         let response = try decodeRouteResponse(data, source: .backend)
         try Task.checkCancellation()
-        guard let provider = response.provider else {
+        guard let provider = response.provider, provider == .graphHopper else {
             throw GraphHopperError.invalidResponse
         }
         guard let path = Self.bestPath(
@@ -787,7 +787,7 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
         try Task.checkCancellation()
         let response = try decodeRouteResponse(data, source: .backend)
         try Task.checkCancellation()
-        guard let provider = response.provider else {
+        guard let provider = response.provider, provider == .graphHopper else {
             throw GraphHopperError.invalidResponse
         }
         return try makeTrailRoutes(
@@ -1052,7 +1052,7 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
     }
 
     /// Internal conversion seam for trusted backend contracts that already
-    /// contain one sanitized GraphHopper path. This deliberately reuses the
+    /// contain one sanitized path in the shared route format. This deliberately reuses the
     /// production decoder, route-fact fingerprinting, and eligibility checks;
     /// research evidence never participates in routed provenance.
     static func verifiedBackendRoute(
@@ -1060,7 +1060,8 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
         requestedStart: Coordinate,
         requestedEnd: Coordinate,
         planningRequest: RoutePlanningRequest,
-        limits: RouteTransportLimits
+        limits: RouteTransportLimits,
+        expectedProvider: RouteProviderIdentity = .graphHopper
     ) throws -> TrailRoute {
         let converter = GraphHopperClient(
             session: .shared,
@@ -1072,7 +1073,7 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
             source: .backend
         )
         guard
-            response.provider == .graphHopper,
+            response.provider == expectedProvider,
             response.paths.count == 1,
             let path = response.paths.first
         else {
@@ -1083,7 +1084,7 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
             requestedStart: requestedStart,
             requestedEnd: requestedEnd,
             planningRequest: planningRequest,
-            provider: .graphHopper,
+            provider: expectedProvider,
             routingStrategy: .backend
         )
     }
@@ -1475,11 +1476,13 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
             difficulty: routeDifficulty,
             routeType: routeType,
             summary: Self.summary(
+                provider: provider,
                 planningRequest: planningRequest,
                 startName: resolvedStartName,
                 endName: resolvedEndName
             ),
             whyItMatches: Self.whyItMatches(
+                provider: provider,
                 planningRequest: planningRequest,
                 distanceKilometers: distanceKilometers
             ),
@@ -1491,14 +1494,14 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
             waypoints: [
                 Waypoint(
                     name: resolvedStartName,
-                    detail: routeType == .loop ? "GraphHopper snapped loop start" : "GraphHopper snapped start",
+                    detail: routeType == .loop ? "\(provider.displayName) snapped loop start" : "\(provider.displayName) snapped start",
                     distanceKilometers: 0,
                     kind: .start,
                     coordinate: snappedStart
                 ),
                 Waypoint(
                     name: routeType == .loop ? resolvedStartName : resolvedEndName,
-                    detail: routeType == .loop ? "Loop finish near start" : "GraphHopper snapped finish",
+                    detail: routeType == .loop ? "Loop finish near start" : "\(provider.displayName) snapped finish",
                     distanceKilometers: distanceKilometers,
                     kind: .finish,
                     coordinate: routeType == .loop ? snappedStart : snappedEnd
@@ -1513,7 +1516,7 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
                 ),
                 SafetyNote(
                     title: "Routing data",
-                    message: "Geometry and route metrics are provided by GraphHopper using OpenStreetMap data.",
+                    message: "Geometry and route metrics are provided by \(provider.displayName) using OpenStreetMap data.",
                     severity: .info
                 )
             ],
@@ -1804,10 +1807,11 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
     }
 
     private static func whyItMatches(
+        provider: RouteProviderIdentity,
         planningRequest: RoutePlanningRequest,
         distanceKilometers: Double
     ) -> String {
-        var parts = ["Mapped route geometry, elevation and route instructions returned by GraphHopper."]
+        var parts = ["Mapped route geometry, elevation and route instructions returned by \(provider.displayName)."]
         if let requestedFeatureSummary = planningRequest.metadata.requestedFeatureSummary {
             parts.append(requestedFeatureSummary)
         }
@@ -1818,14 +1822,15 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
     }
 
     private static func summary(
+        provider: RouteProviderIdentity,
         planningRequest: RoutePlanningRequest,
         startName: String,
         endName: String
     ) -> String {
         if planningRequest.routeType == .loop {
-            return "A GraphHopper \(planningRequest.activityType.rawValue.lowercased()) loop around \(startName), calculated from mapped routing data."
+            return "A \(provider.displayName) \(planningRequest.activityType.rawValue.lowercased()) loop around \(startName), calculated from mapped routing data."
         }
-        return "A GraphHopper \(planningRequest.activityType.rawValue.lowercased()) route from \(startName) to \(endName), calculated from mapped routing data."
+        return "A \(provider.displayName) \(planningRequest.activityType.rawValue.lowercased()) route from \(startName) to \(endName), calculated from mapped routing data."
     }
 }
 
