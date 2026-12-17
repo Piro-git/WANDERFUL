@@ -142,6 +142,7 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
     // narration is checked against the fact pack, and the application text stays the fallback.
     ...(env.GUIDE_STORY_NARRATION==='gemini'?{narrateGuide:createGeminiGuideNarrator({apiKey:config.apiKey,model:config.model,fetchImpl,logger})}:{}),
     interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
+    protectHikingHighlights:interactivePlanning,
     search:sources.search,
     resolve:sources.resolve,
     placeSourceState:sources.state,
