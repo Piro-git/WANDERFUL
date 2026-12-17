@@ -1,6 +1,6 @@
 import {mappedAccessModelContext} from './modelAccessView.js';
 import {prefersTrailWays} from './routing.js';
-import {detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
+import {applyForestEstimate,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces} from './circuitRouting.js';
 import {PLANNING_TIME,reservedTimeForPhase} from './planningTime.js';
 import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
@@ -13,7 +13,7 @@ import {VARIANT_LIMITS,VARIANT_REVIEW_LIMITATION,variantCandidates,nearlyIdentic
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
 import {computeWishCoverage,matchesKind,publicWishCoverage,requestedWishKinds,requiredWishKinds,wishRevision,sameName} from './wishCoverage.js';
-import {applyForestEstimate,buildGuideFacts,routeGuide,narrationInput,GUIDE_LIMITS} from './guideStory.js';
+import {buildGuideFacts,routeGuide,narrationInput,GUIDE_LIMITS} from './guideStory.js';
 import {unknownAccess} from './access.js';
 import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} from './localConditions.js';
 import {reconcileRouteEvidence} from './evidence.js';

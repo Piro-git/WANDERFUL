@@ -79,13 +79,6 @@ const share=(part,total)=>total>0?Math.round(part/total*20)*5:0;
 export function remainingUnchecked(wishes,forestShare) {
   return forestShare>0?wishes.filter(w=>!/^(forest|wald)$/i.test(w)):wishes;
 }
-export function applyForestEstimate(facts,forestShare) {
-  if(!facts||!(forestShare>0&&forestShare<=1))return;
-  facts.forestPercent=Math.round(100*forestShare);
-  facts.unchecked=remainingUnchecked(facts.unchecked,forestShare);
-  if(!facts.providers.includes('openstreetmap'))facts.providers.push('openstreetmap');
-}
-
 const UNCHECKED_FEATURES=Object.freeze({forest:['Wald','forest'],quiet:['ruhige Wege','quiet paths'],sunset:['Sonnenuntergang','sunset']});
 export function uncheckedWishes(request,language) {
   const index=language==='de'?0:1;

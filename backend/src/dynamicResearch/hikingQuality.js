@@ -1,3 +1,4 @@
+import {remainingUnchecked} from './guideStory.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces,routeCharacter} from './circuitRouting.js';
 import {pointAt} from './forestAreas.js';
 import {distanceMeters} from './places.js';
@@ -69,4 +70,11 @@ export function withShapingEvidence(original,trial,junction) {
   return {...trial,stopVisits:trial.stopVisits.filter(v=>v.placeId!==id),
     circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:(original.circuitEvidence?.candidateCount??1)+1,
       omittedPlaceIds:original.circuitEvidence?.omittedPlaceIds??[],shapingTargets:[{id,coordinate,source,pathSources}]}};
+}
+
+export function applyForestEstimate(facts,forestShare) {
+  if(!facts||!(forestShare>0&&forestShare<=1))return;
+  facts.forestPercent=Math.round(100*forestShare);
+  facts.unchecked=remainingUnchecked(facts.unchecked,forestShare);
+  if(!facts.providers.includes('openstreetmap'))facts.providers.push('openstreetmap');
 }
