@@ -503,6 +503,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             if !understanding.namedTrails.isEmpty { restated["namedTrails"] = understanding.namedTrails }
             body["understanding"] = restated
         }
+        if allowsJunctionLoop(request, context: context) { body["allowJunctionLoop"] = true }
         let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard data.count <= 16_384 else { throw OutdoorAdventurePlanningClientFailure.requestTooLarge }
         return data
@@ -552,6 +553,37 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             explanation: primary.dynamicResearchExplanation ?? primary.whyItMatches), alternatives: alternatives)
     }
 
+    private static func allowsJunctionLoop(_ request: RoutePlanningRequest, context: ResearchLedPlanningContext) -> Bool {
+        guard request.routeType == .loop, request.activityType == .hiking,
+              let distance = request.targetDistanceKm, (2...20).contains(distance),
+              let intent = context.understanding else { return false }
+        return intent.mustVisitPlaces.isEmpty && intent.namedTrails.isEmpty && intent.wishKinds.isEmpty &&
+            intent.requiredWishKinds.isEmpty && !intent.companions.contains(.wheelchair) && !intent.companions.contains(.stroller)
+    }
+
+    // Shaping nodes are evidence for the route, never highlights. Check both
+    // positions on the measured line in traversal order, as we do for stops.
+    private static func verifyJunctions(_ result: [String: Any], on path: [GeoPoint]) throws {
+        guard let evidence = result["circuitEvidence"] as? [String: Any],
+              evidence["strategy"] as? String == "sourced_via_circuits_v1",
+              let targets = evidence["shapingTargets"] as? [[String: Any]], targets.count == 2 else {
+            throw OutdoorAdventurePlanningClientFailure.invalidResponse
+        }
+        var identifiers = Set<String>()
+        var position = 0.0
+        for target in targets {
+            guard let id = target["id"] as? String, id.hasPrefix("osm:node:"),
+                  let node = Int(id.dropFirst("osm:node:".count)), node > 0, identifiers.insert(id).inserted,
+                  let point = target["coordinate"] as? [String: Double],
+                  let latitude = point["latitude"], let longitude = point["longitude"],
+                  let next = RouteStopGeometry.firstPosition(of: DynamicResearchCoordinate(latitude: latitude, longitude: longitude),
+                                                             on: path, after: position), next > position else {
+                throw OutdoorAdventurePlanningClientFailure.invalidResponse
+            }
+            position = next
+        }
+    }
+
     private static func supportsStopFreeLoop(_ request: RoutePlanningRequest) -> Bool {
         request.routeType == .loop && request.activityType == .biking
     }
@@ -562,8 +594,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         guard result["accepted"] as? Bool == true, result["geometryProvider"] as? String == "graphhopper",
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
               (0...3).contains(places.count) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        let junctionLoop = result["junctionLoop"] as? Bool == true
+        if junctionLoop && (!places.isEmpty || !allowsJunctionLoop(request, context: context)) {
+            throw OutdoorAdventurePlanningClientFailure.invalidResponse
+        }
         if request.routeType == .loop && places.isEmpty {
-            guard supportsStopFreeLoop(request),
+            guard supportsStopFreeLoop(request) || junctionLoop,
                   let visits = result["stopVisits"] as? [[String: Any]], visits.isEmpty else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
@@ -598,6 +634,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
         }
+        if junctionLoop { try verifyJunctions(result, on: route.path) }
         var minimumPosition = 0.0
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
