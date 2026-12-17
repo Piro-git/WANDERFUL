@@ -2,6 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-17 · Content: ChatGPT prompts test (PR #103)
+
+- Queue 2 is in draft PR #103: four wishes, each sent as a loose and a precise prompt to Claude Sonnet 5.5 and GPT-6.2 (16 answers) and recalculated with BRouter. Precise prompts: all 8 checkable, 5 meet the wish; loose prompts: 3 of 8. Evidence in `wanderful-landing-trail-buddy/evidence/chatgpt-prompts/`.
+- The 10:00 GPT run hit a Codex usage limit; GPT was asked at 13:25 Berlin time instead.
+- Second of the owner's two approvals: the gate stays closed until the owner says "mergen". Linked from the check and loop guides; the Komoot guide was not touched.
+
 ## 2026-12-16 · PR #92 merged
 
 - Owner said "mergen". Current main merged into the branch; fresh build and `check_site.py` (14 pages) passed on the branch and on main. Merged as 7a0a10c. First of the owner's two approvals used.
