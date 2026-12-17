@@ -286,35 +286,55 @@ export function createAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Dat
   };
 }
 
+function trailForks(payload,at) {
+  const parsed=accessRecords(payload,at,ACCESS_LIMITS.elements);
+  parsed.ways=parsed.ways.filter(w=>impliedTrailWay(w.tags,'hiking'));
+  // Two ways meeting end to end may just be a change of surface.
+  // Count distinct neighbouring node IDs, including both sides of a
+  // through way. Prefer nodes where walking can actually branch.
+  const arms=new Map();
+  for(const way of parsed.ways)for(const [i,id] of way.nodes.entries()) {
+    if(!parsed.records.has('osm:node:'+id))continue;
+    if(!arms.has(id))arms.set(id,new Set());
+    for(const next of [way.nodes[i-1],way.nodes[i+1]])if(next&&next!==id)arms.get(id).add(next);
+  }
+  return documentedJunctions(parsed,evidenceOf(parsed,at,'hiking'),'hiking')
+    .filter(t=>t.trailJunction&&arms.get(Number(t.osmId.split(':').at(-1)))?.size>=3);
+}
+
+// Optional shaping hints for isolated, already selected highlights. The
+// archive never establishes access to a place or changes its resolved location.
+export function archivedNearbyTargets(archive) {
+  return async(places,{signal})=>{
+    const anchors=places.map(p=>p.coordinate);
+    const forks=await archive({anchors,radius:NEARBY_ACCESS_LIMITS.maximumTargetMeters,assess:trailForks,signal});
+    return places.map(p=>spreadTargets(p,forks).map(t=>({...t,origin:'nearby_paths'})));
+  };
+}
+
 // Search the walking area around the start, independently of any attraction.
 // Only shared nodes and potential access restrictions need individual records.
 // Keep the existing per-read size, timeout and snapshot limits.
-export function createLoopJunctionLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache,snapshot}={}) {
+export function createLoopJunctionLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache,snapshot,archive}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
-  return async({anchor,targetDistanceKm},{signal}={})=>{
+  return async({anchor,targetDistanceKm},{signal,usable=targets=>targets.length>=2}={})=>{
     if(!validCoordinate(anchor)||!Number.isFinite(targetDistanceKm)||targetDistanceKm<2||targetDistanceKm>20)fail();
-    const assess=(payload,at)=>{
-      const parsed=accessRecords(payload,at,ACCESS_LIMITS.elements);
-      parsed.ways=parsed.ways.filter(w=>impliedTrailWay(w.tags,'hiking'));
-      // Two ways meeting end to end may just be a change of surface.
-      // Count distinct neighbouring node IDs, including both sides of a
-      // through way. Prefer nodes where walking can actually branch.
-      const arms=new Map();
-      for(const way of parsed.ways)for(const [i,id] of way.nodes.entries()) {
-        if(!parsed.records.has('osm:node:'+id))continue;
-        if(!arms.has(id))arms.set(id,new Set());
-        for(const next of [way.nodes[i-1],way.nodes[i+1]])if(next&&next!==id)arms.get(id).add(next);
+    const assess=(payload,at)=>trailForks(payload,at).filter(t=>distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360);
+    if(archive) {
+      try {
+        const targets=await archive({anchors:[anchor],radius:targetDistanceKm*360,assess,signal});
+        signal?.throwIfAborted();
+        if(usable(targets))return targets;
+      } catch {
+        signal?.throwIfAborted();
       }
-      return documentedJunctions(parsed,evidenceOf(parsed,at,'hiking'),'hiking')
-        .filter(t=>t.trailJunction&&arms.get(Number(t.osmId.split(':').at(-1)))?.size>=3&&
-          distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360);
-    };
+    }
     if(snapshot) {
       try {
         const payload=await snapshot({signal});
         if(payload) {
           const targets=assess(payload,now());
-          if(targets.length>=2)return targets;
+          if(usable(targets))return targets;
         }
       } catch {
         signal?.throwIfAborted();

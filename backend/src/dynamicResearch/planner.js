@@ -446,6 +446,23 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     if(counts[key]>=limits[key]||counts.toolCalls>=limits.toolCalls)return false;
     reserve(key);reserve('toolCalls');return true;
   };
+  let archiveFallbackUsed=false;
+  const supplementIsolatedStops=async ids=>{
+    if(!deps.archivedNearby||archiveFallbackUsed||deps.callBudget||request.intent.routeType!=='loop'||
+      request.intent.activityType!=='hiking'||!ids.length||ids.length>3||
+      request.understanding?.companions?.some(c=>c==='stroller'||c==='wheelchair'))return;
+    const isolated=ids.map(id=>places.get(id)).filter(p=>!failedPlaces.has(p.id)&&p.access?.state!=='excluded'&&
+      !p.access?.routingTargets?.length&&validCoordinate(p.coordinate));
+    if(!isolated.length||!reserveBackground('accessChecks'))return;
+    archiveFallbackUsed=true;
+    try {
+      const hints=await perform(signal=>deps.archivedNearby(isolated,{signal}));
+      active();
+      isolated.forEach((place,i)=>{
+        if(hints[i]?.length)place.access={...(place.access??unknownAccess(place)),routingTargets:hints[i]};
+      });
+    } catch {active();}
+  };
   const inspectAccess=async found=>{
     const pending=found.filter(p=>!accessChecked.has(p.id));
     if(!pending.length)return;
@@ -834,10 +851,10 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       junctionSearchDone=true;
       if(!reserveBackground('accessChecks'))return null;
       try {
-        const routingTargets=await perform(phaseSignal=>deps.loopJunctions({anchor:request.anchor,targetDistanceKm:request.intent.targetDistanceKm},{signal:phaseSignal}));
+        const usable=routingTargets=>junctionCircuits(request,circuitShapingPlaces([{access:{routingTargets}}],'hiking')).length>0;
+        const routingTargets=await perform(phaseSignal=>deps.loopJunctions({anchor:request.anchor,targetDistanceKm:request.intent.targetDistanceKm},{signal:phaseSignal,usable}));
         active();
-        const registered=[{access:{routingTargets}}];
-        return junctionCircuits(request,circuitShapingPlaces(registered,'hiking')).length?registered:null;
+        return usable(routingTargets)?[{access:{routingTargets}}]:null;
       } catch {
         active();
         return null;
@@ -1121,6 +1138,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
           at('planner_access',call.name);
           await inspectAccess(args.placeIds.map(id=>places.get(id)));
           await inspectNearbyTargets(args.placeIds.map(id=>places.get(id)));
+          await supplementIsolatedStops(args.placeIds);
           if(onPrivateReplay)await onPrivateReplay({type:'selection',placeIds:args.placeIds,requiredPlaceIds:[...requiredPlaceIds],request,places:args.placeIds.map(id=>places.get(id)),...(call===applicationSelection?{applicationSelection:applicationSelectionEvidence}:{})});
           for(const id of args.placeIds)consideredIds.add(id);
           const key=JSON.stringify(args.placeIds);

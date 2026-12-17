@@ -11,8 +11,9 @@ import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
 import {selfHostedPlaceSource} from './places.js';
 import {geoapifyPlaceSource} from './geoapifyPlaces.js';
+import {junctionArchive} from './junctionArchive.js';
 import {junctionSnapshot} from './junctionSnapshot.js';
-import {createLoopJunctionLookup,unknownAccess} from './access.js';
+import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './access.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
@@ -98,6 +99,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
   // The public lane passes no fetch; it then uses the global one, with the same failover.
   const baseFetch=requestFetch??globalFetch,overpassCache=overpassCacheFor(baseFetch);
   const fetchImpl=overpassFailover?withOverpassFailover(baseFetch):baseFetch;
+  const archive=interactivePlanning?junctionArchive({base:env.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE,fetchImpl:baseFetch}):undefined;
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   // Explicit descriptive client identification is required before any public source request.
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
@@ -160,7 +162,8 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     placeSourceState:sources.state,
     unavailablePlaceKinds:sources.unavailableKinds,
     isOutsidePlaceCopy:sources.isOutsideCopy,
-    ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,
+    ...(archive?{archivedNearby:archivedNearbyTargets(archive)}:{}),
+    ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,archive,
       snapshot:junctionSnapshot(env.DYNAMIC_HIKING_JUNCTIONS_FILE)})}:{}),
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
