@@ -103,7 +103,7 @@ export function parseGeoapifyNamedPlace(payload,request,now=Date.now(),limit=GEO
   return records.size===1?{state:'resolved',place:[...records.values()][0]}:{state:'no_match_in_region'};
 }
 
-export function createGeoapifyPlaceSource({fetchImpl=globalThis.fetch,apiKey,now=Date.now,hiking=false}={}) {
+export function createGeoapifyPlaceSource({fetchImpl=globalThis.fetch,apiKey,now=Date.now}={}) {
   if(typeof apiKey!=='string'||!apiKey)throw new TypeError('research_configuration_missing');
   let down=false;
   // POST keeps the key in a header, never in a URL that request logging could record.
@@ -138,7 +138,7 @@ export function createGeoapifyPlaceSource({fetchImpl=globalThis.fetch,apiKey,now
       })));
       return {attempted:asked.length>0,answeredKinds:asked.filter((_,index)=>!answers[index].failed),records:answers.flatMap(a=>a.value??[])};
     },
-    async resolve(request,{signal}={}) {
+    async resolve(request,{signal,hiking=false}={}) {
       // A proximity-biased prefix query can fill six slots with unrelated
       // names. Inspect one larger page, retaining the saturation guard.
       const limit=hiking?GEOAPIFY_LIMITS.hikingCandidates:GEOAPIFY_LIMITS.namedCandidates;

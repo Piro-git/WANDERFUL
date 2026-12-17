@@ -113,7 +113,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     (interactivePlanning&&env.DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED!=='true'));
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const route=createDynamicItineraryRouter({provider,onPrivateReplay});
-  const sources=createPlaceSources({fetchImpl,userAgent,archivedPlaces,hiking,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
+  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
   let accessOutage=false;
@@ -149,7 +149,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     ...(env.GUIDE_STORY_NARRATION==='gemini'?{narrateGuide:createGeminiGuideNarrator({apiKey:config.apiKey,model:config.model,fetchImpl,logger})}:{}),
     interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
     search:sources.search,
-    resolve:sources.resolve,
+    resolve:hiking?(input,options)=>sources.resolve(input,{...options,hiking,archivedPlaces}):sources.resolve,
     placeSourceState:sources.state,
     unavailablePlaceKinds:sources.unavailableKinds,
     isOutsidePlaceCopy:sources.isOutsideCopy,

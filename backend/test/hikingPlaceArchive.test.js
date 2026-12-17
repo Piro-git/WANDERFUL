@@ -89,8 +89,8 @@ test('missing, closed, corrupt, future, stale and wrong-schema data give no conf
 
 test('cancellation and invalid input never trigger a provider retry',async()=>{
   const server=origin([peak]);
-  const sources=createPlaceSources({userAgent:'Test fixture',archivedPlaces:server.resolve,fetchImpl:server.fetchImpl});
-  await assert.rejects(sources.resolve(input,{signal:AbortSignal.abort()}),{name:'AbortError'});
+  const sources=createPlaceSources({userAgent:'Test fixture',fetchImpl:server.fetchImpl});
+  await assert.rejects(sources.resolve(input,{signal:AbortSignal.abort(),archivedPlaces:server.resolve}),{name:'AbortError'});
   await assert.rejects(sources.resolve({...input,radiusMeters:20001}),{code:'invalid_place_evidence'});
   assert.equal(server.calls.length,0);
 });
@@ -105,10 +105,10 @@ test('one hiking page can find the exact seventh hit, but rejects full pages and
     [[...noise,feature('Brocken',12),feature('Brocken',13)],'ambiguous'],
     [[...noise,...noise,...noise,feature('Brocken',12),feature('Kleiner Brocken',13)],'ambiguous']]) {
     const calls=[];
-    const provider=createGeoapifyPlaceSource({apiKey:'fixture',hiking:true,fetchImpl:async(_,init)=>{
+    const provider=createGeoapifyPlaceSource({apiKey:'fixture',fetchImpl:async(_,init)=>{
       calls.push(JSON.parse(init.body).limit);return collection(features);
     }});
-    const result=await provider.resolve(input);
+    const result=await provider.resolve(input,{hiking:true});
     assert.equal(result.state,state);
     assert.deepEqual(calls,[20]);
   }
