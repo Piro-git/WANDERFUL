@@ -529,10 +529,14 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         } else {
             webResearchStatus = nil
         }
-        let primary = try validateRoute(result, request: request, start: start, end: end, context: context,
+        var primary = try validateRoute(result, request: request, start: start, end: end, context: context,
                                         now: now, requiresWebResearch: requiresWebResearch, webResearchStatus: webResearchStatus)
         var seen = Set<String>()
-        let alternatives = (result["alternatives"] as? [Any] ?? []).prefix(2).compactMap { raw -> RouteSuggestion? in
+        func hasClimb(_ payload: [String: Any]) -> Bool {
+            guard let path = payload["path"] as? [String: Any], let ascent = path["ascend"] as? Double else { return false }
+            return ascent.isFinite && ascent >= 0
+        }
+        var checked = (result["alternatives"] as? [Any] ?? []).prefix(2).compactMap { raw -> (route: TrailRoute, climb: Bool)? in
             // Decode each optional entry independently: a bad entry cannot poison its siblings or primary.
             guard var entry = raw as? [String: Any],
                   let metadataData = try? JSONSerialization.data(withJSONObject: entry),
@@ -548,8 +552,13 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 context: context, now: now, requiresWebResearch: false,
                 webResearchStatus: webResearchStatus, variant: metadata) else { return nil }
             seen.insert(metadata.variantId)
-            return RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? "")
+            return (route, hasClimb(entry))
         }
+        if request.routeType == .multiDay, request.activityType == .hiking, checked.count == 1 {
+            let compareClimb = hasClimb(result) && checked[0].climb
+            HikingTripComparison.compare(primary: &primary, alternative: &checked[0].route, compareClimb: compareClimb)
+        }
+        let alternatives = checked.map { RouteSuggestion(route: $0.route, explanation: $0.route.dynamicResearchExplanation ?? "") }
         try Task.checkCancellation()
         return DynamicResearchPlanningResult(suggestion: RouteSuggestion(route: primary,
             explanation: primary.dynamicResearchExplanation ?? primary.whyItMatches), alternatives: alternatives)

@@ -36,3 +36,23 @@ nonisolated struct ResearchRouteVariant: Codable, Hashable, Sendable {
         try values.encode(geometryProvider.rawValue, forKey: .geometryProvider)
     }
 }
+
+/// Only meaningful while both independently checked suggestions are available.
+enum HikingTripComparison: Hashable {
+    case compact
+    case additionalStops(count: Int, kilometers: Double, climb: Int?)
+
+    static func compare(primary: inout TrailRoute, alternative: inout TrailRoute, compareClimb: Bool) {
+        guard let days = primary.hikingDayCount, days > 1, alternative.hikingDayCount == days,
+              let kind = alternative.researchVariant?.kind, kind == .fewerStops || kind == .moreStops else { return }
+        let (short, long) = kind == .fewerStops ? (alternative, primary) : (primary, alternative)
+        let shortStops = Set(short.dynamicResearchStops.map(\.id))
+        let longStops = Set(long.dynamicResearchStops.map(\.id))
+        let delta = long.distanceKilometers - short.distanceKilometers
+        guard shortStops.isStrictSubset(of: longStops), delta >= 0.5 else { return }
+        let extra = Self.additionalStops(count: longStops.count - shortStops.count, kilometers: delta,
+                                         climb: compareClimb ? long.elevationGainMeters - short.elevationGainMeters : nil)
+        primary.hikingTripComparison = kind == .fewerStops ? extra : .compact
+        alternative.hikingTripComparison = kind == .fewerStops ? .compact : extra
+    }
+}

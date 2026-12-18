@@ -44,16 +44,28 @@ final class ResearchRouteVariantsUITests: XCTestCase {
         }
     }
 
-    @MainActor private func check(language: String, appearance: String, largest: Bool = false) {
+    @MainActor func testGermanMultiDayComparisonOpensCompactRoute() {
+        check(language: "de", appearance: "light", multiDay: true)
+    }
+
+    @MainActor private func check(language: String, appearance: String, largest: Bool = false, multiDay: Bool = false) {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailmind-ui-variants",
             "-wanderful.interfaceLanguage", language, "--trailmind-ui-" + appearance + "-mode"]
+        if multiDay { app.launchArguments.append("--trailmind-ui-trip-variants") }
         if largest { app.launchArguments.append("--trailmind-ui-accessibility-xxxl") }
         app.launch()
         let disclosure = language == "de" ? "Geometrie geprüft, nicht eigens bewertet." : "Geometry checked, not separately quality reviewed."
         let variant = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@ AND label CONTAINS %@",
-            "route.open.", disclosure, language == "de" ? "Kürzer" : "Shorter")).firstMatch
+            "route.open.", disclosure, multiDay ? "Kompakte Tour" : (language == "de" ? "Kürzer" : "Shorter"))).firstMatch
         XCTAssertTrue(app.scrollViews.firstMatch.waitForExistence(timeout: 10))
+        if multiDay {
+            let primary = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+                "route.open.", "1 zusätzlicher Stopp")).firstMatch
+            XCTAssertTrue(primary.waitForExistence(timeout: 5))
+            XCTAssertTrue(primary.label.contains("+1,1 km"))
+            XCTAssertTrue(primary.label.contains("+60 m Aufstieg"))
+        }
         for _ in 0..<20 {
             if variant.exists && variant.isHittable { break }
             app.swipeUp()

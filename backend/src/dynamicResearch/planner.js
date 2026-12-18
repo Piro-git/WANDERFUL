@@ -12,7 +12,7 @@ import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../ll
 import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
 import {routingName} from '../routing/hikingProviders.js';
 import {GEOMETRY_FAILURE_CAUSES} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
-import {VARIANT_LIMITS,variantReviewLimitation,variantCandidates,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
+import {VARIANT_LIMITS,variantReviewLimitation,variantCandidates,selectMultiDayVariant,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
 import {computeWishCoverage,improvesWishCoverage,matchesKind,publicWishCoverage,requestedWishKinds,requiredWishKinds,wishRevision,sameName} from './wishCoverage.js';
@@ -618,6 +618,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // Caller cancellation is re-checked by the caller after this settles.
   const variantSummary={attempted:0,accepted:0};
   const measureVariants=async(selected,primary,primaryCoverage)=>{
+    const multiDay=trip?.mode==='multi_day';
     const items=[];
     const budgetMs=Math.min(VARIANT_LIMITS.maximumPhaseMs,deadlineAt-now()-PLANNING_TIME.responseReserveMs-VARIANT_LIMITS.responseMarginMs);
     if(limits.routes-counts.routes<1||budgetMs<VARIANT_LIMITS.minimumPhaseMs||!Array.isArray(primary.path?.points?.coordinates))return items;
@@ -632,7 +633,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     });
     try {
       const carried=carryApproaches(selected,primary);
-      const candidates=variantCandidates({request,primaryCoverage,selected:selected.map(p=>carried.get(p.id)??p),registered:[...places.values()],failedPlaces,accessChecked,
+      const candidates=variantCandidates({request,multiDay,primaryCoverage,selected:selected.map(p=>carried.get(p.id)??p),registered:[...places.values()],failedPlaces,accessChecked,
         requiredPlaceIds:new Set([...requiredPlaceIds,...carried.keys()]),attemptedKeys:new Set([...routeKeys,...candidateKeys])}).slice(0,VARIANT_LIMITS.attempts);
       for(const candidate of candidates) {
         if(items.length>=VARIANT_LIMITS.alternatives||variantController.signal.aborted||counts.routes>=limits.routes)break;
@@ -653,11 +654,17 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         const coverage=wishCoverageFor(stops,measured);
         // A variant may not drop a wish the primary route fulfils.
         if(!preservesOnRouteWishes(primaryCoverage,coverage))continue;
-        items.push({kind:candidate.kind,stops,measured,localConditions,coverage});variantSummary.accepted++;
+        items.push({kind:candidate.kind,stops,measured,localConditions,coverage});
       }
     } catch { /* Variants are optional; cancellation is re-checked by the caller. */ }
     finally {clearTimeout(timer);controller.signal.removeEventListener('abort',stop);stop();}
-    return items;
+    let published=items;
+    if(multiDay) {
+      try {published=selectMultiDayVariant(request,primary,items);}
+      catch {return [];} // Optional way details cannot invalidate the checked primary.
+    }
+    variantSummary.accepted+=published.length;
+    return published;
   };
   const publicVariants=(primary,items)=>{
     if(!items.length)return null;

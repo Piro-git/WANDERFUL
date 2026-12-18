@@ -126,7 +126,7 @@ final class ResearchRouteVariantTests: XCTestCase {
         }
         XCTAssertTrue(try XCTUnwrap(unlabelled.alternatives.first?.route.researchVariant).labels.isEmpty)
     }
-    func testPointToPointUsesSameIndependentVerification() throws {
+    private func openEnvelope() throws -> [String: Any] {
         var object = try envelope(), route = object["route"] as! [String: Any]
         func open(_ input: [String: Any]) -> [String: Any] {
             var input = input, path = input["path"] as! [String: Any], points = path["points"] as! [String: Any]
@@ -137,6 +137,65 @@ final class ResearchRouteVariantTests: XCTestCase {
         }
         let alternatives = (route["alternatives"] as! [[String: Any]]).map(open)
         route = open(route); route["alternatives"] = alternatives; object["route"] = route
+        return object
+    }
+    private var trip: RoutePlanningRequest {
+        RoutePlanningRequest(routeType: .multiDay, startQuery: "Offline village", endQuery: "Offline end",
+            activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6, targetDurationMinutes: nil,
+            difficulty: .moderate, desiredFeatures: [])
+    }
+    func testMultiDayComparisonUsesValidatedStopsAndMeasuredDeltas() throws {
+        var object = try openEnvelope(), route = object["route"] as! [String: Any]
+        let variants = route["alternatives"] as! [[String: Any]]
+        func compare(_ variant: [String: Any]) throws -> [TrailRoute] {
+            route["alternatives"] = [variant]
+            object["route"] = route
+            return try validate(object, request: trip, end: Coordinate(latitude: 57.201, longitude: -4.705)).suggestions.map(\.route)
+        }
+        let routes = try compare(variants[0])
+        guard routes.count == 2 else { return XCTFail("Expected both verified paths") }
+        XCTAssertEqual(routes[1].hikingTripComparison, .compact)
+        XCTAssertTrue(RouteLocalizedCopy(route: routes[1], language: .english).measuredComparisonLabels.contains("Compact hike"))
+        let label = RouteComparisonAccessibilitySummary(route: routes[0], comparisonLabel: nil, language: .german).label
+        for part in ["1 zusätzlicher Stopp", "+1,1 km", "+60 m Aufstieg"] { XCTAssertTrue(label.contains(part), label) }
+        var missing = variants[0], path = missing["path"] as! [String: Any]
+        path.removeValue(forKey: "ascend")
+        missing["path"] = path
+        let unknown = try compare(missing)
+        XCTAssertEqual(unknown.count, 2)
+        XCTAssertFalse(RouteLocalizedCopy(route: unknown[0], language: .english).measuredComparisonLabels.joined().contains("ascent"))
+        XCTAssertNil(try compare([:]).first?.hikingTripComparison)
+        XCTAssertNil(try compare(variants[1]).first?.hikingTripComparison)
+    }
+    func testMultiDayAdditionalStopCanHaveLessClimbAndMustIncludeEveryCompactStop() throws {
+        var object = try openEnvelope(), longer = object["route"] as! [String: Any]
+        var shorter = (longer["alternatives"] as! [[String: Any]])[0]
+        var path = longer["path"] as! [String: Any]
+        path["ascend"] = 20
+        longer["path"] = path
+        for key in ["variantId", "accepted", "reviewState", "qualityReviewed"] { longer[key] = shorter[key] }
+        longer["kind"] = "more_stops"
+        longer["labels"] = ["longer"]
+        shorter["webResearchStatus"] = "unavailable"
+        for key in ["qualityReview", "plannerSource"] { shorter[key] = longer[key] }
+        longer.removeValue(forKey: "alternatives")
+        shorter["alternatives"] = [longer]
+        object["route"] = shorter
+        let routes = try validate(object, request: trip, end: Coordinate(latitude: 57.201, longitude: -4.705)).suggestions.map(\.route)
+        guard routes.count == 2 else { return XCTFail("Expected both verified paths") }
+        XCTAssertEqual(routes[0].hikingTripComparison, .compact)
+        let labels = RouteLocalizedCopy(route: routes[1], language: .english).measuredComparisonLabels
+        XCTAssertTrue(labels.contains("-20 m ascent"), labels.description)
+        var primary = routes[0], alternative = routes[1]
+        primary.hikingTripComparison = nil
+        alternative.hikingTripComparison = nil
+        alternative.dynamicResearchStops.removeFirst()
+        HikingTripComparison.compare(primary: &primary, alternative: &alternative, compareClimb: true)
+        XCTAssertNil(primary.hikingTripComparison)
+        XCTAssertNil(alternative.hikingTripComparison)
+    }
+    func testPointToPointUsesSameIndependentVerification() throws {
+        let object = try openEnvelope()
         let pointRequest = RoutePlanningRequest(routeType: .pointToPoint, startQuery: "Offline village", endQuery: "Offline end",
             activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6, targetDurationMinutes: nil,
             difficulty: .moderate, desiredFeatures: [])

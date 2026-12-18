@@ -1,6 +1,6 @@
 import {routingName} from '../routing/hikingProviders.js';
 import {distanceMeters,validCoordinate} from './places.js';
-import {buildCircuitCandidates,circuitShapingPlaces} from './circuitRouting.js';
+import {buildCircuitCandidates,circuitShapingPlaces,routeCharacter} from './circuitRouting.js';
 import {matchesKind,requestedWishKinds,requiredWishKinds,sameName} from './wishCoverage.js';
 
 // Route variants reuse the same researched place registry after the primary route
@@ -20,9 +20,9 @@ const keyOf=stops=>JSON.stringify(stops.map(p=>p.id));
 const reverseKeyOf=stops=>JSON.stringify(stops.map(p=>p.id).reverse());
 const chord=points=>points.slice(1).reduce((sum,p,i)=>sum+distanceMeters(points[i],p),0);
 
-// Ordered candidate itineraries, at most one per kind. Coordinates are only
-// selection hints; GraphHopper must measure every candidate.
-export function variantCandidates({request,selected,registered,primaryCoverage,failedPlaces=new Map(),accessChecked=new Set(),requiredPlaceIds=new Set(),attemptedKeys=new Set()}) {
+// Coordinates only guide the order of attempts. The router measures every path.
+const highlights=new Set(['viewpoint','waterfall','lake','gorge','rock','peak']);
+export function variantCandidates({request,multiDay=false,selected,registered,primaryCoverage,failedPlaces=new Map(),accessChecked=new Set(),requiredPlaceIds=new Set(),attemptedKeys=new Set()}) {
   const loop=request.intent.routeType==='loop';
   const end=loop?request.anchor:request.end;
   const seen=new Set(attemptedKeys);
@@ -42,7 +42,18 @@ export function variantCandidates({request,selected,registered,primaryCoverage,f
     }
   }
 
-  const optional=selected.filter(p=>!requiredPlaceIds.has(p.id));
+  const pinned=new Set(requiredPlaceIds);
+  if(multiDay) {
+    for(const item of primaryCoverage?.items??[]) {
+      if(item.status==='on_route'&&item.place?.role==='stop')pinned.add(item.place.id);
+    }
+    for(const p of selected)if(request.understanding?.mustVisitPlaces?.some(name=>sameName(p.name,name)))pinned.add(p.id);
+    // Keep the relative order of every commitment. An empty list means the
+    // router must still connect the two resolved endpoints on the path network.
+    const compact=selected.filter(p=>pinned.has(p.id));
+    if(fresh(compact))out.push(take('fewer_stops',compact));
+  }
+  const optional=selected.filter(p=>!pinned.has(p.id));
   if(optional.length&&selected.length-1>=(loop?1:0)) {
     const base=perimeter(selected);
     const options=optional.map(p=>selected.filter(q=>q.id!==p.id))
@@ -78,12 +89,62 @@ export function variantCandidates({request,selected,registered,primaryCoverage,f
       if(!fresh(stops))continue;
       const length=perimeter(stops);
       if(length>maximumChord)continue;
-      options.push({stops,length,priority:priority(place),preferred:categories.has(place.category)});
+      const rank=priority(place);
+      if(multiDay&&(!place.source||place.routingRole==='shaping'||(!rank&&!highlights.has(place.category))))continue;
+      options.push({stops,length,priority:rank,preferred:multiDay?!categories.has(place.category):categories.has(place.category),id:place.id});
     }
     options.sort((a,b)=>b.priority-a.priority||Number(b.preferred)-Number(a.preferred)||a.length-b.length||keyOf(a.stops).localeCompare(keyOf(b.stops)));
-    if(options.length)out.push(take('more_stops',options[0].stops));
+    if(options.length) {
+      out.push(take('more_stops',options[0].stops));
+      if(multiDay&&out.length===1) {
+        const second=options.find(option=>option.id!==options[0].id);
+        if(second)out.push(take('more_stops',second.stops));
+      }
+    }
   }
   return out.filter(c=>[...requiredPlaceIds].every(id=>c.stops.some(p=>p.id===id)));
+}
+
+// A ranking heuristic, never a duration estimate or a claim about scenery.
+// As in stage balancing, 100 m of ascent counts like 1 km on the flat.
+// Weight a metre on streets or retraced paths once more when both paths
+// have that evidence. Unknown shares never count as zero exposure.
+const minimumDifferenceMeters=500,maximumExtraRatio=1.35;
+function tripCost(request,measured) {
+  const {distanceMeters:distance,elevationGainMeters:gain}=measured.statistics;
+  if(!Number.isFinite(distance)||distance<=0)return null;
+  const {street,repeat}=routeCharacter(measured,request);
+  return {distance,gain,street,repeat};
+}
+const fulfilled=coverage=>(coverage?.items??[]).filter(i=>i.status==='on_route').length;
+
+export function selectMultiDayVariant(request,primary,items) {
+  const base=tripCost(request,primary);
+  if(!base)return [];
+  const options=[];
+  for(const item of items) {
+    const next=tripCost(request,item.measured);
+    if(!next)continue;
+    const compact=item.kind==='fewer_stops';
+    const delta=next.distance-base.distance;
+    if((compact?-delta:delta)<minimumDifferenceMeters)continue;
+    const climb=[base.gain,next.gain].every(v=>Number.isFinite(v)&&v>=0);
+    const effort=cost=>cost.distance+(climb?10*cost.gain:0);
+    const exposure=key=>[base[key],next[key]].every(v=>Number.isFinite(v)&&v>=0&&v<=1)
+      ?next.distance*next[key]-base.distance*base[key]:0;
+    const cost=effort(next)-effort(base)+exposure('street')+exposure('repeat');
+    // A compact option must still save effort after the measured penalties.
+    // Cap added distance and effort independently for an optional highlight.
+    if(compact) {
+      if(cost>=0)continue;
+    } else {
+      const limit=effort(base)*maximumExtraRatio;
+      if(next.distance>base.distance*maximumExtraRatio||effort(next)>limit||effort(base)+cost>limit)continue;
+    }
+    options.push({item,cost,wishes:fulfilled(item.coverage)});
+  }
+  options.sort((a,b)=>b.wishes-a.wishes||a.cost-b.cost);
+  return options.length?[options[0].item]:[];
 }
 
 // Share of path a's length that lies within toleranceMeters of path b.

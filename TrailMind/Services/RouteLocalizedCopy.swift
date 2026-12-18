@@ -108,7 +108,22 @@ struct RouteLocalizedCopy {
             "Geometrie geprüft, nicht eigens bewertet.")
     }
     var measuredComparisonLabels: [String] {
-        (route.researchVariant?.labels ?? route.researchComparisonLabels).map {
+        let labels = route.researchVariant?.labels ?? route.researchComparisonLabels
+        var result: [String] = []
+        switch route.hikingTripComparison {
+        case .compact:
+            result = [text("Compact hike", "Kompakte Tour")]
+        case let .additionalStops(count, kilometers, climb):
+            let stops = count == 1 ? text("1 extra stop", "1 zusätzlicher Stopp")
+                : text("\(count) extra stops", "\(count) zusätzliche Stopps")
+            result = [stops, "+" + distance(kilometers)]
+            if let climb, climb != 0 {
+                let amount = climb.formatted(.number.sign(strategy: .always()).locale(language.locale))
+                result.append(text("\(amount) m ascent", "\(amount) m Aufstieg"))
+            }
+        case nil: break
+        }
+        return result + labels.filter { result.isEmpty || $0 == .closestMatch }.map {
             switch $0 {
             case .closestMatch: text("Closest match", "Am nächsten am Wunsch")
             case .shorter: text("Shorter", "Kürzer")
