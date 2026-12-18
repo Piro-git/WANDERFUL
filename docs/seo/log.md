@@ -2,6 +2,14 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-18 · Index guard
+
+- Search Console (final data to 15 Dec): 28 days 100 impressions, 1 click. Latest 7 days 36 impressions, 7 days before 45 (noise at this size).
+- Index: 3 of 10 content pages (was 8 on 14 Dec). Newly out: `/de`, `/guides`, `/ratgeber`, `/ratgeber/rundwanderung-planen`, `/ratgeber/komoot-alltrails-ki`, all "Crawled - currently not indexed" without a new crawl. Live checks clean (status, canonical, robots, hreflang, sitemap, links). Causes are hypotheses; row 0 added to the queue, brake active.
+- PR #92 (merged 16 Dec): live pages confirmed (new titles, 24-route test). IndexNow accepted 4 URLs (HTTP 200): `/guides/check-ai-hiking-route`, `/ratgeber/ki-wanderroute-pruefen`, `/guides`, `/ratgeber`. Do not submit again for this release.
+- Google indexing request: not done. The T3 preview tab opened in the headless browser without the owner's login and landed on the Search Console "about" page (= login needed). Stopped, nothing clicked. Still open, for the owner by hand: `/ratgeber/ki-wanderroute-pruefen`, `/guides/check-ai-hiking-route`, `/ratgeber`, `/guides`. Retry next run only if a T3 Code window is open.
+- `worktrees/seo-content` moved from the PR #103 head (pushed) to detached origin/main 4cabc8b for IndexNow; clean.
+
 ## 2026-12-18 · Review: PR #103 (ChatGPT prompts)
 
 - Reviewed 6e2e09d: fresh build identical, `check_site.py` 16 pages pass, all table figures recalculated with `measure.py`, distances and answer quotes checked, DAV source supports the time rule, both pages fine at 390 px and desktop, light and dark.
