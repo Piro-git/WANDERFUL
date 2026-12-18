@@ -2,6 +2,16 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-18 · SEO lead, weekly review
+
+- Runs this week: content 15 and 17 Dec (PR #92, PR #103), review 16 and 18 Dec, guard 18 Dec ok. Failed: outreach 16 Dec stopped after about an hour of research without an error message and without a commit, so nothing was saved. Missed: guard on 16 Dec (no run, no log entry; cause not visible). Analyst has not run since the setup on 14 Dec; next run 21 Dec.
+- Numbers (Search Console to 15 Dec): 28 days 100 impressions, 1 click (99 / 1 on 14 Dec); 7 days 36 vs 45 impressions, 0 clicks; no new queries. Index: 3 of 10 content pages (8 on 14 Dec). Vercel: 8 visitors 11–17 Dec, 2 the week before, all without referrer. Sign-ups by source not measured (PR #91 open).
+- Notes: "queue 2 must not reuse the table" and "Britain start" were picked up. "For outreach: AI test live" not yet (run failed). "For the analyst: ich-geh-wandern source" waits for the 21 Dec run. "For content: fix DE number in PR #103" due 22 Dec.
+- Weakest link: getting found. Pages drop out of the index before content or the launch list can work. Next step: owner requests indexing by hand; 6 Jan decision on deepening the German pages.
+- For content: Tue fix PR #103 finding only; Thu no PR, list in this log where German guides are still translations. See `direction.md`.
+- For outreach: Wed 23 Dec short run, commit early, at most one draft (Live for the Outdoors, AI route check).
+- For the analyst: replace the ich-geh-wandern source in queue 6; research queue 4.
+
 ## 2026-12-18 · Index guard
 
 - Search Console (final data to 15 Dec): 28 days 100 impressions, 1 click. Latest 7 days 36 impressions, 7 days before 45 (noise at this size).
