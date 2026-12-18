@@ -87,6 +87,7 @@ struct RouteCardSummary: View {
             }
             RouteMeasuredStats(route: route)
             ResearchRouteComparisonNotice(route: route)
+                .foregroundStyle(theme.inkSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -839,7 +840,6 @@ struct SafetyNoteCard: View {
 
 /// Text reflows at large type and remains separate from any quality badge.
 struct ResearchRouteComparisonNotice: View {
-    @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
     let route: TrailRoute
     var body: some View {
@@ -847,11 +847,14 @@ struct ResearchRouteComparisonNotice: View {
         if copy.variantDisclosure != nil || !copy.measuredComparisonLabels.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 if !copy.measuredComparisonLabels.isEmpty {
-                    Text(copy.measuredComparisonLabels.joined(separator: " · ")).font(.subheadline.weight(.semibold))
+                    // Keep the measured amount and its unit together as the card wraps.
+                    let comparison = copy.measuredComparisonLabels.joined(separator: " · ")
+                        .replacingOccurrences(of: " m ", with: "\u{00A0}m ")
+                        .replacingOccurrences(of: " km", with: "\u{00A0}km")
+                    Text(comparison).font(.subheadline.weight(.semibold))
                 }
                 if let disclosure = copy.variantDisclosure { Text(disclosure).font(.footnote) }
             }
-            .foregroundStyle(theme.inkSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("route.variant.disclosure")
