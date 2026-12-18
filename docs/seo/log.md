@@ -2,6 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-18 · Review: PR #103 (ChatGPT prompts)
+
+- Reviewed 6e2e09d: fresh build identical, `check_site.py` 16 pages pass, all table figures recalculated with `measure.py`, distances and answer quotes checked, DAV source supports the time rule, both pages fine at 390 px and desktop, light and dark.
+- One finding: DE lead says "um 18 km", EN "more than 18 km"; true value 18.6 km. Owner decides whether naming and judging Claude/GPT is fine. Gate closed (second owner approval). Not merged.
+- For content: fix the DE number (finding 1 in the review comment); aligning the DE sunset example is optional.
+
 ## 2026-12-17 · Content: ChatGPT prompts test (PR #103)
 
 - Queue 2 is in draft PR #103: four wishes, each sent as a loose and a precise prompt to Claude Sonnet 5.5 and GPT-6.2 (16 answers) and recalculated with BRouter. Precise prompts: all 8 checkable, 5 meet the wish; loose prompts: 3 of 8. Evidence in `wanderful-landing-trail-buddy/evidence/chatgpt-prompts/`.
