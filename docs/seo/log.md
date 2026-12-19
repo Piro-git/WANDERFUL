@@ -2,6 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-19 · Index guard: indexing requested (PR #92)
+
+- Retried at the owner's request with T3 Code open. Google showed "Indexing requested" (checked by screenshot) for all four: `/ratgeber/ki-wanderroute-pruefen`, `/guides/check-ai-hiking-route`, `/ratgeber`, `/guides`. Closes the open request from 18 Dec; the owner no longer needs to do it by hand. Do not request these again for this change.
+- Before the request, the three pages other than `/guides/check-ai-hiking-route` were still "Crawled - currently not indexed", last crawl 5 Dec. Recheck on the next run.
+- First attempt landed in the headless browser without login; a new tab a moment later was signed in. If that happens, close the tab and open one new tab before giving up.
+
 ## 2026-12-18 · SEO lead, weekly review
 
 - Runs this week: content 15 and 17 Dec (PR #92, PR #103), review 16 and 18 Dec, guard 18 Dec ok. Failed: outreach 16 Dec stopped after about an hour of research without an error message and without a commit, so nothing was saved. Missed: guard on 16 Dec (no run, no log entry; cause not visible). Analyst has not run since the setup on 14 Dec; next run 21 Dec.
