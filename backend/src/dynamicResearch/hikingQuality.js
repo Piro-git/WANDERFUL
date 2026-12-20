@@ -1,3 +1,4 @@
+import {connectionCosts} from './trailNetwork.js';
 import {remainingUnchecked} from './guideStory.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces,routeCharacter} from './circuitRouting.js';
 import {pointAt} from './forestAreas.js';
@@ -77,7 +78,7 @@ export function detourStops({registered,selected,request,measured,weak,attempted
   return null;
 }
 
-// Two probes on a long street, plus the midpoint for a single-fork fallback.
+// The middle probe supplies nearby junctions between the two flank probes.
 // One bounded archive read, never a fabricated waypoint.
 export function corridorProbes(measured,before) {
   const middle={coordinate:before.weak.coordinate};
@@ -87,16 +88,22 @@ export function corridorProbes(measured,before) {
   return [middle,...[-offset,offset].map(delta=>({coordinate:pointAt(profile,before.weak.along+delta)}))];
 }
 
-export function pairedDetour({registered,selected,request,measured,weak,attempted,excluded,probes}) {
-  if(probes.length!==3)return null;
+export function pairedDetour({registered,selected,request,measured,weak,attempted,excluded,probes,network}) {
+  if(probes.length!==3||!network?.size)return null;
   const coordinates=measured.path.points.coordinates;
   const positions=routeStopPositions(coordinates,selected);
   if(!positions||positions.some(p=>p.along===null||p.distance>100))return null;
   const existing=[request.anchor,...selected.map(p=>p.coordinate),request.end];
   const [,a,b]=probes.map(p=>p.coordinate);
   const wrap=d=>((d+540)%360)-180;
-  const side=c=>Math.sign(wrap(b.longitude-a.longitude)*(c.latitude-a.latitude)-
-    (b.latitude-a.latitude)*wrap(c.longitude-a.longitude));
+  const scale=111320*Math.cos(a.latitude*Math.PI/180);
+  const dx=wrap(b.longitude-a.longitude)*scale,dy=(b.latitude-a.latitude)*110540;
+  const length=Math.hypot(dx,dy);
+  if(length<500)return null;
+  const project=c=>{
+    const x=wrap(c.longitude-a.longitude)*scale,y=(c.latitude-a.latitude)*110540;
+    return {along:(x*dx+y*dy)/length,offset:(dx*y-dy*x)/length};
+  };
   const forks=circuitShapingPlaces(registered,'hiking').filter(p=>p.trailJunction&&!excluded.has(p.id)&&
     !selected.some(s=>s.id===p.id)&&existing.every(c=>distanceMeters(c,p.coordinate)>100));
   const near=anchor=>forks.map(p=>({p,d:distanceMeters(anchor,p.coordinate)})).filter(x=>x.d<=800)
@@ -104,15 +111,20 @@ export function pairedDetour({registered,selected,request,measured,weak,attempte
     .map(x=>({...x,pos:routeApproach(coordinates,x.p.coordinate)})).filter(x=>x.pos?.distance>100);
   const starts=near(a),ends=near(b);
   let best=null;
-  for(const x of starts)for(const y of ends) {
-    if(x.p.id===y.p.id||!side(x.p.coordinate)||side(x.p.coordinate)!==side(y.p.coordinate)||
-      x.pos.along>=weak.along||y.pos.along<=weak.along||y.pos.along-x.pos.along<500||
-      positions.some(p=>p.along>=x.pos.along&&p.along<=y.pos.along))continue;
-    const index=positions.filter(p=>p.along<weak.along).length;
-    const junctions=[x.p,y.p];
-    const stops=[...selected.slice(0,index),...junctions,...selected.slice(index)];
-    const key=JSON.stringify(stops.map(p=>p.id)),score=x.d+y.d;
-    if(!attempted.has(key)&&(!best||score<best.score))best={stops,key,junctions,score};
+  for(const x of starts) {
+    if(Math.abs(project(x.p.coordinate).offset)<30)continue;
+    const costs=connectionCosts(network,x.p.id,project);
+    for(const y of ends) {
+      const cost=costs.get(y.p.id),span=y.pos.along-x.pos.along;
+      if(!Number.isFinite(cost)||cost>span*1.6||x.p.id===y.p.id||
+        x.pos.along>=weak.along||y.pos.along<=weak.along||span<500||
+        positions.some(p=>p.along>=x.pos.along&&p.along<=y.pos.along))continue;
+      const index=positions.filter(p=>p.along<weak.along).length;
+      const junctions=[x.p,y.p];
+      const stops=[...selected.slice(0,index),...junctions,...selected.slice(index)];
+      const key=JSON.stringify(stops.map(p=>p.id)),score=x.d+y.d+Math.max(0,cost-span);
+      if(!attempted.has(key)&&(!best||score<best.score))best={stops,key,junctions,score};
+    }
   }
   return best;
 }

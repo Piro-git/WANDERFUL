@@ -587,11 +587,14 @@ test('three required stops survive a two-fork archive bypass, including rejected
       evidence:[{id:osmId,coordinate},...[1,2].map(i=>({id:'osm:way:'+i,nodeIds:[n,i],highway:'track'}))]
         .map(e=>({...e,version:1,snapshotAt:'2026-10-10T12:00:00Z'}))};
   };
-  for(const mode of ['gain','missed','repeat','opposite','provider','surface-gap','hidden-miss']) {
+  for(const mode of ['gain','missed','repeat','opposite','disconnected','excess','provider','surface-gap','hidden-miss']) {
     const d=deps({turns:[[fc('r','route_itinerary',{placeIds:ids(selected),requiredPlaceIds:ids(selected)})]],
       variants:false,registry:selected,extra:{planHikingTrips:true,archivedNearby:async probes=>{
         assert.equal(probes.length,3);
-        return [[],[fork(901,11.02)],[fork(902,11.04,mode==='opposite'?46.998:47.002)]];
+        const a=fork(901,11.02),b=fork(902,11.04,mode==='opposite'?46.998:47.002);
+        const network=new Map([a,b].map(({osmId,coordinate})=>[osmId,{coordinate,edges:new Map()}]));
+        if(mode!=='disconnected')network.get(a.osmId).edges.set(b.osmId,mode==='excess'?4500:1520);
+        return {groups:[[],[a],[b]],network};
       }},route:input=>{
         const result=measure(input,{elevation:()=>50});
         const shaped=input.places.length>3;
@@ -608,7 +611,7 @@ test('three required stops survive a two-fork archive bypass, including rejected
     const result=await planDynamicResearch(tripRequest,d);
     assert.deepEqual(ids(result.places),ids(selected));
     assert.deepEqual(result.stopVisits.map(v=>v.placeId),ids(selected));
-    if(mode==='opposite'){assert.ok(d.routeCalls.every(stops=>stops.length<=4),'at most a single fork');continue;}
+    if(['opposite','disconnected','excess'].includes(mode)){assert.equal(d.routeCalls.length,1,mode);continue;}
     assert.deepEqual(d.routeCalls[1],[selected[0].id,'osm:node:901','osm:node:902',selected[1].id,selected[2].id]);
     assert.equal(result.path.details.road_class[0][1],mode==='gain'?19:36,mode);
     if(mode==='gain') {

@@ -1,3 +1,4 @@
+import {trailNetworkBuilder} from './trailNetwork.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {distanceMeters,validCoordinate,safeLabel} from './places.js';
 import {WATERFALL_APPROACH_MAX_METERS} from './waterfallApproach.js';
@@ -286,9 +287,10 @@ export function createAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Dat
   };
 }
 
-function trailForks(payload,at) {
+function trailForks(payload,at,builder) {
   const parsed=accessRecords(payload,at,ACCESS_LIMITS.elements);
   parsed.ways=parsed.ways.filter(w=>impliedTrailWay(w.tags,'hiking'));
+  builder?.collect(parsed);
   // Two ways meeting end to end may just be a change of surface.
   // Count distinct neighbouring node IDs, including both sides of a
   // through way. Prefer nodes where walking can actually branch.
@@ -305,10 +307,12 @@ function trailForks(payload,at) {
 // Optional shaping hints for isolated, already selected highlights. The
 // archive never establishes access to a place or changes its resolved location.
 export function archivedNearbyTargets(archive) {
-  return async(places,{signal})=>{
+  return async(places,{signal,corridor=false})=>{
+    const builder=corridor?trailNetworkBuilder():null;
     const anchors=places.map(p=>p.coordinate);
-    const forks=await archive({anchors,radius:NEARBY_ACCESS_LIMITS.maximumTargetMeters,assess:trailForks,signal});
-    return places.map(p=>spreadTargets(p,forks).map(t=>({...t,origin:'nearby_paths'})));
+    const forks=await archive({anchors,radius:NEARBY_ACCESS_LIMITS.maximumTargetMeters,assess:(tile,at)=>trailForks(tile,at,builder),signal});
+    const groups=places.map(p=>spreadTargets(p,forks).map(t=>({...t,origin:'nearby_paths'})));
+    return builder?{groups,network:builder.finish()}:groups;
   };
 }
 
