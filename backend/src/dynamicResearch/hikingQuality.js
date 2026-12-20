@@ -2,31 +2,22 @@ import {remainingUnchecked} from './guideStory.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces,routeCharacter} from './circuitRouting.js';
 import {pointAt} from './forestAreas.js';
 import {distanceMeters} from './places.js';
-import {STREET_CLASSES} from './wayShares.js';
+import {hikingWayBounds,measuredPavedShare} from './wayShares.js';
 import {pathProfile,routeApproach,routeStopPositions} from './wishCoverage.js';
 
-const TRAILS=new Set(['path','track','bridleway']);
-
-// Only complete, validated road classes can justify a detour. The class
-// identifies the kind of way, never its width, vegetation or right of access.
-export function hikingProfile(measured,request) {
+// Multi-day trips may use incomplete data to locate a documented street.
+// Other trips retain the complete-classification requirement.
+export function hikingProfile(measured,request,allowPartial=false) {
   const character=routeCharacter(measured,request);
-  if(character.street===null)return null;
+  if(character.street===null&&!allowPartial)return null;
+  const ways=hikingWayBounds(measured.path);
+  if(!ways)return null;
+  const {longest,midpoint}=ways;
+  const weak=longest>=500||ways.street.min>=0.25;
   const profile=pathProfile(measured.path.points.coordinates);
   if(!profile)return null;
-  const {along}=profile,total=along.at(-1);
-  let trailMeters=0,start=0,longest=0,midpoint=null;
-  for(const [from,to,value] of measured.path.details.road_class) {
-    const kind=String(value).toLowerCase();
-    if(TRAILS.has(kind))trailMeters+=along[to]-along[from];
-    if(!STREET_CLASSES.has(kind))start=along[to];
-    else if(along[to]-start>longest) {
-      longest=along[to]-start;
-      midpoint=start+longest/2;
-    }
-  }
-  const weak=longest>=500||character.street>=0.25;
-  return {...character,trail:trailMeters/total,longest,
+  return {...character,allowPartial,trail:ways.trail.min,longest,
+    ...(character.street===null?{bounds:ways}:{}),
     weak:weak?{along:midpoint,coordinate:pointAt(profile,midpoint)}:null};
 }
 
@@ -34,14 +25,36 @@ export function hikingProfile(measured,request) {
 // trade off another measured preference, an easy grade or the requested size.
 export function improvesHike(before,after,original,trial,forestRequested,forest) {
   if(!before||!after)return false;
+  // Compare the best plausible original to the worst plausible detour.
+  // Never publish these internal limits as measured percentages.
+  if(before.bounds)before={...before,street:before.bounds.street.min,trail:before.bounds.trail.max};
+  if(after.bounds)after={...after,street:after.bounds.street.max,longest:after.bounds.maximumRun};
   const old=original.statistics,next=trial.statistics;
   if(!(old?.distanceMeters>0&&next?.distanceMeters>0&&next.distanceMeters<=old.distanceMeters*1.15))return false;
   if(Number.isFinite(old.durationSeconds)&&!(next.durationSeconds>0&&next.durationSeconds<=old.durationSeconds*1.15))return false;
-  for(const key of ['street','builtWays','paved','repeat','gainPerKm','deviation']) {
+  for(const key of ['builtWays','paved','repeat','gainPerKm','deviation']) {
     if(Number.isFinite(before[key])&&(!Number.isFinite(after[key])||after[key]>before[key]+1e-6))return false;
   }
-  if(after.trail+1e-6<before.trail||after.longest>before.longest+1)return false;
+
   if(forestRequested&&(!forest||forest[1]<=0||forest[1]<forest[0]))return false;
+  // Some providers only classify streets, leaving every other way unknown.
+  // Compare complete surface data independently. This proves less pavement,
+  // never that an unclassified way is a trail or in woodland.
+  if(before.allowPartial&&before.bounds?.street.max>=1-1e-6&&after.bounds?.street.max>=1-1e-6) {
+    const a=measuredPavedShare(original.path),b=measuredPavedShare(trial.path);
+    return a!==null&&b!==null&&a-b>=0.02&&a*old.distanceMeters-b*next.distanceMeters>=500&&
+      after.bounds.street.min*next.distanceMeters<=before.street*old.distanceMeters&&
+      before.longest-after.bounds.longest>=500;
+  }
+  if(!Number.isFinite(after.street)||after.street>before.street+1e-6||
+    after.trail+1e-6<before.trail||after.longest>before.longest+1)return false;
+  // On a long journey a substantial street bypass can be well below
+  // five percentage points. A longer path alone must not dilute the share.
+  if(before.allowPartial) {
+    const saved=old.distanceMeters*before.street-next.distanceMeters*after.street;
+    if(saved < -1)return false;
+    if(saved>=500&&before.longest-after.longest>=500)return true;
+  }
   return before.street-after.street>=0.05||after.trail-before.trail>=0.1||
     (forestRequested&&forest[1]-forest[0]>=0.125);
 }

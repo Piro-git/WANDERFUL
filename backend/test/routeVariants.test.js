@@ -550,3 +550,31 @@ test('requested woodland can favor a moderate alternative, with bounded lookup a
     assert.equal(result.counts.routes,3);
   }
 });
+
+test('full multi-day primary can still bypass pavement on the compact route using one archived fork',async()=>{
+  const coordinate={latitude:47.002,longitude:11.015},id='osm:node:900';
+  const fork={osmId:id,coordinate,activityType:'hiking',relationship:'shared_node_on_trail_paths',trailJunction:true,
+    evidence:[{id,coordinate},...[1,2].map(n=>({id:'osm:way:'+n,nodeIds:[900,n],highway:'path'}))]
+      .map(e=>({...e,version:1,snapshotAt:'2026-10-10T12:00:00Z'}))};
+  for(const mode of ['gain','missing','missed','outage']) {
+    const d=deps({turns:[[fc('r','route_itinerary',{placeIds:ids([P1,P2,P3]),requiredPlaceIds:[P3.id]})]],
+      registry:[P1,P2,P3],extra:{planHikingTrips:true,archivedNearby:async()=>[[fork]]},
+      route:input=>{
+        const result=measure(input,{elevation:()=>100});
+        const shaped=input.places.some(p=>p.id===id);
+        if(shaped&&mode==='outage')throw Error('offline');
+        if(shaped&&mode==='missed')result.stopVisits[0].targetReached=false;
+        const last=result.path.points.coordinates.length-1;
+        result.path.details={road_class:[[0,shaped?10:22,'residential']],
+          surface:shaped?[[0,10,'paved'],[10,last,mode==='missing'?'other':'gravel']]:[[0,last,'paved']]};
+        return result;
+      }});
+    const result=await planDynamicResearch(tripRequest,d);
+    assert.deepEqual(d.routeCalls.at(-1),[id,P3.id]);
+    assert.ok(d.routeCalls.length<=4);
+    const [option]=result.alternatives;
+    assert.deepEqual(ids(option.places),[P3.id]);
+    assert.deepEqual(option.stopVisits.map(v=>v.placeId),[P3.id]);
+    assert.equal(option.path.details.road_class[0][1],mode==='gain'?10:22,mode);
+  }
+});
