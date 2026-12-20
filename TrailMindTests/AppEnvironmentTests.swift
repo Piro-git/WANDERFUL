@@ -314,12 +314,12 @@ final class AppEnvironmentTests: XCTestCase {
             backend: .exactHost("api.getwanderful.app"), supabase: .unavailable
         )
         let launch = try resolve(entries, signedIdentity: identity)
-        XCTAssertEqual(enabledFeatureCount(launch.features), 3)
+        XCTAssertEqual(enabledFeatureCount(launch.features), 4)
         XCTAssertTrue(launch.features.remoteIntent)
         XCTAssertTrue(launch.diagnostics.researchGuidedPlanningAvailable)
         XCTAssertTrue(launch.diagnostics.superwallAvailable)
         XCTAssertFalse(launch.diagnostics.monetizationAvailable)
-        XCTAssertFalse(launch.routeWeatherAvailable)
+        XCTAssertTrue(launch.routeWeatherAvailable)
         XCTAssertTrue(DynamicResearchPlanningClientFactory.make(configuration: launch)
                       is BackendDynamicResearchPlanningClient)
         let personal = replacing(entries, WanderfulAppConfiguration.backendURLKey,

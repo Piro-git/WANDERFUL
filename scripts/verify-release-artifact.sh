@@ -172,7 +172,7 @@ contract_is_valid() {
     ] | sort) and
     (.feature_flags | all(to_entries[];
       .value == (if (.key == "REMOTE_INTENT_ENABLED" or .key == "RESEARCH_GUIDED_PLANNING_ENABLED" or
-                     .key == "SUPERWALL_ENABLED") then "true" else "false" end))) and
+                     .key == "SUPERWALL_ENABLED" or .key == "ROUTE_WEATHER_ENABLED") then "true" else "false" end))) and
     (.service_configuration == {
       INTENT_BACKEND_BASE_URL: "https://api.getwanderful.app/",
       SUPABASE_PROJECT_URL: "",
@@ -677,15 +677,11 @@ validate_code_signature() {
     record_failure "entitlement_contract"
     return 0
   }
-  # Weather remains off until the App ID, service and provisioning are ready.
-  if ! print -r -- "$entitlements_json" | jq -e 'has("com.apple.developer.weatherkit") | not' >/dev/null 2>&1; then
-    record_failure "entitlement_contract"
-    return 0
-  fi
   if [[ "$mode" == "simulator-app" ]]; then
     if print -r -- "$entitlements_json" | jq -e \
         '(."get-task-allow" != true) and
-         (."com.apple.developer.devicecheck.appattest-environment" != "development")' >/dev/null 2>&1; then
+         (."com.apple.developer.devicecheck.appattest-environment" != "development") and
+         ((has("com.apple.developer.weatherkit") | not) or (."com.apple.developer.weatherkit" == true))' >/dev/null 2>&1; then
       record_pass "entitlement_contract"
     else
       record_failure "entitlement_contract"
@@ -700,6 +696,7 @@ validate_code_signature() {
       --arg identifier "$expected_identifier" \
       '(."get-task-allow" != true) and
        (."com.apple.developer.devicecheck.appattest-environment" == $environment) and
+       (."com.apple.developer.weatherkit" == true) and
        (."com.apple.developer.team-identifier" == $team) and
        (."application-identifier" as $applicationIdentifier |
         ($applicationIdentifier | type == "string") and
@@ -788,7 +785,7 @@ validate_provisioning_profile() {
   local code_entitlements_plist="${temporary_directory}/profile-code-entitlements.plist"
   local signature_details code_team expected_identifier expected_environment
   local profile_teams profile_prefixes profile_prefix profile_app_identifier profile_team_identifier
-  local profile_app_attest profile_get_task_allow
+  local profile_app_attest profile_weatherkit profile_get_task_allow
   local profile_beta_reports_active required_beta_reports_active
   local code_entitlements_json code_app_identifier identifier_suffix
   local expected_team="${TRAILMIND_EXPECTED_TEAM_IDENTIFIER:-}"
@@ -811,6 +808,7 @@ validate_provisioning_profile() {
   profile_app_identifier="$(plutil -extract 'Entitlements.application-identifier' raw -o - "$decoded_profile" 2>/dev/null)" || profile_app_identifier=""
   profile_team_identifier="$(plutil -extract 'Entitlements.com\.apple\.developer\.team-identifier' raw -o - "$decoded_profile" 2>/dev/null)" || profile_team_identifier=""
   profile_app_attest="$(plutil -extract 'Entitlements.com\.apple\.developer\.devicecheck\.appattest-environment' raw -o - "$decoded_profile" 2>/dev/null)" || profile_app_attest=""
+  profile_weatherkit="$(plutil -extract 'Entitlements.com\.apple\.developer\.weatherkit' raw -o - "$decoded_profile" 2>/dev/null)" || profile_weatherkit="missing"
   profile_get_task_allow="$(plutil -extract 'Entitlements.get-task-allow' raw -o - "$decoded_profile" 2>/dev/null)" || profile_get_task_allow="missing"
   profile_beta_reports_active="$(plutil -extract 'Entitlements.beta-reports-active' raw -o - "$decoded_profile" 2>/dev/null)" || profile_beta_reports_active="missing"
   if plutil -extract ProvisionedDevices xml1 -o - "$decoded_profile" >/dev/null 2>&1; then
@@ -844,6 +842,7 @@ validate_provisioning_profile() {
         -n "$profile_prefix" &&
         "$profile_app_identifier" == "$code_app_identifier" &&
         "$profile_app_attest" == "$expected_environment" &&
+        "$profile_weatherkit" == "true" &&
         "$profile_get_task_allow" == "false" &&
         "$required_beta_reports_active" == "true" &&
         "$profile_beta_reports_active" == "true" &&

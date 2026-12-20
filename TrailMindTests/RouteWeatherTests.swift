@@ -260,4 +260,174 @@ final class RouteWeatherTests: XCTestCase {
             window.isHidden = true
         }
     }
+
+    func testLiveWeatherKitForecastOnSignedDevice() async throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["WANDERFUL_LIVE_WEATHERKIT_TEST"] == "1",
+            "Set TEST_RUNNER_WANDERFUL_LIVE_WEATHERKIT_TEST=1 on a signed WeatherKit device to run live WeatherKit verification."
+        )
+        #if targetEnvironment(simulator)
+        throw XCTSkip("Live WeatherKit signing proof requires a physical iOS device.")
+        #else
+        let now = Date.now
+        let start = try XCTUnwrap(
+            RouteTripStartOptions.options(now: now).first(where: { $0.kind == .tomorrow })?.date
+                ?? Calendar.current.date(byAdding: .hour, value: 12, to: now)
+        )
+        let route = TestRouteFixtures.luneburgLoop
+
+        let startedAt = ContinuousClock.now
+        let live = try await RouteWeatherClient().forecast(route: route, start: start)
+        let elapsed = startedAt.duration(to: .now)
+
+        XCTAssertEqual(live.state, .available, "Expected live WeatherKit forecast to be available.")
+        XCTAssertTrue(live.isFresh(at: .now), "Expected live WeatherKit forecast to be fresh.")
+        XCTAssertEqual(live.points.map(\.fraction), [0.0, 0.5, 1.0])
+        XCTAssertFalse(live.hours.isEmpty)
+        XCTAssertTrue(live.hours.allSatisfy(\.conditions.isFinite))
+        XCTAssertNotNil(live.outlook)
+        XCTAssertNotNil(live.updatedAt)
+        XCTAssertNotNil(live.expiresAt)
+
+        let attribution = try XCTUnwrap(live.displaySource(at: .now), "Live forecast must carry Apple Weather attribution.")
+        XCTAssertFalse(attribution.serviceName.isEmpty)
+        XCTAssertEqual(attribution.legalPageURL.scheme, "https")
+        XCTAssertEqual(attribution.markLightURL.scheme, "https")
+        XCTAssertEqual(attribution.markDarkURL.scheme, "https")
+
+        // Verify both Apple Weather mark assets actually download and decode on device.
+        for (variant, markURL) in [("light", attribution.markLightURL), ("dark", attribution.markDarkURL)] {
+            let (data, response) = try await URLSession.shared.data(from: markURL)
+            let http = try XCTUnwrap(response as? HTTPURLResponse)
+            XCTAssertEqual(http.statusCode, 200, "Apple Weather \(variant) mark HTTP status")
+            XCTAssertNotNil(UIImage(data: data), "Apple Weather \(variant) mark must decode as UIImage")
+        }
+
+        // Verify Packing List context receives live weather data and attribution.
+        let packingContext = PreparationRouteContext.make(
+            forecast: live,
+            dark: live.daylight?.sunset,
+            timeZone: .current,
+            distanceKM: route.distanceKilometers,
+            now: .now
+        )
+        XCTAssertNotNil(packingContext.weather)
+        XCTAssertEqual(packingContext.weatherSource, attribution)
+
+        // Verify outside-horizon boundary does not leak stale measurements.
+        let distantStart = now.addingTimeInterval(15 * 86_400)
+        let distant = try await RouteWeatherClient().forecast(route: route, start: distantStart)
+        XCTAssertEqual(distant.state, .outsideHorizon)
+        XCTAssertNil(distant.displaySource(at: .now))
+
+        // Record structured live metrics as a text attachment (no coordinates or PII).
+        let outlook = try XCTUnwrap(live.outlook)
+        let summaryLines = [
+            "bundleIdentifier=\(Bundle.main.bundleIdentifier ?? "unknown")",
+            "elapsed=\(elapsed)",
+            "state=\(live.state)",
+            "hoursCount=\(live.hours.count)",
+            "pointsCount=\(live.points.count)",
+            "tempMinC=\(outlook.temperatureMinC)",
+            "tempMaxC=\(outlook.temperatureMaxC)",
+            "precipitation=\(outlook.precipitation)",
+            "wind=\(outlook.wind)",
+            "maxUV=\(outlook.maxUVIndex)",
+            "daylightPresent=\(live.daylight?.sunrise != nil && live.daylight?.sunset != nil)",
+            "serviceName=\(attribution.serviceName)",
+            "legalPageURL=\(attribution.legalPageURL.absoluteString)",
+            "markLightURL=\(attribution.markLightURL.absoluteString)",
+            "markDarkURL=\(attribution.markDarkURL.absoluteString)",
+            "packingWeatherPresent=\(packingContext.weather != nil)"
+        ].joined(separator: "\n")
+        let summaryAttachment = XCTAttachment(string: summaryLines)
+        summaryAttachment.name = "Live WeatherKit Metrics"
+        summaryAttachment.lifetime = .keepAlways
+        add(summaryAttachment)
+
+        // Capture Light and Dark screenshots of the live card, tile, and error state.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        struct FailingWeatherProvider: RouteWeatherProviding {
+            struct OfflineError: Error {}
+            func forecast(route: TrailRoute, start: Date) async throws -> RouteWeather { throw OfflineError() }
+        }
+        let copy = RouteLocalizedCopy(route: route, language: .english)
+        let surfaces: [(String, UIUserInterfaceStyle, AnyView)] = [
+            ("Live WeatherKit Card Light", .light, AnyView(
+                ScrollView {
+                    RouteWeatherCard(route: route, start: .constant(start), initialForecast: live).padding()
+                }
+                .environment(TrailTheme())
+                .environment(\.locale, Locale(identifier: "en"))
+                .environment(\.colorScheme, .light)
+            )),
+            ("Live WeatherKit Card Dark", .dark, AnyView(
+                ScrollView {
+                    RouteWeatherCard(route: route, start: .constant(start), initialForecast: live).padding()
+                }
+                .environment(TrailTheme())
+                .environment(\.locale, Locale(identifier: "en"))
+                .environment(\.colorScheme, .dark)
+            )),
+            ("Live WeatherKit Tile Light", .light, AnyView(
+                ScrollView {
+                    RouteBeforeYouGoSection(
+                        route: route, copy: copy, showsWeather: true, forecast: live,
+                        conditions: nil, showsConditionsCheck: false, daylight: nil,
+                        onWeather: {}, onConditions: {}
+                    ).padding()
+                }
+                .background(TrailTheme().valleyBottom)
+                .environment(TrailTheme())
+                .environment(\.locale, Locale(identifier: "en"))
+                .environment(\.colorScheme, .light)
+            )),
+            ("Live WeatherKit Tile Dark", .dark, AnyView(
+                ScrollView {
+                    RouteBeforeYouGoSection(
+                        route: route, copy: copy, showsWeather: true, forecast: live,
+                        conditions: nil, showsConditionsCheck: false, daylight: nil,
+                        onWeather: {}, onConditions: {}
+                    ).padding()
+                }
+                .background(TrailTheme().valleyBottom)
+                .environment(TrailTheme())
+                .environment(\.locale, Locale(identifier: "en"))
+                .environment(\.colorScheme, .dark)
+            )),
+            ("Live WeatherKit Offline Error", .light, AnyView(
+                ScrollView {
+                    RouteWeatherCard(route: route, start: .constant(start), client: FailingWeatherProvider()).padding()
+                }
+                .environment(TrailTheme())
+                .environment(\.locale, Locale(identifier: "en"))
+                .environment(\.colorScheme, .light)
+            ))
+        ]
+
+        for (name, style, view) in surfaces {
+            let host = UIHostingController(rootView: view)
+            let window = UIWindow(windowScene: scene)
+            window.overrideUserInterfaceStyle = style
+            window.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            host.view.frame = window.bounds
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            // Allow AsyncImage (Apple Weather mark) or the 600ms error-state fetch to complete.
+            try await Task.sleep(for: .seconds(2))
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true))
+            }
+            let attachment = XCTAttachment(image: image)
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            window.isHidden = true
+        }
+        #endif
+    }
 }

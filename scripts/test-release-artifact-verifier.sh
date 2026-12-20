@@ -195,6 +195,7 @@ jq -n '{
   "application-identifier": "TEAMTEST12.app.getwanderful.ios",
   "com.apple.developer.team-identifier": "TEAMTEST12",
   "com.apple.developer.devicecheck.appattest-environment": "production",
+  "com.apple.developer.weatherkit": true,
   "get-task-allow": false
 }' > "$archive_entitlements"
 plutil -convert xml1 "$archive_entitlements"
@@ -203,6 +204,7 @@ jq -n '{
   "application-identifier": "TEAMTEST12.app.getwanderful.ios",
   "com.apple.developer.team-identifier": "TEAMTEST12",
   "com.apple.developer.devicecheck.appattest-environment": "development",
+  "com.apple.developer.weatherkit": true,
   "get-task-allow": false
 }' > "$development_entitlements"
 plutil -convert xml1 "$development_entitlements"
@@ -211,6 +213,7 @@ jq -n '{
   "application-identifier": "LEGACYPREFIX.app.getwanderful.ios",
   "com.apple.developer.team-identifier": "TEAMTEST12",
   "com.apple.developer.devicecheck.appattest-environment": "production",
+  "com.apple.developer.weatherkit": true,
   "get-task-allow": false
 }' > "$legacy_prefix_entitlements"
 plutil -convert xml1 "$legacy_prefix_entitlements"
@@ -223,6 +226,7 @@ jq -n '{
     "application-identifier": "TEAMTEST12.app.getwanderful.ios",
     "com.apple.developer.team-identifier": "TEAMTEST12",
     "com.apple.developer.devicecheck.appattest-environment": "production",
+    "com.apple.developer.weatherkit": true,
     "get-task-allow": false,
     "beta-reports-active": true
   }
@@ -507,7 +511,7 @@ assert_report '.failed_check_ids | index("service_configuration_contract") != nu
 
 # Reproduce the off-by-default build even with otherwise valid distribution signing.
 cp "$archive_app/Info.plist" "$work_directory/launch.plist"
-for flag in REMOTE_INTENT_ENABLED RESEARCH_GUIDED_PLANNING_ENABLED SUPERWALL_ENABLED; do
+for flag in REMOTE_INTENT_ENABLED RESEARCH_GUIDED_PLANNING_ENABLED SUPERWALL_ENABLED ROUTE_WEATHER_ENABLED; do
   plutil -replace "$flag" -string false "$archive_app/Info.plist"
 done
 plutil -replace INTENT_BACKEND_BASE_URL -string "" "$archive_app/Info.plist"
@@ -521,7 +525,7 @@ assert_report '
 mv "$work_directory/launch.plist" "$archive_app/Info.plist"
 
 # A safe, unconfigured development baseline must never pass as a launch candidate.
-for flag in REMOTE_INTENT_ENABLED RESEARCH_GUIDED_PLANNING_ENABLED SUPERWALL_ENABLED; do
+for flag in REMOTE_INTENT_ENABLED RESEARCH_GUIDED_PLANNING_ENABLED SUPERWALL_ENABLED ROUTE_WEATHER_ENABLED; do
   disabled_app="$(clone_simulator_fixture "disabled-${flag}")"
   /usr/libexec/PlistBuddy -c "Set :${flag} false" "$disabled_app/Info.plist"
   expect_status 1 "$VERIFIER" simulator-app "$disabled_app"
@@ -541,15 +545,22 @@ print -r -- 'api.getwanderful.app.invalid' >> "$missing_host_app/TrailMind"
 expect_status 1 "$VERIFIER" simulator-app "$missing_host_app"
 assert_report '.failed_check_ids | index("production_backend_identity") != null'
 
-weather_entitlements="${work_directory}/weather.plist"
-cp "$archive_entitlements" "$weather_entitlements"
-/usr/libexec/PlistBuddy -c 'Add :com.apple.developer.weatherkit bool true' "$weather_entitlements"
-expect_status 1 env TRAILMIND_RELEASE_STUB_ARCHIVE_ENTITLEMENTS="$weather_entitlements" \
+missing_weather_entitlements="${work_directory}/missing-weather.plist"
+cp "$archive_entitlements" "$missing_weather_entitlements"
+/usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.weatherkit' "$missing_weather_entitlements"
+expect_status 1 env TRAILMIND_RELEASE_STUB_ARCHIVE_ENTITLEMENTS="$missing_weather_entitlements" \
   "$VERIFIER" distribution-signed-archive "$archive_path"
 assert_report '.failed_check_ids | index("entitlement_contract") != null'
 
+missing_weather_profile="${work_directory}/missing-weather-profile.plist"
+cp "$decoded_profile" "$missing_weather_profile"
+plutil -remove 'Entitlements.com\.apple\.developer\.weatherkit' "$missing_weather_profile"
+expect_status 1 env TRAILMIND_RELEASE_STUB_PROFILE="$missing_weather_profile" \
+  "$VERIFIER" distribution-signed-archive "$archive_path"
+assert_report '.failed_check_ids | index("provisioning_profile_contract") != null'
+
 # Account UI must never be accidentally enabled by a build-setting override.
-for account_flag in WANDERFUL_ACCOUNT_ENABLED WANDERFUL_APPLE_SIGN_IN_ENABLED ROUTE_WEATHER_ENABLED; do
+for account_flag in WANDERFUL_ACCOUNT_ENABLED WANDERFUL_APPLE_SIGN_IN_ENABLED; do
   enabled_account_app="$(clone_simulator_fixture "enabled-${account_flag}")"
   /usr/libexec/PlistBuddy -c "Set :${account_flag} true" "$enabled_account_app/Info.plist"
   expect_status 1 "$VERIFIER" simulator-app "$enabled_account_app"
