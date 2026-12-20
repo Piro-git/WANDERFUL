@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SEO-Autopilot: Ablauf (Stand 21.12.2026)</title>
+<style>
+:root{--background:#fff;--foreground:#1d1d1f;--muted-foreground:#6e6e73;--card:#fafafa;--border:#d2d2d7;--secondary:#f2f2f4;--primary:#2f6b3a;--warning:#c98a00;--warning-surface:#fff6e0;--success:#2f8a4a;--accent-surface:#eaf5ec;--destructive:#c0392b;--destructive-surface:#fdecea;--radius:10px;--font-sans:-apple-system,system-ui,sans-serif}
+  body{margin:0;padding:24px;max-width:760px;font-family:var(--font-sans);color:var(--foreground);background:var(--background)}
+  .wrap{display:flex;flex-direction:column;gap:22px;font-size:14px;line-height:1.4}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted-foreground);margin:0 0 10px}
+  .flow{display:flex;flex-direction:column;align-items:center;gap:0}
+  .box{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;width:min(420px,100%);box-sizing:border-box}
+  .box b{display:block}
+  .box small{color:var(--muted-foreground)}
+  .who{font-size:11px;font-weight:600;color:var(--primary);text-transform:uppercase;letter-spacing:.05em}
+  .arrow{height:22px;width:2px;background:var(--border);position:relative}
+  .arrow:after{content:"";position:absolute;bottom:-1px;left:-5px;border:6px solid transparent;border-top-color:var(--border);border-bottom:0}
+  .gate{background:var(--warning-surface);border-color:var(--warning)}
+  .live{background:var(--accent-surface);border-color:var(--success)}
+  .you{background:var(--accent-surface);border:2px solid var(--primary)}
+  .split{display:flex;gap:12px;width:min(560px,100%);justify-content:center}
+  .split .box{width:auto;flex:1}
+  .stop{border-color:var(--destructive);background:var(--destructive-surface)}
+  .label{font-size:11px;color:var(--muted-foreground);text-align:center;margin:2px 0}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:520px){.row{grid-template-columns:1fr}}
+  ul{margin:6px 0 0;padding-left:18px}
+  li{margin:2px 0}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  td,th{border:1px solid var(--border);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:var(--secondary)}
+  td.u{background:var(--accent-surface);font-weight:600}
+  .tw{overflow-x:auto}
+</style></head><body>
+<div class="wrap">
+
+<section>
+<h2>1 · Weg eines Ratgebers, vom Thema bis online</h2>
+<div class="flow">
+  <div class="box"><span class="who">Keyword-Agent · Mo</span><b>Sucht ein Thema</b><small>aus den Google-Suchanfragen (Search Console)</small></div>
+  <div class="arrow"></div>
+  <div class="box"><span class="who">Content-Agent · Di + Do</span><b>Schreibt den Ratgeber</b><small>als Entwurf (Pull Request), deutsch eigenständig, nicht übersetzt</small></div>
+  <div class="arrow"></div>
+  <div class="box"><span class="who">Review-Agent · Mi + Fr</span><b>Prüft Fakten, Regeln, Technik</b><small>Fehler gefunden → zurück an den Content-Agent</small></div>
+  <div class="arrow"></div>
+  <div class="box"><span class="who">Automatisch</span><b>Wartet mindestens 18 Stunden</b><small>Zeit für dein „Stopp“</small></div>
+  <div class="arrow"></div>
+  <div class="box gate"><span class="who">Schranke (merge_gate)</span><b>Ist alles frei?</b><small>kein Stopp · keine SEO-Pause · kein HOLD · Review ok · Test ok</small></div>
+  <div class="arrow"></div>
+  <div class="split">
+    <div class="box stop"><b>Nein → bleibt liegen</b><small>z. B. #103 wartet bis zur Index-Prüfung am 6. Jan</small></div>
+    <div class="box live"><b>Ja → geht live</b><small>auf getwanderful.app</small></div>
+  </div>
+  <div class="arrow"></div>
+  <div class="box"><span class="who">Wächter · Mo + Mi + Fr</span><b>Prüft Seite und Google-Index</b><small>Seite kaputt → sofortige Meldung</small></div>
+  <div class="arrow"></div>
+  <div class="box"><span class="who">SEO-Leitung · Di + Fr 13:00</span><b>Fasst alles zusammen</b></div>
+  <div class="arrow"></div>
+  <div class="box you"><span class="who">Du</span><b>Liest das Update</b><small>Ende: „Du musst nichts tun.“ oder eine Ja/Nein-Frage</small></div>
+</div>
+</section>
+
+<section class="row">
+  <div class="box" style="width:auto"><span class="who">Fragt dich immer vorher</span>
+    <ul>
+      <li>Startseite</li><li>Preise</li><li>Aussagen über die App</li>
+      <li>Vergleich mit anderen Wander-Apps</li><li>Datenschutz und Recht</li>
+      <li>Alles, was Geld kostet</li><li>E-Mails an andere Leute</li>
+    </ul>
+    <small>Diese Fragen kommen ins nächste Update, höchstens eine pro Update.</small>
+  </div>
+  <div class="box stop" style="width:auto"><span class="who">Meldet sich sofort</span>
+    <ul>
+      <li>Eine Live-Seite ist kaputt</li><li>Eine Änderung musste zurückgenommen werden</li>
+      <li>SEO-Pause ist aktiv</li><li>Ein Fehler lässt sich nicht beheben</li>
+    </ul>
+    <small>Sonst arbeiten alle Agenten still.</small>
+  </div>
+</section>
+
+<section>
+<h2>2 · Deine Befehle (einfach in den Update-Thread schreiben)</h2>
+<div class="tw"><table>
+<tr><th>Du schreibst</th><th>Was passiert</th></tr>
+<tr><td class="u">Ja / Nein</td><td>Antwort auf die Frage im Update</td></tr>
+<tr><td class="u">Stopp</td><td>Dieser Ratgeber geht nicht live</td></tr>
+<tr><td class="u">SEO Pause</td><td>Alles hält an, bis du es wieder freigibst</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>3 · Die Woche</h2>
+<div class="tw"><table>
+<tr><th></th><th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th></tr>
+<tr><th>08:00</th><td></td><td></td><td>Review</td><td></td><td>Review</td></tr>
+<tr><th>09:00</th><td>Wächter</td><td></td><td>Wächter</td><td></td><td>Wächter</td></tr>
+<tr><th>10:00</th><td>Keywords</td><td>Content</td><td>Outreach-Entwürfe</td><td>Content</td><td></td></tr>
+<tr><th>13:00</th><td></td><td class="u">Update an dich</td><td></td><td></td><td class="u">Update an dich</td></tr>
+</table></div>
+</section>
+
+</div>
+</body></html>

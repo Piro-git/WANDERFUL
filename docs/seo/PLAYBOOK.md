@@ -2,6 +2,7 @@
 
 Rules for the six scheduled agents and anyone else working on search. Owner: Piro. Reports to the owner are in simple German.
 The wider strategy is `docs/research/seo-geo-first-four-weeks.md`. This file wins where they differ.
+`docs/seo/flow.html` shows the process as a diagram for the owner (as of 21 December 2026). Update it when this playbook changes the schedule, the gate or the owner topics.
 
 ## Who we write for
 
