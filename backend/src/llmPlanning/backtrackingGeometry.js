@@ -16,7 +16,14 @@ const unavailable=()=>({complete:false,reasonCode:'backtracking_evidence_unavail
 export const measureBacktracking=coordinates=>measureSharedArcs(coordinates,true);
 // A hard repeatedPath constraint also excludes retraversing an arc in the same direction.
 export const measureRepeatedPath=coordinates=>measureSharedArcs(coordinates,false);
-function measureSharedArcs(coordinates,reverseOnly) {
+// Internal planning only. Capture the location of overlap without changing
+// the public evidence schema or approximating it from provider distances.
+export function reverseRuns(coordinates) {
+ const runs=[];
+ const evidence=measureSharedArcs(coordinates,true,runs);
+ return evidence.complete?{runs,meters:evidence.repeatedLengthMeters}:null;
+}
+function measureSharedArcs(coordinates,reverseOnly,runs) {
  if(!Array.isArray(coordinates)||coordinates.length<2||coordinates.length>200000)return unavailable();
  const pieces=[],grid=new Map();let total=0,comparisons=0;
  // Split long arcs only for a conservative spatial index. Matching and denominator
@@ -58,10 +65,18 @@ function measureSharedArcs(coordinates,reverseOnly) {
   }
  }
  if(total<=0)return unavailable();
- let repeated=0;
+ let repeated=0,offset=0;
  for(const piece of pieces) {
   const intervals=piece.intervals.sort((a,b)=>a[0]-b[0]);let end=0;
-  for(const [from,to] of intervals){repeated+=Math.max(0,to-Math.max(end,from));end=Math.max(end,to);}
+  for(const [from,to] of intervals){
+   repeated+=Math.max(0,to-Math.max(end,from));end=Math.max(end,to);
+   if(runs){
+    const last=runs.at(-1);
+    if(last&&offset+from<=last.end+1e-5)last.end=Math.max(last.end,offset+to);
+    else runs.push({start:offset+from,end:offset+to});
+   }
+  }
+  offset+=piece.length;
  }
  repeated=Math.min(total,repeated);
  return {complete:true,metricVersion:reverseOnly?BACKTRACKING_METRIC_VERSION:'shared_arc_length_v1',totalLengthMeters:total,repeatedLengthMeters:repeated,ratio:repeated/total,

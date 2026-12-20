@@ -249,3 +249,37 @@ test('a long trip can bypass a half kilometre of street without a five point shi
   assert.equal(improvesHike(journeyProfile,{...trial,trail:0.5},measured(40000),measured(44000),false),false);
   assert.equal(improvesHike({...journeyProfile,allowPartial:false},trial,measured(40000),measured(40000),false),false);
 });
+
+test('multi-day hiking can replace a doubled approach even without a street weakness',async()=>{
+  const trip={...request,prompt:'Dreitägige Wanderung',preferences:{desiredFeatures:[]},
+    intent:{activityType:'hiking',routeType:'pointToPoint',targetDistanceKm:null},end:{latitude:51,longitude:10.04}};
+  const primary={...original,geometryProvider:'geoapify',metrics:{backtrackingRatio:0.4},
+    path:path([[10,51],[10.02,51],[10.02,51.01],[10.02,51],[10.04,51]],[[0,4,'track']])};
+  const trial={...improved,geometryProvider:'geoapify',
+    path:path([[10,51],[10.01,51.005],[10.02,51.01],[10.02,51],[10.04,51]],[[0,4,'track']])};
+  const fork={...target,coordinate:{latitude:51.005,longitude:10.01}};
+  fork.evidence=[{...target.evidence[0],coordinate:fork.coordinate},...target.evidence.slice(1)];
+  for(const mode of ['gain','missing','rejected','budget','offline','worse-surface']) {
+    const {deps,seen}=setup({primary,trial:mode==='rejected'?{accepted:false}:mode==='worse-surface'?
+      {...trial,path:path(trial.path.points.coordinates,[[0,4,'residential']])}:trial,registered:false});
+    deps.planHikingTrips=true;
+    deps.archivedNearby=async probes=>{
+      if(mode==='offline')throw Error('offline');
+      return probes.map(()=>mode==='missing'?[]:[fork]);
+    };
+    const limits=mode==='budget'?{...DYNAMIC_LIMITS,routes:3}:DYNAMIC_LIMITS;
+    const result=await planDynamicResearch(trip,deps,{limits});
+    assert.deepEqual(result.path,mode==='gain'?trial.path:primary.path,mode);
+    assert.deepEqual(result.stopVisits.map(v=>v.placeId),[stop.id]);
+    assert.equal(seen.routed.length,['offline','missing','budget'].includes(mode)?1:2,mode);
+    if(mode==='gain')assert.deepEqual(seen.routed[1],[id,stop.id]);
+  }
+});
+
+test('a lower ratio cannot hide more reversed metres on a longer hike',()=>{
+  const a={...original,path:path([[10,51],[10.01,51],[10,51],[10.05,51]],[[0,3,'residential']]),metrics:{backtrackingRatio:0.4}};
+  const b={...improved,path:path([[10,51],[10.011,51],[10,51],[10.06,51]],[[0,3,'path']]),
+    metrics:{backtrackingRatio:0.39},statistics:{...statistics,distanceMeters:5600}};
+  const trip={intent:{activityType:'hiking'}};
+  assert.equal(improvesHike(hikingProfile(a,trip,true),hikingProfile(b,trip,true),a,b,false,null),false);
+});
