@@ -258,3 +258,31 @@ test('Geoapify preserves continuous geometry across missing step rows without fi
   assert.equal(result.path.details.surface.some(([a,b])=>a<=3&&b>=4),false);
   assert.equal(result.waypointChecks.length,5);
 });
+
+for(const id of ['geoapify','openrouteservice'])test(id+' validates all seven positions but announces only three highlights',async()=>{
+  const stops=Array.from({length:7},(_,i)=>({latitude:51,longitude:10+i*0.015}));
+  const trip={...request,prompt:'Three-day hike',anchor:stops[0],end:stops[6],intent:{...request.intent,routeType:'pointToPoint',targetDistanceKm:null}};
+  const internal=stops.slice(1,-1).map((coordinate,i)=>{
+    const id='osm:node:'+(i+1);
+    return {coordinate,id,...([1,2].includes(i)?{routingRole:'shaping',trailJunction:true,source:{provider:'openstreetmap'},
+      access:{state:'unknown',evidence:[{id,coordinate}]}}:{})};
+  });
+  let calls=0;
+  const route=createDynamicItineraryRouter({provider:select(id,async(url,init)=>{
+    calls++;
+    assert.equal(id==='geoapify'?url.searchParams.get('waypoints').split('|').length:JSON.parse(init.body).coordinates.length,7);
+    return Response.json(fixture(id,stops));
+  })});
+  const input={request:trip,places:internal};
+  assert.equal((await route(input)).reasonCode,'too_many_places');
+  for(const places of [internal.map(p=>({...p,routingRole:undefined})),internal.map(p=>({...p,access:null})),
+    [...internal,internal[1]]])assert.equal((await route({...input,places},{hikingCorridor:true})).reasonCode,'too_many_places');
+  assert.equal(calls,0);
+  const r=await route(input,{hikingCorridor:true});
+  assert.equal(r.accepted,true,r.reasonCode);
+  assert.equal(r.waypointChecks.length,7);
+  assert.equal(r.path.instructions.filter(i=>i.sign===5).length,3);
+  assert.equal(r.path.instructions.at(-1).sign,4);
+  const shifted=internal.map((p,i)=>i===1?{...p,coordinate:{...p.coordinate,latitude:51.01}}:p);
+  assert.equal((await route({...input,places:shifted},{hikingCorridor:true})).accepted,false);
+});

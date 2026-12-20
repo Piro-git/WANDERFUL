@@ -2,7 +2,7 @@ import {remainingUnchecked} from './guideStory.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces,routeCharacter} from './circuitRouting.js';
 import {pointAt} from './forestAreas.js';
 import {distanceMeters} from './places.js';
-import {hikingWayBounds,measuredPavedShare} from './wayShares.js';
+import {hikingWayBounds,pavedBounds} from './wayShares.js';
 import {pathProfile,routeApproach,routeStopPositions} from './wishCoverage.js';
 
 // Multi-day trips may use incomplete data to locate a documented street.
@@ -38,11 +38,11 @@ export function improvesHike(before,after,original,trial,forestRequested,forest)
 
   if(forestRequested&&(!forest||forest[1]<=0||forest[1]<forest[0]))return false;
   // Some providers only classify streets, leaving every other way unknown.
-  // Compare complete surface data independently. This proves less pavement,
+  // Count all unknown trial surface as paved and unknown original as unpaved. This proves less pavement,
   // never that an unclassified way is a trail or in woodland.
   if(before.allowPartial&&before.bounds?.street.max>=1-1e-6&&after.bounds?.street.max>=1-1e-6) {
-    const a=measuredPavedShare(original.path),b=measuredPavedShare(trial.path);
-    return a!==null&&b!==null&&a-b>=0.02&&a*old.distanceMeters-b*next.distanceMeters>=500&&
+    const a=pavedBounds(original.path)?.min,b=pavedBounds(trial.path)?.max;
+    return Number.isFinite(a)&&Number.isFinite(b)&&a-b>=0.02&&a*old.distanceMeters-b*next.distanceMeters>=500&&
       after.bounds.street.min*next.distanceMeters<=before.street*old.distanceMeters&&
       before.longest-after.bounds.longest>=500;
   }
@@ -77,12 +77,57 @@ export function detourStops({registered,selected,request,measured,weak,attempted
   return null;
 }
 
+// Two probes on a long street, plus the midpoint for a single-fork fallback.
+// One bounded archive read, never a fabricated waypoint.
+export function corridorProbes(measured,before) {
+  const middle={coordinate:before.weak.coordinate};
+  if(before.longest<1600)return [middle];
+  const profile=pathProfile(measured.path.points.coordinates);
+  const offset=Math.min(1500,before.longest/4);
+  return [middle,...[-offset,offset].map(delta=>({coordinate:pointAt(profile,before.weak.along+delta)}))];
+}
+
+export function pairedDetour({registered,selected,request,measured,weak,attempted,excluded,probes}) {
+  if(probes.length!==3)return null;
+  const coordinates=measured.path.points.coordinates;
+  const positions=routeStopPositions(coordinates,selected);
+  if(!positions||positions.some(p=>p.along===null||p.distance>100))return null;
+  const existing=[request.anchor,...selected.map(p=>p.coordinate),request.end];
+  const [,a,b]=probes.map(p=>p.coordinate);
+  const wrap=d=>((d+540)%360)-180;
+  const side=c=>Math.sign(wrap(b.longitude-a.longitude)*(c.latitude-a.latitude)-
+    (b.latitude-a.latitude)*wrap(c.longitude-a.longitude));
+  const forks=circuitShapingPlaces(registered,'hiking').filter(p=>p.trailJunction&&!excluded.has(p.id)&&
+    !selected.some(s=>s.id===p.id)&&existing.every(c=>distanceMeters(c,p.coordinate)>100));
+  const near=anchor=>forks.map(p=>({p,d:distanceMeters(anchor,p.coordinate)})).filter(x=>x.d<=800)
+    .sort((x,y)=>x.d-y.d||x.p.id.localeCompare(y.p.id)).slice(0,CIRCUIT_LIMITS.targets)
+    .map(x=>({...x,pos:routeApproach(coordinates,x.p.coordinate)})).filter(x=>x.pos?.distance>100);
+  const starts=near(a),ends=near(b);
+  let best=null;
+  for(const x of starts)for(const y of ends) {
+    if(x.p.id===y.p.id||!side(x.p.coordinate)||side(x.p.coordinate)!==side(y.p.coordinate)||
+      x.pos.along>=weak.along||y.pos.along<=weak.along||y.pos.along-x.pos.along<500||
+      positions.some(p=>p.along>=x.pos.along&&p.along<=y.pos.along))continue;
+    const index=positions.filter(p=>p.along<weak.along).length;
+    const junctions=[x.p,y.p];
+    const stops=[...selected.slice(0,index),...junctions,...selected.slice(index)];
+    const key=JSON.stringify(stops.map(p=>p.id)),score=x.d+y.d;
+    if(!attempted.has(key)&&(!best||score<best.score))best={stops,key,junctions,score};
+  }
+  return best;
+}
+
 export function withShapingEvidence(original,trial,junction) {
-  const {id,coordinate,source,access}=junction;
-  const pathSources=access.evidence.filter(e=>e.id!==id).map(({nodeIds,...record})=>record);
-  return {...trial,stopVisits:trial.stopVisits.filter(v=>v.placeId!==id),
+  const junctions=Array.isArray(junction)?junction:[junction];
+  const hidden=new Set(junctions.map(p=>p.id));
+  const shapingTargets=junctions.map(({id,coordinate,source,access})=>({id,coordinate,source,
+    pathSources:access.evidence.filter(e=>e.id!==id).map(({nodeIds,...record})=>record)}));
+  const checks=trial.waypointChecks?.filter(c=>!hidden.has(trial.stopVisits[c.waypointIndex-1]?.placeId))
+    .map((c,waypointIndex)=>({...c,waypointIndex}));
+  return {...trial,stopVisits:trial.stopVisits.filter(v=>!hidden.has(v.placeId)),
+    ...(checks?{waypointChecks:checks}:{}),
     circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:(original.circuitEvidence?.candidateCount??1)+1,
-      omittedPlaceIds:original.circuitEvidence?.omittedPlaceIds??[],shapingTargets:[{id,coordinate,source,pathSources}]}};
+      omittedPlaceIds:original.circuitEvidence?.omittedPlaceIds??[],shapingTargets}};
 }
 
 export function applyForestEstimate(facts,forestShare) {

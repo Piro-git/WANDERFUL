@@ -578,3 +578,42 @@ test('full multi-day primary can still bypass pavement on the compact route usin
     assert.equal(option.path.details.road_class[0][1],mode==='gain'?10:22,mode);
   }
 });
+
+test('three required stops survive a two-fork archive bypass, including rejected trials',async()=>{
+  const selected=[place(51,47,11.008),place(52,47,11.05),place(53,47,11.055)];
+  const fork=(n,longitude,latitude=47.002)=>{
+    const coordinate={latitude,longitude},osmId='osm:node:'+n;
+    return {osmId,coordinate,activityType:'hiking',relationship:'shared_node_on_trail_paths',trailJunction:true,
+      evidence:[{id:osmId,coordinate},...[1,2].map(i=>({id:'osm:way:'+i,nodeIds:[n,i],highway:'track'}))]
+        .map(e=>({...e,version:1,snapshotAt:'2026-10-10T12:00:00Z'}))};
+  };
+  for(const mode of ['gain','missed','repeat','opposite','provider','surface-gap','hidden-miss']) {
+    const d=deps({turns:[[fc('r','route_itinerary',{placeIds:ids(selected),requiredPlaceIds:ids(selected)})]],
+      variants:false,registry:selected,extra:{planHikingTrips:true,archivedNearby:async probes=>{
+        assert.equal(probes.length,3);
+        return [[],[fork(901,11.02)],[fork(902,11.04,mode==='opposite'?46.998:47.002)]];
+      }},route:input=>{
+        const result=measure(input,{elevation:()=>50});
+        const shaped=input.places.length>3;
+        result.geometryProvider=shaped&&mode==='provider'?'openrouteservice':'geoapify';
+        result.metrics={backtrackingRatio:shaped&&mode==='repeat'?0.05:0};
+        result.waypointChecks=Array.from({length:input.places.length+2},(_,waypointIndex)=>({waypointIndex}));
+        if(shaped&&mode==='missed')result.stopVisits.at(-1).targetReached=false;
+        if(shaped&&mode==='hidden-miss')result.stopVisits[1].targetReached=false;
+        const last=result.path.points.coordinates.length-1;
+        result.path.details={road_class:[[9,shaped?19:36,'residential']],
+          surface:shaped?[[0,14,'paved'],[mode==='surface-gap'?35:15,last,'gravel']]:[[0,33,'paved'],[34,last,'gravel']]};
+        return result;
+      }});
+    const result=await planDynamicResearch(tripRequest,d);
+    assert.deepEqual(ids(result.places),ids(selected));
+    assert.deepEqual(result.stopVisits.map(v=>v.placeId),ids(selected));
+    if(mode==='opposite'){assert.ok(d.routeCalls.every(stops=>stops.length<=4),'at most a single fork');continue;}
+    assert.deepEqual(d.routeCalls[1],[selected[0].id,'osm:node:901','osm:node:902',selected[1].id,selected[2].id]);
+    assert.equal(result.path.details.road_class[0][1],mode==='gain'?19:36,mode);
+    if(mode==='gain') {
+      assert.equal(result.circuitEvidence.shapingTargets.length,2);
+      assert.deepEqual(result.waypointChecks.map(c=>c.waypointIndex),[0,1,2,3,4]);
+    }
+  }
+});
