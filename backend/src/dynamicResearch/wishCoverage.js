@@ -71,6 +71,7 @@ function segmentApproach(profile,i,target) {
 }
 // First approach within the on-route radius at or after `fromAlong`, taking the
 // closest point of that approach; otherwise the closest point overall.
+export {approach as profileApproach};
 function approach(profile,target,fromAlong=0) {
   let best=null,window=null;
   for(let i=0;i<profile.points.length-1;i++) {

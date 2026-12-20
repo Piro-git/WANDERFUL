@@ -1674,6 +1674,7 @@ struct TrailRoute: Identifiable, Hashable {
     var dynamicWebResearch: DynamicWebResearch? = nil
     var dynamicWebResearchStatus: DynamicWebResearchStatus? = nil
     var localConditions: RouteLocalConditions? = nil
+    var nearbyHighlights: [DynamicResearchStop] = []
     var dynamicResearchStops: [DynamicResearchStop] = []
     var dynamicResearchExplanation: String? = nil
     var researchComparisonLabels: [ResearchRouteVariant.Label] = []
@@ -1811,6 +1812,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.localConditions = localConditions
         result.dynamicWebResearch = dynamicWebResearch
         result.dynamicWebResearchStatus = dynamicWebResearchStatus
+        result.nearbyHighlights = nearbyHighlights
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.researchComparisonLabels = researchComparisonLabels
@@ -1855,6 +1857,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.localConditions = localConditions
         result.dynamicWebResearch = dynamicWebResearch
         result.dynamicWebResearchStatus = dynamicWebResearchStatus
+        result.nearbyHighlights = nearbyHighlights
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.researchComparisonLabels = researchComparisonLabels
@@ -1905,6 +1908,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.localConditions = localConditions
         result.dynamicWebResearch = dynamicWebResearch
         result.dynamicWebResearchStatus = dynamicWebResearchStatus
+        result.nearbyHighlights = nearbyHighlights
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.researchComparisonLabels = researchComparisonLabels

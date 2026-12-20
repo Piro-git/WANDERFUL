@@ -1,3 +1,4 @@
+import {createHighlightLookup} from './nearbyHighlights.js';
 import {createStagedGenerateContentWebResearch} from './stagedGenerateContentWebResearch.js';
 import {createGenericConditionLookup,createGeminiConditionExtraction} from './genericConditions.js';
 import {createSourceDocumentLookup} from './sourceDocuments.js';
@@ -165,6 +166,8 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     placeSourceState:sources.state,
     unavailablePlaceKinds:sources.unavailableKinds,
     isOutsidePlaceCopy:sources.isOutsideCopy,
+    ...(hiking&&env.DYNAMIC_HIKING_PLACES_ARCHIVE?{highlightLookup:createHighlightLookup({
+      base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch})}:{}),
     ...(archive?{archivedNearby:archivedNearbyTargets(archive)}:{}),
     ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,archive,
       snapshot:junctionSnapshot(env.DYNAMIC_HIKING_JUNCTIONS_FILE)})}:{}),

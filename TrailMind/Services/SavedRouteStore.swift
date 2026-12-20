@@ -640,6 +640,7 @@ nonisolated private struct PersistedRoute: Codable {
     let planningMetadata: PersistedPlanningMetadata?
     let verifiedCharacteristics: PersistedVerifiedCharacteristics?
     let localConditions: RouteLocalConditions?
+    let nearbyHighlights: [DynamicResearchStop]?
     let dynamicResearchStops: [DynamicResearchStop]?
     let hikingDayCount: Int?
     let mappedTrailLines: [MappedTrailLine]?
@@ -687,6 +688,7 @@ nonisolated private struct PersistedRoute: Codable {
         mappedTrailLines = route.mappedTrailLines.isEmpty ? nil : route.mappedTrailLines
         routeStays = route.routeStays
         localConditions = route.localConditions
+        nearbyHighlights = route.nearbyHighlights.isEmpty ? nil : route.nearbyHighlights
         dynamicResearchStops = route.dynamicResearchStops.isEmpty ? nil : route.dynamicResearchStops
         // Source-bound model synthesis is response-scoped like its Google grounding.
         dynamicResearchExplanation = nil
@@ -764,6 +766,8 @@ nonisolated private struct PersistedRoute: Codable {
             route.localConditions = localConditions
             try route.localConditions?.validate()
             route.dynamicResearchStops = dynamicResearchStops ?? []
+            route.nearbyHighlights = BackendDynamicResearchPlanningClient.checkedHighlights(
+                nearbyHighlights ?? [], on: route, now: .now, requireFresh: false)
             route.dynamicResearchExplanation = dynamicResearchExplanation
             route.plannedStartAt = plannedStartAt
             if schemaVersion == LocalSavedRouteStore.currentSchemaVersion {

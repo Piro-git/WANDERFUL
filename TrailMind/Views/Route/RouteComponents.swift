@@ -554,6 +554,9 @@ struct MapPreviewView: View {
     @State private var mapSelectionID: String?
 
     private var stops: [RouteMapStop] { RouteMapStop.stops(on: route) }
+    private var focusedHighlight: DynamicResearchStop? {
+        route.nearbyHighlights.first { $0.id == focusedStopID }
+    }
     private var isGerman: Bool { languageController.language == .german }
 
     var body: some View {
@@ -586,6 +589,11 @@ struct MapPreviewView: View {
                 }
                 if !geometry.isLoop, let end = coordinates.last {
                     Marker(isGerman ? "Ziel" : "Finish", systemImage: "flag.checkered", coordinate: end).tint(theme.warning)
+                }
+                if let highlight = focusedHighlight {
+                    Marker(highlight.name, systemImage: "mappin.and.ellipse",
+                           coordinate: .init(latitude: highlight.coordinate.latitude, longitude: highlight.coordinate.longitude))
+                        .tint(theme.warning).tag(highlight.id)
                 }
                 ForEach(stops) { stop in
                     Annotation("\(stop.number). \(stop.name)",
@@ -660,6 +668,9 @@ struct MapPreviewView: View {
                 if let stage = focusedStage {
                     let bounds = RouteThumbnailService.coordinateBounds(for: Array(route.path[stage.range]))
                     position = .region(DefaultMapService.region(for: bounds))
+                } else if let highlight = focusedHighlight {
+                    position = .region(MKCoordinateRegion(center: .init(latitude: highlight.coordinate.latitude, longitude: highlight.coordinate.longitude),
+                        span: .init(latitudeDelta: 0.006, longitudeDelta: 0.006)))
                 } else if let stop = stops.first(where: { $0.id == focusedStopID }) {
                     position = .region(MKCoordinateRegion(center: .init(latitude: stop.coordinate.latitude, longitude: stop.coordinate.longitude),
                         span: .init(latitudeDelta: 0.012, longitudeDelta: 0.012)))

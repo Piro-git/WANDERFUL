@@ -610,6 +610,34 @@ struct RouteDetailView: View {
                     }
                 }
             }
+            if !route.nearbyHighlights.isEmpty {
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(copy.text("Within 50 m of the route. Access is unconfirmed.",
+                                       "Bis zu 50 m von der Route entfernt. Zugang ungeprüft."))
+                            .font(.subheadline).foregroundStyle(.white.opacity(0.9))
+                        ForEach(route.nearbyHighlights) { place in
+                            Button {
+                                routeMapSelection = RouteMapSelection(focusedStopID: place.id)
+                            } label: {
+                                Label(place.name, systemImage: "mappin.and.ellipse")
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            }
+                            .accessibilityHint(copy.text("Show on map", "Auf Karte anzeigen"))
+                        }
+                        if let url = URL(string: "https://www.openstreetmap.org/copyright") {
+                            Link("© OpenStreetMap contributors", destination: url).frame(minHeight: 44)
+                        }
+                        if route.nearbyHighlights.contains(where: { $0.source.isGeoapify }),
+                           let url = URL(string: "https://www.geoapify.com/") {
+                            Link("Powered by Geoapify", destination: url).frame(minHeight: 44)
+                        }
+                    }.padding(.top, 8)
+                } label: {
+                    Text(copy.text("Nearby highlights", "Highlights am Weg") + " (\(route.nearbyHighlights.count))")
+                        .font(.headline).frame(minHeight: 44)
+                }.foregroundStyle(.white).tint(.white)
+            }
             if let count = route.hikingDayCount {
                 HikingStageList(stages: stages, count: count, copy: copy) { stage in
                     routeMapSelection = RouteMapSelection(stage: stage, focusedStopID: nil)

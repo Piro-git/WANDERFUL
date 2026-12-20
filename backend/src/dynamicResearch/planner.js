@@ -1,3 +1,4 @@
+import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
 import {hikingTrip,tripDiscovery,corridorOptions} from './hikingTrip.js';
 import {mappedAccessModelContext} from './modelAccessView.js';
 import {prefersTrailWays} from './routing.js';
@@ -734,12 +735,17 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     variantSummary.accepted+=published.length;
     return published;
   };
+  let additionalHighlights=[];
+  const highlightsFor=(measured,stops)=>{
+    try{return nearbyHighlights(request,trip?.days,measured,stops,[...places.values(),...additionalHighlights],failedPlaces);}
+    catch{return {};} // Optional map context cannot invalidate a measured plan.
+  };
   const publicVariants=(primary,items)=>{
     if(!items.length)return null;
     const labels=variantLabels(primary.statistics,items.map(i=>i.measured.statistics),request.intent.targetDistanceKm);
     return {labels:labels.primary,alternatives:items.map((item,i)=>{
       const m=item.measured;
-      return {variantId:`variant-${i+1}`,kind:item.kind,labels:labels.variants[i],accepted:true,qualityReviewed:false,reviewState:'geometry_checked',
+      return {...highlightsFor(m,item.stops),variantId:`variant-${i+1}`,kind:item.kind,labels:labels.variants[i],accepted:true,qualityReviewed:false,reviewState:'geometry_checked',
         geometryProvider:m.geometryProvider??'graphhopper',statistics:m.statistics,path:m.path,
         stopVisits:(m.stopVisits??[]).filter(v=>item.stops.some(p=>p.id===v.placeId)),
         places:item.stops.map(place=>{const {routingTargets,...access}=place.access??{};
@@ -781,7 +787,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const guideFacts=buildGuideFacts({request,coverage:coverage,path:c.measured.path,statistics:c.measured.statistics,selectedPlaces:sourcedPlaces,
       places:[...places.values()],localConditions,placeEvidence});
     const told=finalGuide(guideFacts,null,c.selected,coverage,c.measured);
-    return {...c.measured,routeId:c.routeId,places:sourcedPlaces,localConditions,
+    return {...c.measured,...highlightsFor(c.measured,sourcedPlaces),routeId:c.routeId,places:sourcedPlaces,localConditions,
       limitations:[...routeLimitations(c.measured),REVISION_UNFINISHED_LIMITATION],
       // The reviewer did not accept this itinerary as complete.
       qualityReview:publicQualityReview({...c.qualityReview,decision:'partial'},{statistics:c.measured.statistics,coverage:coverage,request,guide:told?.guide??null}),
@@ -822,7 +828,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         places:[...places.values()],localConditions:refreshed,placeEvidence});
       const told=finalGuide(guideFacts,null,selected,coverage,measured);
       const km=(measured.statistics.distanceMeters/1000).toFixed(1),target=request.intent.targetDistanceKm;
-      return {...measured,routeId,places:sourcedPlaces,localConditions:refreshed,
+      return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,
         limitations:[...routeLimitations(measured),APPLICATION_SELECTION_LIMITATION],
         explanation:'Wanderful selected and ordered sourced places because the planning assistant could not finish. '+
           (target==null?`${routingName(measured.geometryProvider)} calculated the route.`:`${routingName(measured.geometryProvider)} measured ${km} km against your requested ${target} km.`),
@@ -1413,7 +1419,18 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               const mediaResult=await media.promise;
               if(mediaResult.error)throw mediaResult.error;
               const sourcedPlaces=mediaResult.value;
-              const variants=variantRun?publicVariants(measured,await variantRun):null;
+              const options=variantRun?await variantRun:null;
+              if(deps.highlightLookup&&!deps.callBudget&&request.intent.activityType==='hiking'&&
+                measured.path?.points?.coordinates&&counts.toolCalls<limits.toolCalls&&
+                now()+PLANNING_TIME.responseReserveMs+1200<deadlineAt&&
+                selected.length<highlightLimit(measured.statistics.distanceMeters,trip?.days)) {
+                reserve('toolCalls');
+                try {
+                  const extra=await perform(signal=>deps.highlightLookup(measured.path.points.coordinates,{signal}),'evidence',1000);
+                  if(Array.isArray(extra))additionalHighlights=extra.filter(p=>p&&!places.has(p.id));
+                } catch {active();}
+              }
+              const variants=options?publicVariants(measured,options):null;
               active();
               const refreshed=measured.path?.points?.coordinates?conditionsForRoute(measured.path.points.coordinates,selected):localConditions;
               if(refreshed.blockingNoticeIds.length)fail('active_official_restriction');
@@ -1440,7 +1457,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 active();
               }
               const told=finalGuide(guideFacts,narration,selected,coverage,measured);
-              return {...measured,routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),
+              return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),
                 ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,forestShare:hike.forestShare,guide:told?.guide??null})}:{}),
                 ...(told?{guide:told.guide}:{}),
                 wishCoverage:publicWishCoverage(coverage),

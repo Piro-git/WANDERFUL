@@ -1105,6 +1105,34 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertTrue(message.contains("hard limits"))
     }
 
+    func testNearbyHighlightsAreIndependentOfRoutedVisitsAndCheckedOnSparseSegments() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-research-offline.json")
+        var envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        let stops = try XCTUnwrap(payload["places"] as? [[String: Any]])
+        func point(_ id: Int, _ latitude: Double) throws -> [String: Any] {
+            var source = try XCTUnwrap(stops[0]["source"] as? [String: Any])
+            source["url"] = "https://www.openstreetmap.org/node/\(id)"
+            return ["id": "osm:node:\(id)", "name": "Ridge \(id)", "category": "viewpoint",
+                    "source": source, "coordinate": ["latitude": latitude, "longitude": -4.69]]
+        }
+        let near = try point(101, 57.205)
+        payload["nearbyHighlights"] = try [near, near, point(102, 57.25), stops[1], point(103, 57.215)]
+        envelope["route"] = payload
+        let now = try XCTUnwrap(PlanningEvidenceDate.parse("2026-09-07T01:00:00Z"))
+        let route = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: start, end: nil, context: .unspecified, now: now).suggestion.route
+        XCTAssertEqual(route.dynamicResearchStops.count, 3)
+        XCTAssertEqual(route.nearbyHighlights.map(\.id), ["osm:node:101", "osm:node:103"])
+        XCTAssertEqual(route.withPlanningMetadata(nil).nearbyHighlights, route.nearbyHighlights)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: now)
+        let saved = try await LocalSavedRouteStore(directoryURL: directory).load()
+        XCTAssertEqual(saved.snapshots.first?.route.nearbyHighlights, route.nearbyHighlights)
+    }
+
     func testStopsInsideSparseSegmentsRemainAcceptedWithoutWeakeningOrderOrDistance() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("Fixtures/dynamic-research-offline.json")

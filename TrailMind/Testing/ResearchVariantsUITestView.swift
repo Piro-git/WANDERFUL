@@ -32,6 +32,13 @@ struct ResearchVariantsUITestView: View {
                 points["coordinates"] = coordinates
                 path["points"] = points
                 item["path"] = path
+                if let first = (input["places"] as? [[String: Any]])?.first,
+                   var source = first["source"] as? [String: Any] {
+                    source["url"] = "https://www.openstreetmap.org/node/9001"
+                    item["nearbyHighlights"] = [["id": "osm:node:9001", "name": "Ridge overlook",
+                        "source": source, "category": "viewpoint",
+                        "coordinate": ["latitude": 57.205, "longitude": -4.69]]] as [[String: Any]]
+                }
                 return item
             }
             route = openPath(route)
