@@ -18,9 +18,6 @@ REPO = 'Piro-git/WANDERFUL'
 OWNER = 'Piro-git'
 STOP_LABEL = 'seo-stop'
 VETO_HOURS = 18
-OWNER_APPROVED_FIRST = 2
-# Merged SEO pull requests count towards the first two from this date on (PR #90 came before).
-COUNT_FROM = '2026-12-15'
 L = 'wanderful-landing-trail-buddy/'
 OWNER_PAGES = {'index', 'datenschutz', 'impressum', 'privacy', 'support'}
 COMPARISON = re.compile(re.escape(L) + r'(site/(guides|ratgeber)/)?komoot-alltrails-(ai|ki)\.html')
@@ -43,6 +40,10 @@ def run(*command):
 def visible_text(html):
     html = re.sub(r'<(script|style)\b.*?</\1>', ' ', html, flags=re.S)
     return re.sub(r'\s+', ' ', unescape(re.sub(r'<[^>]+>', '', html))).strip()
+
+
+def held(number, direction):
+    return bool(re.search(rf'^HOLD: #{number}\b', direction, flags=re.M))
 
 
 def path_reasons(files, read_base, read_head, llms_diff):
@@ -98,11 +99,9 @@ def main(number):
     if datetime.now(timezone.utc) < ready:
         reasons.append(f'owner can still object until {ready.astimezone():%d %b %H:%M}')
 
-    merged = json.loads(run('gh', 'pr', 'list', '-R', REPO, '--state', 'merged', '--base', 'main', '--limit', '200',
-                            '--search', f'created:>={COUNT_FROM}', '--json', 'number,headRefName'))
-    approved = [p['number'] for p in merged if p['headRefName'].startswith('codex/seo-') and not p['headRefName'].startswith('codex/seo-revert')]
-    if len(approved) < OWNER_APPROVED_FIRST:
-        reasons.append(f'the owner approves the first {OWNER_APPROVED_FIRST} pull requests; merged so far: {len(approved)}')
+    direction = run('git', 'show', 'origin/codex/seo-ops:docs/seo/direction.md') + '\n' + Path('docs/seo/direction.md').read_text()
+    if held(number, direction):
+        reasons.append('held by the SEO lead in docs/seo/direction.md')
 
     files = [json.loads(line) for line in run('gh', 'api', '--paginate', f'repos/{REPO}/pulls/{number}/files?per_page=100',
                                               '-q', '.[] | {filename, status} | tojson').splitlines()]

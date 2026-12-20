@@ -1,22 +1,27 @@
 # Direction
 
-Set by the SEO lead every Friday. The analyst, content agent and outreach agent read this first. It sets the order of work inside the playbook's rules; it cannot change those rules or an owner decision.
+Set by the SEO lead every Friday, short update on Tuesday. The analyst, content agent and outreach agent read this first. It sets the order of work inside the playbook's rules; it cannot change those rules or an owner decision.
 
-## Current direction (18 December 2026, SEO lead)
+HOLD: #103 until the index check on 6 January 2027 has ended the brake
+
+## Current direction (18 December 2026, SEO lead; updated 20 December after the owner's autopilot decision)
 
 Situation: only 3 of 10 content pages are indexed (8 on 14 Dec), so the playbook brake is on: improve existing pages, add no new page. Traffic is too small to read trends (36 vs 45 impressions a week, 8 visitors last week, all without referrer). Sign-ups by source are not measured until PR #91 is merged.
 
-1. **Get the repaired pages recrawled (index repair, queue 0).** Reason: everything downstream depends on pages being in the index; the four PR #92 URLs still wait for a Google indexing request, which the guard could not make without the owner's login. Owner requests them by hand; guard logs on 21 and 23 Dec whether Google crawled them after 16 Dec. Check: 6 Jan 2027 (queue 0 decision: deepen the German pages if they stay out after a recrawl).
-2. **Content: no new guide until the index check.** Reason: brake rule, and more pages on a site Google currently judges thin would not help. Tue 22 Dec: fix the open review finding in PR #103 (DE "um 18 km" -> 18.6 km) and nothing else on that PR. Thu 24 Dec: no PR; instead list in `log.md` where each German guide is still a translation of the English one (examples, starts, sources), as input for the 6 Jan decision. PR #103 stays unmerged until the 6 Jan check, unless the owner decides otherwise. Check: 6 Jan 2027.
+1. **Get the repaired pages recrawled (index repair, queue 0).** Reason: everything downstream depends on pages being in the index; Google indexing for the four PR #92 URLs was requested on 19 Dec; guard logs on 21 and 23 Dec whether Google crawled them after 16 Dec. Check: 6 Jan 2027 (queue 0 decision: deepen the German pages if they stay out after a recrawl).
+2. **Content: no new guide until the index check.** Reason: brake rule, and more pages on a site Google currently judges thin would not help. Tue 22 Dec: fix the open review finding in PR #103 (DE "um 18 km" -> 18.6 km) and nothing else on that PR. Thu 24 Dec: no PR; instead list in `log.md` where each German guide is still a translation of the English one (examples, starts, sources), as input for the 6 Jan decision. PR #103 stays unmerged until the 6 Jan check (HOLD line above); then it goes live through the normal gate without a second owner approval. Start the Thu list from the audit of 20 Dec in `log.md`. Check: 6 Jan 2027.
 3. **Outreach: finish one run.** Reason: the 16 Dec run stopped after about an hour without saving anything. Wed 23 Dec: keep it short, commit early; at most one new draft, for Live for the Outdoors, based on the live AI route check (PR #92, English page with Edale and Keswick). No draft beyond that while the owner has two unsent ones. Check: 25 Dec 2026.
 
 - **Next for the analyst (Mon 21 Dec):** follow the playbook; replace the ich-geh-wandern source in the queue 6 row (note from 14 Dec); research queue 4 (ChatGPT route to GPX) as the next AI row. No new rows that would need a new page before 6 Jan.
-- **Waiting for the owner (most important first):** (1) request indexing by hand for `/ratgeber/ki-wanderroute-pruefen`, `/guides/check-ai-hiking-route`, `/ratgeber`, `/guides`; (2) merge PR #91 (sign-up counting, privacy pages); (3) send or drop the two outreach drafts (Wandermagazin, Bondringo) and say what was sent; (4) PR #103: lead recommends holding it until 6 Jan because of the brake. More than two items wait, so the other agents are slowed as above.
+- **Waiting for the owner (one question per update, in this order):**
+  1. Merge PR #91? It counts launch-list sign-ups by source and changes one sentence on each privacy page. Recommendation: yes, without it we cannot see what brings sign-ups. Ask on Tue 22 Dec.
+  2. Outreach drafts Wandermagazin and Bondringo (`outreach.md`): send them, yes or no? The owner sends them personally. Recommendation: yes, outside links are what the young site lacks. Ask on Fri 25 Dec, with both texts ready to copy.
 
 ## Past decisions
 
 Newest first: date, decision, reason, what would show that it was wrong, date of the check.
 
+- 2026-12-20 · Owner: autopilot. Two updates a week (Tue, Fri), other runs quiet, second mandatory approval dropped, skills `seo-audit` and `ai-seo` added · the setup was hard to follow · wrong if problems go unnoticed or the updates get long · check 16 Jan 2027
 - 2026-12-18 · Index repair first, no new guides, PR #103 held · 3 of 10 content pages indexed, brake active · wrong if pages return without changes (then the drop was a fluctuation and the brake can end) · check 6 Jan 2027
 - 2026-12-18 · Outreach limited to one draft (Live for the Outdoors) · run of 16 Dec failed, owner has two unsent drafts · wrong if the owner has already sent both and wants more · check 25 Dec 2026
 - 2026-12-14 · Start value: AI topics first, queue 1 then 2, outreach builds the target list · owner decision · result: queue 1 merged 16 Dec (#92), queue 2 in PR #103, target list built (5 rows, 2 drafts) · checked 18 Dec 2026: done as planned

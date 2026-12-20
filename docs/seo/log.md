@@ -2,6 +2,21 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-20 · Audit of the German pages (skill `seo-audit`) and autopilot setup
+
+Scope: `/de`, `/ratgeber` and the three German guides, live pages against their English versions. Not measured: field speed, backlinks, a fresh index status.
+
+- **Technically clean (checked live):** all five 200; http, www, trailing slash and `.html` redirect with 308 to the canonical URL; unknown URLs return 404; own canonical, mutual hreflang with x-default, one H1, unique titles and descriptions, no image without alt attribute, in the sitemap; robots.txt open to all AI crawlers in the skill's list. No technical cause found for the pages that left the index.
+- **1, high: the guides are translations in structure.** DE and EN have the same number of sections, tables and media on every page pair. `rundwanderung-planen` also has the same examples, table and numbers as the English page (Eibsee, Schneverdingen). Exception: `ki-wanderroute-pruefen` has its own places (Bad Schandau, Hallstatt, Engelberg). Google does not treat proper translations as duplicates, so this is a quality hypothesis, not a proven cause.
+- **2, high: `komoot-alltrails-ki` has little of our own.** It mostly retells vendor documentation; the only own example is the Eibsee request again. The playbook asks for something a reader cannot get elsewhere. Text changes there are owner-only (hiking app comparison).
+- **3, high: the hub `/ratgeber` is thin** (about 155 words, three teasers) and yet collects the German planning queries (16 queries, 22 of the hub's 28 impressions in the 28 days to 11 Dec). It cannot answer them. The day-hike guide (queue 3) is the real answer and comes first once the brake ends.
+- **4, medium: two walking-time rules on one page.** `rundwanderung-planen` gives the Eibsee loop 2:05 h by the Alpine Club rule and "about 2 h" by 4 km/h plus 1 h per 600 m. Use one rule. Same in English.
+- **5, medium: no named person.** All guides are signed "Von Wanderful". A name is the owner's decision, not urgent.
+- **6, low:** the iPhone recording on the German loop guide has English overlays; the Komoot guide is not linked from the loop guide; `wanderful-site.vercel.app` serves the same pages with 200, but its canonical points to the real domain.
+- **For content:** Thu 24 Dec use 1 to 4 as the start of the list. If the German pages stay out on 6 Jan, begin with `rundwanderung-planen`: own German starts (a railway station in a low range, one in the Alps), one time rule.
+- **For the lead:** first update Tue 22 Dec 13:00, question 1 in `direction.md`. The owner reads only the Tue and Fri updates now.
+- Setup: playbook sections "Updates for the owner" and "Skills", hold line in the gate instead of the second approval, six scheduled tasks adjusted.
+
 ## 2026-12-19 · Index guard: indexing requested (PR #92)
 
 - Retried at the owner's request with T3 Code open. Google showed "Indexing requested" (checked by screenshot) for all four: `/ratgeber/ki-wanderroute-pruefen`, `/guides/check-ai-hiking-route`, `/ratgeber`, `/guides`. Closes the open request from 18 Dec; the owner no longer needs to do it by hand. Do not request these again for this change.
