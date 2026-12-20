@@ -73,3 +73,33 @@ export function measuredWayShares(path, includePavedFootways) {
   return {street:streetMeters / total,
     builtWays:includePavedFootways && surfaceKnown ? (streetMeters + pavedFootwayMeters) / total : null};
 }
+
+// Partial classifications are useful for comparing hikes, but never imply an
+// exact share. Keep the full geometry in the denominator, including gaps and
+// unfamiliar classes. A footway may be a sidewalk, so it earns no trail bonus.
+const TRAIL_CLASSES = new Set(['path','track','bridleway']);
+export function hikingWayBounds(path) {
+  const points=path?.points?.coordinates, rows=path?.details?.road_class;
+  if(!Array.isArray(points)||points.length<2||!Array.isArray(rows)||!rows.length)return null;
+  let previous=0;
+  const classes=new Array(points.length-1);
+  for(const row of rows) {
+    if(!Array.isArray(row))return null;
+    const [from,to,value]=row;
+    if(!Number.isInteger(from)||!Number.isInteger(to)||from<previous||to<=from||to>=points.length)return null;
+    if(typeof value==='string')classes.fill(value.toLowerCase(),from,to);
+    previous=to;
+  }
+  let total=0,street=0,trail=0,unknown=0;
+  for(let i=0;i<classes.length;i++) {
+    const [lon,lat]=points[i], [nextLon,nextLat]=points[i+1];
+    const meters=distanceMeters({latitude:lat,longitude:lon},{latitude:nextLat,longitude:nextLon});
+    total+=meters;
+    if(STREET_CLASSES.has(classes[i]))street+=meters;
+    else if(TRAIL_CLASSES.has(classes[i]))trail+=meters;
+    else if(!NON_STREET_CLASSES.has(classes[i]))unknown+=meters;
+  }
+  if(!(total>unknown))return null;
+  const bounds=length=>({min:length/total,max:Math.min(1,(length+unknown)/total)});
+  return {street:bounds(street),trail:bounds(trail)};
+}
