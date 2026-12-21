@@ -16,6 +16,7 @@ OUT = sys.argv[1]
 SITE = 'https://getwanderful.app'
 # Vercel Web Analytics (cookieless). The project must have Web Analytics enabled in Vercel.
 ANALYTICS = ('<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>\n'
+             '<script src="/visit.js"></script>\n'
              '<script defer src="/_vercel/insights/script.js"></script>')
 SOCIAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'social')
 # IndexNow lets Bing and other participating engines learn about new or changed URLs.
@@ -405,6 +406,7 @@ for guide in GUIDES:
         lastmod[route] = modified
         listing[language].append((route, headline, description))
 shutil.copy(os.path.join(HERE, 'content.css'), os.path.join(OUT, 'content.css'))
+shutil.copy(os.path.join(HERE, 'visit.js'), os.path.join(OUT, 'visit.js'))
 media_dir = os.path.join(OUT, 'media')
 os.makedirs(media_dir, exist_ok=True)
 clip_name = 'schneverdingen-iphone-route.mp4'
@@ -540,7 +542,7 @@ open(os.path.join(OUT, 'vercel.json'), 'w').write('''{
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
     },
     {
-      "source": "/(legal|content).css",
+      "source": "/(legal.css|content.css|visit.js)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }]
     }
   ]
