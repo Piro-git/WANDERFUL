@@ -71,13 +71,15 @@ enum OnboardingSketchIcon: Hashable, Sendable {
     case dog
     case friends
 
-    // Pages 6 & 8 — Trust & location benefits
+    // Pages 6, 8 & account — Trust, location & Apple sign-in benefits
     case trailMap
     case weatherSun
     case mountainSignpost
     case doorstepPin
     case privacyShield
     case compassDial
+    case profileKey
+    case faceIdPass
 
     init(experience: OnboardingView.Draft.RequestedExperience) {
         switch experience {
@@ -131,10 +133,10 @@ enum OnboardingSketchIcon: Hashable, Sendable {
     /// Soft tinted medallion wash behind the ink sketch.
     var badgeWash: Color {
         switch self {
-        case .viewpoints, .morningSun, .weatherSun: OnboardingPalette.sunWash
+        case .viewpoints, .morningSun, .weatherSun, .profileKey: OnboardingPalette.sunWash
         case .forest, .beginner, .shortLoop: OnboardingPalette.mintWash
         case .quietNature, .steadyRidge: OnboardingPalette.sageWash
-        case .waterfalls, .lakes, .middaySun, .compassDial: OnboardingPalette.skyWash
+        case .waterfalls, .lakes, .middaySun, .compassDial, .faceIdPass: OnboardingPalette.skyWash
         case .peaks, .veryActive, .grandTraverse, .doorstepPin: OnboardingPalette.emberWash
         case .huts, .occasional, .solo, .dog: OnboardingPalette.terracottaWash
         case .landmarks: OnboardingPalette.berryWash
@@ -146,11 +148,11 @@ enum OnboardingSketchIcon: Hashable, Sendable {
     /// Signature accent dot/chip color for profile stamps and highlights.
     var accentColor: Color {
         switch self {
-        case .viewpoints, .morningSun, .weatherSun, .kids: OnboardingPalette.sun
+        case .viewpoints, .morningSun, .weatherSun, .kids, .profileKey: OnboardingPalette.sun
         case .forest, .regular, .privacyShield: OnboardingPalette.forest
         case .quietNature, .beginner, .shortLoop, .steadyRidge: OnboardingPalette.meadow
         case .waterfalls: OnboardingPalette.waterfall
-        case .lakes, .middaySun, .compassDial: OnboardingPalette.lake
+        case .lakes, .middaySun, .compassDial, .faceIdPass: OnboardingPalette.lake
         case .peaks, .veryActive, .grandTraverse, .emberAccent, .doorstepPin: OnboardingPalette.ember
         case .huts, .occasional, .solo, .dog: OnboardingPalette.terracotta
         case .landmarks: OnboardingPalette.berry
@@ -1046,6 +1048,107 @@ struct OnboardingSketchArtwork: View {
                 let bottomKnob = Path(ellipseIn: CGRect(x: ox + 9.8 * s, y: oy + 20.2 * s, width: 7.2 * s, height: 7.2 * s))
                 context.fill(bottomKnob, with: .color(OnboardingPalette.meadow))
                 context.stroke(bottomKnob, with: .color(inkColor), style: ink)
+
+            case .profileKey:
+                // Hand-sketched brass trail key with dangling forest tag & sun glints
+                var shaft = Path()
+                shaft.move(to: p(16.4, 17.6))
+                shaft.addLine(to: p(30.4, 13.8))
+                shaft.addQuadCurve(to: p(31.2, 16.4), control: p(31.4, 14.9))
+                shaft.addLine(to: p(29.0, 17.0))
+                shaft.addLine(to: p(29.8, 20.6))
+                shaft.addLine(to: p(27.0, 21.3))
+                shaft.addLine(to: p(26.2, 17.8))
+                shaft.addLine(to: p(24.0, 18.4))
+                shaft.addLine(to: p(24.6, 21.0))
+                shaft.addLine(to: p(22.2, 21.6))
+                shaft.addLine(to: p(21.6, 19.0))
+                shaft.addLine(to: p(16.8, 20.4))
+                shaft.closeSubpath()
+                context.fill(shaft, with: .color(OnboardingPalette.sun))
+                context.stroke(shaft, with: .color(inkColor), style: ink)
+
+                let bow = Path(ellipseIn: CGRect(x: ox + 5.4 * s, y: oy + 13.4 * s, width: 12.2 * s, height: 12.2 * s))
+                context.fill(bow, with: .color(OnboardingPalette.sun))
+                context.stroke(bow, with: .color(inkColor), style: ink)
+
+                let bowHole = Path(ellipseIn: CGRect(x: ox + 9.1 * s, y: oy + 17.2 * s, width: 4.5 * s, height: 4.5 * s))
+                context.fill(bowHole, with: .color(OnboardingPalette.paper))
+                context.stroke(bowHole, with: .color(inkColor), style: fine)
+
+                // Tiny meadow trail tag hanging off the key bow
+                var tagCord = Path()
+                tagCord.move(to: p(11.4, 25.4))
+                tagCord.addQuadCurve(to: p(12.2, 27.6), control: p(11.2, 26.8))
+                context.stroke(tagCord, with: .color(inkColor), style: fine)
+
+                var tag = Path()
+                tag.move(to: p(12.4, 27.2))
+                tag.addLine(to: p(19.2, 26.8))
+                tag.addQuadCurve(to: p(20.4, 30.8), control: p(20.8, 28.6))
+                tag.addLine(to: p(12.8, 31.4))
+                tag.addQuadCurve(to: p(12.4, 27.2), control: p(11.0, 29.4))
+                tag.closeSubpath()
+                context.fill(tag, with: .color(OnboardingPalette.meadow))
+                context.stroke(tag, with: .color(inkColor), style: fine)
+
+                // Sun sparkle ticks near the key tip
+                var sparkle = Path()
+                sparkle.move(to: p(25.2, 7.2)); sparkle.addLine(to: p(25.2, 10.6))
+                sparkle.move(to: p(23.5, 8.9)); sparkle.addLine(to: p(26.9, 8.9))
+                sparkle.move(to: p(29.8, 7.6)); sparkle.addLine(to: p(31.4, 6.2))
+                context.stroke(sparkle, with: .color(inkColor), style: fine)
+
+            case .faceIdPass:
+                // Warm sketched Face ID corner frame with friendly Wanderful smile
+                let innerCard = Path(roundedRect: CGRect(x: ox + 9.2 * s, y: oy + 9.2 * s, width: 17.6 * s, height: 17.6 * s), cornerRadius: 5.0 * s)
+                context.fill(innerCard, with: .color(OnboardingPalette.paper))
+
+                var corners = Path()
+                // Top-left
+                corners.move(to: p(6.6, 13.0))
+                corners.addLine(to: p(6.6, 9.4))
+                corners.addQuadCurve(to: p(9.4, 6.6), control: p(6.6, 6.6))
+                corners.addLine(to: p(13.0, 6.6))
+                // Top-right
+                corners.move(to: p(23.0, 6.6))
+                corners.addLine(to: p(26.6, 6.6))
+                corners.addQuadCurve(to: p(29.4, 9.4), control: p(29.4, 6.6))
+                corners.addLine(to: p(29.4, 13.0))
+                // Bottom-left
+                corners.move(to: p(6.6, 23.0))
+                corners.addLine(to: p(6.6, 26.6))
+                corners.addQuadCurve(to: p(9.4, 29.4), control: p(6.6, 29.4))
+                corners.addLine(to: p(13.0, 29.4))
+                // Bottom-right
+                corners.move(to: p(23.0, 29.4))
+                corners.addLine(to: p(26.6, 29.4))
+                corners.addQuadCurve(to: p(29.4, 26.6), control: p(29.4, 29.4))
+                corners.addLine(to: p(29.4, 23.0))
+                context.stroke(corners, with: .color(inkColor), style: ink)
+
+                // Soft sun cheek dots
+                let leftCheek = Path(ellipseIn: CGRect(x: ox + 10.6 * s, y: oy + 18.4 * s, width: 3.0 * s, height: 2.6 * s))
+                let rightCheek = Path(ellipseIn: CGRect(x: ox + 22.4 * s, y: oy + 18.4 * s, width: 3.0 * s, height: 2.6 * s))
+                context.fill(leftCheek, with: .color(OnboardingPalette.sun))
+                context.fill(rightCheek, with: .color(OnboardingPalette.sun))
+
+                // Eyes & subtle nose
+                let leftEye = Path(ellipseIn: CGRect(x: ox + 13.0 * s, y: oy + 13.2 * s, width: 2.2 * s, height: 3.2 * s))
+                let rightEye = Path(ellipseIn: CGRect(x: ox + 20.8 * s, y: oy + 13.2 * s, width: 2.2 * s, height: 3.2 * s))
+                context.fill(leftEye, with: .color(inkColor))
+                context.fill(rightEye, with: .color(inkColor))
+
+                var nose = Path()
+                nose.move(to: p(18.2, 14.8))
+                nose.addLine(to: p(18.2, 18.6))
+                nose.addLine(to: p(16.9, 19.0))
+                context.stroke(nose, with: .color(inkColor), style: fine)
+
+                var smile = Path()
+                smile.move(to: p(13.6, 21.6))
+                smile.addQuadCurve(to: p(22.4, 21.6), control: p(18.0, 25.4))
+                context.stroke(smile, with: .color(OnboardingPalette.forest), style: ink)
             }
         }
         .accessibilityHidden(true)

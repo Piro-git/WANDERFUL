@@ -28,7 +28,8 @@ struct TrailBuddyReviewView: View {
                 let step = OnboardingView.Step(rawValue: String(screen.dropFirst(11))) ?? .welcome
                 OnboardingView(isComplete: $onboardingComplete,
                     initialDraft: OnboardingUITestStart.draft(for: step),
-                    initialStep: step)
+                    initialStep: step,
+                    account: step == .account ? (account, AppleAccountAuthenticator()) : nil)
             } else {
                 destination
             }

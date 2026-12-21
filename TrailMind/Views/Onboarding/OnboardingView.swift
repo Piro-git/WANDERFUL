@@ -863,17 +863,25 @@ struct OnboardingView: View {
     }
 
     private var accountStep: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
+            OnboardingBuddyNote(
+                text: "Keep your Trail Profile linked with one tap — or skip and head straight to your first route."
+            )
+
+            if !profileStamps.isEmpty && !dynamicTypeSize.isAccessibilitySize {
+                OnboardingProfilePassportCard(stamps: profileStamps)
+            }
+
             OnboardingChoicePanel {
                 OnboardingBenefitRow(
                     symbol: "person.badge.key.fill",
-                    sketchIcon: .privacyShield,
+                    sketchIcon: .profileKey,
                     title: "Your profile stays yours",
                     subtitle: "Linked to your Apple ID"
                 )
                 OnboardingBenefitRow(
                     symbol: "faceid",
-                    sketchIcon: .compassDial,
+                    sketchIcon: .faceIdPass,
                     title: "No password",
                     subtitle: "Sign in with Face ID or Touch ID"
                 )
@@ -1021,7 +1029,7 @@ struct OnboardingView: View {
                     Task { await completeSignIn(result, account: account) }
                 }
                 .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
-                .frame(height: 56)
+                .frame(height: 58)
                 .clipShape(Capsule())
                 .disabled(accountState == .working)
                 .padding(.horizontal, 22)

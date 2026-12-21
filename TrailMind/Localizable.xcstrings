@@ -1185,7 +1185,8 @@
     "By the water" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Klare Ufer & Seen" } } } },
     "Cozy cabin stops" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Gemütliche Einkehr" } } } },
     "Castles & sights" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Burgen & Besonderes" } } } },
-    "Real paths, honest estimates — you stay the guide outside." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Echte Wege, ehrliche Schätzungen — draußen bleibst du der Guide." } } } }
+    "Real paths, honest estimates — you stay the guide outside." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Echte Wege, ehrliche Schätzungen — draußen bleibst du der Guide." } } } },
+    "Keep your Trail Profile linked with one tap — or skip and head straight to your first route." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Verknüpfe dein Wanderprofil mit einem Tippen — oder starte direkt zu deiner ersten Route." } } } }
   },
   "version" : "1.0"
 }
