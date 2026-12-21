@@ -45,7 +45,7 @@ Owner decision, 20 December 2026: SEO runs on autopilot. The owner reads two upd
 
 - **An update** says what happened, the key numbers, what goes live next, and asks at most one question that can be answered with yes or no, with a recommendation. No question is better than a small one. Further questions wait in `direction.md` under "Waiting for the owner", most important first.
 - **All other runs are quiet.** Work, log it, push, answer in one line and settle the own thread with `t3_thread_organize` (action `settle`). Put a question for the owner into `log.md`, starting with "For the lead:".
-- **Report at once, and leave the thread open, only when:** a live page is broken, a merge had to be reverted, `docs/seo/PAUSE` was created, or the run itself failed in a way the next run cannot repair. Start with the problem and say what the owner should do.
+- **Report at once, and leave the thread open, only when:** a live page is broken, a merge had to be reverted, `docs/seo/PAUSE` was created, Search Console shows a manual action or a security issue, or the run itself failed in a way the next run cannot repair. Start with the problem and say what the owner should do.
 - A login that Search Console asks for is not an emergency: log it, retry on the next run. The lead brings it up after the second failure in a row.
 - **The owner is asked only about:** homepages, prices, claims about the app or its launch, comparisons of hiking apps, privacy and legal pages, anything that costs money, and messages to others.
 
@@ -95,6 +95,7 @@ Only the owner lifts a stop or a pause. Comments by agents on GitHub start with 
 - Friday: compare results with the earlier decisions, choose at most three priorities, reorder the queue, write `direction.md`. Every decision gets a reason and a date for checking it.
 - The lead writes no pages and no pitches, and does not change this playbook or an owner decision. Proposals for that go to the owner as one question with a recommendation.
 - With so little traffic most weekly changes are noise. "Keep going" is a good decision. Do not change direction because of single-digit numbers.
+- Friday: check the [Google Search Status Dashboard](https://status.search.google.com/) for ranking updates and incidents of the last 7 days (core, spam, indexing and the like). If one overlaps with a change in our numbers, name it as a possible cause, never as proven. Mention it in the update only when it matters for us.
 - Watch the owner's time: list the open approvals and say which one matters most. If more than two things wait for the owner, slow the other agents down through `direction.md`.
 
 ## Outreach
@@ -111,19 +112,23 @@ Owner decision, 21 December 2026: the team also does the monthly and quarterly w
 
 | When | Agent | Task | Writes |
 |---|---|---|---|
-| Monday of the monthly week | Index guard | Technical check (below) and the links to our site (below) | `log.md` |
+| Monday of the monthly week | Index guard | Technical check, Search Console reports and the links to our site (all below) | `log.md` |
 | same Monday, in quarter months | Index guard | Full audit of all live pages, like the audit of 20 December 2026 in `log.md`: findings ranked, verified facts apart from hypotheses, a repair row in `keyword-plan.md` for each finding that needs work | `log.md`, `keyword-plan.md` |
 | Monday of the monthly week | Keyword analyst | Pages close to page one (below) | `keyword-plan.md`, `log.md` |
 | Monday of the monthly week | Keyword analyst | Competitor watch for the fixed queries in `competitors.md` | `competitors.md` |
 | Wednesday of the monthly week | Index guard | AI-search sample (below) | `ai-visibility.md`, `log.md` |
-| Friday of the monthly week | SEO lead | Monthly report (below), and one line per area: strategy, keywords, content, technical, links, AI search, measurement, App Store | `monthly.md`, the Friday update |
+| Friday of the monthly week | SEO lead | Monthly report (below), and one line per area: strategy, keywords, content, technical, links, AI search, measurement, App Store. Once sign-ups are measured, also the homepage proposal (below) | `monthly.md`, the Friday update, `direction.md` |
 | same Friday, in quarter months | SEO lead | Quarter review and quarter goals (below) | `direction.md` |
 
 A monthly task that fails or is cut short is logged and repeated in the agent's next run, not skipped for the month.
 
 **Technical check.** The index guard runs `zsh docs/seo/tech_check.sh` and logs the values. Baseline 14 December 2026 (one mobile lab run): `/de` performance 99, LCP 1.7 s; `/guides/plan-a-loop-hike` 98, LCP 1.3 s; both SEO 100. Single runs vary. Act when performance stays below 90 on a second run, LCP is above 2.5 s, or an SEO check fails. Then add a repair row to `keyword-plan.md`.
 
-**Links to our site (read only).** Owner decision, 21 December 2026. Open `https://search.google.com/search-console/links?resource_id=sc-domain%3Agetwanderful.app` in a new tab of the T3 preview browser, with the same login rules as for indexing requests. Read the external links: total, top linking sites, top linked pages. The "More" view of these two tables may be opened; click nothing else. Log the number of linking sites and which domains are new or gone since last month. Spam domains are only noted; we disavow nothing.
+**Links to our site.** Open `https://search.google.com/search-console/links?resource_id=sc-domain%3Agetwanderful.app` under the rules of the section "Search Console". Read the external links: total, top linking sites, top linked pages. Log the number of linking sites and which domains are new or gone since last month. Spam domains are only noted; we disavow nothing.
+
+**Search Console reports.** The index guard reads the pages report (indexed count, every reason for not indexed, with the URLs), Core Web Vitals, HTTPS, manual actions, security issues, and the generative AI view of the performance report if Google shows it. It logs counts and changes since last month. A manual action or a security issue is reported at once.
+
+**Homepage proposal.** Once sign-ups by source are measured (PR #91), the lead looks each monthly Friday at how visitors of the homepages and guides reach the sign-up form, and writes at most one concrete proposal into "Waiting for the owner": what to change on the homepage or the form, why, which number should move, and how we check it after 28 days. It is asked when it is the most important open question. After the owner's "ja" the change gets its own PR from a fresh `origin/main`, never mixed with a guide, and is merged only after the landing-site checks in AGENTS.md. Without sign-up data there is no proposal.
 
 **Pages close to page one.** From the newest snapshot: pages with an average position between 5 and 20 and at least 20 impressions in 28 days. At most two of them get an "improve" row in `keyword-plan.md`, ranked first after index repairs, with the queries and what the page lacks compared with the results above it. The content agent treats these rows like any other. With less data, log "not enough data yet"; that is a valid result.
 
@@ -164,8 +169,18 @@ A monthly task that fails or is cut short is logged and repeated in the agent's 
   - Open `https://search.google.com/search-console?resource_id=sc-domain%3Agetwanderful.app` in a new tab with the default profile. Click the search field at the top, type the full URL, press Enter. When the result shows, check that the inspected URL is the right one, then click "Request indexing". The live test takes up to two minutes.
   - It counts only when the visible dialog says "Indexing requested". The page contains hidden copies of such texts, so check with a screenshot. Log URL, date and result, then close the tab.
   - If a login, captcha, quota message or error appears, stop. Never sign in, enter credentials or switch accounts. Log it and give the owner the URLs to request by hand. Retry a quota or error case in the next run only.
-  - Click nothing else in Search Console: no removals, settings, users, sitemaps or validations. The only other page an agent may open there is the read-only links report ("Monthly and quarterly work").
+  - Everything else in Search Console follows the section "Search Console" below.
 - Recheck after 7, 14 and 28 days. Judge a page on 28 days of data, not on single days.
+
+## Search Console
+
+Owner decision, 21 December 2026: every SEO agent may use the owner's Search Console for getwanderful.app whenever its task needs it.
+
+- **Data interface first (read only):** the Search Console MCP, also used by `seo_status.py`, gives performance, sitemaps and URL inspection.
+- **Browser, reading:** in the T3 preview browser with the owner's login, open `https://search.google.com/search-console?resource_id=sc-domain%3Agetwanderful.app` in a new tab. Every report of this property may be opened and read: performance (with the generative AI view where shown), pages and the reasons for not indexing, URL inspection, sitemaps, Core Web Vitals, HTTPS, enhancements, links, manual actions, security issues. Filters, date ranges, tabs and "More" views may be used.
+- **Browser, actions: only two.** "Request indexing" within the limits in "After a merge". "Validate fix" for an issue in the pages report, once per issue, after its repair is merged and live; log it.
+- **Never:** removals, settings, users and permissions, ownership verification, adding or deleting sitemaps or properties, disavowing links, change of address, sharing a report, or any other button that changes something. Never sign in, enter credentials or switch accounts. At a login, captcha, quota message or error: stop and log it as in "After a merge". If the owner's login is gone, the lead asks the owner to sign in again in the T3 browser.
+- Note what you read in the log; do not save screenshots of whole reports in the repository. Close every tab you opened.
 
 ## What the numbers can tell us
 

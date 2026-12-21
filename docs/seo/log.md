@@ -2,6 +2,13 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-21 · Search Console access, Google updates, homepage proposal (owner decision)
+
+- Every SEO agent may now read every Search Console report in the T3 browser with the owner's login; the only actions are "Request indexing" and "Validate fix". Removals, settings, users, sitemaps, disavow and the like stay forbidden. Playbook section "Search Console". The data interface (MCP) stays read only; its token was not changed.
+- The guard reads the pages report, Core Web Vitals, HTTPS, manual actions, security issues and the AI view on each monthly Monday. A manual action or security issue is reported at once.
+- The lead checks the Google Search Status Dashboard every Friday, and makes one homepage or sign-up form proposal a month once PR #91 is merged.
+- Still with the owner: Bing Webmaster Tools import from Search Console (needs the owner's sign-in).
+
 ## 2026-12-21 · Monthly and quarterly work added (owner decision)
 
 - The owner agreed to seven additions after comparing our weekly process with an agency workflow: quarter goals and review (lead), quarterly full audit (guard), pages close to page one (analyst), competitor watch (analyst), links report in Search Console, read only (guard), AI-search sample (guard), monthly report (lead). Rules: playbook "Monthly and quarterly work". New files: `ai-visibility.md`, `competitors.md`, `monthly.md`. Diagram: `flow-agency.html`.
