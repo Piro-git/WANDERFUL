@@ -1,3 +1,4 @@
+import {highlightSequences} from '../src/dynamicResearch/highlightSequences.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseIntentEndpoint} from '../src/parseIntent.js';
@@ -169,4 +170,78 @@ test('a suggested place without mapped identity can never reach the router',asyn
     interact:async()=>selection(['unverified']),route:async()=>{routes++;return route();}
   }),{code:'unread_or_unknown_place_id'});
   assert.equal(routes,0);
+});
+
+const compare=(pool,trip=request,failed=[],required=[],attempted=[])=>highlightSequences(trip,pool,
+  new Set(failed),new Set(required),new Set(attempted.map(ids=>JSON.stringify(ids))));
+
+test('whole itineraries prefer spaced, ordered highlights and keep a shorter comparison',()=>{
+  const pool=[place(1,10.15),place(2,10.1501),place(3,10.075),place(4,10.225,'rock'),place(5,10.2,'peak',50.2)];
+  const lists=compare(pool);
+  assert.deepEqual(lists[0],[pool[2].id,pool[0].id,pool[3].id]);
+  assert.equal(lists[1].length,2);
+  assert.deepEqual(compare([...pool].reverse()),lists);
+  assert.ok(compare(pool,request,[],[],[lists[0]]).every(ids=>JSON.stringify(ids)!==JSON.stringify(lists[0])));
+  assert.deepEqual(compare(pool,{...request,constraints:{maximumDistanceKm:10}}),[]);
+  assert.deepEqual(compare([pool[0],pool[1],pool[4]]),[]);
+});
+
+test('named and resolved requirements survive or suppress the comparison, including ambiguous names',()=>{
+  const pool=[place(1,10.04),place(2,10.14,'lake'),place(3,10.23),place(4,10.24)];
+  const trip={...request,understanding:{mustVisitPlaces:['Hill 1'],wishKinds:['lake'],requiredWishKinds:['lake']}};
+  const fixed=pool[3].id;
+  assert.deepEqual(compare(pool,trip,[],[fixed]),[[pool[0].id,pool[1].id,fixed]]);
+  assert.deepEqual(compare(pool,trip,[pool[1].id]),[]);
+  assert.deepEqual(compare(pool,trip,[],['osm:node:99']),[]);
+  assert.deepEqual(compare([...pool,{...place(6,10.07),name:'Hill 1'}],trip),[]);
+  pool[0].access={state:'excluded'};
+  assert.deepEqual(compare(pool,trip),[]);
+});
+
+test('a single observed approach breaks a tie without vetoing a required place',()=>{
+  const pool=[place(1,10.075),place(2,10.075),place(3,10.15),place(4,10.225)];
+  pool[0].access={state:'documented',target:{kind:'poi',osmId:pool[0].id},evidence:[{id:'osm:way:5',nodeIds:[5,6,1]}]};
+  assert.equal(compare(pool)[0][0],pool[1].id);
+  assert.equal(compare(pool,request,[],[pool[0].id])[0][0],pool[0].id);
+  pool[0].access.evidence[0].nodeIds.push(7);
+  assert.equal(compare(pool)[0][0],pool[0].id);
+});
+
+test('multi-day selection can use the same sourced sequence when the model fails',async()=>{
+  const seen=[];
+  const result=await planDynamicResearch({...request,researchMode:'mapped_places'},{
+    planHikingTrips:true,applicationFallback:true,search:async()=>places,
+    interact:async history=>{
+      const hints=historyParts(history).find(x=>x.corridorOptions).corridorOptions;
+      seen.push(hints.suggestedSequences[0]);
+      return {steps:[]};
+    },
+    route:async input=>{
+      seen.push(input.places.map(p=>p.id));
+      const points=[request.anchor,...input.places.map(p=>p.coordinate),request.end];
+      return {...await route(),path:{points:{coordinates:points.map(p=>[p.longitude,p.latitude])}}};
+    }
+  });
+  assert.equal(result.plannerSource,'application_selection');
+  assert.equal(seen.length,2);
+  assert.deepEqual(seen[0],seen[1]);
+  assert.equal(seen[0].length,3);
+  assert.equal(result.counts.routes,1);
+});
+
+test('multi-day comparisons handle the date line and never displace a different model choice',async()=>{
+  const trip={...request,anchor:point(179.85),end:point(-179.85)};
+  const pool=[place(1,179.91),place(2,179.99),place(3,-179.92)];
+  assert.deepEqual(compare(pool,trip)[0],pool.map(p=>p.id));
+  const result=await planDynamicResearch({...request,researchMode:'mapped_places'},{
+    planHikingTrips:true,search:async()=>places,
+    interact:async history=>{
+      const suggestions=historyParts(history).find(x=>x.corridorOptions).corridorOptions.suggestedSequences;
+      assert.deepEqual(suggestions.map(ids=>ids.length),[3,2]);
+      return selection([places[0].id]);
+    },
+    route,reviewPlan:review
+  });
+  assert.deepEqual(result.places.map(p=>p.id),[places[0].id]);
+  assert.equal(result.counts.routes,1);
 });

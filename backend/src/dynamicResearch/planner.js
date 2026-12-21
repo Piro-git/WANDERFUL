@@ -1,3 +1,4 @@
+import {highlightSequences} from './highlightSequences.js';
 import {hikingOverlap,retraceProbes,retraceDetour} from './hikingRetrace.js';
 import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
 import {hikingTrip,tripDiscovery,corridorOptions} from './hikingTrip.js';
@@ -838,12 +839,19 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     return ['model_did_not_finish_route','research_budget_exhausted','research_no_acceptable_route','research_timed_out','invalid_model_response',
       'invalid_tool_call','invalid_tool_arguments','unknown_research_tool','unread_or_unknown_place_id','research_history_limit'].includes(error?.code);
   };
+  const sequences=()=>multiDay?highlightSequences(request,[...places.values()],failedPlaces,requiredPlaceIds,routeKeys):[];
   const applicationFallback=async()=>{
     fallbackActive=true;currentInformationPending=false;reviewReserved=false;
     at('planner_access');
     await inspectAccess([...places.values()].filter(p=>!accessChecked.has(p.id)));
     const reserveCandidate=()=>{if(counts.routes>=limits.routes)return false;reserve('routes');return true;};
-    for(const ids of applicationItineraries({request,places:[...places.values()],failedPlaces,requiredPlaceIds,attemptedKeys:routeKeys})) {
+    const usual=applicationItineraries({request,places:[...places.values()],failedPlaces,requiredPlaceIds,attemptedKeys:routeKeys});
+    // Keep an independent compact fallback and the existing two-proposal limit.
+    const flexible=multiDay&&!request.intent.targetDistanceKm&&!request.preferences?.targetDurationMinutes&&
+      !request.constraints?.maximumDurationMinutes&&!request.understanding?.namedTrails?.length;
+    const preferred=flexible?sequences()[0]:null;
+    const proposals=preferred?[preferred,...usual.filter(ids=>JSON.stringify(ids)!==JSON.stringify(preferred))].slice(0,2):usual;
+    for(const ids of proposals) {
       if(counts.routes>=limits.routes)break;
       routeKeys.add(JSON.stringify(ids));
       const {measured,selected}=await measureWishRepair(ids,{reserveCandidate,onCandidate:()=>{}});
@@ -1009,7 +1017,14 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       }
       if(brief&&!loop&&places.size) {
         const options=corridorOptions(request,places.values(),failedPlaces);
-        if(options)updateContext('corridorOptions',{corridorOptions:options});
+        if(options) {
+          const comparisons=sequences();
+          if(comparisons.length) {
+            options.suggestedSequences=comparisons;
+            options.instruction+=' Compare these ordered ID lists as optional whole itineraries. They balance wishes, spacing, straight-line detours and limited mapped approach evidence. Check all user requirements and named trails first. Only the router can establish paths and retracing.';
+          }
+          updateContext('corridorOptions',{corridorOptions:options});
+        }
       }
       // A uniquely source-resolved model-chosen name needs no paid turn merely
       // to echo its ID when only conditions and quality capacity remain.
