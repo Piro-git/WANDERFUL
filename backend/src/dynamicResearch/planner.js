@@ -607,20 +607,21 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     if(betterSequence(request,original,trial,forestRequested,forest))
       return {selected:stops,measured:{...trial,localConditions}};
   };
+  const mapUnavailable=()=>accessUnavailable||deps.accessSourceState?.()==='unavailable';
   let hikingChecked=false,pairedLoop=null;
   const canCompareForest=()=>!hikingChecked&&!multiDay&&forestRequested&&deps.forestLookup&&
     request.intent.routeType==='loop'&&request.intent.activityType==='hiking'&&prefersTrailWays(request)&&
-    !deps.callBudget&&!accessUnavailable&&deps.accessSourceState?.()!=='unavailable'&&
+    !deps.callBudget&&(deps.localForest||!mapUnavailable())&&
     counts.accessChecks<limits.accessChecks&&counts.toolCalls+2<limits.toolCalls&&
     deadlineAt-now()>reservedTimeForPhase('route',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending})+9000;
   const forestPairOptions=()=>canCompareForest()
     ?{forestPair:{available:canCompareForest,record:(first,second)=>{pairedLoop={first,second};}}}:{};
   const checkHike=async(original,selected,reserveCandidate,onCandidate)=>{
     const keep={measured:original,forestShare:null};
-    const mapOffline=accessUnavailable||deps.accessSourceState?.()==='unavailable';
+    const mapOffline=mapUnavailable();
     const archived=multiDay&&deps.archivedNearby;
     if(hikingChecked||deps.callBudget||(!deps.forestLookup&&(!archived||forestRequested))||request.intent.activityType!=='hiking'||
-      !prefersTrailWays(request)||!original.path?.points?.coordinates||(mapOffline&&(!archived||forestRequested)))return keep;
+      !prefersTrailWays(request)||!original.path?.points?.coordinates||(mapOffline&&(!archived||forestRequested)&&!(forestRequested&&deps.localForest)))return keep;
     hikingChecked=true;
     const reserveMs=reservedTimeForPhase('route',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
     const until=Math.min(now()+9000,deadlineAt-reserveMs-3000);
@@ -715,7 +716,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     if(forestRequested&&until-now()>=1000&&spareLookup()&&reserveBackground('accessChecks')) {
       const paths=trial?[original.path,trial.path]:[original.path];
       try {
-        const shares=await run(signal=>deps.forestLookup(paths,{signal}));
+        const shares=await run(signal=>deps.forestLookup(paths,{signal,localOnly:mapOffline}));
         if(Array.isArray(shares)&&shares.length===paths.length&&shares.every(s=>Number.isFinite(s)&&s>=0&&s<=1))forest=shares;
       } catch{active();}
     }

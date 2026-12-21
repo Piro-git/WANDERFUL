@@ -1,3 +1,4 @@
+import {loopRanks,loopNetworks} from './loopTopology.js';
 import {distanceMeters,validCoordinate} from './places.js';
 import {promptLanguage,requestedWishKinds,routeApproach,sameName} from './wishCoverage.js';
 import {measuredPavedShare,measuredWayShares} from './wayShares.js';
@@ -97,6 +98,7 @@ export function circuitShapingPlaces(registered,activityType) {
       source:{provider:'openstreetmap',url:node.url,version:node.version,snapshotAt:node.snapshotAt},
       ...(t.trailJunction ? {trailJunction:true} : {}),routingRole:'shaping',
       access:{state:implied?'unknown':'documented',...(implied?{reason:'trail_class_without_access_tag'}:{}),target:null,evidence:structuredClone(t.evidence)}});
+    if(!existing&&loopNetworks.has(t))loopNetworks.set(found.get(t.osmId),loopNetworks.get(t));
   }
   return [...found.values()].filter(p=>!conflicting.has(p.id));
 }
@@ -141,7 +143,7 @@ export function junctionCircuits(request,shapingPlaces) {
     const sector=sectors[Math.floor((bearing/Math.PI+1)*8)%16];
     sector.push({p,error:Math.abs(d-target*0.25)});
   }
-  const sample=sectors.flatMap(list=>list.sort((a,b)=>a.error-b.error||a.p.id.localeCompare(b.p.id)).slice(0,3).map(x=>x.p));
+  const sample=sectors.flatMap(list=>list.sort((a,b)=>a.error-b.error||a.p.id.localeCompare(b.p.id)).slice(0,loopNetworks.has(shapingPlaces[0])?6:3).map(x=>x.p));
   const maximum=(request.constraints?.maximumDistanceKm??Infinity)*1000;
   // Local density of other independent junctions favours trail networks
   // with options to return a different way. It is not a forest measurement.
@@ -153,7 +155,8 @@ export function junctionCircuits(request,shapingPlaces) {
     if(perimeter>maximum||perimeter<target*0.55||perimeter>target*0.92||score<0.022)continue;
     pairs.push({stops,score:score+Math.min(density.get(a),density.get(b),40)*0.003,key:keyOf(stops),shaped:true});
   }
-  pairs.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key));
+  const independent=loopRanks(anchor,shapingPlaces,pairs,target);
+  pairs.sort((a,b)=>(independent.get(b)??0)-(independent.get(a)??0)||b.score-a.score||a.key.localeCompare(b.key));
   // Keep the strongest pair first. For the remaining calls prefer pairs with
   // both turns outside the corridors already tried. A shared approach can
   // otherwise send every retry back along the same path. Sparse networks
