@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SEO-Zentrale</title>
 <meta name="claude:search" content="Arbeitsplatz zum Steuern der SEO-Agents von Wanderful. Zeigt zuerst, was der Eigentümer selbst tun muss, dann Team, Wachstum bei Google, Artikel vom Thema bis online und Mails an Magazine. Mit Befehlsmenü, Pause, Start, Stopp und Rückgängig.">
+<script>
+/* Light unless the owner picked dark with the button; the choice stays on this device. */
+let theme = 'light';
+try { if (localStorage.getItem('zentrale-theme') === 'dark') theme = 'dark'; } catch (error) { /* only a convenience */ }
+const showTheme = () => { if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme; };
+showTheme();
+new MutationObserver(showTheme).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+</script>
 <style>
 /* Black, white and grey. Orange (--pop) is the only accent and means "look here": the next step, open tasks,
    the curve, the spot where things are stuck. Red is for real errors. Things that work stay neutral.
@@ -21,16 +29,6 @@
   --text:-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  color-scheme:dark;
-  --page:#0a0a0a; --side:#0f0f0f; --card:#121212; --well:#1c1c1c; --hover:#181818; --line:#262626; --line-2:#3d3d3d;
-  --ink:#f2f2f2; --ink-2:#adadad; --ink-3:#8f8f8f;
-  --accent:#f2f2f2; --accent-hover:#ffffff; --accent-ink:#0a0a0a;
-  --pop:#ff7b3d; --pop-text:#ff9562; --pop-soft:#2a1810; --badge:#ff7b3d; --badge-ink:#1a0a02;
-  --bad:#ff5f6b; --bad-text:#ff8790; --idle:#6b6b6b;
-  --glass:rgba(10,10,10,.8); --scrim:rgba(0,0,0,.6);
-  --lift:none; --float:0 24px 70px -12px rgba(0,0,0,.8), 0 0 0 1px #2c2c2c;
-}}
 :root[data-theme="dark"]{
   color-scheme:dark;
   --page:#0a0a0a; --side:#0f0f0f; --card:#121212; --well:#1c1c1c; --hover:#181818; --line:#262626; --line-2:#3d3d3d;
@@ -76,6 +74,7 @@ kbd{font:500 11.5px/1 var(--text);padding:3px 5px;border:1px solid var(--line);b
 .live .line{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}
 .live p{margin-top:4px;font-size:12.5px;line-height:1.4;color:var(--ink-2)}
 .fresh{display:flex;align-items:center;gap:8px;padding:0 8px;font-size:12.5px;color:var(--ink-3)}
+.low{display:flex;align-items:center;justify-content:space-between;min-height:34px}
 .dot{width:8px;height:8px;border-radius:50%;flex:none;border:1.5px solid var(--idle)} .dot:is(.good,.warn,.bad,.run){border:0} .dot.good{background:var(--ink)} .dot.warn{background:var(--pop)} .dot.bad{background:var(--bad)}
 .dot.run{background:var(--pop);animation:pulse 1.8s ease-out infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pop) 55%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
@@ -190,6 +189,7 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--card);box-shadow:var
 .load{height:180px;border-radius:14px;background:var(--well)}
 
 @media (max-width:1180px) and (min-width:901px){.app{grid-template-columns:210px minmax(0,1fr)} main{padding:30px 26px 60px} .crew{grid-template-columns:repeat(3,minmax(0,1fr))} .crew li:nth-child(n+4){border-top:1px solid var(--line)} .crew li:nth-child(4){border-left:0} .team .d small{display:none} .team .d{width:40px} .split{grid-template-columns:240px minmax(0,1fr)} .duo{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+@media (max-width:374px){.top .fresh{display:none}}
 @media (max-width:900px){
   body{font-size:16px} .app{display:block} h1{font-size:26px}
   .side{position:fixed;inset:auto 0 0;z-index:20;height:auto;display:block;padding:6px 6px calc(6px + env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
@@ -197,7 +197,7 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--card);box-shadow:var
   .nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:0} .nav a{position:relative;flex-direction:column;justify-content:center;gap:3px;height:50px;padding:0;font-size:11px;font-weight:550} .nav a .i{width:23px;height:23px} .nav a[aria-current],.nav a:hover{background:none} .nav a[aria-current]{color:var(--ink)}
   .nav .badge{position:absolute;top:2px;left:calc(50% + 5px);margin:0;min-width:17px;height:17px;line-height:17px;font-size:11px;padding:0 5px}
   .top{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:15;padding:calc(8px + env(safe-area-inset-top)) 12px 8px 18px;background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-bottom:1px solid var(--line)}
-  .top .brand{padding:0;flex:1} .top .fresh{padding:0} .iconbtn{width:44px;height:44px}
+  .top{gap:4px!important} .top .brand{padding:0;flex:1} .top .fresh{padding:0} .iconbtn{width:44px;height:44px}
   main{padding:20px 16px calc(96px + env(safe-area-inset-bottom))} .page{gap:26px}
   .head{align-items:flex-start;gap:12px} .head:has(.goal){flex-direction:column} .head>.btn,.field .btn,.team .btn:not(.plain){width:44px;padding:0} .head .lab,.field .lab,.team .btn:not(.plain) .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} .btn{min-height:44px;font-size:15px} .field .btn .i,.head>.btn .i{width:19px;height:19px} .count .iconbtn{margin:-6px 0}
   .duo,.half{grid-template-columns:minmax(0,1fr)} .focus .body{padding:14px 16px 16px} .card>header{padding:14px 16px 0}
@@ -227,11 +227,11 @@ dialog{border:0;padding:0;color:var(--ink);background:var(--card);box-shadow:var
     <div class="brand"><svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7.500" fill="#111" stroke="#fff" stroke-opacity=".16"/><circle cx="18" cy="8.300" r="2.300" fill="#ff6a1f"/><path d="M4 19.500 10.500 9.500l4 6 2.200-3 5.300 7z" fill="#fff"/></svg><div>Wanderful<small>SEO-Zentrale</small></div></div>
     <button class="find" data-cmd><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM15.500 15.500 20 20"/></svg>Suchen<kbd>⌘K</kbd></button>
     <nav class="nav" id="nav" aria-label="Bereiche"></nav>
-    <div class="foot"><div class="live" data-live></div><div class="fresh" data-fresh role="status"></div></div>
+    <div class="foot"><div class="live" data-live></div><div class="low"><div class="fresh" data-fresh role="status"></div><button class="iconbtn" data-theme-button></button></div></div>
   </aside>
   <div>
     <header class="top"><div class="brand"><svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7.500" fill="#111" stroke="#fff" stroke-opacity=".16"/><circle cx="18" cy="8.300" r="2.300" fill="#ff6a1f"/><path d="M4 19.500 10.500 9.500l4 6 2.200-3 5.300 7z" fill="#fff"/></svg>Wanderful</div><div class="fresh" data-fresh></div>
-      <button class="iconbtn" data-cmd aria-label="Suchen oder befehlen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM15.500 15.500 20 20"/></svg></button></header>
+      <button class="iconbtn" data-theme-button></button><button class="iconbtn" data-cmd aria-label="Suchen oder befehlen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM15.500 15.500 20 20"/></svg></button></header>
     <main>
       <div class="page" style="gap:0"><div id="banner" class="strip" role="alert" hidden></div><div id="paused" class="strip" style="margin-bottom:20px" hidden></div></div>
       <div class="page" id="loading"><h1>Daten werden geladen</h1><div class="load"></div></div>
@@ -276,6 +276,7 @@ const ICONS = {
   review: 'M12 4l7 2.500V12c0 4-3 6.700-7 8-4-1.300-7-4-7-8V6.500zM9 12l2.200 2.200L15.200 10', outreach: 'M20 4 10.500 13.500M20 4l-6 16-3.500-6.500L4 10z',
   lead: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM15 9l-1.700 4.300L9 15l1.700-4.300z',
   check: 'M5 12.500 10 17l9-10', x: 'M7 7l10 10M17 7 7 17', clock: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 8v4.300l2.800 1.700', pause: 'M9 6.500v11M15 6.500v11', left: 'M14.500 6l-6 6 6 6', right: 'M9.500 6l6 6-6 6',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400', moon: 'M19.500 14A8 8 0 0 1 10 4.500 8 8 0 1 0 19.500 14Z',
   circle: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z', done: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8.500 12.200l2.400 2.300 4.600-4.900', fail: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 8v4.500M12 15.800v.1',
   run: 'M20 12a8 8 0 1 1-2.500-5.800M20 4v4h-4', play: 'M8 5.500v13l10-6.500z', copy: 'M9 9h10v11H9zM15 9V5H5v11h4', open: 'M14 5h5v5M19 5l-8 8M17 14v5H5V7h5', note: 'M4 6h16v10.500h-9L7 20v-3.500H4z', first: 'M12 19V6M6.500 11.500 12 6l5.500 5.500', flag: 'M6 20V5h11l-2.500 4L17 13H6'
 };
@@ -672,6 +673,7 @@ function actions() {
     for (const agent of status.agents) if (agent.state !== 'running' && agent.state !== 'off' && !pending(['start'], agent.key)) list.push(['Aktionen', 'play', AGENTS[agent.key][0] + ' starten', 'agent lauf', () => startAgent(agent.key)]);
     for (const pr of status.prs || []) if (!pending(['stop-pr', 'release-pr'], String(pr.number))) list.push(['Aktionen', pr.state === 'stopped' ? 'play' : 'x', `„${pr.title}“ ${pr.state === 'stopped' ? 'freigeben' : 'stoppen'}`, 'artikel', () => pr.state === 'stopped' ? releasePr(pr) : stopPr(pr)]);
   }
+  list.push(['Aktionen', theme === 'dark' ? 'sun' : 'moon', theme === 'dark' ? 'Helles Design' : 'Dunkles Design', 'weiß schwarz farbe hell dunkel modus theme', switchTheme]);
   for (const [id, name] of VIEWS) list.push(['Gehe zu', id, name, 'seite bereich', go(id)]);
   if (status) {
     for (const agent of status.agents) list.push(['Öffnen', agent.key, AGENTS[agent.key][0], 'agent läufe team', () => openPanel('agent', agent.key)]);
@@ -706,6 +708,19 @@ $('cmd-q').addEventListener('keydown', event => {
 });
 addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openCmd(); } });
 document.querySelectorAll('[data-cmd]').forEach(node => node.addEventListener('click', openCmd));
+
+/* ---------- light and dark ---------- */
+function drawTheme() {
+  const label = theme === 'dark' ? 'Auf Hell umschalten' : 'Auf Dunkel umschalten';
+  document.querySelectorAll('[data-theme-button]').forEach(node => { node.setAttribute('aria-label', label); node.title = label; node.replaceChildren(icon(theme === 'dark' ? 'sun' : 'moon')); });
+}
+function switchTheme() {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('zentrale-theme', theme); } catch (error) { /* only a convenience */ }
+  showTheme(); drawTheme();
+}
+document.querySelectorAll('[data-theme-button]').forEach(node => node.addEventListener('click', switchTheme));
+drawTheme();
 
 /* ---------- frame ---------- */
 function drawFrame() {
