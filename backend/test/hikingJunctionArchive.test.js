@@ -240,3 +240,36 @@ test('corridor search can follow a change of way but rejects a chain across the 
   const crossing=connectionCosts(network,'osm:node:2',c=>c.latitude===join.lat?{along:78,offset:-100}:project(c));
   assert.equal(crossing.has('osm:node:1'),false);
 });
+
+import {mappedHikingStart} from '../src/dynamicResearch/hikingStarts.js';
+
+test('optional hiking start requires a named local stop near a mapped path fork',async()=>{
+  const intent={activityType:'hiking',routeType:'loop',regionQuery:'Example',desiredFeatures:['forest'],
+    startSuggestion:{startLocationQuery:'Woods, Example'}};
+  const env={GEOAPIFY_API_KEY:'fixture',DYNAMIC_HIKING_JUNCTIONS_ARCHIVE:base};
+  const target={name:'Woods',city:'Example',lat:45.008,lon:10.002,result_type:'street',rank:{confidence:0.9}};
+  const stop={name:'Oak Gate',city:'Example',lat:45.008,lon:10.002,datasource:{raw:{highway:'bus_stop'}}};
+  const server=host(pack([east]));
+  let queries=0;
+  let locations=[target],stops=[stop];
+  const fetchImpl=async(url,init)=>{
+    if(url.href.startsWith(base))return server.fetchImpl(url,init);
+    queries++;
+    return Response.json({features:(init.method==='GET'?locations:stops).map(properties=>({properties}))});
+  };
+  for(const patch of [{startLocationQuery:'My home'},{desiredFeatures:[]},{durationDays:3}])
+    assert.equal(await mappedHikingStart({...intent,...patch},env,{fetchImpl}),null);
+  assert.equal(queries,0);
+  const result=await mappedHikingStart(intent,env,{fetchImpl});
+  assert.equal(result?.startSuggestion.startLocationQuery,'Oak Gate, Example');
+  assert.equal(queries,2);
+  assert.ok(server.calls.every(c=>!JSON.stringify(c).includes('fixture')));
+  for(const patch of [{city:'Elsewhere'},{lat:45.001},{datasource:{raw:{highway:'bus_stop',access:'private'}}}]) {
+    stops=[{...stop,...patch}];
+    assert.equal(await mappedHikingStart(intent,env,{fetchImpl}),null);
+  }
+  stops=[stop];
+  locations=[target,{...target,lat:45.03}];
+  assert.equal(await mappedHikingStart(intent,env,{fetchImpl}),null);
+  assert.equal(await mappedHikingStart(intent,env,{fetchImpl:async()=>{throw new Error('offline');}}),null);
+});

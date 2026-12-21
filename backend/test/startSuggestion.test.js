@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sanitizeIntent} from '../src/parseIntent.js';
+import {parseIntentEndpoint,sanitizeIntent} from '../src/parseIntent.js';
 import {intentJsonSchema} from '../src/intentSchema.js';
 
 // A request that names only an area ("Sächsische Schweiz", "Harz") gets a start suggested by the
@@ -158,4 +158,36 @@ test('other activities retain a short suggested start explanation', () => {
     regionQuery: 'Harz', activityType: 'biking', routeType: 'loop', startSuggestion
   }), prompt);
   assert.deepEqual(intent.startSuggestion, startSuggestion);
+});
+
+test('woodland area can repeat a loop start but cannot displace explicit departures',()=>{
+  const startSuggestion={startLocationQuery:'Tiergarten, Lüneburg',endLocationQuery:null,reason:null};
+  const loop={routeType:'loop',startLocationQuery:'Lüneburg',desiredFeatures:['forest'],startSuggestion};
+  for(const prompt of ['Waldwanderung bei Lüneburg','Wandern in der Nähe von Lüneburg','Hike near Lüneburg']) {
+    const result=sanitizeIntent(raw(prompt,loop),prompt);
+    assert.equal(result.regionQuery,'Lüneburg');
+    assert.equal(result.startSuggestion?.startLocationQuery,startSuggestion.startLocationQuery);
+  }
+  for(const prompt of ['ab Lüneburg','from Lüneburg','bei Lüneburg ab Bahnhof','near me in Lüneburg']) {
+    assert.equal(sanitizeIntent(raw(prompt,{...loop,regionQuery:'Lüneburg'}),prompt).startSuggestion,undefined);
+  }
+});
+
+test('Google forest proposals stay out of the app when the lookup is disabled or fails',async()=>{
+  const prompt='12 km Waldwanderung bei Lüneburg';
+  const model=raw(prompt,{routeType:'loop',regionQuery:'Lüneburg',desiredFeatures:['forest'],
+    startSuggestion:{startLocationQuery:'Tiergarten, Lüneburg',endLocationQuery:null,reason:null}});
+  for(const enabled of [false,true]) {
+    const env={AI_PROVIDER:'google',GOOGLE_API_KEY:'fixture',GEOAPIFY_API_KEY:'fixture',
+      DYNAMIC_HIKING_JUNCTIONS_ARCHIVE:'https://maps.example.org/trails',DYNAMIC_HIKING_STARTS:enabled?'enabled':''};
+    let calls=0;
+    const fetchImpl=async()=>{
+      if(++calls>1)throw new Error('offline');
+      return Response.json({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:JSON.stringify(model)}]}]});
+    };
+    const result=await parseIntentEndpoint({prompt,locale:'de'},{env,fetchImpl});
+    assert.equal(result.regionQuery,'Lüneburg');
+    assert.equal(result.startSuggestion,undefined);
+    assert.equal(calls,enabled?2:1);
+  }
 });
