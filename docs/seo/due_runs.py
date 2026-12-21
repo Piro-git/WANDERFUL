@@ -31,13 +31,17 @@ def last_slot(schedule, now):
     return None
 
 
-def due(rows, now):
-    """rows: (task_id, title, schedule_json, status, error, next_run_at)."""
+def due(rows, now, active=frozenset()):
+    """rows: (task_id, title, schedule_json, status, error, next_run_at, thread_id).
+
+    active: threads with an open run. T3 calls a task "succeeded" as soon as its run is queued,
+    so the task status alone does not show that an agent is still working.
+    """
     team = [row for row in rows if any(f'schedule-task:{name}-' in row[0] for name in ORDER)]
-    if any(row[3] == 'running' for row in team):
+    if any(row[3] == 'running' or row[6] in active for row in team):
         return None
     missed = []
-    for task_id, title, schedule, status, error, next_run in team:
+    for task_id, title, schedule, status, error, next_run, _ in team:
         if status != 'failed' or not (error or '').startswith('Missed a scheduled run'):
             continue
         if next_run and datetime.fromisoformat(next_run.replace('Z', '+00:00')) - now < SOON:
@@ -49,9 +53,12 @@ def due(rows, now):
 
 def main():
     connection = sqlite3.connect(f'file:{DATABASE}?mode=ro', uri=True)
-    rows = connection.execute('SELECT task_id, title, schedule_json, last_run_status, last_run_error, next_run_at '
+    rows = connection.execute('SELECT task_id, title, schedule_json, last_run_status, last_run_error, next_run_at, thread_id '
                               'FROM scheduled_tasks WHERE enabled = 1').fetchall()
-    result = due(rows, datetime.now().astimezone())
+    active = {thread for thread, in connection.execute(
+        'SELECT thread_id FROM orchestration_v2_projection_runs WHERE completed_at IS NULL '
+        "AND status IN ('queued', 'preparing', 'starting', 'running', 'waiting')")}
+    result = due(rows, datetime.now().astimezone(), active)
     if result is None:
         print('BUSY')
     elif not result:
