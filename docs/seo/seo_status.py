@@ -68,6 +68,7 @@ async def collect():
             'month': month['rows'][0] if month['rows'] else {'clicks': 0, 'impressions': 0, 'position': 0},
             'week': await totals(end - timedelta(6), end),
             'previous_week': await totals(end - timedelta(13), end - timedelta(7)),
+            'days': (await call('search_performance', dimensions=['date'], row_limit=60))['rows'],
             'pages': (await call('search_performance', dimensions=['page'], row_limit=50))['rows'],
             'queries': (await call('search_performance', dimensions=['query', 'page'], row_limit=200))['rows'],
             'index': {}, 'live': {},

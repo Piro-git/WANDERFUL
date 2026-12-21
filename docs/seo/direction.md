@@ -35,6 +35,7 @@ Limits: playbook "Three bets". The lead updates this table every Friday.
 
 Newest first: date, decision, reason, what would show that it was wrong, date of the check.
 
+- 2026-12-22 · Owner: dashboard to see and steer the team, control desk every hour · threads were hard to overview · wrong if orders stay open for more than a day while the Mac is awake, or the owner does not use it · check 8 Jan 2027
 - 2026-12-21 · Owner: catch up missed runs, contact pages that AI assistants cite first, test three bets and double the best one, merge PR #91 · runs were lost while the Mac slept, no known links, sign-ups were not measured · wrong if the catch-up starts runs twice or no mail is sent by 8 Jan · check 8 Jan 2027
 - 2026-12-21 · Owner: all SEO agents may use the owner's Search Console (read every report; actions only "Request indexing" and "Validate fix"); the lead watches Google's status dashboard on Fridays and makes a monthly homepage proposal once sign-ups are measured · the owner wants the team to see everything an agency would see · wrong if an agent changes a Search Console setting or the extra reading crowds out the weekly work · check 8 Jan 2027
 - 2026-12-21 · Owner: monthly and quarterly agency work added (quarter goals and review, quarterly full audit, pages close to page one, competitor watch, links report read-only in Search Console, AI-search sample, monthly report) · the weekly process covered only new guides · wrong if the monthly runs fail or crowd out the weekly work · check 8 Jan 2027 (first monthly week)

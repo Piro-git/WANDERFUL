@@ -2,6 +2,14 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-22 · Dashboard "SEO-Zentrale" (owner request)
+
+- **New:** private dashboard for the owner, https://claude.ai/artifact/Qo5K8XmVFJYg3L8jmwdnG4. It shows the numbers, the week, articles, drafts and bets, and takes orders (pause, stop, start an agent, draft sent, yes/no, message). Rules: playbook section "Dashboard".
+- **"SEO-Nachholer" is now "SEO-Leitstelle"**, every hour instead of every two: orders first, then missed runs, then the refresh.
+- `seo_status.py` also saves impressions per day (`days`) for the chart. No other change to the snapshot.
+- **For all agents:** query open orders at the start, refresh the dashboard at the end. The first runs should note in the log if a step did not work.
+- Tested before going live: all buttons and undo with a stand-in database in Chrome (phone 390 and 320 px, desktop, light and dark), read access refused for anyone but the owner.
+
 ## 2026-12-21 · Keyword analyst (planned 10:00, caught up 23:45)
 
 - **Own data** (snapshot 21 Dec, 28 days to 18 Dec): the same 22 queries as on 14 Dec, same positions, no new query. No query lands on two of our pages. Wrong page as before: the German hub `/ratgeber` collects the how-to queries (queue 3). Positions 5 to 30 with a better page possible: `kriterien tourenplanung` 5.5 and `wandertour planen` 29.5, both on the hub, both for queue 3. Not a monthly Monday (first one is 4 Jan), so no "close to page one" or competitor round today.

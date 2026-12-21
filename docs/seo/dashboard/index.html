@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEO-Zentrale</title>
+<meta name="claude:search" content="Dashboard zum Steuern der SEO-Agents von Wanderful. Zeigt Suchanzeigen bei Google als Höhenprofil, den Wochenplan der sechs Agents, Artikel in Arbeit und fertige Mails. Mit Schaltern zum Pausieren, Starten, Stoppen und Antworten.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap">
+<style>
+/* One dark ridge (real search impressions as an elevation profile) over a quiet, white control room.
+   Four views; phone: tab bar at the bottom, desktop: segmented control in the glass bar. */
+:root{
+  color-scheme:light;
+  --page:#f3f5f3; --card:#ffffff; --well:#eef2ef; --line:#e1e7e3; --line-2:#cfd8d2;
+  --ink:#14201a; --ink-2:#55635b; --ink-3:#68766e;
+  --accent:#1c7a4b; --accent-ink:#ffffff; --accent-soft:#e1f1e8; --accent-text:#176a41;
+  --good:#17803f; --good-bg:#e2f3e7; --warn:#8f4b08; --warn-bg:#fdeed9; --bad:#b3292c; --bad-bg:#fce7e6; --idle-bg:#eaeeeb;
+  --glass:rgba(243,245,243,.78);
+  --shadow:0 1px 2px rgba(20,40,30,.05), 0 10px 30px -18px rgba(20,50,35,.28);
+  --ridge-top:#1d4a35; --ridge-bottom:#0e2419; --on:#f2f7f3; --on-2:#b9cfc2; --sun:#ffd66b;
+  --text:-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --round:ui-rounded, "SF Pro Rounded", "Nunito", -apple-system, system-ui, sans-serif;
+  --r-lg:28px; --r:22px; --r-sm:14px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --page:#0b100d; --card:#151c18; --well:#1e2722; --line:#26312b; --line-2:#36443c;
+  --ink:#e9f0eb; --ink-2:#a8b7ae; --ink-3:#8e9e95;
+  --accent:#43c486; --accent-ink:#06170e; --accent-soft:#183627; --accent-text:#6cdba5;
+  --good:#6cd993; --good-bg:#17331f; --warn:#f3b765; --warn-bg:#3a2a13; --bad:#ff9a94; --bad-bg:#421f1f; --idle-bg:#232d28;
+  --glass:rgba(11,16,13,.74); --shadow:0 1px 0 rgba(255,255,255,.03) inset;
+  --ridge-top:#1a4531; --ridge-bottom:#0f261b;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0b100d; --card:#151c18; --well:#1e2722; --line:#26312b; --line-2:#36443c;
+  --ink:#e9f0eb; --ink-2:#a8b7ae; --ink-3:#8e9e95;
+  --accent:#43c486; --accent-ink:#06170e; --accent-soft:#183627; --accent-text:#6cdba5;
+  --good:#6cd993; --good-bg:#17331f; --warn:#f3b765; --warn-bg:#3a2a13; --bad:#ff9a94; --bad-bg:#421f1f; --idle-bg:#232d28;
+  --glass:rgba(11,16,13,.74); --shadow:0 1px 0 rgba(255,255,255,.03) inset;
+  --ridge-top:#1a4531; --ridge-bottom:#0f261b;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:400 16px/1.5 var(--text);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0}
+ul,ol{list-style:none}
+h2{font:700 21px/1.25 var(--round);letter-spacing:-.01em;text-wrap:balance}
+h3{font:600 16px/1.35 var(--text);letter-spacing:-.005em}
+button,textarea{font:inherit;color:inherit}
+a{color:var(--accent-text)}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.num{font-family:var(--round);font-variant-numeric:tabular-nums}
+.muted{color:var(--ink-2)} .small{font-size:14px;line-height:1.45}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* bar */
+/* The glass sits on ::before: a filter on .bar itself would trap the fixed tab bar inside it. */
+.bar{position:sticky;top:0;z-index:20}
+.bar::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--glass);backdrop-filter:saturate(1.6) blur(22px);-webkit-backdrop-filter:saturate(1.6) blur(22px)}
+.bar-in{max-width:1120px;margin:0 auto;padding:12px 24px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font:800 17px/1 var(--round);letter-spacing:-.01em}
+.brand svg{width:30px;height:30px;border-radius:9px;flex:none}
+.fresh{justify-self:end;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-2);text-align:right}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ink-3);flex:none}
+.dot.good{background:#25a457}.dot.warn{background:#e2900f}
+.tabs{display:flex;gap:2px;padding:4px;border-radius:999px;background:var(--idle-bg)}
+.tabs a{position:relative;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 16px;border-radius:999px;color:var(--ink-2);font-weight:600;font-size:15px;text-decoration:none;transition:background .18s,color .18s}
+.tabs a svg{display:none}
+.tabs a[aria-current]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(10,30,20,.14)}
+.badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font:700 12px/18px var(--text);text-align:center}
+main{max-width:1120px;margin:0 auto;padding:12px 24px 72px}
+.view{display:grid;gap:20px}
+.view>h1{font:800 32px/1.15 var(--round);letter-spacing:-.02em;padding:20px 4px 0}
+.view>h1+p{margin-top:-12px;padding:0 4px;color:var(--ink-2);max-width:62ch}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:24px;min-width:0}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+
+/* ridge */
+.ridge{position:relative;border-radius:var(--r-lg);overflow:hidden;color:var(--on);background:linear-gradient(180deg,var(--ridge-top),var(--ridge-bottom));isolation:isolate}
+.ridge-text{padding:36px 36px 0;max-width:680px}
+.ridge h1{font:800 40px/1.1 var(--round);letter-spacing:-.025em;text-wrap:balance}
+.ridge-text p{margin-top:12px;font-size:17px;line-height:1.5;color:var(--on-2);max-width:56ch}
+.plot{position:relative;margin-top:16px}
+.plot svg{display:block;width:100%;height:250px;touch-action:pan-y}
+.plot text{font:500 13px var(--text);fill:var(--on-2)}
+.plot .strong{fill:var(--on);font-weight:600}
+.tip{position:absolute;top:0;left:0;pointer-events:none;background:var(--on);color:#14201a;border-radius:12px;padding:7px 11px;font-size:13px;line-height:1.35;white-space:nowrap;opacity:0;transition:opacity .12s}
+.tip b{font:800 15px var(--round);display:block}
+
+/* facts */
+.facts{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;padding:0}
+.facts>div{padding:20px 24px;border-left:1px solid var(--line);min-width:0}
+.facts>div:first-child{border-left:0}
+.facts dt{font-size:14px;color:var(--ink-2)}
+.facts dd{margin-top:4px;font:800 28px/1.1 var(--round);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.facts dd small{font:500 15px var(--text);letter-spacing:0;color:var(--ink-2)}
+.facts .sub{margin-top:6px;font-size:14px;line-height:1.4;color:var(--ink-2)}
+.meter{display:flex;gap:3px;margin-top:12px}
+.meter i{flex:1;height:8px;border-radius:3px;background:var(--line-2)}
+.meter i.on{background:var(--accent)}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--well);color:var(--ink);font-weight:600;font-size:15px;line-height:1.2;text-decoration:none;cursor:pointer;white-space:nowrap;transition:transform .12s,background .15s,opacity .15s}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--accent);color:var(--accent-ink)}
+.btn.plain{background:none;color:var(--accent-text);padding:0 10px}
+.btn[disabled]{opacity:.5;cursor:default;transform:none}
+@media (hover:hover){.btn:not([disabled]):hover{background:var(--line)}.btn.main:not([disabled]):hover{background:var(--accent);filter:brightness(1.07)}.btn.plain:hover{background:var(--accent-soft)}}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.switch-row{display:flex;gap:16px;align-items:center;justify-content:space-between}
+.switch{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:62px;height:36px;margin:4px 0;border:0;border-radius:18px;background:var(--line-2);cursor:pointer;transition:background .22s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.22);transition:transform .22s cubic-bezier(.3,1.3,.5,1)}
+.switch::before{content:"";position:absolute;inset:-6px}
+.switch[aria-checked="true"]{background:var(--accent)}
+.switch[aria-checked="true"]::after{transform:translateX(26px)}
+.switch[disabled]{opacity:.5}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 7px;border-radius:999px;font-size:13px;font-weight:600;line-height:1.4;white-space:nowrap;background:var(--idle-bg);color:var(--ink-2)}
+.pill svg{width:14px;height:14px;stroke-width:2.4}
+.pill.good{background:var(--good-bg);color:var(--good)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.queued{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:14px;color:var(--ink-2);min-height:44px}
+.queued svg{width:17px;height:17px;color:var(--accent-text)}
+.note-box{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+
+/* rows */
+.rows>li{padding:18px 0;border-top:1px solid var(--line)}
+.rows>li:first-child{border-top:0;padding-top:0}.rows>li:last-child{padding-bottom:0}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:start}
+.tile{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--accent-soft);color:var(--accent-text)}
+.tile svg{width:24px;height:24px}
+.name{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.row p{color:var(--ink-2);font-size:15px;line-height:1.45;max-width:62ch}
+.row .meta{font-size:14px;color:var(--ink-3)}
+details.mail{margin:4px 0 0 58px}
+details.mail summary{display:inline-flex;align-items:center;min-height:44px;font-weight:600;font-size:15px;color:var(--accent-text);cursor:pointer;list-style:none;border-radius:8px}
+details.mail summary::-webkit-details-marker{display:none}
+details.mail summary svg{width:16px;height:16px;margin-left:4px;transition:transform .18s}
+details[open].mail summary svg{transform:rotate(90deg)}
+.letter{background:var(--well);border-radius:var(--r-sm);padding:18px 20px;margin-bottom:12px}
+.letter b{display:block;margin-bottom:10px}
+.letter p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.55;max-width:66ch}
+
+/* week trail */
+.week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative}
+.week::before{content:"";position:absolute;left:8px;right:0;top:38px;border-top:2px dashed var(--line-2)}
+.day>b{display:block;font:700 15px/20px var(--round);color:var(--ink-2)}
+.day.today>b{color:var(--accent-text)}
+.day::before{content:"";display:block;position:relative;width:14px;height:14px;margin:0;border-radius:50%;background:var(--card);border:3px solid var(--line-2);transform:translateY(32px)}
+.day{display:flex;flex-direction:column}
+.day>b{order:-1}
+.day::before{transform:none;margin:12px 0 14px 2px}
+.day.past::before{border-color:var(--accent);background:var(--accent)}
+.day.today::before{border-color:var(--accent);box-shadow:0 0 0 5px var(--accent-soft)}
+.stop{display:flex;gap:7px;align-items:flex-start;padding:5px 8px 5px 0;font-size:15px;line-height:1.35}
+.stop svg{width:18px;height:18px;margin-top:1px;color:var(--ink-3)}
+.stop.done svg{color:var(--good)}.stop.failed svg,.stop.missed svg{color:var(--bad)}.stop.running svg{color:var(--accent)}
+.stop span{display:block;font-size:13px;color:var(--ink-2)}
+
+/* bets, pages, log */
+.bets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.bets li{display:flex;flex-direction:column;gap:4px}
+.bets .track{height:8px;border-radius:4px;background:var(--line-2);margin:10px 0 2px;overflow:hidden}
+.bets .track i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.pages{width:100%;border-collapse:collapse;font-size:15px}
+.pages th{font-weight:500;font-size:14px;color:var(--ink-2);text-align:left;padding:0 12px 10px 0}
+.pages td{padding:12px 12px 12px 0;border-top:1px solid var(--line);vertical-align:middle}
+.pages .r{text-align:right;padding-right:0;font-variant-numeric:tabular-nums}
+.pages td span.path{display:block;font-size:13px;color:var(--ink-3);overflow-wrap:anywhere}
+.log li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:10px 0;font-size:15px;line-height:1.45}
+.log li:first-child{padding-top:0}
+.log svg{color:var(--ink-3);margin-top:1px}.log svg.ok{color:var(--good)}.log svg.no{color:var(--bad)}
+.log time{display:block;font-size:13px;color:var(--ink-3)}
+textarea{display:block;width:100%;min-height:104px;padding:14px 16px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--card);font-size:16px;line-height:1.5;resize:vertical}
+textarea::placeholder{color:var(--ink-3);opacity:1}
+label.field{display:block;margin-bottom:10px}
+.empty{padding:28px 0;color:var(--ink-2)}
+.banner{display:flex;gap:12px;align-items:flex-start;background:var(--warn-bg);color:var(--warn);border-radius:var(--r-sm);padding:14px 18px;font-size:15px;margin-bottom:16px}
+.toast{position:fixed;left:50%;bottom:32px;z-index:40;transform:translate(-50%,24px);max-width:calc(100vw - 32px);background:var(--ink);color:var(--page);border-radius:16px;padding:13px 18px;font-weight:500;font-size:15px;line-height:1.4;box-shadow:0 14px 40px -12px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:860px){
+  .two,.bets{grid-template-columns:minmax(0,1fr)}
+  .bar-in{padding:10px 16px;grid-template-columns:auto 1fr}
+  main{padding:8px 16px 120px}
+  .view{gap:16px}
+  .tabs{position:fixed;left:16px;right:16px;bottom:16px;z-index:30;justify-content:space-between;padding:6px;border-radius:28px;background:var(--glass);backdrop-filter:saturate(1.6) blur(24px);-webkit-backdrop-filter:saturate(1.6) blur(24px);box-shadow:0 0 0 1px var(--line),0 12px 34px -12px rgba(10,30,20,.4)}
+  .tabs a{flex:1;flex-direction:column;justify-content:center;gap:2px;min-height:50px;padding:0 4px;border-radius:22px;font-size:12px}
+  .tabs a svg{display:block;width:23px;height:23px}
+  .tabs a[aria-current]{background:var(--accent-soft);color:var(--accent-text);box-shadow:none}
+  .tabs .badge{position:absolute;top:2px;left:calc(50% + 6px)}
+  .toast{bottom:100px;width:max-content}
+  .card{padding:20px}
+  .ridge-text{padding:28px 22px 0}
+  .ridge h1{font-size:31px}
+  .ridge-text p{font-size:16px}
+  .plot svg{height:210px}
+  .facts{grid-template-columns:1fr 1fr;padding:0}
+  .facts>div{padding:16px 20px;border-left:0}
+  .facts>div:first-child{grid-column:1/-1}
+  .facts>div:nth-child(n+2){border-top:1px solid var(--line)}
+  .facts>div:nth-child(3){border-left:1px solid var(--line)}
+  .facts>div:nth-child(4){grid-column:1/-1}
+  .row{grid-template-columns:auto minmax(0,1fr)}
+  .row>.act{grid-column:1/-1;margin-top:10px}
+  .row>.act .btn:not(.plain){flex:1}
+  details.mail{margin-left:0}
+  .week{grid-template-columns:minmax(0,1fr);gap:0}
+  .week::before{left:6px;right:auto;top:10px;bottom:20px;border-top:0;border-left:2px dashed var(--line-2)}
+  .day{display:block;position:relative;padding:0 0 14px 32px}
+  .day::before{position:absolute;left:0;top:3px;margin:0}
+  .pages .hide{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (prefers-reduced-transparency:reduce){.bar::before,.tabs{background:var(--page)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+</style>
+</head>
+<body>
+<header class="bar"><div class="bar-in">
+  <div class="brand">
+    <svg viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" fill="#1d4a35"/><circle cx="21" cy="9" r="3" fill="#ffd66b"/><path d="M0 24 9 12l5 6 4-4 12 11v5H0z" fill="#7fc9a0"/></svg>
+    <span>SEO-Zentrale</span>
+  </div>
+  <nav class="tabs" aria-label="Bereiche" id="tabs"></nav>
+  <div class="fresh" id="fresh" role="status"><span class="dot"></span><span>Wird geladen</span></div>
+</div></header>
+<main>
+  <div class="banner" id="banner" role="alert" hidden></div>
+  <section class="view" id="view-uebersicht" aria-label="Übersicht">
+    <div class="ridge">
+      <div class="ridge-text"><h1 id="headline">Die Zentrale wird geladen</h1><p id="headline-text">Einen Moment, die neuesten Zahlen kommen gleich.</p></div>
+      <div class="plot" id="plot"></div>
+    </div>
+    <dl class="card facts" id="facts"></dl>
+    <div class="two">
+      <section class="card"><div class="head"><h2 id="todo-title">Du bist dran</h2></div><div id="todo"></div></section>
+      <section class="card"><div class="head"><h2>Steuerung</h2></div>
+        <div class="switch-row"><div><h3 id="auto-label">Artikel automatisch veröffentlichen</h3><p class="small muted" id="auto-text"></p></div>
+          <button class="switch" id="auto" role="switch" aria-checked="true" aria-labelledby="auto-label" aria-describedby="auto-text" disabled></button></div>
+        <div id="auto-pending"></div>
+        <div class="note-box">
+          <label class="field" for="wish"><h3>Nachricht an das Team</h3></label>
+          <textarea id="wish" maxlength="1000" placeholder="Zum Beispiel: Schreibt etwas über Hüttentouren mit Hund."></textarea>
+          <div class="btns" style="margin-top:12px"><button class="btn" id="wish-send" disabled>Nachricht senden</button></div>
+        </div>
+      </section>
+    </div>
+    <section class="card"><div class="head"><h2>Diese Woche</h2><span class="small muted" id="week-range"></span></div><div class="week" id="week"></div></section>
+    <section class="card"><div class="head"><h2>Drei Wetten auf erste Besucher</h2></div><ul class="bets" id="bets"></ul></section>
+    <section class="card"><div class="head"><h2>Was zuletzt passiert ist</h2></div><ul class="log" id="news"></ul></section>
+  </section>
+  <section class="view" id="view-team" hidden>
+    <h1>Team</h1><p>Sechs Agents arbeiten nach einem festen Wochenplan. Du kannst jeden auch außer der Reihe starten.</p>
+    <section class="card"><ul class="rows" id="agents"></ul></section>
+    <section class="card"><div class="head"><h2>Deine Aufträge</h2></div><ul class="log" id="orders"></ul></section>
+  </section>
+  <section class="view" id="view-artikel" hidden>
+    <h1>Artikel</h1><p>Neue Artikel gehen nach einer Prüfung von allein online. Mit „Stoppen“ hältst du einen Artikel zurück.</p>
+    <section class="card"><div class="head"><h2>In Arbeit</h2></div><ul class="rows" id="prs"></ul></section>
+    <section class="card"><div class="head"><h2>Online</h2><span class="small muted" id="pages-sum"></span></div><table class="pages"><thead><tr><th scope="col">Seite</th><th scope="col">Bei Google</th><th scope="col" class="hide">Zuletzt gelesen</th><th scope="col" class="r">Anzeigen</th></tr></thead><tbody id="pages"></tbody></table></section>
+  </section>
+  <section class="view" id="view-kontakte" hidden>
+    <h1>Kontakte</h1><p>Fertige Mails an Magazine und Blogs. Du verschickst sie selbst und hakst sie hier ab.</p>
+    <section class="card"><ul class="rows" id="drafts"></ul></section>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+
+/* ---------- small helpers: everything from the database is set as text, never as markup ---------- */
+function h(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === 'on') node.addEventListener('click', value);
+    else node.setAttribute(key, value === true ? '' : value);
+  }
+  node.append(...kids.flat().filter(kid => kid !== null && kid !== undefined && kid !== false));
+  return node;
+}
+function s(tag, props, text) {
+  const node = document.createElementNS(NS, tag);
+  for (const [key, value] of Object.entries(props || {})) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const ICONS = {
+  home: 'M4 11.5 12 5l8 6.5M6 10v9h12v-9', team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.5 19c.4-3 2.6-5 5.5-5s5.1 2 5.5 5M16 11.2a2.6 2.6 0 1 0-1-5M17 14.2c2 .5 3.200 2.200 3.500 4.800',
+  page: 'M7 4h7l4 4v12H7zM14 4v4h4M10 12.500h5M10 16h5', send: 'M20 4 10.500 13.500M20 4l-6 16-3.500-6.500L4 10z',
+  guard: 'M4 12s3-5.500 8-5.500S20 12 20 12s-3 5.500-8 5.500S4 12 4 12ZM12 14.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z',
+  keywords: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13ZM15.500 15.500 20 20', content: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3',
+  review: 'M12 4l7 2.500V12c0 4-3 6.700-7 8-4-1.300-7-4-7-8V6.500zM9 12l2.200 2.200L15.200 10', outreach: 'M4 6.500h16v11H4zM4.500 7l7.500 6 7.500-6',
+  lead: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM15 9l-1.700 4.300L9 15l1.700-4.300z',
+  check: 'M5 12.500 10 17l9-10', x: 'M7 7l10 10M17 7 7 17', clock: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 8v4.300l2.800 1.700', pause: 'M9 6.500v11M15 6.500v11',
+  chevron: 'M9.500 6l6 6-6 6', circle: 'M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z', done: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8.500 12.200l2.400 2.300 4.600-4.900',
+  fail: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 8v4.500M12 15.800v.1', run: 'M20 12a8 8 0 1 1-2.500-5.800M20 4v4h-4', play: 'M8 5.500v13l10-6.500z'
+};
+function icon(name, cls) { const node = s('svg', {viewBox: '0 0 24 24', class: 'i' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true'}); node.append(s('path', {d: ICONS[name]})); return node; }
+const pill = (tone, name, text) => h('span', {class: 'pill ' + tone}, icon(name), text);
+const day = (value, options) => new Date(value).toLocaleDateString('de-DE', options || {day: 'numeric', month: 'long'});
+const clock = value => new Date(value).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+function when(value) {
+  if (!value) return '';
+  const now = Date.now();
+  if (sameDay(value, now)) return 'heute, ' + clock(value);
+  if (sameDay(value, now + 864e5)) return 'morgen, ' + clock(value);
+  if (sameDay(value, now - 864e5)) return 'gestern, ' + clock(value);
+  return day(value, {weekday: 'short', day: 'numeric', month: 'short'}) + ', ' + clock(value);
+}
+function ago(value) {
+  const minutes = Math.round((Date.now() - new Date(value)) / 6e4);
+  if (minutes < 2) return 'gerade eben';
+  if (minutes < 60) return `vor ${minutes} Min.`;
+  if (minutes < 60 * 24) return `vor ${Math.round(minutes / 60)} Std.`;
+  const days = Math.round(minutes / 1440);
+  return days === 1 ? 'vor 1 Tag' : `vor ${days} Tagen`;
+}
+let toastTimer;
+function toast(text) { $('toast').textContent = text; $('toast').classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('on'), 4200); }
+
+/* ---------- state ---------- */
+const AGENTS = {
+  guard: ['Wächter', 'Misst, was Google zeigt'], keywords: ['Analyst', 'Findet Themen, die Wanderer suchen'], content: ['Autor', 'Schreibt und verbessert Artikel'],
+  review: ['Prüfer', 'Prüft jeden Artikel und stellt ihn online'], outreach: ['Kontakter', 'Findet Magazine und schreibt Mails vor'], lead: ['Leitung', 'Entscheidet die Richtung und berichtet dir']
+};
+const TITLES = {'/': 'Startseite (Englisch)', '/de': 'Startseite (Deutsch)', '/guides': 'Alle Guides (Englisch)', '/ratgeber': 'Alle Ratgeber (Deutsch)',
+  '/guides/plan-a-loop-hike': 'Rundwanderung planen (Englisch)', '/ratgeber/rundwanderung-planen': 'Rundwanderung planen (Deutsch)',
+  '/guides/check-ai-hiking-route': 'KI-Route prüfen (Englisch)', '/ratgeber/ki-wanderroute-pruefen': 'KI-Route prüfen (Deutsch)',
+  '/guides/komoot-alltrails-ai': 'Komoot und AllTrails mit KI (Englisch)', '/ratgeber/komoot-alltrails-ki': 'Komoot und AllTrails mit KI (Deutsch)'};
+let db = null, status = null, commands = [], busy = new Set(), openMails = new Set();
+const isOpen = item => item.status === 'open' || item.status === 'running';
+const pending = (types, target) => commands.find(item => isOpen(item) && types.includes(item.type) && (target === undefined || item.target === target));
+
+/* ---------- orders: a button writes one document, the desk or the next agent carries it out ---------- */
+async function order(type, target, label, message, extra) {
+  const key = type + ':' + target;
+  if (!db || busy.has(key)) return;
+  busy.add(key);
+  try {
+    await db.collection('commands').add({type, target: target || '', label, status: 'open', createdAt: new Date().toISOString(), ...extra});
+    toast(message);
+    return true;
+  } catch (error) { toast('Das hat nicht geklappt. Bitte versuche es noch einmal.'); }
+  finally { busy.delete(key); }
+}
+async function undo(item) {
+  if (busy.has(item.id)) return;
+  busy.add(item.id);
+  try {
+    const now = await db.doc('commands/' + item.id).get();
+    if (now.exists && now.data().status !== 'open') { toast('Der Auftrag läuft schon und lässt sich nicht mehr zurücknehmen.'); return; }
+    await db.doc('commands/' + item.id).delete();
+    toast('Zurückgenommen.');
+  } catch (error) { toast('Das hat nicht geklappt. Bitte versuche es noch einmal.'); }
+  finally { busy.delete(item.id); }
+}
+function dueText() {
+  const next = status && status.desk && status.desk.next;
+  return next && new Date(next) > Date.now() ? 'gegen ' + clock(next) + ' Uhr' : 'sobald dein Mac wach ist';
+}
+const queued = (item, text) => h('div', {class: 'queued'}, icon('clock'), h('span', {}, text || (item.status === 'running' ? 'Wird gerade erledigt' : 'Wird erledigt ' + dueText())),
+  item.status === 'open' && h('button', {class: 'btn plain', on: () => undo(item)}, 'Rückgängig'));
+
+/* ---------- views ---------- */
+const VIEWS = [['uebersicht', 'Übersicht', 'home'], ['team', 'Team', 'team'], ['artikel', 'Artikel', 'page'], ['kontakte', 'Kontakte', 'send']];
+function tabs() {
+  const current = VIEWS.some(view => '#' + view[0] === location.hash) ? location.hash.slice(1) : 'uebersicht';
+  const waiting = status ? status.drafts.filter(draft => draft.now && draft.state === 'open' && !pending(['sent'], draft.id)).length : 0;
+  $('tabs').replaceChildren(...VIEWS.map(([id, label, name]) => h('a', {href: '#' + id, 'aria-current': id === current ? 'page' : null}, icon(name), label,
+    id === 'kontakte' && waiting ? h('span', {class: 'badge', 'aria-label': waiting + ' offen'}, String(waiting)) : null)));
+  for (const [id] of VIEWS) $('view-' + id).hidden = id !== current;
+  return current;
+}
+addEventListener('hashchange', () => { tabs(); scrollTo(0, 0); drawPlot(); });
+
+function drawFresh() {
+  if (!status) return;
+  const old = Date.now() - new Date(status.updated) > 3 * 36e5;
+  $('fresh').replaceChildren(h('span', {class: 'dot ' + (old ? 'warn' : 'good')}), h('span', {}, old ? `Stand ${ago(status.updated)}, Mac schläft` : 'Stand ' + ago(status.updated)));
+}
+
+function drawPlot() {
+  const box = $('plot');
+  const days = status && status.search.days;
+  if (!days || !days.length || !box.clientWidth) return;
+  const W = box.clientWidth, H = W < 700 ? 210 : 250, left = W < 700 ? 22 : 36, right = left, top = 44, bottom = 40;
+  const peak = Math.max(...days.map(row => row[1])), max = Math.max(5, Math.ceil(peak / 5) * 5);
+  const x = i => left + i * (W - left - right) / (days.length - 1), y = value => H - bottom - value / max * (H - top - bottom);
+  // Monotone curve: never swings above or below the counted values.
+  const p = days.map((row, i) => [x(i), y(row[1])]), d = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0]));
+  const m = p.map((_, i) => i === 0 ? d[0] : i === d.length ? d[i - 1] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
+  const step = (W - left - right) / (days.length - 1) / 3;
+  const curve = scale => { const f = q => H - bottom - (H - bottom - q) * scale; return `M${p[0][0]} ${f(p[0][1])}` + p.slice(1).map((q, i) => `C${p[i][0] + step} ${f(p[i][1] + m[i] * step)} ${q[0] - step} ${f(q[1] - m[i + 1] * step)} ${q[0]} ${f(q[1])}`).join(''); };
+  const close = `L${W} ${p.at(-1)[1]}V${H}H0V${p[0][1]}L${p[0][0]} ${p[0][1]}Z`;
+  const total = days.reduce((sum, row) => sum + row[1], 0);
+  const svg = s('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: '0', 'aria-label': `Suchanzeigen pro Tag vom ${day(days[0][0])} bis ${day(days.at(-1)[0])}: zusammen ${total}, höchster Tag ${peak}, letzter Tag ${days.at(-1)[1]}.`});
+  const defs = s('defs'), fill = s('linearGradient', {id: 'hill', x1: 0, y1: 0, x2: 0, y2: 1});
+  fill.append(s('stop', {offset: 0, 'stop-color': '#7fc9a0', 'stop-opacity': .75}), s('stop', {offset: 1, 'stop-color': '#7fc9a0', 'stop-opacity': .08}));
+  defs.append(fill); svg.append(defs);
+  for (const event of status.events || []) {
+    const a = days.findIndex(row => row[0] >= event.from), b = days.findLastIndex(row => row[0] <= event.to);
+    if (a < 0 || b < a) continue;
+    svg.append(s('rect', {x: x(a), y: 26, width: Math.max(2, x(b) - x(a)), height: H - bottom - 26, fill: '#fff', opacity: .06, rx: 6}));
+    svg.append(s('text', {x: x(a) + 8, y: 20}, event.label));
+  }
+  svg.append(s('path', {d: curve(1) + close, fill: 'url(#hill)'}));
+  for (const scale of [.72, .44]) svg.append(s('path', {d: curve(scale), fill: 'none', stroke: '#bfe6cf', 'stroke-width': 1, opacity: .28}));
+  svg.append(s('path', {d: curve(1), fill: 'none', stroke: '#c9f0d9', 'stroke-width': 2, 'stroke-linejoin': 'round'}));
+  svg.append(s('line', {x1: 0, x2: W, y1: H - bottom, y2: H - bottom, stroke: '#fff', opacity: .16}));
+  const top1 = days.findIndex(row => row[1] === peak);
+  if (peak > 0) {
+    svg.append(s('circle', {cx: x(top1), cy: y(peak), r: 5, fill: 'var(--sun)', stroke: '#143324', 'stroke-width': 2}));
+    const flip = x(top1) > W - 190;
+    svg.append(s('text', {x: x(top1) + (flip ? -12 : 12), y: y(peak) + 1, class: 'strong', 'text-anchor': flip ? 'end' : 'start'}, `${peak} Anzeigen am ${day(days[top1][0], {day: 'numeric', month: 'short'})}`));
+  }
+  svg.append(s('text', {x: left, y: H - 14}, day(days[0][0], {day: 'numeric', month: 'short'})), s('text', {x: W / 2, y: H - 14, 'text-anchor': 'middle'}, W < 700 ? 'Google-Anzeigen pro Tag' : 'So oft hat Google euch pro Tag angezeigt'), s('text', {x: W - right, y: H - 14, 'text-anchor': 'end'}, day(days.at(-1)[0], {day: 'numeric', month: 'short'})));
+  const line = s('line', {y1: 30, y2: H - bottom, stroke: '#fff', opacity: 0}), dot = s('circle', {r: 5, fill: '#fff', opacity: 0});
+  svg.append(line, dot);
+  const tip = h('div', {class: 'tip'});
+  let at = days.length - 1;
+  const show = i => {
+    at = Math.max(0, Math.min(days.length - 1, i));
+    line.setAttribute('x1', x(at)); line.setAttribute('x2', x(at)); line.setAttribute('opacity', .4);
+    dot.setAttribute('cx', x(at)); dot.setAttribute('cy', y(days[at][1])); dot.setAttribute('opacity', 1);
+    tip.replaceChildren(h('b', {}, days[at][1] + (days[at][1] === 1 ? ' Anzeige' : ' Anzeigen')), day(days[at][0], {weekday: 'short', day: 'numeric', month: 'long'}) + (days[at][2] ? `, ${days[at][2]} Klick` + (days[at][2] > 1 ? 's' : '') : ''));
+    tip.style.opacity = 1;
+    tip.style.transform = `translate(${Math.max(8, Math.min(W - tip.offsetWidth - 8, x(at) - tip.offsetWidth / 2))}px,${Math.max(0, y(days[at][1]) - 62)}px)`;
+  };
+  const hide = () => { line.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); tip.style.opacity = 0; };
+  svg.addEventListener('pointermove', event => show(Math.round((event.clientX - svg.getBoundingClientRect().left - left) / (step * 3))));
+  svg.addEventListener('pointerleave', hide); svg.addEventListener('blur', hide);
+  svg.addEventListener('keydown', event => { const move = {ArrowLeft: -1, ArrowRight: 1}[event.key]; if (move) { event.preventDefault(); show(at + move); } });
+  box.replaceChildren(svg, tip);
+}
+
+function drawFacts() {
+  const {search, signups, ai} = status;
+  const meter = h('div', {class: 'meter', 'aria-hidden': 'true'}, search.pages.map((_, i) => h('i', {class: i < search.indexed ? 'on' : null})));
+  const fact = (name, value, unit, ...rest) => h('div', {}, h('dt', {}, name), h('dd', {}, String(value), ' ', h('small', {}, unit)), ...rest);
+  $('facts').replaceChildren(
+    fact('Seiten bei Google', search.indexed, 'von ' + search.pages.length, meter),
+    fact('Suchanzeigen, 28 Tage', search.month, search.clicks === 1 ? '1 Klick' : search.clicks + ' Klicks', h('p', {class: 'sub'}, `Letzte 7 Tage: ${search.week}, davor ${search.previousWeek}`)),
+    fact('Anmeldungen', signups.count, 'seit ' + day(signups.since, {day: 'numeric', month: 'short'}), h('p', {class: 'sub'}, 'Geprüft ' + day(signups.checked, {day: 'numeric', month: 'short'}))),
+    fact('KI-Antworten nennen euch', ai.named, 'von ' + ai.answers, h('p', {class: 'sub'}, 'Stichprobe vom ' + day(ai.date, {day: 'numeric', month: 'short'}))));
+}
+
+async function copy(text, done) { try { await navigator.clipboard.writeText(text); toast(done); } catch (error) { toast('Kopieren ging nicht. Markiere den Text und kopiere ihn von Hand.'); } }
+function draftRow(draft) {
+  const waiting = pending(['sent'], draft.id);
+  const sent = draft.state === 'sent';
+  const mail = h('details', {class: 'mail'}, h('summary', {}, 'Mail lesen und kopieren', icon('chevron')),
+    h('div', {class: 'letter'}, h('b', {}, draft.subject), h('p', {}, draft.body)),
+    h('div', {class: 'btns'},
+      h('button', {class: 'btn', on: () => copy(draft.subject, 'Betreff kopiert.')}, 'Betreff kopieren'),
+      h('button', {class: 'btn', on: () => copy(draft.body, 'Text kopiert.')}, 'Text kopieren'),
+      draft.mail && h('button', {class: 'btn', on: () => copy(draft.mail, 'Adresse kopiert.')}, 'Adresse kopieren'),
+      !draft.mail && (draft.link || '').startsWith('https://') && h('a', {class: 'btn', href: draft.link, target: '_blank', rel: 'noopener'}, 'Kontaktseite öffnen')));
+  if (openMails.has(draft.id)) mail.open = true;
+  mail.addEventListener('toggle', () => mail.open ? openMails.add(draft.id) : openMails.delete(draft.id));
+  return h('li', {}, h('div', {class: 'row'}, h('span', {class: 'tile'}, icon(sent ? 'check' : 'outreach')),
+    h('div', {}, h('div', {class: 'name'}, h('h3', {}, draft.name), sent && pill('good', 'check', 'Gesendet'), !sent && draft.english && h('span', {class: 'small muted'}, 'auf Englisch')),
+      h('p', {}, draft.why), draft.mail && h('p', {class: 'meta'}, draft.mail)),
+    !sent && h('div', {class: 'act btns'}, waiting ? queued(waiting, 'Als gesendet gemerkt') : h('button', {class: 'btn', on: () => order('sent', draft.id, 'Mail an ' + draft.name + ' gesendet', 'Gemerkt. Das Team achtet jetzt auf eine Antwort.')}, 'Habe ich gesendet'))), mail);
+}
+function drawTodo() {
+  const box = $('todo'), items = [], question = status.question;
+  if (question) {
+    const answer = commands.find(item => item.type === 'answer' && item.target === question.id && item.status !== 'failed');
+    items.push(h('li', {}, h('h3', {}, question.text), question.why && h('p', {class: 'muted small', style: 'margin-top:4px'}, question.why),
+      h('div', {class: 'btns', style: 'margin-top:14px'}, answer ? (isOpen(answer) ? queued(answer, `Deine Antwort: ${answer.value}`) : h('p', {class: 'muted'}, `Deine Antwort: ${answer.value}`)) :
+        ['Ja', 'Nein'].map(value => h('button', {class: 'btn' + (value === question.recommendation ? ' main' : ''), on: () => order('answer', question.id, `${value}: ${question.text}`, `Antwort „${value}“ gespeichert.`, {value})}, value === question.recommendation ? value + ' (empfohlen)' : value)))));
+  }
+  const drafts = status.drafts.filter(draft => draft.now && draft.state === 'open');
+  items.push(...drafts.map(draftRow));
+  const open = drafts.filter(draft => !pending(['sent'], draft.id)).length;
+  $('todo-title').textContent = open ? (open === 1 ? 'Du bist dran: 1 Mail senden' : `Du bist dran: ${open} Mails senden`) : question ? 'Du bist dran: eine Frage' : 'Du musst nichts tun';
+  box.replaceChildren(items.length ? h('ul', {class: 'rows'}, items) : h('p', {class: 'muted'}, 'Das Team arbeitet allein weiter. Die Leitung meldet sich dienstags und freitags.'));
+}
+function drawAuto() {
+  const waiting = pending(['pause', 'resume']);
+  const on = waiting ? waiting.type === 'resume' : !status.paused.on;
+  $('auto').disabled = !db; $('auto').setAttribute('aria-checked', String(on));
+  $('auto-text').textContent = on ? 'Geprüfte Artikel gehen nach 18 Stunden Wartezeit online.' : 'Pausiert. Das Team schreibt weiter, stellt aber nichts online.' + (status.paused.reason && !waiting ? ' Grund: ' + status.paused.reason : '');
+  $('auto-pending').replaceChildren();
+}
+$('auto').addEventListener('click', () => {
+  const waiting = pending(['pause', 'resume']);
+  if (waiting && waiting.status === 'open') return undo(waiting);
+  if (waiting) return toast('Die letzte Änderung wird gerade übernommen.');
+  return status.paused.on ? order('resume', '', 'Veröffentlichen wieder eingeschaltet', 'Eingeschaltet. Geprüfte Artikel gehen wieder online.')
+    : order('pause', '', 'Veröffentlichen pausiert', 'Pausiert. Ab jetzt geht nichts Neues online.');
+});
+
+function drawWeek() {
+  const now = new Date(), monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  const stops = status.agents.flatMap(agent => agent.week.map(slot => ({...slot, key: agent.key}))).sort((a, b) => a.at < b.at ? -1 : 1);
+  const words = {done: ['done', 'erledigt'], failed: ['fail', 'abgebrochen'], missed: ['clock', 'verpasst, wird nachgeholt'], running: ['run', 'läuft gerade'], planned: ['circle', '']};
+  $('week').replaceChildren(...[0, 1, 2, 3, 4].map(n => {
+    const date = new Date(monday); date.setDate(date.getDate() + n);
+    const today = sameDay(date, now), past = date < now && !today;
+    return h('div', {class: 'day' + (today ? ' today' : past ? ' past' : '')}, h('b', {}, today ? 'Heute' : date.toLocaleDateString('de-DE', {weekday: 'long'})),
+      stops.filter(stop => sameDay(stop.at, date)).map(stop => { const [name, word] = words[stop.state];
+        return h('div', {class: 'stop ' + stop.state}, icon(name), h('div', {}, AGENTS[stop.key][0], h('span', {}, clock(stop.at) + (word ? ', ' + (stop.late && stop.state === 'done' ? 'nachgeholt' : word) : '')))); }));
+  }));
+  const friday = new Date(monday); friday.setDate(friday.getDate() + 4);
+  $('week-range').textContent = day(monday, {day: 'numeric', month: 'short'}) + ' bis ' + day(friday, {day: 'numeric', month: 'short'});
+}
+function drawBets() {
+  $('bets').replaceChildren(...status.bets.map(bet => h('li', {}, h('h3', {}, bet.name), h('p', {class: 'small muted'}, bet.state),
+    h('div', {class: 'track', 'aria-hidden': 'true'}, h('i', {style: `width:${Math.min(100, bet.count / bet.goal * 100)}%`})),
+    h('p', {class: 'small num'}, `${bet.count} von ${bet.goal} ${bet.unit}`), h('p', {class: 'small muted'}, bet.win))));
+}
+function drawNews() {
+  $('news').replaceChildren(...status.news.slice(0, 6).map(item => h('li', {}, icon(ICONS[item.agent] ? item.agent : 'circle'), h('div', {}, item.text, h('time', {datetime: item.at}, (AGENTS[item.agent] || ['Team'])[0] + ', ' + when(item.at))))));
+}
+function drawAgents() {
+  const looks = {ok: ['good', 'check', 'Alles gut'], running: ['good', 'run', 'Läuft gerade'], missed: ['warn', 'clock', 'Wird nachgeholt'], failed: ['bad', 'fail', 'Letzter Lauf abgebrochen'], off: ['', 'pause', 'Aus'], new: ['', 'circle', 'Noch kein Lauf']};
+  $('agents').replaceChildren(...status.agents.map(agent => {
+    const [name, job] = AGENTS[agent.key], waiting = pending(['start'], agent.key);
+    return h('li', {}, h('div', {class: 'row'}, h('span', {class: 'tile'}, icon(agent.key)),
+      h('div', {}, h('div', {class: 'name'}, h('h3', {}, name), pill(...looks[agent.state])), h('p', {}, agent.result || job),
+        h('p', {class: 'meta'}, [job, agent.next && 'nächster Lauf ' + when(agent.next)].filter(Boolean).join(' · '))),
+      h('div', {class: 'act btns'}, waiting ? queued(waiting, waiting.status === 'running' ? 'Wird gestartet' : 'Startet ' + dueText()) :
+        h('button', {class: 'btn', disabled: agent.state === 'running' || agent.state === 'off' || !db, 'aria-label': name + ' jetzt starten', on: () => order('start', agent.key, name + ' außer der Reihe starten', `${name} startet ${dueText()}.`)}, icon('play'), 'Starten'))));
+  }));
+}
+function drawOrders() {
+  const look = {open: ['clock', ''], running: ['run', ''], done: ['done', 'ok'], failed: ['fail', 'no']};
+  $('orders').replaceChildren(...(commands.length ? commands.slice(0, 12).map(item => h('li', {}, icon(...(look[item.status] || look.open)),
+    h('div', {}, String(item.label || ''), item.result && h('p', {class: 'small muted'}, String(item.result)),
+      h('time', {datetime: item.createdAt}, when(item.createdAt) + ' · ' + ({open: 'wartet, wird erledigt ' + dueText(), running: 'wird gerade erledigt', done: 'erledigt', failed: 'hat nicht geklappt'}[item.status] || 'wartet')),
+      item.status === 'open' && h('button', {class: 'btn plain', style: 'margin-left:-10px', on: () => undo(item)}, 'Rückgängig')))) :
+    [h('li', {class: 'muted'}, icon('circle'), h('div', {}, 'Noch keine Aufträge. Was du hier im Dashboard drückst, erscheint an dieser Stelle.'))]));
+}
+function drawPrs() {
+  const looks = {stopped: ['bad', 'x', 'Von dir gestoppt'], held: ['warn', 'pause', 'Wartet'], waiting: ['', 'clock', 'Wartezeit läuft'], review: ['', 'review', 'Wird geprüft']};
+  const list = status.prs;
+  $('prs').replaceChildren(...(list && list.length ? list.map(pr => {
+    const waiting = pending(['stop-pr', 'release-pr'], String(pr.number)), stopped = pr.state === 'stopped';
+    return h('li', {}, h('div', {class: 'row'}, h('span', {class: 'tile'}, icon('page')),
+      h('div', {}, h('div', {class: 'name'}, h('h3', {}, pr.title), pill(...looks[pr.state])), pr.note && h('p', {}, pr.note), pr.state === 'waiting' && h('p', {class: 'meta'}, 'Geht frühestens ' + when(pr.ready) + ' online'),
+        pr.url.startsWith('https://github.com/') && h('p', {class: 'meta'}, h('a', {href: pr.url, target: '_blank', rel: 'noopener'}, 'Entwurf ansehen'))),
+      h('div', {class: 'act btns'}, waiting ? queued(waiting, waiting.type === 'stop-pr' ? 'Gestoppt' : 'Freigegeben') : stopped ?
+        h('button', {class: 'btn', on: () => order('release-pr', String(pr.number), `Artikel „${pr.title}“ freigegeben`, 'Freigegeben. Der Prüfer schaut ihn wieder an.')}, 'Freigeben') :
+        h('button', {class: 'btn', on: () => order('stop-pr', String(pr.number), `Artikel „${pr.title}“ gestoppt`, 'Gestoppt. Dieser Artikel geht nicht online.')}, 'Stoppen'))));
+  }) : [h('li', {class: 'muted'}, list ? 'Gerade ist kein Artikel in Arbeit.' : 'Die Liste ließ sich beim letzten Mal nicht laden. Sie kommt mit der nächsten Aktualisierung.')]));
+}
+function drawPages() {
+  const {pages, indexed} = status.search;
+  $('pages-sum').textContent = `${indexed} von ${pages.length} bei Google`;
+  $('pages').replaceChildren(...[...pages].sort((a, b) => b.indexed - a.indexed || b.impressions - a.impressions).map(page => h('tr', {},
+    h('td', {}, TITLES[page.path] || page.path, h('span', {class: 'path'}, page.path)),
+    h('td', {}, page.problem ? pill('bad', 'fail', 'Seite defekt') : page.indexed ? pill('good', 'check', 'Ja') : pill('warn', 'clock', 'Noch nicht')),
+    h('td', {class: 'hide muted'}, page.crawled ? day(page.crawled, {day: 'numeric', month: 'short'}) : 'nie'), h('td', {class: 'r num'}, String(page.impressions)))));
+}
+function drawDrafts() { $('drafts').replaceChildren(...(status.drafts.length ? status.drafts.map(draftRow) : [h('li', {class: 'muted'}, 'Gerade liegt keine Mail bereit.')])); }
+
+function draw() {
+  if (!status) return;
+  // Keep the keyboard position when a list is redrawn.
+  const active = document.activeElement, home = active && active.closest('[id]'), place = home && home !== active ? [home.id, [...home.querySelectorAll('button,a,summary')].indexOf(active)] : null;
+  $('headline').textContent = status.headline.title; $('headline-text').textContent = status.headline.text;
+  drawFresh(); tabs(); drawPlot(); drawFacts(); drawTodo(); drawAuto(); drawWeek(); drawBets(); drawNews(); drawAgents(); drawOrders(); drawPrs(); drawPages(); drawDrafts();
+  $('wish-send').disabled = !db || !$('wish').value.trim();
+  if (place && place[1] >= 0) { const next = $(place[0]).querySelectorAll('button,a,summary')[place[1]]; if (next) next.focus({preventScroll: true}); }
+}
+
+/* ---------- message ---------- */
+const keep = text => { try { text ? localStorage.setItem('wish', text) : localStorage.removeItem('wish'); } catch (error) { /* only a convenience */ } };
+try { $('wish').value = localStorage.getItem('wish') || ''; } catch (error) { /* only a convenience */ }
+$('wish').addEventListener('input', () => { keep($('wish').value); $('wish-send').disabled = !db || !$('wish').value.trim(); });
+$('wish-send').addEventListener('click', async () => {
+  const text = $('wish').value.trim();
+  if (text && await order('note', '', 'Nachricht: ' + text, 'Gesendet. Die Leitung nimmt sie in die Planung auf.', {value: text})) { $('wish').value = ''; keep(''); $('wish-send').disabled = true; }
+});
+
+/* ---------- start ---------- */
+function problem(text) { $('banner').hidden = !text; $('banner').replaceChildren(...(text ? [icon('fail'), h('span', {}, text)] : [])); }
+tabs();
+let width = 0;
+new ResizeObserver(() => { if ($('plot').clientWidth !== width) { width = $('plot').clientWidth; drawPlot(); } }).observe($('plot'));
+setInterval(drawFresh, 6e4);
+(async () => {
+  const slow = setTimeout(() => problem('Die Daten sind gerade nicht erreichbar. Die Seite versucht es weiter.'), 10000);
+  db = window.claude ? await window.claude.use('db') : null;
+  if (!db) { clearTimeout(slow); problem('Hier gibt es keine Verbindung zu den Daten. Öffne das Dashboard angemeldet auf claude.ai.'); return; }
+  const fail = () => { clearTimeout(slow); problem('Die Verbindung ist abgebrochen. Lade die Seite neu, um weiterzumachen.'); };
+  db.doc('team/status').onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(slow); problem(snap.exists ? '' : 'Es gibt noch keine Daten. Sie erscheinen nach dem ersten Lauf der Leitstelle.'); }
+    if (snap.exists) { status = snap.data(); draw(); }
+  }, fail);
+  db.collection('commands').orderBy('createdAt', 'desc').limit(40).onSnapshot(snap => {
+    commands = snap.docs.map(item => ({...item.data(), id: item.id})); draw();
+  }, fail);
+})();
+</script>
+</body>
+</html>

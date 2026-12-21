@@ -1,0 +1,42 @@
+{
+ "headline": {
+  "tone": "warn",
+  "title": "Google zeigt gerade nur 2 von 10 Seiten",
+  "text": "Das Team verbessert zuerst die bestehenden Artikel. Neue Artikel kommen frühestens nach der Prüfung am 6. Januar."
+ },
+ "question": null,
+ "events": [
+  {"from": "2026-12-02", "to": "2026-12-18", "label": "Großes Google-Update"}
+ ],
+ "signups": {"count": 0, "since": "2026-12-21", "checked": "2026-12-21"},
+ "ai": {"named": 0, "answers": 8, "date": "2026-12-21"},
+ "agents": {
+  "guard": "2 von 10 Seiten sind bei Google. Für die Rundwanderung ist eine neue Prüfung beantragt.",
+  "keywords": "Nächste Themen: späteste Startzeit im Winter, dann KI-Route als GPX.",
+  "content": "Der Artikel über ChatGPT-Prompts ist fertig geschrieben, eine Zahl wird noch korrigiert.",
+  "review": "Hat den ChatGPT-Artikel geprüft und eine ungenaue Zahl gefunden.",
+  "outreach": "Der letzte Lauf brach ab. Vier Mails liegen fertig für dich bereit.",
+  "lead": "Erst die bestehenden Seiten reparieren, dann neue Artikel."
+ },
+ "prs": {
+  "103": {"title": "Wandern mit ChatGPT planen", "note": "Wartet auf die Google-Prüfung am 6. Januar."}
+ },
+ "drafts": [
+  {"id": "3", "now": true, "why": "Großes Bergmagazin. Schrieb schon über Tourenplanung mit KI, aber ohne Zahlen. Die haben wir."},
+  {"id": "4", "now": true, "why": "Bekannter US-Blog. Warnte im Juni vor KI-Routen und nannte nur Einzelfälle."},
+  {"id": "1", "why": "Wandermagazin mit einem Beitrag über Gehzeiten. Unser Beispiel vom Eibsee passt dazu."},
+  {"id": "2", "why": "Blog eines britischen Bergführers. Das Formular fasst nur 180 Zeichen, die Seite nennt auch eine Mailadresse."}
+ ],
+ "bets": [
+  {"name": "KI-Routentest an Medien schicken", "state": "Startet mit deiner ersten Mail", "count": 0, "goal": 10, "unit": "Mails gesendet", "win": "Erfolg: 1 Link oder 2 interessierte Antworten"},
+  {"name": "Routen-Check auf der Website", "state": "Entscheidung am 8. Januar", "count": 0, "goal": 50, "unit": "Besuche", "win": "Erfolg: erste Anmeldungen über diese Seite"},
+  {"name": "Artikel über Wandern mit KI", "state": "Startet am 6. Januar", "count": 2, "goal": 6, "unit": "Seiten bei Google", "win": "Erfolg: 6 Seiten bei Google und mehr Suchanzeigen"}
+ ],
+ "news": [
+  {"at": "2026-12-21T22:44:00Z", "agent": "keywords", "text": "Zwei neue Themen recherchiert und die Reihenfolge angepasst."},
+  {"at": "2026-12-21T22:40:00Z", "agent": "guard", "text": "Google hat fünf überarbeitete Seiten neu gelesen, aber noch nicht aufgenommen."},
+  {"at": "2026-12-21T22:39:00Z", "agent": "guard", "text": "Erste KI-Stichprobe: Keine von 8 Antworten nennt Wanderful."},
+  {"at": "2026-12-21T22:20:00Z", "agent": "lead", "text": "Anmeldungen werden jetzt nach Herkunft gezählt."},
+  {"at": "2026-12-18T09:02:00Z", "agent": "lead", "text": "Neue Artikel pausieren, bis Google die alten wieder aufnimmt."}
+ ]
+}
