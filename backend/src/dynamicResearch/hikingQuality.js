@@ -162,3 +162,34 @@ export function applyForestEstimate(facts,forestShare) {
   facts.unchecked=remainingUnchecked(facts.unchecked,forestShare);
   if(!facts.providers.includes('openstreetmap'))facts.providers.push('openstreetmap');
 }
+
+// Compare accepted loops with identical stops. The woodland lookup samples
+// 24 positions per path. Require three more hits or a material walking gain.
+// A missing classification cannot count as a better surface or shorter road.
+export function betterForestLoop(request,original,trial,forest) {
+  if(!Array.isArray(forest)||forest.length!==2||!forest.every(v=>Number.isFinite(v)&&v>=0&&v<=1)||
+    !forest[1]||forest[1]<forest[0])return false;
+  const [a,b]=[original,trial].map(route=>{
+    const distance=route.statistics?.distanceMeters;
+    return {distance,character:routeCharacter(route,request),ways:hikingWayBounds(route.path),
+      paved:pavedBounds(route.path),repeat:hikingOverlap(route)?.meters};
+  });
+  if(![a,b].every(x=>Number.isFinite(x.distance)&&x.distance>0&&Number.isFinite(x.repeat))||
+    b.distance>a.distance*1.15||b.repeat>a.repeat+50)return false;
+  for(const key of ['durationSeconds','elevationGainMeters']) {
+    const old=original.statistics[key],next=trial.statistics[key];
+    if(Number.isFinite(old)&&(!Number.isFinite(next)||next>old*1.15))return false;
+  }
+  for(const [key,margin] of [['deviation',0.03],['repeat',0.01],['gainPerKm',0],['builtWays',0.03]]) {
+    const x=a.character[key],y=b.character[key];
+    if(Number.isFinite(x)&&(!Number.isFinite(y)||y>x+margin))return false;
+  }
+  if(a.ways&&(!b.ways||b.ways.longest>a.ways.longest+100||
+    b.ways.maximumRun>a.ways.maximumRun+100||b.ways.trail.min<a.ways.trail.min-0.03||
+    b.ways.street.min*b.distance>a.ways.street.min*a.distance+100||
+    b.ways.street.max*b.distance>a.ways.street.max*a.distance+100))return false;
+  if(a.paved&&(!b.paved||b.paved.max*b.distance>a.paved.min*a.distance+100))return false;
+  return forest[1]-forest[0]>=0.125||a.repeat-b.repeat>=300||
+    (a.ways&&b.ways&&(a.ways.longest-b.ways.maximumRun>=500||b.ways.trail.min-a.ways.trail.max>=0.1))||
+    (a.paved&&b.paved&&a.paved.min*a.distance-b.paved.max*b.distance>=500)||false;
+}

@@ -5,7 +5,7 @@ import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
 import {hikingTrip,tripDiscovery,corridorOptions} from './hikingTrip.js';
 import {mappedAccessModelContext} from './modelAccessView.js';
 import {prefersTrailWays} from './routing.js';
-import {applyForestEstimate,corridorProbes,pairedDetour,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
+import {betterForestLoop,applyForestEstimate,corridorProbes,pairedDetour,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces} from './circuitRouting.js';
 import {PLANNING_TIME,reservedTimeForPhase} from './planningTime.js';
 import {allowsJunctionLoop,junctionCircuits} from './circuitRouting.js';
@@ -607,7 +607,14 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     if(betterSequence(request,original,trial,forestRequested,forest))
       return {selected:stops,measured:{...trial,localConditions}};
   };
-  let hikingChecked=false;
+  let hikingChecked=false,pairedLoop=null;
+  const canCompareForest=()=>!hikingChecked&&!multiDay&&forestRequested&&deps.forestLookup&&
+    request.intent.routeType==='loop'&&request.intent.activityType==='hiking'&&prefersTrailWays(request)&&
+    !deps.callBudget&&!accessUnavailable&&deps.accessSourceState?.()!=='unavailable'&&
+    counts.accessChecks<limits.accessChecks&&counts.toolCalls+2<limits.toolCalls&&
+    deadlineAt-now()>reservedTimeForPhase('route',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending})+9000;
+  const forestPairOptions=()=>canCompareForest()
+    ?{forestPair:{available:canCompareForest,record:(first,second)=>{pairedLoop={first,second};}}}:{};
   const checkHike=async(original,selected,reserveCandidate,onCandidate)=>{
     const keep={measured:original,forestShare:null};
     const mapOffline=accessUnavailable||deps.accessSourceState?.()==='unavailable';
@@ -682,7 +689,17 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       return preservesOnRouteWishes(wishCoverageFor(selected,original),wishCoverageFor(selected,trial))?trial:null;
     };
     let trial=null,forest=null;
-    try{trial=await tryDetour();}catch{active();}
+    if(pairedLoop?.first.path===original.path) {
+      const {selectedPlaceIds,...other}=pairedLoop.second;
+      const path=other.path?.points?.coordinates;
+      if(path&&containsBounds(conditionSnapshot.area,boundsFor(path.map(([longitude,latitude])=>({longitude,latitude}))))&&
+        preservesOnRouteWishes(wishCoverageFor(selected,original),wishCoverageFor(selected,other))) {
+        const localConditions=conditionsForRoute(path,selected);
+        if(!localConditions.blockingNoticeIds.length)trial={...other,localConditions};
+      }
+    }
+    const comparingLoops=!!trial;
+    if(!trial)try{trial=await tryDetour();}catch{active();}
     // A second candidate may use spare capacity only. Keep the street
     // improvement if another route cannot beat it on the existing checks.
     if(extended&&archived&&before?.repeat>0&&request.intent.routeType==='pointToPoint'&&
@@ -702,7 +719,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         if(Array.isArray(shares)&&shares.length===paths.length&&shares.every(s=>Number.isFinite(s)&&s>=0&&s<=1))forest=shares;
       } catch{active();}
     }
-    const better=trial&&improvesHike(before,hikingProfile(trial,request,multiDay),original,trial,forestRequested,forest,overlapFor);
+    const better=comparingLoops?betterForestLoop(request,original,trial,forest):trial&&improvesHike(before,hikingProfile(trial,request,multiDay),original,trial,forestRequested,forest,overlapFor);
     return {measured:better?trial:original,forestShare:forest?.[better?1:0]||null};
   };
   // Up to two measured variants from the same researched registry, after the
@@ -1356,7 +1373,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             if(junctionSources) {
               const circuit=await perform(phaseSignal=>deps.routeCandidates({request,places:[],registeredPlaces:junctionSources},
                 {signal:phaseSignal,reserveCandidate:stops=>!phaseSignal.aborted&&reserveCandidate(stops),
-                  remainingCandidates:limits.routes-counts.routes,attemptedKeys:candidateKeys,onCandidate}));
+                  remainingCandidates:limits.routes-counts.routes,attemptedKeys:candidateKeys,onCandidate,...forestPairOptions()}));
               if(circuit.accepted&&(!circuit.junctionLoop||circuit.circuitEvidence?.shapingTargets?.length!==2||
                 circuit.stopVisits?.length!==0||circuit.selectedPlaceIds?.length!==0||!circuit.path?.points?.coordinates))
                 fail('invalid_route_evaluation');
@@ -1364,7 +1381,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               measured=publicMeasurement;
             } else if(typeof deps.routeCandidates==='function') {
               measured=await perform(phaseSignal=>deps.routeCandidates({request,places:selected,registeredPlaces:[...places.values()].filter(p=>!failedPlaces.has(p.id)),requiredPlaceIds:[...requiredPlaceIds]},
-                {signal:phaseSignal,reserveCandidate:stops=>!phaseSignal.aborted&&reserveCandidate(stops),remainingCandidates:limits.routes-counts.routes,attemptedKeys:candidateKeys,onCandidate,nearbyForDetour,preservesWishes}));
+                {signal:phaseSignal,reserveCandidate:stops=>!phaseSignal.aborted&&reserveCandidate(stops),remainingCandidates:limits.routes-counts.routes,attemptedKeys:candidateKeys,onCandidate,nearbyForDetour,preservesWishes,...forestPairOptions()}));
               if(measured.accepted&&Array.isArray(measured.selectedPlaceIds)) {
                 if([...requiredPlaceIds].some(id=>!measured.selectedPlaceIds.includes(id))||measured.selectedPlaceIds.some(id=>!args.placeIds.includes(id)))fail('invalid_route_evaluation');
                 selected=measuredPlaces(measured);

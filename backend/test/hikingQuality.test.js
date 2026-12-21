@@ -294,3 +294,18 @@ test('model completion cannot confirm a forest without mapped route evidence',()
   }
   assert.equal(publicQualityReview(review,{...context,forestShare:0.6}).decision,'complete');
 });
+
+import {betterForestLoop} from '../src/dynamicResearch/hikingQuality.js';
+
+test('more woodland cannot erase a long road, pavement, reverse overlap or a distance miss',()=>{
+  const loop={intent:{activityType:'hiking',routeType:'loop',targetDistanceKm:5}};
+  const coordinates=[[10,45],[10,45.01],[10.02,45.01],[10.02,45],[10,45]];
+  const path={points:{coordinates},details:{road_class:[[0,4,'path']],surface:[[0,4,'ground']]}};
+  const base={path,statistics:{distanceMeters:5000,elevationGainMeters:100}};
+  const wins=change=>betterForestLoop(loop,base,{...base,...change},[0.3,0.7]);
+  assert.ok(wins({}));
+  for(const details of [{road_class:[[0,4,'residential']]},{surface:[[0,4,'paved']]},{surface:[]}])
+    assert.equal(wins({path:{...path,details:{...path.details,...details}}}),false);
+  assert.equal(wins({statistics:{...base.statistics,distanceMeters:5500}}),false);
+  assert.equal(wins({path:{...path,points:{coordinates:[...coordinates.slice(0,3),coordinates[1],coordinates[0]]}}}),false);
+});

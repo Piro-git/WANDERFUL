@@ -299,7 +299,7 @@ function repeatRepairCandidates(request,stops,required) {
 }
 
 export function createDynamicCircuitRouter({route,legAlternatives=null,loopExtension=null}) {
-  return async({request,places,registeredPlaces,requiredPlaceIds=[]},{signal,reserveCandidate,remainingCandidates,attemptedKeys=new Set(),onCandidate,nearbyForDetour,preservesWishes}={})=>{
+  return async({request,places,registeredPlaces,requiredPlaceIds=[]},{signal,reserveCandidate,remainingCandidates,attemptedKeys=new Set(),onCandidate,nearbyForDetour,preservesWishes,forestPair}={})=>{
     if(typeof reserveCandidate!=='function'||!Number.isInteger(remainingCandidates)||remainingCandidates<1)throw new TypeError('invalid_circuit_budget');
     const shaping=circuitShapingPlaces(registeredPlaces,request.intent.activityType);
     if(!places.length&&request.intent.routeType==='loop'&&(!shaping.length||requiredPlaceIds.length))
@@ -424,14 +424,19 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
           last={accepted:false,reasonCode:'hard_constraint_exceeded'};
         break;
       }
+      const optionalPair=Boolean(best&&forestPair&&loop&&shaping.length);
+      if(optionalPair&&(!hasSpareCall()||!forestPair.available()))return best.result;
       if(!candidate.legRepair&&!reserve(candidate.stops))break;
       attemptedKeys.add(candidate.key);
       let measured;
       // A repaired route is checked from its stitched GraphHopper pieces, without another call.
       const measure=candidate.legRepair?createDynamicItineraryRouter({provider:{route:async()=>structuredClone(candidate.legRepair.response)}}):route;
+      const pairTimeout=optionalPair?AbortSignal.timeout(4500):null;
+      const routeSignal=pairTimeout&&signal?AbortSignal.any([signal,pairTimeout]):pairTimeout??signal;
       try{measured=await measure({request,places:candidate.stops,...(candidate.roundTrip?{roundTrip:candidate.roundTrip}:{}),
-        ...(candidate.legRepair?.insertedMeters?{insertedRoundTripMeters:candidate.legRepair.insertedMeters}:{})},{signal});}
+        ...(candidate.legRepair?.insertedMeters?{insertedRoundTripMeters:candidate.legRepair.insertedMeters}:{})},{signal:routeSignal});}
       catch(error) {
+        if(optionalPair&&!signal?.aborted&&pairTimeout.aborted)return best.result;
         if(best && !signal?.aborted && ['routing_unavailable','route_timed_out','routing_rate_limited','research_budget_exhausted'].includes(error.code))return best.result;
         if(tryingWaterfall&&!signal?.aborted&&['routing_unavailable','route_timed_out','routing_rate_limited'].includes(error.code))break;
         throw error;
@@ -450,6 +455,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         if(!best)last=original;break;
       }
       attempts.push({placeIds:candidate.stops.map(p=>p.id),accepted:measured.accepted,reasonCode:measured.reasonCode??null});
+      if(optionalPair&&!measured.accepted)return best.result;
       if(tryingWaterfall) {
         if(measured.accepted)return accept(measured,candidate);
         // Keep the original waterfall failure and continue with distinct circuits
@@ -461,12 +467,22 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       if(measured.accepted) {
         const entry={result:accept(measured,candidate),character:routeCharacter(measured,request)};
         if(best&&preservesWishes&&!preservesWishes(best.result,entry.result)) {
-          if(!loop||!hasSpareCall())return best.result;
+          if(optionalPair||!loop||!hasSpareCall())return best.result;
           continue;
         }
         if (!loop && candidate.shaped) {
           return measured.statistics.distanceMeters<=maximumDetourMeters&&improvesDetour(best.character,entry.character)
             ?entry.result:best.result;
+        }
+        // Keep both geometries internal until the planner can check woodland
+        // in one batch. Never swap the itinerary or its access points.
+        if(optionalPair) {
+          const a=best.result,b=entry.result;
+          if(!a.approachPlaces&&!b.approachPlaces&&a.geometryProvider===b.geometryProvider&&
+            JSON.stringify(a.selectedPlaceIds)===JSON.stringify(b.selectedPlaceIds)&&
+            b.selectedPlaceIds.every(id=>b.stopVisits.some(v=>v.placeId===id&&v.targetReached)))
+            forestPair.record(a,b);
+          return a;
         }
         // The first accepted circuit stays unless a later one is materially better. A circuit
         // tried against retracing must retrace clearly less and be no worse otherwise.
@@ -475,6 +491,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         // With no named stops to reach, even a moderate amount of retracing
         // is worth comparing against one more corridor. Keep the first route
         // if the extra attempt fails. The automatic limit already holds two calls.
+        if(forestPair&&loop&&shaping.length&&used===1&&used<limit&&hasSpareCall())continue;
         if(automatic&&used===1&&used<limit&&best.character.repeat>0.10)continue;
         if(loop&&ride&&!shaping.length&&characterWeaknesses(best.character).includes('repeat')) {
           repeatRepairs??=repeatRepairCandidates(request,candidate.stops,required);
