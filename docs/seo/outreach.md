@@ -26,8 +26,7 @@ Filled by the index guard after each AI-search sample (playbook "Outreach"). The
 
 | Page (URL) | Cited by, question, date | Outreach decision |
 |---|---|---|
-
-None yet.
+| trekkingküche.de, article on AI hike planning with Komoot in ChatGPT and AllTrails in Claude. Exact URL not resolved; a search result names the title "KI beim Wandern: Was AllTrails und komoot wirklich können" (not confirmed as the same page). Site: https://xn--trekkingkche-llb.de/ | Google AI Mode, Q1 EN, 21 Dec 2026 | open: find and open the page first |
 
 ### Parked
 

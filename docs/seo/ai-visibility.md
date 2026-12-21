@@ -30,4 +30,24 @@ Changes to the questions (lead only, dated): none.
 
 ## Rounds
 
-None recorded yet. The run of 21 December 2026 was missed; the first round is taken when that run is caught up.
+### 21 December 2026 (first round, 23:33 to 23:45 Berlin, no sign-in, private browser profile, German IP address)
+
+| Surface | Lang | Q | Wanderful named | Our page cited (URL) | Availability correct (Q4) | Main sources cited (up to 3 full URLs) |
+|---|---|---|---|---|---|---|
+| Google AI Mode | EN | 1 | no | no | – | trekkingküche.de article on AI hike planning (page URL not resolved); App Store (SmartHike) |
+| Google AI Mode | EN | 2 | no | no | – | AllTrails help "How to create custom routes"; Outdooractive route planner; BRouter "Elevation algorithm" (Google shows redirect links only; page URLs not resolved) |
+| ChatGPT Search | EN | 1 | no | no | – | komoot newsroom, 18 Feb 2026; https://apps.apple.com/app/id405075943 |
+| ChatGPT Search | EN | 2 | no | no | – | komoot help "Plan routes on the website"; komoot "Route Planner Tips and Tricks" (URLs not shown) |
+| ChatGPT Search | EN | 3 | no | no | – | komoot help "Download routes and maps for offline use"; komoot help "Offline navigation issues" (URLs not shown) |
+| ChatGPT Search | EN | 4 | only other apps of that name | no | no | https://apps.apple.com/ch/app/wanderful-tour-guide/id6808038980; https://apps.apple.com/be/app/wanderful-copenhagen-walks/id6776148629 |
+| ChatGPT Search | DE | 1 | no | no | – | none shown |
+| ChatGPT Search | DE | 2 | no | no | – | none shown |
+| ChatGPT Search | DE | 3 | no | no | – | none shown |
+| ChatGPT Search | DE | 4 | only another app of that name | no | no | https://apps.apple.com/bb/app/wanderplaner-berner-wanderwege/id828281766 |
+
+**Summary:** 8 eligible answers (Q1–3) received out of 18 possible; 0 name our Wanderful, 0 cite our page. Q4: 0 of 2 correct. Missing: Google AI Mode EN 3, EN 4 and all German questions (captcha on the third page load); Perplexity completely (asks for an account before the first answer).
+
+- Q4: ChatGPT does not know our app. It describes a city tour guide called "Wanderful Tour Guide" (EN) or the Bern hiking planner (DE) and says these can be downloaded. In both languages it adds that it is not sure this is the app meant.
+- Apps recommended for Q1: Komoot (all three answers), AllTrails, SmartHike (Google), Mountain Maps with an AI assistant (ChatGPT, German).
+
+**Method, keep for the next round:** in ChatGPT switch on "Web search" in the composer menu (+) for every question. The address parameter `hints=search` does not do it; two answers taken that way were discarded and are not counted. Three German answers show no sources although web search was on. In Google load each question once and do not reload; the captcha came on a reload.

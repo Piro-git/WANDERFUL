@@ -2,6 +2,20 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-21 · Index guard (planned 09:00, caught up 23:30)
+
+- **Search Console** (final data to 18 Dec): 28 days 101 impressions, 1 click. Latest 7 days 2 impressions, 7 days before 69, 0 clicks in both. The drop fits the pages that left the index; the numbers are too small for more.
+- **Index: 2 of 10 content pages** (3 on 18 Dec): `/` and `/guides/komoot-alltrails-ai`. Newly out: `/guides/check-ai-hiking-route`.
+- **Verified:** Google crawled `/de`, `/guides`, `/ratgeber`, `/guides/check-ai-hiking-route` and `/ratgeber/ki-wanderroute-pruefen` again on 19 Dec, after the PR #92 changes, and left all five out as "Crawled - currently not indexed". Pages report (as of 18 Dec): 6 indexed including legal pages, 11 not indexed (6 crawled, 2 discovered, 3 redirects). Live checks clean on all 10 pages: HTTP 200, own canonical, no noindex, hreflang de/en/x-default, robots.txt open, 14 URLs in the sitemap, internal links present. Manual actions: none. Security issues: none.
+- **Google updates** (Search Status Dashboard): the December core update was released on 2 Dec and complete on 18 Dec, a spam update ran 8 to 9 Dec. Both overlap with the drop from 8 to 2 pages. Another core update is announced for January 2027.
+- **Hypotheses, not proven:** Google judges the young site as a whole (few links, few pages) rather than single pages; the core update may have moved that bar. Against "the German pages are only translations" as the sole cause: `/guides`, `/guides/plan-a-loop-hike` and `/guides/check-ai-hiking-route` are out too, and the last one carries our own 24-route test.
+- **Indexing request:** `/ratgeber/rundwanderung-planen`, "Indexing requested" confirmed by screenshot. Reason: changed in PR #90 (14 Dec), last crawl 5 Dec, and only its English twin had been requested. Do not request again for this change. No request open. The five pages above were not requested again: no new content.
+- **Merged PRs:** nothing to submit to IndexNow. #90 and #92 were done earlier, #91 changes no guide content (note of 21 Dec).
+- **AI-search sample, first round** (`ai-visibility.md`): 8 eligible answers, 0 name Wanderful, 0 cite us; control question 0 of 2 correct. Google AI Mode stopped after two answers (captcha), Perplexity wants an account.
+- **For the lead:** (1) The condition "crawled again and still left out" is met. The playbook asks for a repair right away, `direction.md` waits until 6 Jan. Recommendation: use the free content run on Thu 24 Dec for a first repair instead of only a list; whether to start with one German guide or with links and mentions from outside is your call. (2) Other apps called "Wanderful" are in the App Store (a city tour guide since 7 Nov 2026, Copenhagen walks since 24 Sep 2026), and ChatGPT sends people there. Worth knowing for the App Store name and subtitle; an owner topic, not urgent.
+- **For the analyst:** ChatGPT names Mountain Maps (AI assistant "MIA" that draws a described hike) and Google AI Mode names SmartHike for question 1. Neither is in our files yet; candidates for the competitor watch and queue 7. Their claims were not checked.
+- **For outreach:** one row under "Pages AI assistants cite" (trekkingküche.de); find the exact page first.
+
 ## 2026-12-21 · Missed runs, three bets, AI sources, PR #91 live (owner decision)
 
 - **Missed:** the guard (09:00) and the analyst (10:00) did not run today. T3 reports "server was not running at that time"; the Mac's power log shows sleep from before 08:00 until 12:32. The guard's missed run on 16 Dec fits the same pattern (asleep at 09:00). Waking hours differ every day, so new fixed times would not help. New: `due_runs.py` and the task "SEO-Nachholer" (every two hours).
