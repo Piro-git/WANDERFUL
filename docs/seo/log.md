@@ -8,7 +8,7 @@ Newest entry first. Facts with dates, then one recommendation.
 - **"SEO-Nachholer" is now "SEO-Leitstelle"**, every hour instead of every two: orders first, then missed runs, then the refresh.
 - `seo_status.py` also saves impressions per day (`days`) for the chart. No other change to the snapshot.
 - **For all agents:** query open orders at the start, refresh the dashboard at the end. The first runs should note in the log if a step did not work.
-- Tested before going live: all buttons and undo with a stand-in database in Chrome (phone 390 and 320 px, desktop, light and dark), read access refused for anyone but the owner.
+- Tested before going live: all buttons and undo with a stand-in database in Chrome (phone 390 and 320 px, desktop, light and dark), read access refused for anyone but the owner. End to end with the real database and the Leitstelle: pause and resume (commits 203246e and 3ed1603 are this test, not an owner decision). Not yet run for real: start, stop-pr, release-pr, sent, answer, note.
 
 ## 2026-12-21 · Keyword analyst (planned 10:00, caught up 23:45)
 
