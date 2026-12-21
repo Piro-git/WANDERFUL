@@ -17,6 +17,18 @@ Status: idea, draft ready, sent (date, only when the owner says so), answered, l
 | 4 | mobiFlip | Tech blog / DE | Covered a small independent iPhone hiking app at its release: [Above](https://www.mobiflip.de/diese-wander-app-kennt-deine-gipfel-und-funktioniert-sogar-offline/) (8 Aug 2026) | The released app, with a recording and measured results | [Kontakt](https://www.mobiflip.de/kontakt/), has a press address | idea, wait for the App Store release |
 | 5 | Trail Hiking Australia | Independent hiking site / EN | [Time and distance planning](https://www.trailhiking.com.au/preparation/time-and-distance-planning/) (updated 28 Aug 2026) explains climb, breaks and daylight in detail | Table of latest start times (queue 6), only if it covers southern-hemisphere daylight | [Guest contribution](https://www.trailhiking.com.au/contribute/guest-contribution/); asks for contact before posts with external links | idea; accept no paid or exchanged link |
 
+| 6 | Bergwelten | Mountain magazine / DE | [Tourenplanung mit KI](https://www.bergwelten.com/a/tourenplanung-mit-ki) (18 Mar 2024) says distance and duration from ChatGPT are not always right, without numbers | The AI route test: 24 answers recalculated, one start in Austria (Hallstatt) | redaktion@bergwelten.com, from the [imprint](https://www.bergwelten.com/impressum) | draft ready (2026-12-21) |
+| 7 | Skurka Adventures | US backpacking blog, also sells trips and courses / EN | [Should you let AI plan your next backpacking trip?](https://andrewskurka.com/should-you-let-ai-plan-your-next-backpacking-trip/) (8 Jun 2026, Mikaela Osler) warns about plausible but wrong answers and gives single examples | The AI route test, with a US start (Harpers Ferry) | [Contact form](https://andrewskurka.com/contact/), topic "Everything else" | draft ready (2026-12-21) |
+
+### Pages AI assistants cite
+
+Filled by the index guard after each AI-search sample (playbook "Outreach"). The outreach agent takes these first.
+
+| Page (URL) | Cited by, question, date | Outreach decision |
+|---|---|---|
+
+None yet.
+
 ### Parked
 
 | Who | Reason | Look again when |
@@ -24,10 +36,49 @@ Status: idea, draft ready, sent (date, only when the owner says so), answered, l
 | ich-geh-wandern.de | Its winter daylight article fits our topic, but contains a link to a cannabis shop in the running text. Looks like a placed link; the page does not label it | Not planned |
 | Real Ale Rambles | Good loop-planning article, but the site carries gambling links, including one in the footer | Not planned |
 | outdoor-magazin | [Planning article](https://www.outdoor-magazin.com/wandertipps/so-planst-du-wanderungen-am-pc/) from May 2024 lists tools people can use now; we have none to offer yet | App release |
-| Bergwelten | [AI planning Q&A](https://www.bergwelten.com/a/tourenplanung-mit-ki) is from March 2024; no contact page checked | AI test is live |
 | weeklyOSM | Takes [link proposals](https://weeklyosm.eu/this-news-should-be-in-weeklyosm), but needs an OpenStreetMap login; a hiking guide is thin for mappers | We publish a script or data others can reuse |
 
 ## Drafts
+
+Send order: 3 and 4 first (bet A), then 1 and 2.
+
+### 3. Bergwelten (2026-12-21, not sent)
+
+> Betreff: Tourenplanung mit KI: 24 Routen nachgerechnet
+>
+> Liebe Redaktion,
+>
+> in eurem Beitrag „Tourenplanung mit KI“ schreibt ihr, dass Angaben wie Strecke oder Dauer bei ChatGPT nicht immer stimmen. Wir haben das nachgerechnet: zwei KI-Assistenten, zwölf Wünsche, 24 Antworten, unter anderem ab Hallstatt, Engelberg und Bad Schandau.
+>
+> 16 Routen passten zum Wunsch, 6 nicht, 2 blieben unklar. Eine „12-km-Runde“ ab Bad Schandau kam auf 19,4 km und 610 Höhenmeter. Erlaubt waren 400.
+>
+> Tabelle, Methode und Grenzen: https://getwanderful.app/ratgeber/ki-wanderroute-pruefen
+>
+> Getestet haben wir Claude Sonnet 5.5 und GPT-6.2 ohne Websuche, nicht die ChatGPT-App. Die Routen sind auf OpenStreetMap-Wegen berechnet, nicht abgelaufen. Transparent dazu: Wir entwickeln Wanderful, eine Wander-App, die noch nicht erschienen ist.
+>
+> Wäre das eine Ergänzung für euren Beitrag? Die Zahlen könnt ihr gern mit Quellenangabe verwenden.
+>
+> Viele Grüße
+> Piro, Wanderful
+
+### 4. Skurka Adventures (2026-12-21, not sent)
+
+> Subject: We checked 24 AI-planned hikes against a map
+>
+> Hi Mikaela,
+>
+> Your June post warns that AI fills gaps with plausible-sounding information. We tried to put numbers on that for day hikes: two assistants, twelve requests, 24 answers, each recalculated on OpenStreetMap paths.
+>
+> 16 met the request, 6 missed it and 2 were unclear. One Harpers Ferry loop claimed 8.1 miles; through the places it named, we got 6.0. A loop from Edale, England promised 2 h 40 min of walking and works out at about 3 h 40.
+>
+> Table, method and limits: https://getwanderful.app/guides/check-ai-hiking-route
+>
+> It's a small sample, without web search, and calculated rather than walked. Full disclosure: we make Wanderful, a hiking app that isn't released yet.
+>
+> Would this be useful to your readers, as a link or a follow-up? You're welcome to use the numbers with a credit.
+>
+> Best,
+> Piro, Wanderful
 
 ### 1. Wandermagazin (2026-12-14, not sent)
 

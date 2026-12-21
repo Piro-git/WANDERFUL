@@ -2,6 +2,16 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-21 · Missed runs, three bets, AI sources, PR #91 live (owner decision)
+
+- **Missed:** the guard (09:00) and the analyst (10:00) did not run today. T3 reports "server was not running at that time"; the Mac's power log shows sleep from before 08:00 until 12:32. The guard's missed run on 16 Dec fits the same pattern (asleep at 09:00). Waking hours differ every day, so new fixed times would not help. New: `due_runs.py` and the task "SEO-Nachholer" (every two hours).
+- **Outreach on 16 Dec** had another cause: the model sent nothing for 10 minutes. Such runs are not repeated automatically.
+- **PR #91 merged** as 74a2208 after current main was merged in; fresh build, `check_site.py` (14 pages) and six sign-up paths in Chrome passed. Live: `/visit.js`, script on the homepages, guides and privacy pages, new privacy sentence. Sign-ups by source count from now on.
+- **For the guard:** no indexing request and no IndexNow for PR #91; it changes no guide content.
+- **Outreach:** drafts 3 (Bergwelten) and 4 (Skurka Adventures) use the AI route test. Pages cited by AI assistants now go into `outreach.md` first.
+- **Three bets** with limits: playbook "Three bets", counts in `direction.md`. Route check on an existing guide is queue 9.
+- **For the analyst:** brief for queue 9 by 4 Jan.
+
 ## 2026-12-21 · Search Console access, Google updates, homepage proposal (owner decision)
 
 - Every SEO agent may now read every Search Console report in the T3 browser with the owner's login; the only actions are "Request indexing" and "Validate fix". Removals, settings, users, sitemaps, disavow and the like stay forbidden. Playbook section "Search Console". The data interface (MCP) stays read only; its token was not changed.

@@ -31,6 +31,11 @@ AI hiking topics come first, in both languages: KI-Wander-App, KI-Wanderplaner, 
 
 On top of this, some runs have monthly and quarterly tasks: see "Monthly and quarterly work".
 
+**Missed runs.** The tasks run on the owner's Mac. T3 Code drops a run when the Mac sleeps or T3 is closed at that time. The scheduled task "SEO-Nachholer" looks every two hours while the Mac is awake, runs `python3 docs/seo/due_runs.py` and starts missed runs one after the other. It does no SEO work itself.
+
+- A caught-up run counts as the run of its planned day. If you start on a day that is not in your schedule, do the tasks of your last planned day, including monthly ones ("monthly Monday" and so on), and give both dates in the log.
+- Runs that started and then failed are not repeated automatically; the lead names them in the update.
+
 - Agents do not message each other. They hand over through these files. Every agent reads `direction.md` after this playbook. Priority: owner decision, this playbook, `direction.md`, `keyword-plan.md`.
 - Each run handles only its own part. Leave a note for another agent in `log.md`, starting with "For the analyst:", "For content:" and so on. The lead checks on Friday that notes were picked up.
 
@@ -96,10 +101,27 @@ Only the owner lifts a stop or a pause. Comments by agents on GitHub start with 
 - The lead writes no pages and no pitches, and does not change this playbook or an owner decision. Proposals for that go to the owner as one question with a recommendation.
 - With so little traffic most weekly changes are noise. "Keep going" is a good decision. Do not change direction because of single-digit numbers.
 - Friday: check the [Google Search Status Dashboard](https://status.search.google.com/) for ranking updates and incidents of the last 7 days (core, spam, indexing and the like). If one overlaps with a change in our numbers, name it as a possible cause, never as proven. Mention it in the update only when it matters for us.
+- Friday: judge the three bets (section "Three bets") by their limits and record the count in `direction.md`.
 - Watch the owner's time: list the open approvals and say which one matters most. If more than two things wait for the owner, slow the other agents down through `direction.md`.
+
+## Three bets
+
+Owner decision, 21 December 2026: test three ways to get first traction, then put more work into the one that shows a real signal. The lead keeps start date, count and next check date for each bet in `direction.md` under "Three bets".
+
+| Bet | Starts | Double down when | Change it when |
+|---|---|---|---|
+| A · The AI route test, offered to media and blogs | the owner sends the first of these mails | 1 editorial link or mention, or 2 interested replies | 10 mails sent and 10 days passed since the last one, without a reply |
+| B · A small route check people can use on our site | it is live (not before the index check of 6 January 2027) | first sign-ups whose path shows that page as the first page | 28 days and at least 50 visits to the page without a sign-up |
+| C · Guides on AI hiking topics | the index check of 6 January 2027 | at least 6 of 10 content pages indexed and more impressions in 28 days than in the 28 before | pages leave the index again after a recrawl |
+
+- Judge a bet after 28 days, or earlier when it reaches a limit. With fewer visits or mails than the table asks for, write "not judged yet"; that is not a failure.
+- **Doubling down** means: the winning bet gets two of every three content runs, and outreach offers that piece first. For A that is the next round of the same test on the same URL (new models or places), never a copy on a new page.
+- **Changing** means: write down what we learned, try one different angle once, then stop.
+- The brake, the review, the gate and the owner-only topics apply to every bet. Sign-ups are single digits for now: name them as counts and never as proof.
 
 ## Outreach
 
+- **AI sources first.** Independent pages that AI assistants cite for our fixed questions come before other targets. The index guard adds them to "Pages AI assistants cite" in `outreach.md` after each AI-search sample; the outreach agent opens each page and then makes it a target or parks it with a reason. Leave out our own pages, makers of hiking apps, Wikipedia, forums and social media.
 - Goal: real mentions and links from places hikers read. Good targets: outdoor and hiking blogs, app reviewers, walking clubs, outdoor mapping people, tech media on AI and travel, app directories with real editing.
 - Offer something useful: our measured tests, calculated route data, a method others can repeat. A finished, live piece of evidence comes before the pitch. Say openly that we make Wanderful and that it is not released.
 - Never: bought or exchanged links, mass mail, link networks, fake accounts or reviews, hidden advertising in forums, invented numbers or quotes.
@@ -128,7 +150,7 @@ A monthly task that fails or is cut short is logged and repeated in the agent's 
 
 **Search Console reports.** The index guard reads the pages report (indexed count, every reason for not indexed, with the URLs), Core Web Vitals, HTTPS, manual actions, security issues, and the generative AI view of the performance report if Google shows it. It logs counts and changes since last month. A manual action or a security issue is reported at once.
 
-**Homepage proposal.** Once sign-ups by source are measured (PR #91), the lead looks each monthly Friday at how visitors of the homepages and guides reach the sign-up form, and writes at most one concrete proposal into "Waiting for the owner": what to change on the homepage or the form, why, which number should move, and how we check it after 28 days. It is asked when it is the most important open question. After the owner's "ja" the change gets its own PR from a fresh `origin/main`, never mixed with a guide, and is merged only after the landing-site checks in AGENTS.md. Without sign-up data there is no proposal.
+**Homepage proposal.** Sign-ups by source have been measured since 21 December 2026 (PR #91). Once a month of data exists, the lead looks each monthly Friday at how visitors of the homepages and guides reach the sign-up form, and writes at most one concrete proposal into "Waiting for the owner": what to change on the homepage or the form, why, which number should move, and how we check it after 28 days. It is asked when it is the most important open question. After the owner's "ja" the change gets its own PR from a fresh `origin/main`, never mixed with a guide, and is merged only after the landing-site checks in AGENTS.md. Without sign-up data there is no proposal.
 
 **Pages close to page one.** From the newest snapshot: pages with an average position between 5 and 20 and at least 20 impressions in 28 days. At most two of them get an "improve" row in `keyword-plan.md`, ranked first after index repairs, with the queries and what the page lacks compared with the results above it. The content agent treats these rows like any other. With less data, log "not enough data yet"; that is a valid result.
 
@@ -184,7 +206,7 @@ Owner decision, 21 December 2026: every SEO agent may use the owner's Search Con
 
 ## What the numbers can tell us
 
-- Sign-ups by source (from the merge of PR #91 on): Vercel page views of the project `wanderful-site` whose path starts with `/signup/`, grouped by `requestPath`. The path reads source, first page, language and form. Ignore `/signup/qa-test/`. It counts submitted forms, not confirmed addresses, and misses visitors with script blockers. Subtract these views from page totals. The SEO lead reports them every Friday, as counts and not as rates while numbers are this small.
+- Sign-ups by source (since 21 December 2026, PR #91): Vercel page views of the project `wanderful-site` whose path starts with `/signup/`, grouped by `requestPath`. The path reads source, first page, language and form. Ignore `/signup/qa-test/`. It counts submitted forms, not confirmed addresses, and misses visitors with script blockers. Subtract these views from page totals. The SEO lead reports them every Friday, as counts and not as rates while numbers are this small.
 - Search Console is the source for our own positions. It hides rare queries, so query rows never add up to the total.
 - There is no paid keyword tool. Never invent search volumes or difficulty scores; write what the evidence is (own impressions, result types, competitor pages).
 - "Crawled - currently not indexed" comes without a reason from Google. State causes as hypotheses.

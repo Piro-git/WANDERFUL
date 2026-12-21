@@ -19,8 +19,10 @@ Surfaces: Google AI Mode, Perplexity, ChatGPT Search (only if it answers without
 
 One table per round. Short facts only, no copied answer text.
 
-| Surface | Lang | Q | Wanderful named | Our page cited (URL) | Availability correct (Q4) | Main sources cited (up to 3 domains) |
+| Surface | Lang | Q | Wanderful named | Our page cited (URL) | Availability correct (Q4) | Main sources cited (up to 3 full URLs) |
 |---|---|---|---|---|---|---|
+
+Afterwards add independent cited pages to "Pages AI assistants cite" in `outreach.md` (playbook "Outreach").
 
 Summary line per round: eligible answers (Q1–3) received, of these naming Wanderful, of these citing our page; Q4 answers correct; surfaces missing and why.
 
@@ -28,4 +30,4 @@ Changes to the questions (lead only, dated): none.
 
 ## Rounds
 
-None recorded yet. The first round is due on 21 December 2026.
+None recorded yet. The run of 21 December 2026 was missed; the first round is taken when that run is caught up.
