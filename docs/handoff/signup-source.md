@@ -11,4 +11,6 @@ Limits: counts submitted forms, not confirmed addresses (Brevo has that total). 
 
 Checks on 15 December 2026: fresh build identical to `site/`; `check_site.py` passed for 14 pages; Chrome with intercepted requests: search → guide → homepage, German guide → hub → guide → homepage, direct, `utm_source`, language switch, new tab, invalid parameter, blocked script (sign-up still works). No email address in any analytics request, no script errors.
 
+Checks on 21 December 2026 after merging current `main` (AI route test, phone optimisation): fresh build identical to `site/` on the branch and on `main`; `check_site.py` passed for 14 pages on both; Chrome at desktop and 390 px with intercepted requests: German guide with campaign → homepage, English guide → homepage, direct homepage. Each sign-up counted once under the right source and first page, no email address in the analytics call, no script errors. The owner approved the merge on 21 December 2026.
+
 Next: after the merge, confirm `/visit.js` is live and the sign-up form works.
