@@ -1036,6 +1036,31 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testOnboardingSupportsPageToPageSwiping() {
+        let app = launch(.onboarding)
+        XCTAssertTrue(app.staticTexts["Say what you feel like. We’ll find the way."].waitForExistence(timeout: 5))
+        let pager = app.descendants(matching: .any)["onboarding.pager"].firstMatch
+        XCTAssertTrue(pager.waitForExistence(timeout: 5))
+
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let inset = app.frame.width * 0.12
+        let midY = pager.frame.midY
+        let right = origin.withOffset(CGVector(dx: app.frame.width - inset, dy: midY))
+        let left = origin.withOffset(CGVector(dx: inset, dy: midY))
+
+        // Cross the page midpoint cleanly even when the simulator coalesces touch events.
+        right.press(forDuration: 0.15, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.15)
+        XCTAssertTrue(app.staticTexts["How often do you head outside?"].waitForExistence(timeout: 5))
+
+        right.press(forDuration: 0.15, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.15)
+        XCTAssertTrue(app.staticTexts["What feels like a comfortable day?"].waitForExistence(timeout: 5))
+
+        // Swiping right returns to the previous step cleanly.
+        left.press(forDuration: 0.15, thenDragTo: right, withVelocity: .slow, thenHoldForDuration: 0.15)
+        XCTAssertTrue(app.staticTexts["How often do you head outside?"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testMissingLocationClarificationContinuesWithoutNetwork() {
         let app = launch(.core)
         let prompt = openComposer(in: app)
