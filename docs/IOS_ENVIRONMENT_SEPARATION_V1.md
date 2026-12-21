@@ -44,7 +44,7 @@ Overview](https://developer.apple.com/help/app-store-connect/test-a-beta-version
 | --- | --- | --- | --- | --- | --- | --- |
 | Local development | `TrailMind` / `Debug` | `local` | `com.trailmind.app.local` | development | loopback only | unavailable |
 | Staging / future TestFlight | `TrailMind Staging` / `Staging` | `staging` | `com.trailmind.app.staging` | production | unavailable | `mbvzwsrtqcrwhvykugcd` |
-| App Store production | `TrailMind` / `Release` | `production` | `com.trailmind.app` | production | unavailable | `bejvhhjbgtvctpsnlwid` |
+| App Store production | `TrailMind` / `Release` | `production` | `app.getwanderful.ios` | production | unavailable | `bejvhhjbgtvctpsnlwid` |
 
 Local and staging use distinct bundle identifiers, so neither overwrites the
 production app on a device. Apple defines a bundle ID as a unique app identity
@@ -232,7 +232,7 @@ Before distribution, the Apple owner must:
 - approve/register explicit App IDs for `com.trailmind.app.local` and
   `com.trailmind.app.staging` as needed;
 - create the separate staging App Store Connect/TestFlight record and profiles;
-- confirm the production App ID remains `com.trailmind.app`;
+- confirm the production App ID remains `app.getwanderful.ios`;
 - enable App Attest capabilities without weakening entitlements and configure
   backend App ID/environment allowlists;
 - approve a canonical HTTPS backend host for each lane before any source-policy

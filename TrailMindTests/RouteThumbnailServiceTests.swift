@@ -56,6 +56,13 @@ final class RouteThumbnailServiceTests: XCTestCase {
         var increased = normal
         increased.isHighContrast = true
         XCTAssertNotEqual(normal, increased)
+        for dark in [true, false] {
+            for high in [true, false] {
+                let traits = RouteMapSnapshotRequest.traits(isDark: dark, isHighContrast: high)
+                XCTAssertEqual(traits.userInterfaceStyle, dark ? .dark : .light)
+                XCTAssertEqual(traits.accessibilityContrast, high ? .high : .normal)
+            }
+        }
     }
 
     @MainActor

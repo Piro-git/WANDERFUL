@@ -52,6 +52,14 @@ final class AppEnvironmentTests: XCTestCase {
         )
     }
 
+    func testProductionRejectsTheUnavailableBundleIdentifier() {
+        assertEnvironmentError(
+            replacing(validEntries(for: .production), "CFBundleIdentifier", "com.trailmind.app"),
+            .bundleIdentifierMismatch,
+            signedIdentity: identityPolicy(for: .production)
+        )
+    }
+
     func testSignedBuildMarkerCannotBeOverriddenByInfoPlist() {
         assertEnvironmentError(
             validEntries(for: .staging),
@@ -287,6 +295,40 @@ final class AppEnvironmentTests: XCTestCase {
                 .invalid(.prohibitedSecretKey)
             )
         }
+    }
+
+    func testV1ReleaseContractSelectsPublicPlanningAndOnlySuperwall() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("scripts/release-contract.json"))
+        let contract = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var entries = validEntries(for: .production)
+        for group in ["feature_flags", "service_configuration", "public_link_configuration"] {
+            for (key, value) in try XCTUnwrap(contract[group] as? [String: String]) {
+                entries = replacing(entries, key, value)
+            }
+        }
+        entries = replacing(entries, WanderfulAppConfiguration.superwallKey, "pk_test_local_only")
+        let identity = WanderfulLaneIdentityPolicy(
+            environment: .production, bundleIdentifier: "app.getwanderful.ios",
+            displayName: "Wanderful", appAttestEnvironment: .production,
+            backend: .exactHost("api.getwanderful.app"), supabase: .unavailable
+        )
+        let launch = try resolve(entries, signedIdentity: identity)
+        XCTAssertEqual(enabledFeatureCount(launch.features), 3)
+        XCTAssertTrue(launch.features.remoteIntent)
+        XCTAssertTrue(launch.diagnostics.researchGuidedPlanningAvailable)
+        XCTAssertTrue(launch.diagnostics.superwallAvailable)
+        XCTAssertFalse(launch.diagnostics.monetizationAvailable)
+        XCTAssertFalse(launch.routeWeatherAvailable)
+        XCTAssertTrue(DynamicResearchPlanningClientFactory.make(configuration: launch)
+                      is BackendDynamicResearchPlanningClient)
+        let personal = replacing(entries, WanderfulAppConfiguration.backendURLKey,
+                                 "https://backend-zeta-amber-69.vercel.app/")
+        let rejected = try resolve(personal, signedIdentity: identity)
+        XCTAssertEqual(rejected.backend, .invalid(.identityMismatch))
+        XCTAssertFalse(rejected.diagnostics.researchGuidedPlanningAvailable)
+        XCTAssertThrowsError(try DynamicResearchPlanningClientFactory.make(configuration: rejected)?
+            .validateConfiguration())
     }
 
     func testBlankServicesSelectOnlyNoOpClientsAndNoCapabilities() throws {
@@ -551,7 +593,7 @@ final class AppEnvironmentTests: XCTestCase {
         XCTAssertFalse(production.contains("Local.xcconfig"))
         XCTAssertFalse(production.contains("STAGING_"))
         XCTAssertTrue(production.contains("TRAILMIND_APP_ENVIRONMENT = production"))
-        XCTAssertTrue(production.contains("TRAILMIND_PRODUCT_BUNDLE_IDENTIFIER = com.trailmind.app\n"))
+        XCTAssertTrue(production.contains("TRAILMIND_PRODUCT_BUNDLE_IDENTIFIER = app.getwanderful.ios\n"))
         XCTAssertFalse(production.contains("com.trailmind.app.staging"))
         XCTAssertFalse(production.contains("EXPECTED_HOST"))
         XCTAssertFalse(production.contains("EXPECTED_PROJECT_REF"))
@@ -748,7 +790,7 @@ final class AppEnvironmentTests: XCTestCase {
         case .production:
             WanderfulLaneIdentityPolicy(
                 environment: .production,
-                bundleIdentifier: "com.trailmind.app",
+                bundleIdentifier: "app.getwanderful.ios",
                 displayName: "Wanderful",
                 appAttestEnvironment: .production,
                 backend: .exactHost("api.example.com"),

@@ -1,4 +1,7 @@
 import Security
+#if canImport(SuperwallKit)
+import SuperwallKit
+#endif
 import XCTest
 @testable import TrailMind
 
@@ -24,6 +27,32 @@ final class RouteAccessGateTests: XCTestCase {
         XCTAssertEqual(opened.value, 1)
         XCTAssertFalse(RouteAccessGate.unenforced().isEnforced)
     }
+
+    #if canImport(SuperwallKit)
+    func testOnlyActiveWanderfulPremiumUnlocksRoutesIncludingBillingGrace() throws {
+        let now = Date(timeIntervalSinceReferenceDate: 100)
+        func grants(_ id: String = "wanderful_premium", active: Bool = true,
+                    state: String = "subscribed", expiresAt: Double = 200) throws -> Bool {
+            let payload: [String: Any] = [
+                "identifier": id, "type": "SERVICE_LEVEL", "isActive": active,
+                "state": state, "expiresAt": expiresAt
+            ]
+            let entitlement = try JSONDecoder().decode(
+                Entitlement.self, from: JSONSerialization.data(withJSONObject: payload)
+            )
+            return RouteAccessGate.grantsPremium(entitlement, now: now)
+        }
+
+        XCTAssertTrue(try grants())
+        XCTAssertFalse(try grants("other_product"))
+        XCTAssertFalse(try grants(active: false))
+        XCTAssertFalse(try grants(state: "revoked"))
+        XCTAssertFalse(try grants(expiresAt: 100))
+        XCTAssertTrue(try grants(state: "inGracePeriod", expiresAt: 90))
+        XCTAssertFalse(try grants(active: false, state: "inGracePeriod", expiresAt: 90))
+        XCTAssertFalse(try grants(state: "inBillingRetryPeriod", expiresAt: 90))
+    }
+    #endif
 
     func testActiveEntitlementOpensWithoutContactingPaywall() {
         let paywall = PaywallStub()
@@ -51,6 +80,23 @@ final class RouteAccessGateTests: XCTestCase {
         XCTAssertEqual(opened.value, 1)
         XCTAssertNil(gate.failure)
         XCTAssertFalse(gate.isPresenting)
+    }
+
+    func testPriceRetryPresentsSameRouteWithoutUnlockingOrClaimingAnotherRoute() {
+        let paywall = PaywallStub()
+        let gate = paywall.makeGate()
+        let opened = Counter()
+        let route = TestRouteFixtures.luneburgLoop
+        gate.open(route) { opened.value += 1 }
+        paywall.attempts[0].complete(.retryPrices)
+        paywall.attempts[0].complete(.granted)
+        XCTAssertEqual(paywall.attempts.map(\.routeID), [route.id, route.id])
+        XCTAssertTrue(paywall.attempts.allSatisfy(\.freeRouteUsed))
+        XCTAssertEqual(opened.value, 0)
+        XCTAssertTrue(gate.isPresenting)
+        paywall.attempts[1].complete(.dismissed)
+        XCTAssertFalse(gate.isPresenting)
+        XCTAssertEqual(opened.value, 0)
     }
 
     func testUnavailablePaywallKeepsRouteClosedAndRetriesOriginalRequest() {
@@ -233,7 +279,10 @@ final class RouteAccessGateTests: XCTestCase {
         let first = TestRouteFixtures.luneburgLoop
         let second = TestRouteFixtures.sunsetRidge
         let opened = Counter()
-        PaywallStub().makeGate(claims: claims).open(first) { opened.value += 1 }
+        let initialPaywall = PaywallStub()
+        initialPaywall.makeGate(claims: claims).open(first) { opened.value += 1 }
+        XCTAssertTrue(initialPaywall.attempts.isEmpty)
+        XCTAssertEqual(opened.value, 1)
 
         // A relaunch builds a new gate over the same Keychain item.
         let relaunchedPaywall = PaywallStub()

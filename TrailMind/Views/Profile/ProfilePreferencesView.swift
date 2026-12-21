@@ -132,31 +132,6 @@ struct ProfilePreferencesView: View {
                 }
 
                 Section {
-                    ForEach(TrailMindAboutContent.currentCapabilityItems) { item in
-                        informationRow(item)
-                    }
-                } header: {
-                    sectionHeader(
-                        "Wanderful today",
-                        accessibilityIdentifier: TrailMindAboutAccessibilityID.currentCapabilitiesSection
-                    )
-                }
-
-                Section {
-                    ForEach(TrailMindAboutContent.dataFlowItems) { item in
-                        informationRow(item)
-                    }
-                } header: {
-                    sectionHeader(
-                        "Data & privacy",
-                        accessibilityIdentifier: TrailMindAboutAccessibilityID.dataFlowSection
-                    )
-                } footer: {
-                    Text(LocalizedStringKey(TrailMindAboutContent.dataFlowFooter))
-                        .accessibilityIdentifier("about.data.footer")
-                }
-
-                Section {
                     NavigationLink {
                         AboutInformationDestinationView(
                             title: "Privacy & data",
@@ -239,6 +214,31 @@ struct ProfilePreferencesView: View {
                     Text("Help & legal")
                 } footer: {
                     Text("Manage what you share and find help with your next route.")
+                }
+
+                Section {
+                    ForEach(TrailMindAboutContent.currentCapabilityItems) { item in
+                        informationRow(item)
+                    }
+                } header: {
+                    sectionHeader(
+                        "Wanderful today",
+                        accessibilityIdentifier: TrailMindAboutAccessibilityID.currentCapabilitiesSection
+                    )
+                }
+
+                Section {
+                    ForEach(TrailMindAboutContent.dataFlowItems) { item in
+                        informationRow(item)
+                    }
+                } header: {
+                    sectionHeader(
+                        "Data & privacy",
+                        accessibilityIdentifier: TrailMindAboutAccessibilityID.dataFlowSection
+                    )
+                } footer: {
+                    Text(LocalizedStringKey(TrailMindAboutContent.dataFlowFooter))
+                        .accessibilityIdentifier("about.data.footer")
                 }
 
                 Section {
@@ -459,20 +459,6 @@ private struct AboutInformationDestinationView: View {
                     .padding(.vertical, 4)
             }
 
-            ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
-                Section {
-                    ForEach(section.items) { item in
-                        informationRow(item)
-                    }
-                } header: {
-                    Text(LocalizedStringKey(section.title))
-                } footer: {
-                    if let footer = section.footer {
-                        Text(LocalizedStringKey(footer))
-                    }
-                }
-            }
-
             if let externalLink {
                 Section {
                     Link(destination: externalLink.destination) {
@@ -505,6 +491,20 @@ private struct AboutInformationDestinationView: View {
                     .accessibilityLabel(Text("\(Text(LocalizedStringKey(externalLink.title))). \(Text(LocalizedStringKey(externalLink.detail)))"))
                     .accessibilityHint("Opens in your browser")
                     .accessibilityIdentifier(externalLink.accessibilityIdentifier)
+                }
+            }
+
+            ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                Section {
+                    ForEach(section.items) { item in
+                        informationRow(item)
+                    }
+                } header: {
+                    Text(LocalizedStringKey(section.title))
+                } footer: {
+                    if let footer = section.footer {
+                        Text(LocalizedStringKey(footer))
+                    }
                 }
             }
         }

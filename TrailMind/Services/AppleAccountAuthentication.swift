@@ -22,7 +22,19 @@ enum AppleAccountAuthenticationError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? { switch self { case .cancelled: "Sign in was cancelled."; case .unavailable: "Sign in with Apple is unavailable."; case .invalidCredential: "Apple returned an incomplete sign-in credential."; case .failed: "Sign in with Apple could not be completed." } }
 }
 
-@MainActor final class AppleAccountAuthenticator: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+@MainActor final class AppleAccountAuthenticator: NSObject, ASAuthorizationControllerDelegate {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
+    // Keep the initiating scene's window for the lifetime of the request.
+    private final class PresentationContext: NSObject, ASAuthorizationControllerPresentationContextProviding {
+        nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
+        let window: UIWindow
+        init(window: UIWindow) { self.window = window }
+        func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor { window }
+    }
+
+    private var presentationContext: PresentationContext?
     private var continuation: CheckedContinuation<AppleAccountCredential, Error>?
     private var activeNonce: String?
 
@@ -55,16 +67,27 @@ enum AppleAccountAuthenticationError: LocalizedError, Equatable, Sendable {
         }
     }
     func signIn() async throws -> AppleAccountCredential {
+        let window = UIApplication.shared.connectedScenes
+            .filter { $0.activationState == .foregroundActive }
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        return try await signIn(presentingIn: window)
+    }
+
+    func signIn(presentingIn window: UIWindow?) async throws -> AppleAccountCredential {
         guard continuation == nil, activeNonce == nil else { throw AppleAccountAuthenticationError.failed }
+        guard let window else { throw AppleAccountAuthenticationError.unavailable }
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
             let request = ASAuthorizationAppleIDProvider().createRequest()
             prepare(request)
             let controller = ASAuthorizationController(authorizationRequests: [request])
-            controller.delegate = self; controller.presentationContextProvider = self; controller.performRequests()
+            presentationContext = PresentationContext(window: window)
+            controller.delegate = self
+            controller.presentationContextProvider = presentationContext
+            controller.performRequests()
         }
     }
-    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor() }
+
     func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
         complete(.success(authorization))
     }
@@ -72,7 +95,10 @@ enum AppleAccountAuthenticationError: LocalizedError, Equatable, Sendable {
         complete(.failure(error))
     }
     private func complete(_ result: Result<ASAuthorization, Error>) {
-        defer { continuation = nil }
+        defer {
+            continuation = nil
+            presentationContext = nil
+        }
         do { continuation?.resume(returning: try credential(from: result)) }
         catch { continuation?.resume(throwing: error) }
     }

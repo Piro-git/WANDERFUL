@@ -12,6 +12,8 @@ import SuperwallKit
 @MainActor
 @Observable
 final class RouteAccessGate {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     static let placement = "personal_route_preview"
 
     enum Failure: Equatable {
@@ -21,6 +23,7 @@ final class RouteAccessGate {
     enum PresentationResult {
         case granted
         case dismissed
+        case retryPrices
         case unavailable
     }
 
@@ -54,7 +57,7 @@ final class RouteAccessGate {
                      isAutomation: Bool = SuperwallConfiguration.isAutomation()) {
         #if canImport(SuperwallKit)
         if let publicAPIKey, !isAutomation {
-            Superwall.configure(apiKey: publicAPIKey, options: SuperwallConfiguration.options())
+            Superwall.configure(apiKey: publicAPIKey, options: SuperwallConfiguration.launchOptions)
             self.init(paywall: Self.superwallPaywall, claimStore: KeychainFreeRouteClaimStore())
             return
         }
@@ -101,6 +104,9 @@ final class RouteAccessGate {
                 onGranted()
             case .dismissed:
                 break
+            case .retryPrices:
+                // The user explicitly requested another presentation. Never start a purchase.
+                self.open(route, onGranted: onGranted)
             case .unavailable:
                 if paywall.hasActiveEntitlement() {
                     onGranted()
@@ -170,11 +176,23 @@ final class RouteAccessGate {
     }
 
     #if canImport(SuperwallKit)
+    private final class PriceRetry {
+        nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
+        var requested = false
+    }
+
     private static var superwallPaywall: Paywall {
         Paywall(
             hasActiveEntitlement: { hasActiveSuperwallEntitlement() },
             register: { route, freeRouteUsed, complete in
                 let handler = PaywallPresentationHandler()
+                let retry = PriceRetry()
+                handler.onCustomCallback { callback in
+                    guard callback.name == "wanderful_retry_prices" else { return .failure() }
+                    await MainActor.run { retry.requested = true }
+                    return .success()
+                }
                 // The SDK delivers presentation callbacks on the main queue, in order.
                 handler.onError { _ in
                     MainActor.assumeIsolated { complete(.unavailable) }
@@ -187,7 +205,8 @@ final class RouteAccessGate {
                             complete(.unavailable)
                         } else if result == .declined, info.featureGatingBehavior == .gated,
                                   info.closeReason != .forNextPaywall {
-                            complete(.dismissed)
+                            // Wait until the old paywall has closed before requesting a fresh one.
+                            complete(retry.requested ? .retryPrices : .dismissed)
                         }
                     }
                 }
@@ -222,10 +241,15 @@ final class RouteAccessGate {
         // The SDK loads its last subscription status from disk during configuration.
         guard case let .active(entitlements) = Superwall.shared.subscriptionStatus else { return false }
         let now = Date()
-        return entitlements.contains { entitlement in
-            entitlement.isActive && entitlement.isRevoked != true &&
-                (entitlement.expiresAt.map { $0 > now } ?? true)
-        }
+        return entitlements.contains { grantsPremium($0, now: now) }
+    }
+
+    static func grantsPremium(_ entitlement: Entitlement, now: Date) -> Bool {
+        guard entitlement.id == "wanderful_premium",
+              entitlement.isActive, entitlement.isRevoked != true else { return false }
+        // An active billing grace period can extend beyond the normal renewal date.
+        if entitlement.isInGracePeriod == true { return true }
+        return entitlement.expiresAt.map { $0 > now } ?? true
     }
     #endif
 }

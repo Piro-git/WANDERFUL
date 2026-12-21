@@ -170,9 +170,16 @@ contract_is_valid() {
       "WANDERFUL_ACCOUNT_ENABLED",
       "WANDERFUL_APPLE_SIGN_IN_ENABLED"
     ] | sort) and
-    (.feature_flags | all(to_entries[]; .value == "false")) and
-    (.service_configuration | type == "object" and length == 6) and
-    (.service_configuration | all(to_entries[]; .value == "")) and
+    (.feature_flags | all(to_entries[];
+      .value == (if (.key == "REMOTE_INTENT_ENABLED" or .key == "RESEARCH_GUIDED_PLANNING_ENABLED" or
+                     .key == "SUPERWALL_ENABLED") then "true" else "false" end))) and
+    (.service_configuration == {
+      INTENT_BACKEND_BASE_URL: "https://api.getwanderful.app/",
+      SUPABASE_PROJECT_URL: "",
+      SUPABASE_PUBLISHABLE_KEY: "",
+      WANDERFUL_PREMIUM_WEEKLY_PRODUCT_ID: "",
+      WANDERFUL_PREMIUM_ANNUAL_PRODUCT_ID: ""
+    }) and
     (.public_link_configuration == {
       WANDERFUL_PRIVACY_POLICY_URL: "https://getwanderful.app/datenschutz",
       WANDERFUL_PRIVACY_POLICY_EN_URL: "https://getwanderful.app/privacy",
@@ -352,25 +359,14 @@ validate_info_contract() {
       --slurpfile contract "$RELEASE_VERIFIER_CONTRACT" '
       $contract[0].monetization as $m |
       . as $info |
-      ($info[$m.feature_flag_info_key] == "false" and
-       $info[$m.superwall_flag_info_key] == "false" and
-       $info[$m.weekly_product_info_key] == "" and
-       $info[$m.annual_product_info_key] == "") or
-      ($info[$m.feature_flag_info_key] == "true" and
-       $info[$m.superwall_flag_info_key] == "false" and
-       ($info[$m.weekly_product_info_key] | type == "string" and
-        test("^[A-Za-z0-9][A-Za-z0-9._-]{1,253}[A-Za-z0-9]$") and
-        contains(".")) and
-       ($info[$m.annual_product_info_key] | type == "string" and
-        test("^[A-Za-z0-9][A-Za-z0-9._-]{1,253}[A-Za-z0-9]$") and
-        contains(".")) and
-       $info[$m.weekly_product_info_key] != $info[$m.annual_product_info_key] and
-       ($info[$m.privacy_policy_info_key] | type == "string" and
-        test("^https://[a-z0-9][a-z0-9.-]+\\.[a-z]{2,}(/[^?#]*)?$") and
-        (ascii_downcase | contains("placeholder") | not)) and
-       ($info[$m.terms_of_use_info_key] | type == "string" and
-        test("^https://[a-z0-9][a-z0-9.-]+\\.[a-z]{2,}(/[^?#]*)?$") and
-        (ascii_downcase | contains("placeholder") | not)))
+      # V1 uses Superwall. The native StoreKit catalog is mutually exclusive.
+      $info[$m.feature_flag_info_key] == "false" and
+      $info[$m.superwall_flag_info_key] == "true" and
+      $info[$m.weekly_product_info_key] == "" and
+      $info[$m.annual_product_info_key] == "" and
+      ($info.SUPERWALL_API_KEY | type == "string" and
+        test("\\Apk_[A-Za-z0-9_-]{6,}\\z") and
+        (ascii_downcase | test("placeholder|your_|^pk_(test|example|fixture|synthetic|dummy|sandbox)_") | not))
     ' >/dev/null 2>&1; then
     record_pass "monetization_configuration_contract"
   else
@@ -578,6 +574,15 @@ validate_binary() {
   fi
 
   binary_strings="$(strings -a "$executable_path" 2>/dev/null)" || binary_strings=""
+  # AppEnvironment rejects a URL override without the generated, compiled host.
+  local production_host
+  production_host="$(jq -r '.service_configuration.INTENT_BACKEND_BASE_URL | ltrimstr("https://") | rtrimstr("/")' "$RELEASE_VERIFIER_CONTRACT")"
+  if [[ -n "$production_host" ]] && grep -Fxq -- "$production_host" <<< "$binary_strings"; then
+    record_pass "production_backend_identity"
+  else
+    record_failure "production_backend_identity"
+  fi
+
   while IFS= read -r marker; do
     [[ -z "$marker" ]] && continue
     # Avoid a false negative under PIPE_FAIL when grep exits early after a
@@ -672,6 +677,11 @@ validate_code_signature() {
     record_failure "entitlement_contract"
     return 0
   }
+  # Weather remains off until the App ID, service and provisioning are ready.
+  if ! print -r -- "$entitlements_json" | jq -e 'has("com.apple.developer.weatherkit") | not' >/dev/null 2>&1; then
+    record_failure "entitlement_contract"
+    return 0
+  fi
   if [[ "$mode" == "simulator-app" ]]; then
     if print -r -- "$entitlements_json" | jq -e \
         '(."get-task-allow" != true) and

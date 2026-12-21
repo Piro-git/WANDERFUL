@@ -67,7 +67,7 @@ final class OwnerAccessClientTests: XCTestCase {
         XCTAssertEqual(bodies.count, 2)
         let first = try XCTUnwrap(JSONSerialization.jsonObject(with: bodies[0]) as? [String: String])
         let second = try XCTUnwrap(JSONSerialization.jsonObject(with: bodies[1]) as? [String: String])
-        let key = try await signer.publicKey()
+        let key = try signer.publicKey()
         XCTAssertEqual(first, ["keyId": OwnerAccessProof.keyID(for: key)])
         XCTAssertEqual(Set(second.keys), ["keyId", "challengeId", "sessionNonce", "signature"])
         let signatureText = try XCTUnwrap(second["signature"])

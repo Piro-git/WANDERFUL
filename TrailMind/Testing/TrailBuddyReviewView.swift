@@ -6,6 +6,7 @@ import SwiftUI
 struct TrailBuddyReviewView: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
+    @Environment(AppLanguageController.self) private var languageController
     let screen: String
     let route: TrailRoute
     @State private var onboardingComplete = false
@@ -59,6 +60,11 @@ struct TrailBuddyReviewView: View {
             NavigationStack { AccountView(store: account, authenticator: AppleAccountAuthenticator()) }
         case "language": AppLanguageSelectionView()
         case "preparation": HikePreparationView(route: route)
+        case "preparation-weather":
+            HikePreparationView(route: route,
+                                context: .make(forecast: Self.weatherFixture, dark: nil, timeZone: nil,
+                                               distanceKM: route.distanceKilometers),
+                                offersOnlineSuggestions: true)
         case "copilot": NavigationStack { RouteEditAIView(route: route) }
         case "offline": RouteOfflinePreparationView(route: route, savedRoutes: appModel.savedRoutes)
         case "paywall": PremiumPaywallView()
@@ -71,7 +77,7 @@ struct TrailBuddyReviewView: View {
                         card
                     }.padding(TrailSpacing.page)
                 }
-                .background(theme.mint)
+                .background(screen == "conditions-unavailable" || screen == "weather-tile" ? theme.valleyBottom : theme.mint)
                 .navigationTitle("Offline UI fixture")
                 .navigationBarTitleDisplayMode(.inline)
             }
@@ -82,11 +88,28 @@ struct TrailBuddyReviewView: View {
         let fixture = ResearchPresentationPreviewFixtures.complete
         switch screen {
         case "weather": RouteWeatherCard(route: route, start: .constant(nil))
+        case "weather-tile":
+            RouteBeforeYouGoSection(route: route, copy: RouteLocalizedCopy(route: route, language: .english),
+                                    showsWeather: true, forecast: Self.weatherFixture,
+                                    conditions: nil, showsConditionsCheck: false, daylight: nil,
+                                    onWeather: {}, onConditions: {})
         case "weather-loaded":
             Text("Synthetic offline forecast fixture").font(.caption)
             RouteWeatherCard(route: route, start: .constant(Self.weatherFixture.plannedStartAt),
                              initialForecast: Self.weatherFixture)
         case "conditions": RouteLocalConditionsView(conditions: nil)
+        case "conditions-unavailable":
+            let now = Date.now
+            let unavailable = RouteLocalConditions(
+                schemaVersion: 1, checkedAt: now.ISO8601Format(), expiresAt: now.addingTimeInterval(3600).ISO8601Format(),
+                visitTime: nil, scope: "route_corridor", coverage: "partial",
+                sources: [.init(id: "regional-coverage", name: "Other local sources", url: nil, authority: "unknown",
+                                checkedAt: now.ISO8601Format(), state: "not_checked", reason: "no_reviewed_adapter")],
+                notices: [], blockingNoticeIds: [], limitations: [])
+            RouteBeforeYouGoSection(route: route, copy: RouteLocalizedCopy(route: route, language: languageController.language),
+                                    showsWeather: false, forecast: nil, conditions: unavailable, showsConditionsCheck: true,
+                                    daylight: nil, onWeather: {}, onConditions: {})
+            RouteLocalConditionsView(conditions: unavailable)
         case "research-fit": WhyThisRouteFitsView(reasons: fixture.fitReasons)
         case "research-highlights": VerifiedResearchHighlightsView(highlights: fixture.highlights)
         case "research-limitations": RouteResearchLimitationsView(limitations: ResearchPresentationPreviewFixtures.partial.limitations)

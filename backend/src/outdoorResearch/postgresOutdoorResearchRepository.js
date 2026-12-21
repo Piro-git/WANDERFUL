@@ -858,6 +858,9 @@ class PostgresOutdoorResearchSnapshotSession {
       request.limit,
       policy.maximumHighlightsPerOperation
     );
+    // The deployed V1 function accepts nine parameters. The dossier ranks its
+    // bounded results by preferred distance. Only the standalone SQL takes $10.
+    validatePreferredHighlightDistance(request.preferredDistanceMeters);
     const result = runtimeResult(await this.query(this.queries.highlights, [
       request.projectionRunId,
       request.operationalRegionId,
@@ -867,8 +870,7 @@ class PostgresOutdoorResearchSnapshotSession {
       request.searchRadiusMeters,
       request.predicates,
       limit,
-      policy.maximumHighlightTrailSeparationMeters,
-      preferredHighlightDistance(request.preferredDistanceMeters)
+      policy.maximumHighlightTrailSeparationMeters
     ]));
     if (result.rows.length > policy.maximumRepositoryRowsPerOperation) {
       throw outdoorResearchExecutorError("result_too_large");
@@ -1175,12 +1177,11 @@ function minimumFreshnessMilliseconds(row, policy) {
   return values.length > 0 ? Math.min(...values) : Number.NaN;
 }
 
-function preferredHighlightDistance(value) {
-  if (value === undefined || value === null) return null;
+function validatePreferredHighlightDistance(value) {
+  if (value === undefined || value === null) return;
   if (!Number.isFinite(value) || value < 0) {
     throw outdoorResearchExecutorError("invalid_intent");
   }
-  return value;
 }
 
 function boundedLimit(value, maximum) {

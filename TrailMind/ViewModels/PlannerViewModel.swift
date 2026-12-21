@@ -5,6 +5,8 @@ import Observation
 @MainActor
 @Observable
 final class PlannerViewModel {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     enum GenerationStage: Int, CaseIterable, Identifiable, Sendable {
         case understanding
         case locations
@@ -489,6 +491,8 @@ final class PlannerViewModel {
 
     @MainActor
     private final class TimeoutRace<Value: Sendable> {
+        nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
         private var continuation: CheckedContinuation<Value, Error>?
         private var operationTask: Task<Void, Never>?
         private var timeoutTask: Task<Void, Never>?

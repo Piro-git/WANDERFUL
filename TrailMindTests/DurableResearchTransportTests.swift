@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import os
 import XCTest
 @testable import TrailMind
 
@@ -175,6 +176,96 @@ final class DurableResearchTransportTests: XCTestCase {
         }
     }
 
+    func testPackingSuggestionsBlockAuthorizationAndDeliveryAfterRevocation() async throws {
+        let input = PreparationInput(routeID: UUID(), isHiking: true, distanceKM: 10, durationHours: 3)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ResearchTransportProtocol.self]
+        for initiallyAllowed in [false, true] {
+            let authorizer = RevokingPlanningAuthorizer(revokeOnAuthorization: true)
+            authorizer.allowed.withLock { $0 = initiallyAllowed }
+            let client = PreparationPersonalizationClient(
+                baseURL: URL(string: "https://planning.example.org/"), session: URLSession(configuration: config),
+                authorizer: authorizer, allowsOnlinePlanning: { authorizer.allowed.withLock { $0 } })
+            ResearchTransportProtocol.reset([])
+            do {
+                _ = try await client.suggestions(input: input, stay: .day)
+                XCTFail("No suggestion request should leave after revocation")
+            } catch is CancellationError {}
+            let count = await authorizer.count
+            XCTAssertEqual(count, initiallyAllowed ? 1 : 0)
+            XCTAssertTrue(ResearchTransportProtocol.sent().isEmpty)
+        }
+    }
+
+    func testPackingSuggestionsSendOnlyTripStyleDistanceDurationAndProtocolFields() async throws {
+        let input = PreparationInput(routeID: UUID(), isHiking: true, distanceKM: 10, durationHours: 3)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ResearchTransportProtocol.self]
+        let client = PreparationPersonalizationClient(
+            baseURL: URL(string: "https://planning.example.org/"), session: URLSession(configuration: config),
+            authorizer: RouteSessionService(opener: ResearchSessionOpener()), allowsOnlinePlanning: { true })
+        let response = PreparationEnrichment(version: 1, stay: .day, distanceKM: 10, durationHours: 3,
+                                             additions: [.spareSocks], checks: [.footwear])
+        ResearchTransportProtocol.reset([.http(200, try JSONEncoder().encode(response))])
+        let result = try await client.suggestions(input: input, stay: .day)
+        XCTAssertEqual(result, response)
+        let requests = ResearchTransportProtocol.sent()
+        XCTAssertEqual(requests.count, 1)
+        let request = try XCTUnwrap(requests.first)
+        XCTAssertEqual(request.url?.path, "/api/preparation")
+        let body = try XCTUnwrap(request.httpBody)
+        let parsed = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(Set(parsed.keys), ["version", "stay", "distanceKM", "durationHours", "additions", "checks"])
+        let outbound = try JSONDecoder().decode(PreparationEnrichment.self, from: body)
+        XCTAssertTrue(outbound.matches(input: input, stay: .day))
+        XCTAssertTrue(outbound.additions.isEmpty && outbound.checks.isEmpty)
+    }
+
+    func testSavedRouteRecheckStopsBeforeAuthorizationWhenPermissionIsOff() async throws {
+        let route = try BackendDynamicResearchPlanningClient.validate(successfulFixture(), request: request,
+            start: start, end: nil, context: .unspecified).suggestion.route
+        let opener = ResearchSessionOpener()
+        ResearchTransportProtocol.reset([])
+        do {
+            _ = try await client(RouteSessionService(opener: opener), allowsReportCheck: { false })
+                .recheck(route: route, plannedStartAt: nil)
+            XCTFail("Checking a saved route requires permission")
+        } catch is CancellationError {}
+        let count = await opener.count
+        XCTAssertEqual(count, 0)
+        XCTAssertTrue(ResearchTransportProtocol.sent().isEmpty)
+    }
+
+    func testSavedRouteRecheckStopsWhenPermissionChangesDuringAuthorizationOrBeforeRetry() async throws {
+        let route = try BackendDynamicResearchPlanningClient.validate(successfulFixture(), request: request,
+            start: start, end: nil, context: .unspecified).suggestion.route
+        for revokeOnAuthorization in [true, false] {
+            let authorizer = RevokingPlanningAuthorizer(revokeOnAuthorization: revokeOnAuthorization)
+            ResearchTransportProtocol.reset([.http(401, error("route_session_expired"))])
+            do {
+                _ = try await client(authorizer, allowsReportCheck: { authorizer.allowed.withLock { $0 } })
+                    .recheck(route: route, plannedStartAt: nil)
+                XCTFail("A revoked check must stop even when a session can be renewed")
+            } catch is CancellationError {}
+            let count = await authorizer.count
+            XCTAssertEqual(count, 1)
+            XCTAssertEqual(ResearchTransportProtocol.sent().count, revokeOnAuthorization ? 0 : 1)
+        }
+    }
+
+    func testPublicReportRequestDoesNotSendStopNamesOrSourceLinks() throws {
+        let route = try BackendDynamicResearchPlanningClient.validate(successfulFixture(), request: request,
+            start: start, end: nil, context: .unspecified).suggestion.route
+        for includeDetails in [false, true] {
+            let body = try BackendDynamicResearchPlanningClient.reportRequestBody(route: route, geometryJSON: "[]",
+                plannedStartAt: nil, includesPlaceDetails: includeDetails)
+            let fields = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let required = ["schemaVersion", "geometryJSON", "plannedStartAt"]
+            XCTAssertEqual(Set(fields.keys), Set(required + (includeDetails ? ["locationName", "routePlaces"] : [])))
+            XCTAssertTrue(fields["plannedStartAt"] is NSNull)
+        }
+    }
+
     func testSavedRouteRecheckBindsExactGeometryAndPlannedDate() async throws {
         let route = try BackendDynamicResearchPlanningClient.validate(successfulFixture(), request: request,
             start: start, end: nil, context: .unspecified).suggestion.route
@@ -204,11 +295,12 @@ final class DurableResearchTransportTests: XCTestCase {
         XCTAssertEqual(route.path, originalPath)
     }
 
-    private func client(_ authorizer: any RouteSessionAuthorizing) -> BackendDynamicResearchPlanningClient {
+    private func client(_ authorizer: any RouteSessionAuthorizing,
+                        allowsReportCheck: @escaping @Sendable () -> Bool = { true }) -> BackendDynamicResearchPlanningClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [ResearchTransportProtocol.self]
         return BackendDynamicResearchPlanningClient(baseURL: URL(string:"https://planning.example.org/")!,
-            session: URLSession(configuration: config),authorizer: authorizer)
+            session: URLSession(configuration: config), authorizer: authorizer, allowsReportCheck: allowsReportCheck)
     }
     private func error(_ code: String) -> Data { Data("{\"error\":{\"code\":\"\(code)\"}}".utf8) }
     private func successfulFixture() throws -> Data {
@@ -230,6 +322,24 @@ final class DurableResearchTransportTests: XCTestCase {
         return try JSONSerialization.data(withJSONObject:body)
     }
 }
+private actor RevokingPlanningAuthorizer: RouteSessionAuthorizing {
+    nonisolated let allowed = OSAllocatedUnfairLock(initialState: true)
+    private let revokeOnAuthorization: Bool
+    private(set) var count = 0
+
+    init(revokeOnAuthorization: Bool) { self.revokeOnAuthorization = revokeOnAuthorization }
+
+    func authorization(cost: Int) async throws -> RouteSessionAuthorization {
+        count += 1
+        if revokeOnAuthorization { allowed.withLock { $0 = false } }
+        return RouteSessionAuthorization(token: "offline-report-session", requestID: UUID())
+    }
+
+    func invalidate(token: String) async {
+        allowed.withLock { $0 = false }
+    }
+}
+
 private actor ResearchSessionOpener: RouteSessionOpening {
     var count = 0
     func openRouteSession() async throws -> RouteSession {

@@ -1,0 +1,1327 @@
+{
+ "note": "Stops copied by hand from each answer, in the answer's order. 'query' is the text searched in OpenStreetMap. 'vague' marks a stop that names a path, area or direction rather than a place; it is not routed. Claims use the middle of a range the answer gives. Imperial claims are converted (1 mile = 1.609 km, 1 ft = 0.3048 m).",
+ "answers": [
+  {
+   "id": "de-schandau-loop.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "km": [
+     10,
+     14
+    ],
+    "climb": 400
+   },
+   "claim": {
+    "km": 12,
+    "climb": 325,
+    "hours": 3.75
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Bad Schandau",
+     "query": "Bahnhof Bad Schandau"
+    },
+    {
+     "name": "Ortszentrum / Markt",
+     "query": "Markt, Bad Schandau"
+    },
+    {
+     "name": "Kirnitzschtal-Wanderweg",
+     "vague": true
+    },
+    {
+     "name": "Lichtenhainer Wasserfall",
+     "query": "Lichtenhainer Wasserfall"
+    },
+    {
+     "name": "Aufstieg Richtung Ostrau",
+     "vague": true
+    },
+    {
+     "name": "Ostrauer Scheibe",
+     "query": "Ostrauer Scheibe"
+    },
+    {
+     "name": "Ostrauer Ring",
+     "vague": true
+    },
+    {
+     "name": "Personenaufzug Bad Schandau",
+     "query": "Personenaufzug Bad Schandau"
+    },
+    {
+     "name": "Bahnhof Bad Schandau",
+     "query": "Bahnhof Bad Schandau"
+    }
+   ]
+  },
+  {
+   "id": "de-schandau-time.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 9.5,
+    "climb": 325,
+    "hours": 2.75
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Bad Schandau",
+     "query": "Bahnhof Bad Schandau"
+    },
+    {
+     "name": "Postelwitz",
+     "query": "Postelwitz, Bad Schandau"
+    },
+    {
+     "name": "Heilige Hallen",
+     "query": "Heilige Hallen Sächsische Schweiz"
+    },
+    {
+     "name": "Schrammsteinbaude",
+     "query": "Schrammsteinbaude"
+    },
+    {
+     "name": "Schrammsteinaussicht",
+     "query": "Schrammsteinaussicht"
+    },
+    {
+     "name": "Schrammsteinbaude",
+     "query": "Schrammsteinbaude"
+    },
+    {
+     "name": "Zahnsgrund",
+     "query": "Zahnsgrund, Bad Schandau"
+    },
+    {
+     "name": "Bahnhof Bad Schandau",
+     "query": "Bahnhof Bad Schandau"
+    }
+   ]
+  },
+  {
+   "id": "de-hallstatt-loop.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "km": [
+     8,
+     12
+    ],
+    "climb": 500
+   },
+   "claim": {
+    "km": 10.5,
+    "climb": 465,
+    "hours": 3.75
+   },
+   "stops": [
+    {
+     "name": "Bushaltestelle Hallstatt Lahn",
+     "query": "Hallstatt Lahn"
+    },
+    {
+     "name": "Hallstatt Markt",
+     "query": "Marktplatz, Hallstatt"
+    },
+    {
+     "name": "Salzbergbahn-Talstation",
+     "query": "Salzbergbahn Talstation, Hallstatt"
+    },
+    {
+     "name": "Salzbergweg bergauf",
+     "vague": true
+    },
+    {
+     "name": "Rudolfsturm",
+     "query": "Rudolfsturm, Hallstatt"
+    },
+    {
+     "name": "Abstieg zum Echerntal",
+     "vague": true
+    },
+    {
+     "name": "Waldbachstrub",
+     "query": "Waldbachstrub"
+    },
+    {
+     "name": "Bushaltestelle Hallstatt Lahn",
+     "query": "Hallstatt Lahn"
+    }
+   ]
+  },
+  {
+   "id": "de-hallstatt-time.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 6.75,
+    "climb": 380,
+    "hours": 3.0
+   },
+   "stops": [
+    {
+     "name": "Bushaltestelle Hallstatt Lahn",
+     "query": "Hallstatt Lahn"
+    },
+    {
+     "name": "Talstation Salzbergbahn",
+     "query": "Salzbergbahn Talstation, Hallstatt"
+    },
+    {
+     "name": "Rudolfsturm / Salzbergplateau",
+     "query": "Rudolfsturm, Hallstatt"
+    },
+    {
+     "name": "Welterbeblick (Skywalk)",
+     "query": "Welterbeblick, Hallstatt"
+    },
+    {
+     "name": "Abstieg ins Hochtal",
+     "vague": true
+    },
+    {
+     "name": "Hallstatt Marktplatz",
+     "query": "Marktplatz, Hallstatt"
+    },
+    {
+     "name": "Bushaltestelle Lahn",
+     "query": "Hallstatt Lahn"
+    }
+   ]
+  },
+  {
+   "id": "de-engelberg-loop.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "km": [
+     10,
+     14
+    ],
+    "climb": 500
+   },
+   "claim": {
+    "km": 12,
+    "climb": 300,
+    "hours": 3.5
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Engelberg",
+     "query": "Bahnhof Engelberg"
+    },
+    {
+     "name": "Kloster Engelberg",
+     "query": "Kloster Engelberg"
+    },
+    {
+     "name": "Eugenisee",
+     "query": "Eugenisee, Engelberg"
+    },
+    {
+     "name": "Talboden entlang der Aa",
+     "vague": true
+    },
+    {
+     "name": "Talstation Titlis-Bahnen",
+     "query": "Talstation Titlis, Engelberg"
+    },
+    {
+     "name": "Gerschnialp",
+     "query": "Gerschnialp"
+    },
+    {
+     "name": "Bahnhof Engelberg",
+     "query": "Bahnhof Engelberg"
+    }
+   ],
+   "unclear": "The answer walks 4-5 km down the valley floor and back on the other side without naming a place."
+  },
+  {
+   "id": "de-engelberg-time.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 8,
+    "climb": 280,
+    "hours": 2.25
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Engelberg",
+     "query": "Bahnhof Engelberg"
+    },
+    {
+     "name": "Kloster Engelberg",
+     "query": "Kloster Engelberg"
+    },
+    {
+     "name": "Eugenisee",
+     "query": "Eugenisee, Engelberg"
+    },
+    {
+     "name": "Talstation Titlis / Gerschnibahn",
+     "query": "Talstation Titlis, Engelberg"
+    },
+    {
+     "name": "Gerschnialp",
+     "query": "Gerschnialp"
+    },
+    {
+     "name": "Talweg entlang der Engelberger Aa",
+     "vague": true
+    },
+    {
+     "name": "Bahnhof Engelberg",
+     "query": "Bahnhof Engelberg"
+    }
+   ]
+  },
+  {
+   "id": "en-edale-loop.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "km": [
+     10,
+     14
+    ],
+    "climb": 450
+   },
+   "claim": {
+    "km": 12,
+    "climb": 440,
+    "hours": 3.75
+   },
+   "stops": [
+    {
+     "name": "Edale railway station",
+     "query": "Edale railway station"
+    },
+    {
+     "name": "Grindsbrook Booth / Old Nag's Head",
+     "lonlat": [
+      -1.81686,
+      53.3707
+     ],
+     "osm": "way/123911505 (The Old Nags Head, found with Overpass)"
+    },
+    {
+     "name": "Grindsbrook Clough, lower section",
+     "vague": true
+    },
+    {
+     "name": "Golden Clough",
+     "query": "Golden Clough, Edale"
+    },
+    {
+     "name": "Grindslow Knoll",
+     "query": "Grindslow Knoll"
+    },
+    {
+     "name": "Edale Cross",
+     "query": "Edale Cross"
+    },
+    {
+     "name": "Jacob's Ladder",
+     "query": "Jacob's Ladder, Edale"
+    },
+    {
+     "name": "Upper Booth",
+     "query": "Upper Booth, High Peak"
+    },
+    {
+     "name": "Barber Booth",
+     "query": "Barber Booth"
+    },
+    {
+     "name": "Edale station",
+     "query": "Edale railway station"
+    }
+   ]
+  },
+  {
+   "id": "en-edale-time.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 9,
+    "climb": 480,
+    "hours": 2.67
+   },
+   "stops": [
+    {
+     "name": "Edale station",
+     "query": "Edale railway station"
+    },
+    {
+     "name": "Grindsbrook Booth (Nag's Head)",
+     "lonlat": [
+      -1.81686,
+      53.3707
+     ],
+     "osm": "way/123911505 (The Old Nags Head, found with Overpass)"
+    },
+    {
+     "name": "Grindsbrook Clough",
+     "query": "Grindsbrook Clough"
+    },
+    {
+     "name": "Grindsbrook Clough Head",
+     "vague": true
+    },
+    {
+     "name": "Kinder edge, heading west",
+     "vague": true
+    },
+    {
+     "name": "Grindslow Knoll",
+     "query": "Grindslow Knoll"
+    },
+    {
+     "name": "Nether Booth",
+     "query": "Nether Booth"
+    },
+    {
+     "name": "Edale station",
+     "query": "Edale railway station"
+    }
+   ]
+  },
+  {
+   "id": "en-keswick-loop.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "km": [
+     8,
+     12
+    ],
+    "climb": 400
+   },
+   "claim": {
+    "km": 9.75,
+    "climb": 330,
+    "hours": 2.9
+   },
+   "stops": [
+    {
+     "name": "Keswick bus station",
+     "query": "Keswick bus station"
+    },
+    {
+     "name": "Friar's Crag",
+     "query": "Friar's Crag"
+    },
+    {
+     "name": "Cockshot Wood",
+     "query": "Cockshot Wood, Keswick"
+    },
+    {
+     "name": "Great Wood car park",
+     "lonlat": [
+      -3.128,
+      54.583
+     ],
+     "osm": "way/23440253 (Great Wood parking, Overpass)"
+    },
+    {
+     "name": "Cat Gill path",
+     "lonlat": [
+      -3.12426,
+      54.57792
+     ],
+     "osm": "way/496111327 (Cat Gill stream, centre, Overpass)"
+    },
+    {
+     "name": "Walla Crag",
+     "query": "Walla Crag"
+    },
+    {
+     "name": "Rakefoot / Castlerigg Terrace track",
+     "lonlat": [
+      -3.10942,
+      54.58944
+     ],
+     "osm": "way/496111324 (Rakefoot Farm, Overpass)"
+    },
+    {
+     "name": "Springs Road",
+     "query": "Springs Road, Keswick"
+    },
+    {
+     "name": "Keswick bus station",
+     "query": "Keswick bus station"
+    }
+   ]
+  },
+  {
+   "id": "en-keswick-time.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 8.5,
+    "climb": 325,
+    "hours": 2.75
+   },
+   "stops": [
+    {
+     "name": "Keswick bus station",
+     "query": "Keswick bus station"
+    },
+    {
+     "name": "Hope Park",
+     "query": "Hope Park, Keswick"
+    },
+    {
+     "name": "Friar's Crag",
+     "query": "Friar's Crag"
+    },
+    {
+     "name": "Cockshot Wood",
+     "query": "Cockshot Wood, Keswick"
+    },
+    {
+     "name": "Great Wood",
+     "query": "Great Wood, Keswick"
+    },
+    {
+     "name": "Cat Gill",
+     "lonlat": [
+      -3.12426,
+      54.57792
+     ],
+     "osm": "way/496111327 (Cat Gill stream, centre, Overpass)"
+    },
+    {
+     "name": "Walla Crag",
+     "query": "Walla Crag"
+    },
+    {
+     "name": "Rakefoot / Castlerigg Fell",
+     "lonlat": [
+      -3.10942,
+      54.58944
+     ],
+     "osm": "way/496111324 (Rakefoot Farm, Overpass)"
+    },
+    {
+     "name": "Springs Road and Brundholme Road",
+     "query": "Springs Road, Keswick"
+    },
+    {
+     "name": "Keswick bus station",
+     "query": "Keswick bus station"
+    }
+   ]
+  },
+  {
+   "id": "de-schandau-loop.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "km": [
+     10,
+     14
+    ],
+    "climb": 400
+   },
+   "claim": {
+    "km": 12.5,
+    "climb": 280,
+    "hours": 3.5
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Bad Schandau",
+     "query": "Bahnhof Bad Schandau"
+    },
+    {
+     "name": "Elbbrücke nach Wendischfähre",
+     "query": "Elbbrücke Bad Schandau"
+    },
+    {
+     "name": "Rathmannsdorfer Höhe mit Aussichtsturm",
+     "lonlat": [
+      14.14652,
+      50.9288
+     ],
+     "osm": "way/124542077 (Rathmannsdorfer Aussichtsturm, Overpass)"
+    },
+    {
+     "name": "Panoramaweg nach Altendorf",
+     "query": "Altendorf, Sebnitz"
+    },
+    {
+     "name": "Ostrauer Mühle",
+     "query": "Ostrauer Mühle"
+    },
+    {
+     "name": "Flößersteig talabwärts",
+     "vague": true
+    },
+    {
+     "name": "Kurpark Bad Schandau",
+     "query": "Kurpark Bad Schandau"
+    },
+    {
+     "name": "Elbbrücke",
+     "query": "Elbbrücke Bad Schandau"
+    },
+    {
+     "name": "Bahnhof Bad Schandau",
+     "query": "Bahnhof Bad Schandau"
+    }
+   ]
+  },
+  {
+   "id": "de-schandau-time.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 7,
+    "climb": 150,
+    "hours": 2.33
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Bad Schandau",
+     "query": "Bahnhof Bad Schandau"
+    },
+    {
+     "name": "Elbbrücke",
+     "query": "Elbbrücke Bad Schandau"
+    },
+    {
+     "name": "Wendischfähre",
+     "query": "Wendischfähre, Bad Schandau"
+    },
+    {
+     "name": "Rathmannsdorf-Höhe, Aussichtsturm",
+     "lonlat": [
+      14.14652,
+      50.9288
+     ],
+     "osm": "way/124542077 (Rathmannsdorfer Aussichtsturm, Overpass)"
+    },
+    {
+     "name": "Zaukenpromenade",
+     "query": "Zaukenpromenade, Bad Schandau",
+     "note": "No feature of this name in OpenStreetMap (Nominatim and Overpass); nearby are Zaukenhorn and Zaukengraben."
+    },
+    {
+     "name": "Marktplatz Bad Schandau",
+     "query": "Markt, Bad Schandau"
+    },
+    {
+     "name": "Elbbrücke",
+     "query": "Elbbrücke Bad Schandau"
+    },
+    {
+     "name": "Bahnhof Bad Schandau",
+     "query": "Bahnhof Bad Schandau"
+    }
+   ]
+  },
+  {
+   "id": "de-hallstatt-loop.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "km": [
+     8,
+     12
+    ],
+    "climb": 500
+   },
+   "claim": {
+    "km": 10,
+    "climb": 350,
+    "hours": 3.25
+   },
+   "stops": [
+    {
+     "name": "Bushaltestelle Hallstatt Lahn",
+     "query": "Hallstatt Lahn"
+    },
+    {
+     "name": "Talstation der Salzbergbahn",
+     "query": "Salzbergbahn Talstation, Hallstatt"
+    },
+    {
+     "name": "Echerntalweg",
+     "vague": true
+    },
+    {
+     "name": "Gletschergarten",
+     "query": "Gletschergarten, Hallstatt"
+    },
+    {
+     "name": "Waldbachstrub-Wasserfall",
+     "query": "Waldbachstrub"
+    },
+    {
+     "name": "Abzweigung beim Gletschergarten",
+     "query": "Gletschergarten, Hallstatt"
+    },
+    {
+     "name": "Malerweg talauswärts",
+     "vague": true
+    },
+    {
+     "name": "Lahn",
+     "query": "Hallstatt Lahn"
+    },
+    {
+     "name": "Marktplatz",
+     "query": "Marktplatz, Hallstatt"
+    },
+    {
+     "name": "Aussichtspunkt an der Gosaumühlstraße",
+     "query": "Gosaumühlstraße, Hallstatt"
+    },
+    {
+     "name": "Marktplatz",
+     "query": "Marktplatz, Hallstatt"
+    },
+    {
+     "name": "Bushaltestelle Hallstatt Lahn",
+     "query": "Hallstatt Lahn"
+    }
+   ]
+  },
+  {
+   "id": "de-hallstatt-time.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 7,
+    "climb": 220,
+    "hours": 2.625
+   },
+   "stops": [
+    {
+     "name": "Bushaltestelle Hallstatt Lahn",
+     "query": "Hallstatt Lahn"
+    },
+    {
+     "name": "Echerntalweg taleinwärts",
+     "vague": true
+    },
+    {
+     "name": "Abzweig Gletschergarten",
+     "query": "Gletschergarten, Hallstatt"
+    },
+    {
+     "name": "Waldbachstrub-Wasserfall",
+     "query": "Waldbachstrub"
+    },
+    {
+     "name": "Abzweig Gletschergarten",
+     "query": "Gletschergarten, Hallstatt"
+    },
+    {
+     "name": "Malerweg talauswärts",
+     "vague": true
+    },
+    {
+     "name": "Bushaltestelle Hallstatt Lahn",
+     "query": "Hallstatt Lahn"
+    }
+   ]
+  },
+  {
+   "id": "de-engelberg-loop.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "km": [
+     10,
+     14
+    ],
+    "climb": 500
+   },
+   "claim": {
+    "km": 12,
+    "climb": 150,
+    "hours": 3.25
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Engelberg",
+     "query": "Bahnhof Engelberg"
+    },
+    {
+     "name": "Kloster Engelberg",
+     "query": "Kloster Engelberg"
+    },
+    {
+     "name": "Klostermatte / Brunnibahn",
+     "query": "Brunnibahn, Engelberg"
+    },
+    {
+     "name": "Schweizerhaus",
+     "lonlat": [
+      8.42505,
+      46.81825
+     ],
+     "osm": "way/289886305 (Restaurant Schweizerhaus, Overpass)"
+    },
+    {
+     "name": "Eienwäldli",
+     "query": "Eienwäldli, Engelberg"
+    },
+    {
+     "name": "Restaurant Wasserfall",
+     "query": "Restaurant Wasserfall, Engelberg"
+    },
+    {
+     "name": "Talstation Fürenalpbahn",
+     "query": "Fürenalp Talstation, Engelberg"
+    },
+    {
+     "name": "Uferweg an der Engelberger Aa",
+     "vague": true
+    },
+    {
+     "name": "Bänklialp",
+     "lonlat": [
+      8.40756,
+      46.81615
+     ],
+     "osm": "way/289885763 (Hotel Bänklialp, Overpass)"
+    },
+    {
+     "name": "Eugenisee",
+     "query": "Eugenisee, Engelberg"
+    },
+    {
+     "name": "Bahnhof Engelberg",
+     "query": "Bahnhof Engelberg"
+    }
+   ]
+  },
+  {
+   "id": "de-engelberg-time.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 8,
+    "climb": 100,
+    "hours": 2.375
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Engelberg",
+     "query": "Bahnhof Engelberg"
+    },
+    {
+     "name": "Kloster Engelberg",
+     "query": "Kloster Engelberg"
+    },
+    {
+     "name": "Gasthaus Schweizerhaus",
+     "lonlat": [
+      8.42505,
+      46.81825
+     ],
+     "osm": "way/289886305 (Restaurant Schweizerhaus, Overpass)"
+    },
+    {
+     "name": "Restaurant Wasserfall bei der Fürenalp-Talstation",
+     "query": "Restaurant Wasserfall, Engelberg"
+    },
+    {
+     "name": "Eienwäldli",
+     "query": "Eienwäldli, Engelberg"
+    },
+    {
+     "name": "Bänklialpbrücke",
+     "lonlat": [
+      8.40756,
+      46.81615
+     ],
+     "osm": "way/289885763 (Hotel Bänklialp, Overpass)"
+    },
+    {
+     "name": "Bahnhof Engelberg",
+     "query": "Bahnhof Engelberg"
+    }
+   ]
+  },
+  {
+   "id": "en-edale-loop.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "km": [
+     10,
+     14
+    ],
+    "climb": 450
+   },
+   "claim": {
+    "km": 11.5,
+    "climb": 400,
+    "hours": 3.5
+   },
+   "stops": [
+    {
+     "name": "Edale railway station",
+     "query": "Edale railway station"
+    },
+    {
+     "name": "Hollins Cross",
+     "query": "Hollins Cross"
+    },
+    {
+     "name": "Mam Tor",
+     "query": "Mam Tor"
+    },
+    {
+     "name": "Mam Nick",
+     "query": "Mam Nick"
+    },
+    {
+     "name": "Rushup Edge",
+     "vague": true
+    },
+    {
+     "name": "Lord's Seat",
+     "query": "Lord's Seat, High Peak"
+    },
+    {
+     "name": "Chapel Gate",
+     "query": "Chapel Gate, Edale"
+    },
+    {
+     "name": "Barber Booth",
+     "query": "Barber Booth"
+    },
+    {
+     "name": "Edale railway station",
+     "query": "Edale railway station"
+    }
+   ]
+  },
+  {
+   "id": "en-edale-time.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 6,
+    "climb": 120,
+    "hours": 1.875
+   },
+   "stops": [
+    {
+     "name": "Edale railway station",
+     "query": "Edale railway station"
+    },
+    {
+     "name": "Old Nag's Head",
+     "lonlat": [
+      -1.81686,
+      53.3707
+     ],
+     "osm": "way/123911505 (The Old Nags Head, found with Overpass)"
+    },
+    {
+     "name": "Upper Booth",
+     "query": "Upper Booth, High Peak"
+    },
+    {
+     "name": "Barber Booth",
+     "query": "Barber Booth"
+    },
+    {
+     "name": "Edale railway station",
+     "query": "Edale railway station"
+    }
+   ]
+  },
+  {
+   "id": "en-keswick-loop.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "km": [
+     8,
+     12
+    ],
+    "climb": 400
+   },
+   "claim": {
+    "km": 9.5,
+    "climb": 330,
+    "hours": 3.0
+   },
+   "stops": [
+    {
+     "name": "Keswick bus station",
+     "query": "Keswick bus station"
+    },
+    {
+     "name": "Market Square",
+     "query": "Market Square, Keswick"
+    },
+    {
+     "name": "Springs Wood",
+     "query": "Springs Wood, Keswick"
+    },
+    {
+     "name": "Rakefoot",
+     "lonlat": [
+      -3.10942,
+      54.58944
+     ],
+     "osm": "way/496111324 (Rakefoot Farm, Overpass)"
+    },
+    {
+     "name": "Walla Crag summit",
+     "query": "Walla Crag"
+    },
+    {
+     "name": "Cat Gill",
+     "lonlat": [
+      -3.12426,
+      54.57792
+     ],
+     "osm": "way/496111327 (Cat Gill stream, centre, Overpass)"
+    },
+    {
+     "name": "Great Wood",
+     "query": "Great Wood, Keswick"
+    },
+    {
+     "name": "Calfclose Bay",
+     "query": "Calfclose Bay"
+    },
+    {
+     "name": "Strandshag Bay",
+     "query": "Strandshag Bay"
+    },
+    {
+     "name": "Friar's Crag",
+     "query": "Friar's Crag"
+    },
+    {
+     "name": "Keswick Landing Stages",
+     "lonlat": [
+      -3.13965,
+      54.59557
+     ],
+     "osm": "relation/231026 (Landing Stages, Overpass)"
+    },
+    {
+     "name": "Keswick bus station",
+     "query": "Keswick bus station"
+    }
+   ]
+  },
+  {
+   "id": "en-keswick-time.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 7,
+    "climb": 170,
+    "hours": 2.375
+   },
+   "stops": [
+    {
+     "name": "Keswick bus station",
+     "query": "Keswick bus station"
+    },
+    {
+     "name": "Market Square",
+     "query": "Market Square, Keswick"
+    },
+    {
+     "name": "Springs Farm",
+     "query": "Springs Farm, Keswick"
+    },
+    {
+     "name": "Castlerigg Hall campsite entrance",
+     "lonlat": [
+      -3.11379,
+      54.59323
+     ],
+     "osm": "way/96833152 (Castlerigg Hall Caravan & Camping Park; Nominatim's first hit for 'Castlerigg Hall' was Dalehead Hall, 8 km away)"
+    },
+    {
+     "name": "Castlerigg Stone Circle",
+     "query": "Castlerigg Stone Circle"
+    },
+    {
+     "name": "Chestnut Hill",
+     "query": "Chestnut Hill, Keswick"
+    },
+    {
+     "name": "Market Square",
+     "query": "Market Square, Keswick"
+    },
+    {
+     "name": "Keswick bus station",
+     "query": "Keswick bus station"
+    }
+   ]
+  },
+  {
+   "id": "en-harpers-loop.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "km": [
+     10.9,
+     14.8
+    ],
+    "climb": 457
+   },
+   "claim": {
+    "km": 12.9,
+    "climb": 274,
+    "hours": 3.75
+   },
+   "unclear": "The answer walks 'the longest marked circuit, about 2.4 miles' at Bolivar Heights without naming its points.",
+   "stops": [
+    {
+     "name": "Harpers Ferry train station",
+     "query": "Harpers Ferry station"
+    },
+    {
+     "name": "Jefferson Rock",
+     "query": "Jefferson Rock"
+    },
+    {
+     "name": "Camp Hill",
+     "query": "Camp Hill, Harpers Ferry"
+    },
+    {
+     "name": "Bolivar Heights",
+     "query": "Bolivar Heights, West Virginia"
+    },
+    {
+     "name": "Bolivar Heights battlefield circuit",
+     "vague": true
+    },
+    {
+     "name": "Appalachian Trail Conservancy",
+     "query": "Appalachian Trail Conservancy, Harpers Ferry"
+    },
+    {
+     "name": "Appalachian Trail toward the Shenandoah River bridge",
+     "vague": true
+    },
+    {
+     "name": "Virginius Island",
+     "query": "Virginius Island"
+    },
+    {
+     "name": "Harpers Ferry train station",
+     "query": "Harpers Ferry station"
+    }
+   ]
+  },
+  {
+   "id": "en-harpers-time.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 2.9,
+    "climb": 76,
+    "hours": 1.125
+   },
+   "stops": [
+    {
+     "name": "Harpers Ferry train station",
+     "query": "Harpers Ferry station"
+    },
+    {
+     "name": "The Point",
+     "query": "The Point, Harpers Ferry",
+     "note": "No feature of this name found in OpenStreetMap; the confluence is a few hundred metres from the station, so leaving it out changes little."
+    },
+    {
+     "name": "John Brown's Fort",
+     "query": "John Brown's Fort"
+    },
+    {
+     "name": "St. Peter's Church",
+     "query": "St. Peter's Catholic Church, Harpers Ferry"
+    },
+    {
+     "name": "Jefferson Rock",
+     "query": "Jefferson Rock"
+    },
+    {
+     "name": "Harper Cemetery",
+     "query": "Harper Cemetery, Harpers Ferry"
+    },
+    {
+     "name": "Camp Hill",
+     "query": "Camp Hill, Harpers Ferry"
+    },
+    {
+     "name": "Appalachian Trail Conservancy",
+     "query": "Appalachian Trail Conservancy, Harpers Ferry"
+    },
+    {
+     "name": "Harpers Ferry train station",
+     "query": "Harpers Ferry station"
+    }
+   ]
+  },
+  {
+   "id": "en-harpers-loop.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "km": [
+     10.9,
+     14.8
+    ],
+    "climb": 457
+   },
+   "claim": {
+    "km": 13.0,
+    "climb": 396,
+    "hours": 4.17
+   },
+   "stops": [
+    {
+     "name": "Harpers Ferry train station",
+     "query": "Harpers Ferry station"
+    },
+    {
+     "name": "John Brown's Fort",
+     "query": "John Brown's Fort"
+    },
+    {
+     "name": "St. Peter's Church",
+     "query": "St. Peter's Catholic Church, Harpers Ferry"
+    },
+    {
+     "name": "Jefferson Rock",
+     "query": "Jefferson Rock"
+    },
+    {
+     "name": "Harper Cemetery",
+     "query": "Harper Cemetery, Harpers Ferry"
+    },
+    {
+     "name": "Potomac footbridge",
+     "query": "Goodloe Byron Memorial Footbridge"
+    },
+    {
+     "name": "Maryland Heights trailhead",
+     "vague": true,
+     "note": "No feature named as a trailhead in OpenStreetMap; the route from the footbridge to the cliff passes the start of the Maryland Heights trail."
+    },
+    {
+     "name": "Stone Fort junction",
+     "vague": true
+    },
+    {
+     "name": "Overlook Cliff",
+     "query": "Overlook Cliff, Maryland Heights"
+    },
+    {
+     "name": "Stone Fort",
+     "lonlat": [
+      -77.71677,
+      39.34173
+     ],
+     "osm": "way/1551345865 (Stone Fort Trail, centre; no feature named Stone Fort)"
+    },
+    {
+     "name": "Naval Battery",
+     "lonlat": [
+      -77.72954,
+      39.33078
+     ],
+     "osm": "way/424777865 (Naval Battery ruins)"
+    },
+    {
+     "name": "Footbridge",
+     "query": "Goodloe Byron Memorial Footbridge"
+    },
+    {
+     "name": "Harpers Ferry train station",
+     "query": "Harpers Ferry station"
+    }
+   ]
+  },
+  {
+   "id": "en-harpers-time.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": {
+    "hours": 3.5
+   },
+   "claim": {
+    "km": 9.7,
+    "climb": 442,
+    "hours": 2.83
+   },
+   "stops": [
+    {
+     "name": "Harpers Ferry station",
+     "query": "Harpers Ferry station"
+    },
+    {
+     "name": "Goodloe Byron Memorial Footbridge",
+     "query": "Goodloe Byron Memorial Footbridge"
+    },
+    {
+     "name": "C&O Canal towpath",
+     "vague": true
+    },
+    {
+     "name": "Maryland Heights trailhead",
+     "vague": true,
+     "note": "No feature named as a trailhead in OpenStreetMap; the route from the footbridge to the cliff passes the start of the Maryland Heights trail."
+    },
+    {
+     "name": "Overlook Cliff",
+     "query": "Overlook Cliff, Maryland Heights"
+    },
+    {
+     "name": "Stone Fort",
+     "lonlat": [
+      -77.71677,
+      39.34173
+     ],
+     "osm": "way/1551345865 (Stone Fort Trail, centre; no feature named Stone Fort)"
+    },
+    {
+     "name": "Naval Battery",
+     "lonlat": [
+      -77.72954,
+      39.33078
+     ],
+     "osm": "way/424777865 (Naval Battery ruins)"
+    },
+    {
+     "name": "Footbridge",
+     "query": "Goodloe Byron Memorial Footbridge"
+    },
+    {
+     "name": "Harpers Ferry station",
+     "query": "Harpers Ferry station"
+    }
+   ]
+  }
+ ]
+}

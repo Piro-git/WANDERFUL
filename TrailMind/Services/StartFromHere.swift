@@ -105,6 +105,8 @@ protocol CurrentLocationProviding: AnyObject {
 
 @MainActor
 final class CoreLocationCurrentLocationService: NSObject, CurrentLocationProviding {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
     private var activeLookupID: UUID?
     private var manager: CLLocationManager?
     private var locationWaiter: CheckedContinuation<CLLocation, Error>?

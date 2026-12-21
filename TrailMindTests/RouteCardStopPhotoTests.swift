@@ -15,6 +15,16 @@ final class RouteCardStopPhotoTests: XCTestCase {
         RouteCardImageURLProtocol.neverRespond = false
     }
 
+    func testPermissionOffPreventsDownloadsFromStoredImageReferences() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RouteCardImageURLProtocol.self]
+        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config),
+                                                allowsOnlinePhotos: { false })
+        let result = await service.load(stops: [stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)])
+        XCTAssertNil(result)
+        XCTAssertEqual(RouteCardImageURLProtocol.requestCount, 0)
+    }
+
     func testOversizedAndWrongTypeResponsesKeepMapFallback() async {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RouteCardImageURLProtocol.self]
@@ -24,7 +34,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
         ] {
             RouteCardImageURLProtocol.headers = headers
             RouteCardImageURLProtocol.responseData = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { _ in }
-            let service = RouteCardStopPhotoService(session: URLSession(configuration: config))
+            let service = RouteCardStopPhotoService(session: URLSession(configuration: config), allowsOnlinePhotos: { true })
             let result = await service.load(stops: [stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)])
             XCTAssertNil(result)
         }
@@ -33,7 +43,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
     func testOfflineAndHTTPFailureKeepMapFallbackAndAreRetried() async {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RouteCardImageURLProtocol.self]
-        let service = RouteCardStopPhotoService(session: URLSession(configuration: config))
+        let service = RouteCardStopPhotoService(session: URLSession(configuration: config), allowsOnlinePhotos: { true })
         let stops = [stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)]
         RouteCardImageURLProtocol.failure = URLError(.notConnectedToInternet)
         let offline = await service.load(stops: stops)
@@ -89,7 +99,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
         RouteCardImageURLProtocol.responseData = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { _ in }
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RouteCardImageURLProtocol.self]
-        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config))
+        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config), allowsOnlinePhotos: { true })
         let gallery = await service.loadGallery(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path, includesNearby: false)
         XCTAssertEqual(gallery.map(\.placeName), [accepted.name])
         XCTAssertEqual(gallery.first?.photo.sourceURL, accepted.photo?.sourceURL)
@@ -150,7 +160,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
         protocolClass.requestCount = 0
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [protocolClass]
-        let service = RouteCardStopPhotoService(session: URLSession(configuration: config))
+        let service = RouteCardStopPhotoService(session: URLSession(configuration: config), allowsOnlinePhotos: { true })
         let first = stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)
         let second = stop(id: "osm:node:8", latitude: 53.2, longitude: 10.4)
 
@@ -165,7 +175,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
         RouteCardImageURLProtocol.responseData = Data("invalid image".utf8)
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RouteCardImageURLProtocol.self]
-        let service = RouteCardStopPhotoService(session: URLSession(configuration: config))
+        let service = RouteCardStopPhotoService(session: URLSession(configuration: config), allowsOnlinePhotos: { true })
 
         let result = await service.load(stops: [stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)])
         XCTAssertNil(result)
@@ -342,7 +352,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
         config.protocolClasses = [RouteCardImageURLProtocol.self]
         RouteCardImageURLProtocol.responseData = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { _ in }
         RouteCardImageURLProtocol.delay = { _ in 0.3 }
-        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config))
+        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config), allowsOnlinePhotos: { true })
         let stops = [stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)]
         async let first = service.loadGallery(stops: stops, path: [], includesNearby: false)
         async let second = service.loadGallery(stops: stops, path: [], includesNearby: false)
@@ -358,7 +368,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
         config.protocolClasses = [RouteCardImageURLProtocol.self]
         RouteCardImageURLProtocol.responseData = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { _ in }
         RouteCardImageURLProtocol.delay = { $0.url?.path.contains("Example.jpg") == true ? 1.5 : 0.05 }
-        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config))
+        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config), allowsOnlinePhotos: { true })
         let shared = stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)
         let otherPhoto = DynamicResearchStop.Photo(
             url: URL(string: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Other.jpg/480px-Other.jpg")!,
@@ -381,7 +391,7 @@ final class RouteCardStopPhotoTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RouteCardImageURLProtocol.self]
         RouteCardImageURLProtocol.neverRespond = true
-        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config))
+        let service = RouteCardStopPhotoService(nearbySearch: nil, session: URLSession(configuration: config), allowsOnlinePhotos: { true })
         let stops = [stop(id: "osm:node:7", latitude: 53.2, longitude: 10.4)]
         var updates = 0
         let task = Task { await service.loadGalleryUpdates(stops: stops, path: [], includesNearby: false) { _ in updates += 1 } }
@@ -426,9 +436,9 @@ final class RouteCardStopPhotoTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [RouteCardImageURLProtocol.self]
         let session = URLSession(configuration: config)
-        let service = RouteCardStopPhotoService(resolver: WikimediaCommonsPhotoResolver(session: session),
-            nearbySearch: includesNearby ? WikimediaCommonsNearbyPhotoSearch(session: session, retryDelays: []) : nil,
-            session: session)
+        let service = RouteCardStopPhotoService(resolver: WikimediaCommonsPhotoResolver(session: session, allowsOnlinePhotos: { true }),
+            nearbySearch: includesNearby ? WikimediaCommonsNearbyPhotoSearch(session: session, retryDelays: [], allowsOnlinePhotos: { true }) : nil,
+            session: session, allowsOnlinePhotos: { true })
         let stops = media.enumerated().map { index, item in
             let base = stop(id: "osm:node:\(index + 7)", latitude: 53.2, longitude: 10.4)
             return DynamicResearchStop(id: base.id, name: item.0, category: "viewpoint", wikidataId: nil,

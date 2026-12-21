@@ -111,6 +111,11 @@ struct TrailMindApp: App {
             .environment(routeAccess)
             .environment(languageController)
             .environment(\.locale, languageController.language.locale)
+            #if canImport(SuperwallKit)
+            .onChange(of: languageController.language) { _, language in
+                SuperwallConfiguration.updateLanguage(language)
+            }
+            #endif
             .tint(theme.forestBright)
             #if DEBUG && (WANDERFUL_PRIVATE_OWNER || WANDERFUL_PRIVATE_RESEARCH_OWNER)
             .task {

@@ -371,7 +371,7 @@ function productionEnv(overrides = {}) {
     APP_ATTEST_CONTROL_ROLE: "app_pruner",
     APP_ATTEST_OPERATOR_ROLE: "app_operator",
     APP_ATTEST_APP_ID_PREFIX: "ABCDE12345",
-    APP_ATTEST_BUNDLE_ID: "com.trailmind.app",
+    APP_ATTEST_BUNDLE_ID: "app.getwanderful.ios",
     APP_ATTEST_ENVIRONMENT: "production",
     APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES: "3",
     APP_ATTEST_ALLOWED_BUNDLE_VERSIONS: "1",

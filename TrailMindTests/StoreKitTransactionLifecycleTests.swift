@@ -29,6 +29,7 @@ final class StoreKitTransactionLifecycleTests: XCTestCase {
         XCTAssertTrue(unfinishedAfterPurchase.isEmpty)
 
         try session.expireSubscription(productIdentifier: weeklyProductIdentifier)
+        try await waitForStoreKitExpiration(of: purchased)
         await store.reload()
 
         XCTAssertFalse(store.hasPremiumAccess)
@@ -61,6 +62,34 @@ final class StoreKitTransactionLifecycleTests: XCTestCase {
         let unfinishedAfterRevocation = await unfinishedTransactionIDs()
         XCTAssertTrue(unfinishedAfterRevocation.isEmpty)
         #endif
+    }
+
+    // SKTestSession can finish mutating the local catalog before StoreKit's
+    // async sequences reflect the change. Verify the fixture independently,
+    // then allow the app exactly one reload to remove access.
+    private func waitForStoreKitExpiration(of purchase: Transaction) async throws {
+        let products = try await Product.products(for: [purchase.productID])
+        let subscription = try XCTUnwrap(products.first?.subscription)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+        repeat {
+            let statuses = try await subscription.status
+            let expired = statuses.contains { status in
+                guard status.state == .expired, case let .verified(transaction) = status.transaction else { return false }
+                return transaction.originalID == purchase.originalID
+            }
+            if expired {
+                var entitled = false
+                for await result in Transaction.currentEntitlements {
+                    if case let .verified(transaction) = result, transaction.originalID == purchase.originalID {
+                        entitled = true
+                        break
+                    }
+                }
+                if !entitled { return }
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        } while ContinuousClock.now < deadline
+        XCTFail("StoreKit did not report the test purchase as expired and remove it from current entitlements.")
     }
 
     private var premiumConfiguration: WanderfulPremiumConfiguration {

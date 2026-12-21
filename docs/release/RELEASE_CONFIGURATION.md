@@ -1,6 +1,8 @@
 # TrailMind release configuration
 
-Status: closed-beta configuration decision with external gates
+> Historical closed-beta settings. For the Wanderful V1 submission use the
+> [launch scope](LAUNCH_V1_SCOPE_2026-11.md), [submission pack](APP_STORE_SUBMISSION_V1.md)
+> and [release contract](../../scripts/release-contract.json).
 Evidence date: 2026-07-17 (intent-parser and location rows corrected against a Release build on 2026-10-26)
 
 ## Declared beta surface

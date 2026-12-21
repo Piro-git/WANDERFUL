@@ -1,7 +1,17 @@
 # App Store submission pack — Wanderful V1
 
-Status: **ready-to-paste draft for owner review. Nothing has been entered in App Store
-Connect.** Written 2026-12-05 against `main` @ `876927d`.
+**Draft updated 2026-12-16.** Verify the final TestFlight build and the active
+Superwall campaign before using these notes. The checked-in build still has
+planning and subscriptions disabled. Paywall 302366 version 4 is private. The
+campaign is disabled and points at the older paywall. Do not submit
+the checked-in defaults or present a rehearsal as a live test.
+
+Apple registered the explicit bundle ID `app.getwanderful.ios` for Wanderful on
+2026-12-16. A separate API read confirmed In-App Purchase and no store record.
+The former candidate `com.trailmind.app` was unavailable. The subscription
+product IDs in section 1 are independent and remain unchanged. Set the same
+registered bundle ID in the production App Attest configuration and verify
+the App ID prefix against the signed build before admitting public traffic.
 
 This file replaces these older drafts (they stay in the repository as history):
 `APP_STORE_METADATA_AND_TRACEABILITY.md`, `STORE_COPY_2026-09-15.md`,
@@ -12,10 +22,10 @@ This file replaces these older drafts (they stay in the repository as history):
 
 Rules for using this pack:
 
-- The code is the authority. Every claim below was checked against the source on the
-  date above. Re-check a claim if the feature changed before you submit.
+- Check each claim against the final build and enabled services before submission.
 - Use only text for features that are **on in the submitted build**. Route weather
-  is off at launch (`ROUTE_WEATHER_ENABLED = false`), so nothing here offers weather as a feature.
+  is planned for V1 and currently off (`ROUTE_WEATHER_ENABLED = false`). Leave it out
+  of the listing until the paid capability and device checks in section 8 pass.
 - Do not claim worldwide coverage, verified safety, water, legal camping or scenic
   quality. Routes are planning aids.
 - Do not put a personal name or email into App Store Connect fields that this pack
@@ -25,10 +35,10 @@ Rules for using this pack:
 
 | Fact | Where it is in the code | Status |
 | --- | --- | --- |
-| Display name "Wanderful", bundle `com.trailmind.app`, version 1.0 (1), iPhone only, portrait, iOS 26.0+ | `Configuration/Production.xcconfig`, `scripts/release-contract.json` | Confirmed |
+| Display name "Wanderful", bundle `app.getwanderful.ios`, version 1.0 (1), iPhone only, portrait, iOS 26.0+ | `Configuration/Production.xcconfig`, `scripts/release-contract.json` | Confirmed |
 | Hike, trail run and bike planning; loop, A→B and multi-day route types | `TrailMind/Views/Home/HomeView.swift` (`kinds: [.loop, .pointToPoint, .multiDay]`), "Day by day" in `TrailMind/Views/Route/RouteDetailView.swift` | Confirmed |
 | Typed or spoken request goes to the Wanderful backend; Gemini reads it; GraphHopper calculates the path | `TrailMind/Services/OnlinePlanningConsent.swift` (consent copy names Google Gemini, research services, GraphHopper) | Confirmed in source; needs `PRODUCTION_RESEARCH_ENABLED` and a backend URL in Release (see Open questions) |
-| One-time consent before the first online request | `OnlinePlanningConsent` + `OnlinePlanningConsentCard` in `TrailMind/Views/Home/PlanningComposerParts.swift` | Confirmed |
+| Opt-in before the first online request and again after revocation or a permission version change. Saved routes stay readable. | `OnlinePlanningConsent`, `OnlinePlanningConsentCard`, `RouteDetailView` and the photo services | Confirmed in source |
 | Voice input with Apple Speech (`SFSpeechRecognizer`, server recognition allowed; on-device is **not** forced) | `TrailMind/Services/VoicePlanningService.swift` (`AppleVoiceRecognitionManager`) | Confirmed |
 | Route Guidance with background location, When-In-Use only (no Always) | `UIBackgroundModes = location` and only `NSLocationWhenInUseUsageDescription` in `Configuration/TrailMind-Info.plist` | Confirmed in source; no physical acceptance yet |
 | "Near me / from here" planning uses the device location once | `HomeView.swift` (`.nearMe` → `CoreLocationCurrentLocationService`) | Confirmed |
@@ -45,8 +55,10 @@ Limits (App Store Connect): name 30, subtitle 30, promotional text 170, keywords
 description 4,000 characters. Counts below were made by script. Keyword counts show
 characters and UTF-8 bytes (umlauts are 2 bytes); both are under 100.
 
-Keywords do not repeat words that are already in the name or subtitle (Apple indexes
-those anyway). No competitor names.
+Validate the two localizations with `python3 scripts/app-store-copy.py` from the
+repository root. Add `--output /path/to/new-directory` to export separate plain
+text fields for manual entry. No upload is performed. See Apple’s
+[version fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
 
 ### English (primary language: English (U.S.))
 
@@ -56,9 +68,8 @@ those anyway). No competitor names.
 | Subtitle | `Hikes, runs & rides by voice` | 28 / 30 |
 | Promotional text | `Say or type the hike, trail run or bike ride you have in mind. Wanderful plans real route options on mapped paths, so you can compare them and head out.` | 152 / 170 |
 | Keywords | `hiking,trail,loop,trailrun,bike,cycling,walk,gpx,outdoor,elevation,map,navigation,trek,multiday` | 95 / 100 |
-| What's New | `First release. Describe a hike, trail run or bike ride by voice or text, compare real route options and follow your route with Route Guidance. Your first route is free.` | 168 / 4,000 |
 
-Description — 2,159 / 4,000 characters:
+Description — 2,232 / 4,000 characters:
 
 ```text
 Describe the outdoor day you have in mind, by voice or text. Wanderful reads your request with AI and builds real route options on mapped paths, with distance, estimated time and elevation you can compare before you go.
@@ -66,7 +77,7 @@ Describe the outdoor day you have in mind, by voice or text. Wanderful reads you
 PLAN FROM AN IDEA
 • Hikes, trail runs and bike rides, as a loop or from A to B
 • Multi-day trips, laid out day by day
-• Say it the way you would tell a friend: distance, time, start point and what you would like to see
+• Tell Wanderful where to start, how far or how long to go and what you would like to see
 • Start from where you are or from a place you name
 • Add a Trail Profile with your usual preferences, or plan without one
 
@@ -74,18 +85,18 @@ COMPARE REAL ROUTES
 • Each option on the map, with distance, estimated time and elevation
 • Why an option fits your request, kept apart from the measured route facts
 • Wishes like views or quiet paths are shown as wishes unless map data confirms them
-• Photos of places along the way from Wikimedia Commons
+• Photos from Wikimedia Commons where available
 • A packing list that follows the route
 
 ON THE WAY
-• Route Guidance shows your position and progress, also with the screen locked
+• Follow your position and progress with Route Guidance
 • Save routes on your iPhone or share them as GPX files
 
 PLAN WITH CARE
-Routes are planning aids. They do not guarantee safety, access, scenery or water. AI and source information can be incomplete or wrong. Check signs, weather, trail conditions, closures and local rules before you start. Planning needs an internet connection. Coverage depends on the map and place data available for an area.
+Routes are planning aids. They do not guarantee safety, access, scenery or water. AI and source information can be incomplete or wrong. Check signs, weather, trail conditions, closures and local rules before you start. Wanderful is for adults aged 18 and over. Online planning requires an internet connection and your permission to share your request with the planning services, including Google Gemini. Route availability depends on local map and place data.
 
 WANDERFUL PREMIUM
-Your first route is free, including Route Guidance. From your second route on, opening a route needs Wanderful Premium, an auto-renewing subscription. Choose yearly, with a 7-day free trial for eligible new subscribers, or weekly. The price for your country is shown before you buy. Payment is charged to your Apple Account when you confirm the purchase. The subscription renews automatically unless you cancel it at least 24 hours before the end of the current period. If you cancel during the free trial at least 24 hours before it ends, you are not charged. Manage or cancel it in your Apple Account settings.
+Your first route is free, including Route Guidance. To open other routes, choose a yearly or weekly auto-renewing subscription. Eligible new subscribers can try the yearly plan free for 7 days. The weekly plan has no trial. You’ll see the local price before you subscribe. Apple charges your Apple Account when you confirm, or when your free trial ends. Your subscription renews automatically unless you cancel at least 24 hours before the end of the current period. To avoid a charge after the trial, cancel at least 24 hours before it ends. Manage or cancel in your Apple Account settings.
 
 Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Privacy Policy: https://getwanderful.app/privacy
@@ -99,9 +110,8 @@ Privacy Policy: https://getwanderful.app/privacy
 | Untertitel | `Wandern, Laufen, Radeln` | 23 / 30 |
 | Werbetext | `Sag oder schreib, welche Wanderung, welchen Lauf oder welche Radtour du dir vorstellst. Wanderful plant echte Routen auf kartierten Wegen zum Vergleichen.` | 154 / 170 |
 | Keywords | `wanderung,rundwanderung,trailrunning,fahrrad,radtour,wanderweg,gpx,outdoor,höhenmeter,mehrtägig` | 95 Zeichen / 97 Bytes |
-| Neuerungen | `Erste Version. Beschreib eine Wanderung, einen Lauf oder eine Radtour per Sprache oder Text, vergleiche echte Routen und folge der Routenführung. Deine erste Route ist kostenlos.` | 178 / 4.000 |
 
-Beschreibung — 2.385 / 4.000 Zeichen:
+Beschreibung — 2.484 / 4.000 Zeichen:
 
 ```text
 Beschreib deinen Tag draußen, per Sprache oder Text. Wanderful versteht deinen Wunsch mit KI und baut echte Routen auf kartierten Wegen, mit Länge, geschätzter Zeit und Höhenmetern, die du vor dem Start vergleichen kannst.
@@ -109,7 +119,7 @@ Beschreib deinen Tag draußen, per Sprache oder Text. Wanderful versteht deinen 
 AUS EINER IDEE PLANEN
 • Wanderungen, Trailruns und Radtouren, als Runde oder von A nach B
 • Mehrtägige Touren, Tag für Tag aufgeteilt
-• Sag es so, wie du es jemandem erzählen würdest: Länge, Zeit, Startpunkt und was du sehen möchtest
+• Gib an, wo du starten, wie weit oder wie lange du unterwegs sein und was du sehen möchtest
 • Starte dort, wo du bist, oder an einem Ort deiner Wahl
 • Mit einem Trail-Profil für deine üblichen Vorlieben oder ganz ohne
 
@@ -117,18 +127,18 @@ ECHTE ROUTEN VERGLEICHEN
 • Jede Option auf der Karte, mit Länge, geschätzter Zeit und Höhenmetern
 • Warum eine Option zu deinem Wunsch passt, getrennt von den gemessenen Routendaten
 • Wünsche wie Aussicht oder ruhige Wege bleiben Wünsche, bis Kartendaten sie bestätigen
-• Fotos von Orten entlang der Strecke von Wikimedia Commons
+• Fotos von Wikimedia Commons, soweit verfügbar
 • Eine Packliste, die zur Route passt
 
 UNTERWEGS
-• Die Routenführung zeigt deine Position und deinen Fortschritt, auch bei gesperrtem Bildschirm
+• Behalte mit der Routenführung deine Position und deinen Fortschritt im Blick
 • Routen auf dem iPhone speichern oder als GPX-Datei teilen
 
 MIT BEDACHT PLANEN
-Routen sind eine Planungshilfe. Sie garantieren keine Sicherheit, keinen Zugang, keine Aussicht und kein Wasser. KI und Quellen können unvollständig oder falsch sein. Prüfe vor dem Start Beschilderung, Wetter, Wegzustand, Sperrungen und lokale Regeln. Die Planung braucht eine Internetverbindung. Die Abdeckung hängt von den Karten- und Ortsdaten ab, die für eine Gegend verfügbar sind.
+Routen sind eine Planungshilfe. Sie garantieren keine Sicherheit, keinen Zugang, keine Aussicht und kein Wasser. KI und Quellen können unvollständig oder falsch sein. Prüfe vor dem Start Beschilderung, Wetter, Wegzustand, Sperrungen und lokale Regeln. Wanderful ist für Erwachsene ab 18 Jahren gedacht. Für die Online-Planung brauchst du eine Internetverbindung und musst der Weitergabe deiner Anfrage an die Planungsdienste einschließlich Google Gemini zustimmen. Welche Routen möglich sind, hängt von den verfügbaren Karten- und Ortsdaten ab.
 
 WANDERFUL PREMIUM
-Deine erste Route ist kostenlos, einschließlich Routenführung. Ab der zweiten Route brauchst du zum Öffnen einer Route Wanderful Premium, ein sich automatisch verlängerndes Abo. Wähle jährlich, mit 7 Tagen kostenlosem Test für berechtigte neue Abonnenten, oder wöchentlich. Den Preis für dein Land siehst du vor dem Kauf. Die Zahlung wird bei Bestätigung des Kaufs über deinen Apple Account abgerechnet. Das Abo verlängert sich automatisch, wenn du es nicht mindestens 24 Stunden vor Ende des laufenden Zeitraums kündigst. Wenn du im kostenlosen Test mindestens 24 Stunden vor dessen Ende kündigst, zahlst du nichts. Verwalten und kündigen kannst du das Abo in den Einstellungen deines Apple Accounts.
+Deine erste Route ist kostenlos, einschließlich Routenführung. Für weitere Routen wählst du ein Jahres- oder Wochenabo mit automatischer Verlängerung. Berechtigte Neukunden können das Jahresabo 7 Tage kostenlos testen. Das Wochenabo hat keine Testphase. Den Preis siehst du vor dem Kauf. Apple belastet deinen Apple Account bei der Bestätigung oder am Ende der kostenlosen Testphase. Dein Abo verlängert sich automatisch, wenn du es nicht mindestens 24 Stunden vor Ablauf des aktuellen Zeitraums kündigst. Kündige spätestens 24 Stunden vor Ende der Testphase, um eine Belastung zu vermeiden. Du kannst dein Abo in den Einstellungen deines Apple Accounts verwalten oder kündigen.
 
 Nutzungsbedingungen: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Datenschutz: https://getwanderful.app/datenschutz
@@ -136,8 +146,7 @@ Datenschutz: https://getwanderful.app/datenschutz
 
 ### Notes on the text
 
-- **What's New:** App Store Connect does not show this field for an app's first
-  version. Keep the text for the in-app or marketing use, or for 1.0.1.
+- Leave What’s New out of the first release. Write it for the first update.
 - **Prices are not written in the description.** The German description also serves
   Austria and Switzerland (CHF), so a fixed "USD 39.99" would be wrong in some
   storefronts. The price, period and trial appear in the paywall and Apple's purchase
@@ -148,11 +157,8 @@ Datenschutz: https://getwanderful.app/datenschutz
   Wikimedia Commons photos (`WikimediaCommonsPhotoResolver.swift`), packing list
   (`TrailMind/Views/Preparation/HikePreparationView.swift`), GPX (`GPXExporter.swift`),
   wishes shown as wishes (`PlanningViews.swift:943`, `HikingProfileViews.swift:124`),
-  background guidance (`UIBackgroundModes`). "Also with the screen locked" still needs
-  the physical-device acceptance listed in `LAUNCH_V1_SCOPE_2026-11.md`.
-- Once route weather is on in a later build, add under COMPARE REAL ROUTES:
-  EN `• Hour-by-hour weather along the route for your start time, with sunset` /
-  DE `• Wetter Stunde für Stunde entlang der Route zu deiner Startzeit, mit Sonnenuntergang`.
+  background guidance (`UIBackgroundModes`). Verify guidance on a physical iPhone
+  and the availability of photos and packing lists on the launch service.
 
 ### URLs
 
@@ -164,8 +170,42 @@ Datenschutz: https://getwanderful.app/datenschutz
 | Terms of Use (EULA) | Apple standard EULA — leave the custom EULA field empty in App Store Connect | same |
 | Copyright | `2026 <copyright holder>` | same |
 
-Open each URL in a private browser window before submitting. All four pages exist in
-`wanderful-landing-trail-buddy/site/`; this pack did not check the live site.
+Check all destinations without signing in after deploying and again immediately
+before submission. Confirm language, contact details, redirects and policy content.
+The optional marketing URLs currently lead to a prelaunch waitlist. Leave those
+fields empty until the pages reflect release availability.
+
+### Subscription fields
+
+Use one `Wanderful Premium` group in both languages and the same subscription
+level (1) for both durations. Both grant `wanderful_premium`. The intended prices
+are 39.99 yearly and 5.99 weekly in USD and EUR, subject to the selected storefront
+price points. Set a one-week introductory free trial on the annual product only.
+The customer’s real price and eligibility come from the App Store.
+
+| Locale | Product ID | Display name | Description |
+| --- | --- | --- | --- |
+| en-US | `com.trailmind.app.premium.annual` | `Wanderful Premium Yearly` | `Open more routes with Route Guidance.` |
+| en-US | `com.trailmind.app.premium.weekly` | `Wanderful Premium Weekly` | `Open more routes with Route Guidance.` |
+| de-DE | `com.trailmind.app.premium.annual` | `Wanderful Premium Jahresabo` | `Weitere Routen mit Routenführung öffnen.` |
+| de-DE | `com.trailmind.app.premium.weekly` | `Wanderful Premium Wochenabo` | `Weitere Routen mit Routenführung öffnen.` |
+
+Review notes for the annual product
+
+```text
+This auto-renewing one-year plan unlocks additional routes with Route Guidance. Eligible new subscribers can try it free for 7 days. No sign-in is required. Follow the app review steps to open a first route for free, then open a different route and select the yearly plan. If this device already claimed the free route, a new route may show the offer immediately. Restore via Profile > Premium subscription.
+```
+
+Review notes for the weekly product
+
+```text
+This auto-renewing one-week plan unlocks the same routes and Route Guidance as the yearly plan. It has no trial. No sign-in is required. Open one route for free, then open a different route and select the weekly plan. If this device already claimed the free route, a new route may show the offer immediately. Restore via Profile > Premium subscription.
+```
+
+Attach a separate App Review screenshot showing each selected plan, its price and
+its terms on the real purchase screen. Check the [product field limits](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/in-app-purchase-information/)
+and [subscription configuration](https://developer.apple.com/help/app-store-connect/reference/in-app-purchases-and-subscriptions/auto-renewable-subscription-information/).
+Attach [both first subscriptions to the app version](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/).
 
 ## 2. Category
 
@@ -183,162 +223,122 @@ Open each URL in a private browser window before submitting. All four pages exis
 | --- | --- | --- | --- |
 | Online route planning | Request text (typed or transcribed), start/destination place names or coordinates, activity, length, Trail Profile preferences | Wanderful backend (Vercel, Frankfurt) → Google Gemini, research services (Geoapify, Overpass/OSM, Wikidata/Wikimedia), GraphHopper | `OnlinePlanningConsent.swift`, `DynamicResearchPlanningClient.swift`, `BackendRouteGateway.swift`; privacy policy §6 |
 | "Near me / from here" | Device location once, as the start point | Wanderful backend; Apple reverse geocoding for the place name | `HomeView.swift` `.nearMe`, `CurrentLocationResolution.swift`; privacy policy §6 "Location" |
+| Optional packing suggestions | Trip style, calculated distance and duration. No route path, route ID, name or custom packing entries. | Wanderful backend → Google Gemini on the public profile | `PreparationPersonalizationClient.swift`, `backend/src/preparation/preparationEndpoint.js` |
+| User requests a local report check, including on a saved route | Route geometry and planned start time | Wanderful backend. The public service checks supported regional sources where available. Local and staging clients can also send place and stop names, stop coordinates and source links for additional research. | `RouteDetailView.swift`, `DynamicResearchPlanningClient.recheck`, `backend/src/dynamicResearch/recheck.js` and `conditionSources.js` |
 | Route Guidance | Nothing. Positions stay on the device. | — | Privacy policy §6 "Location"; `RouteGuidanceView.swift` |
 | Voice input | Audio to Apple Speech (may be processed on Apple servers). Not sent to the Wanderful backend. | Apple | `VoicePlanningService.swift` (no `requiresOnDeviceRecognition`); `NSSpeechRecognitionUsageDescription` |
 | Abuse protection | App Attest key ID and attestation; the backend stores an installation record with hashed identifiers (deleted after 12 months unused) and a short-lived hash of the connection address | Wanderful backend, Apple App Attest | `AppAttestService.swift`, `SecureInstallationStore.swift`; `DATA_FLOW_RETENTION_AND_DELETION.md` |
-| Paywall and subscriptions | Superwall user ID (random alias), vendor ID (IDFV), device info (model, OS, language, region), paywall events, purchase/transaction info, an Apple AdServices attribution token; on route open: `route_type`, `distance_km`, `free_route_used` | Superwall | `RouteAccessGate.swift:173`; SuperwallKit 4.16.1 `DeviceHelper.swift` (IDFV), `AttributionFetcher.swift` (`idfv`, AdServices); privacy policy §6 "Subscription" |
-| Photos and search-suggestion images | The device's IP address when images load | Wikimedia, Google (direct from the app) | `WikimediaCommonsPhotoResolver.swift`, `DynamicWebResearchView.swift` (`GroundedSearchSuggestions`) |
+| Paywall and subscriptions | Random app user ID, device details and purchase information. The SDK gets route type, activity, distance, free-route status and available ascent, duration and normalized outline for the offer. | Superwall | `RouteAccessGate.paywallParams`, `SuperwallConfiguration.options`. Event tracking and initial MMP install matching disabled before configuration. Verify the actual network traffic and retention before submitting. |
+| Photos | Wikidata identifiers, filenames or route points rounded to roughly 100 m for nearby photo lookup. IP address and technical details for network requests | Wikidata and Wikimedia Commons (direct from the app). Only private builds that receive Google search suggestions can load the associated images. | `WikimediaCommonsPhotoResolver.swift`, `WikimediaCommonsNearbyPhotoSearch.swift`, `DynamicWebResearchView.swift` (`GroundedSearchSuggestions`) |
 | Backend metrics | Counts and categories only. `provider_call_usage` has provider, phase, call, outcome and token/search counts; no prompt, no coordinates. | Server logs | `backend/src/operations/operationalEvents.js`, `backend/src/llmPlanning/adapters/interactionMetrics.js` (`safeProviderUsageEvent`) |
-| Not in V1 | Supabase profile sync (`SUPABASE_ONBOARDING_SYNC_ENABLED = false`), accounts, analytics or crash SDKs, ads, IDFA / App Tracking Transparency (no `AdSupport` or `ATTrackingManager` anywhere) | — | `Configuration/Shared.xcconfig`, `scripts/release-contract.json` |
+| Not in V1 | Supabase profile sync (`SUPABASE_ONBOARDING_SYNC_ENABLED = false`), accounts, Superwall event analytics, crash reporting SDKs, ads, IDFA / App Tracking Transparency (no `AdSupport` or `ATTrackingManager` anywhere) | — | `Configuration/Shared.xcconfig`, `scripts/release-contract.json` |
 
 ### Answers
 
 "Linked" follows Apple's definition: data tied to a persistent identifier (such as the
 Superwall user ID or vendor ID) counts as linked even without an account.
 
-**Tracking: No** for every type. No IDFA, no data broker, no ad networks. The privacy
+**Provisional tracking answer is No.** No IDFA or advertising integration was found in the app. The privacy
 manifest says `NSPrivacyTracking = false` (`TrailMind/PrivacyInfo.xcprivacy`), and so
-does SuperwallKit's own manifest. The AdServices token is Apple's attribution API and
-does not need App Tracking Transparency.
+does SuperwallKit's own manifest. Check the final SDK configuration, data retention
+and provider practices against [Apple’s privacy definitions](https://developer.apple.com/app-store/app-privacy-details/).
+Assess data kept beyond the request, including transfers outside the event queue.
+A local placement parameter by itself does not establish server collection.
 
 | Apple data type | Collected | Linked | Tracking | Purposes | Reason / source |
 | --- | --- | --- | --- | --- | --- |
 | Contact Info (name, email, phone, address, other) | No | — | — | — | No account, no in-app form. Support email happens outside the app. |
 | Health & Fitness | No | — | — | — | No HealthKit, no workout recording. Guidance positions stay on the device. |
 | Financial Info | No | — | — | — | Apple handles payment. |
-| **Location — Precise** | **Yes** | No | No | App Functionality | "Near me" sends the device location as the start point (`HomeView.swift` `.nearMe`). The backend logs keep no exact coordinates (privacy policy §6). |
-| Location — Coarse | No | — | — | — | Precise covers it. The IP hash is only for rate limits, not location. |
+| **Location — Precise** | **Yes** | Verify | No | App Functionality | "Near me" can send the device location as the start point. Photo searches use three decimal places, which meets Apple's precision threshold when a point describes the user or device. A planned destination alone does not establish someone's position. Check partner retention. |
+| Location — Coarse | Verify | Verify | No | App Functionality if applicable | Check retention of separate approximate location readings and whether any recipient derives and retains a region from a connection address. The backend uses a connection hash for rate limits. |
 | Sensitive Info | No | — | — | — | |
 | Contacts | No | — | — | — | |
 | User Content — Emails or Text Messages | No | — | — | — | |
 | User Content — Photos or Videos | No | — | — | — | Photos are loaded from Wikimedia, not collected. |
-| **User Content — Audio Data** | **Owner decision; recommend Yes** | No | No | App Functionality | Apple Speech may send audio to Apple servers; the purpose string says so. The audio never reaches Wanderful's backend. A strict reading of "collect" excludes Apple's own processing; `LAUNCH_V1_SCOPE_2026-11.md` asks App Privacy to cover it. Declaring it costs little and matches the permission text. |
+| **User Content — Audio Data** | No for Apple-only speech | — | — | — | Apple Speech may process audio on Apple servers. Apple excludes its own collection. Confirm that neither Wanderful nor another partner retains recordings. The submitted transcript is assessed separately. |
 | User Content — Gameplay Content | No | — | — | — | |
 | User Content — Customer Support | No | — | — | — | No in-app support channel. |
-| **User Content — Other User Content** | **Yes** | No | No | App Functionality (see Gemini note) | Route request text and Trail Profile preferences sent to the backend and Gemini (`OnlinePlanningConsent.swift`). No identifier goes with it to Google (privacy policy §6). |
+| **User Content — Other User Content** | **Yes** | Verify | No | App Functionality (see Gemini note) | Route request text and Trail Profile preferences sent to the backend and Gemini (`OnlinePlanningConsent.swift`). A request can itself contain identifying details. Check linkage at each recipient. |
 | Browsing History | No | — | — | — | |
-| Search History | No (owner may choose Yes) | — | — | — | The route request is declared as Other User Content. A route request can also be read as an in-app search; declaring it in both places is the cautious choice. |
-| **Identifiers — User ID** | **Yes** | Yes | No | App Functionality, Analytics | Superwall assigns a random app user ID (alias). No `identify` call in the app. |
-| **Identifiers — Device ID** | **Yes** | Yes | No | App Functionality, (Analytics for Superwall) | App Attest installation record (declared in `PrivacyInfo.xcprivacy` as `DeviceID`, linked, App Functionality); Superwall sends IDFV. |
-| **Purchases — Purchase History** | **Yes** | Yes | No | App Functionality, Analytics | Superwall checks entitlements and records purchases. SuperwallKit's manifest declares Purchase History (not linked); with its user ID and IDFV, "linked" is the safer answer. |
-| **Usage Data — Product Interaction** | **Yes** | Yes | No | App Functionality, Analytics | Superwall paywall events and the placement parameters `route_type`, `distance_km`, `free_route_used`. |
+| Search History | Verify | Verify | No | App Functionality if retained | Check search queries and place lookups retained by partners beyond the request. Declare any such search history in addition to retained free-form content. |
+| **Identifiers — User ID** | Verify | Yes if retained with purchases | No | App Functionality | Verify retention of the random Superwall alias. |
+| **Identifiers — Device ID** | **Yes** | Yes | No | App Functionality | App Attest installation record. Verify any additional Superwall use of IDFV. |
+| **Purchases — Purchase History** | **Yes** | Verify | No | App Functionality | SuperwallKit declares unlinked purchase history. Check whether production records also associate it with the alias or a device. |
+| **Usage Data — Product Interaction** | Verify | Verify | No | Verify | SDK event collection is off. Check whether offer data is retained through another channel and declare actual purposes, including Analytics if applicable. |
 | Usage Data — Advertising Data | No | — | — | — | |
 | Usage Data — Other Usage Data | No | — | — | — | |
 | Diagnostics — Crash Data | No | — | — | — | No crash SDK. Apple's own opt-in crash reports are not declared by apps. |
-| Diagnostics — Performance Data | No | — | — | — | Backend latency logs are not tied to a user or device. |
+| Diagnostics — Performance Data | Verify | Verify | No | Verify | Verify whether any retained measurements describe app performance. Lack of linkage alone does not exclude collection. |
 | Diagnostics — Other Diagnostic Data | No (verify Superwall) | — | — | — | Superwall receives device model and OS version. Superwall's App Privacy guidance decides whether this is declared here; check it. |
 | Surroundings, Body | No | — | — | — | |
 | Other Data Types | No | — | — | — | |
 
-**Gemini note.** The live privacy policy says the backend uses the **free** Gemini API
-tier, under which Google may use the content to improve its products. If that stays,
-add "Other Purposes" to Other User Content (and Precise Location if coordinates reach
-Gemini). The scope document plans a paid tier for EEA/UK/CH users; decide before
-submitting (Open questions 2).
+**Gemini.** [Google’s terms](https://ai.google.dev/gemini-api/terms) distinguish
+model improvement from retention. Paid-service data rules also apply to unpaid
+quota for developers in the EEA, UK and Switzerland. Paid services may log data
+for security and legal purposes. Search grounding has a separate 30-day retention
+period for prompts, supplied context and responses. This applies to private
+tests that use grounding. It is disabled in the public service. The policies
+cover the current development tier.
+Update both again after the actual billing change.
 
-**Privacy manifest.** `TrailMind/PrivacyInfo.xcprivacy` declares only `DeviceID` plus
-two required-reason APIs (file timestamp `C617.1`, UserDefaults `CA92.1`).
-SuperwallKit adds Purchase History. App Store Connect's privacy report builds from
-these manifests, so the report will show less than the label above. Apple does not
-require them to be equal, but they should not contradict each other. Adding Precise
-Location, Other User Content and (if chosen) Audio Data to the app's manifest is a
-small code change; `scripts/release-contract.json` pins the manifest content and must
-change with it (Open questions 5). Generate the privacy report from the signed archive
-(Xcode Organizer → Generate Privacy Report) and compare it with this table.
+**Privacy manifest.** The app declares Device ID, Precise Location and Other User
+Content, plus file timestamps (`C617.1`) and UserDefaults (`CA92.1`). SuperwallKit
+adds Purchase History. Generate the privacy report from the signed archive and
+resolve all “Verify” entries against provider records and actual data flows.
+The app manifest currently marks precise location and user content as unlinked.
+Confirm that the app and each partner de-identify those data before collection
+and cannot reconnect them to an installation or person. If they can, update
+the manifest, disclosures and App Store Connect answers together.
 
 ## 4. Age rating
 
-Apple's questionnaire (updated in 2025, with ratings 4+, 9+, 13+, 16+, 18+). The
-exact wording of each question must be read in App Store Connect; answers below are
-from the code.
+Use [Apple's current age rating definitions](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/)
+and the exact questions in App Store Connect. These draft answers describe the
+planned public build. Check the final products, content and links on TestFlight.
 
 | Question area | Answer | Why |
 | --- | --- | --- |
-| Parental controls / age assurance (in-app controls) | No | None in the app. |
-| Unrestricted web access | **No** | The only web view shows Google search suggestions in a locked `WKWebView`: JavaScript off, strict content policy, no navigation; a tapped link opens in Safari (`DynamicWebResearchView.swift:86-120`). Source links also open outside the app. |
-| User-generated content | No | No sharing between users. GPX goes out through the system share sheet. |
-| Messaging and chat | No | No chat between people. The AI is not an open chat. |
+| Parental controls / age assurance (in-app controls) | Verify the current questionnaire | The permission prompt includes an 18+ self-declaration. No parental controls, birth date, ID check or verified age range. |
+| Unrestricted web access | No, verify | The public service omits Google Search suggestions. Source links open externally. Confirm the Superwall offer and its legal links cannot be used to browse arbitrary sites within the app. |
+| User-generated content and social media | No | There is no public feed or in-app distribution of other users’ content. |
+| Shared location | Verify | Guidance does not broadcast the user’s position. The system share sheet can send a GPX file with a planned route, including a start near the device. Check the exact question against this export. |
+| Messaging, chat and dating | No | No messaging between users or personal companion. The AI interprets route requests. |
 | Advertising | No | |
 | Profanity, horror, alcohol/tobacco/drugs, sexual content, violence, weapons | None | |
 | Gambling, contests, loot boxes | None | |
 | Medical or treatment information | None | |
-| Health or wellness topics | None (verify wording) | Route planning, not health advice. If Apple's definition includes fitness activity, choose "Infrequent". |
+| Health or wellness topics | Verify | Apple includes exercise recommendations. Review activity suggestions and packing guidance on food, hydration and sun protection against the live questionnaire. |
 | AI-generated content (if asked) | Yes | Route descriptions, "why it fits" text, packing suggestions ("AI-selected option") and research notes are AI-written. Answer honestly if the form asks. |
 
-With these answers, the computed rating is most likely **4+**.
-
-**4+ or 16+ — owner decision.** The facts on each side:
-
-- For **4+** (the computed result): no objectionable content, no unrestricted web,
-  no user content, no chat. A higher rating hides the app from children's accounts
-  and Family Sharing limits, so it reaches fewer people.
-- For **16+** (manual higher rating, if App Store Connect offers it):
-  - The live privacy policy (§9) says the app is meant for people aged **16 and
-    over**. A 4+ rating contradicts that.
-  - Under GDPR Art. 8 and German law, consent from a child under 16 needs a parent.
-    The app asks for consent before sending requests to Google Gemini.
-  - Google's Gemini API terms have had an age clause for apps used by people under
-    18. **Check the current terms.** If the clause applies, even 18+ may be the
-    right answer, or the provider terms must change.
-  - Outdoor routes carry physical risk. This is not a rating question, but a higher
-    rating fits the "plan with care" message.
-
-**Decided (owner, 2026-12-06): 18+.** Google's Gemini API terms (effective
-2026-03-23, "Age Requirements") forbid API clients "directed towards or likely to be
-accessed by individuals under the age of 18". The privacy policy's minimum age moves
-from 16 to 18 to match (PR #83). In App Store Connect, set the age rating manually to
-18+ (the questionnaire alone would compute 4+). Revisit only if planning moves to a
-Gemini offer whose terms allow younger users.
+**Owner decision on 2026-12-06 — 18+.** Complete the questionnaire accurately
+and use [Apple’s higher rating override](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating)
+if necessary. Both privacy policies specify 18+. Separately confirm that the audience
+and access arrangements meet the [Gemini API age requirements](https://ai.google.dev/gemini-api/terms).
+The store rating alone does not establish compliance.
 
 ## 5. App Review notes (English, paste into "Notes")
 
-Length: 3,590 / 4,000 characters (App Store Connect limit for review notes).
+Paste the following only after testing both examples on the candidate build.
+Enter contact details in App Review Information.
 
 ```text
-Wanderful plans hikes, trail runs and bike rides. You describe the route by text or voice. Our backend uses Google Gemini to read the request; GraphHopper calculates the real path. Routes are planning aids.
-
-NO ACCOUNT NEEDED
-There is no sign-in and no account in this version.
+Wanderful plans hikes, trail runs and bike rides for adults aged 18 and over. No account or sign-in is required. Planning requires an internet connection.
 
 HOW TO TEST
-1. Complete the short onboarding (choices can be skipped).
-2. On Home, type or speak a request. Before the first online request the app asks once for permission to send it to our backend, Google Gemini, research services and GraphHopper. Tap "Allow & build route".
-3. Wait for route options (usually under a minute).
-4. Open one route. This FIRST route is free, including Route Guidance. A hint above the cards says so.
-5. In the route, tap Start Route to try Route Guidance.
-6. Go back and open a DIFFERENT route (another card, or plan a new request). From this second route on, the Wanderful Premium paywall appears.
+1. Choose English. On the welcome screen, tap Skip to go to the first route, then Look around first to reach Home. You can also complete the optional setup.
+2. On Home, type “Easy 5 km walk in Central Park, New York”. No location or microphone access is needed for this example. To try Route Guidance on your free route, use a nearby park and city instead. Read the disclosure and tap Allow & build route if you agree and are 18 or older. If permission is already on, tap Build route. You can turn permission off in Profile > Online planning.
+3. Choose a start if asked. Open a route from the results. The first route you open is free, including Route Guidance. To try another request, use “8 mile trail run near Boulder, Colorado”. Available routes and exact distances vary.
+4. To test guidance, tap Start Route on a route you can try near your location. Grant precise location access when prompted. The location background mode keeps progress updated while the screen is locked or another app is open. Pause or end guidance to stop updates. Wanderful does not request Always access.
+5. Go back and open a DIFFERENT route to see Premium. You can use another card or make a new request. The free route’s ID is kept in the device Keychain. If a route was already claimed on this device, a new route may show the paywall immediately.
 
 SUBSCRIPTIONS
-- com.trailmind.app.premium.annual: yearly, with a 7-day free trial for eligible new subscribers.
-- com.trailmind.app.premium.weekly: weekly.
-Purchases use the App Review sandbox. Restore purchases and Manage subscription are in Profile > Premium subscription. Terms of Use (Apple standard EULA) and the Privacy Policy are linked on the paywall and in Profile > Help & legal.
-Note: the free route is remembered in the device Keychain. If this device already opened a free route, the paywall appears on the first route you open.
+Premium unlocks additional routes. The yearly subscription (com.trailmind.app.premium.annual) offers a 7-day free trial to eligible new subscribers. The weekly subscription (com.trailmind.app.premium.weekly) has no trial. Use Profile > Premium subscription to restore purchases or manage a subscription. Terms and Privacy are linked on the offer and available under Profile > Help & legal.
 
-SAMPLE PROMPTS (work from wherever you are; allow location for the "near me" ones)
-- A 10 km loop hike near me
-- A 1-hour trail run loop from here
-- A 25 km bike ride near me, mostly flat
-- A 2-day hike starting near me
-- Hike from <a town near you> to <another town near you>
-Without location, name a start place, e.g. "A 10 km loop hike from <a town near you>". If no route can be planned, the app says so instead of inventing one.
-
-WHY WE ASK FOR PERMISSIONS
-- Location (When In Use): once to start a route "near me" or "from here", and continuously only while Route Guidance runs, also with the screen locked. That is why the app has the location background mode. It never asks for Always.
-  Purpose string: "Wanderful uses your location once when you plan a route near you or from where you are, to start the route there. During active Route Guidance it uses your precise location, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
-- Microphone: only when you tap the microphone.
-  Purpose string: "Wanderful uses the microphone to turn your spoken route request into text."
-- Speech Recognition: Apple Speech turns the recording into text.
-  Purpose string: "Apple Speech can send captured audio to Apple's servers for processing. Wanderful does not retain raw audio or send it to its own backend."
-The German interface shows them in German.
-
-SAFETY AND AI DISCLOSURE
-- Route detail, "Before you go": "Routes are planning aids. Check weather, local rules, trail conditions and water availability." plus route-specific safety notes.
-- Profile > Help & legal > Help & safety: "Route Guidance is a planning aid, not a safety guarantee. Check signs, weather, trail conditions, closures, local rules and water availability."
-- Onboarding: "AI-assisted route. Review the mapped route before starting." and "Requested features are preferences, not verified guarantees."
-- AI suggestions are labelled, e.g. "AI-selected option" in the packing list. The permission screen names Google Gemini before any request is sent.
-
-CONTACT
-<owner contact>
+DATA AND PERMISSIONS
+Online planning sends the request, relevant preferences and places or coordinates to our backend. Google Gemini interprets the request, research services look up places and GraphHopper calculates the route. With online planning on, Wikimedia can receive rounded route points for photos. To check local reports, Wanderful sends the route path and planned start time to our server. Regional coverage varies. Optional AI packing suggestions send only trip style, distance and duration to our server and Gemini. Turn off online planning in Profile. Routes are planning aids. Review conditions before starting.
+“Near me” uses location once to set a start. Voice input is optional. Tap the microphone to dictate and review the transcript before sending it. Apple Speech may process audio on Apple servers. Our backend receives the submitted transcript and no audio.
 ```
 
 German purpose strings (shown in the German interface; from `TrailMind/InfoPlist.xcstrings`):
@@ -355,48 +355,36 @@ German purpose strings (shown in the German interface; from `TrailMind/InfoPlist
   Apple-Server senden. Wanderful speichert kein Rohaudio und sendet es nicht an das
   eigene Backend."
 
-Before pasting the notes, confirm in a TestFlight build: the onboarding steps, that the
-first-route hint shows, that a second route shows the paywall, and that the sample
-prompts work from a US location (Apple's reviewers are often there). Also set "Sign-in
-required" to **off** in App Review Information.
+On TestFlight repeat these steps with location denied and a typed place, then
+with precise location allowed near a real start. Exercise both an unused and a
+previously claimed free route. Confirm the currently served offer, trial terms,
+restore and management before pasting. Leave “Sign-in required” unchecked.
 
 ## 6. Export compliance
 
-**Answer:** the app uses encryption, and only encryption that is exempt. No
-documentation upload is expected.
+The tracked Info.plist and `scripts/release-contract.json` already declare
+`ITSAppUsesNonExemptEncryption` as Boolean `false`. The verifier rejects a missing
+key, a string or `true`. See [the source assessment](../handoff/app-review-prep.md).
 
-Reasoning from the code:
-
-- Network traffic is HTTPS through Apple's `URLSession` (and the Superwall SDK's own
-  HTTPS calls).
-- `CryptoKit` is used for SHA-256 hashing and P-256 signatures (App Attest request
-  binding; the personal test lane's signer, which does not ship). That is
-  authentication and integrity, not confidentiality.
-- No custom or proprietary encryption algorithm, no VPN, no end-to-end messaging.
-- The Supabase package is linked (sync is off) and pulls in `swift-crypto`. On Apple
-  platforms it forwards to CryptoKit. Confirm in the archive that no other encryption
-  library is linked.
-
-In App Store Connect: "Does your app use encryption?" → Yes. For the type, choose
-the option for encryption that is only in Apple's operating system or exempt
-(HTTPS, authentication). Read the current wording; Apple has changed it before.
-
-`ITSAppUsesNonExemptEncryption` is **not set** in `Configuration/TrailMind-Info.plist`
-today, so App Store Connect asks for every build. After confirming the answer from the
-signed archive, set it to `NO` in a separate code change (and in
-`scripts/release-contract.json`). Earlier decision: `da4bbe2` "Leave export compliance
-to the signed-archive assessment".
-
-France: the exempt path needs no French declaration. Re-check if a non-Apple crypto
-library turns up in the archive.
+The app uses HTTPS and Apple CryptoKit for request integrity. The linked Swift
+Crypto package uses CryptoKit on Apple platforms. Check the **final signed archive**
+and all SDKs again. If encryption is limited to the Apple operating system, Apple’s
+[export documentation table](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/)
+indicates no App Store Connect upload is required for encryption documentation.
+If any SDK supplies other cryptography, reassess the declaration, update the contract
+as necessary and check territory-specific requirements before submitting.
 
 ## 7. Screenshot plan (do not capture yet)
 
-**Sizes (verify in App Store Connect):** the app is iPhone only (`device_family [1]`),
-so no iPad set. Apple currently requires a **6.9-inch** iPhone set (1320 × 2868
-portrait; 1290 × 2796 is also accepted). If no 6.9-inch set is given, a 6.5-inch set
-(1284 × 2778 or 1242 × 2688) is required instead. Smaller iPhones use scaled versions.
-Up to 10 screenshots per language; we plan 6. App preview video: optional, not planned.
+**[Screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)**
+
+The app is iPhone only (`device_family [1]`). Apple lists a medium Dynamic Island
+display as required. Its size table also asks for a large Face ID set when the
+large Dynamic Island set is absent. Prepare both **1206 × 2622** (iPhone 17 Pro)
+and **1320 × 2868** (iPhone 17 Pro Max) in portrait. Check the actual upload slots
+at submission, especially if building with the iOS 27.1 SDK or later from April 2027.
+Plan six images per language and size, up to ten. Use opaque PNG or JPEG files
+without alpha channels. No iPad set or optional preview video is planned.
 
 **Capture rules:**
 
@@ -424,84 +412,130 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
 
 ## 8. Open questions for the owner
 
-1. **Release configuration is not switched on yet.** On `main`, `Shared.xcconfig`,
-   `ResearchDeployment.xcconfig` and `release-contract.json` keep
-   `SUPERWALL_ENABLED`, `RESEARCH_GUIDED_PLANNING_ENABLED`, `REMOTE_INTENT_ENABLED`
-   false and the backend URL, Superwall key and product IDs empty. A Release build
-   from `main` today cannot plan a route or show the paywall. Everything in this
-   pack assumes those values are set before the archive.
-2. **Gemini tier.** The Gemini API terms allow only Paid Services for apps offered
-   to users in the EEA, Switzerland and the UK, so the paid tier is required before
-   launch. The live privacy policy says "free tier" and that Google may use
-   the content to improve its products. The scope document plans a paid tier for
-   EEA/UK/CH. This changes the App Privacy purposes (section 3) and the privacy
-   policy text. Also check the Gemini terms' age clause (section 4).
+1. **Production configuration remains off.** Qualify `https://api.getwanderful.app/` with public HTTPS and App Attest first.
+   The current personal backend is unsuitable for submission. Set the approved production entry in `Configuration/ResearchDeployment.json`,
+   run `node backend/scripts/configure-research-app.js`, then repeat with `--check`.
+   Enable `SUPERWALL_ENABLED` with the production public SDK key. Keep the separate
+   native `MONETIZATION_ENABLED` flag off and native product IDs empty. The verifier
+   requires all three launch flags, the approved endpoint and the compiled host.
+   See [archive verification](ARCHIVE_VERIFICATION.md).
+   The public planning build also offers AI packing suggestions for verified hikes.
+   Confirm that the public backend supports `POST /api/preparation` with Google Gemini,
+   authorization, a budget and `PREPARATION_AI_ENABLED=true`. The offline
+   `node backend/scripts/check-public-lane-config.js` checks the synthetic example by
+   default. Verify the approved configuration separately before activation.
+2. **Gemini tier.** Before making the client available to users in the EEA, UK
+   or Switzerland, use a project with active Cloud Billing for the Gemini API.
+   Do not infer this from which data terms apply (section 3). Confirm audience,
+   quota, service regions and the active provider’s data terms before launch.
 3. **Age rating: decided 18+ (owner, 2026-12-06)**, required by the Gemini API
    terms; privacy policy updated to 18 in PR #83. See section 4.
-4. **Audio Data and Search History** in App Privacy: declare or not (section 3).
-   Recommendation: declare Audio Data; Search History is optional.
-5. **Privacy manifest:** add Precise Location, Other User Content (and Audio Data if
-   declared) to `PrivacyInfo.xcprivacy` and the release contract, so the privacy
-   report matches the label. Code change, separate PR.
-6. **Profile shows "Account sign-in is not available in this build."**
-   (`ProfilePreferencesView.swift:94`). App Review may read this as an unfinished
-   feature (Guideline 2.1). Suggest hiding the whole Account section while accounts
-   are off. Code change, separate PR.
-7. **Superwall dashboard:** publish the paywalls, enable `personal_route_preview` and
-   its audience, connect App Store Connect. Checked 2026-12-05: no campaign uses the
-   `onboarding_start` placement (`SuperwallOnboardingClient.swift`), so no paywall
-   shows before the free first route. Keep it that way. The paywall must show price, period, trial terms,
-   and the EULA and privacy links (Guideline 3.1.2).
+4. **Audio Data and Search History** depend on who retains audio and place queries.
+   Confirm the provisional answers against the actual services (section 3).
+5. **Privacy:** generate the archive report and resolve section 3, including
+   how long providers keep transaction and device data. Verify that analytics
+   events remain off and the campaign works without install attribution.
+   Superwall reported Apple Search Ads unconfigured on 2026-12-14. Check again
+   before submission. The SDK controls that token separately from event tracking.
+   If enabled, reconcile provider data and disclosures before shipping.
+6. **Weather is planned for V1.** On 2026-12-16 the owner confirmed WeatherKit
+   under both Capabilities and App Services for `app.getwanderful.ios`.
+   Keep the release flag off pending signed device checks. Refresh provisioning,
+   restore the Release entitlement and revise the verifier together.
+   Confirm the [Apple Weather mark and legal link](https://developer.apple.com/weatherkit/)
+   on the tile, detail sheet and packing list. Verify actual coordinates sent to
+   Apple, update App Privacy, publish both weather policy paragraphs, and test
+   on a signed device before adding any weather claims.
+7. **Superwall dashboard.** On 2026-12-14 the tested code paywall 302366 version 4
+   was private. Campaign 107450 and its audience were disabled, still pointing at
+   267685. App Store Connect was disconnected. No campaign used `onboarding_start`.
+   Keep the first route free. Only with separate approval, connect the store, publish
+   the tested version, point the gated `personal_route_preview` variant at it and
+   enable the audience and placement. Verify that dismissing leaves the route locked.
+   On an English iPhone, choose German in Wanderful and check the offer, restore
+   alert and German privacy link. Switch back without restarting and repeat.
+   Run the reverse check on a German iPhone. The storefront determines the currency.
 8. **Prices in the description:** left out — confirmed by the owner 2026-12-05.
 9. **Physical acceptance** is still open for background Route Guidance and voice
-   input (`LAUNCH_V1_SCOPE_2026-11.md`). The description's "also with the screen
-   locked" depends on it.
-10. **Reviewer location.** Run a few go/no-go prompts from a US location
-    (`FUNCTIONAL_GO_NO_GO_PROMPTS_V1.md` #10, #11, #19, #21) before submitting.
-11. **Export compliance:** confirm from the signed archive, then set
-    `ITSAppUsesNonExemptEncryption = NO` (section 6).
+   input (`LAUNCH_V1_SCOPE_2026-11.md`). Do not promise locked-screen behavior before testing.
+10. **Reviewer access.** Test typed locations away from the device and in several
+    regions, nearby planning with location permission and recovery when permission is denied.
+11. **Export compliance.** Confirm the existing declaration from the signed archive (section 6).
 12. **Copyright holder** and the **App Review contact**: fill in `<copyright holder>`
     and `<owner contact>` in App Store Connect only.
 13. **Primary language:** English (U.S.) is assumed, with German as a second
     localization. The German privacy policy is the binding one; that does not change
     the store's primary language.
-14. **Territories:** which storefronts at launch. Coverage depends on data; no
-    country is a target by itself.
-15. **Content rights:** the app shows third-party content (Wikimedia Commons photos,
-    OpenStreetMap-based data, Google search suggestions). Answer "Yes, I have the
-    rights" only after checking attribution and licences are shown where required.
-16. **EU trader status** (Digital Services Act): declare in App Store Connect. A trader
-    must publish contact details on the store page; decide what is shown.
+14. **Territories and name.** Confirm supported storefronts, both localized names
+    and your rights to the branding. [Wanderful Map](https://apps.apple.com/de/app/wanderful-map/id6767834712)
+    and [Wanderful: Copenhagen Walks](https://apps.apple.com/gb/app/wanderful-copenhagen-walks/id6776148629)
+    already use similar names. A public search cannot confirm name availability.
+    Check with [App Store Connect](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/)
+    before finalizing artwork or metadata. No name has been reserved here.
+15. **Content rights and commercial use.** Complete the provider checks below
+    before confirming rights in App Store Connect. Keep the final terms and
+    licence evidence outside the public app bundle.
+16. **EU trader status.** Follow [Apple’s DSA instructions](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/).
+    Confirm status and verify any required public address, phone number and
+    email. Keep private review contact details separate.
+
+### Provider checks for the enabled service
+
+- [GraphHopper terms](https://www.graphhopper.com/terms/) exclude commercial use
+  of the free package. Check the chosen plan and retain the GraphHopper,
+  [OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
+  and [elevation credits](https://www.graphhopper.com/attribution/) in Profile.
+  Verify links in both languages and any additional conditions of the actual plan.
+- [Geoapify Places](https://www.geoapify.com/places-api/) uses OSM data. Verify
+  both the OSM credit and the Geoapify link on a real provider-sourced stop.
+  Check the author, file page and licence for each kind of Wikimedia photo.
+- [Google Search grounding](https://ai.google.dev/gemini-api/terms#grounding-with-google-search)
+  restricts automated reuse of links. The experimental search reader uses
+  returned links to fetch pages. The public service excludes that reader,
+  initial grounding and follow-up searches, including saved-route checks.
+  Keep `DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED=false`. The existing
+  `DYNAMIC_WEB_RESEARCH_ENABLED=true` accepts the app's `web_and_map` request
+  format. Verify that the public response marks web evidence unavailable,
+  mapped routes still work and the app explains missing report coverage.
+  Review provider rights and redesign link handling before any expansion.
+  Keep experimental data out of saved routes, click analytics and GPX.
+- [Vercel Hobby](https://vercel.com/docs/plans/hobby) is limited to personal,
+  noncommercial use. Confirm the hosting arrangements for both the backend and
+  the site before commercial launch. Verify database availability, region,
+  logging, retention, privacy agreements and cost limits with the actual providers.
 
 ## 9. App Store Connect checklist (in order)
 
-1. Join the Apple Developer Program (paid). Set `DEVELOPMENT_TEAM`.
-2. Agreements, Tax and Banking: accept the Paid Apps Agreement; add tax and bank
-   details. Set EU trader status. A trader's address and phone number are shown
-   publicly on the EU store page; for a private-person account use a business
-   address or a separate number if the home address should stay private.
-3. Certificates, Identifiers & Profiles: App ID `com.trailmind.app` with App Attest
-   (DeviceCheck). Add WeatherKit later, when weather is switched on.
+1. The owner confirmed individual membership. Select the paid team for signing.
+2. Complete agreements, tax and banking. The account holder accepts the Paid Apps
+   Agreement. Confirm EU trader status and complete verification as applicable.
+3. Verify App Attest for the registered `app.getwanderful.ios` App ID and signed profile.
+   Complete the WeatherKit setup in section 8 before enabling weather.
 4. App Store Connect → New App: iOS, name `Wanderful: AI Route Planner`, primary
-   language English (U.S.), bundle ID `com.trailmind.app`, SKU of your choice.
+   language English (U.S.), bundle ID `app.getwanderful.ios`, SKU of your choice.
 5. App Information: subtitle (EN/DE), category Navigation + Travel, privacy policy URL
    per language, content rights, age rating questionnaire (section 4).
+   If the [Digital Goods and Services questionnaire](https://developer.apple.com/help/app-store-connect/manage-app-information/complete-the-digital-goods-and-services-questionnaire/)
+   appears, V1 sells digital subscriptions and uses Apple In-App Purchase exclusively.
+   Superwall presents the offer. Confirm those answers against the final campaign.
+   If the questionnaire is absent, Apple requires no action on it.
 6. Subscriptions: create the group (e.g. "Wanderful Premium"), add
    `com.trailmind.app.premium.annual` (1 year, USD 39.99 / EUR 39.99, introductory
    offer 7-day free trial) and `com.trailmind.app.premium.weekly` (1 week, USD 5.99 /
    EUR 5.99; raised from 3.99 by the owner on 2026-12-06). Add display name and description in EN and DE, a review screenshot of
    the paywall, and review notes.
-7. Connect Superwall to App Store Connect; promote the code-first route paywall 302366
-   (`superwall/`, PR #85) and point campaign 107450's variant from 267685 to it; enable the
+7. Connect Superwall to App Store Connect; after owner approval, publish the tested revision of paywall 302366
+   (`superwall/`, with the matching native price retry callback) and point campaign 107450's variant from 267685 to it; enable the
    placement (Open questions 7).
-8. App Privacy: enter the answers from section 3; publish.
+8. App Privacy: verify all answers in section 3 before publishing them.
 9. Pricing and Availability: price Free; choose territories.
 10. Set the Release configuration values (Open questions 1), archive, check the
     archive with the release verifier, upload. Answer export compliance.
 11. TestFlight: install the build; run the review-notes steps, a sandbox purchase,
-    restore, cancel and the go/no-go prompts.
-12. Version 1.0 page, EN and DE: screenshots (section 7), promotional text,
-    description, keywords, support URL, marketing URL, copyright.
+    restore, cancel and the [go/no-go prompts](FUNCTIONAL_GO_NO_GO_PROMPTS_V1.md).
+12. Enter the EN and DE screenshots (section 7), promotional text, description,
+    keywords, support URL and copyright for version 1.0. Omit the optional
+    marketing URL until the landing pages offer the released app.
 13. Select the build. Add both subscriptions to this version (the first subscription
     must be submitted together with an app version).
 14. App Review Information: sign-in required **off**, contact `<owner contact>`, notes
@@ -510,21 +544,71 @@ Not in screenshots: the paywall (not needed), weather (off), Sign in with Apple
 16. Before pressing Submit: run the review-risk checks in section 10.
 17. Submit for review.
 
-## 10. Review-risk checks before submitting (researched 2026-12-07)
+## 10. Review-risk checks before submitting
 
-The most common 2026 rejections, mapped to this app. Sources are mostly developer
-forums and blogs, not Apple statistics; check the current
-[App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/).
+[Apple’s review guidance](https://developer.apple.com/app-store/review/)
+attributes over 40% of unresolved issues on average to App Completeness (2.1).
+For Wanderful, first try the route and purchase steps in section 5 on a fresh
+install, then repeat them after relaunch with a previously claimed route.
+Confirm that Help, both privacy policies and Terms open from the submitted app.
+
+Apple’s [2025 transparency report](https://www.apple.com/legal/app-store/transparency/2025/)
+lists Performance as the largest section, with 1,354,418 cited rejections.
+These are section counts. Multiple sections can apply to one app. The table
+applies the [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
+to Wanderful.
 
 | Guideline | Typical rejection | Status / check before submitting |
 |---|---|---|
-| 2.1 App completeness | Crash, content does not load, purchases not visible during review | Reviewers often test from the USA, on iPhone and sometimes iPad. Public backend lane live; plan 3–4 US prompts (e.g. a loop near Denver, an A-to-B hike in California) on the TestFlight build. Paywall products load only when the Paid Apps Agreement is active, tax and banking are complete and both subscriptions are "Ready to Submit". |
-| 2.1(b) IAP not submitted | First subscriptions not attached to the version | Known App Store Connect issue: the version page sometimes hides the In-App Purchases section, and "Submit" on a subscription alone sends it separately. Before submitting, open App Review → Draft Submissions and confirm the version **and** both subscriptions are listed. |
-| 3.1.2 Subscriptions | Trial on/off toggle (rejected since Jan 2026); trial shown more prominently than the billed price; missing renewal terms, restore, Terms or Privacy links | Paywall 302366 has no toggle; plan price is the large figure on each card; timeline shows "Day 7 — first charge of {price}"; renewal text, Restore, Terms (Apple EULA) and Privacy are present. Restore also in Profile. |
-| 5.1.1 Privacy | Broken policy link; App Privacy answers that do not match the app or its SDKs | Policy URLs answer 200 (checked 2026-12-07). Enter section 3 exactly, including the Superwall SDK data. Policy names the Superwall route parameters, including the abstract route shape (2026-12-07). |
-| 5.1.2(i) Third-party AI | Personal data sent to an external AI without naming it and asking first | One-time consent before the first online request names Google Gemini (`OnlinePlanningConsent.swift`). Keep it on in the Release build. |
+| 2.1 App completeness | Review cannot plan or purchase | Verify public access and both typed examples in TestFlight without a personal token. Test poor connectivity, ambiguous places, no result and recovery. Confirm agreements and product availability in each storefront. |
+| 2.1(b) IAP | Missing subscriptions | Check the draft submission includes the app version and both first subscriptions. |
+| 3.1.2 Subscriptions | Unclear billing or trial, missing restore or broken links | Test eligible and ineligible accounts, both durations, a missing price and a retry without a purchase. Check total price, auto-renewal, first charge, restore, Terms and Privacy. See [Apple’s subscription guidance](https://developer.apple.com/app-store/subscriptions/). |
+| 5.1.1 Privacy | Broken policy link; App Privacy answers that do not match the app or its SDKs | Open both language links from the offer and Profile. Verify section 3 against the signed build and Superwall data flows, including the normalized route outline. |
+| 5.1.2(i) Third-party AI | Personal data sent to an external AI without naming it and asking first | Verify no planning data leaves before opt-in. The prompt names Google Gemini, explains sharing and includes an 18+ self-declaration. Test declining and revoking in Profile, including retries. Reopen a saved route with permission off. Verify no photo lookups or uploads after declining local reports or AI packing suggestions. |
 | 2.5.4 Background location | Reviewer cannot see why the location background mode is needed | Review notes (section 5) explain Route Guidance with the screen locked; the free first route lets the reviewer start guidance without paying. |
 | 2.3 Metadata | Screenshots or text that do not match the app; features not live; discount prices in store images (2.3.14) | Weather is not advertised. Screenshots: real app screens only, no "Save 87%" or prices in the images. |
 | 5.1.1(v) Account deletion | Account creation without in-app deletion | Not applicable: accounts are hidden in V1 (Account section only appears when `WanderfulAccountAccess.make()` returns an account). |
-| 1.5 Support URL | Support link does not work | `/support` answers 200 (checked 2026-12-07). |
-| Tooling | Builds must use Xcode 26 or later (since April 2026) | Local Xcode 26.5. |
+| 1.5 Support URL | Support link does not work | Open `/support` without signing in and confirm the support contact is reachable. |
+| Tooling | Outdated SDK | [Apple requires Xcode 26 or later and the iOS 26 SDK or later](https://developer.apple.com/support/upcoming-requirements/requirement-20260428a). Local Xcode 26.5 meets that minimum. Recheck before upload. |
+
+## 11. TestFlight drafts
+
+Use these only when the exact beta build can perform the listed actions.
+Rehearse section 5 internally first. For external testing, enter the
+[TestFlight information](https://developer.apple.com/help/app-store-connect/test-a-beta-version/provide-test-information)
+and a monitored feedback address approved by the owner. It will also receive
+replies to invitations. Keep personal contact details out of the drafts.
+Update What to Test for each build. Use the actual build's behavior in beta
+review notes and omit any unavailable features.
+
+### Beta App Description (en-US)
+
+```text
+Wanderful helps adults aged 18 and over plan hikes, trail runs and bike rides by voice or text. With your permission, online planning uses Google Gemini to interpret your request and routing services to calculate paths. Compare routes, save one and try Route Guidance. Routes are planning aids. Check access, weather and local conditions before going out.
+```
+
+### What to Test (en-US)
+
+```text
+Try a loop from a public park, then a point-to-point route. Start by typing without location access. Check that you can decline online planning, allow it later and turn it off in Profile. Try voice input and edit the transcript before sending it.
+
+Open your first route, save it and reopen it after restarting the app. Try another route, check the subscription price and period, then close the offer. Switch languages and check the privacy link. Only test purchase and restore in the TestFlight sandbox.
+
+In your feedback, include the steps, the expected result, what happened, your iPhone model and iOS version. Omit private locations and payment details. Crop identifying information from screenshots.
+```
+
+### Beta App Description (de-DE)
+
+```text
+Mit Wanderful planst du ab 18 Jahren Wanderungen, Trailruns und Radtouren per Sprache oder Text. Mit deiner Zustimmung nutzt die Online-Planung Google Gemini, um deine Anfrage zu verstehen. Routingdienste berechnen die Wege. Vergleiche Routen, speichere eine davon und probiere die Routenführung aus. Die Routen helfen dir bei der Planung. Prüfe vor dem Start, ob die Wege zugänglich sind und wie Wetter und Bedingungen vor Ort aussehen.
+```
+
+### What to Test (de-DE)
+
+```text
+Plane eine Runde ab einem öffentlichen Park und danach eine Route von A nach B. Tippe zuerst ohne Standortzugriff. Lehne die Online-Planung ab, erlaube sie später und schalte sie im Profil wieder aus. Probiere die Spracheingabe aus und bearbeite den Text vor dem Senden.
+
+Öffne deine erste Route, speichere sie und rufe sie nach einem Neustart wieder auf. Öffne eine andere Route, prüfe Preis und Laufzeit des Abos und schließe das Angebot. Wechsle die Sprache und prüfe den Link zum Datenschutz. Teste Kauf und Wiederherstellung nur in der TestFlight-Sandbox.
+
+Beschreibe in deinem Feedback die Schritte, das erwartete Ergebnis und was tatsächlich passiert ist. Nenne dein iPhone-Modell und die iOS-Version. Lass private Orte und Zahlungsdaten weg und entferne persönliche Angaben aus Screenshots.
+```

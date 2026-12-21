@@ -1,6 +1,13 @@
 # TrailMind data flow, retention, and deletion
 
-Status: release-readiness draft
+> **V1 update, 2026-12-12.** The shipping boundary and data inventory below
+> describe the July closed beta. Use [the current privacy inventory](APP_STORE_SUBMISSION_V1.md#3-app-privacy-nutrition-label)
+> for the App Store build. V1 includes opt-in online planning through Google Gemini
+> and other providers, optional location, background guidance, Apple Speech
+> and Superwall subscriptions. The remote service flags stay off in prelaunch
+> defaults. For installation cleanup see [App Attest retention](../handoff/app-attest-retention.md).
+
+Status: historical release-readiness draft
 Evidence date: 2026-07-17
 Scope: the iPhone-only, portrait closed-beta configuration in this repository
 

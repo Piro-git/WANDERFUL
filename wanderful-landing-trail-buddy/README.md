@@ -17,6 +17,8 @@ Value first, trust later: what you get comes before how it works.
 7. Behind the scenes: the research card for Grindelwald, Yosemite or Zermatt.
 8. Why you can trust it, FAQ, and a closing scene with a second App Store badge and form.
 
+On phones (up to 720 px wide) a bar with “Get notified” sticks to the bottom of the screen once the hero form has scrolled away. It hides while a sign-up form or the footer is visible and after signing up. Tapping it jumps to the closing form and focuses the email field; a sign-up from there is counted with the form name `sticky`.
+
 ## Early access list
 
 Both forms send the email address to the Brevo sign-up form (`BREVO_FORM` in the page script), the same request Brevo's own embed makes (`POST …?isAjax=1` with `EMAIL`, the `email_address_check` trap field and `locale`). Brevo adds the contact to the early access list only after the person confirms the double opt-in email. The page then says "Check your inbox and tap the link to confirm". If Brevo's confirmation redirect points to the page with `?confirmed=1`, the page shows "You're confirmed". The URL is public, not a secret. If Brevo can't be reached (offline, or inside the private claude.ai preview, which blocks requests to other sites), the page says so and links to the Brevo form instead of pretending to save.
