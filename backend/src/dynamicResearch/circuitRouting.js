@@ -176,7 +176,9 @@ export function junctionCircuits(request,shapingPlaces,history=[]) {
     const retry=history.length?(separate?0.12:0)+(last.retrace?0.18*spread:0)-0.45*sizeError:0;
     pairs.push({stops,score:score+Math.min(density.get(a),density.get(b),40)*0.003+retry+(linked?0.10:0),key,shaped:true});
   }
-  const independent=loopRanks(anchor,shapingPlaces,pairs,target);
+  const allowLinks=!wantsGentle(request)&&!request.preferences?.avoidFeatures?.length&&
+    !request.constraints?.hardAvoidances?.length&&!request.understanding?.companions?.length;
+  const independent=loopRanks(anchor,shapingPlaces,pairs,target,allowLinks);
   const priority=p=>p.score+(independent.get(p)??0)*(history.length?0.012:0.03);
   pairs.sort((a,b)=>priority(b)-priority(a)||a.key.localeCompare(b.key));
   // Keep the strongest pair first. For the remaining calls prefer pairs with

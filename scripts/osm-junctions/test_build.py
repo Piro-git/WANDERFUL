@@ -47,6 +47,29 @@ class BuilderTests(unittest.TestCase):
                      dict(way_tags='<tag k="foot" v="no"/>'), dict(missing=True)):
             self.assertEqual(list(tiles(self.database(osm(**args)))), [])
 
+    def test_connector_keeps_measured_interior_nodes_only_near_trails(self):
+        def records(tag='', offset=0.0001):
+            xml = ['<osm>']
+            for i in range(1, 10):
+                xml.append(f'<node id="{i}" {META} lat="52" lon="{10 + i*offset}"/>')
+            for i, (kind, refs) in enumerate([('path', [1, 2]), ('steps', [2, 4]),
+                                              ('footway', [3, 4, 5]), ('track', [5, 6]),
+                                              ('steps', [7, 8]), ('footway', [8, 9])]):
+                nodes = ''.join(f'<nd ref="{n}"/>' for n in refs)
+                extra = tag if kind == 'steps' else ''
+                xml.append(f'<way id="{21+i}" {META}>{nodes}<tag k="highway" v="{kind}"/>{extra}</way>')
+            db = self.database(io.BytesIO((''.join(xml) + '</osm>').encode()))
+            return [r for _, data in tiles(db) for r in json.loads(data) if r['type'] == 'way']
+        ways = records()
+        self.assertEqual([w['id'] for w in ways], [21, 22, 23, 24])
+        self.assertEqual(ways[2]['connectorOffsets'][0], 0)
+        self.assertAlmostEqual(ways[2]['connectorOffsets'][1], 6.85, delta=0.05)
+        self.assertAlmostEqual(ways[2]['connectorOffsets'][2], 13.7, delta=0.05)
+        self.assertEqual(records(offset=0.002), [])
+        for key, value in [('access', 'private'), ('barrier', 'gate'), ('foot:conditional', 'yes @ (summer)'),
+                           ('footway', 'sidewalk'), ('disused:highway', 'steps')]:
+            self.assertNotIn(22, [w['id'] for w in records(f'<tag k="{key}" v="{value}"/>')])
+
     def test_publish_is_reproducible_and_empty_or_older_inputs_preserve_current(self):
         db = self.database(osm())
         with tempfile.TemporaryDirectory() as name:

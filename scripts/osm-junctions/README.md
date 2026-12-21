@@ -17,6 +17,12 @@ Include the entire intended coverage on each run. Regions can be anywhere. Every
 
 The builder keeps only selected trail tags, shared nodes, way references and source metadata. A missing referenced node, barrier or conditional access can remove a whole way from the candidate pool. Very dense tiles can exceed the limits below and stop a build. Overlapping inputs must agree on versions and their snapshot times must be within five minutes. Missing timestamps, stale data and empty builds fail before switching the index. The oldest source timestamp governs age. Rerunning the command refreshes the same directory without invalidating in-flight reads.
 
+### Optional short walking connections
+
+Add `--loop-connectors` to the junction build command to include short OSM footways and steps for automatic hiking loop ranking. Existing archives still work. Build into a separate directory and check size and coverage before switching sources. This option increases temporary disk usage and can push dense tiles over the existing limits. No change to public Overpass queries is required.
+
+The builder stores cumulative distance along complete ways up to 120 m, including interior shared nodes. It keeps direct trail contacts and one neighboring connector way. Only common node IDs connect ways. Sidewalks and crossings tagged via `footway`, conditional access, barriers and incomplete ways are excluded. The builder also drops records carrying `disused:highway` in both modes. Connector records supply no routing stops, permissions or navigation lines. Their presence does not establish that the router will use them.
+
 ## Serving
 
 Set the backend environment variable `DYNAMIC_HIKING_JUNCTIONS_ARCHIVE` to an absolute directory on a server with a volume, or to a trusted HTTPS directory URL. The directory needs only two public objects per current generation.

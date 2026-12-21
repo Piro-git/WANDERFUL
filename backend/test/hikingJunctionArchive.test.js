@@ -273,3 +273,32 @@ test('optional hiking start requires a named local stop near a mapped path fork'
   assert.equal(await mappedHikingStart(intent,env,{fetchImpl}),null);
   assert.equal(await mappedHikingStart(intent,env,{fetchImpl:async()=>{throw new Error('offline');}}),null);
 });
+
+test('short archive links can close a loop via an interior bridge node without creating stops',async()=>{
+  const {loopRanks,connectedTurns}=await import('../src/dynamicResearch/loopTopology.js');
+  const {circuitShapingPlaces}=await import('../src/dynamicResearch/circuitRouting.js');
+  const node=(id,lat,lon)=>({type:'node',id,lat,lon,...metadata});
+  const way=(id,nodes,highway,connectorOffsets,extra={})=>({type:'way',id,nodes,...metadata,
+    tags:{highway,...extra},connectorOffsets});
+  const read=async(extra={},length=40)=>{
+    const elements=[...fork(1,45,10),...fork(2,45.011,10),...fork(3,45.005,10.014),
+      node(4,45.0002,10.0002),node(5,45.0001,10.0001),
+      way(90,[1,2],'path'),way(91,[2,3],'path'),way(92,[3,4],'path'),
+      way(93,[4,5,700],'footway',[0,length,length+1]),way(94,[5,1],'steps',[0,20],extra)];
+    const archive=async({assess})=>assess({osm3s:{timestamp_osm_base:timestamp},elements},now);
+    const routingTargets=await reader(archive)(request);
+    assert.deepEqual(routingTargets.map(t=>t.osmId),['osm:node:1','osm:node:2','osm:node:3']);
+    assert.ok(routingTargets.every(t=>t.evidence.every(e=>!e.id.endsWith(':93')&&!e.id.endsWith(':94'))));
+    const turns=circuitShapingPlaces([{access:{routingTargets}}],'hiking');
+    const pair={stops:turns.filter(p=>p.id!=='osm:node:1')};
+    const before=connectedTurns(anchor,turns);
+    const rank=loopRanks(anchor,turns,[pair],5000,true).get(pair);
+    assert.deepEqual(connectedTurns(anchor,turns),before);
+    assert.ok(!(loopRanks(anchor,turns,[pair],5000).get(pair)>0));
+    return rank;
+  };
+  assert.ok(await read()>0);
+  for(const tags of [{access:'private'},{barrier:'gate'},{'foot:conditional':'yes @ (summer)'},{footway:'crossing'}])
+    assert.ok(!(await read(tags)>0));
+  assert.ok(!(await read({},121)>0));
+});

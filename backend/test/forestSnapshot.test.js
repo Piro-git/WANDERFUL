@@ -51,6 +51,6 @@ test('loop topology rewards a circuit over a fork with a shared approach',()=>{
   assert.equal(rank().size,0);
   for(const p of points)loopNetworks.set(p,graph);
   assert.ok(rank().get(clean)>0);
-  assert.equal(rank().has(shared),false);
+  assert.ok(rank().get(shared)<0);
   assert.equal(loopRanks({latitude:44,longitude:10},points,[clean],5000).size,0);
 });
