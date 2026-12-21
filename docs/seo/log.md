@@ -2,6 +2,17 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-21 · Keyword analyst (planned 10:00, caught up 23:45)
+
+- **Own data** (snapshot 21 Dec, 28 days to 18 Dec): the same 22 queries as on 14 Dec, same positions, no new query. No query lands on two of our pages. Wrong page as before: the German hub `/ratgeber` collects the how-to queries (queue 3). Positions 5 to 30 with a better page possible: `kriterien tourenplanung` 5.5 and `wandertour planen` 29.5, both on the hub, both for queue 3. Not a monthly Monday (first one is 4 Jan), so no "close to page one" or competitor round today.
+- **Market, two themes, US web search plus opened pages:** (1) AI route to GPX (queue 4): German results for "ChatGPT Wanderroute GPX" are almost all Komoot-in-ChatGPT news, so the German main term avoids "Komoot" to stay apart from our Komoot guide; English results are one blog test of running routes, two forum threads from early 2025 with invented waypoints and wrong times, and vendor pages. Nobody measured a chatbot's own hiking GPX against mapped paths. (2) Latest start before dark (queue 6): the Alpine Club gives the backward calculation, nobody gives clock times by month and route. The ich-geh-wandern source is replaced (note of 18 Dec).
+- **Queue order:** 0 index repair · 6 start-time table as a section of the loop guide pair (allowed under the brake, seasonal, adds German data of its own, can carry audit finding 4) · 3 day hike · 4 AI route to GPX · 9 route check · then 2 (PR #103), 5, 7, 8. Row 1 is done (#92) and its brief removed.
+- **Next two topics and why:** queue 6, because it is the only new evidence the content agent may add before 6 Jan and winter is when people ask it; queue 4, because it is the strongest open AI intent with no measured answer in the results. Briefs for both are in `keyword-plan.md`; queue 3 keeps its brief.
+- **Queue 7:** Mountain Maps ("MIA", vendor listings only) added as evidence; "SmartHike" not found by search. Not checked in the app.
+- **Parked:** nothing new.
+- **For the lead:** queue 6 could use a content slot before 6 Jan (it improves `rundwanderung-planen` / `plan-a-loop-hike`, which the brake allows). That differs from Thursday's "no PR, only a list" in `direction.md`; your call. Also: Mountain Maps could join the competitor watch, but the fixed queries change only through you.
+- **For content:** when you take queue 6, compute sunset with a saved script and check two values against an official source; write no clock time before the script has run.
+
 ## 2026-12-21 · Index guard (planned 09:00, caught up 23:30)
 
 - **Search Console** (final data to 18 Dec): 28 days 101 impressions, 1 click. Latest 7 days 2 impressions, 7 days before 69, 0 clicks in both. The drop fits the pages that left the index; the numbers are too small for more.
