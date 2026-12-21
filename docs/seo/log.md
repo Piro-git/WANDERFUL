@@ -2,6 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-21 · Monthly and quarterly work added (owner decision)
+
+- The owner agreed to seven additions after comparing our weekly process with an agency workflow: quarter goals and review (lead), quarterly full audit (guard), pages close to page one (analyst), competitor watch (analyst), links report in Search Console, read only (guard), AI-search sample (guard), monthly report (lead). Rules: playbook "Monthly and quarterly work". New files: `ai-visibility.md`, `competitors.md`, `monthly.md`. Diagram: `flow-agency.html`.
+- The AI-search sample was already in the guard's task since 14 December but no round was ever recorded. It now has its own file and moves to the Wednesday of the monthly week; today's round (21 Dec) stays.
+- First monthly week: Mon 4 Jan 2027 (technical check, quarterly audit, links, pages close to page one, competitors), Wed 6 Jan (AI sample), Fri 8 Jan (first monthly report, quarter goals as the owner question).
+
 ## 2026-12-20 · Audit of the German pages (skill `seo-audit`) and autopilot setup
 
 Scope: `/de`, `/ratgeber` and the three German guides, live pages against their English versions. Not measured: field speed, backlinks, a fresh index status.

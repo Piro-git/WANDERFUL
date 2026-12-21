@@ -16,11 +16,13 @@ Situation: only 3 of 10 content pages are indexed (8 on 14 Dec), so the playbook
 - **Waiting for the owner (one question per update, in this order):**
   1. Merge PR #91? It counts launch-list sign-ups by source and changes one sentence on each privacy page. Recommendation: yes, without it we cannot see what brings sign-ups. Ask on Tue 22 Dec.
   2. Outreach drafts Wandermagazin and Bondringo (`outreach.md`): send them, yes or no? The owner sends them personally. Recommendation: yes, outside links are what the young site lacks. Ask on Fri 25 Dec, with both texts ready to copy.
+  3. Quarter goals for January to March 2027 (playbook "Monthly and quarterly work"): agree to the lead's proposal? Ask on Fri 8 Jan, after the index check of 6 Jan and the first monthly Monday.
 
 ## Past decisions
 
 Newest first: date, decision, reason, what would show that it was wrong, date of the check.
 
+- 2026-12-21 · Owner: monthly and quarterly agency work added (quarter goals and review, quarterly full audit, pages close to page one, competitor watch, links report read-only in Search Console, AI-search sample, monthly report) · the weekly process covered only new guides · wrong if the monthly runs fail or crowd out the weekly work · check 8 Jan 2027 (first monthly week)
 - 2026-12-20 · Owner: autopilot. Two updates a week (Tue, Fri), other runs quiet, second mandatory approval dropped, skills `seo-audit` and `ai-seo` added · the setup was hard to follow · wrong if problems go unnoticed or the updates get long · check 16 Jan 2027
 - 2026-12-18 · Index repair first, no new guides, PR #103 held · 3 of 10 content pages indexed, brake active · wrong if pages return without changes (then the drop was a fluctuation and the brake can end) · check 6 Jan 2027
 - 2026-12-18 · Outreach limited to one draft (Live for the Outdoors) · run of 16 Dec failed, owner has two unsent drafts · wrong if the owner has already sent both and wants more · check 25 Dec 2026

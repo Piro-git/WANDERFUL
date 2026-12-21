@@ -2,7 +2,7 @@
 
 Rules for the six scheduled agents and anyone else working on search. Owner: Piro. Reports to the owner are in simple German.
 The wider strategy is `docs/research/seo-geo-first-four-weeks.md`. This file wins where they differ.
-`docs/seo/flow.html` shows the process as a diagram for the owner (as of 21 December 2026). Update it when this playbook changes the schedule, the gate or the owner topics.
+Two diagrams for the owner (as of 21 December 2026): `docs/seo/flow.html` shows the weekly process, `docs/seo/flow-agency.html` the full agency-style cycle with monthly and quarterly work. Update them when this playbook changes the schedule, the gate or the owner topics.
 
 ## Who we write for
 
@@ -29,6 +29,8 @@ AI hiking topics come first, in both languages: KI-Wander-App, KI-Wanderplaner, 
 | Outreach agent | Wed 10:00 | `docs/seo/outreach.md` |
 | SEO lead | Tue, Fri 13:00 | `docs/seo/direction.md`, order of the queue, the two updates for the owner |
 
+On top of this, some runs have monthly and quarterly tasks: see "Monthly and quarterly work".
+
 - Agents do not message each other. They hand over through these files. Every agent reads `direction.md` after this playbook. Priority: owner decision, this playbook, `direction.md`, `keyword-plan.md`.
 - Each run handles only its own part. Leave a note for another agent in `log.md`, starting with "For the analyst:", "For content:" and so on. The lead checks on Friday that notes were picked up.
 
@@ -53,7 +55,7 @@ Two MIT-licensed skills lie in `.agents/skills/` on this branch (source and limi
 
 | Agent | Uses |
 |---|---|
-| Index guard | `seo-audit`: `technical-seo.md`, `international-seo.md` when a page leaves the index |
+| Index guard | `seo-audit`: `technical-seo.md`, `international-seo.md` when a page leaves the index; for the quarterly audit also `on-page-and-content.md`. `ai-seo`: `answer-accuracy.md` for the AI-search sample |
 | Review agent | `seo-audit`: `on-page-and-content.md`, `ai-writing-detection.md` (its word lists are English; judge German by ear) |
 | Content agent | both: `on-page-and-content.md`, `title-tags.md`; `content-patterns.md`, `fact-consistency.md` |
 | Keyword analyst | `ai-seo`: `prompt-portfolio.md`, `multilingual-and-commerce.md`; `seo-audit`: `rankings-push.md` |
@@ -103,9 +105,35 @@ Only the owner lifts a stop or a pause. Comments by agents on GitHub start with 
 - Agents only research and draft. They send nothing, fill in no forms, create no accounts and post nowhere. Use public editorial contacts and contact pages only; collect no private addresses and no personal details beyond a name published for that role.
 - At most three new drafts a week, each written for one recipient and based on a page that was opened. One friendly follow-up at most. In German-speaking countries unsolicited promotional mail can be a legal problem even to businesses: write editorial suggestions, not advertising, and flag doubtful cases to the owner.
 
-## Monthly technical check
+## Monthly and quarterly work
 
-On the first Monday run of each month the index guard runs `zsh docs/seo/tech_check.sh` and logs the values. Baseline 14 December 2026 (one mobile lab run): `/de` performance 99, LCP 1.7 s; `/guides/plan-a-loop-hike` 98, LCP 1.3 s; both SEO 100. Single runs vary. Act when performance stays below 90 on a second run, LCP is above 2.5 s, or an SEO check fails. Then add a repair row to `keyword-plan.md`.
+Owner decision, 21 December 2026: the team also does the monthly and quarterly work of an SEO agency, at no cost. The **monthly week** runs from the first Monday of a month to that Friday. First monthly week: 4 to 8 January 2027. Quarter months are January, April, July and October.
+
+| When | Agent | Task | Writes |
+|---|---|---|---|
+| Monday of the monthly week | Index guard | Technical check (below) and the links to our site (below) | `log.md` |
+| same Monday, in quarter months | Index guard | Full audit of all live pages, like the audit of 20 December 2026 in `log.md`: findings ranked, verified facts apart from hypotheses, a repair row in `keyword-plan.md` for each finding that needs work | `log.md`, `keyword-plan.md` |
+| Monday of the monthly week | Keyword analyst | Pages close to page one (below) | `keyword-plan.md`, `log.md` |
+| Monday of the monthly week | Keyword analyst | Competitor watch for the fixed queries in `competitors.md` | `competitors.md` |
+| Wednesday of the monthly week | Index guard | AI-search sample (below) | `ai-visibility.md`, `log.md` |
+| Friday of the monthly week | SEO lead | Monthly report (below), and one line per area: strategy, keywords, content, technical, links, AI search, measurement, App Store | `monthly.md`, the Friday update |
+| same Friday, in quarter months | SEO lead | Quarter review and quarter goals (below) | `direction.md` |
+
+A monthly task that fails or is cut short is logged and repeated in the agent's next run, not skipped for the month.
+
+**Technical check.** The index guard runs `zsh docs/seo/tech_check.sh` and logs the values. Baseline 14 December 2026 (one mobile lab run): `/de` performance 99, LCP 1.7 s; `/guides/plan-a-loop-hike` 98, LCP 1.3 s; both SEO 100. Single runs vary. Act when performance stays below 90 on a second run, LCP is above 2.5 s, or an SEO check fails. Then add a repair row to `keyword-plan.md`.
+
+**Links to our site (read only).** Owner decision, 21 December 2026. Open `https://search.google.com/search-console/links?resource_id=sc-domain%3Agetwanderful.app` in a new tab of the T3 preview browser, with the same login rules as for indexing requests. Read the external links: total, top linking sites, top linked pages. The "More" view of these two tables may be opened; click nothing else. Log the number of linking sites and which domains are new or gone since last month. Spam domains are only noted; we disavow nothing.
+
+**Pages close to page one.** From the newest snapshot: pages with an average position between 5 and 20 and at least 20 impressions in 28 days. At most two of them get an "improve" row in `keyword-plan.md`, ranked first after index repairs, with the queries and what the page lacks compared with the results above it. The content agent treats these rows like any other. With less data, log "not enough data yet"; that is a valid result.
+
+**Competitor watch.** For each query in `competitors.md`, search in German or English as listed, open the leading results and note new or changed pages, what they offer that we lack, and changes since last month. The web search tool does not show a Google ranking for Germany; say which tool was used. New ideas go into `keyword-plan.md` as normal rows, never as a copy of a competitor page.
+
+**AI-search sample.** The fixed questions and the record format are in `ai-visibility.md` (taken from `docs/research/seo-geo-first-four-weeks.md`). Ask each question in a fresh session, in a new tab of the T3 preview browser, without signing in: Google AI Mode, Perplexity, and ChatGPT Search only if it answers without an account. On a cookie banner choose "reject all". At a login, captcha or quota message, record the surface as missing and go on with the next one. Record only short facts per answer (Wanderful named, page cited, availability correct, our page cited); never copy answer texts. Do not change the questions: months must stay comparable. Only the lead may replace one, with a dated note in that file.
+
+**Monthly report.** One row per month in `monthly.md`: indexed content pages, clicks and impressions in 28 days, sign-ups by source, linking sites, AI answers that name Wanderful out of the eligible ones. Leave a missing value empty and say why. Give counts, not rates, while numbers are this small. The Friday update shows this month next to last month in a few lines.
+
+**Quarter goals.** At most three, measurable with the data above, with targets the current numbers make realistic, for example indexed content pages, sign-ups from search, linking sites. The lead proposes them as the yes/no question of the Friday update; after the owner's "ja" they go into `direction.md` under "Quarter goals". Until then they are a working target, not an owner decision. The quarter review compares the last quarter with its goals: what worked, what we stop doing. First proposal: 8 January 2027, for January to March.
 
 ## Before adding a page
 
@@ -136,7 +164,7 @@ On the first Monday run of each month the index guard runs `zsh docs/seo/tech_ch
   - Open `https://search.google.com/search-console?resource_id=sc-domain%3Agetwanderful.app` in a new tab with the default profile. Click the search field at the top, type the full URL, press Enter. When the result shows, check that the inspected URL is the right one, then click "Request indexing". The live test takes up to two minutes.
   - It counts only when the visible dialog says "Indexing requested". The page contains hidden copies of such texts, so check with a screenshot. Log URL, date and result, then close the tab.
   - If a login, captcha, quota message or error appears, stop. Never sign in, enter credentials or switch accounts. Log it and give the owner the URLs to request by hand. Retry a quota or error case in the next run only.
-  - Click nothing else in Search Console: no removals, settings, users, sitemaps or validations.
+  - Click nothing else in Search Console: no removals, settings, users, sitemaps or validations. The only other page an agent may open there is the read-only links report ("Monthly and quarterly work").
 - Recheck after 7, 14 and 28 days. Judge a page on 28 days of data, not on single days.
 
 ## What the numbers can tell us
