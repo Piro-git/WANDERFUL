@@ -79,7 +79,10 @@ def agents(connection, now):
                  else 'ok' if latest[2] == 'completed' else 'failed')
         result.append({'key': key, 'state': state, 'next': upcoming if enabled else None,
                        'last': iso(latest[1] or latest[0]) if latest else None,
-                       'week': week_slots(schedule, runs, now) if enabled else []})
+                       'week': week_slots(schedule, runs, now) if enabled else [],
+                       'runs': [{'at': iso(start), 'state': 'running' if state in OPEN else 'done' if state == 'completed' else 'failed',
+                                 'minutes': max(1, round((end - start).total_seconds() / 60)) if end else None}
+                                for start, end, state in reversed(runs[-8:])]})
     return sorted(result, key=lambda item: KEYS.index(item['key'])), desk
 
 
@@ -127,6 +130,12 @@ def pull_requests(direction, notes, now):
         return None
 
 
+def stage(heading, status):
+    """Where a draft stands: open, sent, answered, linked or declined. The table wins once an answer is noted."""
+    word = re.match(r'(answered|linked|declined)', status.strip().lower())
+    return word[1] if word else 'open' if 'not sent' in heading else 'sent'
+
+
 def drafts(text, chosen):
     """Drafts in outreach.md, in the order of team.json; anything new comes last."""
     rows = {}
@@ -143,7 +152,7 @@ def drafts(text, chosen):
         link = re.search(r'\]\((https://[^)]+)\)', row[5])
         found[number] = {'id': number, 'name': name, 'english': '/ EN' in row[2], 'subject': subject,
                          'body': '\n'.join(lines[1:]).strip(), 'mail': mail and mail[0], 'link': link and link[1],
-                         'state': 'open' if 'not sent' in status else 'sent', 'status': row[6]}
+                         'state': stage(status, row[6]), 'status': row[6]}
     order = [item['id'] for item in chosen] + [number for number in found if number not in {item['id'] for item in chosen}]
     extra = {item['id']: item for item in chosen}
     return [{**found[number], 'why': extra.get(number, {}).get('why', ''), 'now': extra.get(number, {}).get('now', False)}
@@ -164,7 +173,7 @@ def main():
               'paused': {'on': pause.exists(), 'reason': '' if reason == 'Von dir pausiert.' else reason},
               'prs': pull_requests(direction, team['prs'], now),
               'drafts': drafts((SEO / 'outreach.md').read_text(), team['drafts']),
-              **{name: team[name] for name in ('headline', 'question', 'events', 'signups', 'ai', 'bets', 'news')}}
+              **{name: team[name] for name in ('headline', 'question', 'events', 'visitors', 'signups', 'ai', 'bets', 'queue', 'dates', 'news')}}
     target = HERE / '.out/status.json'
     target.parent.mkdir(exist_ok=True)
     target.write_text(json.dumps(status, ensure_ascii=False, indent=1))

@@ -8,6 +8,7 @@
  "events": [
   {"from": "2026-12-02", "to": "2026-12-18", "label": "Großes Google-Update"}
  ],
+ "visitors": {"count": 37, "from": "2026-11-24", "to": "2026-12-21"},
  "signups": {"count": 0, "since": "2026-12-21", "checked": "2026-12-21"},
  "ai": {"named": 0, "answers": 8, "date": "2026-12-21"},
  "agents": {
@@ -21,6 +22,19 @@
  "prs": {
   "103": {"title": "Wandern mit ChatGPT planen", "note": "Wartet auf die Google-Prüfung am 6. Januar."}
  },
+ "queue": [
+  {"id": "6", "state": "ready", "title": "Späteste Startzeit im Winter", "text": "Eine Tabelle zeigt, wann man los muss, um vor der Dunkelheit zurück zu sein.", "when": "Wird in den Artikel zur Rundwanderung eingebaut."},
+  {"id": "4", "state": "later", "from": "2027-01-06", "title": "KI-Route als GPX aufs Handy", "text": "Wir testen, ob die Dateien von Chatbots auf echten Wegen liegen.", "when": "Neuer Artikel, frühestens nach der Prüfung am 6. Januar."},
+  {"id": "3", "state": "later", "from": "2027-01-06", "title": "Tageswanderung planen", "text": "Von einem Wunsch bis zur geprüften Route, mit allen Zahlen. Bisher unser größtes deutsches Suchthema.", "when": "Neuer Artikel, frühestens nach der Prüfung am 6. Januar."},
+  {"id": "9", "state": "later", "from": "2027-01-06", "title": "Routen-Check auf der Website", "text": "Besucher geben Länge und Startzeit ein und sehen, ob die Route in ihren Tag passt.", "when": "Die Leitung entscheidet am 8. Januar."},
+  {"id": "8", "state": "research", "title": "Rundwanderung ab Bahnhof", "text": "Fertige Runden mit Puffer für den Fahrplan. Am besten vor dem Frühling.", "when": "Der Analyst prüft erst, was andere dazu zeigen."},
+  {"id": "7", "state": "owner", "title": "KI-Wander-Apps im Vergleich", "text": "Dieselbe Frage an jede App, mit gemessenem Ergebnis.", "when": "Geht nur mit Tests auf deinem iPhone."},
+  {"id": "5", "state": "owner", "title": "Startseite für die Suche nach KI-Wander-Apps", "text": "Echte Aufnahme aus der App und ein gemessenes Beispiel weiter nach oben.", "when": "Startseiten ändert das Team nur mit deinem Ja."}
+ ],
+ "dates": [
+  {"date": "2027-01-06", "text": "Prüfung: Nimmt Google die Artikel wieder auf?"},
+  {"date": "2027-01-08", "text": "Entscheidung über den Routen-Check"}
+ ],
  "drafts": [
   {"id": "3", "now": true, "why": "Großes Bergmagazin. Schrieb schon über Tourenplanung mit KI, aber ohne Zahlen. Die haben wir."},
   {"id": "4", "now": true, "why": "Bekannter US-Blog. Warnte im Juni vor KI-Routen und nannte nur Einzelfälle."},

@@ -2,6 +2,13 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-22 · Dashboard redesigned around the owner's work (owner request)
+
+- **New layout:** "Heute" puts one owner task first and leads through a mail step by step; "Wachstum" has the chart, the way from Google to a sign-up and all pages; "Inhalte" is a board from planned to live; "Team" has the week and each agent's last runs; "Kontakte" sorts drafts by ready, sent and answered. Search and actions with ⌘K.
+- **Two new orders:** `replied` (an answer came in) and `topic-first` (write this next, order only, all rules stay). `note` can now name an agent. Table in the playbook, Leitstelle prompt updated.
+- **New parts of `team.json`:** `queue` (analyst, content), `dates` and `visitors` (lead). `visitors` first filled with 37 (Vercel Web Analytics, 24 Nov to 21 Dec, all sources, only one of them came from google.com).
+- Tested with a stand-in database in Chrome: every order type and undo, typing while data arrives, phone 390 and 320 px, 1024 and 1440 px, light and dark. Not yet run for real by the Leitstelle: start, stop-pr, release-pr, sent, answer, note, replied, topic-first.
+
 ## 2026-12-22 · Dashboard "SEO-Zentrale" (owner request)
 
 - **New:** private dashboard for the owner, https://claude.ai/artifact/Qo5K8XmVFJYg3L8jmwdnG4. It shows the numbers, the week, articles, drafts and bets, and takes orders (pause, stop, start an agent, draft sent, yes/no, message). Rules: playbook section "Dashboard".
