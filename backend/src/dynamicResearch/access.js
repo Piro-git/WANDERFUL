@@ -324,19 +324,32 @@ export function createLoopJunctionLookup({fetchImpl=globalThis.fetch,userAgent,n
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
   return async({anchor,targetDistanceKm},{signal,usable=targets=>targets.length>=2}={})=>{
     if(!validCoordinate(anchor)||!Number.isFinite(targetDistanceKm)||targetDistanceKm<2||targetDistanceKm>20)fail();
-    const assess=(payload,at)=>trailForks(payload,at).filter(t=>distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360);
+    // Build the same optional graph for archive tiles, local snapshots
+    // and live responses. Never combine records from separate sources.
+    const assessment=()=>{
+      let builder=trailNetworkBuilder();
+      const collect=parsed=>{
+        try{builder?.collect(parsed);}catch{builder=null;}
+      };
+      return {
+        assess:(tile,at)=>trailForks(tile,at,{collect}).filter(t=>distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360),
+        finish(targets) {
+          if(builder&&targets.length) {
+            const network=builder.finish();
+            for(const target of targets)loopNetworks.set(target,network);
+          }
+          return targets;
+        }
+      };
+    };
+    const assess=(payload,at)=>{
+      const batch=assessment();
+      return batch.finish(batch.assess(payload,at));
+    };
     if(archive) {
       try {
-        let builder=trailNetworkBuilder();
-        const collect=parsed=>{
-          try{builder?.collect(parsed);}catch{builder=null;}
-        };
-        const targets=await archive({anchors:[anchor],radius:targetDistanceKm*360,signal,
-          assess:(tile,at)=>trailForks(tile,at,{collect}).filter(t=>distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360)});
-        if(builder&&targets.length) {
-          const network=builder.finish();
-          for(const target of targets)loopNetworks.set(target,network);
-        }
+        const batch=assessment();
+        const targets=batch.finish(await archive({anchors:[anchor],radius:targetDistanceKm*360,signal,assess:batch.assess}));
         signal?.throwIfAborted();
         if(usable(targets))return targets;
       } catch {

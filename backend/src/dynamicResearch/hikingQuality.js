@@ -168,7 +168,7 @@ export function applyForestEstimate(facts,forestShare) {
 // A missing classification cannot count as a better surface or shorter road.
 export function betterForestLoop(request,original,trial,forest) {
   if(!Array.isArray(forest)||forest.length!==2||!forest.every(v=>Number.isFinite(v)&&v>=0&&v<=1)||
-    !forest[1]||forest[1]<forest[0])return false;
+    !forest[1]||forest[0]-forest[1]>1/24+1e-9)return false;
   const [a,b]=[original,trial].map(route=>{
     const distance=route.statistics?.distanceMeters;
     return {distance,character:routeCharacter(route,request),ways:hikingWayBounds(route.path),
@@ -188,7 +188,17 @@ export function betterForestLoop(request,original,trial,forest) {
     b.ways.maximumRun>a.ways.maximumRun+100||b.ways.trail.min<a.ways.trail.min-0.03||
     b.ways.street.min*b.distance>a.ways.street.min*a.distance+100||
     b.ways.street.max*b.distance>a.ways.street.max*a.distance+100))return false;
-  if(a.paved&&(!b.paved||b.paved.max*b.distance>a.paved.min*a.distance+100))return false;
+  // One sample is a coarse distinction. For a forest-only request,
+  // permit that trade only for a much less repetitive, closer loop.
+  const saved=a.repeat-b.repeat;
+  const wishes=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])];
+  const cleanerLoop=forest[1]>=0.5&&saved>=Math.max(500,a.distance*0.15)&&
+    b.character.deviation!==null&&b.character.deviation<a.character.deviation&&
+    a.ways&&b.ways&&a.paved&&b.paved&&wishes.length>0&&wishes.every(w=>/^(forest|wald)$/i.test(w))&&
+    !request.preferences?.avoidFeatures?.length&&!request.constraints?.hardAvoidances?.length;
+  if(forest[1]<forest[0]&&!cleanerLoop)return false;
+  const pavementMargin=cleanerLoop?Math.min(500,saved*0.2):100;
+  if(a.paved&&(!b.paved||b.paved.max*b.distance>a.paved.min*a.distance+pavementMargin))return false;
   return forest[1]-forest[0]>=0.125||a.repeat-b.repeat>=300||
     (a.ways&&b.ways&&(a.ways.longest-b.ways.maximumRun>=500||b.ways.trail.min-a.ways.trail.max>=0.1))||
     (a.paved&&b.paved&&a.paved.min*a.distance-b.paved.max*b.distance>=500)||false;
