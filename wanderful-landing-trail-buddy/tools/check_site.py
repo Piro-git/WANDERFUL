@@ -136,6 +136,8 @@ def check_site(directory):
         assert [tag.get('content') for tag in page.find('meta', name='twitter:card')] == ['summary_large_image'], f'Wrong card: {route}'
     for route in pages:
         assert pages[route].find('script', src='/_vercel/insights/script.js'), f'Missing analytics: {route}'
+        # visit.js has to clean the address before the analytics script reads it.
+        assert [tag.get('src') for tag in pages[route].find('script') if tag.get('src')] == ['/visit.js', '/_vercel/insights/script.js'], f'Wrong script order: {route}'
     for route in ['/', '/de']:
         html = artifact_path(directory, route).read_text(encoding='utf-8')
         assert 'data:image/' not in html, f'Embedded image data on {route}'
