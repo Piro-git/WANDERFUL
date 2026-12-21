@@ -168,7 +168,7 @@ export function applyForestEstimate(facts,forestShare) {
 // A missing classification cannot count as a better surface or shorter road.
 export function betterForestLoop(request,original,trial,forest) {
   if(!Array.isArray(forest)||forest.length!==2||!forest.every(v=>Number.isFinite(v)&&v>=0&&v<=1)||
-    !forest[1]||forest[0]-forest[1]>1/24+1e-9)return false;
+    !forest[1]||forest[0]-forest[1]>0.125+1e-9)return false;
   const [a,b]=[original,trial].map(route=>{
     const distance=route.statistics?.distanceMeters;
     return {distance,character:routeCharacter(route,request),ways:hikingWayBounds(route.path),
@@ -180,22 +180,30 @@ export function betterForestLoop(request,original,trial,forest) {
     const old=original.statistics[key],next=trial.statistics[key];
     if(Number.isFinite(old)&&(!Number.isFinite(next)||next>old*1.15))return false;
   }
-  for(const [key,margin] of [['deviation',0.03],['repeat',0.01],['gainPerKm',0],['builtWays',0.03]]) {
+  const saved=a.repeat-b.repeat;
+  const wishes=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])];
+  const forestOnly=forest[1]>=0.5&&a.ways&&b.ways&&a.paved&&b.paved&&
+    wishes.length>0&&wishes.every(w=>/^(forest|wald)$/i.test(w))&&
+    !request.preferences?.avoidFeatures?.length&&!request.constraints?.hardAvoidances?.length;
+  // Walking a quarter of a loop twice is felt more than a few samples of
+  // woodland or a few hundred metres of distance. A real circuit then wins,
+  // inside the accepted distance range and the street and surface limits below.
+  const realLoop=forestOnly&&a.repeat>=a.distance*0.25&&b.repeat<=b.distance*0.1&&saved>=Math.max(750,a.distance*0.2);
+  for(const [key,margin] of [['deviation',realLoop?0.15:0.03],['repeat',0.01],['gainPerKm',0],['builtWays',0.03]]) {
     const x=a.character[key],y=b.character[key];
     if(Number.isFinite(x)&&(!Number.isFinite(y)||y>x+margin))return false;
   }
+  // Unclassified ways grow with the length of a route. For a real circuit do
+  // not read the extra distance as an extra street.
+  const unknown=100+(realLoop?Math.max(0,b.distance-a.distance):0);
   if(a.ways&&(!b.ways||b.ways.longest>a.ways.longest+100||
-    b.ways.maximumRun>a.ways.maximumRun+100||b.ways.trail.min<a.ways.trail.min-0.03||
+    b.ways.maximumRun>a.ways.maximumRun+unknown||b.ways.trail.min<a.ways.trail.min-0.03||
     b.ways.street.min*b.distance>a.ways.street.min*a.distance+100||
-    b.ways.street.max*b.distance>a.ways.street.max*a.distance+100))return false;
+    b.ways.street.max*b.distance>a.ways.street.max*a.distance+unknown))return false;
   // One sample is a coarse distinction. For a forest-only request,
   // permit that trade only for a much less repetitive, closer loop.
-  const saved=a.repeat-b.repeat;
-  const wishes=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])];
-  const cleanerLoop=forest[1]>=0.5&&saved>=Math.max(500,a.distance*0.15)&&
-    b.character.deviation!==null&&b.character.deviation<a.character.deviation&&
-    a.ways&&b.ways&&a.paved&&b.paved&&wishes.length>0&&wishes.every(w=>/^(forest|wald)$/i.test(w))&&
-    !request.preferences?.avoidFeatures?.length&&!request.constraints?.hardAvoidances?.length;
+  const cleanerLoop=realLoop||(forestOnly&&forest[0]-forest[1]<=1/24+1e-9&&saved>=Math.max(500,a.distance*0.15)&&
+    b.character.deviation!==null&&b.character.deviation<a.character.deviation);
   if(forest[1]<forest[0]&&!cleanerLoop)return false;
   const pavementMargin=cleanerLoop?Math.min(500,saved*0.2):100;
   if(a.paved&&(!b.paved||b.paved.max*b.distance>a.paved.min*a.distance+pavementMargin))return false;

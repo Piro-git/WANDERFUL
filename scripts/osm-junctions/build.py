@@ -183,7 +183,7 @@ def write_archive(groups, output, folder, snapshot, name='current.json', schema=
     print(f'{len(rows)} tiles, {sum(row[1] for row in rows)} compressed bytes, snapshot {snapshot.isoformat()}')
 
 
-def build(output, inputs, loop_connectors=False):
+def snapshot_of(inputs):
     times = [timestamp(subprocess.check_output(
         ['osmium', 'fileinfo', '-g', 'header.option.timestamp', path], text=True).strip()) for path in inputs]
     now = datetime.now(timezone.utc)
@@ -191,6 +191,11 @@ def build(output, inputs, loop_connectors=False):
         raise ValueError('Missing or stale OSM snapshot')
     if max(times) - min(times) > timedelta(minutes=5):
         raise ValueError('Use extracts from the same refresh')
+    return min(times)
+
+
+def build(output, inputs, loop_connectors=False):
+    snapshot = snapshot_of(inputs)
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
@@ -204,11 +209,11 @@ def build(output, inputs, loop_connectors=False):
         try:
             command = ['osmium', 'merge' if len(filtered) > 1 else 'cat', *filtered, '-f', 'osm']
             with subprocess.Popen(command, stdout=subprocess.PIPE) as proc:
-                stage(db, proc.stdout, min(times))
+                stage(db, proc.stdout, snapshot)
                 if proc.wait():
                     raise ValueError('Failed to read OSM input')
             with tempfile.TemporaryDirectory(dir=output) as staging:
-                publish(db, output, Path(staging), min(times))
+                publish(db, output, Path(staging), snapshot)
         finally:
             db.close()
 

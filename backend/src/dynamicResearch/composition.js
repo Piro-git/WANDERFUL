@@ -14,7 +14,8 @@ import {createPlaceSources} from './placeSources.js';
 import {selfHostedPlaceSource} from './places.js';
 import {geoapifyPlaceSource} from './geoapifyPlaces.js';
 import {createArchivedPlaceResolver} from './archivedPlaces.js';
-import {junctionArchive} from './junctionArchive.js';
+import {junctionArchive,walkArchive} from './junctionArchive.js';
+import {woodlandTiles} from './woodlandTiles.js';
 import {junctionSnapshot} from './junctionSnapshot.js';
 import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './access.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
@@ -102,7 +103,9 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
   // The public lane passes no fetch; it then uses the global one, with the same failover.
   const baseFetch=requestFetch??globalFetch,overpassCache=overpassCacheFor(baseFetch);
   const fetchImpl=overpassFailover?withOverpassFailover(baseFetch):baseFetch;
-  const snapshot=interactivePlanning&&forestSnapshot(env.DYNAMIC_HIKING_FOREST_SNAPSHOT);
+  // Published woodland tiles first, then the older single regional file.
+  const terrain={base:env.DYNAMIC_HIKING_TERRAIN_ARCHIVE,fetchImpl:baseFetch};
+  const woodland=interactivePlanning?[woodlandTiles(terrain),forestSnapshot(env.DYNAMIC_HIKING_FOREST_SNAPSHOT)].filter(Boolean):[];
   const archive=interactivePlanning?junctionArchive({base:env.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE,fetchImpl:baseFetch}):undefined;
   const hiking=interactivePlanning&&!callBudget&&request?.intent?.activityType==='hiking';
   const archivedPlaces=hiking?createArchivedPlaceResolver({base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch}):undefined;
@@ -156,7 +159,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     nearbyAccess:(input,options)=>nearby(input,{...options,trailLines}),
     accessSourceState:()=>accessOutage?'unavailable':'available',
     conditions:createConditionLookup({fetchImpl,userAgent}),
-    ...(interactivePlanning?{forestLookup:createForestLookup({fetchImpl,userAgent,snapshot}),...(snapshot?{localForest:true}:{})}:{}),
+    ...(interactivePlanning?{forestLookup:createForestLookup({fetchImpl,userAgent,snapshots:woodland}),...(woodland.length?{localForest:true}:{})}:{}),
     reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
     // Optional rewording of the guide story; off unless explicitly enabled. Every
     // narration is checked against the fact pack, and the application text stays the fallback.
@@ -171,7 +174,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     ...(hiking&&env.DYNAMIC_HIKING_PLACES_ARCHIVE?{highlightLookup:createHighlightLookup({
       base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch})}:{}),
     ...(archive?{archivedNearby:archivedNearbyTargets(archive)}:{}),
-    ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,archive,
+    ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,archive,walks:walkArchive(terrain),
       snapshot:junctionSnapshot(env.DYNAMIC_HIKING_JUNCTIONS_FILE)})}:{}),
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
