@@ -2,6 +2,14 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-22 · Content agent: review finding in PR #103 fixed
+
+- **Topic:** ChatGPT prompts for planning a hike (queue 2), https://github.com/Piro-git/WANDERFUL/pull/103. Question: what do I type so that the answer is a hike I can use? Our own: 16 answers to loose and precise prompts, measured on the map.
+- **Done, as `direction.md` asks:** German lead now "eine um 18,6 km" (was "um 18 km"). No other text changed; finding 2 (optional) left as is. No owner orders open in the dashboard.
+- **Also:** merged `origin/main` (no conflicts) and rebuilt, so the two new pages load `/visit.js` like the other guides.
+- **Checks:** build reproduces `site/`, `check_site.py` passes (16 sitemap pages), `measure.py` reprints 10.6 vs 29.2 km, both pages viewed at 390 px (dark only). Head 9b80504 verified on GitHub.
+- **Live at the earliest:** after the index check of 6 Jan 2027 (`HOLD: #103`). The gate is closed for the hold and the 18 hours (until 23 Dec 04:01).
+
 ## 2026-12-22 · Dashboard redesigned around the owner's work (owner request)
 
 - **New layout:** "Heute" puts one owner task first and leads through a mail step by step; "Wachstum" has the chart, the way from Google to a sign-up and all pages; "Inhalte" is a board from planned to live; "Team" has the week and each agent's last runs; "Kontakte" sorts drafts by ready, sent and answered. Search and actions with ⌘K.

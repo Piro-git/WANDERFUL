@@ -14,7 +14,7 @@
  "agents": {
   "guard": "2 von 10 Seiten sind bei Google. Für die Rundwanderung ist eine neue Prüfung beantragt.",
   "keywords": "Nächste Themen: späteste Startzeit im Winter, dann KI-Route als GPX.",
-  "content": "Der Artikel über ChatGPT-Prompts ist fertig geschrieben, eine Zahl wird noch korrigiert.",
+  "content": "Die ungenaue Zahl im ChatGPT-Artikel ist korrigiert.",
   "review": "Hat den ChatGPT-Artikel geprüft und eine ungenaue Zahl gefunden.",
   "outreach": "Der letzte Lauf brach ab. Vier Mails liegen fertig für dich bereit.",
   "lead": "Erst die bestehenden Seiten reparieren, dann neue Artikel."
@@ -47,6 +47,7 @@
   {"name": "Artikel über Wandern mit KI", "state": "Startet am 6. Januar", "count": 2, "goal": 6, "unit": "Seiten bei Google", "win": "Erfolg: 6 Seiten bei Google und mehr Suchanzeigen"}
  ],
  "news": [
+  {"at": "2026-12-22T09:02:00Z", "agent": "content", "text": "Zahl im ChatGPT-Artikel korrigiert. Er wartet auf die Prüfung am 6. Januar."},
   {"at": "2026-12-21T22:44:00Z", "agent": "keywords", "text": "Zwei neue Themen recherchiert und die Reihenfolge angepasst."},
   {"at": "2026-12-21T22:40:00Z", "agent": "guard", "text": "Google hat fünf überarbeitete Seiten neu gelesen, aber noch nicht aufgenommen."},
   {"at": "2026-12-21T22:39:00Z", "agent": "guard", "text": "Erste KI-Stichprobe: Keine von 8 Antworten nennt Wanderful."},
