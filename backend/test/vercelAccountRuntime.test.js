@@ -137,6 +137,21 @@ test("account requests are bounded and rejected before the database is used", as
   assert.equal(state.pools.length, 0);
 });
 
+test("one address cannot flood the account database, and others are unaffected", async () => {
+  const { state, handler } = fixture();
+  await withServer(handler, async (base) => {
+    const signOut = (address) => post(`${base}/api/account/sign-out`, {}, { Authorization: `Bearer ${PERSONAL_TOKEN}`, "x-real-ip": address });
+    for (let index = 0; index < 20; index += 1) assert.equal((await signOut("192.0.2.1")).status, 401);
+    const queries = state.queries.length;
+    const limited = await signOut("192.0.2.1");
+    assert.equal(limited.status, 429);
+    assert.deepEqual(await limited.json(), { error: { code: "too_many_requests" } });
+    assert.equal(state.queries.length, queries);
+    assert.equal((await signOut("192.0.2.2")).status, 401);
+  });
+  assert.equal(state.logs.some((line) => line.includes("192.0.2.")), false);
+});
+
 test("a wider database role or incomplete configuration closes only the account lane", async () => {
   for (const options of [{ ready: false }, { overrides: { APPLE_ACCOUNT_PRIVATE_KEY: "not a key" } }, { overrides: { APPLE_ACCOUNT_DATABASE_URL: "" } }]) {
     const { state, handler } = fixture(options);

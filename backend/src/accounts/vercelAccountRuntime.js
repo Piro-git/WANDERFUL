@@ -10,6 +10,8 @@ export const ACCOUNT_PATHS = Object.freeze([
   "/api/account/delete"
 ]);
 const BODY_LIMIT_BYTES = 32_768;
+const REQUESTS_PER_CLIENT = 20;
+const CLIENT_WINDOW_MS = 60_000;
 
 export function accountLaneEnabled(env) {
   return env?.APPLE_ACCOUNT_ENABLED === "true";
@@ -75,10 +77,29 @@ export async function requireAccountDatabase(pool) {
   if (rows[0]?.ready !== true) throw new Error("account_database_unavailable");
 }
 
+/** Stops one address from flooding the database with invented tokens. Counts only
+ * in this instance's memory for a minute; Vercel sets `x-real-ip` itself, so a
+ * client cannot choose it. A flood from many addresses is the firewall's job. */
+function createClientLimit() {
+  let startedAt = 0;
+  let requests = new Map();
+  return (request) => {
+    if (Date.now() - startedAt >= CLIENT_WINDOW_MS) {
+      startedAt = Date.now();
+      requests = new Map();
+    }
+    const client = request.headers["x-real-ip"] ?? request.socket.remoteAddress;
+    const count = (requests.get(client) ?? 0) + 1;
+    requests.set(client, count);
+    return count <= REQUESTS_PER_CLIENT;
+  };
+}
+
 /** Serves only the account endpoints. They carry their own authentication (Apple
  * sign-in or an account session), so they work next to either planning lane and
  * never lend their database access to it. */
 export function createVercelAccountHandler({ env = process.env, PoolClass = pg.Pool, fetchImpl = globalThis.fetch, logger = console } = {}) {
+  const allowsClient = createClientLimit();
   let admission;
   async function endpoint() {
     admission ??= (async () => {
@@ -101,6 +122,8 @@ export function createVercelAccountHandler({ env = process.env, PoolClass = pg.P
     let result;
     if (request.method !== "POST" || !ACCOUNT_PATHS.includes(path)) {
       result = failure(404, "not_found");
+    } else if (!allowsClient(request)) {
+      result = failure(429, "too_many_requests");
     } else {
       try {
         const body = await readBody(request);

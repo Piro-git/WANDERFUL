@@ -12,6 +12,7 @@ Serves `POST /api/account/apple/sign-in`, `/api/account/sign-out` and `/api/acco
 - Deletion revokes Apple's tokens first and deletes afterwards. If revocation fails, nothing is deleted and the app can retry.
 - The client secret is signed at runtime from the developer key and lives ten minutes. There is no stored secret that expires after six months.
 - The lane has its own login `wanderful_account_runtime`, which can reach only the two account tables. The runtime checks this before the first request and refuses a wider role. App Attest's role deliberately gets no access; its admission probe rejects foreign grants.
+- Each address gets 20 account requests a minute per instance, then `429 too_many_requests` before any database access. The address stays in memory for that minute and is never logged.
 
 ## Environment
 

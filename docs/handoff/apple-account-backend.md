@@ -9,6 +9,7 @@ Branch `codex/apple-account-backend`, base `main` at `74a2208` (2026-12-22). Bel
 - Deletion now consumes a fresh one-time authorization code and binds it to the same Apple user, then revokes, then deletes. This closes gate 4 of `docs/release/account-store-20260926/README.md` in code; the device receipt is still open.
 - Own database login and row level security (`backend/sql/apple-account-runtime-v1.sql`), proven on a disposable local PostgreSQL with a hosted-style operator.
 - Internal error codes no longer reach clients; made-up Apple key IDs no longer trigger a request to Apple each time.
+- At most 20 account requests a minute per address and instance, answered before any database access (review finding on PR #130).
 - The Vercel public lane no longer hands accounts the App Attest pool: that role has no account tables and its admission probe forbids granting them. The standalone server (`serviceLifecycle.js`, not deployed) is unchanged.
 
 Operation and environment: `backend/docs/apple-account-lane.md`.
@@ -26,12 +27,14 @@ Run on this branch and on `main` (`74a2208`), Node 22.22.3:
 | Check | `main` | branch |
 | --- | --- | --- |
 | `npm run build` | pass | pass |
-| `npm test` | 2607 tests, 1 fail, 18 skipped | 2620 tests, the same 1 fail, 19 skipped |
+| `npm test` | 2607 tests, 1 fail, 18 skipped | 2621 tests, the same 1 fail, 19 skipped |
 | `routeAcceptance.test.js` | pass | pass |
 | `configure-research-app.js --check` | pass | pass |
 | `scripts/run-account-postgres-tests.js` | – | pass (PostgreSQL 17, the additional skip above) |
 
 The one failure on both is `stagingPhase1V2DiffCheckEvidence` ("requires every committed correction after the sealed checkpoint to be clean").
+
+GitGuardian marks PR #130 red for the made-up database URL in `backend/test/vercelAccountRuntime.test.js` (password `synthetic`). It is a test value, not a credential.
 
 ## Next
 
