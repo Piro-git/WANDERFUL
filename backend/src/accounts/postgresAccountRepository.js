@@ -47,6 +47,8 @@ export class PostgresAccountSessionRepository {
   constructor({ pool, tokenHashKey, now = () => Date.now() } = {}) { if (!pool?.query || !tokenHashKey) throw new Error("A PostgreSQL pool and session hash key are required."); this.pool = pool; this.tokenHashKey = tokenHashKey; this.now = now; }
   async create({ accountID, opaqueToken }) {
     const token = required(opaqueToken); const id = randomUUID();
+    // Ended sessions carry no purpose; drop this account's before adding a new one.
+    await this.pool.query("DELETE FROM apple_account_sessions WHERE account_id = $1 AND (revoked_at IS NOT NULL OR expires_at <= clock_timestamp())", [required(accountID)]);
     await this.pool.query(`INSERT INTO apple_account_sessions (session_id, account_id, token_hash, expires_at) VALUES ($1, $2, $3, to_timestamp($4))`, [id, required(accountID), keyedHash(token, this.tokenHashKey), this.now() / 1000 + TOKEN_TTL_SECONDS]);
     return { id, opaqueToken: token };
   }
