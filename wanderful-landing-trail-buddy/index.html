@@ -1364,27 +1364,14 @@ body{margin:0}
 
   /* Early access list: Brevo sign-up form with double opt-in */
   const BREVO_FORM = 'https://623a490a.sibforms.com/serve/MUIFAKq514_fiJvQSzumH8y2b1qX9G5YWeObh4r2LvO0GyuNpy2FURWA0sD7vV8nYf996979NO2Jx6Wt8JmnfNNKVPRYHPsxKVptdW_JYG3uzVLrFYny9ZzfQo03olTOF-hdL94wjWDOIRWfWW4zR0I3ffMehnEHJqjDYcxo-NYXZmTAyY9ho0lKmu1Kwch6Dx-7UAMSDvQSyOscog==';
-  // Name of a hidden text attribute in the Brevo form that stores where a sign-up came from.
-  // Leave empty until that attribute exists in Brevo, so the form never sends an unknown field.
-  const BREVO_SOURCE_FIELD = '';
   const okEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-  // Where this visit came from, read from the current URL and referrer only (nothing is stored).
-  function visitSource() {
-    const q = new URLSearchParams(location.search);
-    const utm = ['utm_source', 'utm_medium', 'utm_campaign'].map(k => (q.get(k) || '').trim().slice(0, 60)).filter(Boolean).join('/');
-    if (utm) return utm;
-    try {
-      const ref = new URL(document.referrer);
-      return ref.hostname === location.hostname ? 'site:' + ref.pathname.slice(0, 60) : ref.hostname;
-    } catch (e) { return 'direct'; }
-  }
+  // Counts the sign-up by visit source, without the email address (see visit.js).
   function countSignup(form) {
-    try { if (window.va) window.va('event', { name: 'Signup', data: { form: form.dataset.source || '', lang: document.documentElement.lang || '', source: visitSource() } }); } catch (e) {}
+    try { window.wanderfulSignup(form.dataset.source); } catch (e) {}
   }
   async function toBrevo(email, trap) {
     const fd = new FormData();
     fd.append('EMAIL', email); fd.append('email_address_check', trap || ''); fd.append('locale', 'en');
-    if (BREVO_SOURCE_FIELD) fd.append(BREVO_SOURCE_FIELD, visitSource());
     const r = await fetch(BREVO_FORM + '?isAjax=1', { method: 'POST', body: fd });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.success) throw new Error('brevo');
