@@ -1,5 +1,6 @@
 import {connectedTurns,loopRanks,loopNetworks} from './loopTopology.js';
-import {walkGraphs,walkingLoops} from './walkingLoops.js';
+import {plausibleLoop,walkGraphs,walkingLoops} from './walkingLoops.js';
+import {automaticSacLimit,wantsGentle} from './pathDifficulty.js';
 import {distanceMeters,validCoordinate} from './places.js';
 import {promptLanguage,requestedWishKinds,routeApproach,sameName} from './wishCoverage.js';
 import {measuredPavedShare,measuredWayShares} from './wayShares.js';
@@ -25,10 +26,6 @@ export function measuredStreetShare(path) {
 // 50 m of climb per km (500 m on 10 km) is not what "easy" or "not steep" asks for.
 export const ROUTE_CHARACTER=Object.freeze({repeatHeavyRatio:0.25,steepGainPerKm:50,shareStep:0.05,gainStep:10});
 const known=value=>Number.isFinite(value)?value:null;
-// The request asks for gentle terrain: stated difficulty, avoidance or companions on wheels.
-const wantsGentle=request=>request.intent?.difficulty==='easy'||
-  [...(request.preferences?.avoidFeatures??[]),...(request.constraints?.hardAvoidances??[])].some(f=>/^steep\s?climbs$/i.test(String(f).trim()))||
-  (request.understanding?.companions??[]).some(c=>c==='stroller'||c==='wheelchair');
 export function routeCharacter(measured,request) {
   // Rides are judged by surface for their bike type, traffic and pushing, not by street share.
   if(request.intent?.activityType==='biking')return bikeRouteCharacter(measured,request);
@@ -131,20 +128,29 @@ export function allowsJunctionLoop(request) {
 // A loop without named stops needs two independent turns. Keep a bounded
 // sample across directions before scoring pairs, even in a dense path network.
 // Chords only rank proposals. The normal router measures and checks every leg.
-export function junctionCircuits(request,shapingPlaces,history=[]) {
+export function junctionCircuits(request,allPlaces,history=[]) {
   const target=request.intent.targetDistanceKm*1000;
   if(!allowsJunctionLoop(request))return [];
+  const settled=allPlaces.filter(settledTurn),shapingPlaces=settled.length>1?settled:allPlaces;
   const walked=mappedLoops(request,shapingPlaces,target,history);
   if(walked.length===CIRCUIT_LIMITS.candidates)return walked;
   // Without a usable walking network, or beyond its few options, estimate from
   // the distribution of junctions as before.
-  const estimated=estimatedCircuits(request,shapingPlaces,target,history).filter(e=>!walked.some(w=>w.key===e.key));
+  const estimated=estimatedCircuits(request,shapingPlaces,target,history).filter(e=>!walked.some(w=>w.key===e.key)&&
+    plausibleLoop({anchor:request.anchor,target,stops:e.stops}));
   return [...walked,...estimated].slice(0,CIRCUIT_LIMITS.candidates);
+}
+// Routers update their map later than OpenStreetMap. A fork first mapped in the
+// last weeks may not exist there yet, and the route then turns somewhere else.
+function settledTurn(p) {
+  const node=p.access?.evidence?.find(e=>e.id===p.id);
+  const age=Date.parse(p.source?.snapshotAt)-Date.parse(node?.updatedAt);
+  return !(p.source?.version===1&&age<60*86400000);
 }
 const plainWalk=request=>!wantsGentle(request)&&!request.preferences?.avoidFeatures?.length&&
   !request.constraints?.hardAvoidances?.length&&!request.understanding?.companions?.length;
 function mappedLoops(request,places,target,history) {
-  return walkingLoops({anchor:request.anchor,target,places,history,gentle:!plainWalk(request),
+  return walkingLoops({anchor:request.anchor,target,places,history,gentle:!plainWalk(request),maximumSac:plainWalk(request)?automaticSacLimit(request):1,
     maximum:(request.constraints?.maximumDistanceKm??Infinity)*1000,
     forest:[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])].some(f=>/^(forest|wald)$/i.test(String(f).trim()))
   }).map(({stops})=>({stops,key:keyOf(stops),shaped:true}));
@@ -516,7 +522,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       }
       if(optionalPair&&!measured.accepted) {
         if(automatic&&best.character.repeat>0.20&&hasSpareCall()&&used<limit&&
-          ['excessive_backtracking','excessive_detour','soft_distance_deviation'].includes(measured.reasonCode))continue;
+          ['excessive_backtracking','excessive_detour','soft_distance_deviation','difficulty_evidence_conflict'].includes(measured.reasonCode))continue;
         return best.result;
       }
       if(tryingWaterfall) {

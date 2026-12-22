@@ -8,6 +8,7 @@ import {RouteError} from '../routing/routeErrors.js';
 import {assertWikidataPlace} from './wikidataPlaces.js';
 import {measuredPavedShare,measuredWayShares} from './wayShares.js';
 import {rememberGeometry} from './legRepair.js';
+import {automaticSacLimit,highestSac} from './pathDifficulty.js';
 import {promptLanguage} from './wishCoverage.js';
 import {WATERFALL_APPROACH_KIND,WATERFALL_APPROACH_MAX_METERS,waterfallApproachOffset,waterfallApproachText} from './waterfallApproach.js';
 
@@ -250,6 +251,9 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       if(repeated.ratio>0.02)return rejected('repeated_path_excluded');
     }
     if(target!=null&&(path.distance<target*1000*0.8||path.distance>target*1000*1.3))return rejected('soft_distance_deviation');
+    // The application chose these turns, so nobody asked for a graded mountain path.
+    if(intent.activityType==='hiking'&&places.length&&places.every(p=>p.routingRole==='shaping'&&p.trailJunction)&&
+      highestSac(path)>automaticSacLimit(request))return rejected('difficulty_evidence_conflict');
     const waterfallVisits=new Map(),waterfallLimitations=[];
     for(const [index,point] of places.entries()) {
       const waterfall=point.waterfallApproach;

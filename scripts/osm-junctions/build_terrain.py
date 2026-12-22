@@ -10,7 +10,8 @@ import struct
 import subprocess
 import tempfile
 
-from build import TILE_BYTES, encoded, snapshot_of, write_archive
+from build import TILE_BYTES, snapshot_of, write_archive
+from router_cost import SAC, Heights, costs
 
 # One bit per 0.0001 degree, the precision the backend rounds route samples to.
 # Rasterizing on that grid gives the same answer as the source polygon.
@@ -25,10 +26,11 @@ WALKWAYS = {'footway', 'pedestrian', 'cycleway'}
 QUIET = {'living_street', 'residential', 'service', 'unclassified', 'road'}
 BUSY = {'tertiary', 'tertiary_link', 'secondary', 'secondary_link', 'primary', 'primary_link'}
 PAVED = {'paved', 'asphalt', 'concrete', 'paving_stones', 'sett', 'cobblestone'}
-# Mirrored by the reader in backend/src/dynamicResearch/walkingLoops.js.
-TRAIL, WALKWAY, STREET, ROAD, STEPS, DIFFICULT = range(6)
+# Mirrored by the reader in backend/src/dynamicResearch/walkingLoops.js. Paths
+# rated SAC T2 to T6 follow as kinds 5 to 9.
+TRAIL, WALKWAY, STREET, ROAD, STEPS, RATED = range(6)
 LOCATED = 'opl,add_metadata=false,locations_on_ways=true'
-EDGE = struct.Struct('<qiiqiiHBB')
+EDGE = struct.Struct('<qiiqiiHBBHH')
 
 
 def osmium(*args):
@@ -244,11 +246,13 @@ def way_kind(tags):
         return None
     if tags.get('foot', tags.get('access', 'yes')) not in ('yes', 'permissive', 'designated'):
         return None
+    if highway in TRAILS | WALKWAYS | {'steps'} and 'sac_scale' in tags:
+        # An unknown rating is not evidence of an easy path.
+        rating = SAC.get(tags['sac_scale'], 2)
+        if rating >= 2:
+            return RATED + rating - 2
     if highway == 'steps':
         return STEPS
-    if highway in TRAILS | WALKWAYS and tags.get('sac_scale', 'hiking') not in ('hiking', 'strolling'):
-        # Walking routers avoid or refuse graded mountain paths.
-        return DIFFICULT
     if highway in TRAILS:
         return WALKWAY if tags.get('surface') in PAVED else TRAIL
     return (WALKWAY if highway in WALKWAYS else STREET if highway in QUIET
@@ -261,7 +265,7 @@ def distance(a, b):
     return 12742000 * math.asin(math.sqrt(min(1, h)))
 
 
-def walking_graph(source, woods):
+def walking_graph(source, woods, heights):
     """Contract walkable ways to their shared nodes, per tile."""
     refs, blocked, last = array('q'), set(), 0
     for line in lines('cat', source, '-t', 'node', '-t', 'way', '-f', LOCATED):
@@ -283,7 +287,8 @@ def walking_graph(source, woods):
     tiles = defaultdict(bytearray)
     for line in lines('cat', source, '-t', 'way', '-f', LOCATED):
         item = fields(line)
-        kind = way_kind(tags_of(item['T']))
+        tags = tags_of(item['T'])
+        kind = way_kind(tags)
         if kind is None:
             continue
         points = []
@@ -293,6 +298,7 @@ def walking_graph(source, woods):
             points.append((int(ref[1:at]), (float(ref[at + 1:middle]), float(place)) if place else None))
         start = previous = None
         meters = wooded = 0
+        trace, steps = [], []
         for number, (key, place) in enumerate(points):
             # Never bridge a missing location or a closed gate.
             if place is None or key in blocked:
@@ -304,15 +310,19 @@ def walking_graph(source, woods):
                 hits = sum(woods.at(previous[0] + (place[0] - previous[0]) * (i + 0.5) / parts,
                                     previous[1] + (place[1] - previous[1]) * (i + 0.5) / parts) for i in range(parts))
                 meters += step
+                trace.append(place)
+                steps.append(step)
                 wooded += step * hits / parts
             if start is None or key in shared or number == len(points) - 1:
                 if start is not None and start[0] != key and 0 < meters < 20000:
                     ends = [(k, round((p[0] + 180) * 1e5), round((p[1] + 90) * 1e5)) for k, p in (start, (key, place))]
-                    record = EDGE.pack(*ends[0], *ends[1], max(1, round(meters)), kind, round(9 * wooded / meters))
+                    record = EDGE.pack(*ends[0], *ends[1], max(1, round(meters)), kind, round(9 * wooded / meters),
+                                       *(min(65535, max(1, round(c))) for c in costs(trace, steps, tags, heights)))
                     for cell in {y // 5000 * COLUMNS + x // 5000 for _, x, y in ends}:
                         tiles[cell] += record
                 start = key, place
                 meters = wooded = 0
+                trace, steps = [place], []
             previous = place
     if not tiles:
         raise ValueError('No walking connections found')
@@ -321,11 +331,17 @@ def walking_graph(source, woods):
 
 def graph_tiles(tiles):
     for cell in sorted(tiles):
-        nodes, edges = {}, []
-        for a, ax, ay, b, bx, by, meters, kind, wood in EDGE.iter_unpack(tiles[cell]):
-            first, second = (nodes.setdefault(key, (len(nodes), key, x, y))[0] for key, x, y in ((a, ax, ay), (b, bx, by)))
-            edges.append([first, second, meters, kind, wood])
-        data = encoded(dict(nodes=[node[1:] for node in nodes.values()], edges=edges))
+        records = list(EDGE.iter_unpack(tiles[cell]))
+        nodes = sorted({row[at:at + 3] for row in records for at in (0, 3)})
+        number = {key: i for i, (key, _, _) in enumerate(nodes)}
+        if len(number) != len(nodes):
+            raise ValueError('A node has two positions')
+        rows = [(number[row[0]], number[row[3]], row[6], row[7] * 10 + row[8], *row[9:]) for row in records]
+        # Little-endian columns. Node ids stay exact as doubles. JSON would pass
+        # the tile limit in a city as dense as Tokyo.
+        data = struct.pack('<II', len(nodes), len(rows)) + b''.join(
+            struct.pack(f'<{len(table)}{code}', *column) for table, codes in ((nodes, 'dII'), (rows, 'IIHBHH'))
+            for code, column in zip(codes, zip(*table)))
         if len(data) > TILE_BYTES:
             raise ValueError('Walking tile exceeds reader limits')
         yield cell, data
@@ -347,7 +363,7 @@ def wood_tiles(woods, unknown, coverage, walked):
         yield cell, b''.join(row.to_bytes(ROW, 'little') for plane in planes for row in plane)
 
 
-def build(output, inputs):
+def build(output, inputs, heights=None):
     snapshot = snapshot_of(inputs)
     coverage = Coverage([outline(path.with_name(path.name.removesuffix('.osm.pbf') + '.poly')) for path in inputs])
     output.mkdir(parents=True, exist_ok=True)
@@ -374,10 +390,10 @@ def build(output, inputs):
         located = folder / 'located.osm.pbf'
         osmium('add-locations-to-ways', '--ignore-missing-nodes', source, '-o', located)
         source.unlink()
-        graph = walking_graph(located, woods)
+        graph = walking_graph(located, woods, Heights(heights or folder / 'heights'))
         located.unlink()
         print(f'{built} woodland areas, {failed} incomplete and marked unknown')
-        write_archive(graph_tiles(graph), output, folder, snapshot, 'walks.json', 4)
+        write_archive(graph_tiles(graph), output, folder, snapshot, 'walks.json', 5)
         write_archive(wood_tiles(woods, unknown, coverage, graph.keys()), output, folder, snapshot, 'woods.json', 3)
 
 
@@ -385,5 +401,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('extracts', nargs='+', type=Path)
+    parser.add_argument('--heights', type=Path, help='Keep downloaded elevation tiles here for the next build')
     args = parser.parse_args()
-    build(args.output, args.extracts)
+    build(args.output, args.extracts, args.heights)

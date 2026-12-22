@@ -12,8 +12,25 @@ const names={index:'places.json',schema:2,scale:8,caches:new WeakMap()};
 // Decoded tiles are returned as they are, without an OSM record assessment.
 // Nearby ranges may be joined, since a route crosses several small tiles.
 const woods={index:'woods.json',schema:3,scale:20,caches:new WeakMap(),gap:65536,decode:(raw,id)=>({id,raw})};
-const walks={index:'walks.json',schema:4,scale:20,caches:new WeakMap(),gap:65536,decode:raw=>JSON.parse(raw)};
+const walks={index:'walks.json',schema:5,scale:20,caches:new WeakMap(),gap:65536,decode:raw=>walkTile(raw)};
 const catalogs=new WeakMap();
+
+// Columns written by graph_tiles in scripts/osm-junctions/build_terrain.py.
+function walkTile(raw) {
+  const nodes=raw.length<8?0:raw.readUInt32LE(0),edges=raw.length<8?0:raw.readUInt32LE(4);
+  if(raw.length!==8+nodes*16+edges*15)unavailable();
+  let at=8;
+  const column=(count,size,read)=>{
+    const start=at;
+    at+=count*size;
+    return i=>raw[read](start+i*size);
+  };
+  const table=(count,columns)=>Array.from({length:count},(_,i)=>columns.map(c=>c(i)));
+  const node=[column(nodes,8,'readDoubleLE'),column(nodes,4,'readUInt32LE'),column(nodes,4,'readUInt32LE')];
+  const edge=[column(edges,4,'readUInt32LE'),column(edges,4,'readUInt32LE'),column(edges,2,'readUInt16LE'),
+    column(edges,1,'readUInt8'),column(edges,2,'readUInt16LE'),column(edges,2,'readUInt16LE')];
+  return {nodes:table(nodes,node),edges:table(edges,edge).map(([a,b,meters,way,out,back])=>[a,b,meters,Math.floor(way/10),way%10,out,back])};
+}
 
 // Immutable public map chunks only. Never cache requests, routes or user locations.
 function cacheFor(transport,base,cacheByTransport) {

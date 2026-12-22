@@ -7,7 +7,10 @@ import {woodlandTiles} from '../src/dynamicResearch/woodlandTiles.js';
 import {junctionArchive,placeArchive,walkArchive} from '../src/dynamicResearch/junctionArchive.js';
 import {createLoopJunctionLookup} from '../src/dynamicResearch/access.js';
 import {circuitShapingPlaces,junctionCircuits} from '../src/dynamicResearch/circuitRouting.js';
-import {walkGraph,walkGraphs,walkingLoops} from '../src/dynamicResearch/walkingLoops.js';
+import {plausibleLoop,walkGraph,walkGraphs,walkingLoops} from '../src/dynamicResearch/walkingLoops.js';
+import {automaticSacLimit,highestSac,ratedSections,withMappedDifficulty} from '../src/dynamicResearch/pathDifficulty.js';
+import {betterForestLoop} from '../src/dynamicResearch/hikingQuality.js';
+import {distanceMeters} from '../src/dynamicResearch/places.js';
 
 const now=Date.now(),snapshot=new Date(now-30000).toISOString(),root='https://maps.example.org/junctions/';
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -97,17 +100,35 @@ test('combined place names keep the older source date and one copy of a border p
 const anchor={latitude:50.02,longitude:10.02},E5=1e5;
 const spots={1:[0,0],2:[1200,0],3:[1200,1250],4:[0,1250],5:[-900,0],6:[-1800,100],7:[-1500,-600]};
 const coordinate=id=>({latitude:anchor.latitude+spots[id][1]/111195,longitude:anchor.longitude+spots[id][0]/(111195*Math.cos(anchor.latitude*Math.PI/180))});
-const links=[[1,2,1250,0,9],[2,3,1250,0,9],[3,4,1250,0,9],[4,1,1250,0,9],[1,5,900,0,0],[5,6,950,0,0],[5,7,900,0,0]];
+const level=list=>list.map(([a,b,meters,kind,wood,out=meters,back=meters])=>[a,b,meters,kind,wood,out,back]);
+const links=level([[1,2,1250,0,9],[2,3,1250,0,9],[3,4,1250,0,9],[4,1,1250,0,9],[1,5,900,0,0],[5,6,950,0,0],[5,7,900,0,0]]);
 const drawn=(edges=links)=>({nodes:Object.keys(spots).map(id=>{
   const {latitude,longitude}=coordinate(id);
   return [Number(id),Math.round((longitude+180)*E5),Math.round((latitude+90)*E5)];
 }),edges:edges.map(([a,b,...rest])=>[a-1,b-1,...rest])});
+// The binary columns the builder writes for one tile.
+function packed({nodes,edges}) {
+  const head=Buffer.alloc(8),column=(rows,at,size,write)=>{
+    const out=Buffer.alloc(rows.length*size);
+    rows.forEach((row,i)=>out[write](at(row),i*size));
+    return out;
+  };
+  head.writeUInt32LE(nodes.length);head.writeUInt32LE(edges.length,4);
+  return Buffer.concat([head,column(nodes,n=>n[0],8,'writeDoubleLE'),column(nodes,n=>n[1],4,'writeUInt32LE'),column(nodes,n=>n[2],4,'writeUInt32LE'),
+    column(edges,e=>e[0],4,'writeUInt32LE'),column(edges,e=>e[1],4,'writeUInt32LE'),column(edges,e=>e[2],2,'writeUInt16LE'),
+    column(edges,e=>e[3]*10+e[4],1,'writeUInt8'),column(edges,e=>e[5],2,'writeUInt16LE'),column(edges,e=>e[6],2,'writeUInt16LE')]);
+}
 const turns=ids=>ids.map(id=>({id:'osm:node:'+id,coordinate:coordinate(id),trailJunction:true}));
 function loops(ids,options={}) {
   const places=turns(ids),graph=walkGraph([drawn(options.edges)]);
   for(const p of places)walkGraphs.set(p,graph);
   return walkingLoops({anchor,target:5000,places,...options});
 }
+test('the walking reader restores the packed columns and refuses a cut tile',async()=>{
+  const whole=drawn(onGround({2:9})),serve=raw=>walkArchive({base:root,now:()=>now,fetchImpl:host({'walks.json':archive(5,[[tile(50,10),raw]])}).fetchImpl})({anchors:[anchor],radius:300});
+  assert.deepEqual(await serve(packed(whole)),[whole]);
+  await assert.rejects(serve(packed(whole).subarray(0,-1)));
+});
 const names=list=>list.map(l=>l.stops.map(p=>Number(p.id.slice(9))).sort());
 
 test('walking loops prefer a real circuit, learn from measurements and respect gentle requests',()=>{
@@ -117,23 +138,109 @@ test('walking loops prefer a real circuit, learn from measurements and respect g
   assert.deepEqual(names(loops([6,7])),[]);
   assert.deepEqual(loops([2,3,4],{maximum:4500}),[]);
   // A stair replaces one side. Only a gentle request avoids it.
-  const stair=links.map(l=>l[0]===3?[3,4,1250,4,9]:l);
+  const stair=links.map(l=>l[0]===3?[3,4,1250,4,9,1292,1292]:l);
   assert.equal(loops([2,3,4],{edges:stair}).length>0,true);
   assert.deepEqual(loops([2,3,4],{edges:stair,gentle:true}),[]);
   // A pair measured 40 % longer than drawn makes a 5 km estimate too long here.
   assert.deepEqual(loops([2,3,4],{history:[{stops:turns([2,3]),distance:7000,retrace:false}]}),[]);
   assert.deepEqual(walkingLoops({anchor,target:5000,places:turns([2,3])}),[]);
-  assert.equal(walkGraph([{nodes:[[1,1,1]],edges:[[0,4,10,0,0]]}]),null);
+  assert.equal(walkGraph([{nodes:[[1,1,1]],edges:[[0,4,10,0,0,10,10]]}]),null);
+  // The earlier format had no costs. It must not be read as level ground.
+  assert.equal(walkGraph([{nodes:[[1,1,1],[2,2,2]],edges:[[0,1,10,0,0]]}]),null);
+});
+
+test('walking loops foresee a detour around a climb and leave out rated paths',()=>{
+  // The direct way from 3 to 4 is so steep that the router walks back over 2 and 1.
+  const steep=links.map(l=>l[0]===3?[3,4,1250,0,9,8000,1250]:l);
+  const list=loops([3,4],{edges:steep});
+  assert.deepEqual(list.map(l=>l.stops.map(p=>p.id.slice(9))),[['4','3']]);
+  assert.equal(list[0].repeat,0);
+  const rated=kind=>links.map(l=>l[0]===3?[3,4,1250,kind,9,1300,1300]:l);
+  assert.equal(loops([2,3,4],{edges:rated(5)}).length>0,true);
+  assert.deepEqual(loops([2,3,4],{edges:rated(5),maximumSac:1}),[]);
+  assert.deepEqual(loops([2,3,4],{edges:rated(6)}),[]);
+  assert.equal(loops([2,3,4],{edges:rated(6),maximumSac:3}).length>0,true);
+});
+
+test('a start between two junctions joins its way and counts that part of it',()=>{
+  const middle={...anchor,longitude:(coordinate(1).longitude+coordinate(2).longitude)/2};
+  const [best]=loops([3,4],{anchor:middle});
+  assert.equal(Math.round(best.meters),5000);
+  assert.equal(best.repeat,0);
+  // A winding way has no shape in the tiles, so its middle cannot be joined.
+  assert.deepEqual(loops([3,4],{anchor:middle,edges:links.map(l=>l[0]===1&&l[1]===2?[1,2,1900,...l.slice(3)]:l)}),[]);
+});
+
+test('of two equal loops the one without a near tie on the way home comes first',()=>{
+  // Home from 3 is 2400 m, going back over 2 is 2500 m. Turning at 3 first avoids it.
+  const edges=level([[1,2,1000,0,9],[2,3,1500,0,9],[3,1,2400,0,9]]);
+  assert.deepEqual(loops([2,3],{edges})[0].stops.map(p=>p.id.slice(9)),['3','2']);
+});
+
+test('an estimate the network can refute is not worth a call',()=>{
+  const places=turns([2,3,4,5,6,7]),graph=walkGraph([drawn(links.map(l=>l[0]===4?[4,1,1200,0,9,1200,1200]:l))]);
+  for(const p of places)walkGraphs.set(p,graph);
+  const plausible=ids=>plausibleLoop({anchor,target:5000,stops:ids.map(id=>places.find(p=>p.id==='osm:node:'+id))});
+  assert.deepEqual([[2,3],[6,7],[5,6]].map(plausible),[true,false,false]);
+  // Without a network there is nothing to refute.
+  assert.equal(plausibleLoop({anchor,target:5000,stops:turns([6,7])}),true);
+});
+
+test('a measured loop without any road record can still replace one that walks back',()=>{
+  const route=(ids,road_class,extra={})=>{
+    const path={...drawnPath(ids),details:{surface:[[0,2*ids.length-2,'dirt']],road_class,hike_rating:[]}};
+    return {path,geometryProvider:'geoapify',statistics:{distanceMeters:5000,durationSeconds:5000,elevationGainMeters:100},...extra};
+  };
+  const request={activity:'hiking',intent:{routeType:'loop',targetDistanceKm:5},preferences:{desiredFeatures:['forest'],avoidFeatures:[]},understanding:{wishes:[]}};
+  const back=route([1,2,3,2,1],[[0,1,'tertiary']]),round=route([1,2,3,4,1],[]);
+  assert.equal(betterForestLoop(request,back,round,[1,1]),true);
+  assert.equal(betterForestLoop(request,round,back,[1,1]),false);
+  // A missing record is not the same as an empty one.
+  const {road_class,...details}=round.path.details;
+  assert.equal(betterForestLoop(request,back,{...round,path:{...round.path,details}},[1,1]),false);
+});
+
+const drawnPath=ids=>({points:{type:'LineString',coordinates:ids.flatMap((id,i)=>{
+  const {latitude,longitude}=coordinate(id),point=[Number(longitude.toFixed(6)),Number(latitude.toFixed(6)),0];
+  if(!i)return [point];
+  const last=coordinate(ids[i-1]);
+  return [[(longitude+last.longitude)/2,(latitude+last.latitude)/2,0],point];
+})},details:{surface:[],road_class:[],hike_rating:[]}});
+const onGround=(kinds={})=>links.map(l=>[l[0],l[1],l[0]>3?1250:Math.round(distanceMeters(coordinate(l[0]),coordinate(l[1]))),kinds[l[0]]??0,...l.slice(4)]);
+
+test('a measured line gets only the ratings of the ways it follows',async()=>{
+  const path=drawnPath([1,2,3,4]),graph=walkGraph([drawn(onGround({2:7,5:9}))]);
+  const found=ratedSections(path,graph);
+  assert.deepEqual(found.sections,[[2,4,4]]);
+  assert.ok(found.followed>0.99);
+  // Same corners, but a different length: this is another way, so it stays unknown.
+  const longer=onGround({2:7}).map(l=>l[0]===2?[2,3,1700,...l.slice(3)]:l);
+  assert.deepEqual(ratedSections(path,walkGraph([drawn(longer)])).sections,[]);
+  const files={'walks.json':archive(5,[[tile(50,10),packed(drawn(onGround({2:7})))]])},{fetchImpl}=host(files);
+  const provider=id=>({id,route:async()=>({provider:id,paths:[structuredClone(path)]})}),options={base:root,fetchImpl,now:()=>now};
+  const [rated]=(await withMappedDifficulty(provider('geoapify'),options).route({})).paths;
+  assert.deepEqual(rated.details.hike_rating,[[2,4,4]]);
+  assert.equal(highestSac(rated),4);
+  const other=provider('graphhopper');
+  assert.equal(withMappedDifficulty(other,options),other);
+  const [missing]=(await withMappedDifficulty(provider('geoapify'),{...options,fetchImpl:host({}).fetchImpl}).route({})).paths;
+  assert.deepEqual(missing.details.hike_rating,[]);
+});
+
+test('the rating limit for automatic loops follows the request',()=>{
+  const limit=(intent,extra={})=>automaticSacLimit({intent,...extra});
+  assert.deepEqual([limit({difficulty:'easy'}),limit({}),limit({difficulty:'moderate'}),limit({difficulty:'hard'}),
+    limit({difficulty:'hard'},{preferences:{avoidFeatures:['steepClimbs']}})],[1,2,2,3,1]);
 });
 
 test('the junction lookup attaches the network, and its failure keeps the earlier estimate',async()=>{
-  const meta={version:1,timestamp:snapshot},records=[];
-  for(const id of [2,3,4]) {
-    const {latitude:lat,longitude:lon}=coordinate(id);
-    records.push({type:'node',id,lat,lon,...meta},{type:'way',id:id*10,nodes:[id+500,id,id+600],...meta,tags:{highway:'track'}},
-      {type:'way',id:id*10+1,nodes:[id,id+700],...meta,tags:{highway:'path'}});
-  }
-  const files={'current.json':archive(1,[[tile(50,10),JSON.stringify(records)]]),'walks.json':archive(4,[[tile(50,10),JSON.stringify(drawn())]])};
+  const drawnAt=(fresh=[])=>[2,3,4].flatMap(id=>{
+    const {latitude:lat,longitude:lon}=coordinate(id),meta={version:fresh.includes(id)?1:2,timestamp:snapshot};
+    return [{type:'node',id,lat,lon,...meta},{type:'way',id:id*10,nodes:[id+500,id,id+600],...meta,tags:{highway:'track'}},
+      {type:'way',id:id*10+1,nodes:[id,id+700],...meta,tags:{highway:'path'}}];
+  });
+  const mapped=fresh=>archive(1,[[tile(50,10),JSON.stringify(drawnAt(fresh))]]);
+  const files={'current.json':mapped(),'walks.json':archive(5,[[tile(50,10),packed(drawn())]])};
   const request={anchor,intent:{activityType:'hiking',routeType:'loop',targetDistanceKm:5},allowJunctionLoop:true,understanding:{},
     preferences:{desiredFeatures:['forest']}};
   const plan=async served=>{
@@ -147,6 +254,12 @@ test('the junction lookup attaches the network, and its failure keeps the earlie
   assert.ok(walkGraphs.has(full.places[0]));
   assert.ok(full.circuits.length>0);
   assert.equal(new Set(full.circuits.map(c=>c.key)).size,full.circuits.length);
+  // Routers update later than the map. A fork drawn a moment ago is no turn yet,
+  // unless there would be nothing else to turn at.
+  const ids=({circuits})=>new Set(circuits.flatMap(c=>c.stops.map(p=>p.id)));
+  assert.ok(ids(full).has('osm:node:3'));
+  assert.ok(!ids(await plan({...files,'current.json':mapped([3])})).has('osm:node:3'));
+  assert.ok(ids(await plan({...files,'current.json':mapped([2,3,4])})).has('osm:node:3'));
   const {['walks.json']:_,...partial}=files;
   const without=await plan(partial);
   assert.equal(without.places.length,3);
