@@ -32,3 +32,10 @@ Branch `codex/seo-chatgpt-prompts`. Draft PR to main. Queue row 2 of `docs/seo/k
 ## Next
 
 Review agent checks the PR; then merge per the gate or the owner. After merge: IndexNow and request indexing for both URLs.
+
+## Update 2026-12-22
+
+- Fixed agent review finding 1: the German lead said "um 18 km", now "um 18,6 km" (29.2 − 10.6 km; EN "more than 18 km" stays). Nothing else in the text changed; finding 2 (optional) left as is.
+- Merged `origin/main` (no conflicts) and rebuilt `site/`; the two new pages now load `/visit.js` (sign-up source count, PR #91) like the other guides.
+- Checks: build reproduces `site/`, `check_site.py` passes (16 sitemap pages), `measure.py` reprints 10.6 vs 29.2 km, both pages viewed at 390 px (dark).
+- Held by the SEO lead (`HOLD: #103`) until the index check on 2027-01-06.
