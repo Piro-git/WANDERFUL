@@ -311,8 +311,8 @@ struct OnboardingView: View {
         Page(
             step: .account,
             eyebrow: "ALMOST THERE",
-            title: "Keep your Trail Profile",
-            body: "Sign in with Apple, no password needed. You can skip this."
+            title: "Your free account",
+            body: "One tap with Apple, no password. It’s optional: planning works without it."
         ),
         Page(
             step: .firstRoute,
@@ -865,7 +865,7 @@ struct OnboardingView: View {
     private var accountStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             OnboardingBuddyNote(
-                text: "Keep your Trail Profile linked with one tap — or skip and head straight to your first route."
+                text: "Sign in with one tap, or skip and head straight to your first route."
             )
 
             if !profileStamps.isEmpty && !dynamicTypeSize.isAccessibilitySize {
@@ -876,8 +876,8 @@ struct OnboardingView: View {
                 OnboardingBenefitRow(
                     symbol: "person.badge.key.fill",
                     sketchIcon: .profileKey,
-                    title: "Your profile stays yours",
-                    subtitle: "Linked to your Apple ID"
+                    title: "Your profile stays on this iPhone",
+                    subtitle: "The account stores no routes or answers"
                 )
                 OnboardingBenefitRow(
                     symbol: "faceid",
@@ -1192,7 +1192,7 @@ struct OnboardingView: View {
             // The first-route screen shows the outcome: Near me is preselected only
             // with precise location, otherwise a one-line note says why.
             locationAuthorization = result
-            moveForward()
+            moveForward(from: .location)
         }
     }
 
@@ -1240,7 +1240,7 @@ struct OnboardingView: View {
             let credential = try account.authenticator.credential(from: result)
             try await account.store.signIn(with: credential)
             accountState = .idle
-            moveForward()
+            moveForward(from: .account)
         } catch AppleAccountAuthenticationError.cancelled {
             accountState = .idle
         } catch {
@@ -1414,6 +1414,13 @@ struct OnboardingView: View {
     private func moveForward() {
         guard selectedPage < steps.count - 1 else { return }
         move(to: selectedPage + 1)
+    }
+
+    /// After a system prompt: a second tap while the prompt was still loading, or a
+    /// page change in the meantime, must not skip the page that comes next.
+    private func moveForward(from step: Step) {
+        guard currentStep == step else { return }
+        moveForward()
     }
 
     private func moveBack() {

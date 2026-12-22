@@ -9,9 +9,9 @@ import XCTest
 final class PrivacyReleaseContentTests: XCTestCase {
     func testSubscriptionDisclosureFollowsConfigurationAndDisablesSDKEvents() throws {
         let id = TrailMindAboutContent.subscriptionDataFlowID
-        let disabled = TrailMindAboutContent.dataFlowItems(weather: true, subscriptions: false)
+        let disabled = TrailMindAboutContent.dataFlowItems(weather: true, subscriptions: false, account: false)
         XCTAssertFalse(disabled.contains { $0.id == id })
-        let enabled = TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: true)
+        let enabled = TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: true, account: false)
         let disclosure = try XCTUnwrap(enabled.first { $0.id == id })
         for term in ["Superwall", "purchase information", "outline", "event analytics are off"] {
             XCTAssertTrue(disclosure.detail.contains(term))
@@ -20,6 +20,19 @@ final class PrivacyReleaseContentTests: XCTestCase {
         #if canImport(SuperwallKit)
         XCTAssertEqual(SuperwallConfiguration.options().eventTrackingBehavior, .none)
         #endif
+    }
+
+    func testAccountDisclosureFollowsTheBuildAndNamesWhatIsStored() throws {
+        let id = TrailMindAboutContent.accountDataFlowID
+        XCTAssertFalse(TrailMindAboutContent.dataFlowItems(weather: true, subscriptions: true, account: false).contains { $0.id == id })
+        let enabled = TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: false, account: true)
+        let disclosure = try XCTUnwrap(enabled.first { $0.id == id })
+        for term in ["random account ID", "one-way hash", "encrypted Apple token", "delete the account", "stay on this iPhone"] {
+            XCTAssertTrue(disclosure.detail.contains(term))
+        }
+        XCTAssertTrue(TrailMindAboutContent.dataFlowFooter(account: false).contains("no user accounts"))
+        XCTAssertFalse(TrailMindAboutContent.dataFlowFooter(account: true).contains("no user accounts"))
+        XCTAssertEqual(TrailMindAboutContent.dataFlowFooter, TrailMindAboutContent.dataFlowFooter(account: WanderfulAccountAccess.isAvailable))
     }
 
     func testDisclosureCoversResearchPlanningBeyondLocalIntentParsing() throws {
@@ -399,7 +412,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
             + [TrailMindAboutContent.mapDisplayItem]
         let keys = items.flatMap { [$0.title, $0.detail] }
             + TrailMindAboutContent.credits.flatMap { [$0.title, $0.detail] }
-            + [TrailMindAboutContent.dataFlowFooter]
+            + [TrailMindAboutContent.dataFlowFooter(account: false), TrailMindAboutContent.dataFlowFooter(account: true)]
 
         for key in keys {
             let translated = german.localizedString(forKey: key, value: nil, table: nil)

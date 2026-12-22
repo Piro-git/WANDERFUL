@@ -16,7 +16,7 @@ steps, store copy and pricing. Earlier dates below record prior decisions.
 | --- | --- | --- |
 | AI planning (Gemini via backend) | **In** | Off: `RESEARCH_GUIDED_PLANNING_ENABLED`/`REMOTE_INTENT_ENABLED` false, `PRODUCTION_BACKEND_BASE_URL` empty |
 | Payments (subscription) | **In** | Off: `SUPERWALL_ENABLED`/`MONETIZATION_ENABLED` false, keys and product IDs empty |
-| Accounts / Sign in with Apple | **Later** | Off — keep `WANDERFUL_ACCOUNT_ENABLED`/`WANDERFUL_APPLE_SIGN_IN_ENABLED` false |
+| Accounts / Sign in with Apple | **In**, optional (moved in 2026-12-22) | Off: `WANDERFUL_ACCOUNT_ENABLED`/`WANDERFUL_APPLE_SIGN_IN_ENABLED` false until the gates below pass |
 | Route Guidance with background location | **In** | Compiled in; `location` background mode and When-In-Use string present; no physical acceptance |
 | Route weather | **In** | Off: `ROUTE_WEATHER_ENABLED` false; moved to on-device WeatherKit, needs signed device validation |
 | Voice input (Apple Speech) | **In** | Compiled in; microphone/Speech strings present; no physical acceptance |
@@ -96,12 +96,21 @@ Gates:
 - Sandbox/TestFlight acceptance: purchase, cancel, restore, expiry, refund/revoke.
 - App Privacy: Purchases (and any Superwall identifiers) declared.
 
-### Accounts (later)
+### Accounts (optional, Sign in with Apple only)
 
-Keep both account flags false. `claude/onboarding-v2` adds an optional Sign in with
-Apple step; it must stay hidden while accounts are deferred. When accounts ship,
-in-app account deletion (Guideline 5.1.1(v)) and the account migrations are
-required.
+The step sits at the end of onboarding and can be skipped with "Later"; no other
+login provider in V1. The account stores no profile and no routes, so neither the
+app nor the store text may promise sync or backup.
+
+- Done: capability on `app.getwanderful.ios`, database tables with their own login,
+  backend lane (`backend/docs/apple-account-lane.md`), in-app deletion with a fresh
+  Apple confirmation (Guideline 5.1.1(v)).
+- Open: device receipt for sign in, sign out and delete; then the Release
+  entitlement, `scripts/release-contract.json`, the artifact verifier and both flags
+  in the launch build.
+- With the flags on, update the submission pack (section 0 "No accounts", section 5
+  "Not in V1", review notes "No account or sign-in", 5.1.1(v) row), the App Privacy
+  answers (User ID: collected, linked, app functionality) and the privacy page.
 
 ### Route Guidance with background location
 
@@ -185,6 +194,14 @@ auto-pause).
 3. `claude/onboarding-v2` becomes the V1 onboarding, with the Sign in with Apple
    step hidden while accounts are deferred and the avatar step resolved before
    release (final artwork or no avatar step).
+
+   Superseded 2026-12-22: the step is part of V1, see "Accounts" above.
+
+## Owner decisions 2026-12-22
+
+1. Accounts move into V1: Sign in with Apple only, optional, at the end of onboarding.
+2. The paywall stays behind the first own route, which is free including Route
+   Guidance. It opens with the second route.
 
 ## Owner decisions 2026-11-28
 

@@ -1,7 +1,7 @@
 # Task handoff: Wanderful CI onboarding redesign
 
-- Task / branch: `codex/onboarding-redesign` (from `origin/main` at `4cabc8b`)
-- Status: ready for owner review (branch pushed, not merged)
+- Task / branch: `codex/onboarding-redesign` (`origin/main` at `74a2208` merged in)
+- Status: ready for owner review, not merged. Backend part: `docs/handoff/apple-account-backend.md` (PR #130)
 - Last writer: local Mac agent
 - Goal: Replace the generic form-like onboarding look with authentic Wanderful CI (Trail Buddy, tactile ink-framed stickers, hand-sketched multi-color icons), add intuitive page-to-page swiping, and make building a personal Trail Profile feel fun, personal, and high-converting while preserving every privacy, truthfulness, and accessibility invariant.
 
@@ -30,6 +30,13 @@
   - Extended `OnboardingFirstRouteTests` with German localization coverage for new strings (including the `.account` step buddy note) plus swipe-resolution and consent/pre-alert gate unit tests.
   - Added `TrailMindCriticalPathUITests.testOnboardingSupportsPageToPageSwiping` verifying real forward and backward swiping across onboarding pages.
 
+- **Account step and paywall, 2026-12-22:**
+  - Owner decisions (recorded in `docs/release/LAUNCH_V1_SCOPE_2026-11.md`): paywall stays behind the first own route, which is free including guidance; Sign in with Apple only, optional, at the end of onboarding.
+  - Truthful account copy: the account stores no profile and no routes, so the step no longer promises to keep or restore them. The in-app privacy text gained an account item (shown only when accounts are on).
+  - `AccountService`: a session the server no longer knows (401) signs out locally instead of leaving the user stuck; deletion then asks for a new sign-in.
+  - Fixed: a second tap on Continue while the location prompt was still loading moved two pages and skipped the account step (`moveForward(from:)`).
+  - Personal phone lane now builds as `app.getwanderful.ios` with the Sign in with Apple entitlement, the real Superwall paywall and both account flags. Shared and Release flags are unchanged (accounts and payments off).
+
 ## Checks
 
 Simulator iPhone 17 Pro, iOS 26.5, Xcode 26.5, worktree on `codex/onboarding-redesign` (`4cabc8b` base):
@@ -42,13 +49,20 @@ Simulator iPhone 17 Pro, iOS 26.5, Xcode 26.5, worktree on `codex/onboarding-red
 - Earlier commit (`d01d93f`, 9-page Wanderful CI redesign & swiping):
   - Debug `build-for-testing`, Release simulator build, 6 unit test suites (incl. `CurrentLocationResolutionTests`, `SuperwallOnboardingClientTests`), all 7 onboarding UI tests in `TrailMindCriticalPathUITests`, and visual QA screenshots across all 9 German pages (Light + Page 5 Dark): **all passed**.
 - External Superwall dashboard (outside Git): promoted Paywall `302366` ("Wanderful – Route preview (DE/EN)") to live v4 and wired Campaign `107450` (`personal_route_preview`) to it (`100%` variant, audience `size(device.activeEntitlements) == 0`).
-- Not run on latest commit: full unrelated `TrailMindTests` / `TrailMindUITests` suites, re-running XCUITest after `.account` visual polish (no paging or default-step logic changed), and `origin/main` baseline comparison (deferred until merge prep).
+- 2026-12-22, iPhone 17 Pro simulator, iOS 26.5:
+  - Full `TrailMindTests` with the tracked configuration: 1283 run, 1277 passed, 3 skipped, 3 failed. The same 3 StoreKit tests fail on `origin/main` (`74a2208`): `StoreKitCatalogTests.testCatalogLoadsTestOnlyWeeklyAndAnnualSubscriptions`, both `StoreKitTransactionLifecycleTests`. No new failure.
+  - 7 onboarding UI tests in `TrailMindCriticalPathUITests`: passed. Release simulator build: succeeded.
+  - Personal lane configuration: `OwnerPhoneTestConfigurationTests` (8) and `AccountAuthenticationTests` (22) passed.
+  - Live, with a temporary UI test that was not committed: a real plan led to the Superwall paywall in English and German with App Store sandbox prices and the planned route drawn on it; onboarding reached the account step after a double tap on the location page.
+  - Not run: other UI tests, real Sign in with Apple, purchases, dark mode of the paywall.
+
+External state on 2026-12-22 (outside Git): App Store Connect subscriptions weekly and annual are `READY_TO_SUBMIT` (App Review screenshot of the real paywall uploaded, nothing submitted); Superwall app linked to the App Store app; App ID has the Sign in with Apple capability.
 
 ## Remaining and next action
 
-- Tracked `Configuration/Shared.xcconfig` intentionally keeps `WANDERFUL_ACCOUNT_ENABLED = false` and `WANDERFUL_APPLE_SIGN_IN_ENABLED = false` until external Apple Developer Portal (`Sign in with Apple` capability on `app.getwanderful.ios`, `.p8` key, Xcode entitlement `com.apple.developer.applesignin`) and backend Postgres/Vercel setup (`012_apple_accounts.sql`, `APPLE_ACCOUNT_*` env vars on the public Postgres runtime rather than `PERSONAL_TEST_ENABLED=true`) are in place; flipping those flags will also require updating `ReleaseSurfaceTruthTests`, `OnboardingFirstRouteTests`, and `scripts/release-contract.json`.
-- Owner review of the redesigned onboarding screens, paywall timing preference (1 free route vs. earlier gate), and swipe feel on device.
-- Before merging into `main`, run the full pre-merge checklist from `AGENTS.md` (including `origin/main` merge and comparison).
+- Owner: create the Sign in with Apple key, approve PR #130 and this PR. Then follow `backend/docs/apple-account-lane.md` to switch the backend lane on.
+- Device receipt on the owner's iPhone: sign in, sign out, delete; sandbox purchase, cancel, restore.
+- Launch build later: Release entitlement, `scripts/release-contract.json`, artifact verifier, both account flags, submission pack, App Privacy answers and privacy page. `codex/route-weather-live-device` also changes the Release entitlements and contract, so merge that first or reconcile.
 
 ## Continuation
 

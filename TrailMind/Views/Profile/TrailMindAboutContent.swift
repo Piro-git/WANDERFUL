@@ -75,21 +75,24 @@ enum TrailMindAboutContent {
     static var dataFlowItems: [TrailMindAboutItem] {
         dataFlowItems(
             weather: TrailMindBackendConfiguration.routeWeatherEnabled(),
-            subscriptions: SuperwallConfiguration.publicAPIKey() != nil
+            subscriptions: SuperwallConfiguration.publicAPIKey() != nil,
+            account: WanderfulAccountAccess.isAvailable
         )
     }
 
-    static func dataFlowItems(weather: Bool, subscriptions: Bool) -> [TrailMindAboutItem] {
+    static func dataFlowItems(weather: Bool, subscriptions: Bool, account: Bool) -> [TrailMindAboutItem] {
         allDataFlowItems.filter { item in
             switch item.id {
             case routeWeatherDataFlowID: weather
             case subscriptionDataFlowID: subscriptions
+            case accountDataFlowID: account
             default: true
             }
         }
     }
 
     static let subscriptionDataFlowID = "about.data.subscriptions"
+    static let accountDataFlowID = "about.data.account"
 
     static let routeWeatherDataFlowID = "about.data.weather"
 
@@ -155,6 +158,12 @@ enum TrailMindAboutContent {
             symbol: "creditcard"
         ),
         TrailMindAboutItem(
+            id: accountDataFlowID,
+            title: "Your optional account",
+            detail: "If you sign in with Apple, Wanderful's backend stores a random account ID, a one-way hash of your Apple user ID and an encrypted Apple token that is used to end the connection when you delete the account. The app does not ask for your name or email address. Your Trail Profile, routes and packing lists stay on this iPhone.",
+            symbol: "person.crop.circle"
+        ),
+        TrailMindAboutItem(
             id: "about.data.appAttest",
             title: "Request protection",
             detail: "Apple App Attest helps protect backend requests. Its key identifier is stored in the device Keychain. Wanderful's backend keeps an app-scoped installation record and stores a one-way hash of the request connection source for rate limiting. This is not a Wanderful account and is not used for tracking.",
@@ -162,8 +171,13 @@ enum TrailMindAboutContent {
         )
     ]
 
-    static let dataFlowFooter =
-        "Wanderful has no user accounts, cloud sync or advertising."
+    static var dataFlowFooter: String { dataFlowFooter(account: WanderfulAccountAccess.isAvailable) }
+
+    static func dataFlowFooter(account: Bool) -> String {
+        account
+            ? "An account is optional. Wanderful has no cloud sync or advertising."
+            : "Wanderful has no user accounts, cloud sync or advertising."
+    }
 
     static let planningBoundaryItems = [
         TrailMindAboutItem(

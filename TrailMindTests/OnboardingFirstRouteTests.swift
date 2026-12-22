@@ -198,7 +198,8 @@ final class OnboardingFirstRouteTests: XCTestCase {
                 "Tell me where to start — you can tune preferences anytime.",
                 "Pick a distance to preview", "Pick a time window",
                 "Real paths, honest estimates — you stay the guide outside.",
-                "Keep your Trail Profile linked with one tap — or skip and head straight to your first route."
+                "Sign in with one tap, or skip and head straight to your first route.",
+                "Your profile stays on this iPhone", "The account stores no routes or answers"
             ]
         for key in keys {
             XCTAssertNotEqual(german.localizedString(forKey: key, value: nil, table: nil), key, "Missing German for \(key)")
