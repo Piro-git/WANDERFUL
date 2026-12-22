@@ -35,6 +35,7 @@ Limits: playbook "Three bets". The lead updates this table every Friday.
 
 Newest first: date, decision, reason, what would show that it was wrong, date of the check.
 
+- 2026-12-22 · Owner: all agents and the control desk run in the Claude cloud, only Google work stays on the Mac · runs were lost while the Mac slept · wrong if cloud runs fail or are refused more often than on the Mac, if Google work waits longer than 3 days, or if the work gets worse · check 8 Jan 2027
 - 2026-12-22 · Owner: dashboard to see and steer the team, control desk every hour · threads were hard to overview · wrong if orders stay open for more than a day while the Mac is awake, or the owner does not use it · check 8 Jan 2027
 - 2026-12-21 · Owner: catch up missed runs, contact pages that AI assistants cite first, test three bets and double the best one, merge PR #91 · runs were lost while the Mac slept, no known links, sign-ups were not measured · wrong if the catch-up starts runs twice or no mail is sent by 8 Jan · check 8 Jan 2027
 - 2026-12-21 · Owner: all SEO agents may use the owner's Search Console (read every report; actions only "Request indexing" and "Validate fix"); the lead watches Google's status dashboard on Fridays and makes a monthly homepage proposal once sign-ups are measured · the owner wants the team to see everything an agency would see · wrong if an agent changes a Search Console setting or the extra reading crowds out the weekly work · check 8 Jan 2027

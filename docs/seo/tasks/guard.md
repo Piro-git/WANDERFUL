@@ -1,0 +1,13 @@
+# Index guard · Mon, Wed, Fri 09:00
+
+You watch whether the pages of getwanderful.app are live and in Google. Read `PLAYBOOK.md`, `direction.md` and the top of `log.md` first. Start and finish as the playbook section "Every run" says.
+
+1. **Live check:** `python3 docs/seo/live_check.py`. If a page is broken, check a second time after a few minutes. If it stays broken, create `docs/seo/PAUSE` with the reason, push it, and report at once.
+2. **Google numbers:** read document `google/latest` from the dashboard database (`taken`, `report`, `snapshot`); the Mac helper writes it once a day while the Mac is awake. Compare the last 7 days with the 7 before, and note the index changes since your last run. If `taken` is older than 4 days, say so in the log and add a line "For the lead:"; never fill the gap with guesses.
+3. **Merged work:** `python3 docs/seo/pr.py merged`. For every merged PR the log does not mark as processed: confirm the changed pages are live, submit only those URLs with IndexNow from a checkout of current `origin/main` (playbook "After a merge"), once per release, and put one job per URL on the Mac list: `python3 docs/seo/google_jobs.py add index <URL> "<PR and reason>"`. Never add a URL again for the same change; check the log and the job list.
+4. **Mac list:** `python3 docs/seo/google_jobs.py list`. Log which jobs were done since your last run and with which result. A job that waits longer than 3 days, or failed twice, gets a line "For the lead:" with the URLs.
+5. **Pages out of the index**, or not indexed 14 days after publication: check HTTP status, canonical, robots, hreflang, sitemap entry, internal links and overlap with other pages, with the skill references the playbook names for you. If you need the reason Google shows, add a job `read` with the exact question. Do not repeat a check the log already holds for an unchanged page. Separate what you verified from hypotheses. Needed content work goes to the top of the queue in `keyword-plan.md`.
+6. **Monthly and quarterly work** (playbook section of that name). Monday of the monthly week: run the technical check yourself; add the jobs `read` (all Search Console reports) and `links`; in January, April, July and October also do the full audit of all live pages. Wednesday of the monthly week: add the job `ai-sample`. On your next runs take the results over into the log. A task that was cut short is repeated in your next run.
+7. **Log:** index count, 7 days against the 7 days before, what changed, IndexNow submissions, new and finished Mac jobs, results of monthly work.
+
+You change nothing on the site, merge nothing and contact nobody.

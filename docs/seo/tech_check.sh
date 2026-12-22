@@ -1,17 +1,19 @@
-#!/bin/zsh
+#!/bin/bash
 # Monthly mobile Lighthouse check (lab values) of the main page types. Needs about 400 MB, removed afterwards.
-#   zsh docs/seo/tech_check.sh [path ...]      takes about two minutes; use a 5 minute timeout
+#   bash docs/seo/tech_check.sh [path ...]      takes about two minutes; use a 5 minute timeout
 set -u
 pages=("$@")
-(( $# )) || pages=(/ /de /guides /guides/plan-a-loop-hike /ratgeber/ki-wanderroute-pruefen)
+[ $# -gt 0 ] || pages=(/ /de /guides /guides/plan-a-loop-hike /ratgeber/ki-wanderroute-pruefen)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export npm_config_cache="$work/cache"
 failed=0
-for page in $pages; do
+flags="--headless=new"
+[ "$(id -u)" = 0 ] && flags="$flags --no-sandbox"   # cloud sessions run as root
+for page in "${pages[@]}"; do
   rm -f "$work/r.json"
   npx -y lighthouse@12 "https://getwanderful.app$page" --quiet --output=json --output-path="$work/r.json" \
-    --chrome-flags="--headless=new" --no-enable-error-reporting >"$work/log" 2>&1
+    --chrome-flags="$flags" --no-enable-error-reporting >"$work/log" 2>&1
   if [[ ! -s "$work/r.json" ]]; then echo "$page: FAILED"; tail -3 "$work/log"; failed=1; continue; fi
   python3 - "$page" "$work/r.json" <<'P' || failed=1
 import json, sys

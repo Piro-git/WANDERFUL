@@ -5,19 +5,21 @@
 Exit 0 and "GATE OPEN <sha>": the rules allow this commit; the reviewer's own review still decides.
 Exit 1: leave the pull request for the owner. Never work around a reason printed here.
 Rules: section "Review and automatic publishing" in PLAYBOOK.md.
+GitHub is read through the REST API (pr.py), because cloud sessions refuse GraphQL. Same checks as before.
 """
 from datetime import datetime, timedelta, timezone
 from html import unescape
-import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+from zoneinfo import ZoneInfo
 
-REPO = 'Piro-git/WANDERFUL'
+from pr import REPO, STOP_LABEL, api, pages
+
 OWNER = 'Piro-git'
-STOP_LABEL = 'seo-stop'
 VETO_HOURS = 18
+BERLIN = ZoneInfo('Europe/Berlin')
 L = 'wanderful-landing-trail-buddy/'
 OWNER_PAGES = {'index', 'datenschutz', 'impressum', 'privacy', 'support'}
 COMPARISON = re.compile(re.escape(L) + r'(site/(guides|ratgeber)/)?komoot-alltrails-(ai|ki)\.html')
@@ -44,6 +46,15 @@ def visible_text(html):
 
 def held(number, direction):
     return bool(re.search(rf'^HOLD: #{number}\b', direction, flags=re.M))
+
+
+def changes_requested(reviews):
+    """True when somebody's latest verdict asks for changes."""
+    verdicts = {}
+    for review in reviews:
+        if review['state'] in ('APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'):
+            verdicts[review['user']['login']] = review['state']
+    return 'CHANGES_REQUESTED' in verdicts.values()
 
 
 def path_reasons(files, read_base, read_head, llms_diff):
@@ -75,37 +86,38 @@ def main(number):
     run('git', 'fetch', '-q', 'origin', 'main', 'codex/seo-ops')
     if run('git', 'ls-tree', '--name-only', 'origin/codex/seo-ops', 'docs/seo/PAUSE').strip() or Path('docs/seo/PAUSE').exists():
         reasons.append('docs/seo/PAUSE exists: automatic publishing is paused')
-    fields = 'state,author,baseRefName,headRefName,headRefOid,isCrossRepository,labels,createdAt,commits,mergeable,reviewDecision,changedFiles'
-    pr = json.loads(run('gh', 'pr', 'view', str(number), '-R', REPO, '--json', fields))
-    sha = pr['headRefOid']
-    if pr['state'] != 'OPEN':
-        reasons.append(f"state is {pr['state']}")
-    if pr['author']['login'] != OWNER or pr['isCrossRepository']:
+    pr = api(f'pulls/{number}')
+    sha = pr['head']['sha']
+    if pr['state'] != 'open':
+        reasons.append(f"state is {'merged' if pr['merged_at'] else pr['state']}")
+    if pr['user']['login'] != OWNER or not pr['head']['repo'] or pr['head']['repo']['full_name'] != REPO:
         reasons.append('not opened from our own repository account')
-    if pr['baseRefName'] != 'main' or not re.fullmatch(r'codex/seo-[a-z0-9-]+', pr['headRefName']) or pr['headRefName'] == 'codex/seo-ops':
+    if pr['base']['ref'] != 'main' or not re.fullmatch(r'codex/seo-[a-z0-9-]+', pr['head']['ref']) or pr['head']['ref'] == 'codex/seo-ops':
         reasons.append('not a codex/seo-* branch into main')
     if any(label['name'] == STOP_LABEL for label in pr['labels']):
         reasons.append(f'label {STOP_LABEL} is set')
-    if pr['reviewDecision'] == 'CHANGES_REQUESTED':
+    if changes_requested(pages(f'pulls/{number}/reviews')):
         reasons.append('changes requested')
-    if pr['mergeable'] != 'MERGEABLE':
-        reasons.append(f"mergeable is {pr['mergeable']} (if UNKNOWN, run again in a minute)")
+    if pr['mergeable'] is not True:
+        reasons.append(f"mergeable is {'CONFLICTING' if pr['mergeable'] is False else 'UNKNOWN'} (if UNKNOWN, run again in a minute)")
 
     def when(value):
         return datetime.fromisoformat(value.replace('Z', '+00:00'))
-    content = [c for c in pr['commits'] if not c['messageHeadline'].startswith("Merge remote-tracking branch 'origin/main'")]
-    last = max([when(pr['createdAt'])] + [when(c['committedDate']) for c in content])
+    commits = pages(f'pulls/{number}/commits')
+    if len(commits) != pr['commits']:
+        reasons.append('could not read the complete commit list')
+    content = [c['commit'] for c in commits if not c['commit']['message'].startswith("Merge remote-tracking branch 'origin/main'")]
+    last = max([when(pr['created_at'])] + [when(c['committer']['date']) for c in content])
     ready = last + timedelta(hours=VETO_HOURS)
     if datetime.now(timezone.utc) < ready:
-        reasons.append(f'owner can still object until {ready.astimezone():%d %b %H:%M}')
+        reasons.append(f'owner can still object until {ready.astimezone(BERLIN):%d %b %H:%M} (Berlin)')
 
     direction = run('git', 'show', 'origin/codex/seo-ops:docs/seo/direction.md') + '\n' + Path('docs/seo/direction.md').read_text()
     if held(number, direction):
         reasons.append('held by the SEO lead in docs/seo/direction.md')
 
-    files = [json.loads(line) for line in run('gh', 'api', '--paginate', f'repos/{REPO}/pulls/{number}/files?per_page=100',
-                                              '-q', '.[] | {filename, status} | tojson').splitlines()]
-    if not files or len(files) != pr['changedFiles']:
+    files = pages(f'pulls/{number}/files')
+    if not files or len(files) != pr['changed_files']:
         reasons.append('could not read the complete file list')
     run('git', 'fetch', '-q', 'origin', f'pull/{number}/head')
     if run('git', 'rev-parse', 'FETCH_HEAD').strip() != sha:

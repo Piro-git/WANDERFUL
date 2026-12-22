@@ -2,6 +2,16 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-22 · Agents move to the cloud (owner request)
+
+- **Why:** the Mac sleeps at irregular hours and T3 Code drops missed runs. **Now:** the six agents and the control desk are cloud scheduled tasks; steps in `tasks/`, plan in `schedule.json`, rules in the playbook ("Where they run", "Every run", "Tools in the cloud").
+- **On the Mac stays** only what needs the owner's Google login, the T3 browser or the Codex CLI: daily Search Console snapshot, indexing requests, Search Console reports, monthly AI sample, GPT answers for our tests. Cloud agents put this on `google-jobs.json`.
+- **New tools:** `runs.py` (run record, replaces `due_runs.py` and T3's database), `pr.py` (GitHub through REST, because the cloud refuses `gh pr`), `live_check.py`, `google_jobs.py`. `merge_gate.py` reads through REST with the same checks; old and new version gave the same verdict for #90, #91, #92, #103, #129 and #130.
+- **Numbers:** report and snapshot are in the dashboard database, document `google/latest`; the page totals in `dashboard/search.json`.
+- **For the lead:** put the update word for word into `update` in `team.json`; the dashboard shows it.
+- **For the analyst:** queue 4 needs GPT answers from the Mac (job `answers`); plan a day of lead time.
+- **For the guard:** the first technical check in the cloud (4 Jan) is a new baseline.
+
 ## 2026-12-22 · Dashboard redesigned around the owner's work (owner request)
 
 - **New layout:** "Heute" puts one owner task first and leads through a mail step by step; "Wachstum" has the chart, the way from Google to a sign-up and all pages; "Inhalte" is a board from planned to live; "Team" has the week and each agent's last runs; "Kontakte" sorts drafts by ready, sent and answered. Search and actions with ⌘K.

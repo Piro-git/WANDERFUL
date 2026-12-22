@@ -1,0 +1,12 @@
+{
+ "since": "2026-12-22T17:00:00Z",
+ "agents": {
+  "review": {"timeOfDay": "08:00", "weekdays": [3, 5]},
+  "guard": {"timeOfDay": "09:00", "weekdays": [1, 3, 5]},
+  "keywords": {"timeOfDay": "10:00", "weekdays": [1]},
+  "outreach": {"timeOfDay": "10:00", "weekdays": [3]},
+  "content": {"timeOfDay": "10:00", "weekdays": [2, 4]},
+  "lead": {"timeOfDay": "13:00", "weekdays": [2, 5]}
+ },
+ "desk": {"from": 7, "to": 22, "minute": 37}
+}
