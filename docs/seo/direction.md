@@ -9,7 +9,7 @@ HOLD: #103 until the index check on 6 January 2027 has ended the brake
 Situation: only 3 of 10 content pages are indexed (8 on 14 Dec), so the playbook brake is on: improve existing pages, add no new page. Traffic is too small to read trends (36 vs 45 impressions a week, 8 visitors last week, all without referrer). Sign-ups by source are measured since 21 Dec (PR #91).
 
 1. **Get the repaired pages recrawled (index repair, queue 0).** Reason: everything downstream depends on pages being in the index; Google indexing for the four PR #92 URLs was requested on 19 Dec; guard logs on 21 and 23 Dec whether Google crawled them after 16 Dec. Check: 6 Jan 2027 (queue 0 decision: deepen the German pages if they stay out after a recrawl).
-2. **Content: no new guide until the index check.** Reason: brake rule, and more pages on a site Google currently judges thin would not help. Tue 22 Dec: fix the open review finding in PR #103 (DE "um 18 km" -> 18.6 km) and nothing else on that PR. Thu 24 Dec: no PR; instead list in `log.md` where each German guide is still a translation of the English one (examples, starts, sources), as input for the 6 Jan decision. PR #103 stays unmerged until the 6 Jan check (HOLD line above); then it goes live through the normal gate without a second owner approval. Start the Thu list from the audit of 20 Dec in `log.md`. Check: 6 Jan 2027.
+2. **Content: no new guide until the index check, but repair now (changed Tue 22 Dec).** Reason: Google crawled `/ratgeber/rundwanderung-planen` on 21 Dec, after the 14 Dec change, and left it out; only 2 of 10 content pages are indexed. The playbook says to repair right away. Thu 24 Dec: one PR on the loop guide pair with queue 6 (latest start before dark, own German starts) and audit finding 4 of 20 Dec (one walking-time rule). It replaces the list-only run; note remaining translation-like parts of the German guides in `log.md`. PR #103 stays held until the 6 Jan check. Check: 6 Jan 2027.
 3. **Outreach: AI sources instead of new drafts.** Reason: four drafts wait for the owner, so write none. Wed 23 Dec: check mentions, open the pages under "Pages AI assistants cite" if the guard has filled it, and turn good ones into targets. Live for the Outdoors stays an idea: no public contact page found. Check: 25 Dec 2026.
 
 ## Three bets
@@ -26,10 +26,11 @@ Limits: playbook "Three bets". The lead updates this table every Friday.
 
 - **Next for the analyst (Mon 21 Dec):** follow the playbook; replace the ich-geh-wandern source in the queue 6 row (note from 14 Dec); research queue 4 (ChatGPT route to GPX) as the next AI row. No new rows that would need a new page before 6 Jan.
 - **Waiting for the owner (one question per update, in this order):**
-  1. Outreach drafts 3 (Bergwelten) and 4 (Skurka Adventures) in `outreach.md`, both on the AI route test: sent, yes or no? The owner has the texts since 21 Dec and sends them personally. Ask on Tue 22 Dec. "Ja" starts bet A with that date.
-  2. Outreach drafts 1 (Wandermagazin) and 2 (Bondringo): send them, yes or no? Recommendation: yes, after 3 and 4. Ask on Fri 25 Dec, with both texts ready to copy.
+  1. Outreach drafts 3 (Bergwelten) and 4 (Skurka Adventures) in `outreach.md`, both on the AI route test: sent, yes or no? The owner has the texts since 21 Dec and sends them personally. Asked on Tue 22 Dec. "Ja" means both were sent: mark them sent in `outreach.md` and start bet A with that date. If unanswered, ask once more on Fri 25 Dec, then leave it here.
+  2. Outreach drafts 1 (Wandermagazin) and 2 (Bondringo): send them, yes or no? Recommendation: yes, after 3 and 4. Ask after question 1 is answered or dropped, with both texts ready to copy.
   3. Quarter goals for January to March 2027 (playbook "Monthly and quarterly work"): agree to the lead's proposal? Ask on Fri 8 Jan, after the index check of 6 Jan and the first monthly Monday.
   4. Homepage proposal (playbook "Monthly and quarterly work"): only once a month of sign-up data exists (measured since 21 Dec 2026), so not before 5 Feb 2027; the lead adds the concrete proposal here.
+  5. App Store name: other apps called "Wanderful" are listed (guard, 21 Dec). Decide name and subtitle before the App Store entry is prepared; not urgent.
 
 ## Past decisions
 

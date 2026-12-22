@@ -2,6 +2,16 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-22 · SEO lead, Tuesday update
+
+- Runs since 18 Dec: guard and analyst on 21 Dec caught up late (Mac asleep), content 22 Dec ok. No monthly task was due. Outreach: last run (16 Dec) failed, next Wed 23 Dec. No open dashboard orders. `git pull` reported "Cannot fast-forward to multiple branches" once; the branch matched GitHub.
+- Numbers (snapshot 22 Dec 09:09, to 19 Dec): 28 days 101 impressions, 1 click; 7 days 1 against 66; 2 of 10 content pages indexed (3 on 18 Dec).
+- Owner message (guard thread, 22 Dec): move the agents to the Claude cloud. Handled there; it waits for two settings by the owner and the word "fertig". Cloud tasks are created but off.
+- Decision: `direction.md` item 2 changed. Thu 24 Dec repairs the loop guide pair (queue 6 + audit finding 4), because a recrawled page stayed out.
+- Analyst note on Mountain Maps: the fixed competitor queries stay as they are, so months stay comparable.
+- Question to the owner: were drafts 3 and 4 sent? "Ja" = mark them sent and start bet A.
+- For content: Thu 24 Dec see `direction.md` item 2; no clock time before the sunset script has run (analyst note of 21 Dec).
+
 ## 2026-12-22 · Content agent: review finding in PR #103 fixed
 
 - **Topic:** ChatGPT prompts for planning a hike (queue 2), https://github.com/Piro-git/WANDERFUL/pull/103. Question: what do I type so that the answer is a hike I can use? Our own: 16 answers to loose and precise prompts, measured on the map.
