@@ -72,7 +72,9 @@ test("Vercel uses the exact frozen admission query and the same bounded runtime 
   assert.equal(pool.configuration.query_timeout, 5000);
   assert.equal(pool.configuration.connectionTimeoutMillis, 5000);
   assert.equal(state.runtime.appAttestRepository.pool, pool);
-  assert.equal(state.runtime.accountPostgresPool, pool);
+  // The app-security role has no account tables; accounts use their own lane.
+  assert.equal(state.runtime.accountPostgresPool, undefined);
+  assert.equal(state.runtime.appleAccountRuntime.endpoint, undefined);
   assert.equal((await request(handler, "/api/route")).status, 204);
   assert.equal(state.queries.length, 2);
   assert.equal(state.pools.length, 1);
