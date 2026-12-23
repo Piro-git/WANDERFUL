@@ -1,3 +1,4 @@
+import {betterSequence,competingStops} from './sequenceComparison.js';
 import {highlightSequences} from './highlightSequences.js';
 import {hikingOverlap,retraceProbes,retraceDetour} from './hikingRetrace.js';
 import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
@@ -569,6 +570,43 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // room for the reviewer and a correction even when a provider stalls.
   const forestRequested=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])]
     .some(w=>/^(forest|wald)$/i.test(String(w).trim()));
+  // One comparison before review, leaving one optional refinement and
+  // both correction reservations. The model still reviews the actual winner.
+  const comparedKeys=new Set();
+  const compareHighlights=async(original,selected,reserveCandidate,onCandidate)=>{
+    if(!multiDay||comparedKeys.size||deps.callBudget||!deps.route||!flexibleHike(request)||
+      !['geoapify','openrouteservice'].includes(original.geometryProvider)||!selected.length||
+      request.understanding?.namedTrails?.length||carryApproaches(selected,original).size||
+      limits.routes-counts.routes<CIRCUIT_LIMITS.reservedRouteCalls+2||
+      !original.path?.points?.coordinates||!Number.isFinite(original.metrics?.backtrackingRatio)||
+      (forestRequested&&(!deps.forestLookup||accessUnavailable||counts.accessChecks>=limits.accessChecks)))return;
+    const reserveMs=reservedTimeForPhase('route',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
+    const until=Math.min(now()+5000,deadlineAt-reserveMs-4500);
+    if(until-now()<1500)return;
+    const coverage=wishCoverageFor(selected,original);
+    const stops=competingStops({request,selected,coverage,places,required:requiredPlaceIds,failed:failedPlaces,
+      checked:accessChecked,attempted:new Set([...routeKeys,...candidateKeys,JSON.stringify(selected.map(p=>p.id))])});
+    if(!stops||!reserveCandidate(stops))return;
+    comparedKeys.add(JSON.stringify(stops.map(p=>p.id)));
+    for(const p of stops)consideredIds.add(p.id);
+    let trial;
+    try{trial=await perform(signal=>deps.route({request,places:stops},{signal}),'route',until-now());}
+    finally{onCandidate(stops,trial);}
+    const path=trial?.path?.points?.coordinates;
+    if(!trial?.accepted||trial.geometryProvider!==original.geometryProvider||!path||
+      trial.stopVisits?.length!==stops.length||!stops.every((p,i)=>trial.stopVisits[i].placeId===p.id&&trial.stopVisits[i].targetReached)||
+      !containsBounds(conditionSnapshot.area,boundsFor(path.map(([longitude,latitude])=>({longitude,latitude})))))return;
+    const localConditions=conditionsForRoute(path,stops);
+    if(localConditions.blockingNoticeIds.length||!preservesOnRouteWishes(coverage,wishCoverageFor(stops,trial)))return;
+    let forest=null;
+    if(forestRequested) {
+      if(until-now()<1000||counts.toolCalls+3>=limits.toolCalls||!reserveBackground('accessChecks'))return;
+      forest=await perform(signal=>deps.forestLookup([original.path,trial.path],{signal}),'route',until-now());
+      if(!Array.isArray(forest)||forest.length!==2||!forest.every(v=>Number.isFinite(v)&&v>=0&&v<=1))return;
+    }
+    if(betterSequence(request,original,trial,forestRequested,forest))
+      return {selected:stops,measured:{...trial,localConditions}};
+  };
   let hikingChecked=false;
   const checkHike=async(original,selected,reserveCandidate,onCandidate)=>{
     const keep={measured:original,forestShare:null};
@@ -716,7 +754,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     try {
       const carried=carryApproaches(selected,primary);
       const candidates=variantCandidates({request:coverageRequest,multiDay,primaryCoverage,selected:selected.map(p=>carried.get(p.id)??p),registered:[...places.values()],failedPlaces,accessChecked,
-        requiredPlaceIds:new Set([...requiredPlaceIds,...carried.keys()]),attemptedKeys:new Set([...routeKeys,...candidateKeys])}).slice(0,VARIANT_LIMITS.attempts);
+        requiredPlaceIds:new Set([...requiredPlaceIds,...carried.keys()]),attemptedKeys:new Set([...routeKeys,...candidateKeys,...comparedKeys])}).slice(0,VARIANT_LIMITS.attempts);
       for(const candidate of candidates) {
         if(items.length>=VARIANT_LIMITS.alternatives||variantController.signal.aborted||counts.routes>=limits.routes)break;
         reserve('routes');variantSummary.attempted++;
@@ -1377,6 +1415,13 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             }
             if(measured.accepted) {
               lastRouteFailure=null;
+              try {
+                const winner=await compareHighlights(measured,selected,reserveCandidate,onCandidate);
+                if(winner) {
+                  selected=winner.selected;measured=winner.measured;
+                  routeKeys.add(JSON.stringify(selected.map(p=>p.id)));
+                }
+              } catch {active();}
               const hike=await checkHike(measured,selected,reserveCandidate,onCandidate);
               measured=hike.measured;
               // Deterministic wish check on the final measured geometry.

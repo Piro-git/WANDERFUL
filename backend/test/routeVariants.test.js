@@ -620,3 +620,45 @@ test('three required stops survive a two-fork archive bypass, including rejected
     }
   }
 });
+
+test('multi-day compares a second highlight sequence before review and preserves the checked winner',async()=>{
+  const fixed=place(41,47,11.012),optional=place(42,47.004,11.023),last=place(43,47,11.046);
+  const middle=place(44,47,11.03,'lake');
+  const selected=[fixed,optional,last],alternate=[fixed,middle,last];
+  for(const mode of ['gain','pin','rejected','missing','wrong-provider','unreached','budget','forest','unknown-forest',
+    'worse-forest','outage','climb','explicit','named-trail','surface','worse-road','no-switch']) {
+    const required=mode==='pin'?selected:[fixed];
+    const request=structuredClone(tripRequest);
+    if(mode==='explicit')request.intent.targetDistanceKm=6;
+    if(mode==='named-trail')request.understanding.namedTrails=['Example trail'];
+    if(mode.includes('forest'))request.preferences={desiredFeatures:['forest']};
+    let reviewed;
+    const d=deps({turns:[[fc('r','route_itinerary',{placeIds:ids(selected),requiredPlaceIds:ids(required)})]],
+      variants:false,registry:[...selected,middle],extra:{planHikingTrips:true,
+        ...(mode.includes('forest')?{forestLookup:async paths=>mode==='unknown-forest'?null:
+          (mode==='worse-forest'?[0.7,0.2]:[0.2,0.7]).slice(0,paths.length)}:{})},
+      reviewPlan:async c=>{reviewed=ids(c.selectedPlaces);return complete;},
+      route:input=>{
+        const alt=input.places.some(p=>p.id===middle.id);
+        if(alt&&mode==='outage')throw Error('offline');
+        if(alt&&mode==='rejected')return {accepted:false,reasonCode:'routing_failure'};
+        const r=measure(input,{elevation:()=>alt&&mode==='climb'?900:100});
+        r.geometryProvider=alt&&mode==='wrong-provider'?'openrouteservice':'geoapify';
+        r.metrics={backtrackingRatio:0};
+        const end=r.path.points.coordinates.length-1;
+        const road=alt?(mode==='worse-road'?24:mode==='no-switch'?18:4):18;
+        r.path.details={road_class:[[0,road,'residential'],[road,end,'track']],
+          surface:alt&&mode==='surface'?[[0,end,'asphalt']]:[[0,road,'asphalt'],[road,end,'gravel']]};
+        if(alt&&mode==='missing')delete r.path.details.surface;
+        if(alt&&mode==='unreached')r.stopVisits[0].targetReached=false;
+        return r;
+      }});
+    const result=await planDynamicResearch(request,d,{limits:mode==='budget'?{...DYNAMIC_LIMITS,routes:4}:DYNAMIC_LIMITS});
+    const winner=['gain','forest'].includes(mode)?alternate:selected;
+    assert.deepEqual(ids(result.places),ids(winner),mode);
+    assert.deepEqual(reviewed,ids(winner),mode);
+    assert.deepEqual(result.stopVisits.map(v=>v.placeId),ids(winner),mode);
+    assert.equal(d.routeCalls.length,['pin','budget','explicit','named-trail'].includes(mode)?1:2,mode);
+    if(d.routeCalls.length===2)assert.deepEqual(d.routeCalls[1],ids(alternate),mode);
+  }
+});
