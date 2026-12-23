@@ -1,4 +1,4 @@
-import {routingName} from '../routing/hikingProviders.js';
+import {MAX_HIKING_FORKS,routingName} from '../routing/hikingProviders.js';
 import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure,measureRepeatedPath} from '../llmPlanning/backtrackingGeometry.js';
 import {validCoordinate,distanceMeters} from './places.js';
@@ -97,10 +97,16 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
   // insertedRoundTripMeters: internal to the circuit router's loop extension, the length of a
   // GraphHopper round trip stitched into this itinerary. Like a round trip request, that part is
   // exempt from the detour limit against the straight lines between the stops.
-  return async({request,places,roundTrip=null,insertedRoundTripMeters=0},{signal}={})=>{
+  return async({request,places,roundTrip=null,insertedRoundTripMeters=0},{signal,hikingCorridor=false}={})=>{
     const {intent}=request;
-    // The bounded pilot supports five provider locations including both endpoints.
-    if(places.length>3)return {accepted:false,reasonCode:'too_many_places'};
+    // Extra points belong only to the internal hiking detour pass. The model
+    // and client still have at most three actual stops.
+    const shapingIndices=places.flatMap((p,i)=>p.routingRole==='shaping'?[i]:[]);
+    const extended=hikingCorridor&&['geoapify','openrouteservice'].includes(geometryProvider)&&intent?.activityType==='hiking'&&
+      intent.routeType==='pointToPoint'&&prefersTrailWays(request)&&shapingIndices.length<=MAX_HIKING_FORKS&&
+      shapingIndices.every(i=>places[i].trailJunction&&places[i].source?.provider==='openstreetmap'&&
+        places[i].access?.evidence?.some(e=>e.id===places[i].id))&&new Set(places.map(p=>p.id)).size===places.length;
+    if(places.length>3+(extended?shapingIndices.length:0))return {accepted:false,reasonCode:'too_many_places'};
     if(!['hiking','trailRunning','biking'].includes(intent?.activityType))throw new TypeError('invalid_research_activity');
     const target=intent.targetDistanceKm;
     if(target!=null&&(!Number.isFinite(target)||target<=0))throw new TypeError('invalid_research_constraints');
@@ -141,7 +147,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
     let providerResponse;
     try {
-      providerResponse=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true,
+      providerResponse=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true,...(extended&&shapingIndices.length?{shapingIndices}:{}),
         retryDisconnectedEndpoints:intent.routeType==='pointToPoint'&&places.length===0&&routeRequest.profile==='foot'});
     } catch (error) {
       // A provider-confirmed missing connection is itinerary feedback, not a service outage.

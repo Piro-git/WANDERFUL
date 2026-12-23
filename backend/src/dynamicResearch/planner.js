@@ -1,7 +1,7 @@
 import {hikingTrip,tripDiscovery,corridorOptions} from './hikingTrip.js';
 import {mappedAccessModelContext} from './modelAccessView.js';
 import {prefersTrailWays} from './routing.js';
-import {applyForestEstimate,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
+import {applyForestEstimate,corridorProbes,pairedDetour,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces} from './circuitRouting.js';
 import {PLANNING_TIME,reservedTimeForPhase} from './planningTime.js';
 import {allowsJunctionLoop,junctionCircuits} from './circuitRouting.js';
@@ -579,20 +579,24 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const spareLookup=(held=0)=>counts.toolCalls+2+held<limits.toolCalls&&counts.accessChecks+held<limits.accessChecks;
     const run=fn=>perform(fn,'route',until-now());
     const before=hikingProfile(original,request,multiDay);
+    const extended=multiDay&&['geoapify','openrouteservice'].includes(original.geometryProvider);
     const tryDetour=async()=>{
       if(!before?.weak||limits.routes-counts.routes<=CIRCUIT_LIMITS.reservedRouteCalls||
-        selected.length>=CIRCUIT_LIMITS.intermediatePoints||until-now()<3000||!deps.route||
+        (!extended&&selected.length>=CIRCUIT_LIMITS.intermediatePoints)||until-now()<3000||!deps.route||
         (forestRequested&&!spareLookup()))return null;
       const carried=carryApproaches(selected,original);
-      const propose=registered=>detourStops({registered,selected:selected.map(p=>carried.get(p.id)??p),
-        request,measured:original,weak:before.weak,attempted:candidateKeys,excluded:failedPlaces});
+      const options={selected:selected.map(p=>carried.get(p.id)??p),request,measured:original,
+        weak:before.weak,attempted:candidateKeys,excluded:failedPlaces};
+      const propose=registered=>detourStops({...options,registered});
       let candidate=propose([...places.values()].filter(p=>!failedPlaces.has(p.id)));
       // A checked archive can supply junctions independently of Overpass.
       // Keep space for woodland evidence and the two reserved route calls.
       if(!candidate&&archived&&spareLookup(forestRequested?1:0)&&reserveBackground('accessChecks')) {
         try {
-          const [routingTargets]=await run(signal=>archived([{coordinate:before.weak.coordinate}],{signal}));
-          candidate=propose([{access:{routingTargets}}]);
+          const probes=extended?corridorProbes(original,before):[{coordinate:before.weak.coordinate}];
+          const groups=await run(signal=>archived(probes,{signal}));
+          const registered=groups.map(routingTargets=>({access:{routingTargets}}));
+          candidate=pairedDetour({...options,registered,probes})??propose(registered);
         } catch {active();}
       }
       if(!candidate&&!mapOffline&&until-now()>=1500&&deps.nearbyAccess&&spareLookup(forestRequested?1:0)
@@ -602,18 +606,18 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         const found=await run(signal=>deps.nearbyAccess({places:[{id:'quality',coordinate}],activityType:'hiking'},{signal}));
         candidate=propose([{access:found.find(p=>p.placeId==='quality')}]);
       }
-      if(!candidate||until-now()<1500||!reserveCandidate(candidate.stops))return null;
+      if(!candidate||until-now()<1500||!reserveCandidate(extended?options.selected:candidate.stops))return null;
       candidateKeys.add(candidate.key);
       let result;
-      try{result=await run(signal=>deps.route({request,places:candidate.stops},{signal}));}
+      try{result=await run(signal=>deps.route({request,places:candidate.stops},{signal,hikingCorridor:extended}));}
       finally{onCandidate(candidate.stops,result);}
       const path=result?.path?.points?.coordinates;
-      if(!result?.accepted||!path||!Array.isArray(result.stopVisits)||
+      if(!result?.accepted||(extended&&result.geometryProvider!==original.geometryProvider)||!path||!Array.isArray(result.stopVisits)||
         !candidate.stops.every(p=>result.stopVisits.some(v=>v.placeId===p.id&&v.targetReached))||
         !containsBounds(conditionSnapshot.area,boundsFor(path.map(([longitude,latitude])=>({longitude,latitude})))))return null;
       const localConditions=conditionsForRoute(path,selected);
       if(localConditions.blockingNoticeIds.length)return null;
-      const trial=withShapingEvidence(original,{...result,localConditions},candidate.junction);
+      const trial=withShapingEvidence(original,{...result,localConditions},candidate.junctions??candidate.junction);
       return preservesOnRouteWishes(wishCoverageFor(selected,original),wishCoverageFor(selected,trial))?trial:null;
     };
     let trial=null,forest=null;

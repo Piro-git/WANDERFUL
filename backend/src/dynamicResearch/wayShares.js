@@ -25,19 +25,24 @@ function surfacesByEdge(intervals, edgeCount) {
 // Surface coverage is independent of road classification. A provider may
 // supply just one. Never count an unclassified stretch as unpaved.
 export function measuredPavedShare(path) {
+  const bounds=pavedBounds(path);
+  return bounds&&bounds.min===bounds.max?bounds.min:null;
+}
+
+export function pavedBounds(path) {
   const points=path?.points?.coordinates;
   if(!Array.isArray(points)||points.length<2)return null;
   const surfaces=surfacesByEdge(path.details?.surface,points.length-1);
-  let total=0,paved=0;
+  let total=0,paved=0,unknown=0;
   for(let i=0;i<points.length-1;i++) {
     const [lon,lat]=points[i],[nextLon,nextLat]=points[i+1];
     const meters=distanceMeters({latitude:lat,longitude:lon},{latitude:nextLat,longitude:nextLon});
     if(!meters)continue;
     if(PAVED.has(surfaces[i]))paved+=meters;
-    else if(!UNPAVED.has(surfaces[i]))return null;
+    else if(!UNPAVED.has(surfaces[i]))unknown+=meters;
     total+=meters;
   }
-  return total>0?paved/total:null;
+  return total>unknown?{min:paved/total,max:Math.min(1,(paved+unknown)/total)}:null;
 }
 
 // The benchmark reports actual street length. Walking-circuit selection also

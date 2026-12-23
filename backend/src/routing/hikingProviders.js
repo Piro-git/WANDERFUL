@@ -2,6 +2,7 @@ import {readBoundedProviderBody} from './graphHopperProvider.js';
 import {RouteError, routeError} from './routeErrors.js';
 import {validateResearchGuidedRoutePathV1} from '../routeResearch/routedAlternativesContract.js';
 
+export const MAX_HIKING_FORKS=2;
 const routingNames = Object.freeze({
   graphhopper: 'GraphHopper', openrouteservice: 'openrouteservice', geoapify: 'Geoapify'
 });
@@ -20,8 +21,12 @@ export function hikingProviderFor({env, request, provider, fetchImpl = fetch, ca
   if (!key) throw routeError('configuration_missing');
   return {
     id,
-    async route(query, {signal} = {}) {
-      if (query.profile !== 'foot' || query.algorithm || query.points.length < 2 || query.points.length > 5) throw routeError('invalid_request');
+    async route(query, {signal,shapingIndices=[]} = {}) {
+      // Internal, zero-based intermediate indices. Never forwarded as API options.
+      if(!Array.isArray(shapingIndices)||shapingIndices.length>MAX_HIKING_FORKS||
+        new Set(shapingIndices).size!==shapingIndices.length||
+        shapingIndices.some(i=>!Number.isInteger(i)||i<0||i>=query.points.length-2))throw routeError('invalid_request');
+      if (query.profile !== 'foot' || query.algorithm || query.points.length < 2 || query.points.length > 5+shapingIndices.length) throw routeError('invalid_request');
       const timeout = AbortSignal.timeout(20000);
       const active = signal ? AbortSignal.any([signal, timeout]) : timeout;
       try {
@@ -41,7 +46,7 @@ export function hikingProviderFor({env, request, provider, fetchImpl = fetch, ca
           throw routeError('routing_unavailable');
         }
         const data = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
-        return normalizeHikingRoute(id, data, query.points.length);
+        return normalizeHikingRoute(id, data, query.points.length,shapingIndices);
       } catch (error) {
         if (signal?.aborted) throw routeError('request_cancelled');
         if (timeout.aborted) throw routeError('route_timed_out');
@@ -98,7 +103,7 @@ function intervals(rows, last, translate) {
   return result;
 }
 
-function readORS({geometry,properties:p}, count) {
+function readORS({geometry,properties:p}, count,shapingIndices=[]) {
   const coords = geometry.coordinates, indexes = p.way_points;
   check(geometry.type === 'LineString' && indexes.length === count && indexes[0] === 0 &&
     indexes.at(-1) === coords.length - 1 && p.segments.length === count - 1 &&
@@ -111,6 +116,10 @@ function readORS({geometry,properties:p}, count) {
       check(a === previous && b >= a && b <= indexes[i+1] && Number.isInteger(step.type));
       previous = b;
       const sign = step.type === 10 && i < count - 2 ? 5 : orsSigns[step.type] ?? 99;
+      if(sign===5&&shapingIndices.includes(i)) {
+        check(a===b&&step.distance===0&&step.duration===0);
+        continue;
+      }
       instructions.push(maneuver(step.instruction, step.distance, step.duration, [a,b], sign, step.name));
     }
     check(previous === indexes[i+1]);
@@ -136,7 +145,7 @@ const geoRoads = new Set(['motorway','trunk','primary','secondary','tertiary','u
 const geoSigns = new Map([['Left',-2],['Right',2],['SlightLeft',-1],['SlightRight',1],
   ['SharpLeft',-3],['SharpRight',3],['Straight',0],['StartAt',0],['StartAtLeft',0],['StartAtRight',0],
   ['TurnAroundLeft',-8],['TurnAroundRight',8],['StayLeft',-7],['StayRight',7],['Roundabout',6]]);
-function readGeoapify({geometry,properties:p}, count) {
+function readGeoapify({geometry,properties:p}, count,shapingIndices=[]) {
   check((p.mode === undefined || p.mode === 'hike') && geometry.type === 'MultiLineString' && geometry.coordinates.length === count - 1 &&
     p.legs.length === count - 1);
   const coords = [], snaps = [], instructions = [], details = {surface:[],road_class:[],hike_rating:[]};
@@ -170,6 +179,11 @@ function readGeoapify({geometry,properties:p}, count) {
       if (step.surface === 'impassable') throw routeError('route_not_found');
       if (instruction?.text?.trim()) {
         const sign = instruction.type?.startsWith('Destination') ? (i === count - 2 ? 4 : 5) : geoSigns.get(instruction.type) ?? 99;
+        if(sign===5&&shapingIndices.includes(i)) {
+          check(a===b&&step.distance===0&&step.time===0);
+          current=undefined;
+          continue;
+        }
         current = maneuver(instruction.text, step.distance, step.time, interval, sign, step.name);
         instructions.push(current);
       } else if (current) {
@@ -191,12 +205,12 @@ function readGeoapify({geometry,properties:p}, count) {
     time:milliseconds(p.time), ascend, descend, instructions, details};
 }
 
-export function normalizeHikingRoute(id, payload, count) {
+export function normalizeHikingRoute(id, payload, count,shapingIndices=[]) {
   check(['openrouteservice','geoapify'].includes(id) && count >= 2 && payload.features?.length === 1);
   if (id === 'openrouteservice' && payload.metadata?.query?.profile !== undefined) {
     check(payload.metadata.query.profile === 'foot-hiking');
   }
-  const path = (id === 'openrouteservice' ? readORS : readGeoapify)(payload.features[0], count);
+  const path = (id === 'openrouteservice' ? readORS : readGeoapify)(payload.features[0], count,shapingIndices);
   const {snapped_waypoints, ...fields} = path;
   check(Number.isFinite(path.ascend) && Number.isFinite(path.descend));
   check(path.instructions.length && path.points.coordinates.every(c => c.length === 3 && Number.isFinite(c[2])));
