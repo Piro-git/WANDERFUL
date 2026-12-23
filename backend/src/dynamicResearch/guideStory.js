@@ -344,7 +344,8 @@ export function routeGuide(facts,narration=null) {
     const finish=sections.find(s=>s.kind==='finish');
     finish.text=estimate+' '+clip(finish.text,GUIDE_LIMITS.sectionChars-estimate.length-1);
   }
-  return {guide:{schemaVersion:1,language:facts.language,narratedBy,sections,providers:facts.providers},narrationFallback};
+  return {guide:{schemaVersion:1,language:facts.language,narratedBy,sections,providers:facts.providers,
+    ...(facts.forestPercent?{forestPercent:facts.forestPercent}:{})},narrationFallback};
 }
 /** Short one-paragraph form for qualityReview.summary (≤ 600 characters, ends with the caveat). */
 export function guideSummary(sections) {

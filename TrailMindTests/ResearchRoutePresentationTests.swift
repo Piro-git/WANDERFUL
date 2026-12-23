@@ -650,6 +650,33 @@ final class ResearchRoutePresentationTests: XCTestCase {
     }
   }
 
+  func testForestWishShowsTheSampledShareInTheAppLanguage() throws {
+    var route = makeSuggestion(index: 0, desiredFeatures: [.forest]).route
+    func badge(_ language: AppLanguage) -> RouteWishBadge? {
+      RouteLocalizedCopy(route: route, language: language).wishBadges().first { $0.id == "feature.forest" }
+    }
+    XCTAssertEqual(badge(.german)?.title, "Wald")
+    XCTAssertEqual(badge(.german)?.detail, "Nur gewünscht")
+    XCTAssertEqual(badge(.german)?.isVerified, false)
+
+    func story(_ percent: String) throws -> RouteGuideStory {
+      try JSONDecoder().decode(RouteGuideStory.self, from: Data("""
+        {"schemaVersion":1,"language":"de","narratedBy":"application","providers":["geoapify"],\(percent)
+         "sections":[{"kind":"start","text":"Start."},{"kind":"finish","text":"Ziel."}]}
+        """.utf8))
+    }
+    route.guideStory = try story("\"forestPercent\":58,")
+    XCTAssertEqual(badge(.german)?.detail, "Ca. 58\u{00A0}% laut Karte")
+    XCTAssertEqual(badge(.english)?.detail, "About 58% on the map")
+    XCTAssertEqual(badge(.english)?.isVerified, true)
+    // A small share is shown but does not count as met.
+    route.guideStory = try story("\"forestPercent\":17,")
+    XCTAssertEqual(badge(.german)?.isVerified, false)
+    // Older backends send no share, and an impossible one drops the story.
+    XCTAssertTrue(try story("").validate(stopIDs: []))
+    XCTAssertFalse(try story("\"forestPercent\":120,").validate(stopIDs: []))
+  }
+
   func testBroadRegionClarificationIsBoundedAndHumanReadable() throws {
     let questions = [
       AdventureResearchClarificationQuestionV1(
