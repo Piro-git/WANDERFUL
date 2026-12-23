@@ -144,7 +144,7 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
           throw outdoorAdventureOrchestrationError("unsupported");
         }
         provider ??= createGraphHopperProvider({ ...options, env });
-        const dependencies = options.dynamicResearchDependencies ?? createDynamicDependencies({ ...options, env, provider, webResearchEnabled });
+        const dependencies = options.dynamicResearchDependencies ?? createDynamicDependencies({ ...options, env, provider, request, webResearchEnabled });
         // Schema 3 never falls back to an unresearched planner. Record the
         // explicit zero in the privacy-safe completion receipt as well.
         fallbackAttemptCount = 0;

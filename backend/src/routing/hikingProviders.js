@@ -1,0 +1,204 @@
+import {readBoundedProviderBody} from './graphHopperProvider.js';
+import {RouteError, routeError} from './routeErrors.js';
+import {validateResearchGuidedRoutePathV1} from '../routeResearch/routedAlternativesContract.js';
+
+const routingNames = Object.freeze({
+  graphhopper: 'GraphHopper', openrouteservice: 'openrouteservice', geoapify: 'Geoapify'
+});
+export const routingName = (id = 'graphhopper') => Object.hasOwn(routingNames,id) ? routingNames[id] : undefined;
+
+// Selection is server-owned. Old clients and non-hiking profiles keep their original
+// provider. No silent retries with a second recipient or stitching across services.
+export function hikingProviderFor({env, request, provider, fetchImpl = fetch, callBudget, onPrivateReplay}) {
+  const id = env.DYNAMIC_HIKING_PROVIDER || 'graphhopper';
+  if (id === 'graphhopper' || callBudget || onPrivateReplay || request?.intent?.activityType !== 'hiking' ||
+      !request.clientFeatures?.includes('hiking_providers') ||
+      request.understanding?.companions?.some(c => c === 'wheelchair' || c === 'stroller')) return provider;
+  const ors = id === 'openrouteservice';
+  if (!ors && id !== 'geoapify') throw routeError('configuration_missing');
+  const key = (ors ? env.OPENROUTESERVICE_API_KEY : env.GEOAPIFY_API_KEY)?.trim();
+  if (!key) throw routeError('configuration_missing');
+  return {
+    id,
+    async route(query, {signal} = {}) {
+      if (query.profile !== 'foot' || query.algorithm || query.points.length < 2 || query.points.length > 5) throw routeError('invalid_request');
+      const timeout = AbortSignal.timeout(20000);
+      const active = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      try {
+        active.throwIfAborted();
+        const {url, init} = ors ? orsRequest(query, key) : geoRequest(query, key);
+        const response = await fetchImpl(url, {...init, signal: active, redirect: 'error'});
+        const bytes = await readBoundedProviderBody(response, response.ok ? 2097152 : 8192, active);
+        active.throwIfAborted();
+        if (!response.ok) {
+          if (response.status === 429) throw routeError('routing_rate_limited');
+          if ([401,403].includes(response.status)) throw routeError('configuration_missing');
+          if (ors && [400,404].includes(response.status)) {
+            const code = JSON.parse(bytes.toString()).error?.code;
+            if ([2009,2010].includes(code)) throw routeError('route_not_found',
+              {providerReason: code === 2010 ? 'point_not_found' : 'connection_not_found'});
+          }
+          throw routeError('routing_unavailable');
+        }
+        const data = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
+        return normalizeHikingRoute(id, data, query.points.length);
+      } catch (error) {
+        if (signal?.aborted) throw routeError('request_cancelled');
+        if (timeout.aborted) throw routeError('route_timed_out');
+        // A transport error may contain a request URL with a credential.
+        throw error instanceof RouteError ? error : routeError('routing_unavailable');
+      }
+    }
+  };
+}
+
+function orsRequest(query, key) {
+  const url = new URL('https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson');
+  const body = JSON.stringify({coordinates: query.points.map(p => [p.longitude,p.latitude]),
+    language: query.locale, elevation: true, instructions: true,
+    extra_info: ['surface','waytype','traildifficulty']});
+  return {url, init:{method:'POST', headers:{Authorization:key, 'Content-Type':'application/json'}, body}};
+}
+
+function geoRequest(query, key) {
+  const url = new URL('https://api.geoapify.com/v1/routing');
+  url.search = new URLSearchParams({waypoints:query.points.map(p => [p.latitude,p.longitude].join(',')).join('|'),
+    lang:query.locale, mode:'hike', details:'route_details,elevation,instruction_details', format:'geojson', apiKey:key});
+  return {url, init:{method:'GET'}};
+}
+
+const check = ok => { if (!ok) throw routeError('routing_unavailable'); };
+const milliseconds = seconds => {
+  check(Number.isFinite(seconds) && seconds >= 0);
+  return Math.round(seconds * 1000);
+};
+const line = coordinates => ({type:'LineString',coordinates});
+function maneuver(text, distance, seconds, interval, sign, name) {
+  check(typeof text === 'string' && text.trim().length > 0 && Number.isFinite(distance) && distance >= 0);
+  return {text:text.trim(), distance, time:milliseconds(seconds), interval, sign,
+    ...(typeof name === 'string' && name.trim() && name !== '-' ? {street_name:name.trim()} : {})};
+}
+
+// ORS extra-info codes group several OSM classes. Keep ambiguous classes
+// coarse and never infer minor roads or access from missing data.
+const orsSurface = {1:'paved',2:'unpaved',3:'asphalt',4:'concrete',6:'metal',7:'wood',8:'compacted',
+  10:'gravel',11:'dirt',12:'ground',13:'ice',14:'paving_stones',15:'sand',17:'grass',18:'grass_paver'};
+const orsWay = {2:'road',3:'road',4:'path',5:'track',6:'cycleway',7:'footway',8:'steps'};
+const orsSigns = [-2,2,-3,3,-1,1,0,6,-6,-98,4,0,-7,7];
+function intervals(rows, last, translate) {
+  const result = [];
+  let previous = 0;
+  for (const [a,b,code] of rows ?? []) {
+    check(Number.isInteger(a) && Number.isInteger(b) && a >= previous && b >= a && b <= last && Number.isInteger(code));
+    previous = b;
+    if (b === a) continue;
+    const value = translate(code);
+    if (value !== undefined) result.push([a,b,value]);
+  }
+  return result;
+}
+
+function readORS({geometry,properties:p}, count) {
+  const coords = geometry.coordinates, indexes = p.way_points;
+  check(geometry.type === 'LineString' && indexes.length === count && indexes[0] === 0 &&
+    indexes.at(-1) === coords.length - 1 && p.segments.length === count - 1 &&
+    indexes.every((n,i) => Number.isInteger(n) && (!i || n > indexes[i-1])));
+  const instructions = [];
+  for (const [i,segment] of p.segments.entries()) {
+    let previous = indexes[i];
+    for (const step of segment.steps) {
+      const [a,b] = step.way_points;
+      check(a === previous && b >= a && b <= indexes[i+1] && Number.isInteger(step.type));
+      previous = b;
+      const sign = step.type === 10 && i < count - 2 ? 5 : orsSigns[step.type] ?? 99;
+      instructions.push(maneuver(step.instruction, step.distance, step.duration, [a,b], sign, step.name));
+    }
+    check(previous === indexes[i+1]);
+  }
+  const last = coords.length - 1;
+  const details = {
+    surface: intervals(p.extras?.surface?.values, last, code => orsSurface[code]),
+    road_class: intervals(p.extras?.waytype?.values, last, code => {
+      // State roads may include motorways or trunk roads. Do not waive access checks.
+      if (code === 1 || code === 10) throw routeError('route_not_found');
+      return orsWay[code];
+    }),
+    hike_rating: intervals(p.extras?.traildifficulty?.values, last, n => n >= 1 && n <= 6 ? n : undefined)
+  };
+  return {points:line(coords), snapped_waypoints:line(indexes.map(i => coords[i])),
+    distance:p.summary.distance, time:milliseconds(p.summary.duration), ascend:p.ascent, descend:p.descent,
+    instructions, details};
+}
+
+const geoSurface = new Map(['paved','paved_rough','paved_smooth','compacted','gravel','dirt']
+  .map(s => [s,s.startsWith('paved') ? 'paved' : s]));
+const geoRoads = new Set(['motorway','trunk','primary','secondary','tertiary','unclassified','residential']);
+const geoSigns = new Map([['Left',-2],['Right',2],['SlightLeft',-1],['SlightRight',1],
+  ['SharpLeft',-3],['SharpRight',3],['Straight',0],['StartAt',0],['StartAtLeft',0],['StartAtRight',0],
+  ['TurnAroundLeft',-8],['TurnAroundRight',8],['StayLeft',-7],['StayRight',7],['Roundabout',6]]);
+function readGeoapify({geometry,properties:p}, count) {
+  check((p.mode === undefined || p.mode === 'hike') && geometry.type === 'MultiLineString' && geometry.coordinates.length === count - 1 &&
+    p.legs.length === count - 1);
+  const coords = [], snaps = [], instructions = [], details = {surface:[],road_class:[],hike_rating:[]};
+  let ascend = 0, descend = 0;
+  for (const [i,leg] of p.legs.entries()) {
+    const points = geometry.coordinates[i], offset = Math.max(0,coords.length - 1);
+    check(points.length >= 2 && leg.elevation.length === points.length);
+    check(Number.isFinite(leg.elevation[0]));
+    if (i) check(points[0][0] === coords[offset][0] && points[0][1] === coords[offset][1]);
+    for (let j = i ? 1 : 0; j < points.length; j++) {
+      const elevation = leg.elevation[j];
+      check(Number.isFinite(elevation));
+      if (coords.length) {
+        const delta = elevation - coords.at(-1)[2];
+        ascend += Math.max(0,delta);
+        descend += Math.max(0,-delta);
+      }
+      coords.push([points[j][0],points[j][1],elevation]);
+    }
+    if (!i) snaps.push(coords[0]);
+    snaps.push(coords.at(-1));
+    let previous = 0, current;
+    for (const step of leg.steps) {
+      const {from_index:a,to_index:b,instruction} = step;
+      check(Number.isInteger(a) && Number.isInteger(b) && a >= previous && b >= a && b < points.length);
+      // A leg can have continuous geometry but a gap in its step records.
+      // Do not extend an instruction or a road classification over that gap.
+      if (a > previous) current = undefined;
+      previous = b;
+      const interval = [a + offset,b + offset];
+      if (step.surface === 'impassable') throw routeError('route_not_found');
+      if (instruction?.text?.trim()) {
+        const sign = instruction.type?.startsWith('Destination') ? (i === count - 2 ? 4 : 5) : geoSigns.get(instruction.type) ?? 99;
+        current = maneuver(instruction.text, step.distance, step.time, interval, sign, step.name);
+        instructions.push(current);
+      } else if (current) {
+        // With route_details the service splits a maneuver at surface changes.
+        // Keep its measured totals without fabricating a new turn or road name.
+        check(Number.isFinite(step.distance) && step.distance >= 0);
+        current.interval[1] = interval[1];
+        current.distance += step.distance;
+        current.time += milliseconds(step.time);
+        if (current.street_name !== step.name) delete current.street_name;
+      }
+      if (a === b) continue;
+      if (geoSurface.has(step.surface)) details.surface.push([...interval,geoSurface.get(step.surface)]);
+      if (geoRoads.has(step.road_class)) details.road_class.push([...interval,step.road_class]);
+    }
+    check(previous === points.length - 1);
+  }
+  return {points:line(coords), snapped_waypoints:line(snaps), distance:p.distance,
+    time:milliseconds(p.time), ascend, descend, instructions, details};
+}
+
+export function normalizeHikingRoute(id, payload, count) {
+  check(['openrouteservice','geoapify'].includes(id) && count >= 2 && payload.features?.length === 1);
+  if (id === 'openrouteservice' && payload.metadata?.query?.profile !== undefined) {
+    check(payload.metadata.query.profile === 'foot-hiking');
+  }
+  const path = (id === 'openrouteservice' ? readORS : readGeoapify)(payload.features[0], count);
+  const {snapped_waypoints, ...fields} = path;
+  check(Number.isFinite(path.ascend) && Number.isFinite(path.descend));
+  check(path.instructions.length && path.points.coordinates.every(c => c.length === 3 && Number.isFinite(c[2])));
+  return {provider:id, paths:[{...validateResearchGuidedRoutePathV1(fields), snapped_waypoints}]};
+}

@@ -12,7 +12,7 @@ nonisolated struct DynamicResearchCoordinate: Codable, Hashable, Sendable {
 }
 
 /// Where a ride leaves the bike network for a stop that no rideable way reaches: the point at
-/// which GraphHopper itself joined the stop to the network. The straight line from there to
+/// which the routing service joined the stop to the network. The straight line from there to
 /// the stop is not part of the route and is not a walking distance.
 nonisolated struct BikeStopApproach: Codable, Hashable, Sendable {
     static let maximumOffsetMeters = 400
@@ -486,6 +486,8 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             var features = ["bike_stop_approach"]
             if supportsStopFreeLoop(request) { features.append("stop_free_loop") }
             body["clientFeatures"] = features
+        } else if request.activityType == .hiking {
+            body["clientFeatures"] = ["hiking_providers"]
         }
         body["intent"] = intent
         if let understanding = context.understanding {
@@ -516,7 +518,6 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               // Stops chosen by the planning model, or by the backend itself from the same
               // researched places when the model could not finish.
               ["gemini_tools", "application_selection"].contains(result["plannerSource"] as? String ?? ""),
-              result["geometryProvider"] as? String == "graphhopper",
               result["path"] is [String: Any] else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let webResearchStatus: DynamicWebResearchStatus?
         if let rawStatus = result["webResearchStatus"] {
@@ -535,6 +536,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             guard var entry = raw as? [String: Any],
                   let metadataData = try? JSONSerialization.data(withJSONObject: entry),
                   let metadata = try? JSONDecoder().decode(ResearchRouteVariant.self, from: metadataData),
+                  metadata.geometryProvider.rawValue == result["geometryProvider"] as? String,
                   !seen.contains(metadata.variantId) else { return nil }
             entry.removeValue(forKey: "qualityReview")
             entry.removeValue(forKey: "guide")
@@ -559,7 +561,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     private static func validateRoute(_ result: [String: Any], request: RoutePlanningRequest, start: Coordinate,
         end: Coordinate?, context: ResearchLedPlanningContext, now: Date, requiresWebResearch: Bool,
         webResearchStatus: DynamicWebResearchStatus?, variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
-        guard result["accepted"] as? Bool == true, result["geometryProvider"] as? String == "graphhopper",
+        guard result["accepted"] as? Bool == true,
+              let provider = RouteProviderIdentity(rawValue: result["geometryProvider"] as? String ?? ""),
+              provider == .graphHopper || request.activityType == .hiking,
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
               (0...3).contains(places.count) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         if request.routeType == .loop && places.isEmpty {
@@ -573,9 +577,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         let approaches = try bikeApproaches(result["stopVisits"], stops: stops, biking: request.activityType == .biking)
         for index in stops.indices { stops[index].bikeApproach = approaches[stops[index].id] }
         let selectedByApplication = variant == nil && result["plannerSource"] as? String == "application_selection"
-        let pathData = try JSONSerialization.data(withJSONObject: ["provider": "graphhopper", "paths": [path]])
+        let pathData = try JSONSerialization.data(withJSONObject: ["provider": provider.rawValue, "paths": [path]])
         var route = try GraphHopperClient.verifiedBackendRoute(fromSinglePathResponse: pathData,
-            requestedStart: start, requestedEnd: end ?? start, planningRequest: request, limits: .standard)
+            requestedStart: start, requestedEnd: end ?? start, planningRequest: request, limits: .standard, expectedProvider: provider)
         // Match the backend research router's 100 m endpoint approach limit.
         // The GraphHopper converter verifies geometry/provenance, but does not bind it to these anchors.
         let finish = end ?? start
@@ -678,6 +682,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         }
         if let raw = result["guide"] as? [String: Any],
            let story = try? JSONDecoder().decode(RouteGuideStory.self, from: JSONSerialization.data(withJSONObject: raw)),
+           story.providers.first == provider.rawValue,
            story.validate(stopIDs: Set(stops.map(\.id))) {
             // Optional enrichment: a malformed story never makes a verified route unusable.
             route.guideStory = story

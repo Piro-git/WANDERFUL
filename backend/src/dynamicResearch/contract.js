@@ -3,7 +3,7 @@ import {UNDERSTANDING_COMPANIONS,WISH_KINDS} from '../intentSchema.js';
 import {BIKE_TYPES} from '../routing/cycling/bikeType.js';
 // bike_stop_approach: a ride may reach a stop off the bike network at its nearest rideable point.
 // stop_free_loop: a loop may come back without stops (GraphHopper's own round trip from the start).
-export const CLIENT_FEATURES=Object.freeze(['bike_stop_approach','stop_free_loop']);
+export const CLIENT_FEATURES=Object.freeze(['bike_stop_approach','stop_free_loop','hiking_providers']);
 const fail=()=>{throw Object.assign(new TypeError('invalid_request'),{code:'invalid_request'});};
 function fields(value,required,optional=[]) {
   if(!value||typeof value!=='object'||Array.isArray(value)||required.some(k=>!Object.hasOwn(value,k))||Object.keys(value).some(k=>![...required,...optional].includes(k)))fail();
@@ -56,6 +56,8 @@ export function validateDynamicRequest(body) {
   fields(body.intent,['activityType','routeType','targetDistanceKm','difficulty'],['bikeType','bikeAssist']);
   if(!['hiking','trailRunning','biking'].includes(body.intent.activityType)||!['loop','pointToPoint'].includes(body.intent.routeType)||
     ![null,'easy','moderate','hard'].includes(body.intent.difficulty))fail();
+  if(body.clientFeatures?.includes('hiking_providers') &&
+     (body.intent.activityType!=='hiking' || body.clientFeatures.length!==1))fail();
   const biking=body.intent.activityType==='biking';
   if(body.intent.bikeType!==undefined&&body.intent.bikeType!==null&&(!biking||!BIKE_TYPES.includes(body.intent.bikeType)))fail();
   if(body.intent.bikeAssist!==undefined&&body.intent.bikeAssist!==null&&(!biking||typeof body.intent.bikeAssist!=='boolean'))fail();

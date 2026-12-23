@@ -610,7 +610,26 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         }
     }
 
-    func testAdvertisedCyclingFeaturesMatchTheRouteType() throws {
+    func testHikingProvidersPreserveSourceAndStayOutOfCycling() throws {
+        for provider in [RouteProviderIdentity.openRouteService, .geoapify] {
+            var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+            var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+            payload["geometryProvider"] = provider.rawValue
+            envelope["route"] = payload
+            let data = try JSONSerialization.data(withJSONObject: envelope)
+            let result = try BackendDynamicResearchPlanningClient.validate(data, request: request,
+                start: start, end: nil, context: .unspecified, now: WikidataPlanningFixture.now)
+            let route = result.suggestion.route
+            guard case let .routed(source) = route.provenance else { return XCTFail("Missing provenance") }
+            XCTAssertEqual(source.provider, provider)
+            XCTAssertTrue(route.isVerifiedRoutedResult)
+            XCTAssertTrue(route.summary.contains(provider.displayName))
+            XCTAssertThrowsError(try BackendDynamicResearchPlanningClient.validate(data, request: rideRequest,
+                start: start, end: nil, context: .unspecified, now: WikidataPlanningFixture.now))
+        }
+    }
+
+    func testAdvertisedFeaturesMatchTheRouteType() throws {
         func features(for request: RoutePlanningRequest, end: Coordinate? = nil) throws -> [String]? {
             let body = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.requestBody(
                 prompt: "Plan a route", request: request, start: start, end: end, context: .unspecified)) as? [String: Any]
@@ -623,7 +642,7 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(try features(for: rideRequest), ["bike_stop_approach", "stop_free_loop"])
         XCTAssertEqual(try features(for: pointToPointRide, end: Coordinate(latitude: 57.21, longitude: -4.68)),
                        ["bike_stop_approach"])
-        XCTAssertNil(try features(for: request))
+        XCTAssertEqual(try features(for: request), ["hiking_providers"])
     }
 
     func testStopFreeBikeLoopStillRequiresVerifiedGeometryAndConsistentStopEvidence() throws {

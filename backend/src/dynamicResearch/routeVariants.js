@@ -1,16 +1,19 @@
+import {routingName} from '../routing/hikingProviders.js';
 import {distanceMeters,validCoordinate} from './places.js';
 import {buildCircuitCandidates,circuitShapingPlaces} from './circuitRouting.js';
 
 // Route variants reuse the same researched place registry after the primary route
 // has passed geometry, conditions and the quality review. They never add a model
 // turn, never relax router validation and are never quality-reviewed themselves.
-// Labels compare measured GraphHopper statistics only.
+// Labels compare measured routing statistics only.
 export const VARIANT_LIMITS=Object.freeze({alternatives:2,attempts:3,maximumPhaseMs:8000,minimumPhaseMs:1500,
   responseMarginMs:2000,overlapToleranceMeters:40,identicalOverlapRatio:0.9,distanceStepRatio:0.1,
   elevationStepMeters:50,elevationStepRatio:0.2,easierMaximumDistanceRatio:1.05});
 export const VARIANT_KINDS=Object.freeze(['alternate_circuit','fewer_stops','more_stops']);
 export const VARIANT_LABELS=Object.freeze(['closest_match','shorter','longer','more_elevation','easier']);
-export const VARIANT_REVIEW_LIMITATION='This variant was measured by GraphHopper and checked against the same limits, but it was not separately quality-reviewed.';
+export const variantReviewLimitation = provider => 'This variant was measured by ' + routingName(provider) +
+  ' and checked against the same limits, but it was not separately quality-reviewed.';
+export const VARIANT_REVIEW_LIMITATION = variantReviewLimitation('graphhopper');
 
 const keyOf=stops=>JSON.stringify(stops.map(p=>p.id));
 const reverseKeyOf=stops=>JSON.stringify(stops.map(p=>p.id).reverse());
