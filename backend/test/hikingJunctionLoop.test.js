@@ -191,3 +191,36 @@ test('one additional corridor can remove moderate backtracking without risking t
     assert.equal(result.metrics.backtrackingRatio,retry?0:0.21);
   }
 });
+
+test('forest loops compare two accepted circuits once and keep the first on missing evidence',async()=>{
+  for(const [shares,winner] of [[[0.2,0.7],1],[[0.6,0.62],0],[[0.7,0.2],0],[null,0],[[0.2,NaN],0]]) {
+    const paths=[],queries=[];
+    const deps=dependencies(async input=>{
+      const result=measured(input);
+      result.path.details={road_class:[[0,3,'path']],surface:[[0,3,'ground']]};
+      paths.push(result.path);
+      return result;
+    });
+    deps.forestLookup=async pair=>{queries.push(pair);return shares;};
+    const result=await planDynamicResearch(request,deps);
+    assert.equal(paths.length,2);
+    assert.deepEqual(queries,[paths]);
+    assert.deepEqual(result.path,paths[winner]);
+    assert.deepEqual(result.places,[]);
+    assert.equal(result.counts.routes,2);
+  }
+});
+
+test('forest comparison keeps two calls for corrections and tolerates a failed comparison',async()=>{
+  for(const routes of [3,5]) {
+    let calls=0;
+    const deps=dependencies(async input=>{
+      if(++calls===2)throw Object.assign(new Error('offline'),{code:'routing_unavailable'});
+      return measured(input);
+    });
+    deps.forestLookup=async paths=>paths.map(()=>0.4);
+    const result=await planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,routes}});
+    assert.equal(result.counts.routes,routes===3?1:2);
+    assert.ok(result.junctionLoop);
+  }
+});
