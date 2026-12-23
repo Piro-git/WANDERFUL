@@ -36,14 +36,14 @@
   "guard": "2 von 10 Seiten sind bei Google. Für die Rundwanderung ist eine neue Prüfung beantragt.",
   "keywords": "Nächste Themen: späteste Startzeit im Winter, dann KI-Route als GPX.",
   "content": "Die ungenaue Zahl im ChatGPT-Artikel ist korrigiert.",
-  "review": "Hat den ChatGPT-Artikel geprüft und eine ungenaue Zahl gefunden.",
+  "review": "ChatGPT-Artikel erneut geprüft: keine Fehler mehr. Er wartet nur auf den 6. Januar.",
   "outreach": "Der letzte Lauf brach ab. Vier Mails liegen fertig für dich bereit.",
   "lead": "Repariert wird zuerst die Rundwanderung. Offen: Sind deine zwei Mails raus?"
  },
  "prs": {
   "103": {
    "title": "Wandern mit ChatGPT planen",
-   "note": "Wartet auf die Google-Prüfung am 6. Januar."
+   "note": "Geprüft und in Ordnung. Wartet auf die Google-Prüfung am 6. Januar."
   }
  },
  "queue": [
@@ -157,6 +157,11 @@
   }
  ],
  "news": [
+  {
+   "at": "2026-12-23T18:13:00Z",
+   "agent": "review",
+   "text": "ChatGPT-Artikel geprüft und in Ordnung. Er geht frühestens nach dem 6. Januar live."
+  },
   {
    "at": "2026-12-22T12:51:00Z",
    "agent": "lead",
