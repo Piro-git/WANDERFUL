@@ -5,7 +5,8 @@ export const walkGraphs=new WeakMap();
 
 // Way kinds written by scripts/osm-junctions/build_terrain.py: trail, paved or
 // urban walkway, quiet street, busy road, steps, then paths rated SAC T2 to T6.
-const TRAIL=0,STREET=2,ROAD=3,STEPS=4,KINDS=10;
+export const WALKWAY=1,STREET=2,ROAD=3;
+const TRAIL=0,STEPS=4,KINDS=10;
 export const sacScale=kind=>kind>STEPS?kind-3:null;
 // The tiles estimate what each connection costs the router in both directions,
 // from length, slope, stairs and path rating. The estimate is close but not
@@ -43,8 +44,9 @@ export function walkGraph(tiles) {
 
 // Dijkstra with a binary heap. The caller supplies a shared work budget. With
 // `home`, the result holds the ways from every node back to the sources.
-// A source is [node, metres already walked to it].
-function reach(graph,sources,limit,work,trust,{home=false,useful,walked:used,until}={}) {
+// A source is [node, metres already walked to it]. `dislike` scales the cost of a
+// way beyond what the router charges, to find a route it would not choose itself.
+export function reach(graph,sources,limit,work,trust,{home=false,useful,walked:used,until,dislike}={}) {
   const cost=new Map(sources),meters=new Map(sources),via=new Map(),done=new Set(),heap=[];
   const push=item=>{
     let i=heap.push(item)-1;
@@ -79,7 +81,7 @@ function reach(graph,sources,limit,work,trust,{home=false,useful,walked:used,unt
       const edge=graph.edges[id];
       const forward=edge.a===at,to=forward?edge.b:edge.a;
       const price=edge.meters+(((forward!==home)?edge.out:edge.back)-edge.meters)*trust;
-      const next=so+price*(used?.has(id)?TIE:1);
+      const next=so+price*(used?.has(id)?TIE:1)*(dislike?dislike(edge):1);
       if(next>limit||next>=(cost.get(to)??Infinity))continue;
       const walked=meters.get(at)+edge.meters;
       if(useful&&!useful(to,walked))continue;
@@ -88,7 +90,7 @@ function reach(graph,sources,limit,work,trust,{home=false,useful,walked:used,unt
   }
   return {meters,via,cost};
 }
-function pathTo(graph,tree,to) {
+export function pathTo(graph,tree,to) {
   const path=[];
   let at=to;
   while(tree.via.has(at)) {
@@ -103,10 +105,10 @@ function pathTo(graph,tree,to) {
 
 // Routers join the nearest point of a way, not the nearest junction. The tiles
 // hold no shape between junctions, so only nearly straight connections qualify.
-function joinNetwork(graph,anchor) {
+export function joinNetwork(graph,anchor,within=WALK_LIMITS.startMeters) {
   const east=111195*Math.cos(anchor.latitude*Math.PI/180);
   const flat=graph.nodes.map(({coordinate:c})=>[((c.longitude-anchor.longitude+540)%360-180)*east,(c.latitude-anchor.latitude)*111195]);
-  let near=WALK_LIMITS.startMeters,sources=null;
+  let near=within,sources=null;
   for(const [i,node] of graph.nodes.entries()) {
     const d=Math.hypot(...flat[i]);
     if(node.edges.length&&d<near){near=d;sources=[[i,0]];}

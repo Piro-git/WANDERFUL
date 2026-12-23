@@ -2,7 +2,7 @@ import {readBoundedProviderBody} from './graphHopperProvider.js';
 import {RouteError, routeError} from './routeErrors.js';
 import {validateResearchGuidedRoutePathV1} from '../routeResearch/routedAlternativesContract.js';
 
-export const MAX_HIKING_FORKS=2;
+export const MAX_HIKING_FORKS=8;
 const routingNames = Object.freeze({
   graphhopper: 'GraphHopper', openrouteservice: 'openrouteservice', geoapify: 'Geoapify'
 });

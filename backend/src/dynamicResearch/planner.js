@@ -4,9 +4,10 @@ import {hikingOverlap,retraceProbes,retraceDetour} from './hikingRetrace.js';
 import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
 import {hikingTrip,tripDiscovery,corridorOptions} from './hikingTrip.js';
 import {mappedAccessModelContext} from './modelAccessView.js';
-import {prefersTrailWays} from './routing.js';
-import {betterForestLoop,applyForestEstimate,corridorProbes,pairedDetour,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
+import {prefersTrailWays,routingTargetForPlace} from './routing.js';
+import {betterForestLoop,betterTrailway,applyForestEstimate,corridorProbes,pairedDetour,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces} from './circuitRouting.js';
+import {automaticSacLimit,highestSac,wantsGentle} from './pathDifficulty.js';
 import {PLANNING_TIME,reservedTimeForPhase} from './planningTime.js';
 import {allowsJunctionLoop,junctionCircuits} from './circuitRouting.js';
 import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
@@ -608,7 +609,53 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       return {selected:stops,measured:{...trial,localConditions}};
   };
   const mapUnavailable=()=>accessUnavailable||deps.accessSourceState?.()==='unavailable';
-  let hikingChecked=false,pairedLoop=null;
+  let hikingChecked=false,pairedLoop=null,trailwayTried=false;
+  // Once per plan, let the router join the chosen highlights along mapped
+  // trails. The forks between them are never shown as stops, and the first
+  // route stays unless the measured alternative is clearly less on roads. A
+  // route refused only for walking the same way twice gets the same chance.
+  const followTrails=async(original,selected,reserveCandidate,onCandidate)=>{
+    if(trailwayTried||!deps.trailways||!deps.route||deps.callBudget||request.intent.activityType!=='hiking'||
+      request.intent.routeType!=='pointToPoint'||!request.end||!prefersTrailWays(request)||
+      request.understanding?.namedTrails?.length||(original.accepted
+        ?!['geoapify','openrouteservice'].includes(original.geometryProvider)||
+          limits.routes-counts.routes<=CIRCUIT_LIMITS.reservedRouteCalls||!original.path?.points?.coordinates
+        :original.reasonCode!=='excessive_backtracking'||counts.routes>=limits.routes))return null;
+    trailwayTried=true;
+    const reserveMs=reservedTimeForPhase('route',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
+    const until=Math.min(now()+9000,deadlineAt-reserveMs-3000);
+    if(until-now()<3000||!reserveBackground('accessChecks'))return null;
+    const run=fn=>perform(fn,'route',until-now());
+    const carried=carryApproaches(selected,original),stops=selected.map(p=>carried.get(p.id)??p);
+    const found=await run(signal=>deps.trailways({points:[request.anchor,...stops.map(routingTargetForPlace),request.end],
+      maximumSac:automaticSacLimit(request),gentle:wantsGentle(request)},{signal}));
+    const taken=new Set(stops.map(p=>p.id));
+    const forks=(found?.forks??[]).filter(f=>!taken.has(f.place.id)&&!failedPlaces.has(f.place.id));
+    if(!forks.length||until-now()<1500)return null;
+    const places=[...stops,null].flatMap((stop,leg)=>[...forks.filter(f=>f.leg===leg).map(f=>f.place),...(stop?[stop]:[])]);
+    const key=JSON.stringify(places.map(p=>p.id));
+    if(candidateKeys.has(key)||!reserveCandidate(stops))return null;
+    candidateKeys.add(key);
+    let result;
+    try{result=await run(signal=>deps.route({request,places},{signal,hikingCorridor:true}));}
+    finally{onCandidate(places,result);}
+    const path=result?.path?.points?.coordinates;
+    if(!result?.accepted||!path||!places.every(p=>result.stopVisits?.some(v=>v.placeId===p.id&&v.targetReached)))return null;
+    if(!original.accepted)return withShapingEvidence(original,result,forks.map(f=>f.place));
+    if(result.geometryProvider!==original.geometryProvider||!containsBounds(conditionSnapshot.area,boundsFor(path.map(([longitude,latitude])=>({longitude,latitude})))))return null;
+    const localConditions=conditionsForRoute(path,selected);
+    if(localConditions.blockingNoticeIds.length)return null;
+    const trial=withShapingEvidence(original,{...result,localConditions},forks.map(f=>f.place));
+    if(highestSac(trial.path)>Math.max(automaticSacLimit(request),highestSac(original.path)))return null;
+    let forest=null;
+    if(forestRequested) {
+      if(!deps.localForest||!deps.forestLookup||!reserveBackground('accessChecks'))return null;
+      forest=await run(signal=>deps.forestLookup([original.path,trial.path],{signal,localOnly:true}));
+      if(forest?.length!==2)return null;
+    }
+    return betterTrailway(original,trial,{gentle:wantsGentle(request),forest})&&
+      preservesOnRouteWishes(wishCoverageFor(selected,original),wishCoverageFor(selected,trial))?trial:null;
+  };
   const canCompareForest=()=>!hikingChecked&&!multiDay&&forestRequested&&deps.forestLookup&&
     request.intent.routeType==='loop'&&request.intent.activityType==='hiking'&&prefersTrailWays(request)&&
     !deps.callBudget&&(deps.localForest||!mapUnavailable())&&
@@ -616,7 +663,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     deadlineAt-now()>reservedTimeForPhase('route',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending})+9000;
   const forestPairOptions=()=>canCompareForest()
     ?{forestPair:{available:canCompareForest,record:(first,second)=>{pairedLoop={first,second};}}}:{};
-  const checkHike=async(original,selected,reserveCandidate,onCandidate)=>{
+  const checkHike=async(original,selected,reserveCandidate,onCandidate,onTrails=false)=>{
     const keep={measured:original,forestShare:null};
     const mapOffline=mapUnavailable();
     const archived=multiDay&&deps.archivedNearby;
@@ -636,7 +683,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       return overlaps.get(route);
     };
     const tryDetour=async(retrace=false)=>{
-      if(!before||(!retrace&&!before.weak)||limits.routes-counts.routes<=CIRCUIT_LIMITS.reservedRouteCalls||
+      if(onTrails||!before||(!retrace&&!before.weak)||limits.routes-counts.routes<=CIRCUIT_LIMITS.reservedRouteCalls||
         (!extended&&selected.length>=CIRCUIT_LIMITS.intermediatePoints)||until-now()<3000||!deps.route||
         (forestRequested&&!spareLookup()))return null;
       const carried=carryApproaches(selected,original);
@@ -1394,9 +1441,16 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               try{measured=await perform(phaseSignal=>deps.route({request,places:selected},{signal:phaseSignal}));}
               finally{onCandidate(selected,measured);}
             }
-            const backtrackingEvidence=safeBacktrackingFailure(measured?.backtrackingEvidence,request.intent.routeType);
             active();
             if(typeof measured?.accepted!=='boolean')fail('invalid_route_evaluation');
+            let onTrails=false;
+            if(!measured.accepted) {
+              try {
+                const trailway=await followTrails(measured,selected,reserveCandidate,onCandidate);
+                if(trailway){measured=trailway;onTrails=true;}
+              } catch {active();}
+            }
+            const backtrackingEvidence=safeBacktrackingFailure(measured.backtrackingEvidence,request.intent.routeType);
             if(measured.accepted&&measured.path?.points?.coordinates) {
               const path=measured.path.points.coordinates;
               const corridor=boundsFor(path.map(p=>({longitude:p[0],latitude:p[1]})));
@@ -1440,7 +1494,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                   routeKeys.add(JSON.stringify(selected.map(p=>p.id)));
                 }
               } catch {active();}
-              const hike=await checkHike(measured,selected,reserveCandidate,onCandidate);
+              try {
+                const trailway=await followTrails(measured,selected,reserveCandidate,onCandidate);
+                if(trailway){measured=trailway;onTrails=true;}
+              } catch {active();}
+              const hike=await checkHike(measured,selected,reserveCandidate,onCandidate,onTrails);
               measured=hike.measured;
               // Deterministic wish check on the final measured geometry.
               const coverage=wishCoverageFor(selected,measured);

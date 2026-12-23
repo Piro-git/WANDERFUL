@@ -74,6 +74,29 @@ export function improvesHike(before,after,original,trial,forestRequested,forest,
     (forestRequested&&forest[1]-forest[0]>=0.125);
 }
 
+// The same highlights joined by mapped trails instead of roads. Real trails can
+// be a little longer and climb a little more, so those have a small allowance.
+// Documented streets, pavement and walking a way twice must not grow.
+export function betterTrailway(original,trial,{gentle=false,forest=null}={}) {
+  const [a,b]=[original,trial].map(route=>{
+    const meters=route.statistics?.distanceMeters,details=route.path?.details?.road_class;
+    // A route on paths alone can come without any road record.
+    const ways=hikingWayBounds(route.path)??(Array.isArray(details)&&!details.length?{street:{min:0},trail:{min:0},longest:0}:null);
+    return {meters,ways,paved:pavedBounds(route.path)?.min*meters,repeat:hikingOverlap(route)?.meters};
+  });
+  if(![a,b].every(r=>r.meters>0&&r.ways&&Number.isFinite(r.repeat))||b.meters>a.meters*1.15)return false;
+  const within=(key,factor,extra=0)=>{
+    const [x,y]=[original,trial].map(r=>r.statistics[key]);
+    return !Number.isFinite(x)||(Number.isFinite(y)&&y<=x*factor+extra);
+  };
+  if(!within('durationSeconds',1.2)||!within('elevationGainMeters',gentle?1.05:1.2,gentle?0:50))return false;
+  if(forest&&!(forest[1]>0&&forest[1]>=forest[0]-1/24-1e-9))return false;
+  if(b.repeat>a.repeat+100||b.ways.longest>a.ways.longest+100||(Number.isFinite(a.paved)&&!(b.paved<=a.paved+100)))return false;
+  const saved=a.ways.street.min*a.meters-b.ways.street.min*b.meters;
+  const enough=Math.max(300,Math.min(1000,a.meters*0.05));
+  return saved>=enough||(saved>=-100&&a.repeat-b.repeat>=enough*2);
+}
+
 export function detourStops({registered,selected,request,measured,weak,attempted,excluded=new Map()}) {
   const coordinates=measured.path.points.coordinates;
   const positions=routeStopPositions(coordinates,selected);

@@ -319,6 +319,12 @@ export function archivedNearbyTargets(archive) {
   };
 }
 
+// Every checked trail fork near the given points, for shaping only.
+export function archivedForks(archive) {
+  return async(anchors,{signal,radius})=>(await archive({anchors,radius,assess:(tile,at)=>trailForks(tile,at),signal}))
+    .map(t=>({...t,origin:'nearby_paths'}));
+}
+
 // Search the walking area around the start, independently of any attraction.
 // Only shared nodes and potential access restrictions need individual records.
 // Keep the existing per-read size, timeout and snapshot limits.
