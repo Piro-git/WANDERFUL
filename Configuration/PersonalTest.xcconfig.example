@@ -1,14 +1,15 @@
-// Personal iPhone test build (free Apple ID signing, Debug configuration).
+// Personal iPhone test build (Debug configuration, signed with the paid team).
 // Copy to Configuration/PersonalTest.xcconfig (gitignored) and fill in the
 // values. Never commit the copy: it contains the personal backend token.
 //
 // The backend must run with PERSONAL_TEST_ENABLED=true and the same
 // PERSONAL_TEST_TOKEN (43 base64url characters, e.g. `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`).
 
-// Your Apple "Personal Team" ID from Xcode → Settings → Accounts.
+// Your Apple Developer team ID from Xcode → Settings → Accounts.
 DEVELOPMENT_TEAM = XXXXXXXXXX
-// A bundle identifier that is unique for your free Apple ID.
-TRAILMIND_PRODUCT_BUNDLE_IDENTIFIER = com.piroscheibe.wanderful.local
+// The registered App ID. Only it has Sign in with Apple and the real App Store
+// subscriptions (sandbox purchases, no charge). The build stays Debug and local.
+TRAILMIND_PRODUCT_BUNDLE_IDENTIFIER = app.getwanderful.ios
 
 // In xcconfig, // starts a comment: write https:/$()/ for the double slash.
 WANDERFUL_PERSONAL_TEST_BACKEND_URL = https:/$()/your-backend.vercel.app
@@ -18,3 +19,12 @@ OTHER_SWIFT_FLAGS = $(inherited) -D WANDERFUL_OWNER_PHONE_TEST
 REMOTE_INTENT_ENABLED = true
 RESEARCH_GUIDED_PLANNING_ENABLED = true
 ROUTABLE_HIGHLIGHT_ACCESS_ENABLED = true
+
+// Route paywall. The Superwall key is public (it ships in every app).
+SUPERWALL_ENABLED = true
+LOCAL_SUPERWALL_PUBLIC_SDK_KEY = pk_replace-with-the-public-key
+
+// Sign in with Apple. Needs the backend's account lane
+// (backend/docs/apple-account-lane.md); otherwise sign-in reports an error.
+WANDERFUL_ACCOUNT_ENABLED = true
+WANDERFUL_APPLE_SIGN_IN_ENABLED = true

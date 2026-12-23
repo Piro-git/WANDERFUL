@@ -1036,6 +1036,100 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testOnboardingSupportsPageToPageSwiping() {
+        let app = launch(.onboarding)
+        XCTAssertTrue(app.staticTexts["Say what you feel like. We’ll find the way."].waitForExistence(timeout: 5))
+        let pager = app.descendants(matching: .any)["onboarding.pager"].firstMatch
+        XCTAssertTrue(pager.waitForExistence(timeout: 5))
+
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let inset = app.frame.width * 0.12
+        let midY = pager.frame.midY
+        let right = origin.withOffset(CGVector(dx: app.frame.width - inset, dy: midY))
+        let left = origin.withOffset(CGVector(dx: inset, dy: midY))
+
+        // Cross the page midpoint cleanly even when the simulator coalesces touch events.
+        right.press(forDuration: 0.15, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.15)
+        XCTAssertTrue(app.staticTexts["How often do you head outside?"].waitForExistence(timeout: 5))
+
+        right.press(forDuration: 0.15, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.15)
+        XCTAssertTrue(app.staticTexts["What feels like a comfortable day?"].waitForExistence(timeout: 5))
+
+        // Swiping right returns to the previous step cleanly.
+        left.press(forDuration: 0.15, thenDragTo: right, withVelocity: .slow, thenHoldForDuration: 0.15)
+        XCTAssertTrue(app.staticTexts["How often do you head outside?"].waitForExistence(timeout: 5))
+    }
+
+    /// The consent page and the location page ask for a decision, so no swipe may skip them.
+    @MainActor
+    func testOnboardingSwipesCannotSkipConsentOrLocation() {
+        let app = launch(.onboarding)
+        let continueButton = app.buttons["onboarding.continue"]
+        let consent = app.staticTexts["Allow once, then just plan."]
+        let location = app.staticTexts["Start right from your door"]
+        XCTAssertTrue(app.staticTexts["Say what you feel like. We’ll find the way."].waitForExistence(timeout: 5))
+        for title in [
+            "How often do you head outside?", "What feels like a comfortable day?", "Who usually comes along?",
+            "What makes a day outside feel worth it?", "Routed options. Honest guidance.", "Allow once, then just plan."
+        ] {
+            XCTAssertTrue(tap(continueButton, until: app.staticTexts[title]), title)
+        }
+        XCTAssertTrue(waitForLabel("Allow online planning", on: continueButton))
+
+        let pager = app.descendants(matching: .any)["onboarding.pager"].firstMatch
+        XCTAssertTrue(pager.waitForExistence(timeout: 5))
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let inset = app.frame.width * 0.12
+        let midY = pager.frame.midY
+        let right = origin.withOffset(CGVector(dx: app.frame.width - inset, dy: midY))
+        let left = origin.withOffset(CGVector(dx: inset, dy: midY))
+
+        func assertStays(on title: XCUIElement, label: String, _ swipe: String) {
+            // Let the page settle: a bounce back takes a moment to finish.
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertTrue(title.exists, "\(swipe) left the page.")
+            XCTAssertTrue(app.frame.contains(title.frame), "\(swipe) left the page off screen at \(title.frame).")
+            XCTAssertEqual(continueButton.label, label, swipe)
+        }
+
+        right.press(forDuration: 0.15, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.15)
+        assertStays(on: consent, label: "Allow online planning", "A slow swipe on consent")
+        right.press(forDuration: 0.02, thenDragTo: left, withVelocity: .fast, thenHoldForDuration: 0)
+        assertStays(on: consent, label: "Allow online planning", "A quick swipe on consent")
+
+        XCTAssertTrue(tap(app.buttons["onboarding.onlinePlanning.later"], until: location))
+        Thread.sleep(forTimeInterval: 1)
+        let locationLabel = continueButton.label
+        right.press(forDuration: 0.15, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.15)
+        assertStays(on: location, label: locationLabel, "A slow swipe on location")
+        right.press(forDuration: 0.02, thenDragTo: left, withVelocity: .fast, thenHoldForDuration: 0)
+        assertStays(on: location, label: locationLabel, "A quick swipe on location")
+        left.press(forDuration: 0.15, thenDragTo: right, withVelocity: .slow, thenHoldForDuration: 0.15)
+        assertStays(on: location, label: locationLabel, "A swipe back on location")
+        captureScreen(named: "onboarding-location-after-swipes")
+    }
+
+    @MainActor
+    func testSwipingBackAfterSkipReturnsToWelcome() {
+        let app = launch(.onboarding)
+        let welcome = app.staticTexts["Say what you feel like. We’ll find the way."]
+        let firstRoute = app.staticTexts["Where to?"]
+        XCTAssertTrue(tap(app.buttons["onboarding.skipPersonalization"], until: firstRoute))
+        Thread.sleep(forTimeInterval: 1)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let y = firstRoute.frame.midY
+        origin.withOffset(CGVector(dx: app.frame.width * 0.12, dy: y)).press(
+            forDuration: 0.02,
+            thenDragTo: origin.withOffset(CGVector(dx: app.frame.width * 0.88, dy: y)),
+            withVelocity: .fast,
+            thenHoldForDuration: 0
+        )
+        XCTAssertTrue(welcome.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["onboarding.skipPersonalization"].waitForExistence(timeout: 5))
+        XCTAssertTrue(welcome.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    }
+
+    @MainActor
     func testMissingLocationClarificationContinuesWithoutNetwork() {
         let app = launch(.core)
         let prompt = openComposer(in: app)
