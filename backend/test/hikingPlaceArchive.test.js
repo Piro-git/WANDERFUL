@@ -206,3 +206,14 @@ test('a same-name electrical cabinet cannot stand in for the Tiergarten reserve'
     assert.equal((await sources.resolve(query)).state,'no_match_in_region');
   }
 });
+
+test('route highlights use checked node tiles and skip private or discontinued records',async()=>{
+  const {createHighlightLookup}=await import('../src/dynamicResearch/nearbyHighlights.js');
+  const restricted=point(13,'Closed'),closed=point(14,'Former');
+  restricted.tags.foot='private';closed.tags.disused='yes';
+  const {fetchImpl}=origin([peak,restricted,closed]);
+  const lookup=createHighlightLookup({base,fetchImpl,now:()=>now});
+  const found=await lookup([[10.61,51.8],[10.63,51.8]]);
+  assert.deepEqual(found.map(p=>p.id),['osm:node:12']);
+  assert.equal(found[0].source.version,2);
+});

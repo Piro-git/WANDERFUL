@@ -729,6 +729,13 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             }
         }
         route.dynamicResearchStops = stops
+        if let raw = result["nearbyHighlights"] as? [[String: Any]], raw.count <= 28 {
+            let candidates = raw.compactMap { item -> DynamicResearchStop? in
+                guard let data = try? JSONSerialization.data(withJSONObject: item) else { return nil }
+                return try? JSONDecoder().decode(DynamicResearchStop.self, from: data)
+            }
+            route.nearbyHighlights = checkedHighlights(candidates, on: route, now: now, requireFresh: true)
+        }
         if let raw = result["wishCoverage"] as? [String: Any],
            let coverage = try? JSONDecoder().decode(RouteWishCoverage.self, from: JSONSerialization.data(withJSONObject: raw)),
            coverage.validate(routeDistanceMeters: route.distanceKilometers * 1_000, stopIDs: Set(stops.map(\.id))) {
@@ -776,6 +783,29 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             approaches[id] = approach
         }
         return approaches
+    }
+
+    // These are optional proximity matches. Never add them to the ordered
+    // visits used for wish coverage, comparison, directions or replanning.
+    static func checkedHighlights(_ candidates: [DynamicResearchStop], on route: TrailRoute,
+                                  now: Date, requireFresh: Bool) -> [DynamicResearchStop] {
+        guard route.activity == .hiking, candidates.count <= 28 else { return [] }
+        var seen = Set(route.dynamicResearchStops.map(\.id))
+        var previous = 0.0
+        var result: [DynamicResearchStop] = []
+        for place in candidates {
+            guard seen.count < 28, !seen.contains(place.id), place.id.hasPrefix("osm:node:"),
+                  place.access == nil, place.photo == nil, place.bikeApproach == nil,
+                  PlanningEvidenceDate.validLabel(place.name, maximum: 180),
+                  ["viewpoint", "peak", "rock", "waterfall", "castle", "gorge", "lake", "landmark", "cave"].contains(place.category),
+                  place.hasValidSource(at: now, requireFresh: requireFresh),
+                  let position = RouteStopGeometry.firstPosition(of: place.coordinate, on: route.path,
+                      after: previous, maximumDistanceMeters: 50) else { continue }
+            previous = position
+            seen.insert(place.id)
+            result.append(place)
+        }
+        return result
     }
 
     /// `route` is the saved route these stops belong to. Without it (photo lookups) only the

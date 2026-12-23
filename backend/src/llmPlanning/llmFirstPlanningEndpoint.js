@@ -156,6 +156,11 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
             ...(value.initialWebFailure?safePrivateFailure(value.initialWebFailure):{}),...safePrivateProgress(value)};}
         });
         let payload = { schemaVersion: 3, state: "routed", route };
+        // Drop proximity-only context before removing any measured alternatives.
+        if (Buffer.byteLength(JSON.stringify(payload), "utf8") > POLICY.limits.maximumResponseBytes) {
+          delete route.nearbyHighlights;
+          for (const option of route.alternatives ?? []) delete option.nearbyHighlights;
+        }
         // Optional variants must never cost the reviewed primary route its delivery.
         if (Array.isArray(route?.alternatives) &&
             Buffer.byteLength(JSON.stringify(payload), "utf8") > POLICY.limits.maximumResponseBytes) {
