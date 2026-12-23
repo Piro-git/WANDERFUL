@@ -663,10 +663,12 @@ struct RouteDetailView: View {
     private var notices: some View {
         let isBlocked = currentConditions?.blockingNoticeIds.isEmpty == false
         let webResearchUnavailable = route.dynamicWebResearchStatus == .unavailable
-        if presentation.verificationTitle != nil || route.researchVariant != nil || isBlocked || webResearchUnavailable {
+        if presentation.verificationTitle != nil || route.researchVariant != nil ||
+            route.hikingTripComparison != nil || isBlocked || webResearchUnavailable {
             VStack(alignment: .leading, spacing: 12) {
                 verificationNotice
                 ResearchRouteComparisonNotice(route: route)
+                    .foregroundStyle(theme.onBrandPrimary)
                 if webResearchUnavailable {
                     RouteWebResearchUnavailableNotice(route: route)
                 }
