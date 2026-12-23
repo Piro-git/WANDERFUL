@@ -1,3 +1,4 @@
+import {loopNetworks} from './loopTopology.js';
 import {trailNetworkBuilder} from './trailNetwork.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {distanceMeters,validCoordinate,safeLabel} from './places.js';
@@ -326,7 +327,16 @@ export function createLoopJunctionLookup({fetchImpl=globalThis.fetch,userAgent,n
     const assess=(payload,at)=>trailForks(payload,at).filter(t=>distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360);
     if(archive) {
       try {
-        const targets=await archive({anchors:[anchor],radius:targetDistanceKm*360,assess,signal});
+        let builder=trailNetworkBuilder();
+        const collect=parsed=>{
+          try{builder?.collect(parsed);}catch{builder=null;}
+        };
+        const targets=await archive({anchors:[anchor],radius:targetDistanceKm*360,signal,
+          assess:(tile,at)=>trailForks(tile,at,{collect}).filter(t=>distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360)});
+        if(builder&&targets.length) {
+          const network=builder.finish();
+          for(const target of targets)loopNetworks.set(target,network);
+        }
         signal?.throwIfAborted();
         if(usable(targets))return targets;
       } catch {

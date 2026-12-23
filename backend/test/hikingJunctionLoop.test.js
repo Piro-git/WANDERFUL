@@ -224,3 +224,17 @@ test('forest comparison keeps two calls for corrections and tolerates a failed c
     assert.ok(result.junctionLoop);
   }
 });
+
+test('a configured regional forest lookup can compare circuits during an access outage',async()=>{
+  const deps=dependencies(async input=>measured(input));
+  const calls=[];
+  deps.accessSourceState=()=>'unavailable';
+  deps.localForest=true;
+  deps.forestLookup=async(paths,{localOnly})=>{
+    calls.push([paths.length,localOnly]);
+    return [0.25,0.75];
+  };
+  const result=await planDynamicResearch(request,deps);
+  assert.deepEqual(calls,[[2,true]]);
+  assert.equal(result.counts.routes,2);
+});

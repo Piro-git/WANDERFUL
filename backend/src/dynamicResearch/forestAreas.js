@@ -30,11 +30,19 @@ function query(keys) {
       type+'.a["landuse"="forest"]["area"!="no"];'+type+'.a["natural"="wood"]["area"!="no"];').join('')+');out count;').join('');
 }
 
-export function createForestLookup({fetchImpl,userAgent,now=Date.now}) {
-  return async(paths,{signal}={})=>{
+export function createForestLookup({fetchImpl,userAgent,now=Date.now,snapshot}) {
+  return async(paths,{signal,localOnly=false}={})=>{
     if(!Array.isArray(paths)||!paths.length||paths.length>2)return null;
     const groups=paths.map(samples);
     if(groups.includes(null))return null;
+    if(snapshot) {
+      try {
+        const shares=await snapshot(groups,now,signal);
+        signal?.throwIfAborted();
+        if(shares)return shares;
+      } catch {signal?.throwIfAborted();}
+    }
+    if(localOnly)return null;
     // Do not send an ordered track, endpoint labels, prompt or identifiers.
     const keys=[...new Set(groups.flat())].sort();
     const payload=await fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,

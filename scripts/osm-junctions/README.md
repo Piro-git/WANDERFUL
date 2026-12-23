@@ -66,3 +66,19 @@ The publisher refuses older snapshots, loss of more than 10% of previously cover
 - The index is bounded at 4 MiB, each decoded tile at 2 MiB and fewer than 6,000 records. A read uses at most 40 cells, eight ranges, 2 MiB compressed and 12 MiB expanded. The server caches at most 8 MiB of compressed chunks per transport and checks SHA-256 per chunk. Requests near the poles or beyond those limits fall back.
 - On a failed index refresh a still-fresh cached index can be reused. Corruption, missing ranges, stale maps or unusable pairs leave the earlier local snapshot and public lookup available. The maximum source age is seven days. The older `DYNAMIC_HIKING_JUNCTIONS_FILE` setting still accepts one small Overpass JSON response.
 - To roll back, restore a known-good, fresh index with its binary or unset the archive setting. Keep production rollout separate from testing. Neither file belongs in the iPhone app.
+
+## Optional local woodland data
+
+Interactive hiking can read one regional polygon snapshot from an absolute server path in `DYNAMIC_HIKING_FOREST_SNAPSHOT`. This requires a mounted file. It is independent of the junction archive. Neither service is enabled by these instructions. No regional data belongs in Git.
+
+Use a current, complete, timestamped OSM extract covering a buffer beyond the intended service rectangle. Verify source checksum and inspect relation completeness, especially at boundaries. With osmium-tool and Node 22, run from repository root in an environment where the following variables refer to the public source, private scratch space, its actual UTC source timestamp and an interior rectangle in decimal degrees.
+
+```sh
+osmium tags-filter "$SOURCE" wr/landuse=forest wr/natural=wood -o "$WORK/woods.osm.pbf"
+osmium export --geometry-types=polygon "$WORK/woods.osm.pbf" -f geojson -o "$WORK/woods.json"
+node backend/scripts/build-forest-snapshot.js "$WORK/woods.json" "$WORK/next.json" "$SNAPSHOT" "$WEST" "$SOUTH" "$EAST" "$NORTH"
+```
+
+Check polygon export for incomplete rings before atomically replacing the mounted file. Use a smaller extract for more than 12 MiB of output. Keep the source notice with the files. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Coverage is operator supplied, so exclude uncertain borders. A rectangle cannot span the antimeridian. Refresh within seven days of the source timestamp.
+
+The reader checks every sample of both paths before returning local shares. Missing, stale, invalid or out-of-coverage data falls back to the existing online check where available. During a known access outage, the local-only check returns unknown on a miss. Mapped woodland is a sample estimate and does not establish canopy, path legality or quality.
