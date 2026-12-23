@@ -1,7 +1,7 @@
 import {distanceMeters,validCoordinate} from './places.js';
 import {promptLanguage,requestedWishKinds,routeApproach,sameName} from './wishCoverage.js';
-import {measuredWayShares} from './wayShares.js';
-import {createDynamicItineraryRouter,prefersTrailWays,routingTargetForPlace} from './routing.js';
+import {measuredPavedShare,measuredWayShares} from './wayShares.js';
+import {createDynamicItineraryRouter,prefersNaturalSurface,prefersTrailWays,routingTargetForPlace} from './routing.js';
 import {LEG_REPAIR,LOOP_EXTENSION,chooseLegAlternative,chooseLoopExtension,extensionDistance,legBoundaries,responseOf,weakestLeg} from './legRepair.js';
 import {waterfallApproachOffset} from './waterfallApproach.js';
 import {betterBikeCharacter,bikeRouteCharacter,bikeWeaknesses,lessRepeatedBikeCharacter} from '../routing/cycling/bikeSelection.js';
@@ -33,22 +33,39 @@ export function routeCharacter(measured,request) {
   const meters=known(measured.statistics?.distanceMeters),gain=known(measured.statistics?.elevationGainMeters),target=known(request.intent?.targetDistanceKm);
   const ways = measuredWayShares(measured.path, prefersTrailWays(request));
   return {street:ways?.street??null,builtWays:ways?.builtWays??null,repeat:known(measured.metrics?.backtrackingRatio),
+    paved:prefersNaturalSurface(request)?measuredPavedShare(measured.path):null,
     gainPerKm:wantsGentle(request)&&meters>0&&gain!==null?gain/(meters/1000):null,
     deviation:target>0&&meters!==null?Math.abs(meters-target*1000)/(target*1000):null};
 }
 export const characterWeaknesses=c=>c.kind==='bike'?bikeWeaknesses(c):[c.gainPerKm!==null&&c.gainPerKm>ROUTE_CHARACTER.steepGainPerKm&&'steep',
-  (c.builtWays??c.street)>STREET_HEAVY_SHARE&&'street',c.repeat!==null&&c.repeat>ROUTE_CHARACTER.repeatHeavyRatio&&'repeat'].filter(Boolean);
+  (c.builtWays??c.street)>STREET_HEAVY_SHARE&&'street',c.paved>STREET_HEAVY_SHARE&&'paved',c.repeat!==null&&c.repeat>ROUTE_CHARACTER.repeatHeavyRatio&&'repeat'].filter(Boolean);
 // True when a is materially better than b. Compared in fixed steps so a few metres never
 // decide, in the order the user feels them: asked-for gentleness, streets, retraced path,
-// then the distance fit (both already inside the accepted range). Unknown is never a difference.
+// then requested surface preference and distance fit (both already inside the accepted range). Unknown is never a difference.
 export function betterCharacter(a,b) {
   if(a.kind==='bike'||b.kind==='bike')return a.kind==='bike'&&b.kind==='bike'&&betterBikeCharacter(a,b);
-  for(const [key,step] of [['gainPerKm',ROUTE_CHARACTER.gainStep],['builtWays',ROUTE_CHARACTER.shareStep],['street',ROUTE_CHARACTER.shareStep],['repeat',ROUTE_CHARACTER.shareStep],['deviation',ROUTE_CHARACTER.shareStep]]) {
+  for(const [key,step] of [['gainPerKm',ROUTE_CHARACTER.gainStep],['builtWays',ROUTE_CHARACTER.shareStep],['street',ROUTE_CHARACTER.shareStep],['repeat',ROUTE_CHARACTER.shareStep],['paved',ROUTE_CHARACTER.shareStep],['deviation',ROUTE_CHARACTER.shareStep]]) {
     if(!Number.isFinite(a[key])||!Number.isFinite(b[key]))continue;
     const x=Math.floor(a[key]/step+1e-9),y=Math.floor(b[key]/step+1e-9);
     if(x!==y)return x<y;
   }
   return false;
+}
+// Keep the original unless the detour addresses a measured weakness without
+// losing known evidence or materially worsening another walking preference.
+function improvesDetour(before,after) {
+  const step=ROUTE_CHARACTER.shareStep;
+  for(const key of ['gainPerKm','street','builtWays','repeat','paved']) {
+    if(!Number.isFinite(before[key]))continue;
+    const tolerance=key==='gainPerKm'?ROUTE_CHARACTER.gainStep:step;
+    if(!Number.isFinite(after[key])||after[key]-before[key]>=tolerance)return false;
+  }
+  return characterWeaknesses(before).some(kind=>{
+    if(kind==='steep')return false;
+    const base=kind==='street'?before.builtWays??before.street:before[kind];
+    const next=kind==='street'?after.builtWays:after[kind];
+    return Number.isFinite(next)&&base-next>=step;
+  });
 }
 const samePoint=(a,b)=>a.latitude===b.latitude&&a.longitude===b.longitude;
 // An approach is a different measurement than routing to the original place.
@@ -100,8 +117,65 @@ function shapeScore(anchor,stops,target) {
   // claimed walking distance, connectivity test or positive visit measurement.
   return {perimeter,score:area/Math.max(perimeter**2,1)-(target?Math.abs(perimeter-target*0.7)/target*0.1:0)};
 }
+export function allowsJunctionLoop(request) {
+  const {intent,understanding}=request;
+  return request.allowJunctionLoop===true&&intent.activityType==='hiking'&&intent.routeType==='loop'&&
+    Number.isFinite(intent.targetDistanceKm)&&intent.targetDistanceKm>=2&&intent.targetDistanceKm<=20&&
+    prefersTrailWays(request)&&!!understanding&&!understanding.mustVisitPlaces?.length&&!understanding.namedTrails?.length&&
+    !understanding.requiredWishKinds?.length&&!requestedWishKinds(request).length;
+}
+
+// A loop without named stops needs two independent turns. Keep a bounded
+// sample across directions before scoring pairs, even in a dense path network.
+// Chords only rank proposals. The normal router measures and checks every leg.
+export function junctionCircuits(request,shapingPlaces) {
+  const {anchor,intent}=request,target=intent.targetDistanceKm*1000;
+  if(!allowsJunctionLoop(request))return [];
+  const sectors=Array.from({length:16},()=>[]);
+  for(const p of shapingPlaces) {
+    if(!p.trailJunction)continue;
+    const d=distanceMeters(anchor,p.coordinate);
+    if(d<target*0.14||d>target*0.36)continue;
+    const east=((p.coordinate.longitude-anchor.longitude+540)%360-180)*Math.cos(anchor.latitude*Math.PI/180);
+    const bearing=Math.atan2(east,p.coordinate.latitude-anchor.latitude);
+    const sector=sectors[Math.floor((bearing/Math.PI+1)*8)%16];
+    sector.push({p,error:Math.abs(d-target*0.25)});
+  }
+  const sample=sectors.flatMap(list=>list.sort((a,b)=>a.error-b.error||a.p.id.localeCompare(b.p.id)).slice(0,3).map(x=>x.p));
+  const maximum=(request.constraints?.maximumDistanceKm??Infinity)*1000;
+  // Local density of other independent junctions favours trail networks
+  // with options to return a different way. It is not a forest measurement.
+  const density=new Map(sample.map(p=>[p,shapingPlaces.filter(q=>q.trailJunction&&
+    distanceMeters(p.coordinate,q.coordinate)<Math.min(500,target*0.09)).length]));
+  const pairs=[];
+  for(const [i,a] of sample.entries())for(const b of sample.slice(i+1)) {
+    const stops=[a,b],{score,perimeter}=shapeScore(anchor,stops,target);
+    if(perimeter>maximum||perimeter<target*0.55||perimeter>target*0.92||score<0.022)continue;
+    pairs.push({stops,score:score+Math.min(density.get(a),density.get(b),40)*0.003,key:keyOf(stops),shaped:true});
+  }
+  pairs.sort((a,b)=>b.score-a.score||a.key.localeCompare(b.key));
+  // Keep the strongest pair first. For the remaining calls prefer pairs with
+  // both turns outside the corridors already tried. A shared approach can
+  // otherwise send every retry back along the same path. Sparse networks
+  // retain the previous one-distinct-turn fallback.
+  const distinct=[];
+  for(const requireBoth of [true,false]) {
+    const separation=target*(requireBoth?0.16:0.09);
+    for(const pair of pairs) {
+      const different=distinct.every(other=>{
+        const isNewTurn=p=>other.stops.every(q=>distanceMeters(p.coordinate,q.coordinate)>separation);
+        return requireBoth?pair.stops.every(isNewTurn):pair.stops.some(isNewTurn);
+      });
+      if(different)distinct.push(pair);
+      if(distinct.length===CIRCUIT_LIMITS.candidates)return distinct;
+    }
+  }
+  return distinct;
+}
+
 export function buildCircuitCandidates({request,places,shapingPlaces,failedIds=new Set()}) {
   const primary=places.filter(p=>!failedIds.has(p.id));
+  if(!places.length)return junctionCircuits(request,shapingPlaces.filter(p=>!failedIds.has(p.id)));
   if(!primary.length)return [];
   const target=request.intent.targetDistanceKm*1000;
   const maximum=request.constraints?.maximumDistanceKm==null?null:request.constraints.maximumDistanceKm*1000;
@@ -225,12 +299,15 @@ function repeatRepairCandidates(request,stops,required) {
 }
 
 export function createDynamicCircuitRouter({route,legAlternatives=null,loopExtension=null}) {
-  return async({request,places,registeredPlaces,requiredPlaceIds=[]},{signal,reserveCandidate,remainingCandidates,attemptedKeys=new Set(),onCandidate}={})=>{
+  return async({request,places,registeredPlaces,requiredPlaceIds=[]},{signal,reserveCandidate,remainingCandidates,attemptedKeys=new Set(),onCandidate,nearbyForDetour,preservesWishes}={})=>{
     if(typeof reserveCandidate!=='function'||!Number.isInteger(remainingCandidates)||remainingCandidates<1)throw new TypeError('invalid_circuit_budget');
     const shaping=circuitShapingPlaces(registeredPlaces,request.intent.activityType);
+    if(!places.length&&request.intent.routeType==='loop'&&(!shaping.length||requiredPlaceIds.length))
+      return {accepted:false,reasonCode:'loop_circuit_unavailable'};
     const failed=new Set(),attempts=[],required=new Set(requiredPlaceIds);
     const proposedIds=new Set(places.map(p=>p.id));
-    const limit=Math.min(CIRCUIT_LIMITS.candidates,remainingCandidates);
+    const automatic=request.intent.routeType==='loop'&&!places.length;
+    const limit=Math.min(CIRCUIT_LIMITS.candidates,remainingCandidates-(automatic?CIRCUIT_LIMITS.reservedRouteCalls:0));
     let last={accepted:false,reasonCode:'loop_circuit_unavailable'},best=null;
     const accept=(measured,candidate)=>{
       const stops=candidate.stops.filter(p=>p.routingRole!=='shaping');
@@ -240,7 +317,8 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         const {waterfallApproach,...point}=stop;
         return waterfallApproach?[{selectedId:selectedId(stop),point}]:[];
       });
-      return {...measured,stopVisits:measured.stopVisits.filter(v=>stops.some(p=>p.id===v.placeId)),selectedPlaceIds,
+      return {...measured,...(automatic?{junctionLoop:true,explanation:'Wanderful selected two mapped trail junctions for this loop.'}:{}),
+        stopVisits:measured.stopVisits.filter(v=>stops.some(p=>p.id===v.placeId)),selectedPlaceIds,
         ...(approachPlaces.length?{approachPlaces}:{}),
         circuitEvidence:{strategy:'sourced_via_circuits_v1',candidateCount:attempts.length,
           omittedPlaceIds:places.filter(p=>failed.has(p.id)&&!selectedPlaceIds.includes(p.id)).map(p=>p.id),
@@ -266,6 +344,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
     // same snapped points. The probe comes out of this router's budget, and the repaired route
     // runs every check again; a failed repair leaves the measured result as it was.
     let used=0,repair=null,repairTried=false;
+    const hasSpareCall=()=>remainingCandidates-used>CIRCUIT_LIMITS.reservedRouteCalls;
     const reserve=stops=>{if(reserveCandidate(stops)===false)return false;used++;return true;};
     const planRepair=async(candidate,measured,kind,calls)=>{
       repairTried=true;
@@ -381,18 +460,22 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       last=measured;
       if(measured.accepted) {
         const entry={result:accept(measured,candidate),character:routeCharacter(measured,request)};
+        if(best&&preservesWishes&&!preservesWishes(best.result,entry.result)) {
+          if(!loop||!hasSpareCall())return best.result;
+          continue;
+        }
         if (!loop && candidate.shaped) {
-          // A small loss in distance fit is worthwhile only for a measured
-          // reduction in roads/paved footways, with the same mandatory stops.
-          const before = best.character.builtWays ?? best.character.street;
-          const after = entry.character.builtWays;
-          if (after === null || before-after < ROUTE_CHARACTER.shareStep ||
-              measured.statistics.distanceMeters > maximumDetourMeters) return best.result;
+          return measured.statistics.distanceMeters<=maximumDetourMeters&&improvesDetour(best.character,entry.character)
+            ?entry.result:best.result;
         }
         // The first accepted circuit stays unless a later one is materially better. A circuit
         // tried against retracing must retrace clearly less and be no worse otherwise.
         if(candidate.repeatRepair){if(lessRepeatedBikeCharacter(entry.character,best.character))best=entry;}
         else if(!best||betterCharacter(entry.character,best.character))best=entry;
+        // With no named stops to reach, even a moderate amount of retracing
+        // is worth comparing against one more corridor. Keep the first route
+        // if the extra attempt fails. The automatic limit already holds two calls.
+        if(automatic&&used===1&&used<limit&&best.character.repeat>0.10)continue;
         if(loop&&ride&&!shaping.length&&characterWeaknesses(best.character).includes('repeat')) {
           repeatRepairs??=repeatRepairCandidates(request,candidate.stops,required);
           const next=nextRepeatRepair();
@@ -400,23 +483,30 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         }
         // Another circuit may only use route calls the planner can spare: wish repair and
         // one model revision keep theirs.
-        const spare=remainingCandidates-attempts.length>CIRCUIT_LIMITS.reservedRouteCalls;
         const weaknesses = characterWeaknesses(entry.character);
-        if (spare && !shaping.length && !repairTried && !candidate.legRepair) {
+        if (hasSpareCall() && !shaping.length && !repairTried && !candidate.legRepair) {
           // The repair bounds a point-to-point detour itself (LEG_REPAIR.maximumDetourRatio).
           const kind = weaknesses.includes('repeat') ? 'repeat' : weaknesses.includes('street') ? 'street' : null;
           repair = kind ? await planRepair(candidate, measured, kind, remainingCandidates - used - CIRCUIT_LIMITS.reservedRouteCalls) : null;
           if (repair) continue;
         }
-        if (!spare || !shaping.length) return best.result;
+        if (!hasSpareCall() || used>=limit || (loop&&!shaping.length)) return best.result;
         if (loop) {
           // Rides use the same spare calls: on the free GraphHopper plan the bike type acts only here.
           if (!(prefersTrails || request.intent.activityType === 'biking') || !weaknesses.length) return best.result;
         } else {
-          if (candidate.shaped || !prefersTrailWays(request) || !weaknesses.includes('street')) return best.result;
+          const hike=request.intent.activityType==='hiking';
+          const weak=weaknesses.includes('street')||hike&&(weaknesses.includes('repeat')||weaknesses.includes('paved'));
+          if (!prefersTrailWays(request)||!weak||candidate.legRepair||candidate.stops.length>=CIRCUIT_LIMITS.intermediatePoints) return best.result;
           maximumDetourMeters = Math.min(measured.statistics.distanceMeters * 1.25,
             (request.constraints?.maximumDistanceKm ?? Infinity) * 1000);
-          pointCandidate = pointToPointDetour(request,places,shaping,maximumDetourMeters,measured.path.points.coordinates);
+          const detour=targets=>pointToPointDetour(request,candidate.stops,targets,maximumDetourMeters,measured.path.points.coordinates);
+          pointCandidate=detour(shaping);
+          if(!pointCandidate&&hike&&candidate.stops.length&&nearbyForDetour) {
+            const nearby=await nearbyForDetour(candidate.stops,signal);
+            if(signal?.aborted)throw cancelled();
+            pointCandidate=detour(circuitShapingPlaces(nearby,request.intent.activityType));
+          }
           if (!pointCandidate) return best.result;
         }
         // Mostly streets, a retraced return or more climb than asked: remember it and try a

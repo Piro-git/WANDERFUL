@@ -72,6 +72,34 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(route.dynamicWebResearchStatus, .unavailable)
     }
 
+    func testMeasuredMultiDayHikeKeepsTrailLayerSeparateFromRoute() throws {
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload.removeValue(forKey: "webResearch")
+        payload["webResearchStatus"] = "unavailable"
+        payload["places"] = []
+        let end = Coordinate(latitude: 57.21, longitude: -4.68)
+        payload["path"] = [
+            "distance": 1_650, "time": 1_500_000, "ascend": 25, "descend": 0,
+            "points": ["type": "LineString", "coordinates": [[start.longitude, start.latitude], [-4.69,57.205], [end.longitude, end.latitude]]]
+        ] as [String: Any]
+        payload["trailLines"] = [["id":"37.0","version":1,"snapshotAt":ISO8601DateFormatter().string(from: WikidataPlanningFixture.now),
+                                  "points":[[-4.7,57.2],[-4.68,57.21]]] as [String:Any]]
+        envelope["route"] = payload
+        let request = RoutePlanningRequest(routeType: .multiDay, startQuery: "Offline village", endQuery: "Offline destination",
+            activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: nil,
+            targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [])
+        let route = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: start, end: end, context: .unspecified,
+            now: WikidataPlanningFixture.now, requiresWebResearch: true).suggestion.route
+        XCTAssertTrue(route.isVerifiedRoutedResult)
+        XCTAssertEqual(route.hikingDayCount, 2)
+        XCTAssertEqual(route.mappedTrailLines.count, 1)
+        XCTAssertEqual(route.path.count, 3)
+        XCTAssertEqual(route.withPlanningMetadata(nil).mappedTrailLines, route.mappedTrailLines)
+        XCTAssertEqual(route.withPlanningMetadata(nil).hikingDayCount, 2)
+    }
+
     func testWebOutageStillRequiresValidRoutingAndIndependentStopEvidence() throws {
         var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
         var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
@@ -610,7 +638,26 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         }
     }
 
-    func testAdvertisedCyclingFeaturesMatchTheRouteType() throws {
+    func testHikingProvidersPreserveSourceAndStayOutOfCycling() throws {
+        for provider in [RouteProviderIdentity.openRouteService, .geoapify] {
+            var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+            var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+            payload["geometryProvider"] = provider.rawValue
+            envelope["route"] = payload
+            let data = try JSONSerialization.data(withJSONObject: envelope)
+            let result = try BackendDynamicResearchPlanningClient.validate(data, request: request,
+                start: start, end: nil, context: .unspecified, now: WikidataPlanningFixture.now)
+            let route = result.suggestion.route
+            guard case let .routed(source) = route.provenance else { return XCTFail("Missing provenance") }
+            XCTAssertEqual(source.provider, provider)
+            XCTAssertTrue(route.isVerifiedRoutedResult)
+            XCTAssertTrue(route.summary.contains(provider.displayName))
+            XCTAssertThrowsError(try BackendDynamicResearchPlanningClient.validate(data, request: rideRequest,
+                start: start, end: nil, context: .unspecified, now: WikidataPlanningFixture.now))
+        }
+    }
+
+    func testAdvertisedFeaturesMatchTheRouteType() throws {
         func features(for request: RoutePlanningRequest, end: Coordinate? = nil) throws -> [String]? {
             let body = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.requestBody(
                 prompt: "Plan a route", request: request, start: start, end: end, context: .unspecified)) as? [String: Any]
@@ -623,7 +670,7 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(try features(for: rideRequest), ["bike_stop_approach", "stop_free_loop"])
         XCTAssertEqual(try features(for: pointToPointRide, end: Coordinate(latitude: 57.21, longitude: -4.68)),
                        ["bike_stop_approach"])
-        XCTAssertNil(try features(for: request))
+        XCTAssertEqual(try features(for: request), ["hiking_providers"])
     }
 
     func testStopFreeBikeLoopStillRequiresVerifiedGeometryAndConsistentStopEvidence() throws {
@@ -667,6 +714,58 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(fallback.dynamicRouteOutcome?.selectedByApplication, true)
         XCTAssertTrue(RouteLocalizedCopy(route: fallback, language: .german).outcomeExplanation
             .contains("Wanderful hat die Route automatisch ausgewählt."))
+    }
+
+    func testHikingLoopRequiresOptInAndTwoOrderedJunctionsOnTheVerifiedPath() throws {
+        let hike = RoutePlanningRequest(routeType: .loop, startQuery: "Village", endQuery: nil,
+            activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6,
+            targetDurationMinutes: nil, difficulty: .moderate, desiredFeatures: [.forest])
+        func context(_ intent: IntentUnderstanding) -> ResearchLedPlanningContext {
+            .init(intent: Self.intent(understanding: intent), distanceFromProfile: false, preferencesFromProfile: false)
+        }
+        let free = context(IntentUnderstanding(wishes: ["forest"]))
+        let required = context(IntentUnderstanding(mustVisitPlaces: ["Summit"]))
+        func optedIn(_ value: ResearchLedPlanningContext) throws -> Bool {
+            let data = try BackendDynamicResearchPlanningClient.requestBody(prompt: "Loop", request: hike,
+                start: start, end: nil, context: value)
+            return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["allowJunctionLoop"] as? Bool == true
+        }
+        XCTAssertTrue(try optedIn(free))
+        for value in [required, .unspecified, context(IntentUnderstanding(namedTrails: ["Trail"])),
+                      context(IntentUnderstanding(companions: [.wheelchair])), context(IntentUnderstanding(wishKinds: [.peak]))] {
+            XCTAssertFalse(try optedIn(value))
+        }
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload.removeValue(forKey: "webResearch")
+        payload["webResearchStatus"] = "unavailable"
+        payload["places"] = []
+        payload["stopVisits"] = []
+        payload["junctionLoop"] = true
+        payload["plannerSource"] = "application_selection"
+        let path = try XCTUnwrap(payload["path"] as? [String: Any])
+        let points = try XCTUnwrap((path["points"] as? [String: Any])?["coordinates"] as? [[Double]])
+        func target(_ index: Int) -> [String: Any] {
+            ["id": "osm:node:\(index)", "coordinate": ["latitude": points[index][1], "longitude": points[index][0]]]
+        }
+        let a = target(points.count / 3), b = target(2 * points.count / 3)
+        func validate(_ targets: [[String: Any]], _ value: ResearchLedPlanningContext) throws -> TrailRoute {
+            payload["circuitEvidence"] = ["strategy": "sourced_via_circuits_v1", "shapingTargets": targets]
+            envelope["route"] = payload
+            return try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+                request: hike, start: start, end: nil, context: value, now: WikidataPlanningFixture.now,
+                requiresWebResearch: true).suggestion.route
+        }
+        let route = try validate([a,b], free)
+        XCTAssertTrue(route.isVerifiedRoutedResult)
+        XCTAssertTrue(route.dynamicResearchStops.isEmpty)
+        XCTAssertThrowsError(try validate([a,b], required))
+        XCTAssertThrowsError(try validate([a], free))
+        XCTAssertThrowsError(try validate([a,a], free))
+        XCTAssertThrowsError(try validate([b,a], free))
+        var far = b
+        far["coordinate"] = ["latitude": 10.0, "longitude": 20.0]
+        XCTAssertThrowsError(try validate([a,far], free))
     }
 
     func testDocumentedEntranceKeepsPOIIdentityAndRejectsUnrelatedBoundaryNode() throws {

@@ -1,16 +1,20 @@
+import {routingName} from '../routing/hikingProviders.js';
 import {distanceMeters,validCoordinate} from './places.js';
 import {buildCircuitCandidates,circuitShapingPlaces} from './circuitRouting.js';
+import {matchesKind,requestedWishKinds,requiredWishKinds,sameName} from './wishCoverage.js';
 
 // Route variants reuse the same researched place registry after the primary route
 // has passed geometry, conditions and the quality review. They never add a model
 // turn, never relax router validation and are never quality-reviewed themselves.
-// Labels compare measured GraphHopper statistics only.
+// Labels compare measured routing statistics only.
 export const VARIANT_LIMITS=Object.freeze({alternatives:2,attempts:3,maximumPhaseMs:8000,minimumPhaseMs:1500,
   responseMarginMs:2000,overlapToleranceMeters:40,identicalOverlapRatio:0.9,distanceStepRatio:0.1,
   elevationStepMeters:50,elevationStepRatio:0.2,easierMaximumDistanceRatio:1.05});
 export const VARIANT_KINDS=Object.freeze(['alternate_circuit','fewer_stops','more_stops']);
 export const VARIANT_LABELS=Object.freeze(['closest_match','shorter','longer','more_elevation','easier']);
-export const VARIANT_REVIEW_LIMITATION='This variant was measured by GraphHopper and checked against the same limits, but it was not separately quality-reviewed.';
+export const variantReviewLimitation = provider => 'This variant was measured by ' + routingName(provider) +
+  ' and checked against the same limits, but it was not separately quality-reviewed.';
+export const VARIANT_REVIEW_LIMITATION = variantReviewLimitation('graphhopper');
 
 const keyOf=stops=>JSON.stringify(stops.map(p=>p.id));
 const reverseKeyOf=stops=>JSON.stringify(stops.map(p=>p.id).reverse());
@@ -18,7 +22,7 @@ const chord=points=>points.slice(1).reduce((sum,p,i)=>sum+distanceMeters(points[
 
 // Ordered candidate itineraries, at most one per kind. Coordinates are only
 // selection hints; GraphHopper must measure every candidate.
-export function variantCandidates({request,selected,registered,failedPlaces=new Map(),accessChecked=new Set(),requiredPlaceIds=new Set(),attemptedKeys=new Set()}) {
+export function variantCandidates({request,selected,registered,primaryCoverage,failedPlaces=new Map(),accessChecked=new Set(),requiredPlaceIds=new Set(),attemptedKeys=new Set()}) {
   const loop=request.intent.routeType==='loop';
   const end=loop?request.anchor:request.end;
   const seen=new Set(attemptedKeys);
@@ -55,15 +59,28 @@ export function variantCandidates({request,selected,registered,failedPlaces=new 
     const categories=new Set(selected.map(p=>p.category).filter(Boolean));
     const pool=registered.filter(p=>!selectedIds.has(p.id)&&!failedPlaces.has(p.id)&&accessChecked.has(p.id)&&
       p.access?.state!=='excluded'&&validCoordinate(p.coordinate));
+    // Use the one extra-stop attempt for a missing wish before duplicating a stop type.
+    const hiking=request.intent.activityType==='hiking';
+    const required=requiredWishKinds(request);
+    const reached=new Set(primaryCoverage?.items.filter(i=>i.status==='on_route').map(i=>i.id));
+    const missing=requestedWishKinds(request).filter(kind=>!reached.has(`kind:${kind}`)&&!selected.some(p=>matchesKind(kind,p.category)));
+    const names=(request.understanding?.mustVisitPlaces??[]).filter((name,i)=>!reached.has(`place:${i}`)&&!selected.some(p=>sameName(p.name,name))&&
+      registered.filter(p=>sameName(p.name,name)).length===1);
+    const priority=place=>{
+      if(!hiking)return 0;
+      if(names.some(name=>sameName(place.name,name)))return 3;
+      const matches=missing.filter(kind=>matchesKind(kind,place.category));
+      return matches.some(kind=>required.has(kind))?2:matches.length?1:0;
+    };
     const options=[];
     for(const place of pool)for(let index=0;index<=selected.length;index++) {
       const stops=[...selected.slice(0,index),place,...selected.slice(index)];
       if(!fresh(stops))continue;
       const length=perimeter(stops);
       if(length>maximumChord)continue;
-      options.push({stops,length,preferred:categories.has(place.category)});
+      options.push({stops,length,priority:priority(place),preferred:categories.has(place.category)});
     }
-    options.sort((a,b)=>Number(b.preferred)-Number(a.preferred)||a.length-b.length||keyOf(a.stops).localeCompare(keyOf(b.stops)));
+    options.sort((a,b)=>b.priority-a.priority||Number(b.preferred)-Number(a.preferred)||a.length-b.length||keyOf(a.stops).localeCompare(keyOf(b.stops)));
     if(options.length)out.push(take('more_stops',options[0].stops));
   }
   return out.filter(c=>[...requiredPlaceIds].every(id=>c.stops.some(p=>p.id===id)));

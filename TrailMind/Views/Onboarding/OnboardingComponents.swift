@@ -537,7 +537,7 @@ struct OnboardingOnlinePlanningContent: View {
                     role: german ? "versteht deinen Wunsch" : "understands your request"),
             Service(id: "research", icon: .map, name: german ? "Recherche" : "Research",
                     role: german ? "findet passende Orte" : "finds matching places"),
-            Service(id: "graphhopper", icon: .loop, name: "GraphHopper",
+            Service(id: "routing", icon: .loop, name: german ? "Routendienst" : "Routing",
                     role: german ? "berechnet den Weg" : "calculates the path")
         ]
     }

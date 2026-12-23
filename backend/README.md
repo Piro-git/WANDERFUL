@@ -59,6 +59,49 @@ One process-local circuit is shared by the shipping route and outdoor-adventure 
 
 App Attest uses exact-pinned, Node 20-compatible dependencies: `cbor-x` for strict CBOR decoding, `asn1js` for the Apple nonce extension, maintained `pkijs` for standards-based X.509 path validation against the pinned Apple App Attestation root, and `pg` for parameterized PostgreSQL transactions and bounded connection pooling. Node's crypto APIs perform SHA-256, P-256 public-key handling, secure randomness, opaque-token hashing, and ECDSA verification. Dependency versions and audit results should be reviewed during normal backend upgrades rather than floated automatically.
 
+## Hiking directions in dynamic planning
+
+For schema 3 of `POST /api/llm-plan-route`, the server can select one hiking
+service per request. Deploy the compatible backend before distributing an iOS
+build that advertises `clientFeatures: ["hiking_providers"]`. Older servers
+reject unknown features. Older clients keep using GraphHopper. Consent version
+3 names the new recipients. Keep routing keys on the server.
+
+| `DYNAMIC_HIKING_PROVIDER` | Profile | Server key |
+| --- | --- | --- |
+| `graphhopper` (default) | `foot` | `GRAPHHOPPER_API_KEY` |
+| `openrouteservice` | `foot-hiking` | `OPENROUTESERVICE_API_KEY` |
+| `geoapify` | `hike` | `GEOAPIFY_API_KEY` (also enables Geoapify Places) |
+
+Use synthetic or public, non-personal waypoints for evaluation. Before
+enabling a service for users, review the [HeiGIT terms](https://account.heigit.org/info/tos)
+including restrictions on personal data, [Geoapify terms](https://www.geoapify.com/terms-and-conditions/),
+privacy disclosures and the available quota. [Geoapify routing](https://apidocs.geoapify.com/docs/routing/)
+charges additional credits for route details and elevation. A plan may measure
+multiple candidates. Setting the switch back to `graphhopper` restores the
+default for subsequent requests after configuration reload.
+
+Only dynamic hikes with the capability use the switch. Cycling, trail running,
+stroller and wheelchair requests, private replay and budgeted verification,
+legacy planning and `/api/route` retain their existing provider. Keep GraphHopper
+configured for those flows. The planner uses the same service for candidate
+routes and alternatives. A selected service that fails or lacks its key
+returns an error. GraphHopper-specific alternative searches and leg repairs
+stay with GraphHopper. The owner-phone debug build retains its separate,
+disclosed standard-route fallback.
+
+The service receives ordered points and the instruction language. The planner
+checks the returned geometry, waypoint approaches, repeated paths, statistics
+and hard constraints. Geoapify ascent and descent are sums of the elevation
+changes along the line. Missing classifications remain unknown. An ambiguous
+openrouteservice state-road segment cannot rule out a motorway and is rejected.
+The iOS map is still MapKit. Surface type cannot confirm forest cover.
+
+Run `node --test test/hikingProviders.test.js` in `backend` for offline checks.
+For a live comparison, use the same public waypoints for each service. Check
+the ordered stops, both endpoints, elevation, turns, any repeated segments,
+the guide, saved variants and GPX credits. Never record request URLs or keys.
+
 ## Run Locally
 
 The easiest safe local workflow is:

@@ -220,6 +220,24 @@ nonisolated struct SystemGPXFileSystem: GPXFileSystem {
 nonisolated private struct GPXRouteSnapshot: Sendable {
     let title: String
     let path: [GeoPoint]
+    let source: String?
+
+    @MainActor init(route: TrailRoute) {
+        title = route.title
+        path = route.path
+        guard case let .routed(evidence) = route.provenance else {
+            source = nil
+            return
+        }
+        let osm = "© OpenStreetMap contributors (https://www.openstreetmap.org/copyright)"
+        switch evidence.provider {
+        case .graphHopper: source = nil
+        case .openRouteService:
+            source = "© openrouteservice by HeiGIT (https://openrouteservice.org/), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Data from " + osm
+        case .geoapify:
+            source = "Powered by Geoapify (https://www.geoapify.com/). Data from " + osm
+        }
+    }
 }
 
 nonisolated struct DefaultGPXService: GPXService {
@@ -268,7 +286,7 @@ nonisolated struct DefaultGPXService: GPXService {
     @MainActor
     func prepareExport(route: TrailRoute) async throws -> PreparedGPXExport {
         try RouteEligibilityPolicy.validate(route, for: .export)
-        let snapshot = GPXRouteSnapshot(title: route.title, path: route.path)
+        let snapshot = GPXRouteSnapshot(route: route)
         let task = Task.detached(priority: .userInitiated) { [self] in
             try prepareExportSynchronously(snapshot: snapshot)
         }
@@ -516,7 +534,7 @@ nonisolated struct DefaultGPXService: GPXService {
     @MainActor
     func exportRouteAsGPX(route: TrailRoute) throws -> String {
         try RouteEligibilityPolicy.validate(route, for: .export)
-        let snapshot = GPXRouteSnapshot(title: route.title, path: route.path)
+        let snapshot = GPXRouteSnapshot(route: route)
         return String(decoding: try encodedGPX(snapshot: snapshot), as: UTF8.self)
     }
     #endif
@@ -524,7 +542,7 @@ nonisolated struct DefaultGPXService: GPXService {
     @MainActor
     func encodedGPX(for route: TrailRoute) async throws -> Data {
         try RouteEligibilityPolicy.validate(route, for: .export)
-        let snapshot = GPXRouteSnapshot(title: route.title, path: route.path)
+        let snapshot = GPXRouteSnapshot(route: route)
         let task = Task.detached(priority: .userInitiated) { [self] in
             try encodedGPX(snapshot: snapshot)
         }
@@ -563,11 +581,12 @@ nonisolated struct DefaultGPXService: GPXService {
         }
         try Task.checkCancellation()
 
+        let source = snapshot.source.map { "\n    <src>\(Self.escapedXMLText($0))</src>" } ?? ""
         let document = """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" creator="\(Self.creator)" xmlns="\(Self.namespace)">
           <trk>
-            <name>\(name)</name>
+            <name>\(name)</name>\(source)
             <trkseg>
         \(points)
             </trkseg>
