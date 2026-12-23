@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds the personal test lane with free Apple ID signing and installs it on
-# a paired iPhone. Free provisioning profiles expire after 7 days: rerun then.
+# Builds the personal test lane, signs it with the team from PersonalTest.xcconfig
+# and installs it on a paired iPhone. The entitlements need the paid team and the
+# registered App ID app.getwanderful.ios (Sign in with Apple).
 #
 # Usage: scripts/install-personal-iphone.sh [device-identifier]
 # Requires Configuration/PersonalTest.xcconfig (see the .example file).

@@ -36,7 +36,7 @@ struct AccountView: View {
                     .disabled(isWorking)
                     .accessibilityIdentifier("account.apple.signIn")
                 }
-                if !status.isEmpty { Text(status).accessibilityIdentifier("account.status") }
+                if !status.isEmpty { Text(LocalizedStringKey(status)).accessibilityIdentifier("account.status") }
             } header: { Text("Account") }
             Section {
                 Button("Delete account", role: .destructive) { confirmDeletion = true }

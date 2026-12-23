@@ -24,16 +24,27 @@ final class AccountAccessCache {
             info["WANDERFUL_APPLE_SIGN_IN_ENABLED"] as? String == "true"
     }
 
+    /// Whether this build offers accounts, for screens that describe data handling.
+    static var isAvailable: Bool { make() != nil }
+
     static func make(bundle: Bundle = .main) -> (store: AccountStore, authenticator: AppleAccountAuthenticator)? {
         guard isEnabled(info: bundle.infoDictionary ?? [:]),
-              let configuration = WanderfulAppConfigurationSnapshot.configuration else {
+              let backend = backend(bundle: bundle) else {
             return nil
         }
         return cache.access(orCreate: {
-            AccountStoreFactory.make(
-                capability: .init(enabled: true),
-                backend: configuration.backend
-            ).map { ($0, AppleAccountAuthenticator()) }
+            AccountStoreFactory.make(capability: .init(enabled: true), backend: backend)
+                .map { ($0, AppleAccountAuthenticator()) }
         })
+    }
+
+    private static func backend(bundle: Bundle) -> WanderfulServiceConfiguration<WanderfulBackendConfiguration>? {
+        #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
+        // The personal phone build is a local lane, whose ordinary backend is loopback only.
+        if let owner = OwnerPhoneTestConfiguration.load(bundle: bundle) {
+            return .configured(.init(baseURL: owner.baseURL))
+        }
+        #endif
+        return WanderfulAppConfigurationSnapshot.configuration?.backend
     }
 }

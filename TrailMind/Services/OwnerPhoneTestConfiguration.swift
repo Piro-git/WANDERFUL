@@ -11,7 +11,10 @@ nonisolated struct OwnerPhoneTestConfiguration: Decodable, Sendable {
     static func allowsIdentity(environment: String?, bundleIdentifier: String?) -> Bool {
         environment == "local" &&
             (bundleIdentifier == "com.trailmind.app.local" ||
-             bundleIdentifier == "com.piroscheibe.wanderful.local")
+             bundleIdentifier == "com.piroscheibe.wanderful.local" ||
+             // The registered App ID: only it has Sign in with Apple and the
+             // App Store subscriptions. The build itself stays Debug and local.
+             bundleIdentifier == "app.getwanderful.ios")
     }
 
     static func load(bundle: Bundle = .main, now: Date = .now) -> Self? {

@@ -7,7 +7,8 @@ protocol AccountServicing: Sendable {
 }
 
 enum AccountServiceError: LocalizedError, Equatable, Sendable {
-    case invalidServerResponse, rejected
+    /// `sessionEnded`: the server no longer accepts this session (expired, signed out or deleted).
+    case invalidServerResponse, rejected, sessionEnded
     var errorDescription: String? { "The account service could not complete the request." }
 }
 
@@ -71,7 +72,7 @@ struct BackendAccountService: AccountServicing {
     func deleteAccount(session: WanderfulAccountSession, reauthentication: AppleAccountCredential) async throws { let reply: AccountReply = try await post("/api/account/delete", body: CredentialBody(reauthentication), token: session.token); guard reply.deleted == true else { throw AccountServiceError.rejected } }
     private func post<T: Encodable, R: Decodable>(_ path: String, body: T, token: String?) async throws -> R {
         var request = URLRequest(url: baseURL.appending(path: path)); request.httpMethod = "POST"; request.setValue("application/json", forHTTPHeaderField: "Content-Type"); request.setValue("no-store", forHTTPHeaderField: "Cache-Control"); if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }; request.httpBody = try JSONEncoder().encode(body)
-        let (data, response) = try await session.data(for: request); guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw AccountServiceError.rejected }; return try JSONDecoder().decode(R.self, from: data)
+        let (data, response) = try await session.data(for: request); let status = (response as? HTTPURLResponse)?.statusCode; guard status == 200 else { throw token != nil && status == 401 ? AccountServiceError.sessionEnded : .rejected }; return try JSONDecoder().decode(R.self, from: data)
     }
     private struct CredentialBody: Encodable { let identityToken: String; let authorizationCode: String; let nonce: String; init(_ value: AppleAccountCredential) { identityToken = value.identityToken; authorizationCode = value.authorizationCode; nonce = value.nonce } }
     private struct EmptyBody: Encodable {}
@@ -121,11 +122,26 @@ actor AccountStore {
         try? await service.signOut(session: current)
         return false
     }
-    func signOut() async throws { guard let session else { return }; try await service.signOut(session: session); try storage.clear(); self.session = nil }
+    func signOut() async throws {
+        guard let session else { return }
+        do { try await service.signOut(session: session) }
+        catch AccountServiceError.sessionEnded {} // Already signed out on the server.
+        guard self.session == session else { return }
+        try storage.clear()
+        self.session = nil
+    }
     /// Server deletion happens first. On failure we deliberately retain the local credential and never show success.
     func deleteAccount(reauthentication: AppleAccountCredential) async throws {
         guard let session else { throw AccountStoreError.noActiveSession }
-        try await service.deleteAccount(session: session, reauthentication: reauthentication)
+        do { try await service.deleteAccount(session: session, reauthentication: reauthentication) }
+        catch AccountServiceError.sessionEnded {
+            // Nothing was deleted by this request. Drop the dead session so the person can sign in and retry.
+            if self.session == session {
+                try storage.clear()
+                self.session = nil
+            }
+            throw AccountStoreError.noActiveSession
+        }
         guard self.session == session else { throw AccountStoreError.sessionChangedDuringDeletion }
         try storage.clear()
         self.session = nil
