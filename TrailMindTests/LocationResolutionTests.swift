@@ -257,6 +257,60 @@ final class LocationResolutionTests: XCTestCase {
         XCTAssertEqual(resolution, .resolved(austrian))
     }
 
+    private func resolveStart(_ query: String, _ places: [(name: String, display: String)]) -> LocationResolution {
+        LocationResolutionPolicy.resolve(
+            context: LocationQueryContext(
+                originalQuery: query, originalPrompt: "5 km Rundwanderung ab \(query)",
+                routeType: .loop, activityType: .hiking, requestedField: .startLocationQuery
+            ),
+            candidates: places.enumerated().map { index, place in
+                LocationCandidate(
+                    id: "\(index)", name: place.name, displayName: place.display,
+                    coordinate: Coordinate(latitude: 50 + Double(index), longitude: 14),
+                    semanticKind: .settlement, countryCode: "DE",
+                    provider: .appleGeocoder, providerRank: index
+                )
+            }
+        )
+    }
+
+    /// Names as Apple's place search returned them on 2026-12-23.
+    func testPlaceTitleDoesNotForceAQuestionForTheOnlyMatch() {
+        for (query, name) in [
+            ("Kurort Rathen, Sachsen", "Rathen"),
+            ("Kurort Gohrisch, Sachsen", "Gohrisch,Kurort"),
+            ("Gohrisch, Sachsen", "Gohrisch,Kurort"),
+            ("Village of Rathen, Saxony", "Rathen")
+        ] {
+            guard case let .resolved(place) = resolveStart(query, [(name, name)]) else {
+                XCTFail("\(query) has one matching place and must not ask"); continue
+            }
+            XCTAssertEqual(place.name, name)
+        }
+    }
+
+    func testPlaceTitleNeverHidesADifferentOrAmbiguousPlace() {
+        let cases: [(String, [(name: String, display: String)])] = [
+            ("Kurort Rathen", [("Traisen", "Traisen")]),
+            ("Neustadt, Sachsen", [("Neustadt/Vogtland", "Neustadt/Vogtland")]),
+            ("Bad Rathen, Sachsen", [("Rathen", "Rathen")]),
+            ("Dorf Wehlen, Sachsen", [("Stadt Wehlen", "Stadt Wehlen")]),
+            ("Kurort Rathen", [("Rathen", "Rathen, Sachsen"), ("Rathen", "Rathen, Bayern")])
+        ]
+        for (query, places) in cases {
+            guard case .needsClarification = resolveStart(query, places) else {
+                XCTFail("\(query) must still ask"); continue
+            }
+        }
+    }
+
+    func testPlaceCarryingTheRequestedTitleStillWins() {
+        guard case let .resolved(place) = resolveStart(
+            "Ostseebad Göhren", [("Ostseebad Göhren", "Ostseebad Göhren"), ("Göhren", "Göhren")]
+        ) else { return XCTFail("The exact name must resolve") }
+        XCTAssertEqual(place.name, "Ostseebad Göhren")
+    }
+
     func testCloseCandidateScoresRequireChoiceWithoutExposingPercentages() {
         let candidates = [
             LocationCandidate(

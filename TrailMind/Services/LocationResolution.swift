@@ -276,6 +276,23 @@ enum LocationLanguageContext {
         .joined(separator: " ")
     }
 
+    /// “Kurort Rathen” and “Rathen” are one place; the title is a status, not a name.
+    /// Words that tell two places apart (“Bad”, “Stadt”, “Dorf”, “Klein”) must stay out of this list.
+    private static let placeTitles = [
+        "heilklimatischer kurort", "luftkurort", "kurort", "erholungsort",
+        "ostseeheilbad", "nordseeheilbad", "ostseebad", "nordseebad", "seebad",
+        "town of", "village of", "city of"
+    ]
+
+    /// Expects normalized words.
+    static func withoutPlaceTitle(_ name: String) -> String {
+        for title in placeTitles {
+            if name.hasPrefix(title + " ") { return String(name.dropFirst(title.count + 1)) }
+            if !title.hasSuffix(" of"), name.hasSuffix(" " + title) { return String(name.dropLast(title.count + 1)) }
+        }
+        return name
+    }
+
     static func explicitCountryCode(in text: String) -> String? {
         let commaComponents = text.split(separator: ",", omittingEmptySubsequences: true)
         for component in commaComponents.reversed() {
@@ -475,6 +492,12 @@ enum LocationResolutionPolicy {
         if query == name || primaryQueryName == name {
             score += 0.32
             evidence.append("exact place name")
+        } else if candidate.semanticKind == .settlement, !name.isEmpty,
+                  LocationLanguageContext.withoutPlaceTitle(primaryQueryName)
+                    == LocationLanguageContext.withoutPlaceTitle(name) {
+            // Slightly below an exact name, so a place carrying the same title still wins.
+            score += 0.27
+            evidence.append("same place name without its title")
         } else if query.contains(name) || display.contains(query) {
             score += 0.22
             evidence.append("place name contained in query")
