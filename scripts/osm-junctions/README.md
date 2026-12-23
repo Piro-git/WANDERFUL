@@ -17,6 +17,12 @@ Include the entire intended coverage on each run. Regions can be anywhere. Every
 
 The builder keeps only selected trail tags, shared nodes, way references and source metadata. A missing referenced node, barrier or conditional access can remove a whole way from the candidate pool. Very dense tiles can exceed the limits below and stop a build. Overlapping inputs must agree on versions and their snapshot times must be within five minutes. Missing timestamps, stale data and empty builds fail before switching the index. The oldest source timestamp governs age. Rerunning the command refreshes the same directory without invalidating in-flight reads.
 
+### Optional short walking connections
+
+Add `--loop-connectors` to the junction build command to include short OSM footways and steps for automatic hiking loop ranking. Existing archives still work. Build into a separate directory and check size and coverage before switching sources. This option increases temporary disk usage and can push dense tiles over the existing limits. No change to public Overpass queries is required.
+
+The builder stores cumulative distance along complete ways up to 120 m, including interior shared nodes. It keeps direct trail contacts and one neighboring connector way. Only common node IDs connect ways. Sidewalks and crossings tagged via `footway`, conditional access, barriers and incomplete ways are excluded. The builder also drops records carrying `disused:highway` in both modes. Connector records supply no routing stops, permissions or navigation lines. Their presence does not establish that the router will use them.
+
 ## Serving
 
 Set the backend environment variable `DYNAMIC_HIKING_JUNCTIONS_ARCHIVE` to an absolute directory on a server with a volume, or to a trusted HTTPS directory URL. The directory needs only two public objects per current generation.
@@ -79,6 +85,6 @@ osmium export --geometry-types=polygon "$WORK/woods.osm.pbf" -f geojson -o "$WOR
 node backend/scripts/build-forest-snapshot.js "$WORK/woods.json" "$WORK/next.json" "$SNAPSHOT" "$WEST" "$SOUTH" "$EAST" "$NORTH"
 ```
 
-Check polygon export for incomplete rings before atomically replacing the mounted file. Use a smaller extract for more than 12 MiB of output. Keep the source notice with the files. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Coverage is operator supplied, so exclude uncertain borders. A rectangle cannot span the antimeridian. Refresh within seven days of the source timestamp.
+Check polygon export for incomplete rings before atomically replacing the mounted file. Assemble polygons from the complete regional source before narrowing the area. A small raw PBF clip can omit enclosing woods even well inside the coverage rectangle. If output exceeds 12 MiB, filter assembled polygons by intersection with the coverage area, preserving holes and enclosing polygons. Verify against the regional source before publishing. Keep the source notice with the files. Data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Coverage is operator supplied, so exclude uncertain borders. A rectangle cannot span the antimeridian. Refresh within seven days of the source timestamp.
 
 The reader checks every sample of both paths before returning local shares. Missing, stale, invalid or out-of-coverage data falls back to the existing online check where available. During a known access outage, the local-only check returns unknown on a miss. Mapped woodland is a sample estimate and does not establish canopy, path legality or quality.

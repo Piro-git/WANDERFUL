@@ -1,4 +1,4 @@
-import {loopNetworks} from './loopTopology.js';
+import {loopNetworks,loopConnectors} from './loopTopology.js';
 import {trailNetworkBuilder} from './trailNetwork.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {distanceMeters,validCoordinate,safeLabel} from './places.js';
@@ -290,6 +290,7 @@ export function createAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Dat
 
 function trailForks(payload,at,builder) {
   const parsed=accessRecords(payload,at,ACCESS_LIMITS.elements);
+  builder?.connectors?.(parsed.ways);
   parsed.ways=parsed.ways.filter(w=>impliedTrailWay(w.tags,'hiking'));
   builder?.collect(parsed);
   // Two ways meeting end to end may just be a change of surface.
@@ -326,16 +327,32 @@ export function createLoopJunctionLookup({fetchImpl=globalThis.fetch,userAgent,n
     if(!validCoordinate(anchor)||!Number.isFinite(targetDistanceKm)||targetDistanceKm<2||targetDistanceKm>20)fail();
     // Build the same optional graph for archive tiles, local snapshots
     // and live responses. Never combine records from separate sources.
-    const assessment=()=>{
+    const assessment=(fromArchive=false)=>{
+      const links=new Map();
+      let linkRefs=0;
+      function connectors(ways) {
+        if(!fromArchive||linkRefs>200000)return;
+        for(const w of ways) {
+          const t=w.tags,m=w.connectorOffsets;
+          if(!['steps','footway'].includes(t.highway)||!Array.isArray(m)||m.length!==w.nodes.length||
+            m[0]!==0||m.at(-1)>120||m.some((v,i)=>!Number.isFinite(v)||(i&&v<m[i-1]))||
+            w.nodes.length>500||t.barrier||t['disused:highway']||t['foot:conditional']||t['access:conditional']||
+            ['sidewalk','crossing'].includes(t.footway)||!allowed.has(t.foot??t.access??'yes'))continue;
+          if(!links.has(w.id))linkRefs+=w.nodes.length;
+          if(linkRefs>200000){links.clear();return;}
+          links.set(w.id,w);
+        }
+      }
       let builder=trailNetworkBuilder();
       const collect=parsed=>{
         try{builder?.collect(parsed);}catch{builder=null;}
       };
       return {
-        assess:(tile,at)=>trailForks(tile,at,{collect}).filter(t=>distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360),
+        assess:(tile,at)=>trailForks(tile,at,{collect,connectors}).filter(t=>distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360),
         finish(targets) {
           if(builder&&targets.length) {
             const network=builder.finish();
+            if(links.size)loopConnectors.set(network,links);
             for(const target of targets)loopNetworks.set(target,network);
           }
           return targets;
@@ -348,7 +365,7 @@ export function createLoopJunctionLookup({fetchImpl=globalThis.fetch,userAgent,n
     };
     if(archive) {
       try {
-        const batch=assessment();
+        const batch=assessment(true);
         const targets=batch.finish(await archive({anchors:[anchor],radius:targetDistanceKm*360,signal,assess:batch.assess}));
         signal?.throwIfAborted();
         if(usable(targets))return targets;
