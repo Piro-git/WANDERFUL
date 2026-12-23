@@ -1,0 +1,139 @@
+from datetime import date, datetime, timezone
+import gzip
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from build_terrain import Bits, Coverage, FULL, ROW, SIDE, build, outline, tags_of, way_kind
+from publish import publish_region, validate, with_region
+from refresh import due
+
+
+def inside(point, rings):
+    hit = False
+    for ring in rings:
+        for (a, b), (c, d) in zip(ring, ring[-1:] + ring[:-1]):
+            if (b > point[1]) != (d > point[1]) and point[0] < (c - a) * (point[1] - b) / (d - b) + a:
+                hit = not hit
+    return hit
+
+
+class GridTests(unittest.TestCase):
+    def test_bitmap_matches_the_polygon_at_every_lookup_point(self):
+        outer = [(10.04373, 50.04113), (10.06333, 50.04593), (10.05813, 50.06073), (10.04023, 50.05723)]
+        hole = [(10.04933, 50.04893), (10.05533, 50.05013), (10.05333, 50.05493)]
+        woods = Bits()
+        woods.add([outer, hole])
+        self.assertEqual(len(woods.tiles), 4)
+        hits = 0
+        for x in range(100395, 100640, 3):
+            for y in range(500405, 500612, 3):
+                expected = inside((x / 1e4, y / 1e4), [outer, hole])
+                self.assertEqual(woods.at(x / 1e4, y / 1e4), expected)
+                hits += expected
+        self.assertGreater(hits, 500)
+
+    def test_coverage_knows_full_partial_and_foreign_tiles(self):
+        region = [(False, [(9.98, 49.98), (10.12, 49.98), (10.12, 50.12), (9.98, 50.12)]),
+                  (True, [(10.06, 50.01), (10.07, 50.01), (10.07, 50.02), (10.06, 50.02)])]
+        cover = Coverage([region])
+        tile = lambda lon, lat: math.floor((lat + 90) * 20) * 7200 + math.floor((lon + 180) * 20)
+        self.assertIsNone(cover.mask(tile(10.01, 50.06)))
+        self.assertFalse(any(cover.mask(tile(12, 50))))
+        partial = cover.mask(tile(10.11, 50.06))
+        self.assertTrue(partial[100] & 1)
+        self.assertFalse(partial[100] >> 499 & 1)
+        holed = cover.mask(tile(10.06, 50.01))
+        self.assertFalse(holed[150] >> 150 & 1)
+        self.assertEqual(holed[10], FULL)
+
+    def test_only_walkable_ways(self):
+        self.assertEqual([way_kind(tags_of(t)) for t in (
+            'highway=path', 'highway=track,surface=asphalt', 'highway=residential', 'highway=tertiary', 'highway=steps',
+            'highway=motorway', 'highway=path,access=private', 'highway=path,access=private,foot=yes',
+            'highway=path,foot:conditional=no', 'highway=proposed', 'highway=path,sac_scale=mountain_hiking',
+            'highway=path,sac_scale=hiking')], [0, 1, 2, 3, 4, None, None, 0, None, None, 5, 0])
+
+    def test_rotation_and_catalog(self):
+        regions = ['europe/a', 'europe/b', 'europe/c', 'asia/d']
+        days = [due(regions, 3, date.fromordinal(n)) for n in (900, 901, 902)]
+        self.assertEqual(sorted(sum(days, [])), sorted(regions))
+        cell = (142 * 20 + 3) * 7200 + 190 * 20 + 7
+        catalog = with_region(None, 'europe/b', dict(tiles=[[cell, 1, ''], [cell + 1, 1, '']]))
+        self.assertEqual(catalog['regions'], [dict(path='europe/b', cells=[142 * 360 + 190])])
+        catalog = with_region(catalog, 'europe/a', dict(tiles=[[cell, 1, '']]))
+        self.assertEqual([r['path'] for r in catalog['regions']], ['europe/a', 'europe/b'])
+        with self.assertRaises(ValueError):
+            with_region(None, '../b', dict(tiles=[]))
+
+    def test_region_is_listed_only_after_its_archives_are_public(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / 'woods.json').write_text('{"tiles":[[1,2,""]]}')
+            with patch('publish.R2') as store, patch('publish.validate'), patch('publish.publish') as send:
+                store.return_value.inventory.return_value = {}
+                send.side_effect = TimeoutError
+                with self.assertRaises(TimeoutError):
+                    publish_region(folder, 'europe/b')
+                store.return_value.put.assert_not_called()
+                send.side_effect = None
+                publish_region(folder, 'europe/b')
+                store.return_value.put.assert_called_once()
+
+
+@unittest.skipUnless(shutil.which('osmium'), 'needs osmium-tool')
+class BuildTests(unittest.TestCase):
+    def test_extract_to_tiles(self):
+        stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        nodes = {1: (10.01, 50.01), 2: (10.03, 50.01), 3: (10.03, 50.03), 4: (10.01, 50.03),
+                 5: (10.005, 50.02), 6: (10.02, 50.02), 7: (10.04, 50.02), 8: (10.02, 50.04),
+                 9: (10.041, 50.041), 10: (10.044, 50.044), 11: (10.012, 50.012), 12: (10.014, 50.012), 13: (10.014, 50.014)}
+        ways = [(21, [1, 2, 3, 4, 1], ''), (22, [5, 6, 7], 'highway=path'),
+                (23, [6, 8], 'highway=residential'), (24, [9, 10], ''),
+                (26, [11, 12, 13, 11], 'landuse=meadow')]
+        xml = [f'<osm version="0.6">']
+        meta = f'version="1" timestamp="{stamp}"'
+        xml += [f'<node id="{i}" {meta} lon="{x}" lat="{y}"/>' for i, (x, y) in nodes.items()]
+        for key, refs, tag in ways:
+            tags = '<tag k="{}" v="{}"/>'.format(*tag.split('=')) if tag else ''
+            xml.append(f'<way id="{key}" {meta}>' + ''.join(f'<nd ref="{r}"/>' for r in refs) + tags + '</way>')
+        # Way 25 is outside the extract, so this wood cannot be assembled.
+        xml.append(f'<relation id="30" {meta}><member type="way" ref="21" role="outer"/><member type="way" ref="26" role="inner"/>'
+                   '<tag k="type" v="multipolygon"/><tag k="landuse" v="forest"/></relation>')
+        xml.append(f'<relation id="31" {meta}><member type="way" ref="24" role="outer"/><member type="way" ref="25" role="outer"/>'
+                   '<tag k="type" v="multipolygon"/><tag k="natural" v="wood"/></relation></osm>')
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / 'a.osm').write_text(''.join(xml))
+            subprocess.run(['osmium', 'cat', folder / 'a.osm', '-o', folder / 'a.osm.pbf',
+                            '--output-header', 'osmosis_replication_timestamp=' + stamp], check=True)
+            (folder / 'a.poly').write_text('a\n1\n 10.0 50.0\n 10.2 50.0\n 10.2 50.2\n 10.0 50.2\nEND\nEND\n')
+            self.assertEqual(len(outline(folder / 'a.poly')[0][1]), 4)
+            build(folder / 'out', [folder / 'a.osm.pbf'])
+            manifest, binary = validate(folder / 'out', 'walks.json')
+            graph = json.loads(gzip.decompress(binary.read_bytes()))
+            self.assertEqual([n[0] for n in graph['nodes']], [5, 6, 7, 8])
+            west, east, street = graph['edges']
+            self.assertAlmostEqual(west[2], 1072, delta=3)
+            self.assertEqual([west[3], street[3]], [0, 2])
+            self.assertEqual([west[4], east[4], street[4]], [6, 4, 4])
+            manifest, binary = validate(folder / 'out', 'woods.json')
+            raw = gzip.decompress(binary.read_bytes())
+            self.assertEqual(len(raw), 2 * SIDE * ROW)
+            bit = lambda plane, x, y: raw[(plane * SIDE + y) * ROW + (x >> 3)] >> (x & 7) & 1
+            self.assertEqual([bit(0, 200, 200), bit(1, 200, 200)], [1, 1])
+            self.assertEqual([bit(0, 135, 125), bit(1, 135, 125)], [0, 1])
+            self.assertEqual([bit(0, 50, 50), bit(1, 50, 50)], [0, 1])
+            self.assertEqual([bit(0, 420, 420), bit(1, 420, 420)], [0, 0])
+            (folder / 'a.poly').unlink()
+            with self.assertRaises(FileNotFoundError):
+                build(folder / 'out', [folder / 'a.osm.pbf'])
+
+
+if __name__ == '__main__':
+    unittest.main()

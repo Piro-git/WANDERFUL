@@ -21,7 +21,7 @@ test('local forest uses the same samples, respects holes, and never mixes region
   const file=join(dir,'map.json');
   await writeFile(file,JSON.stringify(data));
   let time=Date.parse(data.snapshot),calls=0;
-  const read=createForestLookup({snapshot:forestSnapshot(file),now:()=>time,fetchImpl:async()=>{
+  const read=createForestLookup({snapshots:[forestSnapshot(file)],now:()=>time,fetchImpl:async()=>{
     calls++;return Response.json({remark:'offline'});
   }});
   assert.deepEqual(await read([path(10),path(11)]),[0.5,0]);

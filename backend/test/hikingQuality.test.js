@@ -310,7 +310,7 @@ test('more woodland cannot erase a long road, pavement, reverse overlap or a dis
   assert.equal(wins({path:{...path,points:{coordinates:[...coordinates.slice(0,3),coordinates[1],coordinates[0]]}}}),false);
 });
 
-test('one woodland sample can yield to a much closer loop with less retracing only for forest alone',()=>{
+test('a few woodland samples can yield to a real circuit only for forest alone',()=>{
   const loop={intent:{activityType:'hiking',routeType:'loop',targetDistanceKm:5},understanding:{wishes:['forest']}};
   const line=(points,distanceMeters)=>({statistics:{distanceMeters},path:{points:{coordinates:points},
     details:{road_class:[[0,4,'track']],surface:[[0,4,'ground']]}}});
@@ -318,10 +318,12 @@ test('one woodland sample can yield to a much closer loop with less retracing on
   const round=line([[10,51],[10.02,51],[10.02,51.01],[10,51.01],[10,51]],5300);
   const shares=[13/24,12/24];
   assert.ok(betterForestLoop(loop,out,round,shares));
-  assert.equal(betterForestLoop(loop,out,round,[14/24,12/24]),false);
+  // Walking everything twice loses to a circuit despite up to three samples.
+  assert.ok(betterForestLoop(loop,out,round,[15/24,12/24]));
+  assert.equal(betterForestLoop(loop,out,round,[16/24,12/24]),false);
+  assert.ok(betterForestLoop(loop,out,{...round,statistics:{distanceMeters:6100}},shares));
   assert.equal(betterForestLoop(loop,out,round,[12/24,11/24]),false);
   assert.equal(betterForestLoop({...loop,preferences:{avoidFeatures:['paved']}},out,round,shares),false);
-  assert.equal(betterForestLoop(loop,out,{...round,statistics:{distanceMeters:6100}},shares),false);
   round.path.details.surface=[[0,4,'paved']];
   assert.equal(betterForestLoop(loop,out,round,shares),false);
 });

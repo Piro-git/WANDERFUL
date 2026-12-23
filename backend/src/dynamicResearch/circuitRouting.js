@@ -1,4 +1,5 @@
 import {connectedTurns,loopRanks,loopNetworks} from './loopTopology.js';
+import {walkGraphs,walkingLoops} from './walkingLoops.js';
 import {distanceMeters,validCoordinate} from './places.js';
 import {promptLanguage,requestedWishKinds,routeApproach,sameName} from './wishCoverage.js';
 import {measuredPavedShare,measuredWayShares} from './wayShares.js';
@@ -98,7 +99,7 @@ export function circuitShapingPlaces(registered,activityType) {
       source:{provider:'openstreetmap',url:node.url,version:node.version,snapshotAt:node.snapshotAt},
       ...(t.trailJunction ? {trailJunction:true} : {}),routingRole:'shaping',
       access:{state:implied?'unknown':'documented',...(implied?{reason:'trail_class_without_access_tag'}:{}),target:null,evidence:structuredClone(t.evidence)}});
-    if(!existing&&loopNetworks.has(t))loopNetworks.set(found.get(t.osmId),loopNetworks.get(t));
+    if(!existing)for(const map of [loopNetworks,walkGraphs])if(map.has(t))map.set(found.get(t.osmId),map.get(t));
   }
   return [...found.values()].filter(p=>!conflicting.has(p.id));
 }
@@ -131,8 +132,25 @@ export function allowsJunctionLoop(request) {
 // sample across directions before scoring pairs, even in a dense path network.
 // Chords only rank proposals. The normal router measures and checks every leg.
 export function junctionCircuits(request,shapingPlaces,history=[]) {
-  const {anchor,intent}=request,target=intent.targetDistanceKm*1000;
+  const target=request.intent.targetDistanceKm*1000;
   if(!allowsJunctionLoop(request))return [];
+  const walked=mappedLoops(request,shapingPlaces,target,history);
+  if(walked.length===CIRCUIT_LIMITS.candidates)return walked;
+  // Without a usable walking network, or beyond its few options, estimate from
+  // the distribution of junctions as before.
+  const estimated=estimatedCircuits(request,shapingPlaces,target,history).filter(e=>!walked.some(w=>w.key===e.key));
+  return [...walked,...estimated].slice(0,CIRCUIT_LIMITS.candidates);
+}
+const plainWalk=request=>!wantsGentle(request)&&!request.preferences?.avoidFeatures?.length&&
+  !request.constraints?.hardAvoidances?.length&&!request.understanding?.companions?.length;
+function mappedLoops(request,places,target,history) {
+  return walkingLoops({anchor:request.anchor,target,places,history,gentle:!plainWalk(request),
+    maximum:(request.constraints?.maximumDistanceKm??Infinity)*1000,
+    forest:[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])].some(f=>/^(forest|wald)$/i.test(String(f).trim()))
+  }).map(({stops})=>({stops,key:keyOf(stops),shaped:true}));
+}
+function estimatedCircuits(request,shapingPlaces,target,history) {
+  const {anchor}=request;
   const connected=connectedTurns(anchor,shapingPlaces);
   const last=history.at(-1),miss=history.findLast(h=>h.distance>0);
   // Infer a better triangle size from a measured miss. Bound the adjustment
@@ -176,9 +194,7 @@ export function junctionCircuits(request,shapingPlaces,history=[]) {
     const retry=history.length?(separate?0.12:0)+(last.retrace?0.18*spread:0)-0.45*sizeError:0;
     pairs.push({stops,score:score+Math.min(density.get(a),density.get(b),40)*0.003+retry+(linked?0.10:0),key,shaped:true});
   }
-  const allowLinks=!wantsGentle(request)&&!request.preferences?.avoidFeatures?.length&&
-    !request.constraints?.hardAvoidances?.length&&!request.understanding?.companions?.length;
-  const independent=loopRanks(anchor,shapingPlaces,pairs,target,allowLinks);
+  const independent=loopRanks(anchor,shapingPlaces,pairs,target,plainWalk(request));
   const priority=p=>p.score+(independent.get(p)??0)*(history.length?0.012:0.03);
   pairs.sort((a,b)=>priority(b)-priority(a)||a.key.localeCompare(b.key));
   // Keep the strongest pair first. For the remaining calls prefer pairs with

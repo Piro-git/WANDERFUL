@@ -30,12 +30,12 @@ function query(keys) {
       type+'.a["landuse"="forest"]["area"!="no"];'+type+'.a["natural"="wood"]["area"!="no"];').join('')+');out count;').join('');
 }
 
-export function createForestLookup({fetchImpl,userAgent,now=Date.now,snapshot}) {
+export function createForestLookup({fetchImpl,userAgent,now=Date.now,snapshots=[]}) {
   return async(paths,{signal,localOnly=false}={})=>{
     if(!Array.isArray(paths)||!paths.length||paths.length>2)return null;
     const groups=paths.map(samples);
     if(groups.includes(null))return null;
-    if(snapshot) {
+    for(const snapshot of snapshots) {
       try {
         const shares=await snapshot(groups,now,signal);
         signal?.throwIfAborted();

@@ -17,6 +17,10 @@ from build import INDEX_BYTES, TILE_BYTES, timestamp
 PREFIX = 'junctions/'
 INDEX = 'current.json'
 PLACES = 'places.json'
+CATALOG = 'regions.json'
+# Manifest name to schema and tiles per degree, as the backend reader expects.
+FORMATS = {INDEX: (1, 20), PLACES: (2, 8), 'woods.json': (3, 20), 'walks.json': (4, 20)}
+REGION = re.compile('[a-z0-9-]+(/[a-z0-9-]+){0,4}')
 NOTICE = Path(__file__).with_name('NOTICE.txt')
 # Limit retained objects even if an operator forgets to configure expiry.
 MAX_STORED = 4_000_000_000
@@ -33,7 +37,8 @@ def validate(folder, name=INDEX):
     if not now - timedelta(days=7) <= snapshot <= now + timedelta(minutes=5):
         raise ValueError('Unusable snapshot time')
     generation, tiles = manifest['generation'], manifest['tiles']
-    if (manifest['schema'] != (2 if name == PLACES else 1) or not DIGEST.fullmatch(generation)
+    schema, scale = FORMATS[name]
+    if (manifest['schema'] != schema or not DIGEST.fullmatch(generation)
             or not 1 <= len(tiles) <= 48000):
         raise ValueError('Invalid index')
     binary = folder / (generation + '.bin')
@@ -41,7 +46,7 @@ def validate(folder, name=INDEX):
     previous = -1
     with binary.open('rb') as stream:
         for cell, length, checksum in tiles:
-            if (type(cell) is not int or not previous < cell < (1440 * 2880 if name == PLACES else 3600 * 7200)
+            if (type(cell) is not int or not previous < cell < 180 * 360 * scale ** 2
                     or type(length) is not int or not 0 < length <= TILE_BYTES):
                 raise ValueError('Invalid tile')
             chunk = stream.read(length)
@@ -54,14 +59,26 @@ def validate(folder, name=INDEX):
     return manifest, binary
 
 
+def with_region(catalog, region, manifest):
+    """Add one region and the whole degrees its 1/20 degree tiles touch."""
+    if not REGION.fullmatch(region):
+        raise ValueError('Invalid region path')
+    rest = [r for r in catalog['regions'] if r['path'] != region] if catalog else []
+    cells = sorted({cell // 7200 // 20 * 360 + cell % 7200 // 20 for cell, _, _ in manifest['tiles']})
+    return dict(schema=1, regions=sorted([*rest, dict(path=region, cells=cells)], key=lambda r: r['path']))
+
+
 class R2:
-    def __init__(self):
+    def __init__(self, region=''):
+        if region and not REGION.fullmatch(region):
+            raise ValueError('Invalid region path')
+        self.prefix = PREFIX + (region + '/' if region else '')
         account = os.environ['R2_ACCOUNT_ID']
         self.bucket = os.environ['JUNCTIONS_R2_BUCKET']
         origin = urlsplit(os.environ['DYNAMIC_HIKING_JUNCTIONS_ARCHIVE'])
         if (not re.fullmatch('[a-f0-9]{32}', account) or not self.bucket
                 or origin.scheme != 'https' or not origin.hostname or origin.netloc != origin.hostname
-                or origin.query or origin.fragment or origin.path.rstrip('/') != '/junctions'):
+                or origin.query or origin.fragment or origin.path.removesuffix(CATALOG).rstrip('/') != '/junctions'):
             raise ValueError('Expected an R2 account, bucket and HTTPS /junctions/ directory')
         self.endpoint = f'https://{account}.r2.cloudflarestorage.com'
         self.host = origin.hostname
@@ -74,22 +91,24 @@ class R2:
                 'AWS_RESPONSE_CHECKSUM_VALIDATION': 'when_required'})
 
     def inventory(self):
+        # Sizes of the whole public prefix. Only keys of this region are shortened,
+        # the others still count towards the shared storage ceiling.
         listing = json.loads(self.aws('list-objects-v2', '--prefix', PREFIX))
         if listing['IsTruncated']:
             raise ValueError('Too many objects, check retention')
-        return {obj['Key'][len(PREFIX):]: obj['Size'] for obj in listing.get('Contents', [])}
+        return {obj['Key'].removeprefix(self.prefix): obj['Size'] for obj in listing.get('Contents', [])}
 
     def current(self, name):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / name
-            self.aws('get-object', '--key', PREFIX + name, str(path))
+            self.aws('get-object', '--key', self.prefix + name, str(path))
             return json.loads(path.read_bytes())
 
     def put(self, path, name=None):
         name = name or path.name
         mime = {'.json': 'application/json', '.bin': 'application/octet-stream',
                 '.txt': 'text/plain; charset=utf-8'}[path.suffix]
-        self.aws('put-object', '--key', PREFIX + name, '--body', str(path),
+        self.aws('put-object', '--key', self.prefix + name, '--body', str(path),
                  '--content-type', mime, '--cache-control',
                  'public, max-age=86400, immutable, no-transform' if path.suffix == '.bin'
                  else 'no-cache, no-transform')
@@ -97,7 +116,7 @@ class R2:
     def check_index(self, index):
         connection = http.client.HTTPSConnection(self.host, timeout=15)
         try:
-            connection.request('GET', '/' + PREFIX + index.name, headers={'Accept-Encoding': 'identity'})
+            connection.request('GET', '/' + self.prefix + index.name, headers={'Accept-Encoding': 'identity'})
             response = connection.getresponse()
             if response.status != 200 or response.read(INDEX_BYTES + 1) != index.read_bytes():
                 raise ValueError('Index published but not visible, check origin caching')
@@ -109,7 +128,7 @@ class R2:
         connection = http.client.HTTPSConnection(self.host, timeout=15)
         span = f'{start}-{start + length - 1}'
         try:
-            connection.request('GET', '/' + PREFIX + name,
+            connection.request('GET', '/' + self.prefix + name,
                                headers={'Range': 'bytes=' + span, 'Accept-Encoding': 'identity'})
             response = connection.getresponse()
             if (response.status != 206 or response.getheader('Content-Range') != f'bytes {span}/{total}'
@@ -152,13 +171,31 @@ def publish(folder, storage, name=INDEX):
     storage.check_index(index)
 
 
+def publish_region(folder, region):
+    """Publish one region completely, then list it for the backend."""
+    storage, root = R2(region), R2()
+    names = [name for name in (INDEX, 'walks.json', 'woods.json') if (folder / name).exists()]
+    for name in names:
+        validate(folder, name)
+    for name in names:
+        publish(folder, storage, name)
+    old = root.current(CATALOG) if CATALOG in root.inventory() else None
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / CATALOG
+        new = with_region(old, region, json.loads((folder / names[-1]).read_bytes()))
+        path.write_text(json.dumps(new, separators=(',', ':')))
+        root.put(path)
+        root.check_index(path)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--publish', action='store_true', help='Upload to configured R2 storage')
     parser.add_argument('--places', action='store_true', help='Select the optional named-place archive')
+    parser.add_argument('--terrain', choices=['walks', 'woods'], help='Select a terrain archive')
     args = parser.parse_args()
-    name = PLACES if args.places else INDEX
+    name = PLACES if args.places else args.terrain + '.json' if args.terrain else INDEX
     if args.publish:
         publish(args.folder, R2(), name)
         print('Published archive index after public range checks')
