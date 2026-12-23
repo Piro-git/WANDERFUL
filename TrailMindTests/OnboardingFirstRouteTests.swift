@@ -206,37 +206,6 @@ final class OnboardingFirstRouteTests: XCTestCase {
         }
     }
 
-    func testOnboardingSwipeResolutionRespectsBoundariesAndVelocity() {
-        // Left drag moves forward when allowed, stays put when locked (e.g. consent/pre-alert).
-        XCTAssertEqual(
-            OnboardingView.resolveSwipe(translationWidth: -80, predictedEndWidth: -100, canSwipeForward: true, canSwipeBack: true),
-            .forward
-        )
-        XCTAssertEqual(
-            OnboardingView.resolveSwipe(translationWidth: -80, predictedEndWidth: -180, canSwipeForward: false, canSwipeBack: true),
-            .none
-        )
-        // Quick flicks trigger even with shorter translation.
-        XCTAssertEqual(
-            OnboardingView.resolveSwipe(translationWidth: -36, predictedEndWidth: -145, canSwipeForward: true, canSwipeBack: true),
-            .forward
-        )
-        // Right drag moves back when allowed, stays put on welcome or location pre-alert.
-        XCTAssertEqual(
-            OnboardingView.resolveSwipe(translationWidth: 75, predictedEndWidth: 110, canSwipeForward: true, canSwipeBack: true),
-            .back
-        )
-        XCTAssertEqual(
-            OnboardingView.resolveSwipe(translationWidth: 95, predictedEndWidth: 160, canSwipeForward: false, canSwipeBack: false),
-            .none
-        )
-        // Small accidental horizontal jitter does not change pages.
-        XCTAssertEqual(
-            OnboardingView.resolveSwipe(translationWidth: -24, predictedEndWidth: -40, canSwipeForward: true, canSwipeBack: true),
-            .none
-        )
-    }
-
     func testValidatedSwipeDestinationRespectsConsentAndLocationPreAlertGates() {
         let steps = OnboardingView.steps(includingAccount: false)
         // Welcome -> experience swipes forward freely.
@@ -285,6 +254,19 @@ final class OnboardingFirstRouteTests: XCTestCase {
             ),
             0
         )
+    }
+
+    func testSwipingForwardCannotSkipTheAccountStep() throws {
+        let steps = OnboardingView.steps(includingAccount: true)
+        let account = try XCTUnwrap(steps.firstIndex(of: .account))
+        func destination(to index: Int) -> Int {
+            OnboardingView.validatedSwipeDestination(
+                from: account, to: index, steps: steps,
+                allowsOnlinePlanning: true, locationAuthorization: .denied, didSkipToFirstRoute: false
+            )
+        }
+        XCTAssertEqual(destination(to: account + 1), account)
+        XCTAssertEqual(destination(to: account - 1), account - 1)
     }
 
     func testLocationPurposeHasGermanTranslation() throws {

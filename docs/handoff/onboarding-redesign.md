@@ -24,11 +24,13 @@
 - **Intuitive page-to-page swiping (`OnboardingView.swift`):**
   - Implemented horizontal paging with `ScrollView(.horizontal)` + `LazyHStack` + `.scrollTargetBehavior(.paging)` + `.scrollPosition(id:)` (keeping `.accessibilityHidden(index != selectedPage)` so offscreen pre-buffered pages stay hidden from VoiceOver and XCUITest, and keeping an `.opacity` cross-fade path when `accessibilityReduceMotion` is enabled).
   - `OnboardingView.validatedSwipeDestination(...)` prevents accidental swipes past undecided Online Planning consent, Sign in with Apple, or the Location pre-alert screen, and routes swipe-right after Welcome Skip cleanly back to Welcome.
+  - `GatedPagingBehavior` (2026-12-23) applies that rule where the scroll view picks its resting page. Before, the page was sent back after the fact, and a quick flick on the consent page could skip the decision (no consent was stored; the app still asked before the first route).
 - **Localization (`TrailMind/Localizable.xcstrings`):**
   - Added 27 natural German translations for all new subtitles, profile stamps, companion notes, landscape captions, account buddy note, and passport copy (verified by `OnboardingFirstRouteTests.testPersonaCopyHasGermanTranslations`).
 - **Tests:**
-  - Extended `OnboardingFirstRouteTests` with German localization coverage for new strings (including the `.account` step buddy note) plus swipe-resolution and consent/pre-alert gate unit tests.
+  - Extended `OnboardingFirstRouteTests` with German localization coverage for new strings (including the `.account` step buddy note) plus consent, location and account gate unit tests.
   - Added `TrailMindCriticalPathUITests.testOnboardingSupportsPageToPageSwiping` verifying real forward and backward swiping across onboarding pages.
+  - Added `testOnboardingSwipesCannotSkipConsentOrLocation` (slow and quick swipes) and `testSwipingBackAfterSkipReturnsToWelcome`.
 
 - **Account step and paywall, 2026-12-22:**
   - Owner decisions (recorded in `docs/release/LAUNCH_V1_SCOPE_2026-11.md`): paywall stays behind the first own route, which is free including guidance; Sign in with Apple only, optional, at the end of onboarding.
@@ -55,6 +57,10 @@ Simulator iPhone 17 Pro, iOS 26.5, Xcode 26.5, worktree on `codex/onboarding-red
   - Personal lane configuration: `OwnerPhoneTestConfigurationTests` (8) and `AccountAuthenticationTests` (22) passed.
   - Live, with a temporary UI test that was not committed: a real plan led to the Superwall paywall in English and German with App Store sandbox prices and the planned route drawn on it; onboarding reached the account step after a double tap on the location page.
   - Not run: other UI tests, real Sign in with Apple, purchases, dark mode of the paywall.
+- 2026-12-23, after the swipe gate fix, same simulator, tracked configuration:
+  - All 9 onboarding UI tests in `TrailMindCriticalPathUITests`: passed, two runs in a row. While working on the fix, `testOnboardingSupportsPageToPageSwiping` failed once more after the final code was in place: the recording shows no movement at all, so the first gesture after a cold launch under heavy Mac load probably did not reach the app. It passed in the four runs after that.
+  - Full `TrailMindTests`: 1283 run, 1277 passed, 3 skipped, 3 failed (the same 3 StoreKit tests as on `origin/main`). Release simulator build: succeeded.
+  - Review finding "Profile card ignores German" checked and not valid: `Text(condition ? "a" : "b")` with literals resolves to a localized text.
 
 External state on 2026-12-22 (outside Git): App Store Connect subscriptions weekly and annual are `READY_TO_SUBMIT` (App Review screenshot of the real paywall uploaded, nothing submitted); Superwall app linked to the App Store app; App ID has the Sign in with Apple capability.
 

@@ -204,12 +204,6 @@ struct OnboardingView: View {
         case nearMe, place
     }
 
-    enum SwipeResolution: Equatable, Sendable {
-        case none
-        case forward
-        case back
-    }
-
     private enum AccountState: Equatable {
         case idle, working, failed
     }
@@ -230,7 +224,6 @@ struct OnboardingView: View {
     @State private var selectedPage: Int
     @State private var scrolledPage: Int?
     @State private var direction = 1
-    @State private var isProgrammaticMove = false
     @State private var draft: Draft
     @State private var comfortUnit: Draft.ComfortUnit
     @State private var locationService: CoreLocationRouteLocationService?
@@ -396,8 +389,14 @@ struct OnboardingView: View {
                             .scrollTargetLayout()
                         }
                         .scrollIndicators(.hidden)
-                        .scrollTargetBehavior(.paging)
+                        .scrollTargetBehavior(GatedPagingBehavior(destinations: steps.indices.map(swipeDestination)))
                         .scrollPosition(id: $scrolledPage)
+                        .onScrollPhaseChange { _, phase in
+                            guard phase == .idle else { return }
+                            // The page at rest always matches the header and the buttons.
+                            selectScrolledPage()
+                            if scrolledPage != selectedPage { scrolledPage = selectedPage }
+                        }
                         .accessibilityIdentifier("onboarding.pager")
                     }
                 }
@@ -405,10 +404,7 @@ struct OnboardingView: View {
                 actions
             }
         }
-        .onChange(of: scrolledPage) { _, newPage in
-            guard let newPage, newPage != selectedPage else { return }
-            selectedPage = newPage
-        }
+        .onChange(of: scrolledPage) { selectScrolledPage() }
         .onChange(of: selectedPage) { oldIndex, newIndex in
             handlePageDidChange(from: oldIndex, to: newIndex)
         }
@@ -1327,57 +1323,26 @@ struct OnboardingView: View {
 
     // MARK: - Swipe & Page Navigation
 
-    private var canSwipeBack: Bool {
-        selectedPage > 0 && !isLocationAsk
+    private func swipeDestination(to index: Int) -> Int {
+        Self.validatedSwipeDestination(
+            from: selectedPage,
+            to: index,
+            steps: steps,
+            allowsOnlinePlanning: allowsOnlinePlanning,
+            locationAuthorization: locationAuthorization,
+            didSkipToFirstRoute: didSkipToFirstRoute
+        )
     }
 
-    private var canSwipeForward: Bool {
-        selectedPage < steps.count - 1
-            && !isLocationAsk
-            && !isOnlinePlanningAsk
-            && currentStep != .account
-    }
-
-    static func resolveSwipe(
-        translationWidth: CGFloat,
-        predictedEndWidth: CGFloat,
-        canSwipeForward: Bool,
-        canSwipeBack: Bool
-    ) -> SwipeResolution {
-        let distanceThreshold: CGFloat = 64
-        let velocityThreshold: CGFloat = 130
-
-        if translationWidth < -distanceThreshold || predictedEndWidth < -velocityThreshold {
-            return canSwipeForward ? .forward : .none
-        }
-        if translationWidth > distanceThreshold || predictedEndWidth > velocityThreshold {
-            return canSwipeBack ? .back : .none
-        }
-        return .none
+    /// A drag may peek at a page behind an open decision, but never selects it.
+    private func selectScrolledPage() {
+        guard let scrolledPage, scrolledPage != selectedPage,
+              swipeDestination(to: scrolledPage) == scrolledPage else { return }
+        selectedPage = scrolledPage
     }
 
     private func handlePageDidChange(from oldIndex: Int, to newIndex: Int) {
         guard steps.indices.contains(newIndex) else { return }
-        let programmatic = isProgrammaticMove
-        isProgrammaticMove = false
-        if !programmatic {
-            let validated = Self.validatedSwipeDestination(
-                from: oldIndex,
-                to: newIndex,
-                steps: steps,
-                allowsOnlinePlanning: allowsOnlinePlanning,
-                locationAuthorization: locationAuthorization,
-                didSkipToFirstRoute: didSkipToFirstRoute
-            )
-            if validated != newIndex {
-                isProgrammaticMove = true
-                withAnimation(reduceMotion ? nil : .snappy) {
-                    selectedPage = validated
-                    scrolledPage = validated
-                }
-                return
-            }
-        }
         advanceTask?.cancel()
         focusedField = nil
         direction = newIndex < oldIndex ? -1 : 1
@@ -1443,7 +1408,6 @@ struct OnboardingView: View {
             onProgress?(draft, steps[index])
             return
         }
-        isProgrammaticMove = true
         withAnimation(reduceMotion ? nil : .snappy) {
             selectedPage = index
             scrolledPage = index
@@ -1636,6 +1600,21 @@ enum OnboardingPersonaCopy {
         case .dog: "dog.fill"
         case .group: "person.3.fill"
         }
+    }
+}
+
+/// Pages like `.paging`, but a swipe always comes to rest on an allowed page, however
+/// fast it was: `destinations` maps each page to the one a swipe towards it may reach.
+private struct GatedPagingBehavior: ScrollTargetBehavior {
+    let destinations: [Int]
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        PagingScrollTargetBehavior().updateTarget(&target, context: context)
+        let width = context.containerSize.width
+        guard width > 0 else { return }
+        let page = Int((target.rect.minX / width).rounded())
+        guard destinations.indices.contains(page), destinations[page] != page else { return }
+        target.rect.origin.x = CGFloat(destinations[page]) * width
     }
 }
 
