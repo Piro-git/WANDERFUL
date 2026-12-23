@@ -589,17 +589,20 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       const options={selected:selected.map(p=>carried.get(p.id)??p),request,measured:original,
         weak:before.weak,attempted:candidateKeys,excluded:failedPlaces};
       const propose=registered=>detourStops({...options,registered});
-      let candidate=propose([...places.values()].filter(p=>!failedPlaces.has(p.id)));
+      const probes=extended&&archived?corridorProbes(original,before):[{coordinate:before.weak.coordinate}];
+      const corridor=probes.length===3;
+      let candidate=corridor?null:propose([...places.values()].filter(p=>!failedPlaces.has(p.id)));
       // A checked archive can supply junctions independently of Overpass.
       // Keep space for woodland evidence and the two reserved route calls.
       if(!candidate&&archived&&spareLookup(forestRequested?1:0)&&reserveBackground('accessChecks')) {
         try {
-          const probes=extended?corridorProbes(original,before):[{coordinate:before.weak.coordinate}];
-          const groups=await run(signal=>archived(probes,{signal}));
+          const result=await run(signal=>archived(probes,{signal,corridor}));
+          const groups=corridor?result.groups:result;
           const registered=groups.map(routingTargets=>({access:{routingTargets}}));
-          candidate=pairedDetour({...options,registered,probes})??propose(registered);
+          candidate=corridor?pairedDetour({...options,registered,probes,network:result.network}):propose(registered);
         } catch {active();}
       }
+      if(corridor&&!candidate)return null;
       if(!candidate&&!mapOffline&&until-now()>=1500&&deps.nearbyAccess&&spareLookup(forestRequested?1:0)
         &&reserveBackground('accessChecks')) {
         const {latitude,longitude}=before.weak.coordinate;

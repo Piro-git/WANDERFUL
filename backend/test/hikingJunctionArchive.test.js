@@ -6,7 +6,7 @@ import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {junctionArchive} from '../src/dynamicResearch/junctionArchive.js';
-import {createLoopJunctionLookup} from '../src/dynamicResearch/access.js';
+import {archivedNearbyTargets,createLoopJunctionLookup} from '../src/dynamicResearch/access.js';
 import {createDynamicDependencies} from '../src/dynamicResearch/composition.js';
 
 const anchor={latitude:45,longitude:10};
@@ -209,4 +209,34 @@ test('an isolated mandatory peak keeps its identity and unknown access when the 
   assert.equal(result.places[0].access.routingTargets,undefined);
   assert.equal(result.junctionLoop,undefined);
   assert.equal(result.counts.accessChecks,2);
+});
+
+test('corridors join complete trail ways across tiles only through usable OSM nodes',async()=>{
+  for(const mode of ['shared','private','barrier','separate','street']) {
+    const link={type:'way',id:555,nodes:[2,800,1],...metadata,tags:{highway:'track'}};
+    if(mode==='private')link.tags.foot='no';
+    if(mode==='street')link.tags.highway='residential';
+    if(mode==='separate')link.nodes=[2,800,888];
+    const end=mode==='barrier'?{...east[0],tags:{barrier:'fence'}}:east[0];
+    const server=host(pack([[...west,link],[end,...east.slice(1),link]]));
+    const lookup=archivedNearbyTargets(remote(server));
+    const {network}=await lookup([{coordinate:anchor}],{corridor:true});
+    const edges=network.get('osm:node:2').edges;
+    assert.equal(edges.has('osm:node:1'),mode==='shared',mode);
+    if(mode==='shared')assert.equal(network.get('osm:node:1').edges.get('osm:node:2'),edges.get('osm:node:1'));
+  }
+});
+
+test('corridor search can follow a change of way but rejects a chain across the street axis',async()=>{
+  const {connectionCosts}=await import('../src/dynamicResearch/trailNetwork.js');
+  const join={type:'node',id:900,lat:45.008,lon:10.001,...metadata};
+  const link=(id,nodes)=>({type:'way',id,nodes,...metadata,tags:{highway:'path'}});
+  const first=link(555,[2,900]),second=link(556,[900,1]);
+  const server=host(pack([[...west,first],[...east,join,first,second]]));
+  const {network}=await archivedNearbyTargets(remote(server))([{coordinate:anchor}],{corridor:true});
+  const project=c=>({along:(c.longitude-10)*78000,offset:200});
+  const costs=connectionCosts(network,'osm:node:2',project);
+  assert.ok(costs.get('osm:node:1')>1000);
+  const crossing=connectionCosts(network,'osm:node:2',c=>c.latitude===join.lat?{along:78,offset:-100}:project(c));
+  assert.equal(crossing.has('osm:node:1'),false);
 });
