@@ -283,3 +283,14 @@ test('a lower ratio cannot hide more reversed metres on a longer hike',()=>{
   const trip={intent:{activityType:'hiking'}};
   assert.equal(improvesHike(hikingProfile(a,trip,true),hikingProfile(b,trip,true),a,b,false,null),false);
 });
+
+test('model completion cannot confirm a forest without mapped route evidence',()=>{
+  const review={decision:'complete',remainingWishes:[],evidenceIds:[]};
+  const context={statistics,request,coverage:{language:'de',items:[]}};
+  for(const forestShare of [null,0]) {
+    const result=publicQualityReview(review,{...context,forestShare});
+    assert.equal(result.decision,'partial');
+    assert.match(result.remainingWishes[0],/Wald/);
+  }
+  assert.equal(publicQualityReview(review,{...context,forestShare:0.6}).decision,'complete');
+});

@@ -40,6 +40,9 @@ Core fields
 - A location field holds only a place name. What the user wants to see or do ("einen Wasserfall sehen", "schöne Aussicht", "so viele Highlights wie möglich", "mit meinem Freund") is never a location: it goes to desiredFeatures and understanding.wishes.
 
 Start suggestion
+- For hiking, distinguish a search area from a fixed departure. "bei <town>", "in der Nähe von <town>", "near <town>" and "around <town>" name a regionQuery when the user has not specified a departure. Leave startLocationQuery null and supply a startSuggestion. "ab", "von", "from", a station, a named parking area, a specific address or the user's location as a departure must stay fixed.
+- For a forest hike near a town, compare the town centre with at least two known woodland approaches. Prefer a specific, searchable trailhead or named public transport stop at the edge of woodland, qualified by its locality. Avoid a street alone, a generic parking label, a forest centroid, private businesses and campsites. Respect a requested transport mode. Do not invent an entrance. If unsure, give no suggestion. Do not put proposed places into the summary or the user's requirements.
+- For several days compare at least two pairs of endpoints. Prefer gateways close to a continuous walking trail and minimize urban approaches at BOTH ends. Consider daily effort and access to settlements along the way. Do not anchor the choice on the example towns. Do not claim accommodation is available.
 - For an open hiking trip, choose the endpoints together. Compare plausible walking corridors in the named area, using known trails and different natural highlights as leads. Prefer a coherent journey that fits the requested days, effort, companions and transport. Avoid choosing two nearby towns for a long trek merely because both are famous. Do not put proposed stops into the user's wishes, namedTrails or mustVisitPlaces. The map planner checks the proposals separately.
 - startSuggestion: only when the user names an area (regionQuery) but no start of their own, for example "in der Sächsischen Schweiz wandern", "3 Tage im Harz", "a day hike in the Lake District". Otherwise null: always null when the user names a start, says "near me" / "bei mir", or names no area.
   - startLocationQuery: the town, village, station or well-known trailhead inside that area where this outing should best start, chosen for what the user asked: the most fitting highlights, paths and views for their wishes, size, difficulty and companions, and a start that is easy to reach (ideally by train or bus). Written so a map search finds it, with the area added ("Bad Schandau, Sächsische Schweiz"). Never the area's own name, never a peak, sight or trail that is not a place to start from.
@@ -234,7 +237,7 @@ export async function parseIntentEndpoint(input, options = {}) {
   const openRouterApiKey = credential(env.OPENROUTER_API_KEY);
 
   if (provider === "google" && googleApiKey) {
-    return parseWithGoogle(request, env, options);
+    return parseGoogleTrip(request, env, options);
   }
 
   if (provider === "openrouter" && openRouterApiKey) {
@@ -242,7 +245,7 @@ export async function parseIntentEndpoint(input, options = {}) {
   }
 
   if (googleApiKey) {
-    return parseWithGoogle(request, env, options);
+    return parseGoogleTrip(request, env, options);
   }
 
   if (openRouterApiKey) {
@@ -294,6 +297,23 @@ async function parseWithOpenRouter(request, env, options = {}) {
       return payload?.choices?.[0]?.message?.content;
     }
   });
+}
+
+async function parseGoogleTrip(request, env, options) {
+  const intent = await parseWithGoogle(request, env, options);
+  if (!intent.startSuggestion || intent.activityType !== "hiking" || intent.routeType !== "loop" ||
+      intent.durationDays || !intent.desiredFeatures.includes("forest") ||
+      !nearNamedArea(request.prompt, intent.regionQuery)) return intent;
+  const { startSuggestion, ...fallback } = intent;
+  if (env.DYNAMIC_HIKING_STARTS !== "enabled" || options.retryIntentEarlyFailure === false) return fallback;
+  try {
+    const { mappedHikingStart } = await import("./dynamicResearch/hikingStarts.js");
+    const result = await mappedHikingStart(intent, env, options);
+    if (!options.signal?.aborted) return result ?? fallback;
+  } catch {
+    if (!options.signal?.aborted) return fallback;
+  }
+  throw intentError("request_cancelled");
 }
 
 async function parseWithGoogle(request, env, options = {}) {
@@ -767,8 +787,11 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   const trailEndpoints = durationDays === null ? [] : namedTrailEndpoints(
     [startLocationQuery, endLocationQuery], repairedIntent.understanding, rawPrompt
   );
-  const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt);
-  const startSuggestion = startSuggestionOrNull(repairedIntent.startSuggestion, {
+  const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt) ??
+    (activityType === "hiking" && routeType === "loop" && nearNamedArea(rawPrompt, startLocationQuery)
+      ? startLocationQuery : null);
+  const fixedStart = activityType === "hiking" && explicitDeparture(rawPrompt, regionQuery);
+  const startSuggestion = fixedStart ? null : startSuggestionOrNull(repairedIntent.startSuggestion, {
     startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays, activityType, locale: options.locale
   });
   const understanding = sanitizeUnderstanding(repairedIntent.understanding, {
@@ -843,6 +866,27 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   };
 }
 
+// A model may repeat the area as the loop start. Match complete words
+// before treating the place as flexible. A fixed departure takes precedence.
+function nearNamedArea(prompt, place) {
+  const name = comparableText(place);
+  if (!name || /^(mir|me|bei mir|near me)$/.test(name)) return false;
+  const text = ` ${comparableText(prompt)} `;
+  return ["bei", "in der nähe von", "near", "around", "close to"].some(prefix =>
+    text.includes(` ${prefix} ${name} `));
+}
+
+function explicitDeparture(prompt, area) {
+  const text = ` ${comparableText(prompt)} `;
+  if (/ (?:bei mir|in meiner nähe|near me|around me|close to me) /.test(text)) return true;
+  if (!area) return false;
+  const name = comparableText(area.split(",")[0]);
+  const start = text.replaceAll(" in der nähe von ", " bei ");
+  if (nearNamedArea(prompt, area) && / (?:ab|vom|from|starting at|start am|start beim|bahnhof|parkplatz|station|parking|bus stop) /.test(start)) return true;
+  return ["ab", "von", "vom", "start", "start in", "start am", "starting at", "starting in", "from", "departing from"]
+    .some(prefix => start.includes(` ${prefix} ${name} `));
+}
+
 /// The model's suggested start (and end) for a request that names an area but no start. Kept
 /// only when the user's own reading has no start (a loop's start that merely repeats the area
 /// counts as none), so a suggestion never replaces a place the user wrote. It stays separate
@@ -858,7 +902,7 @@ export function startSuggestionOrNull(rawSuggestion, { startLocationQuery, endLo
   if (!start || isAreaOnly(start, region) || sameAs(start, endLocationQuery)) return null;
   const takesEnd = durationDays !== null || routeType === "pointToPoint";
   const end = takesEnd ? suggestedPlaceOrNull(rawSuggestion.endLocationQuery) : null;
-  const usableEnd = end && !isAreaOnly(end, region) && !sameAs(end, start) ? end : null;
+  const usableEnd = !endLocationQuery && end && !isAreaOnly(end, region) && !sameAs(end, start) ? end : null;
   // The proposed endpoints tell us the trip shape. The model cannot yet
   // establish which summits, trails or transport links the route will reach.
   const proposal = usableEnd && routeType !== "loop" && (locale === "de" || locale === "en")
