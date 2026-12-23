@@ -91,15 +91,23 @@ export function hikingWayBounds(path) {
     previous=to;
   }
   let total=0,street=0,trail=0,unknown=0;
+  let run=0,longest=0,midpoint=null,possible=0,maximumRun=0;
   for(let i=0;i<classes.length;i++) {
     const [lon,lat]=points[i], [nextLon,nextLat]=points[i+1];
     const meters=distanceMeters({latitude:lat,longitude:lon},{latitude:nextLat,longitude:nextLon});
     total+=meters;
-    if(STREET_CLASSES.has(classes[i]))street+=meters;
+    // A missing edge breaks a proven street run but could join two
+    // streets on a proposed replacement. Track both extremes.
+    const road=STREET_CLASSES.has(classes[i]);
+    run=road?run+meters:0;
+    possible=NON_STREET_CLASSES.has(classes[i])?0:possible+meters;
+    maximumRun=Math.max(maximumRun,possible);
+    if(run>longest){longest=run;midpoint=total-run/2;}
+    if(road)street+=meters;
     else if(TRAIL_CLASSES.has(classes[i]))trail+=meters;
     else if(!NON_STREET_CLASSES.has(classes[i]))unknown+=meters;
   }
   if(!(total>unknown))return null;
   const bounds=length=>({min:length/total,max:Math.min(1,(length+unknown)/total)});
-  return {street:bounds(street),trail:bounds(trail)};
+  return {street:bounds(street),trail:bounds(trail),longest,midpoint,maximumRun};
 }

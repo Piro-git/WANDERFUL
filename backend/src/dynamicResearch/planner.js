@@ -569,14 +569,16 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   let hikingChecked=false;
   const checkHike=async(original,selected,reserveCandidate,onCandidate)=>{
     const keep={measured:original,forestShare:null};
-    if(hikingChecked||deps.callBudget||!deps.forestLookup||request.intent.activityType!=='hiking'||
-      !prefersTrailWays(request)||!original.path?.points?.coordinates||accessUnavailable||deps.accessSourceState?.()==='unavailable')return keep;
+    const mapOffline=accessUnavailable||deps.accessSourceState?.()==='unavailable';
+    const archived=multiDay&&deps.archivedNearby;
+    if(hikingChecked||deps.callBudget||(!deps.forestLookup&&(!archived||forestRequested))||request.intent.activityType!=='hiking'||
+      !prefersTrailWays(request)||!original.path?.points?.coordinates||(mapOffline&&(!archived||forestRequested)))return keep;
     hikingChecked=true;
     const reserveMs=reservedTimeForPhase('route',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
     const until=Math.min(now()+9000,deadlineAt-reserveMs-3000);
     const spareLookup=(held=0)=>counts.toolCalls+2+held<limits.toolCalls&&counts.accessChecks+held<limits.accessChecks;
     const run=fn=>perform(fn,'route',until-now());
-    const before=hikingProfile(original,request);
+    const before=hikingProfile(original,request,multiDay);
     const tryDetour=async()=>{
       if(!before?.weak||limits.routes-counts.routes<=CIRCUIT_LIMITS.reservedRouteCalls||
         selected.length>=CIRCUIT_LIMITS.intermediatePoints||until-now()<3000||!deps.route||
@@ -585,7 +587,15 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       const propose=registered=>detourStops({registered,selected:selected.map(p=>carried.get(p.id)??p),
         request,measured:original,weak:before.weak,attempted:candidateKeys,excluded:failedPlaces});
       let candidate=propose([...places.values()].filter(p=>!failedPlaces.has(p.id)));
-      if(!candidate&&deps.nearbyAccess&&spareLookup(forestRequested?1:0)
+      // A checked archive can supply junctions independently of Overpass.
+      // Keep space for woodland evidence and the two reserved route calls.
+      if(!candidate&&archived&&spareLookup(forestRequested?1:0)&&reserveBackground('accessChecks')) {
+        try {
+          const [routingTargets]=await run(signal=>archived([{coordinate:before.weak.coordinate}],{signal}));
+          candidate=propose([{access:{routingTargets}}]);
+        } catch {active();}
+      }
+      if(!candidate&&!mapOffline&&until-now()>=1500&&deps.nearbyAccess&&spareLookup(forestRequested?1:0)
         &&reserveBackground('accessChecks')) {
         const {latitude,longitude}=before.weak.coordinate;
         const coordinate={latitude:Number(latitude.toFixed(4)),longitude:Number(longitude.toFixed(4))};
@@ -615,7 +625,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         if(Array.isArray(shares)&&shares.length===paths.length&&shares.every(s=>Number.isFinite(s)&&s>=0&&s<=1))forest=shares;
       } catch{active();}
     }
-    const better=trial&&improvesHike(before,hikingProfile(trial,request),original,trial,forestRequested,forest);
+    const better=trial&&improvesHike(before,hikingProfile(trial,request,multiDay),original,trial,forestRequested,forest);
     return {measured:better?trial:original,forestShare:forest?.[better?1:0]||null};
   };
   // Up to two measured variants from the same researched registry, after the
@@ -624,11 +634,37 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // their own shorter timer and never throw: the primary route is never at risk.
   // Caller cancellation is re-checked by the caller after this settles.
   const variantSummary={attempted:0,accepted:0};
+  // A full primary leaves no slot for a fork. Try the chosen shorter
+  // option once within the existing variant timer and attempt limits.
+  const refineCompact=async(item,primary,primaryCoverage,bounded,signal,deadline)=>{
+    if(item.stops.length>=CIRCUIT_LIMITS.intermediatePoints)return;
+    const before=hikingProfile(item.measured,request,true);
+    if(!before?.weak||!reserveBackground('accessChecks'))return;
+    const [routingTargets]=await bounded(()=>deps.archivedNearby([{coordinate:before.weak.coordinate}],{signal}));
+    const fork=detourStops({registered:[{access:{routingTargets}}],selected:item.stops,request,
+      measured:item.measured,weak:before.weak,attempted:candidateKeys,excluded:failedPlaces});
+    if(!fork||signal.aborted||deadline-now()<1500||counts.routes>=limits.routes)return;
+    reserve('routes');variantSummary.attempted++;
+    const trial=await bounded(()=>deps.route({request,places:structuredClone(fork.stops)},{signal}));
+    const path=trial?.path?.points?.coordinates;
+    if(!trial?.accepted||!path||trial.geometryProvider!==item.measured.geometryProvider||
+      !fork.stops.every(p=>trial.stopVisits?.some(v=>v.placeId===p.id&&v.targetReached))||
+      !containsBounds(conditionSnapshot.area,boundsFor(path.map(([longitude,latitude])=>({longitude,latitude}))))||
+      nearlyIdenticalPaths(path,primary.path.points.coordinates,VARIANT_LIMITS.tripOverlapRatio)||
+      !improvesHike(before,hikingProfile(trial,request,true),item.measured,trial,false,null))return;
+    const localConditions=conditionsForRoute(path,item.stops);
+    const measured=withShapingEvidence(item.measured,trial,fork.junction);
+    const coverage=wishCoverageFor(item.stops,measured);
+    if(localConditions.blockingNoticeIds.length||!preservesOnRouteWishes(item.coverage,coverage))return;
+    const replacement={...item,localConditions,measured,coverage};
+    return selectMultiDayVariant(request,primary,[replacement],{primaryCoverage})[0];
+  };
   const measureVariants=async(selected,primary,primaryCoverage)=>{
     const items=[];
     let forestShares;
     const budgetMs=Math.min(VARIANT_LIMITS.maximumPhaseMs,deadlineAt-now()-PLANNING_TIME.responseReserveMs-VARIANT_LIMITS.responseMarginMs);
     if(limits.routes-counts.routes<1||budgetMs<VARIANT_LIMITS.minimumPhaseMs||!Array.isArray(primary.path?.points?.coordinates))return items;
+    const variantDeadline=now()+budgetMs;
     const variantController=new AbortController(),stop=()=>variantController.abort();
     controller.signal.addEventListener('abort',stop,{once:true});
     const timer=setTimeout(stop,budgetMs);
@@ -665,6 +701,16 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         // A variant may not drop a wish the primary route fulfils.
         if(!preservesOnRouteWishes(primaryCoverage,coverage))continue;
         items.push({kind:candidate.kind,stops,measured,localConditions,coverage});
+      }
+      if(multiDay&&selected.length===CIRCUIT_LIMITS.intermediatePoints&&items.length&&
+        flexibleHike(request)&&!forestRequested&&deps.archivedNearby&&!deps.callBudget&&
+        !variantController.signal.aborted&&variantDeadline-now()>=3000&&
+        variantSummary.attempted<VARIANT_LIMITS.attempts&&counts.routes<limits.routes) {
+        const [item]=selectMultiDayVariant(request,primary,items,{primaryCoverage});
+        if(item?.kind==='fewer_stops'&&!item.stops.some(p=>carried.has(p.id))) {
+          const replacement=await refineCompact(item,primary,primaryCoverage,bounded,variantController.signal,variantDeadline);
+          if(replacement)items[items.indexOf(item)]=replacement;
+        }
       }
       // Only a requested woodland comparison between two options can use a
       // spare access check. The same timer bounds it, even on provider outage.

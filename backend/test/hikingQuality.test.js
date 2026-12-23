@@ -186,3 +186,66 @@ test('recorded Brocken geometry has a contiguous road section despite low total 
   assert.ok(profile.weak);
   assert.equal(profile.forest,undefined);
 });
+
+const journey={...request,prompt:'Mehrtägige Wanderung für drei Tage über Vista',end:{latitude:51,longitude:10.001},
+  intent:{activityType:'hiking',routeType:'pointToPoint'},preferences:{desiredFeatures:[]},
+  understanding:{...request.understanding,mustVisitPlaces:[stop.name]}};
+const partial={...original,path:path(original.path.points.coordinates,[[1,2,'residential'],[2,4,'track']])};
+
+test('multi-day street runs stop at missing edges and uncertain gains cannot replace the original',()=>{
+  const split={...original,path:path([[10,51],[10.006,51],[10.01,51],[10.016,51],[10.06,51]],
+    [[0,1,'service'],[2,3,'residential'],[3,4,'track']])};
+  const profile=hikingProfile(split,journey,true);
+  assert.ok(profile.longest<450&&profile.bounds.maximumRun>1100);
+  assert.equal(profile.weak,null);
+  assert.equal(hikingProfile(partial,journey),null);
+  const old=hikingProfile(partial,journey,true);
+  assert.ok(old.longest>1000&&old.longest<1100);
+  assert.ok(improvesHike(old,after,partial,improved,false,null));
+  const unknown={...improved,path:path(improved.path.points.coordinates,[[0,1,'track']])};
+  assert.equal(improvesHike(old,hikingProfile(unknown,journey,true),partial,unknown,false,null),false);
+});
+
+test('multi-day planner routes via a documented archive fork despite partial way data and a public map outage',async()=>{
+  const {seen,deps}=setup({primary:partial,registered:false});
+  deps.planHikingTrips=true;
+  deps.accessSourceState=()=>'unavailable';
+  const probes=[];
+  deps.archivedNearby=async places=>{probes.push(places[0].coordinate);return [[target]];};
+  const result=await planDynamicResearch(journey,deps);
+  assert.equal(probes.length,1);
+  assert.ok(Math.abs(probes[0].longitude-10.0125)<0.00001);
+  assert.deepEqual(seen.routed,[[stop.id],[id,stop.id]]);
+  assert.deepEqual(result.path,improved.path);
+  assert.deepEqual(result.places.map(p=>p.id),[stop.id]);
+  assert.deepEqual(result.stopVisits.map(v=>v.placeId),[stop.id]);
+  assert.equal(seen.nearby.length+seen.forest.length,0);
+});
+
+test('archive outage, missing evidence, woodland requirement or tight budgets retain the checked route',async()=>{
+  for(const mode of ['outage','missing','forest','routes','access']) {
+    const {seen,deps}=setup({primary:partial,registered:false});
+    deps.planHikingTrips=true;
+    deps.accessSourceState=()=>'unavailable';
+    let probes=0;
+    deps.archivedNearby=async()=>{
+      probes++;
+      if(mode==='outage')throw Error('offline');
+      return [[mode==='missing'?{...target,evidence:[]}:target]];
+    };
+    const limits={...DYNAMIC_LIMITS,routes:mode==='routes'?3:5,accessChecks:mode==='access'?1:3};
+    const result=await planDynamicResearch(mode==='forest'?{...journey,preferences:{desiredFeatures:['forest']}}:journey,deps,{limits});
+    assert.equal(probes,['outage','missing'].includes(mode)?1:0,mode);
+    assert.deepEqual(result.path,partial.path);
+    assert.equal(seen.routed.length,1);
+  }
+});
+
+test('a long trip can bypass a half kilometre of street without a five point shift or diluting street share',()=>{
+  const journeyProfile={...before,allowPartial:true,street:0.4,longest:1900,trail:0.3};
+  const trial={...journeyProfile,street:0.38,longest:1100,trail:0.32};
+  const measured=distanceMeters=>({statistics:{distanceMeters}});
+  assert.equal(improvesHike(journeyProfile,trial,measured(40000),measured(40000),false),true);
+  assert.equal(improvesHike(journeyProfile,{...trial,trail:0.5},measured(40000),measured(44000),false),false);
+  assert.equal(improvesHike({...journeyProfile,allowPartial:false},trial,measured(40000),measured(40000),false),false);
+});
