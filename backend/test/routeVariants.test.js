@@ -5,6 +5,7 @@ import {variantCandidates,selectMultiDayVariant,variantLabels,pathOverlap,nearly
 import {createDynamicDependencies} from '../src/dynamicResearch/composition.js';
 import {createLLMFirstPlanningEndpoint} from '../src/llmPlanning/llmFirstPlanningEndpoint.js';
 import {safePrivateProgress} from '../src/ownerAccess/privatePlanningDiagnostics.js';
+import {hikingWayBounds,measuredWayShares} from '../src/dynamicResearch/wayShares.js';
 import {distanceMeters} from '../src/dynamicResearch/places.js';
 import {circuitFixture} from './helpers/circuitFixture.js';
 
@@ -427,5 +428,125 @@ test('multi-day planning: a direct primary can gain a researched stop, but never
     assert.equal(result.alternatives.length,1);
     assert.equal(result.alternatives[0].kind,'more_stops');
     assert.deepEqual(ids(result.alternatives[0].places),[hill.id]);
+  }
+});
+
+// Phase 14 aggregate measurements on synthetic straight segments. No provider
+// tracks are embedded. The remaining distance deliberately has no road class.
+function tripMeasurement(distance,gain,street,repeat=0) {
+  const scale=1/111195;
+  const path={points:{coordinates:[[11,0],[11+street*scale,0],[11+distance*scale,0]]},
+    details:{road_class:[[0,1,'secondary']]}};
+  return {statistics:{distanceMeters:distance,elevationGainMeters:gain},metrics:{backtrackingRatio:repeat},path};
+}
+const compactTrip=measured=>({measured,kind:'fewer_stops'});
+
+test('partial way evidence is length weighted, leaves gaps unknown and rejects broken intervals',()=>{
+  const path=tripMeasurement(10000,300,7000).path;
+  const bounds=hikingWayBounds(path);
+  assert.ok(Math.abs(bounds.street.min-0.7)<1e-8);
+  assert.equal(bounds.street.max,1);
+  assert.equal(bounds.trail.min,0);
+  assert.ok(Math.abs(bounds.trail.max-0.3)<1e-8);
+  assert.equal(measuredWayShares(path,true),null,'legacy complete-data consumers stay strict');
+  for(const rows of [[],[[0,1,'unmapped']],[[0,2,'path'],[1,2,'track']],[[0,3,'path']],[[0,1.5,'path']],[[0,0,'path']],[[1,2,'path'],[0,1,'path']]]) {
+    assert.equal(hikingWayBounds({...path,details:{road_class:rows}}),null);
+  }
+  path.details.road_class=[[0,1,'footway'],[1,2,'track']];
+  const full=hikingWayBounds(path);
+  assert.equal(full.street.max,0);
+  assert.equal(full.trail.min,full.trail.max);
+  assert.ok(Math.abs(full.trail.min-0.3)<1e-8);
+});
+
+test('flexible multi-day hiking selects the middle Phase 14 itinerary and avoids a street-heavy shortcut',()=>{
+  const base=tripMeasurement(39763,797,13590,0.003);
+  const direct=compactTrip(tripMeasurement(30919,354,22625));
+  const middle=compactTrip(tripMeasurement(35273,576,17799,0.003));
+  for(const items of [[direct,middle],[middle,direct]])assert.deepEqual(selectMultiDayVariant(tripRequest,base,items),[middle]);
+  assert.deepEqual(selectMultiDayVariant(tripRequest,base,[direct]),[]);
+  for(const request of [
+    {...tripRequest,intent:{...tripRequest.intent,targetDistanceKm:31},preferences:{distanceOrigin:'prompt'}},
+    {...tripRequest,preferences:{targetDurationMinutes:500,distanceOrigin:'saved_profile'}},
+    {...tripRequest,understanding:{companions:['wheelchair']}},
+    {...tripRequest,intent:{...tripRequest.intent,difficulty:'easy'}}
+  ])assert.deepEqual(selectMultiDayVariant(request,base,[direct,middle]),[direct]);
+  const summit=tripMeasurement(59983,1627,24955,0.162);
+  const summitOnly=compactTrip(tripMeasurement(50678,1232,23535,0.151));
+  assert.deepEqual(selectMultiDayVariant(tripRequest,summit,[summitOnly]),[summitOnly]);
+});
+
+test('incomplete evidence cannot earn a shortcut credit or turn an unknown segment into a trail',()=>{
+  const base=tripMeasurement(30000,500,2000);
+  const climb=compactTrip(tripMeasurement(29000,800,100));
+  assert.deepEqual(selectMultiDayVariant(tripRequest,base,[climb]),[]);
+  const a=compactTrip(tripMeasurement(23000,400,7000)),b=compactTrip(tripMeasurement(24000,400,5000));
+  b.measured.path.details.road_class.push([1,2,'path']);
+  assert.deepEqual(selectMultiDayVariant(tripRequest,base,[a,b]),[a],'overlapping bounds show no material advantage');
+  a.measured.path.details.road_class.push([1,2,'footway']);
+  assert.deepEqual(selectMultiDayVariant(tripRequest,base,[a,b]),[b]);
+});
+
+test('multi-day coverage separates suggestions from named, structured, legacy and saved wishes',async()=>{
+  const peak=place(20,47.004,11.02,'peak'),view=place(21,47.02,11.04);
+  for(const [origin,structured,protect] of [['planner_suggestion',false,false],['planner_suggestion',true,true],
+    ['prompt',false,true],['saved_profile',false,true],[undefined,false,true]]) {
+    const request={...tripRequest,preferences:{desiredFeatures:['viewpoint'],preferenceOrigin:origin},
+      understanding:{...tripRequest.understanding,mustVisitPlaces:[peak.name],wishKinds:structured?['peak','viewpoint']:['peak'],
+        requiredWishKinds:structured?['viewpoint']:[]}};
+    const d=deps({turns:[[fc('r','route_itinerary',{placeIds:ids([peak,view]),requiredPlaceIds:[peak.id]})]],
+      registry:[peak,view],extra:{planHikingTrips:true}});
+    const result=await planDynamicResearch(request,d);
+    assert.deepEqual(ids(result.places),ids([peak,view]));
+    assert.equal(result.wishCoverage.items.some(i=>i.id==='kind:viewpoint'),protect);
+    if(protect) {
+      assert.equal(result.alternatives,undefined);
+      assert.equal(d.routeCalls.length,1);
+    } else {
+      assert.deepEqual(d.routeCalls[1],[peak.id]);
+      assert.deepEqual(ids(result.alternatives[0].places),[peak.id]);
+      assert.deepEqual(result.alternatives[0].wishCoverage.items.map(i=>i.id),['kind:peak','place:0']);
+    }
+    assert.deepEqual(request.preferences.desiredFeatures,['viewpoint']);
+  }
+});
+
+test('multi-day rejects a small side trip on an otherwise shared path, without changing day routes',async()=>{
+  const detour=place(30,47.006,11.03);
+  const primary=densify([anchor,P3.coordinate,detour.coordinate,P3.coordinate,end]);
+  const direct=densify([anchor,end]);
+  // Use a wider corridor so the out-and-back adds only about 15 percent.
+  const destination={...end,longitude:11.1};
+  const long=densify([anchor,P3.coordinate,detour.coordinate,P3.coordinate,destination]);
+  const short=densify([anchor,destination]);
+  assert.ok(pathOverlap(long,short)>0.8&&pathOverlap(long,short)<0.9&&pathOverlap(short,long)>0.99);
+  assert.equal(nearlyIdenticalPaths(long,short),false);
+  assert.equal(nearlyIdenticalPaths(primary,direct,0.8),false);
+  const d=deps({turns:[[fc('r','route_itinerary',{placeIds:[detour.id]})]],registry:[detour],
+    route:input=>({...measure(input,{constantPath:input.places.length?long:short}),
+      statistics:{distanceMeters:input.places.length?8900:7600,elevationGainMeters:100}}),extra:{planHikingTrips:true}});
+  const r=await planDynamicResearch({...tripRequest,end:destination},d);
+  assert.equal(d.routeCalls.length,2);
+  assert.equal(r.alternatives,undefined);
+});
+
+test('requested woodland can favor a moderate alternative, with bounded lookup and no claim on failure',async()=>{
+  for(const mode of ['mapped','outage','missing','budget','large-detour']) {
+    const samples=[];
+    const d=deps({turns:[[fc('r','route_itinerary',{placeIds:ids([P1,P2,P3])})]],registry:[P1,P2,P3],
+      route:input=>({...measure(input),statistics:{distanceMeters:input.places.length===3?30000:
+        input.places.length===0?22000:mode==='large-detour'?28000:24000,elevationGainMeters:200}}),
+      extra:{planHikingTrips:true,forestLookup:async paths=>{
+        samples.push(paths.length);
+        if(paths.length===1)return [0.5];
+        if(mode==='outage')throw Error('offline');
+        return mode==='missing'?[null,0.8]:[0.2,0.8];
+      }}});
+    const result=await planDynamicResearch({...tripRequest,preferences:{desiredFeatures:['forest']}},
+      d,{limits:{...DYNAMIC_LIMITS,accessChecks:mode==='budget'?1:3}});
+    assert.deepEqual(samples,mode==='budget'?[1]:[1,2]);
+    assert.equal(result.alternatives[0].statistics.distanceMeters,mode==='mapped'?24000:22000);
+    assert.equal(result.alternatives[0].guide,undefined);
+    assert.equal(result.counts.routes,3);
   }
 });

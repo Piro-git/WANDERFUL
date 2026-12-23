@@ -1,6 +1,8 @@
+import {hikingWayBounds} from './wayShares.js';
+import {prefersTrailWays} from './routing.js';
 import {routingName} from '../routing/hikingProviders.js';
 import {distanceMeters,validCoordinate} from './places.js';
-import {buildCircuitCandidates,circuitShapingPlaces,routeCharacter} from './circuitRouting.js';
+import {buildCircuitCandidates,circuitShapingPlaces} from './circuitRouting.js';
 import {matchesKind,requestedWishKinds,requiredWishKinds,sameName} from './wishCoverage.js';
 
 // Route variants reuse the same researched place registry after the primary route
@@ -8,7 +10,7 @@ import {matchesKind,requestedWishKinds,requiredWishKinds,sameName} from './wishC
 // turn, never relax router validation and are never quality-reviewed themselves.
 // Labels compare measured routing statistics only.
 export const VARIANT_LIMITS=Object.freeze({alternatives:2,attempts:3,maximumPhaseMs:8000,minimumPhaseMs:1500,
-  responseMarginMs:2000,overlapToleranceMeters:40,identicalOverlapRatio:0.9,distanceStepRatio:0.1,
+  responseMarginMs:2000,overlapToleranceMeters:40,identicalOverlapRatio:0.9,tripOverlapRatio:0.8,distanceStepRatio:0.1,
   elevationStepMeters:50,elevationStepRatio:0.2,easierMaximumDistanceRatio:1.05});
 export const VARIANT_KINDS=Object.freeze(['alternate_circuit','fewer_stops','more_stops']);
 export const VARIANT_LABELS=Object.freeze(['closest_match','shorter','longer','more_elevation','easier']);
@@ -107,44 +109,75 @@ export function variantCandidates({request,multiDay=false,selected,registered,pr
 
 // A ranking heuristic, never a duration estimate or a claim about scenery.
 // As in stage balancing, 100 m of ascent counts like 1 km on the flat.
-// Weight a metre on streets or retraced paths once more when both paths
-// have that evidence. Unknown shares never count as zero exposure.
+// Keep the effort limits separate from the preference for trails. Only
+// flexible hikes may exchange a modest increase in effort for better ways.
 const minimumDifferenceMeters=500,maximumExtraRatio=1.35;
-function tripCost(request,measured) {
+const streetHeavyMinimum=2/3,qualityStep=0.125,qualityEffortMargin=0.15;
+
+export function flexibleHike(request) {
+  const {intent,preferences}=request;
+  return prefersTrailWays(request)&&intent.difficulty!=='easy'&&
+    (preferences?.distanceOrigin==='planner_suggestion'||
+      (!Number.isFinite(intent.targetDistanceKm)&&!Number.isFinite(preferences?.targetDurationMinutes)));
+}
+
+function tripCost(measured) {
   const {distanceMeters:distance,elevationGainMeters:gain}=measured.statistics;
   if(!Number.isFinite(distance)||distance<=0)return null;
-  const {street,repeat}=routeCharacter(measured,request);
-  return {distance,gain,street,repeat};
+  return {distance,gain,ways:hikingWayBounds(measured.path),repeat:measured.metrics?.backtrackingRatio};
 }
 const fulfilled=coverage=>(coverage?.items??[]).filter(i=>i.status==='on_route').length;
+const share=value=>Number.isFinite(value)&&value>=0&&value<=1;
 
-export function selectMultiDayVariant(request,primary,items) {
-  const base=tripCost(request,primary);
+// Only a non-overlapping part of two intervals can establish a difference.
+// In particular, less complete data never earns credit for avoiding streets.
+function extraStreetMeters(a,b) {
+  if(!a.ways||!b.ways)return 0;
+  return Math.max(0,a.distance*a.ways.street.min-b.distance*b.ways.street.max);
+}
+
+function betterWalkingEvidence(a,b) {
+  if(share(a.forest)&&share(b.forest)&&Math.abs(a.forest-b.forest)>=qualityStep)return a.forest>b.forest;
+  if(!a.ways||!b.ways)return false;
+  return a.ways.trail.min-b.ways.trail.max>=qualityStep||
+    b.ways.street.min-a.ways.street.max>=qualityStep;
+}
+
+export function selectMultiDayVariant(request,primary,items,{primaryCoverage,forestShares}={}) {
+  const base=tripCost(primary);
   if(!base)return [];
-  const options=[];
-  for(const item of items) {
-    const next=tripCost(request,item.measured);
+  const flexible=flexibleHike(request),options=[];
+  for(const [index,item] of items.entries()) {
+    const next=tripCost(item.measured);
     if(!next)continue;
     const compact=item.kind==='fewer_stops';
     const delta=next.distance-base.distance;
     if((compact?-delta:delta)<minimumDifferenceMeters)continue;
+    const wishes=fulfilled(item.coverage);
+    // A predominantly street-based shortcut isn't a useful default hiking
+    // option. Keep explicit targets and newly fulfilled wishes eligible.
+    if(flexible&&next.ways?.street.min>=streetHeavyMinimum&&wishes<=fulfilled(primaryCoverage))continue;
     const climb=[base.gain,next.gain].every(v=>Number.isFinite(v)&&v>=0);
     const effort=cost=>cost.distance+(climb?10*cost.gain:0);
-    const exposure=key=>[base[key],next[key]].every(v=>Number.isFinite(v)&&v>=0&&v<=1)
-      ?next.distance*next[key]-base.distance*base[key]:0;
-    const cost=effort(next)-effort(base)+exposure('street')+exposure('repeat');
-    // A compact option must still save effort after the measured penalties.
-    // Cap added distance and effort independently for an optional highlight.
+    const repeat=share(base.repeat)&&share(next.repeat)?next.distance*next.repeat-base.distance*base.repeat:0;
+    const cost=effort(next)-effort(base)+extraStreetMeters(next,base)-extraStreetMeters(base,next)+repeat;
     if(compact) {
       if(cost>=0)continue;
     } else {
       const limit=effort(base)*maximumExtraRatio;
       if(next.distance>base.distance*maximumExtraRatio||effort(next)>limit||effort(base)+cost>limit)continue;
     }
-    options.push({item,cost,wishes:fulfilled(item.coverage)});
+    options.push({item,cost,wishes,ways:next.ways,forest:forestShares?.[index],effort:effort(next)});
   }
   options.sort((a,b)=>b.wishes-a.wishes||a.cost-b.cost);
-  return options.length?[options[0].item]:[];
+  if(!options.length)return [];
+  const [best,other]=options;
+  // At most two accepted alternatives. Never trade away an explicit wish or
+  // an actual shortcut just to add a stop on the longer side of the primary.
+  if(flexible&&other&&other.wishes===best.wishes&&other.item.kind===best.item.kind&&
+    other.effort<=best.effort*(1+qualityEffortMargin)&&other.cost-best.cost<=best.effort*qualityEffortMargin&&
+    betterWalkingEvidence(other,best))return [other.item];
+  return [best.item];
 }
 
 // Share of path a's length that lies within toleranceMeters of path b.
@@ -168,8 +201,8 @@ export function pathOverlap(a,b,toleranceMeters=VARIANT_LIMITS.overlapToleranceM
   return total>0?covered/total:0;
 }
 
-export function nearlyIdenticalPaths(a,b) {
-  return pathOverlap(a,b)>=VARIANT_LIMITS.identicalOverlapRatio&&pathOverlap(b,a)>=VARIANT_LIMITS.identicalOverlapRatio;
+export function nearlyIdenticalPaths(a,b,threshold=VARIANT_LIMITS.identicalOverlapRatio) {
+  return pathOverlap(a,b)>=threshold&&pathOverlap(b,a)>=threshold;
 }
 
 // Labels from measured statistics only: the primary route may only be the

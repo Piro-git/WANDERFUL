@@ -12,7 +12,7 @@ import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../ll
 import {safeBacktrackingFailure} from '../llmPlanning/backtrackingGeometry.js';
 import {routingName} from '../routing/hikingProviders.js';
 import {GEOMETRY_FAILURE_CAUSES} from '../llmPlanning/llmFirstPlanningOrchestrator.js';
-import {VARIANT_LIMITS,variantReviewLimitation,variantCandidates,selectMultiDayVariant,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
+import {VARIANT_LIMITS,variantReviewLimitation,variantCandidates,flexibleHike,selectMultiDayVariant,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
 import {computeWishCoverage,improvesWishCoverage,matchesKind,publicWishCoverage,requestedWishKinds,requiredWishKinds,wishRevision,sameName} from './wishCoverage.js';
@@ -137,6 +137,13 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   const modelDisclosedIds=new Set(),modelSubmittedIds=new Set();
   const places=new Map(),callIds=new Set(),routeKeys=new Set(),candidateKeys=new Set(),searchKeys=new Set(),resolutionKeys=new Set();
   const trip=deps.planHikingTrips?hikingTrip(request):null;
+  const multiDay=trip?.mode==='multi_day';
+  // Discovery may use suggested features. Only user wishes belong in the
+  // coverage used for repairs, pinning, ranking and the public evidence.
+  // Keep the structured wishKinds, required kinds, names and legacy inputs
+  // without explicit planner provenance.
+  const coverageRequest=multiDay&&request.preferences?.preferenceOrigin==='planner_suggestion'
+    ?{...request,preferences:{...request.preferences,desiredFeatures:[]}}:request;
   const brief=trip&&trip.mode!=='local'?trip:null;
   const skipWeb=deps.skipInitialWebResearch||trip?.mode==='local';
   const history=[{type:'user_input',content:[{type:'text',text:JSON.stringify({
@@ -256,7 +263,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     }
     return carried;
   };
-  const wishCoverageFor=(selected,measured)=>computeWishCoverage({request,selectedPlaces:selected,path:measured.path?.points?.coordinates,places:[...places.values()],
+  const wishCoverageFor=(selected,measured)=>computeWishCoverage({request:coverageRequest,selectedPlaces:selected,path:measured.path?.points?.coordinates,places:[...places.values()],
     failedPlaces,searchedKinds,unavailableKinds,resolutionOutcomes,categorySourceUnavailable:!deps.unavailablePlaceKinds&&deps.placeSourceState?.()==='named_fallback',statistics:measured.statistics,attempted:wishAttempts,stopVisits:measured.stopVisits??[]});
   const preservesWishes=(before,after)=>request.intent.activityType!=='hiking'||preservesOnRouteWishes(
     wishCoverageFor(measuredPlaces(before),before),wishCoverageFor(measuredPlaces(after),after));
@@ -557,14 +564,14 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   };
   // Optional, once per plan, after repairing wishes and before review. Reserve
   // room for the reviewer and a correction even when a provider stalls.
+  const forestRequested=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])]
+    .some(w=>/^(forest|wald)$/i.test(String(w).trim()));
   let hikingChecked=false;
   const checkHike=async(original,selected,reserveCandidate,onCandidate)=>{
     const keep={measured:original,forestShare:null};
     if(hikingChecked||deps.callBudget||!deps.forestLookup||request.intent.activityType!=='hiking'||
       !prefersTrailWays(request)||!original.path?.points?.coordinates||accessUnavailable||deps.accessSourceState?.()==='unavailable')return keep;
     hikingChecked=true;
-    const forestRequested=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])]
-      .some(w=>/^(forest|wald)$/i.test(String(w).trim()));
     const reserveMs=reservedTimeForPhase('route',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
     const until=Math.min(now()+9000,deadlineAt-reserveMs-3000);
     const spareLookup=(held=0)=>counts.toolCalls+2+held<limits.toolCalls&&counts.accessChecks+held<limits.accessChecks;
@@ -618,8 +625,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // Caller cancellation is re-checked by the caller after this settles.
   const variantSummary={attempted:0,accepted:0};
   const measureVariants=async(selected,primary,primaryCoverage)=>{
-    const multiDay=trip?.mode==='multi_day';
     const items=[];
+    let forestShares;
     const budgetMs=Math.min(VARIANT_LIMITS.maximumPhaseMs,deadlineAt-now()-PLANNING_TIME.responseReserveMs-VARIANT_LIMITS.responseMarginMs);
     if(limits.routes-counts.routes<1||budgetMs<VARIANT_LIMITS.minimumPhaseMs||!Array.isArray(primary.path?.points?.coordinates))return items;
     const variantController=new AbortController(),stop=()=>variantController.abort();
@@ -633,7 +640,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     });
     try {
       const carried=carryApproaches(selected,primary);
-      const candidates=variantCandidates({request,multiDay,primaryCoverage,selected:selected.map(p=>carried.get(p.id)??p),registered:[...places.values()],failedPlaces,accessChecked,
+      const candidates=variantCandidates({request:coverageRequest,multiDay,primaryCoverage,selected:selected.map(p=>carried.get(p.id)??p),registered:[...places.values()],failedPlaces,accessChecked,
         requiredPlaceIds:new Set([...requiredPlaceIds,...carried.keys()]),attemptedKeys:new Set([...routeKeys,...candidateKeys])}).slice(0,VARIANT_LIMITS.attempts);
       for(const candidate of candidates) {
         if(items.length>=VARIANT_LIMITS.alternatives||variantController.signal.aborted||counts.routes>=limits.routes)break;
@@ -650,17 +657,28 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         if(stops.some(p=>!p)||[...requiredPlaceIds].some(id=>!stops.some(p=>p.id===id)))continue;
         const localConditions=conditionsForRoute(path,stops);
         if(localConditions.blockingNoticeIds.length)continue;
-        if([primary,...items.map(i=>i.measured)].some(other=>nearlyIdenticalPaths(path,other.path.points.coordinates)))continue;
+        // Multi-day returns just one alternative. Compare both contenders
+        // against the primary so the first cannot crowd out a better second.
+        if(multiDay?nearlyIdenticalPaths(path,primary.path.points.coordinates,VARIANT_LIMITS.tripOverlapRatio)
+          :[primary,...items.map(i=>i.measured)].some(other=>nearlyIdenticalPaths(path,other.path.points.coordinates)))continue;
         const coverage=wishCoverageFor(stops,measured);
         // A variant may not drop a wish the primary route fulfils.
         if(!preservesOnRouteWishes(primaryCoverage,coverage))continue;
         items.push({kind:candidate.kind,stops,measured,localConditions,coverage});
       }
+      // Only a requested woodland comparison between two options can use a
+      // spare access check. The same timer bounds it, even on provider outage.
+      if(multiDay&&forestRequested&&flexibleHike(request)&&items.length===2&&items[0].kind===items[1].kind&&
+        deps.forestLookup&&!deps.callBudget&&!accessUnavailable&&deps.accessSourceState?.()!=='unavailable'&&
+        !variantController.signal.aborted&&reserveBackground('accessChecks')) {
+        const shares=await bounded(()=>deps.forestLookup(items.map(i=>i.measured.path),{signal:variantController.signal}));
+        if(Array.isArray(shares)&&shares.length===items.length)forestShares=shares;
+      }
     } catch { /* Variants are optional; cancellation is re-checked by the caller. */ }
     finally {clearTimeout(timer);controller.signal.removeEventListener('abort',stop);stop();}
     let published=items;
     if(multiDay) {
-      try {published=selectMultiDayVariant(request,primary,items);}
+      try {published=selectMultiDayVariant(request,primary,items,{primaryCoverage,forestShares});}
       catch {return [];} // Optional way details cannot invalidate the checked primary.
     }
     variantSummary.accepted+=published.length;
