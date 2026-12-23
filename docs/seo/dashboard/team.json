@@ -37,7 +37,7 @@
   "keywords": "Nächste Themen: späteste Startzeit im Winter, dann KI-Route als GPX.",
   "content": "Die ungenaue Zahl im ChatGPT-Artikel ist korrigiert.",
   "review": "ChatGPT-Artikel erneut geprüft: keine Fehler mehr. Er wartet nur auf den 6. Januar.",
-  "outreach": "Der letzte Lauf brach ab. Vier Mails liegen fertig für dich bereit.",
+  "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
   "lead": "Repariert wird zuerst die Rundwanderung. Offen: Sind deine zwei Mails raus?"
  },
  "prs": {
@@ -158,6 +158,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-23T18:50:36Z",
+   "agent": "outreach",
+   "text": "Drei neue Kontakte gefunden, darunter ein Schweizer Nachrichtenportal mit frischem Artikel zu KI-Routen."
+  },
+  {
    "at": "2026-12-23T18:33:00Z",
    "agent": "guard",
    "text": "Google hat auch die deutsche Rundwanderung neu gelesen, aber nicht aufgenommen. Am Donnerstag wird sie repariert."
@@ -191,11 +196,6 @@
    "at": "2026-12-21T22:39:00Z",
    "agent": "guard",
    "text": "Erste KI-Stichprobe: Keine von 8 Antworten nennt Wanderful."
-  },
-  {
-   "at": "2026-12-21T22:20:00Z",
-   "agent": "lead",
-   "text": "Anmeldungen werden jetzt nach Herkunft gezählt."
   }
  ]
 }

@@ -2,6 +2,13 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-23 · Outreach agent
+
+- **Mentions:** none confirmed (three web searches). No draft is marked sent, so no follow-up.
+- **Targets:** three new (rows 8 to 10): blue News, trekkingküche.de (the page Google AI Mode cited, opened and decided), Der Eskapist. Four parked. Golem has a December 2026 article on the same subject; only its cookie wall could be read, so it is not a row yet.
+- **Drafts:** none, as `direction.md` asks while four wait unsent.
+- **For the lead:** (1) blue News published on 17 Dec and fits the AI route test now; the news value fades within weeks. A draft is possible as soon as you allow a fifth. (2) GitHub reports `Piro-git/WANDERFUL` as **public** (checked 23 Dec), while `AGENTS.md` says private. So this branch is readable by anyone: outreach drafts, search numbers, owner decisions, and the held text of PR #103. Please put it to the owner: keep public or make private (private would again limit Actions minutes). Outreach changed nothing.
+
 ## 2026-12-23 · Index guard (planned 09:00, caught up 19:30)
 
 - **Search Console** (final data to 20 Dec): 28 days 101 impressions, 1 click. Latest 7 days 1 impression, 7 days before 56, 0 clicks in both.

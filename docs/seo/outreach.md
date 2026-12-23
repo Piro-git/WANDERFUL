@@ -6,6 +6,7 @@ Status: idea, draft ready, sent (date, only when the owner says so), answered, l
 ## Who mentions or links to us
 
 - 2026-12-14: none confirmed. Five web searches (domain, app name with AI hiking terms in German and English, name with our example places). The hits were other products or people with similar names: Wanderful Storybooks, Wanderful in Ireland (World of Wanderly), a GitHub travel project, a Komoot user. The search tool reports US results and misses pages, so this does not prove there are no mentions.
+- 2026-12-23: none confirmed. Three web searches (domain; app name with German and English AI hiking terms). The hits were unrelated apps with similar names; our own pull request on GitHub showed up once, which is not a mention.
 
 ## Targets
 
@@ -19,6 +20,9 @@ Status: idea, draft ready, sent (date, only when the owner says so), answered, l
 
 | 6 | Bergwelten | Mountain magazine / DE | [Tourenplanung mit KI](https://www.bergwelten.com/a/tourenplanung-mit-ki) (18 Mar 2024) says distance and duration from ChatGPT are not always right, without numbers | The AI route test: 24 answers recalculated, one start in Austria (Hallstatt) | redaktion@bergwelten.com, from the [imprint](https://www.bergwelten.com/impressum) | draft ready (2026-12-21) |
 | 7 | Skurka Adventures | US backpacking blog, also sells trips and courses / EN | [Should you let AI plan your next backpacking trip?](https://andrewskurka.com/should-you-let-ai-plan-your-next-backpacking-trip/) (8 Jun 2026, Mikaela Osler) warns about plausible but wrong answers and gives single examples | The AI route test, with a US start (Harpers Ferry) | [Contact form](https://andrewskurka.com/contact/), topic "Everything else" | draft ready (2026-12-21) |
+| 8 | blue News | Swiss news portal (Swisscom) / DE | [AI makes more hikers risk their lives](https://www.bluewin.ch/de/digital/immer-mehr-wanderer-leben-wegen-ki-gefaehrlich-in-den-bergen-li.3714757) (17 Dec 2026) collects rescue cases after chatbot plans and gives Swiss figures; no measured test of routes | The AI route test, with an Engelberg example | [Editorial team](https://www.bluewin.ch/de/redaktion-blue-news); general address there: user.feedback@blue.ch | idea, timely; no draft while four wait |
+| 9 | trekkingküche.de | German trekking food and planning site, affiliate income, own AI meal planner / DE | [KI beim Wandern](https://xn--trekkingkche-llb.de/ratgeber/ki-wandern-app/) (2 Nov 2026) explains Komoot in ChatGPT and AllTrails in Claude, reports only readers' single experiences and says they are no systematic test. Google AI Mode cited the site | The AI route test as the systematic sample the article lacks (ours used no Komoot or AllTrails; say so) | No contact page found; [imprint](https://xn--trekkingkche-llb.de/impressum/) (details are an image). kontakt@trekkingküche.de is named under the article for comment deletion | idea |
+| 10 | Der Eskapist | Independent German travel and hiking blog with affiliate links / DE | [Komoot's machine-made hikes in Google](https://der-eskapist.de/reisetagebuch/wie-komoot-mit-ki-wanderungen-die-google-suche-dominiert/) (updated 26 Mar 2026) questions how reliable automatically built tours are | Measured errors of AI-planned routes and the method to check a route | selim@der-eskapist.de, from the [imprint](https://der-eskapist.de/impressum/) | idea |
 
 ### Pages AI assistants cite
 
@@ -26,7 +30,7 @@ Filled by the index guard after each AI-search sample (playbook "Outreach"). The
 
 | Page (URL) | Cited by, question, date | Outreach decision |
 |---|---|---|
-| trekkingküche.de, article on AI hike planning with Komoot in ChatGPT and AllTrails in Claude. Exact URL not resolved; a search result names the title "KI beim Wandern: Was AllTrails und komoot wirklich können" (not confirmed as the same page). Site: https://xn--trekkingkche-llb.de/ | Google AI Mode, Q1 EN, 21 Dec 2026 | open: find and open the page first |
+| [trekkingküche.de, KI beim Wandern](https://xn--trekkingkche-llb.de/ratgeber/ki-wandern-app/) | Google AI Mode, Q1 EN, 21 Dec 2026 (that this is the cited page is likely: the title matches) | target, row 9 (23 Dec) |
 
 ### Parked
 
@@ -36,6 +40,10 @@ Filled by the index guard after each AI-search sample (playbook "Outreach"). The
 | Real Ale Rambles | Good loop-planning article, but the site carries gambling links, including one in the footer | Not planned |
 | outdoor-magazin | [Planning article](https://www.outdoor-magazin.com/wandertipps/so-planst-du-wanderungen-am-pc/) from May 2024 lists tools people can use now; we have none to offer yet | App release |
 | weeklyOSM | Takes [link proposals](https://weeklyosm.eu/this-news-should-be-in-weeklyosm), but needs an OpenStreetMap login; a hiking guide is thin for mappers | We publish a script or data others can reuse |
+| Blick (26 Summits) | [Can AI hike?](https://www.blick.ch/life/reisen/ch/26summits/der-test-kann-kuenstliche-intelligenz-wandern-id20832533.html) is a good test but from May 2025 | Next 26 Summits season, May 2027 |
+| In den Bergen | [ChatGPT rescue case](https://www.indenbergen.de/weblog/wanderer-in-schwierigkeiten-nach-routenplanung-von-chatgpt/) from Sept 2025; no readable editorial address | A new article on AI planning |
+| heise | [Komoot with ChatGPT](https://www.heise.de/ratgeber/Komoot-mit-ChatGPT-ausprobiert-Wie-KI-bei-der-Wanderplanung-unterstuetzt-11181601.html) (11 Mar 2026): only the paywall teaser could be read | App release |
+| Adventure.com | [ChatGPT trek test](https://adventure.com/chatgpt-artificial-intelligence-travel-planning-test/) is from Sept 2023 | A new article on AI planning |
 
 ## Drafts
 
