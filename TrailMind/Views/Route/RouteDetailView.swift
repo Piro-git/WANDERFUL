@@ -290,6 +290,7 @@ struct RouteDetailView: View {
     private let photoService: RouteCardStopPhotoService
     private let elevationLandmarks: RouteDetailInsights.ElevationLandmarks?
     private let trailStops: [RouteDetailInsights.TrailStop]
+    private let stages: [HikingStage]
 
     init(
         route: TrailRoute,
@@ -311,6 +312,13 @@ struct RouteDetailView: View {
         offersTerrainPreview = RouteFlyoverPlan(path: RouteThumbnailService.shared.geometry(for: route).mapPoints) != nil
         elevationLandmarks = RouteDetailInsights.elevationLandmarks(path: route.path)
         trailStops = RouteDetailInsights.trailStops(on: route)
+        if let days = route.hikingDayCount {
+            let stays = route.routeStays
+            stages = HikingStage.plan(path: route.path, days: days,
+                stays: stays?.isStale() == false ? (stays?.candidates ?? []) : [])
+        } else {
+            stages = []
+        }
     }
 
     private var scrollableDetail: some View {
@@ -399,7 +407,7 @@ struct RouteDetailView: View {
             if opensTerrainAfterMap { opensTerrainAfterMap = false; showsTerrainPreview = true }
         }) { selection in
             NavigationStack {
-                MapPreviewView(route: route, focusedStopID: selection.focusedStopID)
+                MapPreviewView(route: route, focusedStopID: selection.focusedStopID, focusedStage: selection.stage, offersTrailLayer: true)
                     .ignoresSafeArea(edges: .bottom)
                     .overlay(alignment: .bottomTrailing) {
                         if offersTerrainPreview {
@@ -424,7 +432,8 @@ struct RouteDetailView: View {
                             .accessibilityIdentifier("route.terrain.open")
                         }
                     }
-                    .navigationTitle(copy.text("Route map", "Routenkarte"))
+                    .navigationTitle(selection.stage.map { copy.text("Day \($0.id)", "Tag \($0.id)") }
+                                     ?? copy.text("Route map", "Routenkarte"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { routeMapSelection = nil } } }
             }
@@ -601,7 +610,11 @@ struct RouteDetailView: View {
                     }
                 }
             }
-            if route.days.count > 1 { dayByDay }
+            if let count = route.hikingDayCount {
+                HikingStageList(stages: stages, count: count, copy: copy) { stage in
+                    routeMapSelection = RouteMapSelection(stage: stage, focusedStopID: nil)
+                }
+            } else if route.days.count > 1 { dayByDay }
         }
     }
 
@@ -620,7 +633,7 @@ struct RouteDetailView: View {
                     onConditions: { showsConditions = true })
                     .id(route.id)
             }
-            if route.routeStays != nil || route.days.count > 1 {
+            if route.routeStays != nil || route.days.count > 1 || route.hikingDayCount != nil {
                 RouteStaysView(evidence: route.routeStays)
             }
             VStack(alignment: .leading, spacing: 14) {
@@ -1880,6 +1893,7 @@ struct RouteStatsRow: View {
 }
 
 private struct RouteMapSelection: Identifiable {
+    var stage: HikingStage? = nil
     let id = UUID()
     let focusedStopID: String?
 }
