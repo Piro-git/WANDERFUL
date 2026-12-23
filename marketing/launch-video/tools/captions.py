@@ -1,0 +1,8 @@
+"""Captions from the narration timing in src/timing.json."""
+import json, os, sys
+T = json.load(open(os.path.join(os.path.dirname(__file__), '../src/timing.json'))); W = T['words']
+L = ["It’s Friday night. Tomorrow is finally free.", "You want one good hike.", "You get thousands of trails,\npicked for somebody else.", "So you ask an AI chatbot.", "Twelve kilometers, it says. Sounds perfect.", "Then you put it on a real map.\nFifteen point four.", "We checked 24 AI hikes like that.", "Six missed the request.", "So we built Wanderful.", "You just say the day you want.", "– A 7 to 9K loop around Eibsee,\nwith less than 150 meters of climbing.", "AI works out what you mean.", "Then a real routing engine draws the line,\non paths that actually exist.", "7.3 kilometers. 99 meters of climb.\nRight inside what you asked for.", "See the lake, the hut and the climb\nbefore you take a step.", "Hike it. Run it. Ride it.\nOne hour, or three days.", "Then just follow the line.", "And when Wanderful can’t confirm something?\nIt says so.", "Because out there, honest beats perfect.", "Wanderful. Your perfect day outside.\nPlanned for you."]
+S = [.3, 4.0, 5.72, 8.9, 11.35, 14.38, 18.2, 21.25, 23.9, 28.0, 30.2, 36.0, 38.55, 43.45, 49.55, 53.85, 57.75, 60.85, 63.7, 68.55]
+E = [3.85, 5.6, 8.85, 10.95, 14.2, 18.1, 21.1, 22.8, 25.7, 29.8, 35.6, 37.9, 43.2, 49.35, 53.5, 57.6, 59.6, 63.65, 66.9, 72.6]
+f = lambda s: f'{int(s // 3600):02}:{int(s % 3600 // 60):02}:{int(s % 60):02},{int(round(s % 1 * 1000)):03}'
+open(sys.argv[1], 'w').write('\n'.join(f'{i + 1}\n{f(a)} --> {f(b)}\n{t}\n' for i, (t, a, b) in enumerate(zip(L, S, E))))

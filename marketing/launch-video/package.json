@@ -1,0 +1,10 @@
+{
+  "name": "wanderful-launch-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "still": "node tools/render.mjs still",
+    "render": "node tools/render.mjs video"
+  },
+  "dependencies": { "puppeteer-core": "^23.0.0", "three": "^0.170.0" }
+}
