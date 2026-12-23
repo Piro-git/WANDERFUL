@@ -1,3 +1,4 @@
+import {hikingOverlap} from './hikingRetrace.js';
 import {connectionCosts} from './trailNetwork.js';
 import {remainingUnchecked} from './guideStory.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces,routeCharacter} from './circuitRouting.js';
@@ -24,11 +25,12 @@ export function hikingProfile(measured,request,allowPartial=false) {
 
 // Keep the first accepted route unless the gain is measurable and does not
 // trade off another measured preference, an easy grade or the requested size.
-export function improvesHike(before,after,original,trial,forestRequested,forest) {
+export function improvesHike(before,after,original,trial,forestRequested,forest,overlapFor=hikingOverlap) {
   if(!before||!after)return false;
   // Compare the best plausible original to the worst plausible detour.
   // Never publish these internal limits as measured percentages.
   if(before.bounds)before={...before,street:before.bounds.street.min,trail:before.bounds.trail.max};
+  const classifiedRun=after.longest;
   if(after.bounds)after={...after,street:after.bounds.street.max,longest:after.bounds.maximumRun};
   const old=original.statistics,next=trial.statistics;
   if(!(old?.distanceMeters>0&&next?.distanceMeters>0&&next.distanceMeters<=old.distanceMeters*1.15))return false;
@@ -38,6 +40,18 @@ export function improvesHike(before,after,original,trial,forestRequested,forest)
   }
 
   if(forestRequested&&(!forest||forest[1]<=0||forest[1]<forest[0]))return false;
+  if(before.allowPartial&&Number.isFinite(before.repeat)&&(before.repeat>0||after.repeat>0)) {
+    const a=overlapFor(original),b=overlapFor(trial);
+    if(!a||!b||b.meters>a.meters+1)return false;
+    if(a.meters-b.meters>=500&&after.repeat<before.repeat&&classifiedRun<=before.longest+1) {
+      const was=hikingWayBounds(original.path),now=hikingWayBounds(trial.path);
+      const oldSurface=pavedBounds(original.path),newSurface=pavedBounds(trial.path);
+      const noMore=(x,y)=>y<=x+1e-6&&y*next.distanceMeters<=x*old.distanceMeters+1;
+      if(was&&now&&noMore(was.street.min,now.street.min)&&noMore(was.street.max,now.street.max)&&
+        now.trail.min>=was.trail.min&&(!oldSurface||(newSurface&&noMore(oldSurface.min,newSurface.min)&&
+        noMore(oldSurface.max,newSurface.max))))return true;
+    }
+  }
   // Some providers only classify streets, leaving every other way unknown.
   // Count all unknown trial surface as paved and unknown original as unpaved. This proves less pavement,
   // never that an unclassified way is a trail or in woodland.

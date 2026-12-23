@@ -1,3 +1,4 @@
+import {hikingOverlap,retraceProbes,retraceDetour} from './hikingRetrace.js';
 import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
 import {hikingTrip,tripDiscovery,corridorOptions} from './hikingTrip.js';
 import {mappedAccessModelContext} from './modelAccessView.js';
@@ -581,34 +582,51 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const run=fn=>perform(fn,'route',until-now());
     const before=hikingProfile(original,request,multiDay);
     const extended=multiDay&&['geoapify','openrouteservice'].includes(original.geometryProvider);
-    const tryDetour=async()=>{
-      if(!before?.weak||limits.routes-counts.routes<=CIRCUIT_LIMITS.reservedRouteCalls||
+    // Reuse the same measured overlap for candidate selection and comparison.
+    const overlaps=new Map();
+    const overlapFor=route=>{
+      if(!overlaps.has(route))overlaps.set(route,hikingOverlap(route));
+      return overlaps.get(route);
+    };
+    const tryDetour=async(retrace=false)=>{
+      if(!before||(!retrace&&!before.weak)||limits.routes-counts.routes<=CIRCUIT_LIMITS.reservedRouteCalls||
         (!extended&&selected.length>=CIRCUIT_LIMITS.intermediatePoints)||until-now()<3000||!deps.route||
         (forestRequested&&!spareLookup()))return null;
       const carried=carryApproaches(selected,original);
       const options={selected:selected.map(p=>carried.get(p.id)??p),request,measured:original,
         weak:before.weak,attempted:candidateKeys,excluded:failedPlaces};
-      const propose=registered=>detourStops({...options,registered});
-      const probes=extended&&archived?corridorProbes(original,before):[{coordinate:before.weak.coordinate}];
-      const corridor=probes.length===3;
-      let candidate=corridor?null:propose([...places.values()].filter(p=>!failedPlaces.has(p.id)));
-      // A checked archive can supply junctions independently of Overpass.
-      // Keep space for woodland evidence and the two reserved route calls.
-      if(!candidate&&archived&&spareLookup(forestRequested?1:0)&&reserveBackground('accessChecks')) {
-        try {
-          const result=await run(signal=>archived(probes,{signal,corridor}));
-          const groups=corridor?result.groups:result;
-          const registered=groups.map(routingTargets=>({access:{routingTargets}}));
-          candidate=corridor?pairedDetour({...options,registered,probes,network:result.network}):propose(registered);
-        } catch {active();}
-      }
-      if(corridor&&!candidate)return null;
-      if(!candidate&&!mapOffline&&until-now()>=1500&&deps.nearbyAccess&&spareLookup(forestRequested?1:0)
-        &&reserveBackground('accessChecks')) {
-        const {latitude,longitude}=before.weak.coordinate;
-        const coordinate={latitude:Number(latitude.toFixed(4)),longitude:Number(longitude.toFixed(4))};
-        const found=await run(signal=>deps.nearbyAccess({places:[{id:'quality',coordinate}],activityType:'hiking'},{signal}));
-        candidate=propose([{access:found.find(p=>p.placeId==='quality')}]);
+      let candidate;
+      if(retrace) {
+        if(!spareLookup(forestRequested?1:0))return null;
+        const overlap=overlapFor(original);
+        if(!overlap||overlap.meters<1000)return null;
+        const probes=retraceProbes(original,options.selected,overlap);
+        if(!probes.length||!reserveBackground('accessChecks'))return null;
+        const groups=await run(signal=>archived(probes.map(({coordinate})=>({coordinate})),{signal}));
+        candidate=retraceDetour({...options,probes,groups});
+      } else {
+        const propose=registered=>detourStops({...options,registered});
+        const probes=extended&&archived?corridorProbes(original,before):[{coordinate:before.weak.coordinate}];
+        const corridor=probes.length===3;
+        candidate=corridor?null:propose([...places.values()].filter(p=>!failedPlaces.has(p.id)));
+        // A checked archive can supply junctions independently of Overpass.
+        // Keep space for woodland evidence and the two reserved route calls.
+        if(!candidate&&archived&&spareLookup(forestRequested?1:0)&&reserveBackground('accessChecks')) {
+          try {
+            const result=await run(signal=>archived(probes,{signal,corridor}));
+            const groups=corridor?result.groups:result;
+            const registered=groups.map(routingTargets=>({access:{routingTargets}}));
+            candidate=corridor?pairedDetour({...options,registered,probes,network:result.network}):propose(registered);
+          } catch {active();}
+        }
+        if(corridor&&!candidate)return null;
+        if(!candidate&&!mapOffline&&until-now()>=1500&&deps.nearbyAccess&&spareLookup(forestRequested?1:0)
+          &&reserveBackground('accessChecks')) {
+          const {latitude,longitude}=before.weak.coordinate;
+          const coordinate={latitude:Number(latitude.toFixed(4)),longitude:Number(longitude.toFixed(4))};
+          const found=await run(signal=>deps.nearbyAccess({places:[{id:'quality',coordinate}],activityType:'hiking'},{signal}));
+          candidate=propose([{access:found.find(p=>p.placeId==='quality')}]);
+        }
       }
       if(!candidate||until-now()<1500||!reserveCandidate(extended?options.selected:candidate.stops))return null;
       candidateKeys.add(candidate.key);
@@ -626,6 +644,18 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     };
     let trial=null,forest=null;
     try{trial=await tryDetour();}catch{active();}
+    // A second candidate may use spare capacity only. Keep the street
+    // improvement if another route cannot beat it on the existing checks.
+    if(extended&&archived&&before?.repeat>0&&request.intent.routeType==='pointToPoint'&&
+      (!trial||!forestRequested)) {
+      try {
+        const alternative=await tryDetour(true);
+        if(alternative) {
+          const wins=(a,b)=>improvesHike(hikingProfile(a,request,true),hikingProfile(b,request,true),a,b,false,null,overlapFor);
+          if(!trial||(wins(original,alternative)&&(!wins(original,trial)||wins(trial,alternative))))trial=alternative;
+        }
+      } catch {active();}
+    }
     if(forestRequested&&until-now()>=1000&&spareLookup()&&reserveBackground('accessChecks')) {
       const paths=trial?[original.path,trial.path]:[original.path];
       try {
@@ -633,7 +663,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         if(Array.isArray(shares)&&shares.length===paths.length&&shares.every(s=>Number.isFinite(s)&&s>=0&&s<=1))forest=shares;
       } catch{active();}
     }
-    const better=trial&&improvesHike(before,hikingProfile(trial,request,multiDay),original,trial,forestRequested,forest);
+    const better=trial&&improvesHike(before,hikingProfile(trial,request,multiDay),original,trial,forestRequested,forest,overlapFor);
     return {measured:better?trial:original,forestShare:forest?.[better?1:0]||null};
   };
   // Up to two measured variants from the same researched registry, after the
