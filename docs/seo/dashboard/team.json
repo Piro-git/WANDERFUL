@@ -4,12 +4,7 @@
   "title": "Google zeigt gerade nur 2 von 10 Seiten",
   "text": "Am Donnerstag wird der Artikel zur Rundwanderung repariert. Neue Artikel kommen frühestens nach dem 6. Januar."
  },
- "question": {
-  "id": "2026-12-22-mails-3-4",
-  "text": "Hast du die Mails an Bergwelten und Skurka abgeschickt?",
-  "why": "Ohne Links von außen findet uns Google schwer. Mit der ersten Mail startet unser erster Versuch.",
-  "recommendation": "Ja"
- },
+ "question": null,
  "events": [
   {
    "from": "2026-12-02",
@@ -38,7 +33,7 @@
   "content": "Die ungenaue Zahl im ChatGPT-Artikel ist korrigiert.",
   "review": "ChatGPT-Artikel erneut geprüft: keine Fehler mehr. Er wartet nur auf den 6. Januar.",
   "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
-  "lead": "Repariert wird zuerst die Rundwanderung. Offen: Sind deine zwei Mails raus?"
+  "lead": "Repariert wird zuerst die Rundwanderung. Deine zwei Mails sind noch nicht raus."
  },
  "prs": {
   "103": {

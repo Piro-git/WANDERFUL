@@ -2,6 +2,10 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-23 · SEO lead: owner answer
+
+- Drafts 3 and 4 are not sent (owner, lead thread). A short "Ja" just before is not counted: nothing was marked sent, bet A has not started. The owner asked what the mails achieve; answered in the thread. The drafts stay ready.
+
 ## 2026-12-23 · Outreach agent
 
 - **Mentions:** none confirmed (three web searches). No draft is marked sent, so no follow-up.
