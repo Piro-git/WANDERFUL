@@ -2,6 +2,7 @@ import test from 'node:test';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {connectedTurns} from '../src/dynamicResearch/loopTopology.js';
 import {junctionSnapshot} from '../src/dynamicResearch/junctionSnapshot.js';
 import assert from 'node:assert/strict';
 import {createLoopJunctionLookup} from '../src/dynamicResearch/access.js';
@@ -237,4 +238,37 @@ test('a configured regional forest lookup can compare circuits during an access 
   const result=await planDynamicResearch(request,deps);
   assert.deepEqual(calls,[[2,true]]);
   assert.equal(result.counts.routes,2);
+});
+
+test('after a poor accepted loop and a rejected comparison, spare capacity can try one more route',async()=>{
+  for(const [routes,expected] of [[4,2],[5,3]]) {
+    let calls=0;
+    const deps=dependencies(async input=>{
+      calls++;
+      if(calls===2)return {accepted:false,reasonCode:'excessive_backtracking'};
+      return {...measured(input),metrics:{backtrackingRatio:calls===1?0.35:0.01}};
+    });
+    deps.forestLookup=async paths=>paths.map((_,i)=>i?0.75:0.5);
+    const result=await planDynamicResearch(request,deps,{limits:{...DYNAMIC_LIMITS,routes}});
+    assert.equal(calls,expected);
+    assert.equal(result.metrics.backtrackingRatio,expected===3?0.01:0.35);
+  }
+});
+
+test('live, cached and snapshot junctions all retain shared-node connectivity without an archive',async()=>{
+  const elements=structuredClone(network);
+  elements[1].nodes.push(2);
+  const payload={osm3s:{timestamp_osm_base:timestamp},elements};
+  let reads=0;
+  const config={userAgent:'test',now:()=>Date.parse(timestamp),cache:new Map(),
+    fetchImpl:async()=>{reads++;return Response.json(payload);}};
+  const remote=createLoopJunctionLookup(config);
+  for(const read of [remote,remote,createLoopJunctionLookup({...config,snapshot:async()=>payload})]) {
+    const routingTargets=await read(options);
+    const turns=circuitShapingPlaces([{access:{routingTargets}}],'hiking');
+    const connected=connectedTurns({latitude:45.011,longitude:10},turns);
+    assert.ok(connected.has('osm:node:2'));
+    assert.equal(connected.has('osm:node:3'),false);
+  }
+  assert.equal(reads,1);
 });

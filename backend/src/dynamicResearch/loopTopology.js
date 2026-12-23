@@ -3,19 +3,36 @@ import {distanceMeters} from './places.js';
 // Keep topology request-local and out of public evidence and provider payloads.
 export const loopNetworks=new WeakMap();
 
-// Only rank existing proposals. A shared node on two sourced ways can
-// connect them. A crossing on the map or a nearby coordinate cannot.
-export function loopRanks(anchor,places,pairs,target) {
-  const preferred=new Map();
-  if(!pairs.length||places.length>1200)return preferred;
+function loopOrigin(anchor,places) {
   const nodes=loopNetworks.get(places[0]);
-  if(!nodes||nodes.size>6000||places.some(p=>loopNetworks.get(p)!==nodes||!nodes.has(p.id)))return preferred;
+  if(!nodes||nodes.size>6000||places.some(p=>loopNetworks.get(p)!==nodes||!nodes.has(p.id)))return null;
   let start,nearest=100;
   for(const [id,node] of nodes) {
     const distance=distanceMeters(anchor,node.coordinate);
     if(distance<nearest||(distance===nearest&&id<start)){nearest=distance;start=id;}
   }
-  if(!start)return preferred;
+  if(!start)return null;
+  return {start,nodes};
+}
+
+// The filtered graph may omit usable links. Membership gives priority,
+// never permission and never a reason to discard other turns.
+export function connectedTurns(anchor,places) {
+  const origin=loopOrigin(anchor,places);
+  if(!origin)return new Set();
+  const {start,nodes}=origin,seen=new Set([start]);
+  for(const id of seen)for(const next of nodes.get(id).edges.keys())seen.add(next);
+  return seen;
+}
+
+// Only rank existing proposals. A shared node on two sourced ways can
+// connect them. A crossing on the map or a nearby coordinate cannot.
+export function loopRanks(anchor,places,pairs,target) {
+  const preferred=new Map();
+  if(!pairs.length||places.length>1200)return preferred;
+  const origin=loopOrigin(anchor,places);
+  if(!origin)return preferred;
+  const {start,nodes}=origin;
   // Estimate three shortest legs in the partial graph. Chords between
   // junctions are lower bounds, never displayed or used for navigation.
   const trees=new Map();

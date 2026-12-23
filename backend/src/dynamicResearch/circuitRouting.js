@@ -1,4 +1,4 @@
-import {loopRanks,loopNetworks} from './loopTopology.js';
+import {connectedTurns,loopRanks,loopNetworks} from './loopTopology.js';
 import {distanceMeters,validCoordinate} from './places.js';
 import {promptLanguage,requestedWishKinds,routeApproach,sameName} from './wishCoverage.js';
 import {measuredPavedShare,measuredWayShares} from './wayShares.js';
@@ -130,20 +130,32 @@ export function allowsJunctionLoop(request) {
 // A loop without named stops needs two independent turns. Keep a bounded
 // sample across directions before scoring pairs, even in a dense path network.
 // Chords only rank proposals. The normal router measures and checks every leg.
-export function junctionCircuits(request,shapingPlaces) {
+export function junctionCircuits(request,shapingPlaces,history=[]) {
   const {anchor,intent}=request,target=intent.targetDistanceKm*1000;
   if(!allowsJunctionLoop(request))return [];
+  const connected=connectedTurns(anchor,shapingPlaces);
+  const last=history.at(-1),miss=history.findLast(h=>h.distance>0);
+  // Infer a better triangle size from a measured miss. Bound the adjustment
+  // because the next corridor need not have the same trail winding.
+  const scale=miss?Math.max(0.7,Math.min(1.25,target/miss.distance)):1;
+  const aim=miss?Math.max(0.46,Math.min(0.87,miss.perimeter*scale/target)):0.7;
   const sectors=Array.from({length:16},()=>[]);
   for(const p of shapingPlaces) {
     if(!p.trailJunction)continue;
     const d=distanceMeters(anchor,p.coordinate);
-    if(d<target*0.14||d>target*0.36)continue;
+    if(d<target*0.14*Math.min(1,scale)||d>target*0.36)continue;
     const east=((p.coordinate.longitude-anchor.longitude+540)%360-180)*Math.cos(anchor.latitude*Math.PI/180);
     const bearing=Math.atan2(east,p.coordinate.latitude-anchor.latitude);
     const sector=sectors[Math.floor((bearing/Math.PI+1)*8)%16];
-    sector.push({p,error:Math.abs(d-target*0.25)});
+    sector.push({p,error:Math.abs(d-target*0.25*scale)});
   }
-  const sample=sectors.flatMap(list=>list.sort((a,b)=>a.error-b.error||a.p.id.localeCompare(b.p.id)).slice(0,loopNetworks.has(shapingPlaces[0])?6:3).map(x=>x.p));
+  const sample=sectors.flatMap(list=>{
+    list.sort((a,b)=>a.error-b.error||a.p.id.localeCompare(b.p.id));
+    const pool=list.slice(0,loopNetworks.has(shapingPlaces[0])?6:3);
+    for(const entry of list.filter(x=>connected.has(x.p.id)).slice(0,2))
+      if(!pool.includes(entry))pool.push(entry);
+    return pool.map(x=>x.p);
+  });
   const maximum=(request.constraints?.maximumDistanceKm??Infinity)*1000;
   // Local density of other independent junctions favours trail networks
   // with options to return a different way. It is not a forest measurement.
@@ -151,12 +163,22 @@ export function junctionCircuits(request,shapingPlaces) {
     distanceMeters(p.coordinate,q.coordinate)<Math.min(500,target*0.09)).length]));
   const pairs=[];
   for(const [i,a] of sample.entries())for(const b of sample.slice(i+1)) {
-    const stops=[a,b],{score,perimeter}=shapeScore(anchor,stops,target);
-    if(perimeter>maximum||perimeter<target*0.55||perimeter>target*0.92||score<0.022)continue;
-    pairs.push({stops,score:score+Math.min(density.get(a),density.get(b),40)*0.003,key:keyOf(stops),shaped:true});
+    const stops=[a,b],{score,perimeter}=shapeScore(anchor,stops,target*aim/0.7);
+    if(perimeter>maximum||perimeter<target*0.55*Math.min(1,scale)||perimeter>target*0.92||score<0.022)continue;
+    const key=keyOf(stops);
+    if(history.some(h=>h.key===key))continue;
+    const linked=stops.every(p=>connected.has(p.id));
+    const sizeError=Math.abs(perimeter/target-aim);
+    const separate=history.every(h=>stops.every(p=>h.stops.every(q=>
+      distanceMeters(p.coordinate,q.coordinate)>target*0.12)));
+    // A broad angle gives different departure and return directions.
+    const spread=distanceMeters(a.coordinate,b.coordinate)/perimeter;
+    const retry=history.length?(separate?0.12:0)+(last.retrace?0.18*spread:0)-0.45*sizeError:0;
+    pairs.push({stops,score:score+Math.min(density.get(a),density.get(b),40)*0.003+retry+(linked?0.10:0),key,shaped:true});
   }
   const independent=loopRanks(anchor,shapingPlaces,pairs,target);
-  pairs.sort((a,b)=>(independent.get(b)??0)-(independent.get(a)??0)||b.score-a.score||a.key.localeCompare(b.key));
+  const priority=p=>p.score+(independent.get(p)??0)*(history.length?0.012:0.03);
+  pairs.sort((a,b)=>priority(b)-priority(a)||a.key.localeCompare(b.key));
   // Keep the strongest pair first. For the remaining calls prefer pairs with
   // both turns outside the corridors already tried. A shared approach can
   // otherwise send every retry back along the same path. Sparse networks
@@ -406,14 +428,19 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       }
       return null;
     };
+    const loopHistory=[];
     // A planned repair is checked even when its probes used the last call.
     while(used<limit||repair) {
       if(signal?.aborted)throw cancelled();
-      const candidates=repair?[repair]:loop&&shaping.length
+      const retry=automatic&&loopHistory.length&&!repair;
+      const candidates=repair?[repair]:retry
+        ?junctionCircuits(request,shaping.filter(p=>!failed.has(p.id)),loopHistory)
+        :loop&&shaping.length
         ?buildCircuitCandidates({request,places,shapingPlaces:shaping,failedIds:failed})
         :[pointCandidate];
       const open=c=>!attemptedKeys.has(c.key)&&!c.stops.some(p=>failed.has(p.id));
       let candidate=candidates.find(open);
+      if(retry&&!candidate)candidate=buildCircuitCandidates({request,places,shapingPlaces:shaping,failedIds:failed}).find(open);
       // Nearby-path junctions are optional hints for stops that are on no mapped
       // path. While nothing is accepted, the last attempt goes to the itinerary
       // without them, so such hints never turn a routable request into a failure.
@@ -458,7 +485,22 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         if(!best)last=original;break;
       }
       attempts.push({placeIds:candidate.stops.map(p=>p.id),accepted:measured.accepted,reasonCode:measured.reasonCode??null});
-      if(optionalPair&&!measured.accepted)return best.result;
+      if(automatic&&!candidate.legRepair) {
+        const meters=measured.statistics?.distanceMeters,target=request.intent.targetDistanceKm*1000;
+        const miss=measured.reasonCode==='soft_distance_deviation'||(measured.accepted&&Math.abs(meters-target)>target*0.15);
+        const distance=miss&&Number.isFinite(meters)?meters:null;
+        const retrace=measured.reasonCode==='excessive_backtracking'||measured.reasonCode==='excessive_detour'||
+          measured.metrics?.backtrackingRatio>0.10;
+        if(distance>0||retrace||loopHistory.length)loopHistory.push({
+          key:candidate.key,stops:candidate.stops,distance,retrace,
+          perimeter:length([request.anchor,...candidate.stops.map(p=>p.coordinate),request.anchor])
+        });
+      }
+      if(optionalPair&&!measured.accepted) {
+        if(automatic&&best.character.repeat>0.20&&hasSpareCall()&&used<limit&&
+          ['excessive_backtracking','excessive_detour','soft_distance_deviation'].includes(measured.reasonCode))continue;
+        return best.result;
+      }
       if(tryingWaterfall) {
         if(measured.accepted)return accept(measured,candidate);
         // Keep the original waterfall failure and continue with distinct circuits
@@ -590,6 +632,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         repair=await planRepair(candidate,measured,'repeat',limit-used);
         if(repair)continue;
       }
+      if(automatic&&measured.reasonCode==='excessive_detour')continue;
       if(!shaping.length||!['waypoint_snap_exceeded','waypoint_not_reached','place_approach_too_far','waypoint_order_invalid','excessive_backtracking','soft_distance_deviation','hard_constraint_exceeded','route_connection_not_found'].includes(measured.reasonCode))break;
     }
     if(best)return best.result;
