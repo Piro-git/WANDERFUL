@@ -33,7 +33,7 @@
   "date": "2026-12-21"
  },
  "agents": {
-  "guard": "2 von 10 Seiten sind bei Google. Für die Rundwanderung ist eine neue Prüfung beantragt.",
+  "guard": "Weiter 2 von 10 Seiten bei Google. Alle Seiten laufen technisch einwandfrei.",
   "keywords": "Nächste Themen: späteste Startzeit im Winter, dann KI-Route als GPX.",
   "content": "Die ungenaue Zahl im ChatGPT-Artikel ist korrigiert.",
   "review": "ChatGPT-Artikel erneut geprüft: keine Fehler mehr. Er wartet nur auf den 6. Januar.",
@@ -158,6 +158,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-23T18:33:00Z",
+   "agent": "guard",
+   "text": "Google hat auch die deutsche Rundwanderung neu gelesen, aber nicht aufgenommen. Am Donnerstag wird sie repariert."
+  },
+  {
    "at": "2026-12-23T18:13:00Z",
    "agent": "review",
    "text": "ChatGPT-Artikel geprüft und in Ordnung. Er geht frühestens nach dem 6. Januar live."
@@ -191,11 +196,6 @@
    "at": "2026-12-21T22:20:00Z",
    "agent": "lead",
    "text": "Anmeldungen werden jetzt nach Herkunft gezählt."
-  },
-  {
-   "at": "2026-12-18T09:02:00Z",
-   "agent": "lead",
-   "text": "Neue Artikel pausieren, bis Google die alten wieder aufnimmt."
   }
  ]
 }

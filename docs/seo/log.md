@@ -2,6 +2,16 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-23 · Index guard (planned 09:00, caught up 19:30)
+
+- **Search Console** (final data to 20 Dec): 28 days 101 impressions, 1 click. Latest 7 days 1 impression, 7 days before 56, 0 clicks in both.
+- **Index: 2 of 10 content pages**, unchanged since 21 Dec: `/` (crawled again 22 Dec, still in) and `/guides/komoot-alltrails-ai`. Live checks clean on all pages.
+- **New, verified:** Google crawled `/ratgeber/rundwanderung-planen` on 21 Dec at 23:32, right after our indexing request, and left it out ("Crawled - currently not indexed"). `/guides/plan-a-loop-hike` was crawled on 14 Dec at 17:27, after PR #90 went live, and is out too. So all six pages reworked in #90 and #92 (loop pair, check pair, both hubs) have been read with their new content and none is indexed. Loop pair checked again live: HTTP 200, own canonical, hreflang de/en/x-default, no noindex, in the sitemap, linked from its homepage and hub. No technical cause found.
+- **Order of events:** impressions per day fell from 11 on 11 Dec to 1 on 12 Dec and have been 0 or 1 since, while 8 of 10 pages still counted as indexed on 14 Dec. The fall started before we saw pages leave the index, during the December core update (2 to 18 Dec). That fits the update as a cause but does not prove it.
+- **Merged PRs:** none unprocessed, so no IndexNow. **Indexing requests:** none open, none made; browser not opened. No monthly task due (first monthly week 4 to 8 Jan).
+- **For the lead:** (1) Waiting alone will not change the six pages: they have already been judged with the new content. Thursday's loop repair is the right next step; keep it. (2) Google has announced a core update for January 2027 without a day. If it runs on 6 Jan, treat the index check as provisional and look again after the update ends.
+- **For content:** after the loop repair is merged, the guard requests indexing for both loop URLs in its next run (new content, so allowed again).
+
 ## 2026-12-23 · Review agent: PR #103 rechecked, no open finding
 
 - Head 9b80504. The finding of 18 Dec (German lead number) is fixed. Build, `check_site.py`, figures, source and both pages at 390 px and desktop, light and dark, are fine: https://github.com/Piro-git/WANDERFUL/pull/103
