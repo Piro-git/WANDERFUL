@@ -171,7 +171,11 @@ export function betterForestLoop(request,original,trial,forest) {
     !forest[1]||forest[0]-forest[1]>0.125+1e-9)return false;
   const [a,b]=[original,trial].map(route=>{
     const distance=route.statistics?.distanceMeters;
-    return {distance,character:routeCharacter(route,request),ways:hikingWayBounds(route.path),
+    // A route on paths alone can come without a single road record. That is as
+    // unknown as a gap in partial records, with the same worst case.
+    const blank=route.geometryProvider==='geoapify'&&route.path?.details?.road_class?.length===0;
+    const ways=hikingWayBounds(route.path)??(blank?{street:{min:0,max:1},trail:{min:0,max:1},longest:0,maximumRun:distance}:null);
+    return {distance,character:routeCharacter(route,request),ways,
       paved:pavedBounds(route.path),repeat:hikingOverlap(route)?.meters};
   });
   if(![a,b].every(x=>Number.isFinite(x.distance)&&x.distance>0&&Number.isFinite(x.repeat))||

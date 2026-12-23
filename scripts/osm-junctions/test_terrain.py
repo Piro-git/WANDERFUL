@@ -1,9 +1,10 @@
+from array import array
 from datetime import date, datetime, timezone
 import gzip
-import json
 import math
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -12,6 +13,16 @@ from unittest.mock import patch
 from build_terrain import Bits, Coverage, FULL, ROW, SIDE, build, outline, tags_of, way_kind
 from publish import publish_region, validate, with_region
 from refresh import due
+from router_cost import STEPS, Heights, costs
+
+
+def slope(folder, name, per_column):
+    """A synthetic elevation tile that rises evenly to the east."""
+    row = array('h', (round(x * per_column) for x in range(3601)))
+    if array('H', [1]).tobytes() == b'\1\0':
+        row.byteswap()
+    folder.mkdir(exist_ok=True)
+    (folder / (name + '.hgt')).write_bytes(row.tobytes() * 3601)
 
 
 def inside(point, rings):
@@ -57,7 +68,38 @@ class GridTests(unittest.TestCase):
             'highway=path', 'highway=track,surface=asphalt', 'highway=residential', 'highway=tertiary', 'highway=steps',
             'highway=motorway', 'highway=path,access=private', 'highway=path,access=private,foot=yes',
             'highway=path,foot:conditional=no', 'highway=proposed', 'highway=path,sac_scale=mountain_hiking',
-            'highway=path,sac_scale=hiking')], [0, 1, 2, 3, 4, None, None, 0, None, None, 5, 0])
+            'highway=path,sac_scale=hiking', 'highway=steps,sac_scale=alpine_hiking', 'highway=path,sac_scale=unclear',
+            'highway=path,sac_scale=difficult_alpine_hiking')], [0, 1, 2, 3, 4, None, None, 0, None, None, 5, 0, 7, 5, 9])
+
+    def test_costs_follow_slope_direction_and_rating(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            slope(folder, 'S01W071', 3)
+            slope(folder, 'S01W072', 0)
+            heights = Heights(folder)
+            self.assertAlmostEqual(heights.at(-70.5, -0.25), 5400)
+            # 3 m per arc second at the equator is close to a 10 percent climb.
+            points, steps = [(-70.6, -0.5), (-70.594, -0.5)], [667]
+            up, down = costs(points, steps, {'highway': 'path'}, heights)
+            self.assertAlmostEqual(up, 667 * 1.83 * 1.35, places=3)
+            self.assertAlmostEqual(down, 667 * 1.22 * 1.5, places=3)
+            self.assertEqual(costs(points[::-1], steps, {'highway': 'path'}, heights), [down, up])
+            flat = [(-71.6, -0.5), (-71.594, -0.5)]
+            self.assertEqual(costs(flat, steps, {'highway': 'path'}, heights), [667, 667])
+            self.assertEqual(costs(flat, steps, {'highway': 'steps'}, heights), [667 + STEPS] * 2)
+            self.assertEqual(costs(flat, steps, {'highway': 'service', 'service': 'driveway'}, heights), [3335, 3335])
+            self.assertAlmostEqual(costs(flat, steps, {'highway': 'path', 'sac_scale': 'alpine_hiking'}, heights)[0], 667 * 7.5)
+            # A bridge is not as steep as the ground below it.
+            self.assertAlmostEqual(costs(points, steps, {'highway': 'path', 'bridge': 'yes'}, heights)[0], 667 * 1.2 * 1.05)
+
+    def test_missing_elevation_is_level_and_a_failed_download_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            (folder / 'N10E010.hgt').write_bytes(b'\x80\x00' * 3601 * 3601)
+            self.assertEqual(costs([(10.1, 10.1), (10.2, 10.1)], [900], {'highway': 'path'}, Heights(folder)), [900, 900])
+            with patch('router_cost.subprocess.run', side_effect=subprocess.CalledProcessError(22, 'curl')):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    Heights(folder).at(11.5, 10.5)
 
     def test_rotation_and_catalog(self):
         regions = ['europe/a', 'europe/b', 'europe/c', 'asia/d']
@@ -114,14 +156,21 @@ class BuildTests(unittest.TestCase):
                             '--output-header', 'osmosis_replication_timestamp=' + stamp], check=True)
             (folder / 'a.poly').write_text('a\n1\n 10.0 50.0\n 10.2 50.0\n 10.2 50.2\n 10.0 50.2\nEND\nEND\n')
             self.assertEqual(len(outline(folder / 'a.poly')[0][1]), 4)
-            build(folder / 'out', [folder / 'a.osm.pbf'])
+            slope(folder / 'heights', 'N50E010', 1)
+            build(folder / 'out', [folder / 'a.osm.pbf'], folder / 'heights')
             manifest, binary = validate(folder / 'out', 'walks.json')
-            graph = json.loads(gzip.decompress(binary.read_bytes()))
-            self.assertEqual([n[0] for n in graph['nodes']], [5, 6, 7, 8])
-            west, east, street = graph['edges']
+            raw = gzip.decompress(binary.read_bytes())
+            self.assertEqual(struct.unpack_from('<II', raw), (4, 3))
+            self.assertEqual(struct.unpack_from('<4d', raw, 8), (5, 6, 7, 8))
+            table = list(zip(*(struct.unpack_from('<3' + code, raw, at) for code, at in zip('IIHBHH', (72, 84, 96, 102, 105, 111)))))
+            west, east, street = ([*row[:3], row[3] // 10, row[3] % 10, *row[4:]] for row in table)
+            self.assertEqual([west[:2], east[:2], street[:2]], [[0, 1], [1, 2], [1, 3]])
             self.assertAlmostEqual(west[2], 1072, delta=3)
             self.assertEqual([west[3], street[3]], [0, 2])
             self.assertEqual([west[4], east[4], street[4]], [6, 4, 4])
+            # Climbing east costs more than coming back, the street runs north.
+            self.assertGreater(west[5], west[6])
+            self.assertEqual(street[5:], [street[2]] * 2)
             manifest, binary = validate(folder / 'out', 'woods.json')
             raw = gzip.decompress(binary.read_bytes())
             self.assertEqual(len(raw), 2 * SIDE * ROW)
@@ -132,7 +181,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual([bit(0, 420, 420), bit(1, 420, 420)], [0, 0])
             (folder / 'a.poly').unlink()
             with self.assertRaises(FileNotFoundError):
-                build(folder / 'out', [folder / 'a.osm.pbf'])
+                build(folder / 'out', [folder / 'a.osm.pbf'], folder / 'heights')
 
 
 if __name__ == '__main__':

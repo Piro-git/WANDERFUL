@@ -16,6 +16,7 @@ import {geoapifyPlaceSource} from './geoapifyPlaces.js';
 import {createArchivedPlaceResolver} from './archivedPlaces.js';
 import {junctionArchive,walkArchive} from './junctionArchive.js';
 import {woodlandTiles} from './woodlandTiles.js';
+import {withMappedDifficulty} from './pathDifficulty.js';
 import {junctionSnapshot} from './junctionSnapshot.js';
 import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './access.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
@@ -121,7 +122,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     (interactivePlanning&&env.DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED!=='true'));
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
   const selected=hikingProviderFor({env,request,provider,fetchImpl,callBudget,onPrivateReplay});
-  const route=createDynamicItineraryRouter({provider:selected,onPrivateReplay});
+  const route=createDynamicItineraryRouter({provider:hiking?withMappedDifficulty(selected,terrain):selected,onPrivateReplay});
   // Repair probes stitch GraphHopper-specific segments and must never cross providers.
   const repairs=selected===provider?{
     legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})
