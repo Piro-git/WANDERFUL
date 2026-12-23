@@ -69,3 +69,12 @@ test("personal test configuration requires a strong token and both provider keys
   assert.throws(() => personalTestConfiguration({ ...env, GRAPHHOPPER_API_KEY: "" }));
   assert.equal(personalTestConfiguration(env).dailyRequests, 40);
 });
+
+test("personal test lane passes on configured hiking maps and nothing by default", () => {
+  const maps = { DYNAMIC_HIKING_JUNCTIONS_ARCHIVE: "https://maps.example.org/junctions/regions.json",
+    DYNAMIC_HIKING_TERRAIN_ARCHIVE: " https://maps.example.org/junctions/regions.json " };
+  const configured = personalTestConfiguration({ ...env, ...maps }).providerEnv;
+  assert.equal(configured.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE, maps.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE);
+  assert.equal(configured.DYNAMIC_HIKING_TERRAIN_ARCHIVE, maps.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE);
+  assert.equal(Object.keys(personalTestConfiguration(env).providerEnv).some((key) => key.endsWith("_ARCHIVE")), false);
+});

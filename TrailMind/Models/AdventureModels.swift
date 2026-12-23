@@ -101,6 +101,8 @@ nonisolated struct RouteGuideStory: Codable, Hashable, Sendable {
     let narratedBy: String
     let sections: [Section]
     let providers: [String]
+    /// Share of sampled route points inside woodland mapped in OpenStreetMap. Older backends omit it.
+    var forestPercent: Int?
 
     static let knownProviders: Set<String> = ["graphhopper", "openrouteservice", "openstreetmap", "wikidata", "geoapify"]
 
@@ -108,7 +110,8 @@ nonisolated struct RouteGuideStory: Codable, Hashable, Sendable {
         guard schemaVersion == 1, ["de", "en"].contains(language), ["application", "model"].contains(narratedBy),
               (2...10).contains(sections.count), sections.first?.kind == .start,
               sections.filter({ $0.kind == .finish }).count == 1,
-              providers.count <= 6, providers.allSatisfy(Self.knownProviders.contains) else { return false }
+              providers.count <= 6, providers.allSatisfy(Self.knownProviders.contains),
+              (1...100).contains(forestPercent ?? 1) else { return false }
         let stops = sections.compactMap { $0.kind == .stop ? $0.placeId : nil }
         guard stops.count == sections.filter({ $0.kind == .stop }).count, stops.count <= 3,
               Set(stops).count == stops.count, Set(stops).isSubset(of: stopIDs) else { return false }
