@@ -86,7 +86,7 @@ function reach(graph,sources,limit,work,trust,{home=false,useful,walked:used,unt
       cost.set(to,next);meters.set(to,walked);via.set(to,id);push([next,to]);
     }
   }
-  return {meters,via};
+  return {meters,via,cost};
 }
 function pathTo(graph,tree,to) {
   const path=[];
@@ -145,7 +145,10 @@ function proposals(graph,anchor,turns,target) {
   const work={left:WALK_LIMITS.settled};
   const start=joinNetwork(graph,anchor);
   // Climbs can cost more than twice their length.
-  const legs=!start?[null]:TRUST.map(t=>({out:reach(graph,start,target*1.2,work,t),home:reach(graph,start,target*1.2,work,t,{home:true})}));
+  const legs=!start?[null]:TRUST.map(t=>{
+    const limit=target*1.2*Math.max(1,t);
+    return {out:reach(graph,start,limit,work,t),home:reach(graph,start,limit,work,t,{home:true})};
+  });
   let found=[];
   if(legs[0]&&legs.every(l=>l.out&&l.home)) {
     // Spread the search over directions and distances before comparing pairs.
@@ -165,7 +168,7 @@ function proposals(graph,anchor,turns,target) {
       .slice(0,2)).slice(0,WALK_LIMITS.turns);
     for(const a of chosen) {
       // Stop where even the way home would make the loop far too long.
-      const trees=TRUST.map((t,r)=>reach(graph,[[a.node,0]],target*1.4,work,t,{useful:(node,walked)=>
+      const trees=TRUST.map((t,r)=>reach(graph,[[a.node,0]],target*1.4*Math.max(1,t),work,t,{useful:(node,walked)=>
         legs[r].out.meters.get(a.node)+walked+(legs[r].home.meters.get(node)??Infinity)<=target*1.4}));
       // Out of budget. A partly compared set would favour some directions.
       if(trees.includes(null)){found=[];break;}
@@ -175,8 +178,11 @@ function proposals(graph,anchor,turns,target) {
         const direct=legs[0].out.meters.get(a.node)+(trees[0].meters.get(b.node)??Infinity)+legs[0].home.meters.get(b.node);
         if(direct>target*1.4||direct<target*0.6||trees.some(t=>!t.meters.has(b.node)))continue;
         const cases=TRUST.map((_,r)=>measure(graph,start,[out[r],pathTo(graph,trees[r],b.node),pathTo(graph,legs[r].home,b.node)]));
+        // Where the way costs far more than its length, small errors in slope or
+        // stairs decide whether the router uses it at all.
+        const effort=(legs[0].out.cost.get(a.node)+trees[0].cost.get(b.node)+legs[0].home.cost.get(b.node))/cases[0].meters;
         const mean=k=>cases.reduce((s,c)=>s+c[k],0)/cases.length;
-        found.push({stops:[a.p,b.p],nodes:[a.node,b.node],start,first:out[0],cases,meters:cases[0].meters,repeat:Math.max(...cases.map(c=>c.repeat)),
+        found.push({stops:[a.p,b.p],nodes:[a.node,b.node],start,first:out[0],cases,effort,meters:cases[0].meters,repeat:Math.max(...cases.map(c=>c.repeat)),
           spread:Math.max(...cases.map(c=>Math.abs(cases[0].meters-c.meters)))/target,
           wood:mean('wood'),street:mean('street'),road:mean('road'),
           rated:Math.max(...cases.map(c=>c.rated)),roughest:Math.max(...cases.map(c=>c.roughest)),
@@ -237,7 +243,7 @@ export function walkingLoops({anchor,target,places,maximum=Infinity,gentle=false
     // The router uses rated paths without saying so. Leave them out here.
     if(sacScale(loop.roughest)>maximumSac||(gentle&&loop.steps))continue;
     const again=Math.max(0,...tried.map((t,i)=>t?sharedPart(graph,loop,t)*(history[i].retrace?0.6:0.25):0));
-    ranked.push({loop,cost:off+2*loop.repeat+loop.spread+0.5*loop.street+loop.road+2*loop.rated+(forest?0.6:0.15)*(1-loop.wood)+again});
+    ranked.push({loop,cost:off+2*loop.repeat+loop.spread+0.5*loop.street+loop.road+2*loop.rated+Math.max(0,loop.effort-2)*0.3+(forest?0.6:0.15)*(1-loop.wood)+again});
   }
   ranked.sort((a,b)=>a.cost-b.cost||a.loop.stops[0].id.localeCompare(b.loop.stops[0].id)||
     a.loop.stops[1].id.localeCompare(b.loop.stops[1].id));

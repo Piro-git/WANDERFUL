@@ -177,6 +177,16 @@ test('of two equal loops the one without a near tie on the way home comes first'
   assert.deepEqual(loops([2,3],{edges})[0].stops.map(p=>p.id.slice(9)),['3','2']);
 });
 
+test('a loop that costs far more than its length is still found, but an easier one goes first',()=>{
+  // Two circuits of 5 km. The first takes 2.3 times its length in effort.
+  const hard=[[1,2],[2,3],[3,4],[4,1]].map(([a,b])=>[a,b,1250,0,9,2875,2875]);
+  const easy=level([[1,6,1900,0,9],[6,7,1200,0,9],[7,1,1900,0,9]]);
+  assert.equal(loops([2,3,4],{edges:hard}).length>0,true);
+  const list=names(loops([2,3,4,6,7],{edges:[...hard,...easy]}));
+  assert.deepEqual(list[0],[6,7]);
+  assert.equal(list.some(stops=>stops[0]<5),true);
+});
+
 test('an estimate the network can refute is not worth a call',()=>{
   const places=turns([2,3,4,5,6,7]),graph=walkGraph([drawn(links.map(l=>l[0]===4?[4,1,1200,0,9,1200,1200]:l))]);
   for(const p of places)walkGraphs.set(p,graph);
