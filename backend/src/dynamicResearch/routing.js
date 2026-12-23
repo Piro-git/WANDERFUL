@@ -5,7 +5,7 @@ import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrches
 import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeValidation.js';
 import {RouteError} from '../routing/routeErrors.js';
 import {assertWikidataPlace} from './wikidataPlaces.js';
-import {measuredWayShares} from './wayShares.js';
+import {measuredPavedShare,measuredWayShares} from './wayShares.js';
 import {rememberGeometry} from './legRepair.js';
 import {promptLanguage} from './wishCoverage.js';
 import {WATERFALL_APPROACH_KIND,WATERFALL_APPROACH_MAX_METERS,waterfallApproachOffset,waterfallApproachText} from './waterfallApproach.js';
@@ -13,6 +13,12 @@ import {WATERFALL_APPROACH_KIND,WATERFALL_APPROACH_MAX_METERS,waterfallApproachO
 export function prefersTrailWays(request) {
   return ['hiking','trailRunning'].includes(request.intent.activityType) &&
     !(request.understanding?.companions ?? []).some(c => c === 'stroller' || c === 'wheelchair');
+}
+
+// A soft preference only. The surface does not verify forest cover or quiet.
+export function prefersNaturalSurface(request) {
+  return request?.intent?.activityType==='hiking'&&prefersTrailWays(request)&&
+    (request.preferences?.desiredFeatures??[]).some(f=>/^(forest|quiet|quiet route)$/i.test(String(f).trim()));
 }
 
 function footRoutingPreferences(request) {
@@ -28,22 +34,29 @@ function footRoutingPreferences(request) {
 // A direct hike or trail run asks GraphHopper for its own alternative paths in
 // the same call. The standard graph serves these without flexible mode, so the
 // walking cost model is not sent with them. An alternative replaces the first
-// path only for a measured drop in streets and paved footways and a bounded
+// path only for a measured improvement in roads or preferred surface and a bounded
 // detour; every later check applies to the chosen path unchanged.
 export const TRAIL_ALTERNATIVES=Object.freeze({maxPaths:3,maxWeightFactor:1.4,maxShareFactor:0.6,maximumDetourRatio:1.25,minimumShareGain:0.05});
 const usesTrailAlternatives=(request,places)=>request.intent.routeType==='pointToPoint'&&places.length===0&&prefersTrailWays(request);
 // Greener alternatives first (fewest streets/paved footways), GraphHopper's first path last.
-export function trailAlternativeOrder(paths) {
+export function trailAlternativeOrder(paths,request) {
   const first=paths?.[0];
   if(!Array.isArray(paths)||!first)return [];
   if(paths.length<2||!(first.distance>0))return [first];
   const base=measuredWayShares(first,true),baseBuilt=base?.builtWays??base?.street;
-  if(!Number.isFinite(baseBuilt))return [first];
+  const basePaved=prefersNaturalSurface(request)?measuredPavedShare(first):null;
+  if(!Number.isFinite(baseBuilt)&&basePaved===null)return [first];
   const greener=paths.slice(1).flatMap(path=>{
     if(!(path?.distance>0)||path.distance>first.distance*TRAIL_ALTERNATIVES.maximumDetourRatio)return [];
-    const built=measuredWayShares(path,true)?.builtWays;
-    return Number.isFinite(built)&&built<=baseBuilt-TRAIL_ALTERNATIVES.minimumShareGain?[{path,built}]:[];
-  }).sort((a,b)=>a.built-b.built);
+    const ways=measuredWayShares(path,true),built=ways?.builtWays;
+    const paved=basePaved===null?null:measuredPavedShare(path);
+    const step=TRAIL_ALTERNATIVES.minimumShareGain;
+    const fewerRoads=Number.isFinite(baseBuilt)&&Number.isFinite(built)&&built<=baseBuilt-step;
+    const lessPaving=paved!==null&&paved<=basePaved-step&&
+      (!Number.isFinite(baseBuilt)||(Number.isFinite(built)&&built<=baseBuilt&&ways.street<=base.street));
+    return fewerRoads||lessPaving?[{path,built,paved}]:[];
+  }).sort((a,b)=>(Number.isFinite(baseBuilt)?a.built-b.built:0)||
+    (a.paved!==null&&b.paved!==null?a.paved-b.paved:0));
   return [...greener.map(g=>g.path),first];
 }
 export const selectTrailAlternative=paths=>trailAlternativeOrder(paths)[0];
@@ -139,7 +152,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     // Each greener alternative runs every check below; the first path is the
     // fallback, so a valid first path is never lost to a failing alternative.
     if(alternatives&&Array.isArray(providerResponse?.paths)&&providerResponse.paths.length>1) {
-      const order=trailAlternativeOrder(providerResponse.paths);
+      const order=trailAlternativeOrder(providerResponse.paths,request);
       for(const candidate of order.slice(0,-1)) {
         const result=evaluated({...providerResponse,paths:[candidate]});
         if(result.accepted)return result;
