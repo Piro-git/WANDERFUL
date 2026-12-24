@@ -1,6 +1,7 @@
 // Offline dry run of the public App Store lane's backend configuration.
 //
 //   node scripts/check-public-lane-config.js [path/to/file.env]
+//   node scripts/check-public-lane-config.js --submission path/to/file.env
 //
 // Default input: config/public-lane.example.env (fake placeholder values only).
 // The environment is built from the file alone: process.env is never read, so
@@ -11,6 +12,9 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { accountDatabaseConfiguration } from "../src/accounts/vercelAccountRuntime.js";
+import { createAppleAccountRuntime } from "../src/accounts/accountRuntime.js";
+import { appAttestVerifierConfiguration } from "../src/appAttest/appAttestVerifier.js";
 import { evaluateProductionConfiguration } from "../src/operations/productionConfiguration.js";
 import { personalTestEnabled } from "../src/personalTest/personalTestService.js";
 import { prepareVercelDatabaseCA, requireVerifiedDatabaseTLS, VERCEL_DATABASE_CA_PATH } from "../src/operations/vercelDatabaseCA.js";
@@ -49,10 +53,13 @@ class StubPool {
   constructor() {}
   on() {}
   async end() {}
+  async connect() { throw new Error("dry_run_has_no_database"); }
   async query() { throw new Error("dry_run_has_no_database"); }
 }
 
-export function runPublicLaneChecks(env) {
+const dryRunFileSystem = { writeFileSync() {}, renameSync() {}, rmSync() {} };
+
+export function runPublicLaneChecks(env, { submission = false } = {}) {
   const checks = [];
   const add = (id, status) => checks.push({ id, status });
   const check = (id, operation) => {
@@ -108,11 +115,46 @@ export function runPublicLaneChecks(env) {
     if (env.APP_ATTEST_DATABASE_CA_PEM === undefined && env.APP_ATTEST_DATABASE_CA_SHA256 === undefined) return "skip";
     if (new URL(env.APP_ATTEST_DATABASE_URL).searchParams.get("sslrootcert") !== VERCEL_DATABASE_CA_PATH) throw new Error("path");
     // Validates PEM/fingerprint/validity; the stub file system writes nothing.
-    prepareVercelDatabaseCA(env, { fs: { writeFileSync() {}, renameSync() {}, rmSync() {} } });
+    prepareVercelDatabaseCA(env, { fs: dryRunFileSystem });
   });
   check("database.runtime_pool_and_admission_probe_build", () => {
     createRuntimePools(env, StubPool, []);
   });
+
+  // The generic gate accepts deliberately fake identities for offline development.
+  // For a submission, also bind both independent services to the actual iOS build.
+  if (submission) {
+    const { product } = JSON.parse(readFileSync(resolve(here, "../../scripts/release-contract.json"), "utf8"));
+    check("submission.no_example_values", () => {
+      if (Object.values(env).some(value => /FAKE-PLACEHOLDER|example[.]invalid|fakeprojectref|FAKE0TEAM0/i.test(value))) {
+        throw new Error("example");
+      }
+    });
+    check("submission.app_attest_identity", () => {
+      const verifier = appAttestVerifierConfiguration(env);
+      if (verifier.bundleId !== product.bundle_identifier || verifier.environment !== "production" ||
+          !verifier.allowedBundleVersions.includes(product.build_number)) throw new Error("identity");
+    });
+    check("submission.apple_account_identity", () => {
+      if (env.APPLE_ACCOUNT_ENABLED !== "true" || env.APPLE_ACCOUNT_CLIENT_ID !== product.bundle_identifier ||
+          env.APPLE_ACCOUNT_CLIENT_IDS !== product.bundle_identifier) throw new Error("client");
+    });
+    check("submission.apple_account_database", () => {
+      if (!env.APP_ATTEST_DATABASE_CA_PEM) throw new Error("ca");
+      accountDatabaseConfiguration(env, { fs: dryRunFileSystem });
+    });
+    check("submission.apple_account_runtime", () => {
+      const keys = [env.APPLE_ACCOUNT_ENCRYPTION_KEY, env.APPLE_ACCOUNT_SUBJECT_HASH_KEY, env.APPLE_ACCOUNT_SESSION_HASH_KEY];
+      if (new Set(keys).size !== 3 || keys.some(key => typeof key !== "string" ||
+          Buffer.from(key, "base64url").length !== 32 || Buffer.from(key, "base64url").toString("base64url") !== key)) {
+        throw new Error("keys");
+      }
+      const runtime = createAppleAccountRuntime({
+        env, pool: new StubPool(), fetchImpl: async () => { throw new Error("dry_run_has_no_network"); }
+      });
+      if (!runtime) throw new Error("disabled");
+    });
+  }
 
   return checks;
 }
@@ -125,7 +167,13 @@ export function formatReport(checks) {
 }
 
 export function main(argv = process.argv.slice(2), write = (text) => process.stdout.write(text)) {
-  const file = argv[0] === undefined ? DEFAULT_ENV_FILE : resolve(argv[0]);
+  const submission = argv[0] === "--submission";
+  const args = submission ? argv.slice(1) : argv;
+  if (args.length > 1 || (submission && !args[0]) || args[0]?.startsWith("-")) {
+    write("FAIL invalid_arguments\nRESULT blocked (1 failed)\n");
+    return 1;
+  }
+  const file = args[0] === undefined ? DEFAULT_ENV_FILE : resolve(args[0]);
   let env;
   try {
     env = parseEnvFile(readFileSync(file, "utf8"));
@@ -134,7 +182,9 @@ export function main(argv = process.argv.slice(2), write = (text) => process.std
     write(`FAIL ${code}\nRESULT blocked (1 failed)\n`);
     return 1;
   }
-  const { text, failed } = formatReport(runPublicLaneChecks(env));
+  write(submission ? "Submission configuration only. No live verification.\n" :
+    "Planning configuration only. Use --submission with an explicit file for V1 accounts and build identity.\n");
+  const { text, failed } = formatReport(runPublicLaneChecks(env, { submission }));
   write(text);
   return failed === 0 ? 0 : 1;
 }

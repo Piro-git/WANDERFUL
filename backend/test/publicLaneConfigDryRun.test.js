@@ -5,7 +5,9 @@ import {readFileSync, mkdtempSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash, generateKeyPairSync, randomBytes} from 'node:crypto';
+import {ACCOUNT_DATABASE_ROLE} from '../src/accounts/vercelAccountRuntime.js';
+import {OWNER_CA_FINGERPRINT, OWNER_POOLER_HOST, OWNER_PROJECT_REF} from '../src/ownerAccess/vercelOwnerRuntime.js';
 import {DEFAULT_ENV_FILE, parseEnvFile, runPublicLaneChecks, formatReport, main} from '../scripts/check-public-lane-config.js';
 
 const example = () => parseEnvFile(readFileSync(DEFAULT_ENV_FILE, 'utf8'));
@@ -129,4 +131,61 @@ test('env files from vercel env pull keep multi-line values and drop inline comm
   assert.equal(parsed.RAW, 'keep\\nas is');
   assert.equal(parsed.LIMIT, '200');
   assert.equal(parsed.HASH, 'a#b');
+});
+
+test('submission checks require an explicit file and reject the planning example without exposing it', () => {
+  for (const args of [['--submission'], ['--submission', DEFAULT_ENV_FILE, 'extra'], ['--unknown']]) {
+    assert.equal(main(args, () => {}), 1);
+  }
+  let output = '';
+  assert.equal(main(['--submission', DEFAULT_ENV_FILE], text => { output += text; }), 1);
+  for (const id of ['no_example_values', 'app_attest_identity', 'apple_account_identity',
+                    'apple_account_database', 'apple_account_runtime']) {
+    assert.ok(output.includes('FAIL submission.' + id));
+  }
+  assert.doesNotMatch(output, /FAKE|fakeprojectref|fake-pooler|example\.invalid/);
+});
+
+test('V1 checks tie App Attest, Apple account configuration and isolated database roles to the candidate', () => {
+  const product = JSON.parse(readFileSync(new URL('../../scripts/release-contract.json', import.meta.url))).product;
+  const sample = example();
+  const key = () => randomBytes(32).toString('base64url');
+  const accountURL = new URL(sample.APP_ATTEST_DATABASE_URL);
+  accountURL.hostname = OWNER_POOLER_HOST;
+  accountURL.username = ACCOUNT_DATABASE_ROLE + '.' + OWNER_PROJECT_REF;
+  accountURL.password = key();
+  const planningURL = new URL(accountURL);
+  planningURL.username = sample.APP_ATTEST_RUNTIME_ROLE + '.' + OWNER_PROJECT_REF;
+  planningURL.password = key();
+  const env = {
+    ...sample, APP_ATTEST_APP_ID_PREFIX: 'EXAMPLE123', APP_ATTEST_BUNDLE_ID: product.bundle_identifier,
+    APP_ATTEST_ALLOWED_BUNDLE_VERSIONS: '98,' + product.build_number,
+    APP_ATTEST_DATABASE_URL: planningURL.href,
+    APP_ATTEST_DATABASE_CA_PEM: readFileSync(new URL('./fixtures/supabase-public-ca-20261005.pem', import.meta.url), 'utf8'),
+    APP_ATTEST_DATABASE_CA_SHA256: OWNER_CA_FINGERPRINT,
+    GOOGLE_API_KEY: key(), GRAPHHOPPER_API_KEY: key(),
+    DYNAMIC_RESEARCH_USER_AGENT: 'Wanderful/1.0 (https://getwanderful.app/support)',
+    DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID: 'offline-configuration-test',
+    APPLE_ACCOUNT_ENABLED: 'true', APPLE_ACCOUNT_CLIENT_ID: product.bundle_identifier,
+    APPLE_ACCOUNT_CLIENT_IDS: product.bundle_identifier, APPLE_ACCOUNT_DATABASE_URL: accountURL.href,
+    APPLE_ACCOUNT_TEAM_ID: 'TESTTEAM12', APPLE_ACCOUNT_KEY_ID: 'TESTKEY123',
+    APPLE_ACCOUNT_PRIVATE_KEY: generateKeyPairSync('ec', {namedCurve: 'prime256v1'}).privateKey.export({type: 'pkcs8', format: 'pem'}),
+    APPLE_ACCOUNT_ENCRYPTION_KEY: key(), APPLE_ACCOUNT_SUBJECT_HASH_KEY: key(), APPLE_ACCOUNT_SESSION_HASH_KEY: key()
+  };
+  const failed = overrides => runPublicLaneChecks({...env, ...overrides}, {submission: true})
+    .filter(item => item.status !== 'pass').map(item => item.id);
+  assert.deepEqual(failed({}), []);
+  for (const [overrides, id] of [
+    [{APP_ATTEST_ALLOWED_BUNDLE_VERSIONS: 'wrong'}, 'app_attest_identity'],
+    [{APP_ATTEST_BUNDLE_ID: 'com.example.test'}, 'app_attest_identity'],
+    [{APPLE_ACCOUNT_CLIENT_IDS: product.bundle_identifier + ',other'}, 'apple_account_identity'],
+    [{APPLE_ACCOUNT_ENABLED: 'false'}, 'apple_account_identity'],
+    [{APPLE_ACCOUNT_DATABASE_URL: planningURL.href}, 'apple_account_database'],
+    [{APPLE_ACCOUNT_PRIVATE_KEY: 'invalid'}, 'apple_account_runtime'],
+    [{APPLE_ACCOUNT_SESSION_HASH_KEY: env.APPLE_ACCOUNT_ENCRYPTION_KEY}, 'apple_account_runtime']
+  ]) assert.ok(failed(overrides).includes('submission.' + id), id);
+  const report = formatReport(runPublicLaneChecks(env, {submission: true})).text;
+  for (const value of [env.APPLE_ACCOUNT_PRIVATE_KEY, env.GOOGLE_API_KEY, accountURL.password, accountURL.hostname]) {
+    assert.ok(!report.includes(value));
+  }
 });

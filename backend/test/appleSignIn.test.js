@@ -72,6 +72,23 @@ function deletionFixture(overrides = {}) {
   return { calls, endpoint, remove };
 }
 
+test("sign-in discards contact claims even if Apple included them", async () => {
+  let received;
+  const { endpoint } = deletionFixture({
+    accounts: {
+      matchesAppleSubject: async () => true,
+      upsertAppleAccount: async fields => { received = fields; return { id: "account" }; }
+    }
+  });
+  const result = await endpoint("/api/account/apple/sign-in", {
+    identityToken: token({ ...claims, email: "private@example.invalid", name: "Example" }),
+    nonce: "nonce", authorizationCode: "fresh"
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(received, { appleSubject: "apple-user", refreshToken: "fresh-refresh" });
+  assert.deepEqual(result.payload, { accountID: "account", sessionToken: "session" });
+});
+
 test("deletion needs a fresh one-time code for the same person and then revokes and deletes", async () => {
   const { calls, remove } = deletionFixture();
   assert.equal((await remove({})).payload.error.code, "invalid_request");
@@ -148,7 +165,7 @@ test("durable repositories encrypt tokens, require bearer sessions and remove on
   const key = Buffer.alloc(32, 11).toString("base64url"); const protector = createAccountDataProtector({ encryptionKey: key, subjectHashKey: Buffer.alloc(32, 12).toString("base64url") });
   const state = { account: undefined, sessions: new Map(), deletedCloudData: false };
   const query = async (sql, values = []) => {
-    if (sql.startsWith("INSERT INTO apple_accounts")) { state.account = { id: values[0], subject: values[1], email: values[2], refresh: values[3] }; return { rows: [{ account_id: values[0] }] }; }
+    if (sql.startsWith("INSERT INTO apple_accounts")) { state.account = { id: values[0], subject: values[1], refresh: values[2] }; return { rows: [{ account_id: values[0] }] }; }
     if (sql.startsWith("SELECT account_id")) return { rows: state.account?.id === values[0] ? [{ account_id: state.account.id, apple_subject_hash: state.account.subject, refresh_token_ciphertext: state.account.refresh }] : [] };
     if (sql.startsWith("INSERT INTO apple_account_sessions")) { state.sessions.set(values[0], { id: values[0], account: values[1], hash: values[2], revoked: false }); return { rows: [] }; }
     if (sql.startsWith("SELECT session_id")) { const session = [...state.sessions.values()].find(item => item.hash === values[0] && !item.revoked); return { rows: session ? [{ session_id: session.id, account_id: session.account }] : [] }; }

@@ -31,7 +31,8 @@ export function createAppleSignInEndpoint({
       if (path === "/api/account/apple/sign-in") {
         const verified = await verifyAppleIdentityToken(body?.identityToken, body?.nonce, clientIDs, jwks, now);
         const tokens = await exchangeForSubject(body, verified.sub);
-        const account = await accounts.upsertAppleAccount({ appleSubject: verified.sub, email: verified.email, refreshToken: tokens.refreshToken });
+        // V1 needs no contact details, even if a prior Apple authorization supplied them.
+        const account = await accounts.upsertAppleAccount({ appleSubject: verified.sub, refreshToken: tokens.refreshToken });
         const session = await sessions.create({ accountID: account.id, opaqueToken: randomBytes(32).toString("base64url") });
         return ok({ sessionToken: session.opaqueToken, accountID: account.id });
       }

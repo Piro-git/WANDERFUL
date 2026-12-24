@@ -22,7 +22,7 @@ export function isAccountPath(url) {
 }
 
 /** Accepts only the reviewed project, the narrow account role and verified TLS. */
-export function accountDatabaseConfiguration(env) {
+export function accountDatabaseConfiguration(env, { fs } = {}) {
   const unavailable = () => { throw new Error("account_database_configuration_unavailable"); };
   let url;
   try { url = new URL(env.APPLE_ACCOUNT_DATABASE_URL); } catch { unavailable(); }
@@ -37,7 +37,7 @@ export function accountDatabaseConfiguration(env) {
     url.searchParams.get("sslrootcert") !== VERCEL_DATABASE_CA_PATH ||
     env.APP_ATTEST_DATABASE_CA_SHA256 !== OWNER_CA_FINGERPRINT
   ) unavailable();
-  prepareVercelDatabaseCA({ ...env, APP_ATTEST_DATABASE_URL: url.href });
+  prepareVercelDatabaseCA({ ...env, APP_ATTEST_DATABASE_URL: url.href }, { fs });
   // Remove libpq URL TLS switches before pg parses the URL, so the explicit
   // Node TLS CA/hostname validation cannot be replaced by connection options.
   url.search = "";

@@ -75,10 +75,12 @@ test("real PostgreSQL account role, tables, sessions and deletion", { skip: !url
     const accounts = new PostgresAppleAccountRepository({ pool: runtime, protector: createAccountDataProtector({ encryptionKey: key(1), subjectHashKey: key(2) }) });
     let offset = 0;
     const sessions = new PostgresAccountSessionRepository({ pool: runtime, tokenHashKey: key(3), now: () => Date.now() + offset });
-    const first = await accounts.upsertAppleAccount({ appleSubject: "subject-a", refreshToken: "refresh-1" });
+    const first = await accounts.upsertAppleAccount({ appleSubject: "subject-a", refreshToken: "refresh-1", email: "ignored@example.invalid" });
     const again2 = await accounts.upsertAppleAccount({ appleSubject: "subject-a", refreshToken: "refresh-2" });
     const other = await accounts.upsertAppleAccount({ appleSubject: "subject-b", refreshToken: "refresh-b" });
     assert.equal(first.id, again2.id);
+    const emails = await admin.query("SELECT email_ciphertext FROM trailmind_app.apple_accounts");
+    assert.ok(emails.rows.every(row => row.email_ciphertext === null));
     assert.equal((await accounts.findByID(first.id)).refreshToken, "refresh-2");
     const stored = JSON.stringify((await admin.query("SELECT * FROM trailmind_app.apple_accounts")).rows);
     for (const secret of ["subject-a", "refresh-2"]) assert.equal(stored.includes(secret), false);
