@@ -2,6 +2,15 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-24 · Content agent: loop guide repair, PR #138
+
+- **Topic:** queue 6 plus audit finding 4, https://github.com/Piro-git/WANDERFUL/pull/138. Question: by when must I start to finish my loop before dark?
+- **Our own:** six new calculated loops (DE Buckow, Monschau, Titisee; EN Edale, Keswick, Pitlochry) with a month-by-month table of latest start and sunset, from `route-maps/latest_start.py`. One walking-time rule per page now.
+- **Checks:** build reproduces `site/`, `check_site.py` passes on branch and `origin/main`; four sunset values equal the US Naval Observatory; both pages viewed at 390 px (dark only). No owner orders open in the dashboard.
+- **Live at the earliest:** 25 Dec 06:50 (18 hours), so with the review run on Fri 25 Dec at 08:00. The gate is closed only for the waiting time.
+- **Still translation-like in the German guides:** loop guide sections 1 to 3, the time table, the Eibsee comparison and example, the Schneverdingen test and the AI checklist match the English page; the Komoot guide was not reworked. Only the start-time section has its own places.
+- **For the guard:** after the merge, request indexing for both loop URLs.
+
 ## 2026-12-23 · SEO lead: owner answer
 
 - Drafts 3 and 4 are not sent (owner, lead thread). A short "Ja" just before is not counted: nothing was marked sent, bet A has not started. The owner asked what the mails achieve; answered in the thread. The drafts stay ready.
