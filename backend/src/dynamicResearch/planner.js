@@ -624,7 +624,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     if(trailwayTried||!deps.trailways||!deps.route||deps.callBudget||request.intent.activityType!=='hiking'||
       request.intent.routeType!=='pointToPoint'||!request.end||!prefersTrailWays(request)||
       request.understanding?.namedTrails?.length||(original.accepted
-        ?!['geoapify','openrouteservice'].includes(original.geometryProvider)||
+        // openrouteservice already prefers signposted trails. Extra forks led it
+        // off them: 61 instead of 78% of eleven measured tours.
+        ?original.geometryProvider!=='geoapify'||
           limits.routes-counts.routes<=CIRCUIT_LIMITS.reservedRouteCalls||!original.path?.points?.coordinates
         :original.reasonCode!=='excessive_backtracking'||counts.routes>=limits.routes))return null;
     trailwayTried=true;
@@ -963,8 +965,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     for(const ids of proposals) {
       if(counts.routes>=limits.routes)break;
       routeKeys.add(JSON.stringify(ids));
-      const {measured,selected}=await measureWishRepair(ids,{reserveCandidate,onCandidate:()=>{}});
+      let {measured,selected}=await measureWishRepair(ids,{reserveCandidate,onCandidate:()=>{}});
       if(measured?.accepted!==true)continue;
+      // Without the model the highlights still deserve trails between them.
+      try{measured=await followTrails(measured,selected,reserveCandidate,()=>{})??measured;}
+      catch {active();}
       const coverage=wishCoverageFor(selected,measured);
       const routeId=`measured-${counts.routes}`,finalIds=selected.map(p=>p.id);
       const inspectedPlaces=[...selected,...[...consideredIds].filter(id=>!finalIds.includes(id)).slice(-(10-selected.length)).map(id=>places.get(id))];

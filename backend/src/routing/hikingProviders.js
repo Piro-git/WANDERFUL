@@ -13,7 +13,9 @@ export const routingName = (id = 'graphhopper') => Object.hasOwn(routingNames,id
 // Selection is server-owned. Old clients and non-hiking profiles keep their original
 // provider. No silent retries with a second recipient or stitching across services.
 export function hikingProviderFor({env, request, provider, fetchImpl = fetch, callBudget, onPrivateReplay}) {
-  const id = env.DYNAMIC_HIKING_PROVIDER || 'graphhopper';
+  // Loops may use another service: their turns are planned for Geoapify's costs.
+  const id = (request?.intent?.routeType === 'loop' && env.DYNAMIC_HIKING_LOOP_PROVIDER) ||
+    env.DYNAMIC_HIKING_PROVIDER || 'graphhopper';
   if (id === 'graphhopper' || callBudget || onPrivateReplay || request?.intent?.activityType !== 'hiking' ||
       !request.clientFeatures?.includes('hiking_providers') ||
       request.understanding?.companions?.some(c => c === 'wheelchair' || c === 'stroller')) return provider;
@@ -90,7 +92,9 @@ function maneuver(text, distance, seconds, interval, sign, name) {
 // coarse and never infer minor roads or access from missing data.
 const orsSurface = {1:'paved',2:'unpaved',3:'asphalt',4:'concrete',6:'metal',7:'wood',8:'compacted',
   10:'gravel',11:'dirt',12:'ground',13:'ice',14:'paving_stones',15:'sand',17:'grass',18:'grass_paver'};
-const orsWay = {2:'road',3:'road',4:'path',5:'track',6:'cycleway',7:'footway',8:'steps'};
+// Code 1 is a state road. The foot profile never enters a motorway, so on a hike
+// it is a primary or trunk road, often just the few metres to cross it.
+const orsWay = {1:'primary',2:'road',3:'road',4:'path',5:'track',6:'cycleway',7:'footway',8:'steps'};
 const orsSigns = [-2,2,-3,3,-1,1,0,6,-6,-98,4,0,-7,7];
 function intervals(rows, last, translate) {
   const result = [];
@@ -105,11 +109,22 @@ function intervals(rows, last, translate) {
   return result;
 }
 
+// openrouteservice walks 5 km/h whatever the climb: one hour for 4.8 km with
+// 440 m of ascent. Use the formula of hiking signposts (DIN 33466) instead:
+// 4 km/h, 300 m up or 500 m down an hour, and half of the shorter of both times.
+function hikingSeconds(meters, up, down) {
+  const flat = meters/4000, climb = up/300+down/500;
+  return (Math.max(flat,climb)+Math.min(flat,climb)/2)*3600;
+}
+
 function readORS({geometry,properties:p}, count,shapingIndices=[]) {
   const coords = geometry.coordinates, indexes = p.way_points;
   check(geometry.type === 'LineString' && indexes.length === count && indexes[0] === 0 &&
     indexes.at(-1) === coords.length - 1 && p.segments.length === count - 1 &&
     indexes.every((n,i) => Number.isInteger(n) && (!i || n > indexes[i-1])));
+  check([p.summary.distance,p.summary.duration,p.ascent,p.descent].every(n => Number.isFinite(n) && n >= 0));
+  const walking = hikingSeconds(p.summary.distance,p.ascent,p.descent);
+  const pace = p.summary.duration ? walking/p.summary.duration : 1;
   const instructions = [];
   for (const [i,segment] of p.segments.entries()) {
     let previous = indexes[i];
@@ -122,7 +137,7 @@ function readORS({geometry,properties:p}, count,shapingIndices=[]) {
         check(a===b&&step.distance===0&&step.duration===0);
         continue;
       }
-      instructions.push(maneuver(step.instruction, step.distance, step.duration, [a,b], sign, step.name));
+      instructions.push(maneuver(step.instruction, step.distance, step.duration*pace, [a,b], sign, step.name));
     }
     check(previous === indexes[i+1]);
   }
@@ -130,14 +145,14 @@ function readORS({geometry,properties:p}, count,shapingIndices=[]) {
   const details = {
     surface: intervals(p.extras?.surface?.values, last, code => orsSurface[code]),
     road_class: intervals(p.extras?.waytype?.values, last, code => {
-      // State roads may include motorways or trunk roads. Do not waive access checks.
-      if (code === 1 || code === 10) throw routeError('route_not_found');
+      // A way under construction may be closed.
+      if (code === 10) throw routeError('route_not_found');
       return orsWay[code];
     }),
     hike_rating: intervals(p.extras?.traildifficulty?.values, last, n => n >= 1 && n <= 6 ? n : undefined)
   };
   return {points:line(coords), snapped_waypoints:line(indexes.map(i => coords[i])),
-    distance:p.summary.distance, time:milliseconds(p.summary.duration), ascend:p.ascent, descend:p.descent,
+    distance:p.summary.distance, time:milliseconds(walking), ascend:p.ascent, descend:p.descent,
     instructions, details};
 }
 

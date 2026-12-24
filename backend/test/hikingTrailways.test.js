@@ -98,10 +98,11 @@ const drawn=ids=>ids.map(id=>[at(id).longitude,at(id).latitude]);
 const straight=route(drawn([1,2,3]),[[0,2,'secondary']],{distanceMeters:8000,durationSeconds:7000});
 const trails=route(drawn([1,4,5,2,6,3]),[[0,5,'path']],{distanceMeters:8400,durationSeconds:7400});
 const forks=[4,6].map((n,leg)=>({leg,place:circuitShapingPlaces([{access:{routingTargets:[fork(n)]}}],'hiking')[0]}));
-async function plan({first=straight,trial=trails,lookup=async()=>({forks}),change={},forest,limits=DYNAMIC_LIMITS}={}) {
+async function plan({first=straight,trial=trails,lookup=async()=>({forks}),change={},forest,limits=DYNAMIC_LIMITS,model=true}={}) {
   const seen={routed:[],asked:[],options:[]};
   const result=await planDynamicResearch({...request,...change},{
-    interact:async()=>({steps:[{type:'function_call',name:'route_itinerary',id:'r',arguments:{placeIds:[stop.id],requiredPlaceIds:[stop.id]}}]}),
+    applicationFallback:!model,
+    interact:async()=>model?({steps:[{type:'function_call',name:'route_itinerary',id:'r',arguments:{placeIds:[stop.id],requiredPlaceIds:[stop.id]}}]}):({steps:[]}),
     search:async()=>[stop],
     access:async()=>[{placeId:stop.id,state:'unknown',reason:'connection_not_documented',evidence:[],target:null,routingTargets:[]}],
     ...(forest?{localForest:true,forestLookup:async(paths,{localOnly})=>localOnly?forest.slice(0,paths.length):null}:{}),
@@ -153,4 +154,21 @@ test('a route refused only for walking the same way twice is rescued by trails',
   assert.deepEqual(result.places.map(p=>p.id),[stop.id]);
   const other=await plan({first:{...first,reasonCode:'excessive_detour'}}).catch(error=>error);
   assert.ok(other instanceof Error);
+});
+test('the fallback without a model joins its highlights along trails too',async()=>{
+  const {seen,result}=await plan({model:false});
+  assert.equal(result.plannerSource,'application_selection');
+  assert.deepEqual(seen.routed,[[stop.id],['osm:node:4',stop.id,'osm:node:6']]);
+  assert.deepEqual(result.path,trails.path);
+  assert.deepEqual(result.places.map(p=>p.id),[stop.id]);
+  for(const options of [{trial:Error('outage')},{lookup:async()=>{throw Error('offline');}}])
+    assert.deepEqual((await plan({...options,model:false})).result.path,straight.path);
+});
+test('openrouteservice follows signposted trails itself and gets no extra forks',async()=>{
+  for(const model of [true,false]) {
+    const first={...straight,geometryProvider:'openrouteservice'};
+    const {seen,result}=await plan({first,trial:{...trails,geometryProvider:'openrouteservice'},model});
+    assert.equal(seen.asked.length,0);
+    assert.deepEqual(result.path,straight.path);
+  }
 });
