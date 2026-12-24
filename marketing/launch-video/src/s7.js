@@ -3,7 +3,7 @@ import { hill } from './s2.js'
 
 // The measured elevation profile of the Seebensee loop, drawn as a landscape you can look along.
 export function scene7(root, D) {
-  const { V } = D, m = D.maps.loop_run, N = m.prof.length, lo = Math.min(...m.prof), hi = Math.max(...m.prof)
+  const { V, de, x, say, num } = D, m = D.maps.loop_run, N = m.prof.length, lo = Math.min(...m.prof), hi = Math.max(...m.prof)
   const X = km => 130 + km / m.km * 1660, Y = e => 905 - (e - lo) / (hi - lo) * 345, at = km => { const i = clamp(km / m.km * (N - 1), 0, N - 1), a = Math.floor(i); return lerp(m.prof[a], m.prof[Math.min(N - 1, a + 1)], i - a) }
   const P = m.prof.map((e, i) => [X(i / (N - 1) * m.km), Y(e)]), line = pathD([[-60, P[0][1] + 6], ...P, [1980, P.at(-1)[1] + 6]]), pl = polyline(P)
   const s = el(`<div class="scene" style="background:linear-gradient(#c4e8db,#e8f5ee 70%)"><svg class="full" viewBox="0 0 1920 1080"><defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c9e7b"/><stop offset="1" stop-color="#2c6849"/></linearGradient></defs>
@@ -18,13 +18,13 @@ export function scene7(root, D) {
       <g class="head"><circle r="17" fill="#fff" stroke="#1f2b25" stroke-width="7"/></g><g class="bud"></g></g>
     <g font-weight="800" font-size="27" fill="#fff" class="ax">${[0, 3, 6, 9, 12].map(q => `<path d="M${X(q)} 1008v14" stroke="#fff" stroke-width="4" stroke-linecap="round"/><text x="${X(q)}" y="1056" text-anchor="middle">${q ? q + ' km' : 'Start'}</text>`).join('')}</g></svg></div>`, root)
   const wipe = hill(s, root), bd = buddy($(s, '.bud'))
-  const h = typo(s, 'See the *lake,* the *hut* and the *climb*\nbefore you take a step.', { style: 'left:120px;top:78px;font-size:104px', times: [V('See'), V('the', 3), V('lake,'), V('the', 4), V('hut,'), V('and'), V('the', 5), V('climb', 1), V('before'), V('you', 8), V('take'), V('a', 2), V('step.')] })
+  const h = typo(s, x('See the *lake,* the *hut* and the *climb*\nbefore you take a step.', 'Sieh den *See,* die *Hütte* und den *Anstieg,*\nbevor du losgehst.'), { style: `left:120px;top:78px;font-size:${x(104, 86)}px`, times: de ? say('Sieh den See, die Hütte und den Anstieg, bevor du losgehst.', 49.4) : [V('See'), V('the', 3), V('lake,'), V('the', 4), V('hut,'), V('and'), V('the', 5), V('climb', 1), V('before'), V('you', 8), V('take'), V('a', 2), V('step.')] })
   const tag = (html, x, y) => ({ n: el(`<div class="tag" style="font-size:36px;padding:7px 24px 10px">${html}</div>`, s), x, y })
-  const lakeT = tag(`<svg width="34" height="34" viewBox="0 0 24 24"><path d="M2 9q3-3 6 0t6 0 8 0M2 15q3-3 6 0t6 0 8 0" fill="none" stroke="#2d8fc0" stroke-width="3" stroke-linecap="round"/></svg>Seebensee <span style="color:${C.ink2};font-weight:800">km 4.8</span>`, X(4.8), Y(at(4.8)) - 74)
-  const hutT = tag(`<svg width="34" height="34" viewBox="0 0 24 24"><path d="M3 12 12 4l9 8M5.5 10.5V20h13v-9.5" fill="#c0643c" stroke="#1f2b25" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>Coburger Hütte <span style="color:${C.ink2};font-weight:800">km 6.1</span>`, X(6.15) + 10, Y(hi) - 116)
-  const upT = tag(`${icon(D.icons, 'ascent', 38)}621 m of climb`, X(8.35) + 30, Y(1790))
+  const lakeT = tag(`<svg width="34" height="34" viewBox="0 0 24 24"><path d="M2 9q3-3 6 0t6 0 8 0M2 15q3-3 6 0t6 0 8 0" fill="none" stroke="#2d8fc0" stroke-width="3" stroke-linecap="round"/></svg>Seebensee <span style="color:${C.ink2};font-weight:800">km ${num(4.8)}</span>`, X(4.8), Y(at(4.8)) - 74)
+  const hutT = tag(`<svg width="34" height="34" viewBox="0 0 24 24"><path d="M3 12 12 4l9 8M5.5 10.5V20h13v-9.5" fill="#c0643c" stroke="#1f2b25" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>Coburger Hütte <span style="color:${C.ink2};font-weight:800">km ${num(6.1)}</span>`, X(6.15) + 10, Y(hi) - 116)
+  const upT = tag(`${icon(D.icons, 'ascent', 38)}${x('621 m of climb', '621 Höhenmeter')}`, X(8.35) + 30, Y(1790))
   const name = el(`<div class="abs" style="left:1500px;top:470px;text-align:center"></div>`, s)
-  const info = el(`<div class="pill" style="font-size:33px;padding:10px 30px 13px;left:120px;top:330px;transform-origin:0 50%">${icon(D.icons, 'loop', 36)}Seebensee Loop <span style="color:${C.ink2};font-weight:800">12.6 km</span></div>`, s); name.remove()
+  const info = el(`<div class="pill" style="font-size:33px;padding:10px 30px 13px;left:120px;top:330px;transform-origin:0 50%">${icon(D.icons, 'loop', 36)}${x('Seebensee Loop', 'Seebensee-Runde')} <span style="color:${C.ink2};font-weight:800">${num(12.6)} km</span></div>`, s); name.remove()
   const T0 = 49.16
   return t => {
     show(s, t > T0 && t < 55.75); if (t <= T0 || t >= 55.75) return

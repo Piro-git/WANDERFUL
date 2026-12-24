@@ -6,7 +6,7 @@ import { PH } from './s3.js'
 export const PR = { x: 1262, y: 59, s: 1.1 } // phone on the right
 
 export async function scene5(root, D) {
-  const { V } = D
+  const { V, de, x, say, num } = D
   const s = el(`<div class="scene" style="background:${C.mint}"><svg class="full" viewBox="0 0 1920 1080"><path d="${D.contours}" fill="none" stroke="#2f6e4c" stroke-opacity=".10" stroke-width="2"/></svg></div>`, root)
   const dev = device(s), det = detailScreen(dev, D)
   const w = el(`<div class="scene" style="background:linear-gradient(#bfe6da,#e2f3ea 62%)"><svg class="full sky" viewBox="0 0 1920 1080"><g class="sun"><circle r="74" fill="#ffd66b" stroke="#1f2b25" stroke-width="7"/></g><g class="c1"><path d="M0 60q0-34 40-34 12-24 47-20 34-5 45 24 25 5 25 30Z" fill="#fff" stroke="#1f2b25" stroke-width="5.5" stroke-linejoin="round"/></g><g class="c2"><path d="M0 60q0-34 40-34 12-24 47-20 34-5 45 24 25 5 25 30Z" fill="#fff" stroke="#1f2b25" stroke-width="6" stroke-linejoin="round" transform="scale(.8)"/></g></svg><canvas class="abs" style="width:1920px;height:1080px"></canvas><svg class="full ov" viewBox="0 0 1920 1080"><g class="pin"></g></svg></div>`, root)
@@ -14,19 +14,19 @@ export async function scene5(root, D) {
   const canvas = $(w, 'canvas'), scale = +(new URLSearchParams(location.search).get('scale') ?? 1)
   const T = await makeTerrain(canvas, { w: 1920, h: 1080, dpr: scale }); canvas.style.width = '1920px'; canvas.style.height = '1080px'
   const bd = buddy($(w, '.pin'))
-  const lakeTag = el(`<div class="tag" style="color:#2d6f9c">Eibsee</div>`, w), topTag = el(`<div class="tag"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 4 22 20H2Z" fill="#8a7358" stroke="#1f2b25" stroke-width="2.4" stroke-linejoin="round"/></svg>Zugspitze <span style="color:${C.ink2};font-weight:800">2,962 m</span></div>`, w)
-  const c1 = typo(w, 'A real routing engine\ndraws the line.', { cls: 'ot', style: 'left:90px;top:70px;font-size:118px', times: [V('a', 1), V('real', 1), V('routing'), V('engine'), V('draws'), V('the', 2), V('line.')] })
-  const c2 = typo(w, 'On paths that actually exist.', { cls: 'ot', style: 'left:80px;top:896px;font-size:108px', times: [V('On', 1), V('paths'), V('that', 1), V('actually'), V('exist.')] })
-  const attr = el(`<div class="foot" style="right:28px;bottom:18px;font-size:20px;color:${C.ink};background:rgba(255,255,255,.72);padding:5px 14px;border-radius:12px">© OpenStreetMap contributors · Terrain: Austria DGM, EU-DEM · example route</div>`, w)
+  const lakeTag = el(`<div class="tag" style="color:#2d6f9c">Eibsee</div>`, w), topTag = el(`<div class="tag"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 4 22 20H2Z" fill="#8a7358" stroke="#1f2b25" stroke-width="2.4" stroke-linejoin="round"/></svg>Zugspitze <span style="color:${C.ink2};font-weight:800">${num(2962, 0)} m</span></div>`, w)
+  const c1 = typo(w, x('A real routing engine\ndraws the line.', 'Eine echte Routing-Engine\nzeichnet die Linie.'), { cls: 'ot', style: 'left:90px;top:70px;font-size:118px', times: de ? say('Eine echte Routing-Engine zeichnet die Linie.', 38.4) : [V('a', 1), V('real', 1), V('routing'), V('engine'), V('draws'), V('the', 2), V('line.')] })
+  const c2 = typo(w, x('On paths that actually exist.', 'Auf Wegen, die es wirklich gibt.'), { cls: 'ot', style: `left:80px;top:${x(896, 878)}px;font-size:108px`, times: de ? say('Auf Wegen, die es wirklich gibt.', 41) : [V('On', 1), V('paths'), V('that', 1), V('actually'), V('exist.')] })
+  const attr = el(`<div class="foot" style="right:28px;bottom:18px;font-size:20px;color:${C.ink};background:rgba(255,255,255,.72);padding:5px 14px;border-radius:12px">${x('© OpenStreetMap contributors · Terrain: Austria DGM, EU-DEM · example route', '© OpenStreetMap-Mitwirkende · Gelände: DGM Österreich, EU-DEM · Beispielroute')}</div>`, w)
   // stats
-  const h = typo(s, 'Right *inside* what\nyou asked for.', { style: 'left:120px;top:764px;font-size:112px', times: [V('Right'), V('inside'), V('what', 1), V('you', 7), V('asked'), V('for.', 1)] })
+  const h = typo(s, x('Right *inside* what\nyou asked for.', '*Genau* das,\nwas du wolltest.'), { style: 'left:120px;top:764px;font-size:112px', times: de ? say('Genau das, was du wolltest.', 47.2) : [V('Right'), V('inside'), V('what', 1), V('you', 7), V('asked'), V('for.', 1)] })
   const meter = (top, big, lo, hi, a, b, val, ask, unit) => { const X = v => (v - lo) / (hi - lo) * 1000
     const n = el(`<div class="abs" style="left:120px;top:${top}px;width:1040px"><div class="num" style="font-weight:900;font-size:172px;letter-spacing:-.04em;line-height:1;white-space:nowrap"><span class="v">0</span><span style="font-size:84px;letter-spacing:-.02em"> ${unit}</span></div>
       <svg width="1000" height="96" viewBox="0 0 1000 96" style="margin-top:16px"><rect x="0" y="30" width="1000" height="26" rx="13" fill="#fff" stroke="${C.ink}" stroke-width="4"/><g class="bd"><rect x="${X(a)}" y="30" width="${X(b) - X(a)}" height="26" rx="${a <= lo ? 13 : 5}" fill="${C.meadow}" stroke="${C.ink}" stroke-width="4"/></g><text x="${X((a + b) / 2)}" y="102" text-anchor="middle" font-size="30" font-weight="800" fill="${C.leaf}">${ask}</text><g class="mk"><circle r="25" fill="${C.sun}" stroke="${C.ink}" stroke-width="5"/><path class="ck" pathLength="1" d="M-10 1 -3 8 11 -8" fill="none" stroke="${C.ink}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg></div>`, s)
     return { n, draw(t, at, d, fmt) { const f = k(t, at, d, E.io2), a0 = spring(t, at - .12, 2, .62); set(n, { y: (1 - a0) * 70, o: k(t, at - .12, .15) }); set($(n, '.v'), { text: fmt(val * f) }); const p = k(t, at + .05, d, E.io3), m = k(t, at + d, .3, E.io2)
       set($(n, '.mk'), { at: { transform: `translate(${X(lerp(lo, val, p)).toFixed(1)} 43) scale(${(1 + .35 * pulse(t, at + d, .35)).toFixed(3)})` } }); set($(n, '.ck'), { at: { 'stroke-dasharray': '1 1.2', 'stroke-dashoffset': 1 - m, visibility: m > 0 ? 'visible' : 'hidden' } }) } } }
-  const m1 = meter(76, '', 5, 11, 7, 9, 7.3, 'you asked for 7–9 km', 'km'), m2 = meter(400, '', 0, 220, 0, 150, 99, 'you asked for less than 150 m', 'm')
-  const loop = el(`<div class="pill" style="font-size:46px;padding:12px 34px 15px;background:${C.sun};transform-origin:0 50%">${icon(D.icons, 'loop', 50)}Loop</div>`, s)
+  const m1 = meter(76, '', 5, 11, 7, 9, 7.3, x('you asked for 7–9 km', 'dein Wunsch: 7–9 km'), 'km'), m2 = meter(400, '', 0, 220, 0, 150, 99, x('you asked for less than 150 m', 'dein Wunsch: unter 150 m'), 'm')
+  const loop = el(`<div class="pill" style="font-size:46px;padding:12px 34px 15px;background:${C.sun};transform-origin:0 50%">${icon(D.icons, 'loop', 50)}${x('Loop', 'Rundtour')}</div>`, s)
   // camera: high over the lake, then down and around it until the Zugspitze stands behind
   const lk = D.lk = T.meta.places.find(p => p.t === 'Eibsee'), LP = [(lk.x - .5) * T.M, 0, (lk.y - .5) * T.M]
   const cam = t => { const f = clamp((t - 38) / 6), e = E.io2(f), az = lerp(-58, -4, e) * Math.PI / 180, r = keys(t, [[38, 4.5], [40.6, 3.4], [44, 4.45]]), y = keys(t, [[38, 4.3], [40.9, 1.75], [44, 1.62]])
@@ -59,7 +59,7 @@ export async function scene5(root, D) {
       const out = k(t, 49.3, .8, E.in3)
       dev.place(PR.x + (1 - a) * 420, PR.y + (1 - a) * 160, PR.s * lerp(1.35, 1, a), { o: k(t, 43.05, .3) }); show(det.s, true)
       det.draw(t, { f: 1, stats: [spring(t, 43.55, 2.2, .55), spring(t, 43.7, 2.2, .55), spring(t, 43.85, 2.2, .55)], km: 7.3 * k(t, S1, .95, E.io2), up: 99 * k(t, S2, .8, E.io2), scroll: 232 * k(t, 47.5, 1.1, E.io3), press: 0 })
-      m1.draw(t, S1, .95, v => v.toFixed(1)); m2.draw(t, S2, .8, v => Math.round(v).toString()); h.draw(t, 60)
+      m1.draw(t, S1, .95, v => num(v)); m2.draw(t, S2, .8, v => Math.round(v).toString()); h.draw(t, 60)
       const lp = spring(t, S3 + .75, 2.3, .5); set(loop, { x: 850, y: 120, s: lp, o: lp > .01 ? 1 : 0, r: 3 })
       void out
     }

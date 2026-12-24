@@ -1,10 +1,11 @@
 """Mix narration, the spoken request, the edited music bed and synthesised effects.
-python tools/mix_audio.py  ->  out/mix.wav   (timings come from src/timing.json)"""
-import json, os
+python tools/mix_audio.py     ->  out/mix.wav      (timings come from src/timing.json)
+python tools/mix_audio.py de  ->  out/mix.de.wav   (src/timing.de.json, narration.de.mp3, user.de.mp3)"""
+import json, os, subprocess, sys
 import numpy as np, librosa, soundfile as sf
 from scipy.signal import butter, sosfilt, sosfiltfilt
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SR = 48000
-T = json.load(open(os.path.join(ROOT, 'src/timing.json'))); END = T['end']; N = int(END * SR); BAR, DROP = T['bar'], T['drop']
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SR = 48000; X_ = '.de' if sys.argv[1:] == ['de'] else ''
+T = json.load(open(os.path.join(ROOT, f'src/timing{X_}.json'))); END = T['end']; N = int(END * SR); BAR, DROP = T['bar'], T['drop']
 rng = np.random.default_rng(4)
 def load(f, mono): y, _ = librosa.load(os.path.join(ROOT, 'audio', f), sr=SR, mono=mono); return y if mono else np.atleast_2d(y)
 def bus(): return np.zeros((2, N + SR * 4), np.float32)
@@ -24,9 +25,13 @@ def comp(y, th=-22, ratio=2.6):
     e = np.sqrt(np.maximum(sosfiltfilt(butter(1, 14, fs=SR, output='sos'), y ** 2), 1e-9)); l = 20 * np.log10(e); return y * db(-np.maximum(0, l - th) * (1 - 1 / ratio))
 def voice(y, target):
     y = filt(y, 75, 'highpass'); y = y + .18 * filt(y, 3200, 'highpass'); y = comp(y); a = np.abs(y); return y * db(target) / np.sqrt(np.mean(y[a > .02] ** 2))
-nar = voice(load('narration.mp3', True), -16.5); usr = voice(load('user.mp3', True), -17.5); vo = bus()
-for a, z, at in T['segments']: put(vo, fade(nar[int(a * SR):int(z * SR)], .008, .03), at)
-put(vo, fade(usr, .005, .05), T['userAt'])
+def tempo(y, q):  # pitch-preserving speed change
+    if q == 1: return y
+    return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', f'atempo={q}', '-f', 'f32le', '-'], input=y.astype(np.float32).tobytes(), capture_output=True, check=True).stdout, np.float32)
+nar = voice(load(f'narration{X_}.mp3', True), -16.5); usr = voice(load(f'user{X_}.mp3', True), -17.5); vo = bus()
+for a, z, at, *q in T['segments']: put(vo, fade(tempo(nar[int(a * SR):int(z * SR)], q[0] if q else 1), .008, .03), at)
+for a, z, at, q in T.get('userSegments', []): put(vo, fade(tempo(usr[int(a * SR):int(z * SR)], q), .005, .03), at)
+if 'userSegments' not in T: put(vo, fade(usr, .005, .05), T['userAt'])
 
 # music: intro, build, sixteen bars of groove, calm bars, last groove and a ringing final chord
 src = load('music.mp3', False); src = src if src.shape[0] == 2 else np.repeat(src, 2, 0); D = 38.60; X = .03
@@ -64,7 +69,7 @@ def thud(at, g=.4, f=62, d=.5): x = tt(d); put(fx, np.sin(2 * np.pi * np.cumsum(
 def shimmer(at, n=9, span=.7, g=.028, up=True):
     sc = [587.33, 739.99, 880, 987.77, 1174.66, 1479.98, 1760, 1975.5, 2349.3, 2959.96]
     for i in range(n): bell(at + i / n * span, sc[(i if up else n - 1 - i) % len(sc)], g, 1.4, rng.uniform(-.7, .7))
-W = {}; [W.setdefault(w.strip('.,?').lower(), []).append(a) for w, a, _ in T['words']]
+W = T.get('cues', {}); [W.setdefault(w.strip('.,?').lower(), []).append(a) for w, a, _ in T['words'] if 'cues' not in T]
 whoosh(.42, .5, .10); thud(.80, .20, 80)
 for i in range(4): tick(1.02 + i * .16, .05, .4, 2200); whoosh(1.0 + i * .16, .16, .035, (1500, 4200), (.2, .5))
 whoosh(2.0, .55, .13, (500, 3200)); pop(2.62, .10, 440, .3)
@@ -87,7 +92,7 @@ thud(DROP, .62, 46, 1.3); put(fx, filt(rng.standard_normal(int(1.6 * SR)), 5200,
 thud(DROP + .74, .22, 85, .3); pop(DROP + .84, .10, 560)
 whoosh(26.9, 1.15, .18, (2400, 260), (.5, -.5)); pop(29.86, .20, 700, -.4); bell(29.90, 880, .06, .8, -.4); bell(29.98, 1174.66, .06, .9, -.4)
 for i in range(4): pop(35.45 + i * .09, .09, 520 + 70 * i, .2)
-whoosh(35.7, .6, .10); 
+whoosh(35.7, .6, .10);
 for a, f in ((36.55, 880), (37.15, 987.77)): bell(a, f, .05, .7, -.4)
 whoosh(37.9, 1.05, .26, (140, 2800), (-.5, .2), .55); thud(38.5, .22, 52, .8); shimmer(38.6, 12, 1.5, .020)
 line = W['draws'][0] - .1
@@ -100,12 +105,12 @@ for w0, d in ((W['7'][0] - .02, .95), (W['99'][0] - .05, .8)):
 pop(W['right'][0] + .75, .11, 500, .1); whoosh(47.5, .7, .05, (600, 2200), (.4, .6)); whoosh(49.1, .85, .18, (170, 1700))
 for w, f, p in ((W['lake'][0], 520, -.1), (W['hut'][0], 600, 0), (W['climb'][1], 460, .2)): pop(w, .14, f, p)
 bell(W['lake'][0], 987.77, .035); bell(W['hut'][0], 1174.66, .035); bell(W['climb'][1], 880, .035)
-for w, p in (('hike', -.5), ('run', 0), ('ride', .5)): whoosh(W[w][0] - .16, .3, .14, (400, 2600), (p, p), .7); thud(W[w][0] + .08, .30, 70, .3)
+for w, p in (('hike', -.5), ('run', 0), ('ride', .5)): whoosh(W[w][-1] - .16, .3, .14, (400, 2600), (p, p), .7); thud(W[w][-1] + .08, .30, 70, .3)
 whoosh(55.72, .55, .15, (300, 3000))
 for i in range(3): pop(W['three'][0] + .02 + i * .2, .10, 480 + 80 * i, -.4)
 whoosh(57.35, .7, .20, (260, 3000), (-.3, .5), .55); bell(57.95, 880, .04, 1, .4); whoosh(59.68, .95, .13, (150, 1200))
 whoosh(60.85, .45, .08); pop(61.08, .09, 420, .4); whoosh(W['says'][-1] - .05, .5, .07, (1800, 4200), (.2, .6)); whoosh(63.5, .55, .09, (1500, 300))
-for i in range(3): pop(66.12 + i * .16, .11, 480 + 90 * i, -.5 + .5 * i)
+for i in range(3): pop(T.get('facts', 66.12) + i * .16, .11, 480 + 90 * i, -.5 + .5 * i)
 whoosh(67.9, .85, .16, (170, 1800)); thud(b(20), .34, 50, .9); shimmer(W['wanderful'][-1] - .1, 9, .5, .022); thud(69.30, .16, 85, .3)
 pop(72.32, .14, 520, -.4); pop(72.62, .08, 640, -.1); thud(b(23), .50, 46, 1.4); shimmer(b(23), 10, .8, .026); thud(b(23) + .64, .18, 85, .3)
 
@@ -116,7 +121,7 @@ m = pyln.Meter(SR); g = -14.5 - m.integrated_loudness(mix.T); mix *= db(g)
 c = db(-1.3); pk = np.abs(librosa.resample(mix, orig_sr=SR, target_sr=SR * 2)).reshape(2, -1, 2).max((0, 2)); L = int(.004 * SR)
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
 gr = uniform_filter1d(minimum_filter1d(np.minimum(1, c / np.maximum(pk, 1e-9)), 2 * L + 1), 2 * L + 1); mix = mix * gr; mix[:, -int(.35 * SR):] *= np.linspace(1, 0, int(.35 * SR)) ** 1.5
-os.makedirs(os.path.join(ROOT, 'out'), exist_ok=True); sf.write(os.path.join(ROOT, 'out/mix.wav'), mix.T, SR, subtype='PCM_24')
+os.makedirs(os.path.join(ROOT, 'out'), exist_ok=True); sf.write(os.path.join(ROOT, f'out/mix{X_}.wav'), mix.T, SR, subtype='PCM_24')
 print('gain %.1f dB  loudness %.1f LUFS  peak %.2f dBFS  max limiting %.1f dB' % (g, m.integrated_loudness(mix.T), 20 * np.log10(np.abs(mix).max()), 20 * np.log10(gr.min())))
 seg = lambda x, a, z: 10 * np.log10(np.mean(x[:, int(a * SR):int(z * SR)] ** 2) + 1e-12)
 for a, z in ((.3, 3.8), (9, 14), (18.2, 22.6), (25.2, 27.8), (30.2, 35.4), (38.6, 43), (49.6, 53.4), (61, 66.5), (68.5, 72)): print(f'{a:5.1f}-{z:5.1f}  voice {seg(vo, a, z):6.1f}  music {seg(mus, a, z):6.1f}  fx {seg(fx, a, z):6.1f}')
