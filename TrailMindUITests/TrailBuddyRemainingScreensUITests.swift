@@ -144,6 +144,45 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         }
     }
 
+    @MainActor func testOptionalAppleSignInCanBeSkippedInBothLanguages() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "onboarding-account", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let apple = app.descendants(matching: .any)["onboarding.account.apple"].firstMatch
+            let later = app.buttons["onboarding.secondary"]
+            XCTAssertTrue(apple.waitForExistence(timeout: 10))
+            XCTAssertTrue(apple.isHittable)
+            XCTAssertTrue(later.isHittable)
+            XCTAssertEqual(later.label, language == "de" ? "Später" : "Later")
+            later.tap()
+            XCTAssertTrue(app.buttons["onboarding.firstRoute.later"].waitForExistence(timeout: 8))
+            XCTAssertFalse(app.staticTexts["onboarding.account.error"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testSignedOutAccountDisablesDeletionAndExplainsSubscriptionInBothLanguages() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "account", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let apple = app.descendants(matching: .any)["account.apple.signIn"].firstMatch
+            XCTAssertTrue(apple.waitForExistence(timeout: 10))
+            XCTAssertTrue(apple.isHittable)
+            let delete = app.buttons["account.delete"]
+            XCTAssertTrue(delete.exists)
+            XCTAssertFalse(delete.isEnabled)
+            XCTAssertEqual(delete.label, language == "de" ? "Konto löschen" : "Delete account")
+            let warning = language == "de" ? "Das Löschen deines Kontos kündigt kein App-Store-Abonnement."
+                                           : "Deleting your account does not cancel an App Store subscription."
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", warning)).firstMatch.exists)
+            app.terminate()
+        }
+    }
+
     @MainActor func testProfileHidesAccountSectionWhileAccountsAreDisabled() {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailbuddy-review-screen", "profile", "-wanderful.interfaceLanguage", "en"]
