@@ -21,6 +21,7 @@ import {withMappedDifficulty} from './pathDifficulty.js';
 import {junctionSnapshot} from './junctionSnapshot.js';
 import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './access.js';
 import {createTrailwayLookup} from './trailways.js';
+import {createReturnLookup} from './loopReturns.js';
 import {createStageTownLookup} from './stageTowns.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
@@ -128,6 +129,8 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
   const route=createDynamicItineraryRouter({provider:hiking?withMappedDifficulty(selected,terrain):selected,onPrivateReplay});
   // Only the walking services accept the extra points of a trail way.
   const trailways=hiking&&selected!==provider?createTrailwayLookup({walks:walkArchive(terrain),archive}):undefined;
+  // Only openrouteservice follows a planned loop point by point for one request.
+  const loopReturns=hiking&&selected?.id==='openrouteservice'?createReturnLookup({walks:walkArchive(terrain)}):undefined;
   // Repair probes stitch GraphHopper-specific segments and must never cross providers.
   const repairs=selected===provider?{
     legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})
@@ -181,13 +184,14 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
       base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch})}:{}),
     ...(archive?{archivedNearby:archivedNearbyTargets(archive)}:{}),
     ...(trailways?{trailways}:{}),
+    ...(loopReturns?{loopReturns}:{}),
     ...(hiking?{stageTowns:createStageTownLookup({fetchImpl,userAgent})}:{}),
     ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,archive,walks:walkArchive(terrain),
       snapshot:junctionSnapshot(env.DYNAMIC_HIKING_JUNCTIONS_FILE)})}:{}),
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
     route,
-    routeCandidates:createDynamicCircuitRouter({route,...repairs}),
+    routeCandidates:createDynamicCircuitRouter({route,...repairs,...(loopReturns?{loopReturns}:{})}),
     // Measured variants from the same research; set to "disabled" to deliver the primary route only.
     routeVariants:env.DYNAMIC_RESEARCH_ROUTE_VARIANTS!=='disabled',
     // Opt-in: a route the application selects itself when the planning model cannot finish.

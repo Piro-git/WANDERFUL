@@ -114,7 +114,28 @@ function corridor(points,spacing) {
   }
   return anchors;
 }
-const CORRIDOR=Object.freeze({spacingMeters:3000,batch:3,parallel:4,maximumMeters:90000,radii:[4000,2500,1500]});
+export const CORRIDOR=Object.freeze({spacingMeters:3000,batch:3,parallel:4,maximumMeters:90000,radii:[4000,2500,1500]});
+
+function corridorReader(points) {
+  const anchors=corridor(points,CORRIDOR.spacingMeters),batches=[];
+  for(let i=0;i<anchors.length;i+=CORRIDOR.batch)batches.push(anchors.slice(i,i+CORRIDOR.batch));
+  // The first read also loads the shared index.
+  return async read=>{
+    const found=await read(batches[0]);
+    for(let i=1;i<batches.length;i+=CORRIDOR.parallel)
+      found.push(...(await Promise.all(batches.slice(i,i+CORRIDOR.parallel).map(read))).flat());
+    return found;
+  };
+}
+export async function corridorGraph(walks,points,{signal}={}) {
+  const readAll=corridorReader(points);
+  // A dense network can exceed the size limit. A narrower corridor may fit.
+  for(const radius of CORRIDOR.radii) {
+    const graph=walkGraph(await readAll(batch=>walks({anchors:batch,radius,signal})));
+    if(graph)return graph;
+  }
+  return null;
+}
 
 // Reads the walking network and the checked forks along one itinerary. Only
 // approximate map areas are requested, never the itinerary itself.
@@ -123,20 +144,9 @@ export function createTrailwayLookup({walks,archive}) {
   const forksNear=archivedForks(archive);
   return async({points,maximumSac,gentle},{signal}={})=>{
     if(points.slice(1).reduce((sum,p,i)=>sum+distanceMeters(points[i],p),0)>CORRIDOR.maximumMeters)return null;
-    const anchors=corridor(points,CORRIDOR.spacingMeters),batches=[];
-    for(let i=0;i<anchors.length;i+=CORRIDOR.batch)batches.push(anchors.slice(i,i+CORRIDOR.batch));
-    // The first read also loads the shared index.
-    const readAll=async read=>{
-      const found=await read(batches[0]);
-      for(let i=1;i<batches.length;i+=CORRIDOR.parallel)
-        found.push(...(await Promise.all(batches.slice(i,i+CORRIDOR.parallel).map(read))).flat());
-      return found;
-    };
-    const targets=readAll(batch=>forksNear(batch,{signal,radius:CORRIDOR.radii[0]}));
+    const targets=corridorReader(points)(batch=>forksNear(batch,{signal,radius:CORRIDOR.radii[0]}));
     targets.catch(()=>{});
-    let graph=null;
-    // A dense network can exceed the size limit. A narrower corridor may fit.
-    for(const radius of CORRIDOR.radii)graph??=walkGraph(await readAll(batch=>walks({anchors:batch,radius,signal})));
+    const graph=await corridorGraph(walks,points,{signal});
     if(!graph)return null;
     const known=new Map(circuitShapingPlaces([{access:{routingTargets:await targets}}],'hiking')
       .filter(p=>p.trailJunction).map(p=>[p.id,p]));

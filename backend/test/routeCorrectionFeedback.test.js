@@ -142,3 +142,19 @@ test('deletion-only loop correction is rejected before provider IO; a sourced re
  assert.equal(result.counts.avoidedRouteCalls,1);
  assert.deepEqual(result.places.map(p=>p.id),[f.places[1].id,f.places[3].id]);
 });
+
+test('a loop over the one remaining highlight is measured when another way back can be planned',async()=>{
+ const f=fixture(57.2,-4.7),asked=[];let turns=0;
+ const plain=createDynamicItineraryRouter({provider:{route:async input=>f.response(input.points)}});
+ const result=await planDynamicResearch(f.request,{search:async()=>f.places,route:plain,loopReturns:async()=>null,
+  routeCandidates:async({request,places},{reserveCandidate,onCandidate})=>{
+   asked.push(places.map(p=>p.id));assert.equal(reserveCandidate(places),true);
+   const measured=asked.length===1?{accepted:false,reasonCode:'waypoint_not_reached',unreachedPlaceIds:[places[0].id]}
+    :{...await plain({request,places:[f.places[2],f.places[1]]}),selectedPlaceIds:places.map(p=>p.id),stopVisits:[{placeId:places[0].id,targetKind:'poi',targetReached:true,poiVisitConfirmed:false}]};
+   onCandidate(places,measured);return measured;
+  },interact:async()=>({steps:[call(`turn${++turns}`,'route_itinerary',{placeIds:(turns===1?f.places.slice(0,2):[f.places[1]]).map(p=>p.id)})]})},
+  {limits:{...DYNAMIC_LIMITS,routes:2}});
+ assert.equal(result.accepted,true);
+ assert.deepEqual(asked,[[f.places[0].id,f.places[1].id],[f.places[1].id]]);
+ assert.equal(result.counts.avoidedRouteCalls??0,0);
+});

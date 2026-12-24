@@ -1,3 +1,5 @@
+import {MAX_LOOP_PINS} from '../routing/hikingProviders.js';
+
 // Request-local walking network from published map tiles. It only decides which
 // turns are worth a routing call. Lengths, geometry and access always come from
 // the router, and nothing here is shown to the user.
@@ -14,7 +16,9 @@ export const sacScale=kind=>kind>STEPS?kind-3:null;
 const TRUST=[1,0.6,1.4];
 // Way costs a few percent apart are a coin toss for this estimate.
 const TIE=0.9,CLOSE_CHECKS=24;
-export const WALK_LIMITS=Object.freeze({nodes:60000,edges:160000,turns:96,settled:6000000,startMeters:250});
+// Extra points that hold a router to the planned loop, in metres.
+const PINS=Object.freeze({every:500,shortest:30,aside:20});
+export const WALK_LIMITS=Object.freeze({nodes:130000,edges:180000,turns:96,settled:6000000,startMeters:250});
 
 export function walkGraph(tiles) {
   const index=new Map(),nodes=[],edges=[],seen=new Set();
@@ -166,8 +170,14 @@ function proposals(graph,anchor,turns,target) {
       const appeal=around.reduce((s,e)=>s+Math.min(e.meters,200)*(e.kind===TRAIL?1:0.3)*(1+e.wood),0);
       bins.set(bin,[...bins.get(bin)??[],{p,node,appeal}]);
     }
-    const chosen=[...bins.values()].flatMap(list=>list.sort((a,b)=>b.appeal-a.appeal||a.p.id.localeCompare(b.p.id))
-      .slice(0,2)).slice(0,WALK_LIMITS.turns);
+    // A city has far more ways than a forest. Compare fewer turns there, still
+    // from every direction, so that the budget lasts for all of them.
+    const fit=Math.floor(work.left*0.8/((WALK_LIMITS.settled-work.left)/2));
+    const sorted=[...bins].sort((x,y)=>x[0]-y[0]).map(([,list])=>list.sort((a,b)=>b.appeal-a.appeal||a.p.id.localeCompare(b.p.id)));
+    let chosen=sorted.flatMap(list=>list.slice(0,2)).slice(0,WALK_LIMITS.turns);
+    if(chosen.length>fit)chosen=sorted.map(list=>list[0]);
+    const step=Math.max(1,chosen.length/Math.max(1,fit));
+    chosen=chosen.filter((_,i)=>i===0||Math.floor(i/step)>Math.floor((i-1)/step));
     for(const a of chosen) {
       // Stop where even the way home would make the loop far too long.
       const trees=TRUST.map((t,r)=>reach(graph,[[a.node,0]],target*1.4*Math.max(1,t),work,t,{useful:(node,walked)=>
@@ -228,6 +238,44 @@ export function plausibleLoop({anchor,target,stops}) {
   return Boolean(loop)&&loop.cases[0].repeat<0.25;
 }
 
+// The connections of the three legs in walking order.
+function loopLegs(graph,{nodes:[a,b],start},target) {
+  const work={left:WALK_LIMITS.settled},limit=target*1.4;
+  const trees=[reach(graph,start,limit,work,1),reach(graph,[[a,0]],limit,work,1),reach(graph,start,limit,work,1,{home:true})];
+  return trees.includes(null)?[[],[],[]]:
+    [pathTo(graph,trees[0],a).reverse(),pathTo(graph,trees[1],b).reverse(),pathTo(graph,trees[2],b)];
+}
+// Points on a planned way about every 500 m. They let a router with other costs
+// than the plan keep its ways instead of walking back the way it came. Each point
+// lies in the middle of a nearly straight connection: there is nothing to turn
+// into, and the map tiles hold no shape for bent ones. Where every connection is
+// bent, a junction on the way stands in.
+export function pinsAlong(graph,path,most,every=PINS.every) {
+  const straight=[],junctions=[];
+  let at=0;
+  for(const [i,id] of path.entries()) {
+    const edge=graph.edges[id],next=graph.edges[path[i+1]],[p,q]=[edge.a,edge.b].map(n=>graph.nodes[n].coordinate);
+    const turn=(q.longitude-p.longitude+540)%360-180,chord=111195*Math.hypot(q.latitude-p.latitude,turn*Math.cos(p.latitude*Math.PI/180));
+    // How far a way of this length can leave the straight line.
+    const aside=Math.sqrt(Math.max(0,edge.meters**2-chord**2))/2;
+    if(edge.meters>=PINS.shortest&&aside<=PINS.aside)
+      straight.push({at:at+edge.meters/2,coordinate:{latitude:(p.latitude+q.latitude)/2,longitude:(p.longitude+turn/2+540)%360-180}});
+    at+=edge.meters;
+    if(next)junctions.push({at,coordinate:graph.nodes[[next.a,next.b].includes(edge.b)?edge.b:edge.a].coordinate});
+  }
+  const pins=[],count=Math.min(most,Math.ceil(at/every)-1),step=at/(count+1);
+  for(let k=1;k<=count;k++) {
+    const nearest=list=>list.filter(s=>Math.abs(s.at-k*step)<step/2).sort((x,y)=>Math.abs(x.at-k*step)-Math.abs(y.at-k*step))[0];
+    const best=nearest(straight)??nearest(junctions);
+    if(best)pins.push(best.coordinate);
+  }
+  return pins;
+}
+function loopPins(graph,legs) {
+  const meters=legs.flat().reduce((sum,id)=>sum+graph.edges[id].meters,0);
+  return legs.map(leg=>pinsAlong(graph,leg,MAX_LOOP_PINS,Math.max(PINS.every,meters/MAX_LOOP_PINS)));
+}
+
 // Up to three different loops, best first. Empty when the tiles do not reach a
 // sensible loop, so the caller can use its earlier estimate.
 export function walkingLoops({anchor,target,places,maximum=Infinity,gentle=false,maximumSac=2,forest=false,history=[]}) {
@@ -256,7 +304,7 @@ export function walkingLoops({anchor,target,places,maximum=Infinity,gentle=false
   const result=[];
   for(const {loop} of ranked) {
     if(result.some(other=>sharedPart(graph,loop,other)>0.5))continue;
-    result.push(loop);
+    result.push({...loop,pins:()=>loopPins(graph,loopLegs(graph,loop,target))});
     if(result.length===3)break;
   }
   return result;

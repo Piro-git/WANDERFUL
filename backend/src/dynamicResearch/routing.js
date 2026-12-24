@@ -78,6 +78,23 @@ function providerSnappedPoints(path,response,count) {
   return points.every(validCoordinate)?points:null;
 }
 
+// The pins shape the request only. The checks below see the start and the turns, as without them.
+function withLoopPins(points,legs) {
+  if(legs.length!==points.length-1)throw new TypeError('invalid_loop_pins');
+  const all=[points[0]],pins=[],stops=[];
+  for(const [i,leg] of legs.entries()) {
+    for(const pin of leg){pins.push(all.length);all.push(pin);}
+    stops.push(all.push(points[i+1])-1);
+  }
+  const chords=line=>line.slice(1).reduce((sum,p,i)=>sum+distanceMeters(line[i],p),0);
+  return pins.length?{points:all,pins,stops,share:1-chords(points)/Math.max(1,chords(all))}:null;
+}
+function withoutLoopPins(response,pins) {
+  const drop=new Set(pins);
+  return {...response,paths:response.paths.map(path=>({...path,snapped_waypoints:{...path.snapped_waypoints,
+    coordinates:path.snapped_waypoints.coordinates.filter((_,i)=>!drop.has(i))}}))};
+}
+
 // GraphHopper may also return the points it generated for a round trip. Only the start and
 // the return to it were requested, so only those snaps are checked against the start.
 function roundTripEvaluation(providerResponse,anchor) {
@@ -99,7 +116,10 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
   // insertedRoundTripMeters: internal to the circuit router's loop extension, the length of a
   // GraphHopper round trip stitched into this itinerary. Like a round trip request, that part is
   // exempt from the detour limit against the straight lines between the stops.
-  return async({request,places,roundTrip=null,insertedRoundTripMeters=0},{signal,hikingCorridor=false}={})=>{
+  // loopPins: internal to the circuit router, returns points of a planned loop for each leg.
+  // The detour limit then compares the route with the straight lines through these points.
+  // Only openrouteservice needs them, and it counts a request once whatever its points.
+  return async({request,places,roundTrip=null,insertedRoundTripMeters=0,loopPins=null},{signal,hikingCorridor=false}={})=>{
     const {intent}=request;
     // Extra points belong only to the internal hiking detour pass. The model
     // and client never exceed the stop limit of this request.
@@ -147,10 +167,16 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
         :{preferences:footRoutingPreferences(request)}),
       locale:request.locale??'en',includeElevation:true,includeInstructions:true,includePathDetails:['surface','road_class',...(intent.activityType==='biking'?BIKE_ROUTE_PATH_DETAILS:['hike_rating'])]});
     if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
+    const pinned=loopPins&&geometryProvider==='openrouteservice'?withLoopPins(points,loopPins()):null;
+    // Nobody asked for the turns and forks chosen here, so the hike does not announce them as reached.
+    const silent=geometryProvider==='graphhopper'?[]:pinned
+      ?[...pinned.pins,...shapingIndices.map(i=>pinned.stops[i])].map(i=>i-1).sort((a,b)=>a-b):shapingIndices;
     let providerResponse;
     try {
-      providerResponse=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true,...(extended&&shapingIndices.length?{shapingIndices}:{}),
+      providerResponse=await provider.route(pinned?validateRouteRequest({...routeRequest,points:pinned.points}):routeRequest,
+        {signal,unsimplifiedGeometry:true,...(silent.length?{shapingIndices:silent}:{}),
         retryDisconnectedEndpoints:intent.routeType==='pointToPoint'&&places.length===0&&routeRequest.profile==='foot'});
+      if(pinned)providerResponse=withoutLoopPins(providerResponse,pinned.pins);
     } catch (error) {
       // A provider-confirmed missing connection is itinerary feedback, not a service outage.
       // The state machine may ask the model for a distinct revision inside the same route budget.
@@ -187,8 +213,9 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     };
     // Statistics are disclosed only after validating real geometry, instructions and provenance.
     const evaluation=roundTrip?roundTripEvaluation(providerResponse,request.anchor):{providerResponse,waypoints:points};
+    const exempt=insertedRoundTripMeters||(path?.distance??0)*(pinned?.share??0);
     const quality=evaluateLLMRouteCandidateV1({intent:{...intent,targetDistanceKm:null},routeRequest,requestedWaypoints:evaluation.waypoints,
-      providerResponse:evaluation.providerResponse,maximumWaypointApproachMeters:100,...(insertedRoundTripMeters>0?{insertedRoundTripMeters}:{})},geometryProvider);
+      providerResponse:evaluation.providerResponse,maximumWaypointApproachMeters:100,...(exempt>0?{insertedRoundTripMeters:exempt}:{})},geometryProvider);
     if(!quality.accepted) {
       const failed=quality.failedWaypointIndex;
       const unreachedPlaceId=Number.isInteger(failed)&&failed>0&&failed<=places.length&&
