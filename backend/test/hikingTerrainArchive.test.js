@@ -162,7 +162,7 @@ test('walking loops foresee a detour around a climb and leave out rated paths',(
   assert.equal(loops([2,3,4],{edges:rated(6),maximumSac:3}).length>0,true);
 });
 
-test('a planned loop offers points on its own straight ways and none on bent ones',()=>{
+test('a planned loop offers points on its own straight ways and junctions between bent ones',()=>{
   const [best]=loops([2,3,4]);
   const route=[anchor,...best.stops.map(p=>p.coordinate),anchor],pins=best.pins();
   assert.equal(pins.length,3);
@@ -173,7 +173,11 @@ test('a planned loop offers points on its own straight ways and none on bent one
   assert.equal(route.length,pins.length+1);
   // The same sides 150 m longer than the straight line could run anywhere.
   const bent=links.map(([a,b,m,...rest])=>[a,b,m+150,...rest]);
-  assert.deepEqual(loops([2,3,4],{edges:bent,target:5600})[0].pins(),[[],[],[]]);
+  // Only the junction between two such ways is certain to lie on the plan.
+  const [wide]=loops([2,3,4],{edges:bent,target:5600}),on=wide.pins();
+  const corners=[2,3,4].map(coordinate).filter(c=>!wide.stops.some(p=>p.coordinate.latitude===c.latitude&&p.coordinate.longitude===c.longitude));
+  assert.equal(on.flat().length,1);
+  assert.ok(corners.some(c=>Math.hypot(...metres(c).map((v,i)=>v-metres(on.flat()[0])[i]))<3));
 });
 
 test('a dense city network still gets loops from fewer turns, and never more than 21 points',()=>{

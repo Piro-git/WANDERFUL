@@ -81,12 +81,13 @@ function providerSnappedPoints(path,response,count) {
 // The pins shape the request only. The checks below see the start and the turns, as without them.
 function withLoopPins(points,legs) {
   if(legs.length!==points.length-1)throw new TypeError('invalid_loop_pins');
-  const all=[points[0]],pins=[];
+  const all=[points[0]],pins=[],stops=[];
   for(const [i,leg] of legs.entries()) {
     for(const pin of leg){pins.push(all.length);all.push(pin);}
-    all.push(points[i+1]);
+    stops.push(all.push(points[i+1])-1);
   }
-  return pins.length?{points:all,pins}:null;
+  const chords=line=>line.slice(1).reduce((sum,p,i)=>sum+distanceMeters(line[i],p),0);
+  return pins.length?{points:all,pins,stops,share:1-chords(points)/Math.max(1,chords(all))}:null;
 }
 function withoutLoopPins(response,pins) {
   const drop=new Set(pins);
@@ -116,6 +117,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
   // GraphHopper round trip stitched into this itinerary. Like a round trip request, that part is
   // exempt from the detour limit against the straight lines between the stops.
   // loopPins: internal to the circuit router, returns points of a planned loop for each leg.
+  // The detour limit then compares the route with the straight lines through these points.
   // Only openrouteservice needs them, and it counts a request once whatever its points.
   return async({request,places,roundTrip=null,insertedRoundTripMeters=0,loopPins=null},{signal,hikingCorridor=false}={})=>{
     const {intent}=request;
@@ -167,7 +169,8 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
     const pinned=loopPins&&geometryProvider==='openrouteservice'?withLoopPins(points,loopPins()):null;
     // Nobody asked for the turns and forks chosen here, so the hike does not announce them as reached.
-    const silent=geometryProvider==='graphhopper'?[]:pinned?pinned.points.slice(1,-1).map((_,i)=>i):shapingIndices;
+    const silent=geometryProvider==='graphhopper'?[]:pinned
+      ?[...pinned.pins,...shapingIndices.map(i=>pinned.stops[i])].map(i=>i-1).sort((a,b)=>a-b):shapingIndices;
     let providerResponse;
     try {
       providerResponse=await provider.route(pinned?validateRouteRequest({...routeRequest,points:pinned.points}):routeRequest,
@@ -210,8 +213,9 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     };
     // Statistics are disclosed only after validating real geometry, instructions and provenance.
     const evaluation=roundTrip?roundTripEvaluation(providerResponse,request.anchor):{providerResponse,waypoints:points};
+    const exempt=insertedRoundTripMeters||(path?.distance??0)*(pinned?.share??0);
     const quality=evaluateLLMRouteCandidateV1({intent:{...intent,targetDistanceKm:null},routeRequest,requestedWaypoints:evaluation.waypoints,
-      providerResponse:evaluation.providerResponse,maximumWaypointApproachMeters:100,...(insertedRoundTripMeters>0?{insertedRoundTripMeters}:{})},geometryProvider);
+      providerResponse:evaluation.providerResponse,maximumWaypointApproachMeters:100,...(exempt>0?{insertedRoundTripMeters:exempt}:{})},geometryProvider);
     if(!quality.accepted) {
       const failed=quality.failedWaypointIndex;
       const unreachedPlaceId=Number.isInteger(failed)&&failed>0&&failed<=places.length&&

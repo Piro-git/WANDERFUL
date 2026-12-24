@@ -245,32 +245,35 @@ function loopLegs(graph,{nodes:[a,b],start},target) {
   return trees.includes(null)?[[],[],[]]:
     [pathTo(graph,trees[0],a).reverse(),pathTo(graph,trees[1],b).reverse(),pathTo(graph,trees[2],b)];
 }
-// Points on the planned loop about every 500 m, one list per leg. They let a
-// router with other costs than the plan keep its ways instead of walking back the
-// way it came. Each point lies in the middle of a nearly straight connection:
-// there is nothing to turn into, and the map tiles hold no shape for bent ones.
+// Points on a planned way about every 500 m. They let a router with other costs
+// than the plan keep its ways instead of walking back the way it came. Each point
+// lies in the middle of a nearly straight connection: there is nothing to turn
+// into, and the map tiles hold no shape for bent ones. Where every connection is
+// bent, a junction on the way stands in.
+export function pinsAlong(graph,path,most,every=PINS.every) {
+  const straight=[],junctions=[];
+  let at=0;
+  for(const [i,id] of path.entries()) {
+    const edge=graph.edges[id],next=graph.edges[path[i+1]],[p,q]=[edge.a,edge.b].map(n=>graph.nodes[n].coordinate);
+    const turn=(q.longitude-p.longitude+540)%360-180,chord=111195*Math.hypot(q.latitude-p.latitude,turn*Math.cos(p.latitude*Math.PI/180));
+    // How far a way of this length can leave the straight line.
+    const aside=Math.sqrt(Math.max(0,edge.meters**2-chord**2))/2;
+    if(edge.meters>=PINS.shortest&&aside<=PINS.aside)
+      straight.push({at:at+edge.meters/2,coordinate:{latitude:(p.latitude+q.latitude)/2,longitude:(p.longitude+turn/2+540)%360-180}});
+    at+=edge.meters;
+    if(next)junctions.push({at,coordinate:graph.nodes[[next.a,next.b].includes(edge.b)?edge.b:edge.a].coordinate});
+  }
+  const pins=[],count=Math.min(most,Math.ceil(at/every)-1),step=at/(count+1);
+  for(let k=1;k<=count;k++) {
+    const nearest=list=>list.filter(s=>Math.abs(s.at-k*step)<step/2).sort((x,y)=>Math.abs(x.at-k*step)-Math.abs(y.at-k*step))[0];
+    const best=nearest(straight)??nearest(junctions);
+    if(best)pins.push(best.coordinate);
+  }
+  return pins;
+}
 function loopPins(graph,legs) {
-  const meters=legs.map(leg=>leg.reduce((sum,id)=>sum+graph.edges[id].meters,0));
-  const every=Math.max(PINS.every,meters.reduce((x,y)=>x+y)/MAX_LOOP_PINS);
-  return legs.map((leg,i)=>{
-    const straight=[];
-    let at=0;
-    for(const id of leg) {
-      const edge=graph.edges[id],[p,q]=[edge.a,edge.b].map(n=>graph.nodes[n].coordinate);
-      const turn=(q.longitude-p.longitude+540)%360-180,chord=111195*Math.hypot(q.latitude-p.latitude,turn*Math.cos(p.latitude*Math.PI/180));
-      // How far a way of this length can leave the straight line.
-      const aside=Math.sqrt(Math.max(0,edge.meters**2-chord**2))/2;
-      if(edge.meters>=PINS.shortest&&aside<=PINS.aside)
-        straight.push({at:at+edge.meters/2,coordinate:{latitude:(p.latitude+q.latitude)/2,longitude:(p.longitude+turn/2+540)%360-180}});
-      at+=edge.meters;
-    }
-    const pins=[],count=Math.ceil(meters[i]/every)-1,step=meters[i]/(count+1);
-    for(let k=1;k<=count;k++) {
-      const best=straight.filter(s=>Math.abs(s.at-k*step)<step/2).sort((x,y)=>Math.abs(x.at-k*step)-Math.abs(y.at-k*step))[0];
-      if(best)pins.push(best.coordinate);
-    }
-    return pins;
-  });
+  const meters=legs.flat().reduce((sum,id)=>sum+graph.edges[id].meters,0);
+  return legs.map(leg=>pinsAlong(graph,leg,MAX_LOOP_PINS,Math.max(PINS.every,meters/MAX_LOOP_PINS)));
 }
 
 // Up to three different loops, best first. Empty when the tiles do not reach a
