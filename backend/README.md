@@ -73,10 +73,24 @@ reject unknown features. Older clients keep using GraphHopper. Consent version
 | `openrouteservice` | `foot-hiking` | `OPENROUTESERVICE_API_KEY` |
 | `geoapify` | `hike` | `GEOAPIFY_API_KEY` (also enables Geoapify Places) |
 
+`DYNAMIC_HIKING_LOOP_PROVIDER` optionally names another service for loops. Empty
+means the same service for every hike. In a comparison of 50 cases on
+24 December 2026 openrouteservice kept tours from A to B on signposted trails,
+while Geoapify repeated less of the way on loops. The recommended pair is
+therefore `openrouteservice` for tours and `geoapify` for loops. See
+`docs/handoff/hiking-routing-phase37.md`.
+
+openrouteservice assumes 5 km/h and ignores climbs. The server replaces its time
+with the DIN 33466 formula: 4 km, 300 m up and 500 m down per hour, the longer
+part plus half of the shorter one.
+
 Use synthetic or public, non-personal waypoints for evaluation. Before
 enabling a service for users, review the [HeiGIT terms](https://account.heigit.org/info/tos)
 including restrictions on personal data, [Geoapify terms](https://www.geoapify.com/terms-and-conditions/),
-privacy disclosures and the available quota. [Geoapify routing](https://apidocs.geoapify.com/docs/routing/)
+privacy disclosures and the available quota. HeiGIT allows commercial use in the
+free standard plan ([staff answer, 12 October 2026](https://ask.openrouteservice.org/t/8079))
+and licenses results under CC BY-SA 4.0. What that means for saved routes and GPX
+files, and whether a start point counts as personal data, is not settled. [Geoapify routing](https://apidocs.geoapify.com/docs/routing/)
 charges additional credits for route details and elevation. A plan may measure
 multiple candidates. Setting the switch back to `graphhopper` restores the
 default for subsequent requests after configuration reload.
@@ -93,8 +107,9 @@ disclosed standard-route fallback.
 The service receives ordered points and the instruction language. The planner
 checks the returned geometry, waypoint approaches, repeated paths, statistics
 and hard constraints. Geoapify ascent and descent are sums of the elevation
-changes along the line. Missing classifications remain unknown. An ambiguous
-openrouteservice state-road segment cannot rule out a motorway and is rejected.
+changes along the line. Missing classifications remain unknown. openrouteservice
+reports primary and trunk roads together as state roads; they count as `primary`.
+A segment under construction rejects the route.
 The iOS map is still MapKit. Surface type cannot confirm forest cover.
 
 Run `node --test test/hikingProviders.test.js` in `backend` for offline checks.

@@ -22,6 +22,9 @@ struct HikingStageList: View {
                                     Text(copy.distance(stage.kilometers) + (stage.ascent.map { " · +\($0) m" } ?? ""))
                                         .font(.subheadline.weight(.semibold))
                                     Text(destination(stage)).font(.subheadline)
+                                    if let town = stage.town {
+                                        Text(lodgings(town)).font(.subheadline)
+                                    }
                                     if let stay = stage.nearbyStay {
                                         Text(copy.text("Nearby · \(stay)", "In der Nähe · \(stay)")).font(.subheadline)
                                     }
@@ -40,9 +43,16 @@ struct HikingStageList: View {
                     }
                 }
                 .valleyGroup()
-                Text(copy.text("Breaks follow the route. Check access, overnight permission and availability separately.",
-                               "Etappenpunkte liegen auf der Route. Prüfe Zugang, Übernachtungserlaubnis und Verfügbarkeit separat."))
-                    .font(.footnote)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(copy.text("Breaks follow the route. Check access, overnight permission and availability separately.",
+                                   "Etappenpunkte liegen auf der Route. Prüfe Zugang, Übernachtungserlaubnis und Verfügbarkeit separat."))
+                    if stages.contains(where: { $0.town != nil }) {
+                        Text(copy.text("Places to stay come from OpenStreetMap. Free beds are not checked.",
+                                       "Unterkünfte stammen aus OpenStreetMap. Freie Betten sind nicht geprüft."))
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.white)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -51,6 +61,21 @@ struct HikingStageList: View {
     private func destination(_ stage: HikingStage) -> String {
         if stage.id == count { return copy.route.waypoints.last?.name ?? copy.text("Finish", "Ziel") }
         let km = copy.distance(stage.finishKilometers)
+        if let town = stage.town {
+            return town.kind == .place
+                ? copy.text("To \(town.name) · \(km) total", "Bis \(town.name) · insgesamt \(km)")
+                : copy.text("To the area of \(town.name) · \(km) total", "Bis in die Nähe von \(town.name) · insgesamt \(km)")
+        }
         return copy.text("Break after \(km) total", "Etappenende nach insgesamt \(km)")
+    }
+
+    private func lodgings(_ town: StageTown) -> String {
+        let count = town.lodgings
+        let beds = copy.text(count == 1 ? "1 mapped place to stay" : "\(count) mapped places to stay",
+                             count == 1 ? "1 Unterkunft kartiert" : "\(count) Unterkünfte kartiert")
+        // The centre of a village right on the route needs no extra note.
+        guard town.offsetMeters >= 150 else { return beds }
+        let meters = Int((Double(town.offsetMeters) / 50).rounded()) * 50
+        return beds + copy.text(" · about \(meters) m off the route", " · etwa \(meters) m neben der Route")
     }
 }

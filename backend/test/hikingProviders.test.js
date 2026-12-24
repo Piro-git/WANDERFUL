@@ -96,11 +96,14 @@ for (const id of ['openrouteservice','geoapify']) {
     assert.equal(result.accepted,true,result.reasonCode);
     assert.equal(result.geometryProvider,id);
     assert.equal(result.statistics.elevationGainMeters,60);
-    assert.equal(result.statistics.durationSeconds,4000);
+    // openrouteservice ignores the climb, so its time follows the hiking formula.
+    const flat=result.statistics.distanceMeters/4000,climb=60/300+60/500;
+    const seconds=id==='geoapify'?4000:(Math.max(flat,climb)+Math.min(flat,climb)/2)*3600;
+    assert.ok(Math.abs(result.statistics.durationSeconds-seconds)<1);
     assert.equal(result.waypointChecks.length,5);
     assert.equal(result.path.instructions[1].sign,5);
     assert.equal(result.path.instructions.at(-1).sign,4);
-    assert.equal(result.path.instructions[0].time,1000000);
+    assert.ok(Math.abs(result.path.instructions[0].time-seconds*250)<2);
     assert.deepEqual(result.path.instructions[2].interval,id==='geoapify'?[2,4]:[1,2]);
     assert.equal(result.path.details.surface[0][2],'gravel');
     const facts=buildGuideFacts({...result,request,coverage:{language:'de',items:[]}});
@@ -108,6 +111,7 @@ for (const id of ['openrouteservice','geoapify']) {
     assert.equal(facts.ways?.trailPercent,id==='geoapify'?undefined:100);
     const guide=JSON.stringify(deterministicGuideSections(facts));
     assert.ok(guide.includes(routingName(id)));
+    assert.equal(guide.includes('DIN 33466'),id==='openrouteservice');
     assert.doesNotMatch(guide+JSON.stringify(result),/GraphHopper|synthetic/i);
   });
 
@@ -285,4 +289,25 @@ for(const id of ['geoapify','openrouteservice'])test(id+' validates all seven po
   assert.equal(r.path.instructions.at(-1).sign,4);
   const shifted=internal.map((p,i)=>i===1?{...p,coordinate:{...p.coordinate,latitude:51.01}}:p);
   assert.equal((await route({...input,places:shifted},{hikingCorridor:true})).accepted,false);
+});
+
+test('a few metres of state road keep an openrouteservice hike, construction does not',async()=>{
+  const routed=async waytype=>{
+    const answer=fixture('openrouteservice');
+    answer.features[0].properties.extras.waytype.values=waytype;
+    return createDynamicItineraryRouter({provider:select('openrouteservice',async()=>Response.json(answer))})({request,places});
+  };
+  const result=await routed([[0,1,1],[1,4,4]]);
+  assert.equal(result.accepted,true,result.reasonCode);
+  assert.deepEqual(result.path.details.road_class,[[0,1,'primary'],[1,4,'path']]);
+  assert.equal((await routed([[0,1,10],[1,4,4]])).accepted,false);
+});
+
+test('loops can use another service than tours',async()=>{
+  const env={...envFor('openrouteservice'),DYNAMIC_HIKING_LOOP_PROVIDER:'geoapify'};
+  const tour={...request,intent:{...request.intent,routeType:'pointToPoint'}};
+  assert.equal(hikingProviderFor({env,request,provider}).id,'geoapify');
+  assert.equal(hikingProviderFor({env,request:tour,provider}).id,'openrouteservice');
+  assert.equal(hikingProviderFor({env:{...env,DYNAMIC_HIKING_LOOP_PROVIDER:''},request,provider}).id,'openrouteservice');
+  assert.equal(hikingProviderFor({env:{...env,DYNAMIC_HIKING_LOOP_PROVIDER:'graphhopper'},request,provider}),provider);
 });

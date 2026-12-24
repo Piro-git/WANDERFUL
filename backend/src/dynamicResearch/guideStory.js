@@ -230,7 +230,11 @@ export function deterministicGuideSections(facts) {
   if(total.hours!==null){
     const duration=de?`${total.hours!=='0'?`${total.hours} Std.`:''}${total.hours!=='0'&&total.minutes!=='0'?' ':''}${total.minutes!=='0'?`${total.minutes} Min.`:''}`
       :`${total.hours!=='0'?`${total.hours} h`:''}${total.hours!=='0'&&total.minutes!=='0'?' ':''}${total.minutes!=='0'?`${total.minutes} min`:''}`;
-    finish.push(de?`${providerName} rechnet mit etwa ${duration} reiner Gehzeit, ohne Pausen.`:`${providerName} estimates about ${duration} of moving time, without breaks.`);
+    // The time of an openrouteservice route comes from hikingProviders.js.
+    const formula=facts.providers[0]==='openrouteservice';
+    finish.push(formula?(de?`Nach der Wanderformel DIN 33466 sind das etwa ${duration} reine Gehzeit, ohne Pausen.`
+      :`By the DIN 33466 hiking formula that is about ${duration} of moving time, without breaks.`)
+      :de?`${providerName} rechnet mit etwa ${duration} reiner Gehzeit, ohne Pausen.`:`${providerName} estimates about ${duration} of moving time, without breaks.`);
   }
   sections.push({kind:'finish',text:finish.join(' ')});
   if(facts.food.length)sections.push({kind:'food',text:de

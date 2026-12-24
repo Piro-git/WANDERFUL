@@ -315,7 +315,7 @@ struct RouteDetailView: View {
         if let days = route.hikingDayCount {
             let stays = route.routeStays
             stages = HikingStage.plan(path: route.path, days: days,
-                stays: stays?.isStale() == false ? (stays?.candidates ?? []) : [])
+                stays: stays?.isStale() == false ? (stays?.candidates ?? []) : [], towns: route.stageTowns)
         } else {
             stages = []
         }

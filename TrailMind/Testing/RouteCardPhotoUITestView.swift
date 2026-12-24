@@ -41,6 +41,8 @@ struct RouteCardPhotoUITestView: View {
             route.dynamicResearchStops = originalStops
             if args.contains("--card-photo-stages") {
                 route.hikingDayCount = 2
+                route.stageTowns = [StageTown(day: 1, id: "osm:node:987010", name: "Testdorf", kind: .place,
+                    coordinate: .init(latitude: 51.8515, longitude: 10.6915), lodgings: 21, offsetMeters: 190)]
                 route.mappedTrailLines = [MappedTrailLine(id: "123.0", version: 1,
                     snapshotAt: ISO8601DateFormatter().string(from: .now),
                     points: [[10.6795,51.8668],[10.68,51.86],[10.675,51.858]])]

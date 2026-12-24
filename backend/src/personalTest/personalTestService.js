@@ -42,10 +42,11 @@ export function personalTestConfiguration(env) {
       GOOGLE_API_KEY: env.GOOGLE_API_KEY,
       GRAPHHOPPER_API_KEY: env.GRAPHHOPPER_API_KEY,
       ...(env.DYNAMIC_HIKING_PROVIDER ? { DYNAMIC_HIKING_PROVIDER: env.DYNAMIC_HIKING_PROVIDER } : {}),
+      ...(env.DYNAMIC_HIKING_LOOP_PROVIDER ? { DYNAMIC_HIKING_LOOP_PROVIDER: env.DYNAMIC_HIKING_LOOP_PROVIDER } : {}),
       // Optional map archives. Without them hiking loops are only estimated.
       ...Object.fromEntries(["DYNAMIC_HIKING_JUNCTIONS_ARCHIVE", "DYNAMIC_HIKING_TERRAIN_ARCHIVE", "DYNAMIC_HIKING_PLACES_ARCHIVE"]
         .filter((key) => env[key]?.trim()).map((key) => [key, env[key].trim()])),
-      ...(env.DYNAMIC_HIKING_PROVIDER === 'openrouteservice' ? { OPENROUTESERVICE_API_KEY: env.OPENROUTESERVICE_API_KEY } : {}),
+      ...([env.DYNAMIC_HIKING_PROVIDER, env.DYNAMIC_HIKING_LOOP_PROVIDER].includes('openrouteservice') ? { OPENROUTESERVICE_API_KEY: env.OPENROUTESERVICE_API_KEY } : {}),
       INTENT_PROVIDER_ENABLED: "true",
       INTENT_PROVIDER_HEDGE_DELAY_MS: env.INTENT_PROVIDER_HEDGE_DELAY_MS,
       ROUTE_PROVIDER_ENABLED: "true",
