@@ -532,8 +532,8 @@ information, attribution and matching build manually before uploading.
   mapped routes still work and the app explains missing report coverage.
   Review provider rights and redesign link handling before any expansion.
   Keep experimental data out of saved routes, click analytics and GPX.
-- [Vercel Hobby](https://vercel.com/docs/plans/hobby) is limited to personal,
-  noncommercial use. Confirm the hosting arrangements for both the backend and
+- [Vercel’s Hobby terms](https://vercel.com/legal/terms) limit the plan to
+  personal or noncommercial use. Confirm the hosting arrangements for both the backend and
   the site before commercial launch. Verify database availability, region,
   logging, retention, privacy agreements and cost limits with the actual providers.
 
