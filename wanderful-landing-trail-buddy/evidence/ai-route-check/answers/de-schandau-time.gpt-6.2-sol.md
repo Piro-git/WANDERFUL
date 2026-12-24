@@ -6,7 +6,7 @@ Ich komme um 13 Uhr mit dem Zug in Bad Schandau an und muss um 16:30 Uhr wieder 
 
 ## Answer
 
-**Rundwanderung zur Rathmannsdorfer Höhe ab Bahnhof Bad Schandau**  
+**Rundwanderung zur Rathmannsdorfer Höhe ab Bahnhof Bad Schandau**
 Rund **7 km**, etwa **150 Höhenmeter im Aufstieg** und **2:10–2:30 Stunden reine Gehzeit**. Strecke und Höhenmeter sind geschätzt.
 
 **Wegpunkte in der richtigen Reihenfolge**
