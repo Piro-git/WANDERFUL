@@ -219,9 +219,9 @@ def check_site(directory):
     # Conditional disclosures must survive draft stripping in both languages.
     for route, required in {
         '/privacy': ('If your version includes weather', 'WeatherKit', 'Sign in with Apple',
-                     '30 days', 'Profile → Account → Delete account'),
+                     '30 days', 'Profile → Account → Delete account', 'IDFV', 'Superwall processes your IP address'),
         '/datenschutz': ('Wenn deine Version Wetterdaten anbietet', 'WeatherKit', 'Mit Apple anmelden',
-                         '30 Tagen', 'Profil → Konto → Konto löschen'),
+                         '30 Tagen', 'Profil → Konto → Konto löschen', 'IDFV', 'Superwall verarbeitet deine IP-Adresse'),
         '/support': ('Profile → Account → Delete account', 'Restore purchases', 'Cancel any App Store subscription separately'),
     }.items():
         html = artifact_path(directory, route).read_text(encoding='utf-8')

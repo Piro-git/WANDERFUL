@@ -253,7 +253,7 @@ Attach [both first subscriptions to the app version](https://developer.apple.com
 | Route Guidance | Nothing. Positions stay on the device. | — | Privacy policy §6 "Location"; `RouteGuidanceView.swift` |
 | Voice input | Audio to Apple Speech (may be processed on Apple servers). Not sent to the Wanderful backend. | Apple | `VoicePlanningService.swift` (no `requiresOnDeviceRecognition`); `NSSpeechRecognitionUsageDescription` |
 | Abuse protection | App Attest key ID and attestation; the backend stores an installation record with hashed identifiers (deleted after 12 months unused) and a short-lived hash of the connection address | Wanderful backend, Apple App Attest | `AppAttestService.swift`, `SecureInstallationStore.swift`; `DATA_FLOW_RETENTION_AND_DELETION.md` |
-| Paywall and subscriptions | Random app user ID, device details and purchase information. The SDK gets route type, activity, distance, free-route status and available ascent, duration and normalized outline for the offer. | Superwall | `RouteAccessGate.paywallParams`, `SuperwallConfiguration.options`. Event tracking and initial MMP install matching disabled before configuration. Verify the actual network traffic and retention before submitting. |
+| Paywall and subscriptions | Random app user ID, vendor-scoped device identifier (IDFV), IP address, device details and purchase information. The SDK gets route type, activity, distance, free-route status and available ascent, duration and normalized outline for the offer. | Superwall | `RouteAccessGate.paywallParams`, `SuperwallConfiguration.options`. Event tracking and initial MMP install matching disabled before configuration. Verify the actual network traffic and retention before submitting. |
 | Photos | Wikidata identifiers, filenames or route points rounded to roughly 100 m for nearby photo lookup. IP address and technical details for network requests | Wikidata and Wikimedia Commons (direct from the app). Only private builds that receive Google search suggestions can load the associated images. | `WikimediaCommonsPhotoResolver.swift`, `WikimediaCommonsNearbyPhotoSearch.swift`, `DynamicWebResearchView.swift` (`GroundedSearchSuggestions`) |
 | Backend metrics | Counts and categories only. `provider_call_usage` has provider, phase, call, outcome and token/search counts; no prompt, no coordinates. | Server logs | `backend/src/operations/operationalEvents.js`, `backend/src/llmPlanning/adapters/interactionMetrics.js` (`safeProviderUsageEvent`) |
 | Not in V1 | Supabase profile sync (`SUPABASE_ONBOARDING_SYNC_ENABLED = false`), Superwall event analytics, crash reporting SDKs, ads, IDFA / App Tracking Transparency (no `AdSupport` or `ATTrackingManager` anywhere) | — | `Configuration/Shared.xcconfig`, `scripts/release-contract.json` |
@@ -288,8 +288,8 @@ A local placement parameter by itself does not establish server collection.
 | Browsing History | No | — | — | — | |
 | Search History | Verify | Verify | No | App Functionality if retained | Check search queries and place lookups retained by partners beyond the request. Declare any such search history in addition to retained free-form content. |
 | **Identifiers — User ID** | **Yes** | **Yes** | No | App Functionality | Optional account ID and hashed Apple subject. Also verify retention of the random Superwall alias. |
-| **Identifiers — Device ID** | **Yes** | Yes | No | App Functionality | App Attest installation record. Verify any additional Superwall use of IDFV. |
-| **Purchases — Purchase History** | **Yes** | Verify | No | App Functionality | SuperwallKit declares unlinked purchase history. Check whether production records also associate it with the alias or a device. |
+| **Identifiers — Device ID** | **Yes** | Yes | No | App Functionality | App Attest installation record. SuperwallKit sends the IDFV in the `X-Vendor-ID` header. Check storage and other purposes. |
+| **Purchases — Purchase History** | **Yes** | Verify | No | App Functionality, Analytics (verify) | The SDK manifest declares unlinked purchase history for app functionality. Reconcile this with the SDK guide and any server-side use or linkage to a device or alias. |
 | **Usage Data — Product Interaction** | Verify | Verify | No | Verify | SDK event collection is off. Check whether offer data is retained through another channel and declare actual purposes, including Analytics if applicable. |
 | Usage Data — Advertising Data | No | — | — | — | |
 | Usage Data — Other Usage Data | No | — | — | — | |
@@ -307,6 +307,16 @@ period for prompts, supplied context and responses. This applies to private
 tests that use grounding. It is disabled in the public service. The policies
 cover the current development tier.
 Update both again after the actual billing change.
+
+**Superwall.** The [pinned 4.16.1 SDK](https://github.com/superwall/Superwall-iOS/blob/3c360d5512d9ac1aa4805c63c19c274f8d8ce958/Sources/SuperwallKit/Dependencies/DependencyContainer.swift#L419-L442)
+adds both an alias and a vendor-scoped device ID to request headers. Setting
+`eventTrackingBehavior = .none` does not remove these headers. The
+[Superwall privacy guide](https://superwall.com/docs/ios/guides/app-privacy-nutrition-labels)
+recommends both Analytics and App Functionality for purchases. The bundled
+manifest lists App Functionality alone. Check whether purchase data is used for
+measurement or linked to an alias in this specific setup. Resolve the purpose and
+linkage against [Apple’s definitions](https://developer.apple.com/app-store/app-privacy-details/)
+before publishing. Do not equate disabling SDK events with disabling all processing.
 
 **Privacy manifest.** The app declares linked User ID and Device ID, Precise Location and Other User
 Content, plus file timestamps (`C617.1`) and UserDefaults (`CA92.1`). SuperwallKit

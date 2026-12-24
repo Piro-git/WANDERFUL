@@ -154,7 +154,7 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: subscriptionDataFlowID,
             title: "Premium purchases",
-            detail: "Apple handles payment. Superwall uses a random user ID, device details and purchase information to show offers and check access. The offer uses route stats and a simplified outline without coordinates or place names. Superwall event analytics are off.",
+            detail: "Apple handles payment. To show offers and check access, Superwall uses a random user ID, a device ID for this developer’s apps (IDFV), your IP address, device details and purchase information. The offer uses route stats and a simplified outline without coordinates or place names. Superwall event analytics are off.",
             symbol: "creditcard"
         ),
         TrailMindAboutItem(
