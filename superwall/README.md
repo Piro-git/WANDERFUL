@@ -24,6 +24,13 @@ Promoting a version or switching campaign 107450 to it is an owner decision; see
 Follow the `superwall-framework` skill (layout, insets, mobile design, the CLI) and read
 `DESIGN.md` first. Docs: `curl -sL https://superwall.com/docs/framework/llms.txt`.
 
+## Local tooling
+
+Use Node 22.12 or newer on the Node 22 line. The scoped npm override keeps
+the HTML parser in jsdom on the [patched release](https://github.com/advisories/GHSA-wp8c-jm64-5g84).
+The parser loads as an ES module from jsdom. Remove the override when the
+pinned Superwall tooling and jsdom both use an unaffected parser by default.
+
 ## Release check
 
 Use the app build that handles `wanderful_retry_prices` with this paywall.
