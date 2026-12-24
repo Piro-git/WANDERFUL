@@ -106,11 +106,12 @@ disclosed standard-route fallback.
 
 The service receives ordered points and the instruction language. The planner
 checks the returned geometry, waypoint approaches, repeated paths, statistics
-and hard constraints. Geoapify ascent and descent are sums of the elevation
-changes along the line. Missing classifications remain unknown. openrouteservice
-reports primary and trunk roads together as state roads; they count as `primary`.
-A segment under construction rejects the route.
-The iOS map is still MapKit. Surface type cannot confirm forest cover.
+and hard constraints. Heights of both services are averaged over about 225 m of
+the way, and ascent and descent are the sums of the remaining changes. Missing
+classifications remain unknown. openrouteservice reports primary and trunk
+roads together as state roads; they count as `primary`. A segment under
+construction rejects the route. The iOS map is still MapKit. Surface type
+cannot confirm forest cover.
 
 Run `node --test test/hikingProviders.test.js` in `backend` for offline checks.
 For a live comparison, use the same public waypoints for each service. Check

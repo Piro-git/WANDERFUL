@@ -117,13 +117,48 @@ function hikingSeconds(meters, up, down) {
   return (Math.max(flat,climb)+Math.min(flat,climb)/2)*3600;
 }
 
+// Both services read each point of the line from a coarse elevation model. Every
+// small error on a slope counts as another climb: 1,633 m on a tour for which
+// Komoot shows 1,340 m, and openrouteservice errs more. Average the heights over
+// about 225 m of the way. The first and the last height stay, so ascent minus
+// descent is still the difference between both ends.
+const HEIGHT_STEP=25,HEIGHT_REACH=4;
+export function settleHeights(coordinates) {
+  check(coordinates.length>=2&&coordinates.every(c=>c.length===3&&c.every(Number.isFinite)));
+  const along=[0];
+  for(let i=1;i<coordinates.length;i++) {
+    const [a,b]=[coordinates[i-1],coordinates[i]],turn=Math.abs(b[0]-a[0]),radians=Math.PI/180;
+    along.push(along[i-1]+6371008.8*radians*Math.hypot(b[1]-a[1],
+      Math.min(turn,360-turn)*Math.cos((a[1]+b[1])/2*radians)));
+  }
+  const steps=Math.max(1,Math.round(along.at(-1)/HEIGHT_STEP)),size=along.at(-1)/steps,sums=[0];
+  for(let i=0,k=1;i<=steps;i++) {
+    const at=Math.min(i*size,along.at(-1));
+    while(k<along.length-1&&along[k]<at)k++;
+    const span=along[k]-along[k-1],share=span?Math.min(1,(at-along[k-1])/span):0;
+    sums.push(sums[i]+coordinates[k-1][2]+share*(coordinates[k][2]-coordinates[k-1][2]));
+  }
+  const mean=i=>{const reach=Math.min(HEIGHT_REACH,i,steps-i);return (sums[i+reach+1]-sums[i-reach])/(2*reach+1);};
+  let ascend=0,descend=0;
+  const settled=coordinates.map(([longitude,latitude,height],i)=>{
+    if(!size||i===0||i===coordinates.length-1)return [longitude,latitude,height];
+    const at=Math.min(steps-1,Math.floor(along[i]/size)),share=Math.min(1,along[i]/size-at);
+    return [longitude,latitude,mean(at)+share*(mean(at+1)-mean(at))];
+  });
+  for(let i=1;i<settled.length;i++) {
+    const change=settled[i][2]-settled[i-1][2];
+    ascend+=Math.max(0,change);descend+=Math.max(0,-change);
+  }
+  return {coordinates:settled,ascend,descend};
+}
+
 function readORS({geometry,properties:p}, count,shapingIndices=[]) {
-  const coords = geometry.coordinates, indexes = p.way_points;
+  const {coordinates:coords,ascend,descend} = settleHeights(geometry.coordinates), indexes = p.way_points;
   check(geometry.type === 'LineString' && indexes.length === count && indexes[0] === 0 &&
     indexes.at(-1) === coords.length - 1 && p.segments.length === count - 1 &&
     indexes.every((n,i) => Number.isInteger(n) && (!i || n > indexes[i-1])));
-  check([p.summary.distance,p.summary.duration,p.ascent,p.descent].every(n => Number.isFinite(n) && n >= 0));
-  const walking = hikingSeconds(p.summary.distance,p.ascent,p.descent);
+  check([p.summary.distance,p.summary.duration].every(n => Number.isFinite(n) && n >= 0));
+  const walking = hikingSeconds(p.summary.distance,ascend,descend);
   const pace = p.summary.duration ? walking/p.summary.duration : 1;
   const instructions = [];
   for (const [i,segment] of p.segments.entries()) {
@@ -152,7 +187,7 @@ function readORS({geometry,properties:p}, count,shapingIndices=[]) {
     hike_rating: intervals(p.extras?.traildifficulty?.values, last, n => n >= 1 && n <= 6 ? n : undefined)
   };
   return {points:line(coords), snapped_waypoints:line(indexes.map(i => coords[i])),
-    distance:p.summary.distance, time:milliseconds(walking), ascend:p.ascent, descend:p.descent,
+    distance:p.summary.distance, time:milliseconds(walking), ascend, descend,
     instructions, details};
 }
 
@@ -165,8 +200,7 @@ const geoSigns = new Map([['Left',-2],['Right',2],['SlightLeft',-1],['SlightRigh
 function readGeoapify({geometry,properties:p}, count,shapingIndices=[]) {
   check((p.mode === undefined || p.mode === 'hike') && geometry.type === 'MultiLineString' && geometry.coordinates.length === count - 1 &&
     p.legs.length === count - 1);
-  const coords = [], snaps = [], instructions = [], details = {surface:[],road_class:[],hike_rating:[]};
-  let ascend = 0, descend = 0;
+  const coords = [], snaps = [0], instructions = [], details = {surface:[],road_class:[],hike_rating:[]};
   for (const [i,leg] of p.legs.entries()) {
     const points = geometry.coordinates[i], offset = Math.max(0,coords.length - 1);
     check(points.length >= 2 && leg.elevation.length === points.length);
@@ -175,15 +209,9 @@ function readGeoapify({geometry,properties:p}, count,shapingIndices=[]) {
     for (let j = i ? 1 : 0; j < points.length; j++) {
       const elevation = leg.elevation[j];
       check(Number.isFinite(elevation));
-      if (coords.length) {
-        const delta = elevation - coords.at(-1)[2];
-        ascend += Math.max(0,delta);
-        descend += Math.max(0,-delta);
-      }
       coords.push([points[j][0],points[j][1],elevation]);
     }
-    if (!i) snaps.push(coords[0]);
-    snaps.push(coords.at(-1));
+    snaps.push(coords.length - 1);
     let previous = 0, current;
     for (const step of leg.steps) {
       const {from_index:a,to_index:b,instruction} = step;
@@ -218,7 +246,8 @@ function readGeoapify({geometry,properties:p}, count,shapingIndices=[]) {
     }
     check(previous === points.length - 1);
   }
-  return {points:line(coords), snapped_waypoints:line(snaps), distance:p.distance,
+  const {coordinates,ascend,descend} = settleHeights(coords);
+  return {points:line(coordinates), snapped_waypoints:line(snaps.map(i => coordinates[i])), distance:p.distance,
     time:milliseconds(p.time), ascend, descend, instructions, details};
 }
 

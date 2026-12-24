@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createLLMFirstPlanningEndpoint} from '../src/llmPlanning/llmFirstPlanningEndpoint.js';
-import {hikingProviderFor, routingName} from '../src/routing/hikingProviders.js';
+import {hikingProviderFor, routingName,settleHeights} from '../src/routing/hikingProviders.js';
 import {createDynamicDependencies} from '../src/dynamicResearch/composition.js';
 import {validateDynamicRequest} from '../src/dynamicResearch/contract.js';
 import {createDynamicItineraryRouter} from '../src/dynamicResearch/routing.js';
@@ -52,6 +52,27 @@ function fixture(id, stops = points) {
   return {features:[{geometry:{type:'MultiLineString',coordinates:lines},properties:{legs,distance:total,time:duration}}]};
 }
 
+test('small height errors no longer count as ascent, real climbs and both ends stay',()=>{
+  // 10 km, a point every 20 m, and an error of up to 4 m on each height.
+  const walk=height=>Array.from({length:501},(_,i)=>[10+i*20/71474,50,height(i*20)]);
+  const wobble=m=>4*Math.sin(m*1.7);
+  const slope=settleHeights(walk(m=>200+m*0.05)),noisy=settleHeights(walk(m=>200+m*0.05+wobble(m)));
+  assert.ok(Math.abs(slope.ascend-500)<1&&slope.descend===0);
+  const raw=walk(m=>200+m*0.05+wobble(m)).reduce((sum,p,i,all)=>sum+(i?Math.max(0,p[2]-all[i-1][2]):0),0);
+  assert.ok(raw>900);
+  assert.ok(Math.abs(noisy.ascend-500)<25);
+  assert.equal(noisy.coordinates[0][2],200);
+  assert.equal(noisy.coordinates.at(-1)[2],700+wobble(10000));
+  assert.ok(Math.abs(noisy.ascend-noisy.descend-(noisy.coordinates.at(-1)[2]-200))<1e-6);
+  // Five hills of 100 m: each loses only its very top and bottom.
+  const hills=settleHeights(walk(m=>300-50*Math.cos(m*Math.PI/1000)));
+  assert.ok(hills.ascend>485&&hills.ascend<=500);
+  assert.deepEqual(hills.coordinates.map(p=>p.slice(0,2)),walk(()=>0).map(p=>p.slice(0,2)));
+  // Repeated points, two points and the date line.
+  assert.deepEqual(settleHeights([[10,50,5],[10,50,9]]),{coordinates:[[10,50,5],[10,50,9]],ascend:4,descend:0});
+  assert.ok(Math.abs(settleHeights([[179.999,0,0],[-179.999,0,50],[-179.99,0,0]]).ascend-50)<25);
+  assert.throws(()=>settleHeights([[10,50,5],[10.1,50]]),{code:'routing_unavailable'});
+});
 test('only capable hiking clients select an alternative, with a closed server configuration', () => {
   const env = envFor('openrouteservice');
   for (const options of [{env:{}},{callBudget:{}},{onPrivateReplay:()=>{}},
@@ -95,9 +116,11 @@ for (const id of ['openrouteservice','geoapify']) {
     }
     assert.equal(result.accepted,true,result.reasonCode);
     assert.equal(result.geometryProvider,id);
-    assert.equal(result.statistics.elevationGainMeters,60);
+    // Two climbs of 30 m, slightly rounded off where the heights are averaged.
+    const gain=result.statistics.elevationGainMeters;
+    assert.ok(gain>56&&gain<60);
     // openrouteservice ignores the climb, so its time follows the hiking formula.
-    const flat=result.statistics.distanceMeters/4000,climb=60/300+60/500;
+    const flat=result.statistics.distanceMeters/4000,climb=gain/300+gain/500;
     const seconds=id==='geoapify'?4000:(Math.max(flat,climb)+Math.min(flat,climb)/2)*3600;
     assert.ok(Math.abs(result.statistics.durationSeconds-seconds)<1);
     assert.equal(result.waypointChecks.length,5);
@@ -134,7 +157,7 @@ for (const id of ['openrouteservice','geoapify']) {
 
   test(id+' rejects malformed geometry, incomplete elevations and missing instructions',async()=>{
     const mutations=id==='openrouteservice' ? [
-      f=>f.properties.way_points[1]=0, f=>delete f.properties.ascent,
+      f=>f.properties.way_points[1]=0, f=>delete f.properties.summary.distance,
       f=>f.geometry.coordinates[1].pop(), f=>f.properties.segments[0].steps=[]
     ] : [
       f=>f.geometry.coordinates[1][0][0]+=0.1, f=>f.properties.legs[0].elevation.pop(),
