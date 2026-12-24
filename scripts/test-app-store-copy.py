@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the submission guide and fail closed on stale or unsafe exports."""
+import csv
 import json
 from pathlib import Path
 import runpy
@@ -22,6 +23,22 @@ class SubmissionCopyTests(unittest.TestCase):
             command = [sys.executable, str(script), "--output", str(target)]
             subprocess.run(command, cwd=parent, check=True, capture_output=True)
             self.assertEqual(len(list(target.rglob("*.txt"))), 33)
+            with (target / "screenshot-plan.csv").open(encoding="utf-8-sig", newline="") as file:
+                captures = list(csv.DictReader(file))
+            self.assertEqual(len(captures), 32)
+            for locale in ("en-US", "de-DE"):
+                for size in ("1206x2622", "1320x2868"):
+                    group = [c for c in captures if (c["locale"], c["pixels"]) == (locale, size)]
+                    self.assertEqual([int(c["position"]) for c in group], list(range(1, 9)))
+                    self.assertTrue(all(c["caption"] and not c["reviewed"] and not c["captured"] for c in group))
+                    self.assertEqual(group[5]["caption"], "Wetter unterwegs" if locale == "de-DE" else "Check the forecast")
+            with (target / "testflight/route-checks.csv").open(encoding="utf-8-sig", newline="") as file:
+                trials = list(csv.DictReader(file))
+            self.assertEqual(len(trials), 25)
+            self.assertTrue(all(not row["outcome"] and not row["seconds"] for row in trials))
+            self.assertIn("Boulder, Colorado", trials[9]["prompt"])
+            self.assertIn("Central Park", trials[10]["prompt"])
+            self.assertTrue((target / "testflight/TESTFLIGHT_ACCEPTANCE_V1.md").is_file())
             for locale in ("en-US", "de-DE"):
                 description = (target / locale / "description.txt").read_text(encoding="utf-8")
                 self.assertIn(description, guide)
@@ -52,11 +69,30 @@ class SubmissionCopyTests(unittest.TestCase):
             ("Wanderful Premium Jahresabo", "x" * 31),
             ("Open more routes with Route Guidance.", "x" * 46),
             ("No account or sign-in is required.", "<owner contact>"),
+            ("Delete account", "Remove local files"),
+            ("Apple Weather", "Weather"),
+            ("Profil > Konto", "Profil"),
         ):
             with self.subTest(field=before):
                 self.assertIn(before, guide)
                 with self.assertRaises(ValueError):
                     copy["fields"](guide.replace(before, after), contract, paywall)
+
+    def test_feature_mismatch_and_incomplete_worksheets_fail_closed(self):
+        for key in ("WANDERFUL_ACCOUNT_ENABLED", "WANDERFUL_APPLE_SIGN_IN_ENABLED",
+                    "SUPERWALL_ENABLED", "REMOTE_INTENT_ENABLED", "ROUTE_WEATHER_ENABLED",
+                    "RESEARCH_GUIDED_PLANNING_ENABLED"):
+            changed = {**contract, "feature_flags": {**contract["feature_flags"], key: "false"}}
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                copy["fields"](guide, changed, paywall)
+        prompts = copy["PROMPTS"].read_text(encoding="utf-8")
+        for content, trials in (
+            (guide.replace("Check the forecast", "Check weather"), prompts),
+            (guide.replace("| 6 | Hourly route weather", "| 7 | Hourly route weather"), prompts),
+            (guide, prompts.replace("| 24 | de |", "| 23 | de |")),
+        ):
+            with self.assertRaises(ValueError):
+                copy["worksheets"](content, trials)
 
 
 if __name__ == "__main__":
