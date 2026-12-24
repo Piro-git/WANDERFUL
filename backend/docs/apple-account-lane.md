@@ -4,7 +4,7 @@ Serves `POST /api/account/apple/sign-in`, `/api/account/sign-out` and `/api/acco
 
 ## What it stores
 
-`trailmind_app.apple_accounts` holds a random account ID, a keyed hash of Apple's user ID, Apple's refresh token (AES-256-GCM) and, only if Apple sends one, the encrypted e-mail address. The app requests neither name nor e-mail. `apple_account_sessions` holds a keyed hash of each session token, valid for 30 days. **Trail profile, routes and packing lists are not stored in the account**; there is no sync.
+`trailmind_app.apple_accounts` holds a random account ID, a keyed hash of Apple's user ID, and Apple's refresh token (AES-256-GCM). The app requests neither name nor email. The service discards unsolicited contact claims and never writes the legacy email column. `apple_account_sessions` holds a keyed hash of each session token, valid for 30 days. **Trail profile, routes and packing lists are not stored in the account**; there is no sync.
 
 ## Security properties
 
@@ -26,7 +26,22 @@ Serves `POST /api/account/apple/sign-in`, `/api/account/sign-out` and `/api/acco
 | `APPLE_ACCOUNT_DATABASE_URL` | session pooler URL of `wanderful_account_runtime`, port 5432, `sslmode=verify-full&sslrootcert=/tmp/wanderful-app-attest-ca.pem` (sensitive) |
 | `APP_ATTEST_DATABASE_CA_PEM`, `APP_ATTEST_DATABASE_CA_SHA256` | already set; shared database CA |
 
-## Setup order
+## Production handoff
+
+The [December 22 record](../../docs/handoff/apple-account-backend.md) reports
+that the production tables, database role and password already exist. **Do not
+repeat the database bootstrap.** The Apple signing key and key ID were still
+outstanding. Set them directly in the protected service environment. Never
+commit or log them. Test the enabled service only after an authorized rollout
+from `main` and confirmation of the correct deployment.
+
+For an offline check of an operator-supplied configuration, run
+`node backend/scripts/check-public-lane-config.js --submission /path/to/private.env`
+from the repository root. Keep the file outside the repository. This checks
+both services with the release identity and emits only check names and results.
+It cannot validate Apple's grant, database privileges or network reachability.
+
+## Bootstrap for a new environment only
 
 1. `node backend/scripts/run-account-postgres-tests.js` (needs local PostgreSQL 16 or newer).
 2. Run `backend/sql/apple-account-runtime-v1.sql` once as `postgres`. It refuses to run a second time. It matches `migrations/012_apple_accounts.sql`, which stays outside the live migration ledger.
