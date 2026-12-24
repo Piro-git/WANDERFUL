@@ -125,6 +125,13 @@ export function runPublicLaneChecks(env, { submission = false } = {}) {
   // For a submission, also bind both independent services to the actual iOS build.
   if (submission) {
     const { product } = JSON.parse(readFileSync(resolve(here, "../../scripts/release-contract.json"), "utf8"));
+    // Both public policies and the App Review notes currently name GraphHopper
+    // for paths. Geoapify place search is a different use of coordinates.
+    check("submission.disclosed_routing_provider", () => {
+      const standard = env.DYNAMIC_HIKING_PROVIDER || "graphhopper";
+      const loop = env.DYNAMIC_HIKING_LOOP_PROVIDER || standard;
+      if (standard !== "graphhopper" || loop !== "graphhopper") throw new Error("routing_disclosure");
+    });
     check("submission.no_example_values", () => {
       if (Object.values(env).some(value => /FAKE-PLACEHOLDER|example[.]invalid|fakeprojectref|FAKE0TEAM0/i.test(value))) {
         throw new Error("example");

@@ -176,6 +176,13 @@ test('V1 checks tie App Attest, Apple account configuration and isolated databas
   const failed = overrides => runPublicLaneChecks({...env, ...overrides}, {submission: true})
     .filter(item => item.status !== 'pass').map(item => item.id);
   assert.deepEqual(failed({}), []);
+  assert.deepEqual(failed({DYNAMIC_HIKING_PROVIDER: 'graphhopper', DYNAMIC_HIKING_LOOP_PROVIDER: ''}), []);
+  for (const selection of [
+    {DYNAMIC_HIKING_PROVIDER: 'openrouteservice'},
+    {DYNAMIC_HIKING_LOOP_PROVIDER: 'geoapify'},
+    {DYNAMIC_HIKING_PROVIDER: 'geoapify', DYNAMIC_HIKING_LOOP_PROVIDER: 'graphhopper'},
+    {DYNAMIC_HIKING_PROVIDER: 'unknown'}
+  ]) assert.deepEqual(failed(selection), ['submission.disclosed_routing_provider']);
   assert.deepEqual(failed({APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES: '4,2'}), []);
   for (const categories of ['1,2', '2', '4', '2,3,4', '2,4,5']) {
     assert.deepEqual(failed({APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES: categories}),

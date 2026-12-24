@@ -65,8 +65,20 @@ defaults disabled until the public service is verified.
 Recheck place coverage, provider quotas and freshness of any self-hosted place
 data against the final deployment. Confirm the Gemini paid service for EEA,
 UK and Switzerland, retention, age restrictions, cost ceilings and alerting.
-Consent version 2 names Google Gemini, discloses the recipients and asks users to
+Consent version 3 names Google Gemini, discloses the recipients and asks users to
 confirm they are at least 18. Verify revocation, retries and denial in TestFlight.
+
+The routing candidate adds two hiking client features. Qualify its compatible
+backend before distributing that client. The earlier backend rejects the new
+feature names. Existing clients keep the original provider.
+
+The submission notes and published privacy text describe GraphHopper as the
+path calculator. Keep both `DYNAMIC_HIKING_PROVIDER` and `DYNAMIC_HIKING_LOOP_PROVIDER`
+unset or set to `graphhopper` for this submission. The offline `--submission`
+check flags a different recipient. Before changing providers, review coordinate
+processing, terms, attribution, GPX redistribution and both public policies.
+Exercise the selected service on the submitted build. Earlier comparisons of
+openrouteservice and Geoapify are separate experiments.
 
 ### Payments
 
