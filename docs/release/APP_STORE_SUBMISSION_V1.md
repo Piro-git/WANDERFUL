@@ -446,6 +446,9 @@ information, attribution and matching build manually before uploading.
 ## 8. Open questions for the owner
 
 1. **Production configuration remains off.** Qualify `https://api.getwanderful.app/` with public HTTPS and App Attest first.
+   Verify `APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES=2,4` on this shared origin
+   for [TestFlight and App Store installations](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server).
+   Include the actual build number in `APP_ATTEST_ALLOWED_BUNDLE_VERSIONS`.
    The current personal backend is unsuitable for submission. Set the approved production entry in `Configuration/ResearchDeployment.json`,
    run `node backend/scripts/configure-research-app.js`, then repeat with `--check`.
    Enable `SUPERWALL_ENABLED` with the production public SDK key. Keep the separate
