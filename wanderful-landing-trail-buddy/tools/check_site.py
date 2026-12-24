@@ -213,8 +213,20 @@ def check_site(directory):
     for route in ['/datenschutz', '/privacy', '/impressum', '/support']:
         html = artifact_path(directory, route).read_text(encoding='utf-8')
         assert '<mark' not in html and 'class="draft"' not in html, f'Draft markup on live page: {route}'
-        for phrase in ['kostenpflichtigen Zugang', 'WeatherKit', 'paid tier']:
+        for phrase in ['Projekt mit aktiver Abrechnung', 'project with active billing', 'kostenpflichtigen Zugang', 'paid tier']:
             assert phrase.lower() not in html.lower(), f'Unreleased claim "{phrase}" on live page: {route}'
+
+    # Conditional disclosures must survive draft stripping in both languages.
+    for route, required in {
+        '/privacy': ('If your version includes weather', 'WeatherKit', 'Sign in with Apple',
+                     '30 days', 'Profile → Account → Delete account'),
+        '/datenschutz': ('Wenn deine Version Wetterdaten anbietet', 'WeatherKit', 'Mit Apple anmelden',
+                         '30 Tagen', 'Profil → Konto → Konto löschen'),
+        '/support': ('Profile → Account → Delete account', 'Restore purchases', 'Cancel any App Store subscription separately'),
+    }.items():
+        html = artifact_path(directory, route).read_text(encoding='utf-8')
+        for phrase in required:
+            assert phrase in html, f'Missing disclosure or support path on {route}: {phrase}'
 
     # Unknown paths get a branded page that stays out of the index.
     assert any('noindex' in tag.get('content', '') for tag in missing.find('meta', name='robots')), '404 page is indexable'
