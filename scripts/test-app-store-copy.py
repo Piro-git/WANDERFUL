@@ -3,6 +3,7 @@
 import csv
 import json
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -39,6 +40,16 @@ class SubmissionCopyTests(unittest.TestCase):
             self.assertIn("Boulder, Colorado", trials[9]["prompt"])
             self.assertIn("Central Park", trials[10]["prompt"])
             self.assertTrue((target / "testflight/TESTFLIGHT_ACCEPTANCE_V1.md").is_file())
+            intro = (target / "LIESMICH.md").read_text(encoding="utf-8")
+            self.assertIn(contract["product"]["bundle_identifier"], intro)
+            for entry in re.findall(r"`([^`]+\.(?:txt|csv|md)|[^`]+/)`", intro):
+                self.assertTrue((target / entry).exists(), entry)
+            exported = (target / copy["GUIDE"].name).read_text(encoding="utf-8")
+            self.assertIn("repository file `backend/docs/apple-account-lane.md`", exported)
+            self.assertIn("](testflight/TESTFLIGHT_ACCEPTANCE_V1.md)", exported)
+            for link in re.findall(r"\]\(([^)]+)\)", exported):
+                if not link.startswith("https://"):
+                    self.assertTrue((target / link).is_file(), link)
             for locale in ("en-US", "de-DE"):
                 description = (target / locale / "description.txt").read_text(encoding="utf-8")
                 self.assertIn(description, guide)
