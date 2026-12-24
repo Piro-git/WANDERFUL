@@ -34,6 +34,14 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             let later = app.buttons["route.tripStart.later"]
             let finish = app.descendants(matching: .any)["route.tripStart.finish"].firstMatch
             XCTAssertTrue(finish.waitForExistence(timeout: 10))
+            // The accessibility-sized fixture header can push the finish time below the fold.
+            if finish.frame.maxY > app.frame.maxY - 40 {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.77))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.46))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
+            XCTAssertTrue(earlier.isHittable)
+            XCTAssertTrue(later.isHittable)
             XCTAssertEqual(earlier.label, language == "de" ? "Eine Stunde früher starten" : "Start one hour earlier")
             XCTAssertEqual(later.label, language == "de" ? "Eine Stunde später starten" : "Start one hour later")
             XCTAssertGreaterThanOrEqual(earlier.frame.height, 44)
@@ -41,6 +49,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             XCTAssertTrue(finish.label.contains(language == "de" ? "Ziel ~" : "Finish ~"), finish.label)
             XCTAssertGreaterThanOrEqual(finish.frame.minY, later.frame.maxY)
             XCTAssertLessThanOrEqual(finish.frame.maxX, app.frame.maxX)
+            XCTAssertLessThanOrEqual(finish.frame.maxY, app.frame.maxY)
             capture("weather-finish-xxxl-" + language)
             app.terminate()
         }
