@@ -6,7 +6,7 @@ import {createForestLookup} from '../src/dynamicResearch/forestAreas.js';
 import {woodlandTiles} from '../src/dynamicResearch/woodlandTiles.js';
 import {junctionArchive,placeArchive,walkArchive} from '../src/dynamicResearch/junctionArchive.js';
 import {createLoopJunctionLookup} from '../src/dynamicResearch/access.js';
-import {circuitShapingPlaces,junctionCircuits} from '../src/dynamicResearch/circuitRouting.js';
+import {circuitShapingPlaces,createDynamicCircuitRouter,junctionCircuits} from '../src/dynamicResearch/circuitRouting.js';
 import {plausibleLoop,walkGraph,walkGraphs,walkingLoops} from '../src/dynamicResearch/walkingLoops.js';
 import {automaticSacLimit,highestSac,ratedSections,withMappedDifficulty} from '../src/dynamicResearch/pathDifficulty.js';
 import {betterForestLoop} from '../src/dynamicResearch/hikingQuality.js';
@@ -162,6 +162,43 @@ test('walking loops foresee a detour around a climb and leave out rated paths',(
   assert.equal(loops([2,3,4],{edges:rated(6),maximumSac:3}).length>0,true);
 });
 
+test('a planned loop offers points on its own straight ways and none on bent ones',()=>{
+  const [best]=loops([2,3,4]);
+  const route=[anchor,...best.stops.map(p=>p.coordinate),anchor],pins=best.pins();
+  assert.equal(pins.length,3);
+  assert.ok(pins.flat().length>=2);
+  // The square has one connection per side, so each pin is the middle of a side.
+  const metres=p=>[(p.longitude-anchor.longitude)*111195*Math.cos(anchor.latitude*Math.PI/180),(p.latitude-anchor.latitude)*111195];
+  for(const [x,y] of pins.flat().map(metres))assert.ok([[600,0],[1200,625],[600,1250],[0,625]].some(([u,v])=>Math.hypot(x-u,y-v)<3),`${x} ${y}`);
+  assert.equal(route.length,pins.length+1);
+  // The same sides 150 m longer than the straight line could run anywhere.
+  const bent=links.map(([a,b,m,...rest])=>[a,b,m+150,...rest]);
+  assert.deepEqual(loops([2,3,4],{edges:bent,target:5600})[0].pins(),[[],[],[]]);
+});
+
+test('a dense city network still gets loops from fewer turns, and never more than 21 points',()=>{
+  // 110 x 110 streets, 100 m apart. All 96 turns would need twice the budget.
+  const size=110,middle=size/2,node=(x,y)=>y*size+x,east=1/(111195*Math.cos(anchor.latitude*Math.PI/180));
+  const at=(x,y)=>({latitude:anchor.latitude+(y-middle)*100/111195,longitude:anchor.longitude+(x-middle)*100*east});
+  const nodes=[],edges=[];
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++) {
+    const p=at(x,y);
+    nodes.push([node(x,y)+1,Math.round((p.longitude+180)*E5),Math.round((p.latitude+90)*E5)]);
+    if(x+1<size)edges.push([node(x,y),node(x+1,y),100,0,5,100,100]);
+    if(y+1<size)edges.push([node(x,y),node(x,y+1),100,0,5,100,100]);
+  }
+  const graph=walkGraph([{nodes,edges}]),places=[];
+  for(let y=5;y<size;y+=4)for(let x=5;x<size;x+=4)places.push({id:'osm:node:'+(node(x,y)+1),coordinate:at(x,y),trailJunction:true});
+  for(const p of places)walkGraphs.set(p,graph);
+  const found=walkingLoops({anchor,target:14000,places});
+  assert.ok(found.length>0);
+  for(const loop of found) {
+    const pins=loop.pins().flat();
+    assert.ok(pins.length>=15&&pins.length<=21,String(pins.length));
+    assert.ok(Math.abs(loop.meters-14000)<=2800);
+  }
+});
+
 test('a start between two junctions joins its way and counts that part of it',()=>{
   const middle={...anchor,longitude:(coordinate(1).longitude+coordinate(2).longitude)/2};
   const [best]=loops([3,4],{anchor:middle});
@@ -257,13 +294,21 @@ test('the junction lookup attaches the network, and its failure keeps the earlie
     const {fetchImpl}=host(served);
     const load=createLoopJunctionLookup({userAgent:'test',now:()=>now,fetchImpl:async()=>{throw Error('offline');},
       archive:junctionArchive({base:root,fetchImpl,now:()=>now}),walks:walkArchive({base:root,fetchImpl,now:()=>now})});
-    const places=circuitShapingPlaces([{access:{routingTargets:await load({anchor,targetDistanceKm:5})}}],'hiking');
-    return {places,circuits:junctionCircuits(request,places)};
+    const registered=[{access:{routingTargets:await load({anchor,targetDistanceKm:5})}}],places=circuitShapingPlaces(registered,'hiking');
+    return {registered,places,circuits:junctionCircuits(request,places)};
   };
   const full=await plan(files);
   assert.ok(walkGraphs.has(full.places[0]));
   assert.ok(full.circuits.length>0);
   assert.equal(new Set(full.circuits.map(c=>c.key)).size,full.circuits.length);
+  // The router gets the planned way along with the two turns. An estimate has none.
+  const asked=async({registered})=>{
+    let input;
+    const route=async value=>{input=value;return {accepted:false,reasonCode:'route_connection_not_found'};};
+    await createDynamicCircuitRouter({route})({request,places:[],registeredPlaces:registered},{remainingCandidates:3,reserveCandidate:()=>true});
+    return input;
+  };
+  assert.equal((await asked(full)).loopPins().length,3);
   // Routers update later than the map. A fork drawn a moment ago is no turn yet,
   // unless there would be nothing else to turn at.
   const ids=({circuits})=>new Set(circuits.flatMap(c=>c.stops.map(p=>p.id)));
@@ -274,4 +319,5 @@ test('the junction lookup attaches the network, and its failure keeps the earlie
   const without=await plan(partial);
   assert.equal(without.places.length,3);
   assert.ok(!walkGraphs.has(without.places[0]));
+  assert.equal('loopPins' in await asked(without),false);
 });

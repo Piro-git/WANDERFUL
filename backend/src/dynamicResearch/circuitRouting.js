@@ -153,7 +153,7 @@ function mappedLoops(request,places,target,history) {
   return walkingLoops({anchor:request.anchor,target,places,history,gentle:!plainWalk(request),maximumSac:plainWalk(request)?automaticSacLimit(request):1,
     maximum:(request.constraints?.maximumDistanceKm??Infinity)*1000,
     forest:[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])].some(f=>/^(forest|wald)$/i.test(String(f).trim()))
-  }).map(({stops})=>({stops,key:keyOf(stops),shaped:true}));
+  }).map(({stops,pins})=>({stops,key:keyOf(stops),shaped:true,pins}));
 }
 function estimatedCircuits(request,shapingPlaces,target,history) {
   const {anchor}=request;
@@ -488,6 +488,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       const pairTimeout=optionalPair?AbortSignal.timeout(4500):null;
       const routeSignal=pairTimeout&&signal?AbortSignal.any([signal,pairTimeout]):pairTimeout??signal;
       try{measured=await measure({request,places:candidate.stops,...(candidate.roundTrip?{roundTrip:candidate.roundTrip}:{}),
+        ...(candidate.pins?{loopPins:candidate.pins}:{}),
         ...(candidate.legRepair?.insertedMeters?{insertedRoundTripMeters:candidate.legRepair.insertedMeters}:{})},{signal:routeSignal});}
       catch(error) {
         if(optionalPair&&!signal?.aborted&&pairTimeout.aborted)return best.result;

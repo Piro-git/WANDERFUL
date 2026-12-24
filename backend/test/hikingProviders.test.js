@@ -334,3 +334,32 @@ test('loops can use another service than tours',async()=>{
   assert.equal(hikingProviderFor({env:{...env,DYNAMIC_HIKING_LOOP_PROVIDER:''},request,provider}).id,'openrouteservice');
   assert.equal(hikingProviderFor({env:{...env,DYNAMIC_HIKING_LOOP_PROVIDER:'graphhopper'},request,provider}),provider);
 });
+
+test('openrouteservice follows a planned loop through extra points that stay internal',async()=>{
+  const turns=[1,3].map((i,k)=>({...places[i-1],routingRole:'shaping',trailJunction:true,id:'osm:node:'+(k+1),source:{provider:'openstreetmap'}}));
+  // The first point bends the line, the second lies halfway on a straight leg.
+  const half={longitude:(points[3].longitude+points[4].longitude)/2,latitude:(points[3].latitude+points[4].latitude)/2};
+  const pins=[[],[points[2]],[half]],whole=[...points.slice(0,4),half,points[4]];
+  const sent=[];
+  const routed=id=>createDynamicItineraryRouter({provider:select(id,async(url,init)=>{
+    const count=id==='geoapify'?url.searchParams.get('waypoints').split('|').length:JSON.parse(init.body).coordinates.length;
+    sent.push(count);
+    return Response.json(fixture(id,count===6?whole:[points[0],points[1],points[3],points[4]]));
+  })})({request:{...request,intent:{...request.intent,targetDistanceKm:null}},places:turns,loopPins:()=>pins});
+  const result=await routed('openrouteservice');
+  assert.equal(result.accepted,true,result.reasonCode);
+  assert.equal(result.waypointChecks.length,4);
+  assert.deepEqual(result.stopVisits.map(v=>v.placeId),turns.map(p=>p.id));
+  // No turn of ours is announced as reached. Only where the way bends is there a new instruction.
+  assert.deepEqual(result.path.instructions.map(i=>[i.sign,i.interval]),[[0,[0,1]],[0,[1,2]],[0,[2,3]],[0,[3,5]],[4,[5,5]]]);
+  const sum=key=>result.path.instructions.reduce((total,i)=>total+i[key],0);
+  assert.ok(Math.abs(sum('distance')-result.path.distance)<1);
+  assert.ok(Math.abs(sum('time')-result.path.time)<=6);
+  assert.equal(JSON.stringify(result).includes('snapped_waypoints'),false);
+  // Geoapify charges for every point and gets the two turns only.
+  await routed('geoapify');
+  assert.deepEqual(sent,[6,4]);
+  // A request never exceeds the 25 points a route may have.
+  await assert.rejects(select('openrouteservice',async()=>assert.fail()).route({...query,points:Array(27).fill(points[0])},
+    {shapingIndices:Array.from({length:24},(_,i)=>i)}),{code:'invalid_request'});
+});

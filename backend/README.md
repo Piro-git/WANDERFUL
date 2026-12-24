@@ -73,12 +73,17 @@ reject unknown features. Older clients keep using GraphHopper. Consent version
 | `openrouteservice` | `foot-hiking` | `OPENROUTESERVICE_API_KEY` |
 | `geoapify` | `hike` | `GEOAPIFY_API_KEY` (also enables Geoapify Places) |
 
-`DYNAMIC_HIKING_LOOP_PROVIDER` optionally names another service for loops. Empty
-means the same service for every hike. In a comparison of 50 cases on
-24 December 2026 openrouteservice kept tours from A to B on signposted trails,
-while Geoapify repeated less of the way on loops. The recommended pair is
-therefore `openrouteservice` for tours and `geoapify` for loops. See
-`docs/handoff/hiking-routing-phase37.md`.
+The recommended choice is `openrouteservice` for every hike. On 24 December 2026
+it kept tours from A to B on signposted trails better than Geoapify. Loops first
+repeated more of the way there, because their turns are planned on our own
+walking network. The planner therefore sends points of the planned loop along,
+about every 500 m and at most 21. On the same loops it then repeats as little as
+Geoapify with fewer main roads. openrouteservice counts a request once whatever
+its points. See `docs/handoff/hiking-routing-phase39.md`.
+
+`DYNAMIC_HIKING_LOOP_PROVIDER` can still name another service for loops. Empty
+means the same service for every hike. `GEOAPIFY_API_KEY` is only needed for
+Geoapify itself.
 
 openrouteservice assumes 5 km/h and ignores climbs. The server replaces its time
 with the DIN 33466 formula: 4 km, 300 m up and 500 m down per hour, the longer
