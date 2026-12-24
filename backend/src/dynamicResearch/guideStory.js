@@ -129,7 +129,8 @@ export function buildGuideFacts({request,coverage,geometryProvider='graphhopper'
     const evidence=placeEvidence.get(place.id);
     const mapped=factValue(place,'mapped_elevation'),osmElevation=Number.isFinite(mapped)?mapped:null;
     const wikidataElevation=Number.isFinite(evidence?.elevationMeters)?evidence.elevationMeters:null;
-    const pathElevation=elevationAt(along);
+    // Beside a cliff openrouteservice can be more than 100 m off (Rosstrappe: 238 m, in fact about 360 m).
+    const pathElevation=geometryProvider==='openrouteservice'?null:elevationAt(along);
     const stop={placeId:place.id,name:place.name,category:place.category??null,categoryLabel:kindLabel(language,place.category),
       km:km(language,along),offPathMeters:distance>25?meters(language,distance):null,
       elevation:osmElevation!==null?{meters:meters(language,osmElevation),source:'openstreetmap'}
