@@ -3,6 +3,10 @@ import {RouteError, routeError} from './routeErrors.js';
 import {validateResearchGuidedRoutePathV1} from '../routeResearch/routedAlternativesContract.js';
 
 export const MAX_HIKING_FORKS=8;
+// openrouteservice counts a request once whatever its points, so a planned loop
+// can be held with more of them. Start, two turns and end complete the 25 points
+// of a route request.
+export const MAX_LOOP_PINS=21;
 // Start, end and the six stops of a trip over several days.
 const MAX_HIKING_POINTS=8;
 const routingNames = Object.freeze({
@@ -13,7 +17,7 @@ export const routingName = (id = 'graphhopper') => Object.hasOwn(routingNames,id
 // Selection is server-owned. Old clients and non-hiking profiles keep their original
 // provider. No silent retries with a second recipient or stitching across services.
 export function hikingProviderFor({env, request, provider, fetchImpl = fetch, callBudget, onPrivateReplay}) {
-  // Loops may use another service: their turns are planned for Geoapify's costs.
+  // Loops may use another service.
   const id = (request?.intent?.routeType === 'loop' && env.DYNAMIC_HIKING_LOOP_PROVIDER) ||
     env.DYNAMIC_HIKING_PROVIDER || 'graphhopper';
   if (id === 'graphhopper' || callBudget || onPrivateReplay || request?.intent?.activityType !== 'hiking' ||
@@ -27,7 +31,7 @@ export function hikingProviderFor({env, request, provider, fetchImpl = fetch, ca
     id,
     async route(query, {signal,shapingIndices=[]} = {}) {
       // Internal, zero-based intermediate indices. Never forwarded as API options.
-      if(!Array.isArray(shapingIndices)||shapingIndices.length>MAX_HIKING_FORKS||
+      if(!Array.isArray(shapingIndices)||shapingIndices.length>(ors?MAX_LOOP_PINS+2:MAX_HIKING_FORKS)||
         new Set(shapingIndices).size!==shapingIndices.length||
         shapingIndices.some(i=>!Number.isInteger(i)||i<0||i>=query.points.length-2))throw routeError('invalid_request');
       if (query.profile !== 'foot' || query.algorithm || query.points.length < 2 || query.points.length > MAX_HIKING_POINTS+shapingIndices.length) throw routeError('invalid_request');
@@ -152,6 +156,13 @@ export function settleHeights(coordinates) {
   return {coordinates:settled,ascend,descend};
 }
 
+// Whether the line bends by less than 30 degrees at this point.
+function straightOn(coords, at) {
+  const [a,b,c]=[at-1,at,at+1].map(i=>coords[i]),scale=Math.cos(b[1]*Math.PI/180);
+  const [u,v]=[[a,b],[b,c]].map(([p,q])=>[((q[0]-p[0]+540)%360-180)*scale,q[1]-p[1]]);
+  return u[0]*v[0]+u[1]*v[1]>Math.cos(Math.PI/6)*Math.hypot(...u)*Math.hypot(...v);
+}
+
 function readORS({geometry,properties:p}, count,shapingIndices=[]) {
   const {coordinates:coords,ascend,descend} = settleHeights(geometry.coordinates), indexes = p.way_points;
   check(geometry.type === 'LineString' && indexes.length === count && indexes[0] === 0 &&
@@ -172,7 +183,15 @@ function readORS({geometry,properties:p}, count,shapingIndices=[]) {
         check(a===b&&step.distance===0&&step.duration===0);
         continue;
       }
-      instructions.push(maneuver(step.instruction, step.distance, step.duration*pace, [a,b], sign, step.name));
+      const next = maneuver(step.instruction, step.distance, step.duration*pace, [a,b], sign, step.name);
+      // Nobody stops at an internal point. Straight on, there is nothing to announce.
+      if(step.type===11&&shapingIndices.includes(i-1)&&straightOn(coords,a)) {
+        const before=instructions.at(-1);
+        before.distance+=next.distance;before.time+=next.time;before.interval[1]=b;
+        if(before.street_name!==next.street_name)delete before.street_name;
+        continue;
+      }
+      instructions.push(next);
     }
     check(previous === indexes[i+1]);
   }
