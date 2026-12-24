@@ -2,13 +2,14 @@ import {validateWebResearchEnvelope} from './webResearch.js';
 import {createHash} from 'node:crypto';
 import {boundsFor,evaluateConditions,mergeConditionSnapshots} from './localConditions.js';
 import {validCoordinate,safeLabel} from './places.js';
+import {TRIP_STOPS} from './hikingTrip.js';
 export function validateConditionRecheck(body) {
   const fail=()=>{throw Object.assign(new TypeError('invalid_request'),{code:'invalid_request'});};
   if(!body||['geometryJSON','plannedStartAt','schemaVersion'].some(k=>!Object.hasOwn(body,k))||Object.keys(body).some(k=>!['geometryJSON','plannedStartAt','schemaVersion','locationName','routePlaces'].includes(k))||body.schemaVersion!==4||
     typeof body.geometryJSON!=='string'||Buffer.byteLength(body.geometryJSON)>500000)fail();
   if(body.plannedStartAt!==null&&(typeof body.plannedStartAt!=='string'||body.plannedStartAt.length>40||!/T.*(Z|[+-]\d\d:\d\d)$/.test(body.plannedStartAt)||!Number.isFinite(Date.parse(body.plannedStartAt))))fail();
   if(body.locationName!==undefined&&!safeLabel(body.locationName,200))fail();
-  if(body.routePlaces!==undefined&&(!Array.isArray(body.routePlaces)||body.routePlaces.length>3||body.routePlaces.some(p=>
+  if(body.routePlaces!==undefined&&(!Array.isArray(body.routePlaces)||body.routePlaces.length>TRIP_STOPS.maximum||body.routePlaces.some(p=>
     !p||Object.keys(p).sort().join(',')!=='coordinate,name,source'||!safeLabel(p.name,180)||!validCoordinate(p.coordinate)||
     Object.keys(p.coordinate).sort().join(',')!=='latitude,longitude'||!p.source||Object.keys(p.source).join(',')!=='url'||
     typeof p.source.url!=='string'||!/^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/[1-9][0-9]*$|^https:\/\/www\.wikidata\.org\/wiki\/Q[1-9][0-9]{0,15}$/.test(p.source.url))))fail();

@@ -9,7 +9,7 @@ import {foldedName,kindLabel,km,openWishParts,pathProfile,routeApproach,routeSto
 // along the 3D path, way names, road class, surface, SAC rating) or a mapped value
 // (OSM name, category, ele; Wikidata elevation and description with its source).
 // Nothing about views, safety, water, access or opening hours is ever stated.
-export const GUIDE_LIMITS=Object.freeze({stops:3,ways:2,food:2,wayMeters:300,descriptionChars:160,sectionChars:480,narrationMs:8000,narrationReserveMs:12000});
+export const GUIDE_LIMITS=Object.freeze({stops:6,ways:2,food:2,wayMeters:300,descriptionChars:160,sectionChars:480,narrationMs:8000,narrationReserveMs:12000});
 
 const LOCALE={de:'de-DE',en:'en-GB'};
 const meters=(language,value)=>Math.round(value).toLocaleString(LOCALE[language]);

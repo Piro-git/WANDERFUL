@@ -11,6 +11,7 @@ import {createForestLookup} from './forestAreas.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
+import {stopLimit} from './hikingTrip.js';
 import {selfHostedPlaceSource} from './places.js';
 import {geoapifyPlaceSource} from './geoapifyPlaces.js';
 import {createArchivedPlaceResolver} from './archivedPlaces.js';
@@ -168,7 +169,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     // Optional rewording of the guide story; off unless explicitly enabled. Every
     // narration is checked against the fact pack, and the application text stays the fallback.
     ...(env.GUIDE_STORY_NARRATION==='gemini'?{narrateGuide:createGeminiGuideNarrator({apiKey:config.apiKey,model:config.model,fetchImpl,logger})}:{}),
-    interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
+    interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl,logger,maximumStops:hiking?stopLimit(request):3}),
     protectHikingHighlights:interactivePlanning,
     search:sources.search,
     resolve:hiking?(input,options)=>sources.resolve(input,{...options,hiking,archivedPlaces}):sources.resolve,

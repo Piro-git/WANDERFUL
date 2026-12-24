@@ -25,7 +25,7 @@ export function namedHikingStops(request,checked,places,failed) {
 // Only change the application proposal. The signed model history is immutable.
 // Keep the relative order of retained stops. A straight-line delta chooses
 // insertion order only. All normal routing and hard limits still apply.
-export function includeNamedStops(request,chosen,named,required,places) {
+export function includeNamedStops(request,chosen,named,required,places,maximumStops=3) {
   const ids=[...chosen];
   const protectedIds=new Set([...required,...named]);
   const end=request.intent.routeType==='loop'?request.anchor:request.end;
@@ -37,7 +37,7 @@ export function includeNamedStops(request,chosen,named,required,places) {
   const met=order=>wished.filter(k=>order.some(id=>matchesKind(k,places.get(id).category)));
   for(const id of named) {
     if(ids.includes(id))continue;
-    if(ids.length===3) {
+    if(ids.length===maximumStops) {
       // Preserve coverage of distinct categories, including those now met
       // by the named destination itself, before comparing detours.
       const options=ids.filter(candidate=>!protectedIds.has(candidate)).map(candidate=>{

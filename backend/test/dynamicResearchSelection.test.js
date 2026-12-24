@@ -159,7 +159,7 @@ test('numeric waypoint and turn diagnostics cross both closed log boundaries wit
  const progress=safePrivateProgress({privatePlannerAttempts:[{attempt:1,accepted:false,durationMs:4,reasonCode:'waypoint_not_reached',waypointEvidence:{...evidence,...extra},...extra}],privatePlannerTurns:[{turn:1,durationMs:10.1,...extra}]});
  const out=[];createPrivatePlanningLogger({info:v=>out.push(v)}).info({event:'llm_first_planning_completed',...progress,...extra});
  assert.deepEqual(out[0].diagnosticRouteAttempts[0].waypointEvidence,evidence);assert.deepEqual(out[0].diagnosticModelTurns,[{turn:1,durationMs:10}]);assert.ok(!JSON.stringify(out).includes('PRIVATE'));assert.ok(!JSON.stringify(out).includes('coordinate'));
- for(const patch of [{index:5},{count:6},{role:'start'},{measurement:'invented'},{distanceMeters:Infinity},{distanceMeters:99},{thresholdMeters:151}])assert.equal(safeWaypointFailure({...evidence,...patch},'waypoint_not_reached'),null);
+ for(const patch of [{index:8},{count:9},{role:'start'},{measurement:'invented'},{distanceMeters:Infinity},{distanceMeters:99},{thresholdMeters:151}])assert.equal(safeWaypointFailure({...evidence,...patch},'waypoint_not_reached'),null);
 });
 
 test('instrumented full-path synthetic probe includes real fixture geometry, mandatory phases and reachable licensed image',async t=>{
