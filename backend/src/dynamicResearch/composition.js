@@ -21,6 +21,7 @@ import {withMappedDifficulty} from './pathDifficulty.js';
 import {junctionSnapshot} from './junctionSnapshot.js';
 import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './access.js';
 import {createTrailwayLookup} from './trailways.js';
+import {createStageTownLookup} from './stageTowns.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
@@ -180,6 +181,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
       base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch})}:{}),
     ...(archive?{archivedNearby:archivedNearbyTargets(archive)}:{}),
     ...(trailways?{trailways}:{}),
+    ...(hiking?{stageTowns:createStageTownLookup({fetchImpl,userAgent})}:{}),
     ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,archive,walks:walkArchive(terrain),
       snapshot:junctionSnapshot(env.DYNAMIC_HIKING_JUNCTIONS_FILE)})}:{}),
     enrich:sourceReader.enrich,

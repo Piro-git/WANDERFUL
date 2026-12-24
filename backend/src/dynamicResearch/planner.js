@@ -880,6 +880,17 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     variantSummary.accepted+=published.length;
     return published;
   };
+  // Villages where the days of the finished route can end. Optional, one lookup.
+  const stageTownsFor=async measured=>{
+    const coordinates=measured.path?.points?.coordinates;
+    if(!multiDay||!(trip.days>1)||!deps.stageTowns||deps.callBudget||!coordinates||counts.toolCalls>=limits.toolCalls||
+      now()+PLANNING_TIME.responseReserveMs+1500>=deadlineAt)return {};
+    reserve('toolCalls');
+    try {
+      const stageTowns=await perform(signal=>deps.stageTowns({coordinates,days:trip.days},{signal}),'evidence',4000);
+      return stageTowns?{stageTowns}:{};
+    } catch {return {};}
+  };
   let additionalHighlights=[];
   const highlightsFor=(measured,stops)=>{
     try{return nearbyHighlights(request,trip?.days,measured,stops,[...places.values(),...additionalHighlights],failedPlaces);}
@@ -975,7 +986,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       const inspectedPlaces=[...selected,...[...consideredIds].filter(id=>!finalIds.includes(id)).slice(-(10-selected.length)).map(id=>places.get(id))];
       const routeEvidence=webResearch&&selected.length?reconcileRouteEvidence(webResearch,{routeId,selectedPlaces:selected,inspectedPlaces,sourceDocuments:[...sourceDocuments.values()],now:now()}):null;
       const finalWeb=webResearch?{...webResearch,...(routeEvidence?{routeEvidence}:{})}:null;
-      const sourcedPlaces=await finalPlaces(selected);
+      const [sourcedPlaces,towns]=await Promise.all([finalPlaces(selected),stageTownsFor(measured)]);
       active();
       const refreshed=measured.path?.points?.coordinates?conditionsForRoute(measured.path.points.coordinates,selected):measured.localConditions;
       if(refreshed.blockingNoticeIds.length)continue;
@@ -983,7 +994,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         places:[...places.values()],localConditions:refreshed,placeEvidence});
       const told=finalGuide(guideFacts,null,selected,coverage,measured);
       const km=(measured.statistics.distanceMeters/1000).toFixed(1),target=request.intent.targetDistanceKm;
-      return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,
+      return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,...towns,
         limitations:[...routeLimitations(measured),APPLICATION_SELECTION_LIMITATION],
         explanation:'Wanderful selected and ordered sourced places because the planning assistant could not finish. '+
           (target==null?`${routingName(measured.geometryProvider)} calculated the route.`:`${routingName(measured.geometryProvider)} measured ${km} km against your requested ${target} km.`),
@@ -1598,6 +1609,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 search:!sourceUnavailable && counts.searches<limits.searches && now()+2600<deadlineAt
                   ? (input,options)=>{reserve('searches');return deps.search(input,options);} : null
               }) : null;
+              const townsRun=stageTownsFor(measured);
               const mediaResult=await media.promise;
               if(mediaResult.error)throw mediaResult.error;
               const sourcedPlaces=mediaResult.value;
@@ -1638,8 +1650,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 finally{clearTimeout(narrationTimer);controller.signal.removeEventListener('abort',stopNarration);stopNarration();}
                 active();
               }
-              const told=finalGuide(guideFacts,narration,selected,coverage,measured);
-              return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),
+              const told=finalGuide(guideFacts,narration,selected,coverage,measured),towns=await townsRun;
+              active();
+              return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),...towns,
                 ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,forestShare:hike.forestShare,guide:told?.guide??null})}:{}),
                 ...(told?{guide:told.guide}:{}),
                 wishCoverage:publicWishCoverage(coverage),
