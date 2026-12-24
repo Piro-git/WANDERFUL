@@ -188,6 +188,14 @@ before submission. Confirm language, contact details, redirects and policy conte
 The optional marketing URLs currently lead to a prelaunch waitlist. Leave those
 fields empty until the pages reflect release availability.
 
+After confirming the intended deployment, run `python3 scripts/check-submission-urls.py --live`
+from the release checkout. This performs anonymous HTTPS reads of the two privacy
+pages, support and imprint, then checks the API's `/healthz` and, if live, `/readyz`.
+It flags redirects, unavailable endpoints and byte differences against the local
+site. Review any content differences before submission. This does not send route
+requests, test App Attest or verify a purchase. The four offline test cases in
+`python3 scripts/test-submission-urls.py` use synthetic responses.
+
 ### Subscription fields
 
 The existing `Wanderful Premium` group has both products at level 1. Both
