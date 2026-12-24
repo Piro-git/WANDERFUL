@@ -17,11 +17,13 @@
 
 ## Checks
 
-- German film, 4K and 1080p: H.264, 60 fps, 77.6 s, with sound. Loudness −14.5 LUFS, peak −1.2 dBFS. No black or frozen stretches.
+- German film, 4K and 1080p: H.264, 60 fps, 77.6 s, with sound. Loudness −14.5 LUFS, peak −1.2 dBFS. No black stretches; the picture holds still once, for 0.7 s, on the finished route figures.
 - German voice transcribed from the finished mix with Whisper: every line recognised, word starts within 0.15 s of the on-screen words. "Wanderful" and "Eibsee" were heard as similar-sounding words.
 - German film reviewed as contact sheets (36 frames per third) and as single stills for text fit.
 - Review findings fixed: English "Hike it." and "So we built" waited for the wrong word, the guidance panel's progress now follows the marker, trailing spaces removed.
-- English films rendered again after these fixes; results are in the pull request.
+- English films rendered again after these fixes: H.264, 60 fps, 77.6 s, −14.5 LUFS, peak −1.0 dBFS, no black stretches, three holds of about 0.6 s. Contact sheet and both end cards checked.
+- `tools/render.mjs` now ends Chrome itself after 10 s: one render had hung on closing it, after all frames were done.
+- `stagingPhase1V2DiffCheckEvidence.test.js` fails on this branch and on main for the same three landing-page evidence files; this branch adds no finding.
 No app, backend or website code is touched, so no iOS, backend or landing-page checks were run.
 
 ## Remaining and next action

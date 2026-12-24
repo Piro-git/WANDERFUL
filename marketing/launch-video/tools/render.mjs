@@ -20,7 +20,7 @@ async function open(page = 'index.html') {
   const pg = await b.newPage(); await pg.setViewport({ width: 1920, height: 1080, deviceScaleFactor: scale })
   pg.on('console', m => ['error', 'warn'].includes(m.type()) && console.error('[page]', m.text().slice(0, 400))); pg.on('pageerror', e => console.error('[pageerror]', e.message, e.stack?.split('\n')[1]))
   await pg.goto(`http://127.0.0.1:${port}/src/${page}?scale=${scale}&${arg('query', '')}`); await pg.waitForFunction('window.READY===true', { timeout: 90000 })
-  return { b, pg, close: async () => { await b.close(); fs.rmSync(dir, { recursive: true, force: true }) } }
+  return { b, pg, close: async () => { const pr = b.process(); await Promise.race([b.close(), new Promise(ok => setTimeout(ok, 10000))]); pr?.kill('SIGKILL'); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } } // Chrome sometimes never confirms its exit
 }
 if (mode === 'still') {
   const times = rest[0].split(',').map(Number); fs.mkdirSync(out, { recursive: true }); const { pg, close } = await open(rest[1]?.startsWith('--') ? undefined : rest[1])
