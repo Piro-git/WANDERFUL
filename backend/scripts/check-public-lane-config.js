@@ -135,6 +135,14 @@ export function runPublicLaneChecks(env, { submission = false } = {}) {
       if (verifier.bundleId !== product.bundle_identifier || verifier.environment !== "production" ||
           !verifier.allowedBundleVersions.includes(product.build_number)) throw new Error("identity");
     });
+    // Both distribution channels use the same public host. A TestFlight-only
+    // rehearsal can pass while a customer installation would be denied.
+    check("submission.app_attest_distribution", () => {
+      const { allowedValidationCategories: categories } = appAttestVerifierConfiguration(env);
+      if (categories.length !== 2 || !categories.includes(2) || !categories.includes(4)) {
+        throw new Error("distribution");
+      }
+    });
     check("submission.apple_account_identity", () => {
       if (env.APPLE_ACCOUNT_ENABLED !== "true" || env.APPLE_ACCOUNT_CLIENT_ID !== product.bundle_identifier ||
           env.APPLE_ACCOUNT_CLIENT_IDS !== product.bundle_identifier) throw new Error("client");

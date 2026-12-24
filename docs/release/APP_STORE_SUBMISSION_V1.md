@@ -62,7 +62,9 @@ characters and UTF-8 bytes (umlauts are 2 bytes); both are under 100.
 
 Validate the two localizations with `python3 scripts/app-store-copy.py` from the
 repository root. Add `--output /path/to/new-directory` to export separate plain
-text fields for manual entry. No upload is performed. See Apple’s
+text fields, `screenshot-plan.csv`, the [German device checklist](TESTFLIGHT_ACCEPTANCE_V1.md)
+and a blank `testflight/route-checks.csv` for the 25 route prompts. Keep completed
+copies private. See Apple’s
 [version fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
 
 ### English (primary language: English (U.S.))
@@ -399,9 +401,10 @@ as necessary and check territory-specific requirements before submitting.
 **[Screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)**
 
 The app is iPhone only (`device_family [1]`). Apple lists a medium Dynamic Island
-display as required. Its size table also asks for a large Face ID set when the
-large Dynamic Island set is absent. Prepare both **1206 × 2622** (iPhone 17 Pro)
-and **1320 × 2868** (iPhone 17 Pro Max) in portrait. Check the actual upload slots
+display as required. Its size table also describes automatic scaling. Our capture
+plan covers **1206 × 2622** (iPhone 17 Pro) and **1320 × 2868** (iPhone 17 Pro Max)
+in portrait. The 32 rows are our plan across two languages and two sizes.
+Apple accepts one to ten images per device size. Check the actual upload slots
 at submission, especially if building with the iOS 27.1 SDK or later from April 2027.
 Plan eight images per language and size, up to ten. Use opaque PNG or JPEG files
 without alpha channels. No iPad set or optional preview video is planned.
@@ -432,9 +435,20 @@ without alpha channels. No iPad set or optional preview video is planned.
 Keep Apple’s attribution legible. Never include a test purchase sheet, an Apple ID,
 a debug fixture, claims of offline maps, or unsupported turn-by-turn directions.
 
+For the planned sizes, put real images in folders such as
+`en-US/1206x2622/01.png` and `de-DE/1320x2868/01.jpg` outside Git. Run
+`python3 scripts/check-store-screenshots.py /path/to/images` with Pillow installed.
+It checks the medium set in each language and any supplied large set. Add
+`--full-plan` to require all eight images for each size and language. This is
+a local file check. Verify the pictures, displayed language, visible personal
+information, attribution and matching build manually before uploading.
+
 ## 8. Open questions for the owner
 
 1. **Production configuration remains off.** Qualify `https://api.getwanderful.app/` with public HTTPS and App Attest first.
+   Verify `APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES=2,4` on this shared origin
+   for [TestFlight and App Store installations](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server).
+   Include the actual build number in `APP_ATTEST_ALLOWED_BUNDLE_VERSIONS`.
    The current personal backend is unsuitable for submission. Set the approved production entry in `Configuration/ResearchDeployment.json`,
    run `node backend/scripts/configure-research-app.js`, then repeat with `--check`.
    Enable `SUPERWALL_ENABLED` with the production public SDK key. Keep the separate

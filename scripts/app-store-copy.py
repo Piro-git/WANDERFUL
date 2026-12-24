@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Check or export the English and German version 1.0 fields. No external calls."""
 import argparse
+import csv
 import json
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs/release/APP_STORE_SUBMISSION_V1.md"
+PROMPTS = ROOT / "docs/release/FUNCTIONAL_GO_NO_GO_PROMPTS_V1.md"
+DEVICE_CHECKS = ROOT / "docs/release/TESTFLIGHT_ACCEPTANCE_V1.md"
 PAYWALL = ROOT / "superwall/paywalls/wanderful-dein-n-chstes-abenteuer/config.ts"
+CAPTURE_SIZES = ("1206x2622", "1320x2868")
 
 
 def require(condition, message):
@@ -38,6 +42,15 @@ def fields(guide, contract, paywall):
         return copy
 
     review = note(r"^## 5\. App Review notes", "app")
+    flags = contract["feature_flags"]
+    require(all(flags[name] == "true" for name in (
+        "RESEARCH_GUIDED_PLANNING_ENABLED", "REMOTE_INTENT_ENABLED", "SUPERWALL_ENABLED",
+        "WANDERFUL_ACCOUNT_ENABLED", "WANDERFUL_APPLE_SIGN_IN_ENABLED", "ROUTE_WEATHER_ENABLED",
+    )), "Recheck the submission copy after changing the V1 feature set")
+    require(all(text in review for text in (
+        "No account or sign-in is required.", "Sign in with Apple", "Delete account",
+        "Apple Weather", "Google Gemini", "restore purchases",
+    )), "Check guest access, deletion, weather, planning and restore in the review notes")
     products = dict(re.findall(r'^\s+(weekly|annual): "([^"]+)"', paywall, re.MULTILINE))
     require(products.keys() == {"annual", "weekly"} and len(set(products.values())) == 2,
             "Expected two distinct subscription IDs in the code paywall")
@@ -55,6 +68,10 @@ def fields(guide, contract, paywall):
             beta = unique(r"^### " + header + r" \(" + locale + r"\)\n\n```text\n([\s\S]*?)\n```$",
                           guide, f"{locale} {header}")
             add(f"testflight/{locale}/{key}", beta, 4000)
+            if key == "what-to-test":
+                checks = ("Profile > Account", "Weather") if index == 0 else ("Profil > Konto", "Routenwetter")
+                require(all(text in beta for text in (*checks, "TestFlight")),
+                        f"Check account, weather and sandbox instructions in {locale}")
         for label, key, limit in zip(labels, ["name", "subtitle", "promotional-text", "keywords"],
                                      [30, 30, 170, 100]):
             value, count = unique(r"^\| " + label + r" \| `([^`]+)` \| ([^|]+) \|$", section, label)
@@ -93,6 +110,29 @@ def fields(guide, contract, paywall):
     return result
 
 
+def worksheets(guide, prompts):
+    """Derive the local capture plan and blank device log from the same reviewed copy."""
+    captions = re.findall(r"^\| (\d+) \| ([^|\n]+) \| ([^|\n]+) \| (\d+) \| ([^|\n]+) \| (\d+) \|$",
+                          guide, re.MULTILINE)
+    require([int(row[0]) for row in captions] == list(range(1, 9)), "Expected eight ordered capture rows")
+    captures = [("locale", "pixels", "position", "screen", "caption", "captured", "reviewed")]
+    for locale in ("en-US", "de-DE"):
+        for size in CAPTURE_SIZES:
+            for number, screen, en, en_count, de, de_count in captions:
+                require(len(en) == int(en_count) and len(de) == int(de_count),
+                        f"Check caption length for capture {number}")
+                captures.append((locale, size, number, screen, en if locale == "en-US" else de, "", ""))
+
+    cases = re.findall(r"^\| (\d+) \| (en|de) \| ([^|\n]+) \| ([^|\n]+) \| ([^|\n]+) \|$",
+                       prompts, re.MULTILINE)
+    require([int(row[0]) for row in cases] == list(range(1, 26)), "Expected 25 ordered routing cases")
+    trials = [("case", "language", "activity", "prompt", "checks", "build", "backend_revision",
+               "outcome", "seconds", "distance_km", "notes")]
+    for number, locale, activity, prompt, checks in cases:
+        trials.append((number, locale, activity, prompt, checks.strip("*"), "", "", "", "", "", ""))
+    return {"screenshot-plan.csv": captures, "testflight/route-checks.csv": trials}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Create a new directory of plain-text drafts")
@@ -101,6 +141,9 @@ def main():
     contract = json.loads((ROOT / "scripts/release-contract.json").read_text(encoding="utf-8"))
     try:
         copy = fields(guide, contract, PAYWALL.read_text(encoding="utf-8"))
+        prompts = PROMPTS.read_text(encoding="utf-8")
+        checks = DEVICE_CHECKS.read_text(encoding="utf-8")
+        sheets = worksheets(guide, prompts)
         if args.output:
             args.output.mkdir()
             for filename, value in copy.items():
@@ -108,6 +151,11 @@ def main():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(value, encoding="utf-8")
             (args.output / GUIDE.name).write_text(guide, encoding="utf-8")
+            (args.output / "testflight" / PROMPTS.name).write_text(prompts, encoding="utf-8")
+            (args.output / "testflight" / DEVICE_CHECKS.name).write_text(checks, encoding="utf-8")
+            for filename, rows in sheets.items():
+                with (args.output / filename).open("w", encoding="utf-8-sig", newline="") as output:
+                    csv.writer(output).writerows(rows)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     print(f"Checked {len(copy)} draft fields for two languages and two subscriptions. No upload.")
