@@ -1671,6 +1671,7 @@ enum IntentDebugFormatter {
 
 struct TrailRoute: Identifiable, Hashable {
     var hikingDayCount: Int? = nil
+    var stageTowns: [StageTown] = []
     var hikingTripComparison: HikingTripComparison? = nil
     var mappedTrailLines: [MappedTrailLine] = []
     var routeStays: RouteStays? = nil
@@ -1809,6 +1810,7 @@ struct TrailRoute: Identifiable, Hashable {
             verifiedCharacteristics: verifiedCharacteristics
         )
         result.hikingDayCount = hikingDayCount
+        result.stageTowns = stageTowns
         result.hikingTripComparison = hikingTripComparison
         result.mappedTrailLines = mappedTrailLines
         result.routeStays = routeStays
@@ -1854,6 +1856,7 @@ struct TrailRoute: Identifiable, Hashable {
             verifiedCharacteristics: verifiedCharacteristics
         )
         result.hikingDayCount = hikingDayCount
+        result.stageTowns = stageTowns
         result.hikingTripComparison = hikingTripComparison
         result.mappedTrailLines = mappedTrailLines
         result.routeStays = routeStays
@@ -1905,6 +1908,7 @@ struct TrailRoute: Identifiable, Hashable {
             verifiedCharacteristics: verifiedCharacteristics
         )
         result.hikingDayCount = hikingDayCount
+        result.stageTowns = stageTowns
         result.hikingTripComparison = hikingTripComparison
         result.mappedTrailLines = mappedTrailLines
         result.routeStays = routeStays

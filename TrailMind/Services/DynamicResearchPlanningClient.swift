@@ -730,7 +730,13 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         }
         if request.activityType == .hiking {
             if request.routeType == .multiDay {
-                route.hikingDayCount = context.understanding?.requestedDays ?? 2
+                let days = context.understanding?.requestedDays ?? 2
+                route.hikingDayCount = days
+                if let raw = result["stageTowns"] as? [String: Any], raw["days"] as? Int == days,
+                   let list = raw["towns"] as? [Any], list.count < days,
+                   let towns = try? JSONDecoder().decode([StageTown].self, from: JSONSerialization.data(withJSONObject: list)) {
+                    route.stageTowns = StageTown.checked(towns, days: days, path: route.path)
+                }
             }
             if let raw = result["trailLines"] as? [Any], raw.count <= 48,
                let lines = try? JSONDecoder().decode([MappedTrailLine].self, from: JSONSerialization.data(withJSONObject: raw)) {

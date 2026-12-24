@@ -10,8 +10,9 @@ struct HikingStage: Identifiable, Hashable {
     let finishKilometers: Double
     let ascent: Int?
     let nearbyStay: String?
+    var town: StageTown? = nil
 
-    static func plan(path: [GeoPoint], days: Int, stays: [RouteStays.Candidate] = []) -> [Self] {
+    static func plan(path: [GeoPoint], days: Int, stays: [RouteStays.Candidate] = [], towns: [StageTown] = []) -> [Self] {
         guard MultiDayPromptReading.dayRange.contains(days), path.count > days,
               path.count <= 20_000, path.allSatisfy({ abs($0.latitude) <= 90 && abs($0.longitude) <= 180 }) else { return [] }
         let locations = path.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
@@ -34,19 +35,33 @@ struct HikingStage: Identifiable, Hashable {
         for day in 1...days {
             var end = last
             var stay: RouteStays.Candidate?
+            var town: StageTown?
             if day < days {
                 let target = unit * Double(day)
                 var best = Double.infinity
-                for i in (start + 1)...(last - (days - day)) {
-                    let delta = abs(effort[i] - target)
-                    // On sparse geometry use the nearest actual vertex even if it
-                    // falls just outside the tighter lodging window.
-                    if effort[i] > target + unit * 0.4 { break }
-                    guard delta <= unit * 0.4, distance[i] - distance[start] >= 100 else { continue }
-                    let nearby = options.filter { delta <= unit * 0.25 && !used.contains($0.0.id) && locations[i].distance(from: $0.1) <= 100 }
-                        .min { locations[i].distance(from: $0.1) < locations[i].distance(from: $1.1) }
-                    let score = delta - (nearby == nil ? 0 : unit * 0.25)
-                    if score < best { best = score; end = i; stay = nearby?.0 }
+                // A village with lodgings close to the even share wins: leave the
+                // route where it comes as close as measured. Otherwise keep the even split.
+                if let mapped = towns.first(where: { $0.day == day }) {
+                    let place = CLLocation(latitude: mapped.coordinate.latitude, longitude: mapped.coordinate.longitude)
+                    for i in (start + 1)...(last - (days - day)) {
+                        if effort[i] > target + unit * 0.4 { break }
+                        guard abs(effort[i] - target) <= unit * 0.4, distance[i] - distance[start] >= 100 else { continue }
+                        let meters = locations[i].distance(from: place)
+                        if meters <= Double(mapped.offsetMeters) + 300, meters < best { best = meters; end = i; town = mapped }
+                    }
+                }
+                if town == nil {
+                    for i in (start + 1)...(last - (days - day)) {
+                        let delta = abs(effort[i] - target)
+                        // On sparse geometry use the nearest actual vertex even if it
+                        // falls just outside the tighter lodging window.
+                        if effort[i] > target + unit * 0.4 { break }
+                        guard delta <= unit * 0.4, distance[i] - distance[start] >= 100 else { continue }
+                        let nearby = options.filter { delta <= unit * 0.25 && !used.contains($0.0.id) && locations[i].distance(from: $0.1) <= 100 }
+                            .min { locations[i].distance(from: $0.1) < locations[i].distance(from: $1.1) }
+                        let score = delta - (nearby == nil ? 0 : unit * 0.25)
+                        if score < best { best = score; end = i; stay = nearby?.0 }
+                    }
                 }
                 guard end < last else { return [] }
             }
@@ -55,10 +70,37 @@ struct HikingStage: Identifiable, Hashable {
             result.append(Self(id: day, range: start...end, kilometers: (distance[end] - distance[start]) / 1000,
                                finishKilometers: distance[end] / 1000,
                                ascent: hasElevation ? Int((climb[end] - climb[start]).rounded()) : nil,
-                               nearbyStay: stay?.name))
+                               nearbyStay: stay?.name, town: town))
             start = end
         }
         return result
+    }
+}
+
+/// A mapped village, or a lodging where no village is mapped, at which a day can
+/// end. The lodgings are counted on the map, never checked for free beds.
+nonisolated struct StageTown: Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable { case place, lodging }
+    static let maximumOffsetMeters = 1500.0
+    let day: Int
+    let id: String
+    let name: String
+    let kind: Kind
+    let coordinate: DynamicResearchCoordinate
+    let lodgings: Int
+    let offsetMeters: Int
+
+    /// Optional context: anything unexpected falls back to the even split.
+    static func checked(_ towns: [Self], days: Int, path: [GeoPoint]) -> [Self] {
+        guard (2...14).contains(days), towns.count < days, Set(towns.map(\.day)).count == towns.count,
+              Set(towns.map(\.id)).count == towns.count, (2...20_000).contains(path.count) else { return [] }
+        return towns.filter { town in
+            (1..<days).contains(town.day) && town.coordinate.isValid && (1...1000).contains(town.lodgings)
+                && PlanningEvidenceDate.validLabel(town.name, maximum: 180)
+                && town.id.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil
+                && (0...Int(maximumOffsetMeters)).contains(town.offsetMeters)
+                && RouteStays.distanceToPath(town.coordinate, path: path) <= maximumOffsetMeters + 20
+        }.sorted { $0.day < $1.day }
     }
 }
 

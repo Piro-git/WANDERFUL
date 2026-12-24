@@ -85,6 +85,9 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         ] as [String: Any]
         payload["trailLines"] = [["id":"37.0","version":1,"snapshotAt":ISO8601DateFormatter().string(from: WikidataPlanningFixture.now),
                                   "points":[[-4.7,57.2],[-4.68,57.21]]] as [String:Any]]
+        payload["stageTowns"] = ["days": 2, "snapshotAt": "2026-09-07T00:00:00Z", "towns": [
+            ["day": 1, "id": "osm:node:42", "name": "Fixture village", "kind": "place", "lodgings": 5, "offsetMeters": 0,
+             "coordinate": ["latitude": 57.205, "longitude": -4.69]] as [String: Any]]] as [String: Any]
         envelope["route"] = payload
         let request = RoutePlanningRequest(routeType: .multiDay, startQuery: "Offline village", endQuery: "Offline destination",
             activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: nil,
@@ -98,6 +101,20 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(route.path.count, 3)
         XCTAssertEqual(route.withPlanningMetadata(nil).mappedTrailLines, route.mappedTrailLines)
         XCTAssertEqual(route.withPlanningMetadata(nil).hikingDayCount, 2)
+        XCTAssertEqual(route.stageTowns.map(\.name), ["Fixture village"])
+        XCTAssertEqual(route.withPlanningMetadata(nil).stageTowns, route.stageTowns)
+        XCTAssertEqual(HikingStage.plan(path: route.path, days: 2, towns: route.stageTowns).first?.town?.lodgings, 5)
+
+        // Optional context: a malformed answer or another day count never costs the route.
+        for broken in [["days": 3, "towns": [Any]()] as [String: Any], ["days": 2, "towns": [["day": 1]]]] {
+            payload["stageTowns"] = broken
+            envelope["route"] = payload
+            let plain = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+                request: request, start: start, end: end, context: .unspecified,
+                now: WikidataPlanningFixture.now, requiresWebResearch: true).suggestion.route
+            XCTAssertTrue(plain.stageTowns.isEmpty)
+            XCTAssertEqual(plain.hikingDayCount, 2)
+        }
     }
 
     func testWebOutageStillRequiresValidRoutingAndIndependentStopEvidence() throws {

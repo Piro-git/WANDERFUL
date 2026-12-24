@@ -212,6 +212,30 @@ final class SavedRouteStoreTests: XCTestCase {
     }
 
     @MainActor
+    func testVillagesAtTheEndOfADaySurviveSave() async throws {
+        let directory = makeDirectoryURL()
+        let base = makeCompleteRoute()
+        let provenance = RouteProvenance.routingEngineOutput(provider: .graphHopper, strategy: .backend, activity: .hiking,
+            routeType: .multiDay, distanceKilometers: base.distanceKilometers, elevationGainMeters: base.elevationGainMeters,
+            elevationLossMeters: base.elevationLossMeters, durationHours: base.durationHours, difficulty: base.difficulty,
+            path: base.path, verifiedCharacteristics: base.verifiedCharacteristics)
+        var route = TrailRoute(id: base.id, provenance: provenance, title: base.title, location: base.location,
+            activity: .hiking, distanceKilometers: base.distanceKilometers, elevationGainMeters: base.elevationGainMeters,
+            elevationLossMeters: base.elevationLossMeters, durationHours: base.durationHours, difficulty: base.difficulty,
+            routeType: .multiDay, summary: base.summary, whyItMatches: base.whyItMatches, highlights: base.highlights,
+            waypoints: base.waypoints, days: base.days, safetyNotes: base.safetyNotes, elevationProfile: base.elevationProfile,
+            path: base.path, routeInstructions: base.routeInstructions, planningMetadata: nil,
+            verifiedCharacteristics: base.verifiedCharacteristics)
+        route.hikingDayCount = 2
+        route.stageTowns = [StageTown(day: 1, id: "osm:node:42", name: "Fixture village", kind: .place,
+            coordinate: .init(latitude: base.path[1].latitude, longitude: base.path[1].longitude), lodgings: 5, offsetMeters: 0)]
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: .now)
+        let restored = try await LocalSavedRouteStore(directoryURL: directory).load()
+        XCTAssertEqual(restored.snapshots.first?.route.hikingDayCount, 2)
+        XCTAssertEqual(restored.snapshots.first?.route.stageTowns, route.stageTowns)
+    }
+
+    @MainActor
     func testSourcedStopsSurviveSaveWithoutChangingRouteIdentity() async throws {
         let directory = makeDirectoryURL()
         var route = makeCompleteRoute()
