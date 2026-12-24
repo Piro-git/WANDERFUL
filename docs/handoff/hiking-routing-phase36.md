@@ -24,7 +24,7 @@ Day hikes and loops do not use the index. Places without any known sight keep th
 
 ## Results
 
-Selection by the real code with real map data, **without a language model and without measured routes**. Reach and distance are straight lines.
+Selection by the real code with real map data, **without a language model**. Only the Harz tour has a measured route, see below. Reach and distance are straight lines.
 
 | Tour | First suggestion |
 | --- | --- |
@@ -37,7 +37,27 @@ Selection by the real code with real map data, **without a language model and wi
 | Moselle, Cochem–Kobern, 3 days | Reichsburg, Coraidelstein, Burg Eltz, Ehrenburg, Burg Thurant, Schloss von der Leyen |
 | Yosemite, Valley–Tuolumne, 3 days | Staircase Falls, El Capitan, Sentinel Dome, Illilouette Fall, Nevada Fall |
 
-**Harz length, predicted** on the local walking network: 60.0 km for three days, 1.48 times the straight lines. The plan assumed 60 km and 1.45. Longest leg: Baumannshöhle–Rosstrappe, 16.7 km. This is a prediction, not a routing result.
+**Harz length, predicted** on the local walking network: 60.0 km for three days, 1.48 times the straight lines. The plan assumed 60 km and 1.45. Longest leg: Baumannshöhle–Rosstrappe, 16.7 km. This is a prediction. The measurement follows.
+
+### Measured Harz tour (24 December 2026)
+
+The owner approved up to 24 free Geoapify requests for this tour. Eight were used: four for places, four for routes. The real planner ran with cached Overpass answers. **The choice of the language model was simulated:** it took the first suggestion.
+
+| | Highlights only | With trails between them (chosen by the planner) |
+| --- | --- | --- |
+| Length | 60.4 km | **59.9 km** |
+| Ascent, walking time by Geoapify | 1,570 m, 17.0 h | 1,633 m, 17.0 h |
+| Paved, unknown surface counted as unpaved / as paved | 52 / 57% | **30 / 38%** |
+| Primary and secondary roads | 13.8 km | **4.1 km** |
+| Walked twice | 8.6 km | **2.1 km** |
+| On signposted hiking routes (OpenStreetMap, within 15 m) | 55% | **64%** |
+
+The prediction of 60.0 km was right. The Brocken is reached at km 12.9 by Ilsetal and Hirtenstieg.
+
+- **Still weak:** 1.8 km beside or on the B 27 before Rübeland, 1.2 km on the L 94, and the 5.5 km from Rosstrappe down to Thale, mostly paved.
+- **More forks do not help.** Up to 16 instead of 8 forks, tried in a throwaway copy, used 13: 61.2 km and the same paved share. The limit stays at eight.
+- **Gap found:** when the language model fails, the planner's own fallback skips the trail step and returns the first column. Not changed yet.
+- The result does not name places to stay overnight.
 
 One Overpass query took 0.1 to 0.3 s in 16 tries. The Harz query first exceeded the 8 s limit twice and later took 0.3 s twice, so that was server load. In such a case the Geoapify fallback applies. It has only been tested with fixtures.
 
@@ -57,7 +77,7 @@ One Overpass query took 0.1 to 0.3 s in 16 tries. The Harz query first exceeded 
 - Route acceptance 10/10, research configuration check and `git diff --check` clean.
 - iOS unit tests: 1,309 tests, 3 skipped, 3 failed. These are the same StoreKit tests as in Phases 33 and 34. Three new tests cover six stops with guide, map numbers, recheck and saving, and the limits. Debug and Release simulator builds succeed.
 - "Three days in the Harz" ran through the real planner with cached map answers and a **stand-in for the router**: five stops and a complete guide.
-- **Not run:** Geoapify routing or places, Gemini, UI tests, a look at six stops on the screen, a physical iPhone.
+- **Not run:** Gemini, UI tests, a look at six stops on the screen, a physical iPhone.
 
 ## Order and open decisions
 
@@ -67,6 +87,8 @@ One Overpass query took 0.1 to 0.3 s in 16 tries. The Harz query first exceeded 
 
 ## Next step
 
-1. Measure "three days in the Harz" with the router, and with Gemini if a key is available. Both need new approval by the owner.
-2. Compare the result with the owner's real ChatGPT and Komoot tour (link or GPX still missing).
-3. Decide on hosting for the iPhone test and on merging the stack.
+1. Let the fallback without a language model use the trail step too.
+2. Suggest where each day ends.
+3. Run the tour once with Gemini. This needs a key and new approval by the owner.
+4. Compare the result with the owner's real ChatGPT and Komoot tour (link or GPX still missing).
+5. Decide on hosting for the iPhone test and on merging the stack.
