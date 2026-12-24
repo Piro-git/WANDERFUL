@@ -1404,7 +1404,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             result={accepted:false,reasonCode:'previously_excluded_place',excludedPlaces:args.placeIds.filter(id=>failedPlaces.has(id)).map(id=>({id,reason:failedPlaces.get(id)}))};
           }
           else if(request.intent.routeType==='loop'&&collapsedLoopSurvivor&&args.placeIds.length===1&&args.placeIds[0]===collapsedLoopSurvivor&&
-            (!deps.routeCandidates||!circuitShapingPlaces([...places.values()],request.intent.activityType).length)) {
+            (!deps.routeCandidates||(!deps.loopReturns&&!circuitShapingPlaces([...places.values()],request.intent.activityType).length))) {
             // This correction only deleted failed points from a multi-stop loop.
             // Standard A-B-A routing has no separate return-side shaping target.
             // Do not spend the last route reservation on that underspecified repair.

@@ -81,6 +81,13 @@ about every 500 m and at most 21. On the same loops it then repeats as little as
 Geoapify with fewer main roads. openrouteservice counts a request once whatever
 its points. See `docs/handoff/hiking-routing-phase39.md`.
 
+A loop over named places ("Rundtour über den Brocken") is measured over those
+places first. A router often comes back the way it went, and the route check
+rejects that. With openrouteservice and the walking network of
+`DYNAMIC_HIKING_TERRAIN_ARCHIVE`, the planner then looks for another way for the
+leg that repeats most and measures it with one more request. The better of both
+stays. See `docs/handoff/hiking-routing-phase40.md`.
+
 `DYNAMIC_HIKING_LOOP_PROVIDER` can still name another service for loops. Empty
 means the same service for every hike. `GEOAPIFY_API_KEY` is only needed for
 Geoapify itself.

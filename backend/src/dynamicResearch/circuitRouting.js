@@ -66,6 +66,15 @@ function improvesDetour(before,after) {
     return Number.isFinite(next)&&base-next>=step;
   });
 }
+// The same stops with another way back. Worth it when clearly less is walked twice
+// or the asked distance fits better, without more streets or an unwanted climb.
+export const LOOP_RETURN=Object.freeze({repeat:0.15,deviation:0.15,minimumGain:0.1});
+const wantsReturn=c=>c.repeat>LOOP_RETURN.repeat||c.deviation>LOOP_RETURN.deviation;
+export function betterReturn(before,after,longer=1) {
+  const cost=c=>(c.repeat??0)+0.5*(c.builtWays??c.street??0)+(c.deviation??0);
+  if(before.gainPerKm!==null&&!(after.gainPerKm-before.gainPerKm<ROUTE_CHARACTER.gainStep))return false;
+  return cost(before)-cost(after)-(before.deviation===null?0.5*Math.max(0,longer-1):0)>=LOOP_RETURN.minimumGain;
+}
 const samePoint=(a,b)=>a.latitude===b.latitude&&a.longitude===b.longitude;
 // An approach is a different measurement than routing to the original place.
 const keyOf=stops=>JSON.stringify(stops.map(p=>p.waterfallApproach?`${p.id}@${p.waterfallApproach.id}`:p.bikeApproach?`${p.id}@bike_network_point`:p.id));
@@ -347,7 +356,9 @@ function repeatRepairCandidates(request,stops,required) {
   return out;
 }
 
-export function createDynamicCircuitRouter({route,legAlternatives=null,loopExtension=null}) {
+// loopReturns finds another way back in the mapped walking network. With it, a loop
+// is first measured over its stops alone and then once more on that way.
+export function createDynamicCircuitRouter({route,legAlternatives=null,loopExtension=null,loopReturns=null}) {
   return async({request,places,registeredPlaces,requiredPlaceIds=[]},{signal,reserveCandidate,remainingCandidates,attemptedKeys=new Set(),onCandidate,nearbyForDetour,preservesWishes,forestPair}={})=>{
     if(typeof reserveCandidate!=='function'||!Number.isInteger(remainingCandidates)||remainingCandidates<1)throw new TypeError('invalid_circuit_budget');
     const shaping=circuitShapingPlaces(registeredPlaces,request.intent.activityType);
@@ -392,7 +403,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
     // probe call for the weakest leg, whose best alternative replaces that leg between the
     // same snapped points. The probe comes out of this router's budget, and the repaired route
     // runs every check again; a failed repair leaves the measured result as it was.
-    let used=0,repair=null,repairTried=false;
+    let used=0,repair=null,repairTried=false,returnTried=false;
     const hasSpareCall=()=>remainingCandidates-used>CIRCUIT_LIMITS.reservedRouteCalls;
     const reserve=stops=>{if(reserveCandidate(stops)===false)return false;used++;return true;};
     const planRepair=async(candidate,measured,kind,calls)=>{
@@ -452,6 +463,22 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       }
       return null;
     };
+    const returning=loopReturns&&loop&&places.length>0&&request.intent.activityType==='hiking';
+    const planReturn=async(candidate,measured)=>{
+      const path=responseOf(measured)?.paths?.[0];
+      if(!returning||returnTried||candidate.shaped||!path||used>=limit)return null;
+      returnTried=true;
+      const target=request.intent.targetDistanceKm;
+      let plan=null;
+      // A missing map leaves the measured route and the other circuits as they are.
+      try {
+        plan=await loopReturns({path,points:[request.anchor,...candidate.stops.map(routingTargetForPlace),request.anchor],
+          target:target>0?target*1000:null,maximum:(request.constraints?.maximumDistanceKm??Infinity)*1000,
+          maximumSac:plainWalk(request)?automaticSacLimit(request):1,gentle:!plainWalk(request)},{signal});
+      } catch {}
+      if(signal?.aborted)throw cancelled();
+      return plan&&{stops:candidate.stops,key:`${candidate.key}#return`,shaped:false,returnOf:measured,pins:()=>plan.pins};
+    };
     const loopHistory=[];
     // A planned repair is checked even when its probes used the last call.
     while(used<limit||repair) {
@@ -461,6 +488,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         ?junctionCircuits(request,shaping.filter(p=>!failed.has(p.id)),loopHistory)
         :loop&&shaping.length
         ?buildCircuitCandidates({request,places,shapingPlaces:shaping,failedIds:failed})
+          .sort((a,b)=>returning&&!returnTried?Number(a.shaped)-Number(b.shaped):0)
         :[pointCandidate];
       const open=c=>!attemptedKeys.has(c.key)&&!c.stops.some(p=>failed.has(p.id));
       let candidate=candidates.find(open);
@@ -478,7 +506,7 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
           last={accepted:false,reasonCode:'hard_constraint_exceeded'};
         break;
       }
-      const optionalPair=Boolean(best&&forestPair&&loop&&shaping.length);
+      const optionalPair=Boolean(best&&!candidate.returnOf&&forestPair&&loop&&shaping.length);
       if(optionalPair&&(!hasSpareCall()||!forestPair.available()))return best.result;
       if(!candidate.legRepair&&!reserve(candidate.stops))break;
       attemptedKeys.add(candidate.key);
@@ -493,6 +521,10 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       catch(error) {
         if(optionalPair&&!signal?.aborted&&pairTimeout.aborted)return best.result;
         if(best && !signal?.aborted && ['routing_unavailable','route_timed_out','routing_rate_limited','research_budget_exhausted'].includes(error.code))return best.result;
+        if(candidate.returnOf&&!signal?.aborted&&['routing_unavailable','route_timed_out','routing_rate_limited'].includes(error.code)) {
+          last=candidate.returnOf;
+          break;
+        }
         if(tryingWaterfall&&!signal?.aborted&&['routing_unavailable','route_timed_out','routing_rate_limited'].includes(error.code))break;
         throw error;
       }
@@ -533,9 +565,11 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         pendingWaterfallCircuit=null;
         continue;
       }
-      last=measured;
+      last=measured.accepted?measured:candidate.returnOf??measured;
       if(measured.accepted) {
         const entry={result:accept(measured,candidate),character:routeCharacter(measured,request)};
+        if(candidate.returnOf)return !best||((!preservesWishes||preservesWishes(best.result,entry.result))&&
+          betterReturn(best.character,entry.character,entry.result.statistics.distanceMeters/best.result.statistics.distanceMeters))?entry.result:best.result;
         if(best&&preservesWishes&&!preservesWishes(best.result,entry.result)) {
           if(optionalPair||!loop||!hasSpareCall())return best.result;
           continue;
@@ -558,6 +592,10 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
         // tried against retracing must retrace clearly less and be no worse otherwise.
         if(candidate.repeatRepair){if(lessRepeatedBikeCharacter(entry.character,best.character))best=entry;}
         else if(!best||betterCharacter(entry.character,best.character))best=entry;
+        if(hasSpareCall()&&wantsReturn(entry.character)) {
+          repair=await planReturn(candidate,measured);
+          if(repair)continue;
+        }
         // With no named stops to reach, even a moderate amount of retracing
         // is worth comparing against one more corridor. Keep the first route
         // if the extra attempt fails. The automatic limit already holds two calls.
@@ -649,6 +687,11 @@ export function createDynamicCircuitRouter({route,legAlternatives=null,loopExten
       // Provider missing connection does not identify the inaccessible point.
       // Try a distinct sourced circuit, never silently delete a required stop.
       // Too short a loop cannot be fixed by another leg; extend it first.
+      if(candidate.returnOf&&best)return best.result;
+      if(['excessive_backtracking','soft_distance_deviation'].includes(measured.reasonCode)) {
+        repair=await planReturn(candidate,measured);
+        if(repair)continue;
+      }
       if(['excessive_backtracking','soft_distance_deviation'].includes(measured.reasonCode)&&!best&&!extensionTried&&!candidate.legRepair) {
         repair=await planExtension(candidate,measured,limit-used);
         if(repair)continue;
