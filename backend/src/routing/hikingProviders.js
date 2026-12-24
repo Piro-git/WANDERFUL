@@ -3,6 +3,8 @@ import {RouteError, routeError} from './routeErrors.js';
 import {validateResearchGuidedRoutePathV1} from '../routeResearch/routedAlternativesContract.js';
 
 export const MAX_HIKING_FORKS=8;
+// Start, end and the six stops of a trip over several days.
+const MAX_HIKING_POINTS=8;
 const routingNames = Object.freeze({
   graphhopper: 'GraphHopper', openrouteservice: 'openrouteservice', geoapify: 'Geoapify'
 });
@@ -26,7 +28,7 @@ export function hikingProviderFor({env, request, provider, fetchImpl = fetch, ca
       if(!Array.isArray(shapingIndices)||shapingIndices.length>MAX_HIKING_FORKS||
         new Set(shapingIndices).size!==shapingIndices.length||
         shapingIndices.some(i=>!Number.isInteger(i)||i<0||i>=query.points.length-2))throw routeError('invalid_request');
-      if (query.profile !== 'foot' || query.algorithm || query.points.length < 2 || query.points.length > 5+shapingIndices.length) throw routeError('invalid_request');
+      if (query.profile !== 'foot' || query.algorithm || query.points.length < 2 || query.points.length > MAX_HIKING_POINTS+shapingIndices.length) throw routeError('invalid_request');
       const timeout = AbortSignal.timeout(20000);
       const active = signal ? AbortSignal.any([signal, timeout]) : timeout;
       try {

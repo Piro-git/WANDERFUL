@@ -225,11 +225,11 @@ export function improvesWishCoverage(before,after) {
 }
 
 // Application-side wish repair: insert the closest still-possible candidate of each
-// missing wish into the itinerary at the cheapest straight-line position (at most
-// three stops; an optional stop that serves no wish may give way). A candidate whose
+// missing wish into the itinerary at the cheapest straight-line position (within
+// the stop limit; an optional stop that serves no wish may give way). A candidate whose
 // straight-line itinerary already exceeds the size frame cannot fit and is reported.
-export function wishRevision(coverage,{request,selectedPlaces,places,requiredPlaceIds}) {
-  // Requirements are repaired first: with three stops at most, a preference
+export function wishRevision(coverage,{request,selectedPlaces,places,requiredPlaceIds,maximumStops=3}) {
+  // Requirements are repaired first: with few stops, a preference
   // must never take the place a requirement needs. On a hike a named
   // destination may itself meet a required category and save a stop.
   const hiking=request.intent?.activityType==='hiking';
@@ -250,7 +250,7 @@ export function wishRevision(coverage,{request,selectedPlaces,places,requiredPla
       const candidate=byId.get(id);
       if(!candidate||itinerary.some(p=>p.id===id))continue;
       let base=itinerary;
-      if(base.length>=3) {
+      if(base.length>=maximumStops) {
         // A stop that serves no wish gives way first. For a requirement, a stop
         // that only serves a preference may give way too; one that serves
         // another requirement never does.

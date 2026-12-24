@@ -28,6 +28,9 @@ nonisolated struct BikeStopApproach: Codable, Hashable, Sendable {
 }
 
 nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendable {
+    /// The most stops one route can have. A day out keeps three.
+    static let maximumPerRoute = 6
+
     struct Source: Codable, Hashable, Sendable {
         enum Provenance: Hashable, Sendable {
             case openStreetMap(version: Int, snapshotAt: String)
@@ -487,7 +490,8 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             if supportsStopFreeLoop(request) { features.append("stop_free_loop") }
             body["clientFeatures"] = features
         } else if request.activityType == .hiking {
-            body["clientFeatures"] = ["hiking_providers"]
+            // A hike over several days may come back with up to six places instead of three.
+            body["clientFeatures"] = request.routeType == .multiDay ? ["hiking_providers", "six_trip_stops"] : ["hiking_providers"]
         }
         body["intent"] = intent
         if let understanding = context.understanding {
@@ -599,6 +603,11 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         request.routeType == .loop && request.activityType == .biking
     }
 
+    /// Three places on a day out, six on a hike over several days.
+    private static func maximumStops(for request: RoutePlanningRequest) -> Int {
+        request.activityType == .hiking && request.routeType == .multiDay ? DynamicResearchStop.maximumPerRoute : 3
+    }
+
     private static func validateRoute(_ result: [String: Any], request: RoutePlanningRequest, start: Coordinate,
         end: Coordinate?, context: ResearchLedPlanningContext, now: Date, requiresWebResearch: Bool,
         webResearchStatus: DynamicWebResearchStatus?, variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
@@ -606,7 +615,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               let provider = RouteProviderIdentity(rawValue: result["geometryProvider"] as? String ?? ""),
               provider == .graphHopper || request.activityType == .hiking,
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
-              (0...3).contains(places.count) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+              places.count <= maximumStops(for: request) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let junctionLoop = result["junctionLoop"] as? Bool == true
         if junctionLoop && (!places.isEmpty || !allowsJunctionLoop(request, context: context)) {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
@@ -811,7 +820,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     /// `route` is the saved route these stops belong to. Without it (photo lookups) only the
     /// stop records are checked; a bike-network point is then never shown as on a route.
     static func validateStoredEvidence(_ stops: [DynamicResearchStop], on route: TrailRoute? = nil) throws {
-        guard stops.count <= 3, Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        guard stops.count <= DynamicResearchStop.maximumPerRoute, Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
                   stop.hasValidSource(at: .now, requireFresh: false) else {

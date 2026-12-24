@@ -9,6 +9,7 @@ import {assertWikidataPlace} from './wikidataPlaces.js';
 import {measuredPavedShare,measuredWayShares} from './wayShares.js';
 import {rememberGeometry} from './legRepair.js';
 import {automaticSacLimit,highestSac} from './pathDifficulty.js';
+import {stopLimit} from './hikingTrip.js';
 import {promptLanguage} from './wishCoverage.js';
 import {WATERFALL_APPROACH_KIND,WATERFALL_APPROACH_MAX_METERS,waterfallApproachOffset,waterfallApproachText} from './waterfallApproach.js';
 
@@ -101,13 +102,13 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
   return async({request,places,roundTrip=null,insertedRoundTripMeters=0},{signal,hikingCorridor=false}={})=>{
     const {intent}=request;
     // Extra points belong only to the internal hiking detour pass. The model
-    // and client still have at most three actual stops.
+    // and client never exceed the stop limit of this request.
     const shapingIndices=places.flatMap((p,i)=>p.routingRole==='shaping'?[i]:[]);
     const extended=hikingCorridor&&['geoapify','openrouteservice'].includes(geometryProvider)&&intent?.activityType==='hiking'&&
       intent.routeType==='pointToPoint'&&prefersTrailWays(request)&&shapingIndices.length<=MAX_HIKING_FORKS&&
       shapingIndices.every(i=>places[i].trailJunction&&places[i].source?.provider==='openstreetmap'&&
         places[i].access?.evidence?.some(e=>e.id===places[i].id))&&new Set(places.map(p=>p.id)).size===places.length;
-    if(places.length>3+(extended?shapingIndices.length:0))return {accepted:false,reasonCode:'too_many_places'};
+    if(places.length>stopLimit(request)+(extended?shapingIndices.length:0))return {accepted:false,reasonCode:'too_many_places'};
     if(!['hiking','trailRunning','biking'].includes(intent?.activityType))throw new TypeError('invalid_research_activity');
     const target=intent.targetDistanceKm;
     if(target!=null&&(!Number.isFinite(target)||target<=0))throw new TypeError('invalid_research_constraints');

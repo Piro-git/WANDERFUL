@@ -2,6 +2,29 @@ import {statedDurationDays,statesSingleDay} from '../parseIntent.js';
 import {initialPlaceSearch} from './selectionHints.js';
 import {distanceMeters} from './places.js';
 import {matchesKind,requestedWishKinds,requiredWishKinds,sameName} from './wishCoverage.js';
+import {automaticSacLimit,wantsGentle} from './pathDifficulty.js';
+import {placeFame} from './knownHighlights.js';
+
+// Older apps verify at most three stops. A newer app announces that it accepts
+// more on a trip of several days: two for each day, six in total.
+export const TRIP_STOPS=Object.freeze({standard:3,perDay:2,maximum:6,feature:'six_trip_stops'});
+export function stopLimit(request) {
+  if(!request.clientFeatures?.includes(TRIP_STOPS.feature))return TRIP_STOPS.standard;
+  const trip=hikingTrip(request);
+  return trip?.mode==='multi_day'?Math.min(TRIP_STOPS.maximum,Math.max(TRIP_STOPS.standard,trip.days*TRIP_STOPS.perDay)):TRIP_STOPS.standard;
+}
+// How far a trip can reach in straight lines from place to place. Walked paths
+// are longer than these lines. Phase 35 measured 1.4 to 1.5 times across the
+// Harz. A usual day is a planning assumption only and never a promised stage.
+const DAY_KM=Object.freeze({easy:14,moderate:20,hard:24}),PATH_WINDING=1.45,MAXIMUM_REACH_METERS=300000;
+export function tripReachMeters(request,trip) {
+  const direct=request.end?distanceMeters(request.anchor,request.end):0;
+  const easy=wantsGentle(request)||request.understanding?.companions?.some(c=>['children','seniors','beginners'].includes(c));
+  const target=request.intent.targetDistanceKm,maximum=request.constraints?.maximumDistanceKm;
+  const planned=target>0?target:trip.mode==='multi_day'?trip.days*DAY_KM[easy?'easy':request.intent.difficulty??'moderate']:Math.max(10,direct*1.4/1000);
+  const reach=Math.max(planned*1000/PATH_WINDING,direct*1.1);
+  return Math.round(Math.min(reach,maximum>0?maximum*1000:Infinity,MAXIMUM_REACH_METERS));
+}
 
 // Schema 3 carries the app's multi-day choice in the prompt, including a
 // one-day override. This is planning context only, never a new size constraint.
@@ -39,6 +62,13 @@ export function hikingTrip(request) {
 // deciding what to search for. Keep the existing radius, corridor and caps.
 // Do not change request.preferences or claim that any extra kind was requested.
 export function tripDiscovery(request,trip) {
+  const search=categorySearch(request,trip);
+  // A search ordered by category finds what lies beside the direct line. The
+  // sights people travel for can be a day's walk away from it.
+  if(!search||trip?.mode!=='multi_day'||!request.end)return search;
+  return {...search,known:{from:request.anchor,to:request.end,reachMeters:tripReachMeters(request,trip),maximumSac:automaticSacLimit(request)}};
+}
+function categorySearch(request,trip) {
   const explicit=initialPlaceSearch(request);
   if(!trip||trip.mode==='local'||explicit)return explicit;
   const kinds=['viewpoint','waterfall','lake','gorge','rock'];
@@ -54,22 +84,25 @@ export function corridorOptions(request,places,failedPlaces) {
   const direct=distanceMeters(request.anchor,request.end);
   if(direct<500)return null;
   const required=requiredWishKinds(request),wishes=requestedWishKinds(request);
+  const trip=hikingTrip(request),reach=trip?.mode==='multi_day'?tripReachMeters(request,trip):0;
   const groups=[[],[],[]];
   for(const p of places) {
     if(!p.source||failedPlaces.has(p.id)||p.access?.state==='excluded'||p.routingRole==='shaping')continue;
     const start=distanceMeters(request.anchor,p.coordinate),end=distanceMeters(p.coordinate,request.end);
     if(Math.min(start,end)<100)continue;
     const progress=(start**2+direct**2-end**2)/(2*direct**2);
-    if(progress<0||progress>1)continue;
+    // A known sight can lie a little before the start or behind the end.
+    const fame=start+end<=reach?placeFame(p):0;
+    if(!fame&&(progress<0||progress>1))continue;
     const extra=Math.max(0,start+end-direct);
     if(request.constraints?.maximumDistanceKm!=null&&direct+extra>1000*request.constraints.maximumDistanceKm)continue;
     const named=request.understanding?.mustVisitPlaces?.some(name=>sameName(name,p.name));
     const matches=kind=>matchesKind(kind,p.category);
     const priority=named?0:[...required].some(matches)?1:wishes.some(matches)?2:3;
-    groups[Math.min(2,Math.floor(progress*3))].push({id:p.id,category:p.category,priority,extra});
+    groups[Math.max(0,Math.min(2,Math.floor(progress*3)))].push({id:p.id,category:p.category,priority,fame,extra});
   }
   const options=groups.map(group=>{
-    group.sort((a,b)=>a.priority-b.priority||a.extra-b.extra);
+    group.sort((a,b)=>a.priority-b.priority||b.fame-a.fame||a.extra-b.extra);
     const [first,...rest]=group;
     if(!first)return [];
     const second=rest[0];

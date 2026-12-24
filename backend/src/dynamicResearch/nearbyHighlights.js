@@ -1,6 +1,7 @@
 import {placeArchive} from './junctionArchive.js';
 import {pointAt} from './forestAreas.js';
 import {distanceMeters,safeLabel,validCoordinate,parseNamedPlace} from './places.js';
+import {placeFame} from './knownHighlights.js';
 import {foldedName,pathProfile,profileApproach,requestedWishKinds} from './wishCoverage.js';
 
 const categories=new Set(['viewpoint','peak','rock','castle','lake','gorge','cave','waterfall','landmark']);
@@ -31,12 +32,12 @@ export function nearbyHighlights(request,days,measured,stops,registry,failed) {
       p.source.url!=='https://www.openstreetmap.org/node/'+p.id.slice(9)||!validCoordinate(p.coordinate))continue;
     const pos=profileApproach(profile,p.coordinate);
     if(!pos||pos.distance>50)continue;
-    candidates.push({p,...pos,preferred:wishes.has(p.category)});
+    candidates.push({p,...pos,preferred:wishes.has(p.category),fame:placeFame(p)});
   }
   // Take one per stretch before filling remaining slots. A dense cluster near
   // the start must not crowd out later days. Sort the final list by progress.
   const selected=[],bins=new Set();
-  candidates.sort((a,b)=>Number(b.preferred)-Number(a.preferred)||a.distance-b.distance||a.p.id.localeCompare(b.p.id));
+  candidates.sort((a,b)=>Number(b.preferred)-Number(a.preferred)||b.fame-a.fame||a.distance-b.distance||a.p.id.localeCompare(b.p.id));
   for(const fill of [false,true])for(const c of candidates) {
     if(chosen.length>=limit)break;
     const bin=Math.min(limit-1,Math.floor(c.along/profile.along.at(-1)*limit));

@@ -3,17 +3,20 @@ import {hikingProfile,improvesHike} from './hikingQuality.js';
 import {hikingOverlap} from './hikingRetrace.js';
 import {pavedBounds,hikingWayBounds} from './wayShares.js';
 import {sameName} from './wishCoverage.js';
+import {placeFame} from './knownHighlights.js';
 
 // Do not trade a stop the user chose, or one fulfilling a wish, for a
 // geometrically convenient candidate. Keep the order of those commitments.
-export function competingStops({request,selected,coverage,places,required,failed,checked,attempted}) {
+export function competingStops({request,selected,coverage,places,required,failed,checked,attempted,trip}) {
   const pinned=new Set(required);
   for(const item of coverage.items)if(item.status==='on_route'&&item.place?.role==='stop')pinned.add(item.place.id);
   for(const p of selected)if(request.understanding?.mustVisitPlaces?.some(n=>sameName(n,p.name)))pinned.add(p.id);
+  // A smoother way is no reason to give up a sight that people travel for.
+  if(trip)for(const p of selected)if(placeFame(p)>0)pinned.add(p.id);
   const fixed=selected.filter(p=>pinned.has(p.id)).map(p=>p.id);
-  if(fixed.length!==pinned.size||fixed.length===3)return null;
+  if(fixed.length!==pinned.size||fixed.length===(trip?.maximumStops??3))return null;
   const pool=[...places.values()].filter(p=>checked.has(p.id));
-  const alternatives=highlightSequences(request,pool,failed,pinned,attempted);
+  const alternatives=highlightSequences(request,pool,failed,pinned,attempted,trip);
   const ids=alternatives.find(list=>list.length>=selected.length&&
     list.filter(id=>pinned.has(id)).every((id,i)=>id===fixed[i])&&
     list.some(id=>!selected.some(p=>p.id===id)));

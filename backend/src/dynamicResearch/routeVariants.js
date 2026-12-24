@@ -24,13 +24,13 @@ const chord=points=>points.slice(1).reduce((sum,p,i)=>sum+distanceMeters(points[
 
 // Coordinates only guide the order of attempts. The router measures every path.
 const highlights=new Set(['viewpoint','waterfall','lake','gorge','rock','peak']);
-export function variantCandidates({request,multiDay=false,selected,registered,primaryCoverage,failedPlaces=new Map(),accessChecked=new Set(),requiredPlaceIds=new Set(),attemptedKeys=new Set()}) {
+export function variantCandidates({request,multiDay=false,selected,registered,primaryCoverage,failedPlaces=new Map(),accessChecked=new Set(),requiredPlaceIds=new Set(),attemptedKeys=new Set(),maximumStops=3}) {
   const loop=request.intent.routeType==='loop';
   const end=loop?request.anchor:request.end;
   const seen=new Set(attemptedKeys);
   if(loop)for(const key of attemptedKeys){try{seen.add(JSON.stringify(JSON.parse(key).reverse()));}catch{}}
   seen.add(keyOf(selected));if(loop)seen.add(reverseKeyOf(selected));
-  const fresh=stops=>stops.length<=3&&!seen.has(keyOf(stops))&&!(loop&&seen.has(reverseKeyOf(stops)));
+  const fresh=stops=>stops.length<=maximumStops&&!seen.has(keyOf(stops))&&!(loop&&seen.has(reverseKeyOf(stops)));
   const take=(kind,stops)=>{seen.add(keyOf(stops));if(loop)seen.add(reverseKeyOf(stops));return {kind,stops};};
   const perimeter=stops=>chord([request.anchor,...stops.map(p=>p.coordinate),end]);
   const out=[];
@@ -64,7 +64,7 @@ export function variantCandidates({request,multiDay=false,selected,registered,pr
     if(options.length)out.push(take('fewer_stops',options[0].stops));
   }
 
-  if(selected.length<3) {
+  if(selected.length<maximumStops) {
     const target=request.intent.targetDistanceKm;
     const maximumChord=Math.min(Number.isFinite(target)&&target>0?target*1300:Infinity,
       request.constraints?.maximumDistanceKm!=null?request.constraints.maximumDistanceKm*1000:Infinity);

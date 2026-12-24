@@ -2,7 +2,7 @@
 export function safeWaypointFailure(value, reasonCode) {
   if (!['waypoint_snap_exceeded', 'waypoint_not_reached', 'place_approach_too_far'].includes(reasonCode) || !value) return null;
   const {index, count, role, measurement, distanceMeters, thresholdMeters} = value;
-  if (!Number.isInteger(count) || count < 2 || count > 5 ||
+  if (!Number.isInteger(count) || count < 2 || count > 8 ||
       !Number.isInteger(index) || index < 0 || index >= count ||
       role !== (index === 0 ? 'start' : index === count - 1 ? 'end' : 'stop') ||
       !['source_to_snap', 'snap_to_path', 'source_to_path'].includes(measurement) ||
@@ -28,7 +28,7 @@ export function safeWaypointTarget(value) {
 // Additional negative checks reuse the closed waypoint schema. An ordered failure
 // measures the remaining path, not global absence. Never infer an unreachable ID from it.
 export function safeWaypointFailures(value) {
-  if(!Array.isArray(value)||value.length<1||value.length>5)return null;
+  if(!Array.isArray(value)||value.length<1||value.length>8)return null;
   const out=[],indices=new Set();
   for(const row of value) {
     const reasonCode=row?.reasonCode;
@@ -42,7 +42,7 @@ export function safeWaypointFailures(value) {
 
 // Request-local ordinal references only: no hash/encoding of a source identity.
 export function safeSelectedStops(value,attempt) {
-  if(!Number.isInteger(attempt)||attempt<1||attempt>5||!Array.isArray(value)||value.length>3)return null;
+  if(!Number.isInteger(attempt)||attempt<1||attempt>5||!Array.isArray(value)||value.length>6)return null;
   const refs=new Set(),out=[];
   for(let i=0;i<value.length;i++) {
     const row=value[i];
