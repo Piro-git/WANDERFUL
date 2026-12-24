@@ -27,16 +27,32 @@ struct RouteWeatherClient: RouteWeatherProviding {
         }
         let window = RouteWeatherPlan.hourWindow(start: start, durationHours: duration)
 
-        let attribution = try await service.attribution
+        async let attributionTask = service.attribution
+        async let startHourlyTask = service.weather(
+            for: CLLocation(latitude: samples[0].point.latitude, longitude: samples[0].point.longitude),
+            including: .hourly(startDate: window.start, endDate: window.end)
+        )
+        async let halfwayHourlyTask = service.weather(
+            for: CLLocation(latitude: samples[1].point.latitude, longitude: samples[1].point.longitude),
+            including: .hourly(startDate: window.start, endDate: window.end)
+        )
+        async let finishHourlyTask = service.weather(
+            for: CLLocation(latitude: samples[2].point.latitude, longitude: samples[2].point.longitude),
+            including: .hourly(startDate: window.start, endDate: window.end)
+        )
+        async let daylightTask = daylight(at: samples[0].point, start: start)
+
+        let (attribution, startHourly, halfwayHourly, finishHourly) = try await (
+            attributionTask, startHourlyTask, halfwayHourlyTask, finishHourlyTask
+        )
+        let resolvedDaylight = await daylightTask
+        try Task.checkCancellation()
+
+        let hourlyBySample = [startHourly, halfwayHourly, finishHourly]
         var forecasts: [Double: [RouteWeather.Conditions]] = [:]
         var points: [RouteWeather.Point] = []
         var updated: [Date] = [], expires: [Date] = []
-        for (fraction, point) in samples {
-            try Task.checkCancellation()
-            let hourly = try await service.weather(
-                for: CLLocation(latitude: point.latitude, longitude: point.longitude),
-                including: .hourly(startDate: window.start, endDate: window.end)
-            )
+        for ((fraction, point), hourly) in zip(samples, hourlyBySample) {
             let conditions = hourly.forecast.map(Self.conditions)
             guard let value = RouteWeatherPlan.point(fraction: fraction, location: point, start: start,
                                                      durationHours: duration, conditions: conditions) else {
@@ -64,7 +80,7 @@ struct RouteWeatherClient: RouteWeatherProviding {
             ),
             hours: hours,
             points: points,
-            daylight: await daylight(at: samples[0].point, start: start),
+            daylight: resolvedDaylight,
             updatedAt: updated.min(),
             expiresAt: expires.min()
         )
@@ -91,6 +107,7 @@ struct RouteWeatherClient: RouteWeatherProviding {
         return .init(
             date: hour.date,
             temperatureC: hour.temperature.converted(to: .celsius).value,
+            apparentTemperatureC: hour.apparentTemperature.converted(to: .celsius).value,
             precipitationChance: hour.precipitationChance,
             precipitationMm: hour.precipitationAmount.converted(to: .millimeters).value,
             precipitation: kind,

@@ -55,11 +55,19 @@ struct RouteBeforeYouGoSection: View {
     private func grid(at date: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             let tiles = tiles
+            let weatherSource = showsWeather ? forecast?.displaySource(at: date) : nil
             if dynamicTypeSize.isAccessibilitySize {
-                ForEach(tiles, id: \.self) { tile($0, wide: true, at: date) }
+                ForEach(tiles, id: \.self) { current in
+                    tile(current, wide: true, at: date)
+                    if current == .weather, let weatherSource {
+                        RouteWeatherAttribution(source: weatherSource)
+                    }
+                }
             } else {
                 ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { start in
-                    if start + 1 < tiles.count {
+                    let hasSecond = start + 1 < tiles.count
+                    let rowHasWeather = tiles[start] == .weather || (hasSecond && tiles[start + 1] == .weather)
+                    if hasSecond {
                         HStack(alignment: .top, spacing: 12) {
                             tile(tiles[start], wide: false, at: date)
                             tile(tiles[start + 1], wide: false, at: date)
@@ -67,6 +75,9 @@ struct RouteBeforeYouGoSection: View {
                         .fixedSize(horizontal: false, vertical: true)
                     } else {
                         tile(tiles[start], wide: true, at: date)
+                    }
+                    if rowHasWeather, let weatherSource {
+                        RouteWeatherAttribution(source: weatherSource)
                     }
                 }
             }
@@ -80,13 +91,8 @@ struct RouteBeforeYouGoSection: View {
     private func tile(_ tile: Tile, wide: Bool, at date: Date) -> some View {
         switch tile {
         case .weather:
-            VStack(alignment: .leading, spacing: 6) {
-                let source = forecast?.displaySource(at: date)
-                RouteWeatherTile(available: source == nil ? nil : forecast, copy: copy, action: onWeather)
-                if let source {
-                    RouteWeatherAttribution(source: source)
-                }
-            }
+            let source = forecast?.displaySource(at: date)
+            RouteWeatherTile(available: source == nil ? nil : forecast, copy: copy, action: onWeather)
         case .pack:
             HikePreparationTile(route: route, title: copy.text("Packing list", "Packliste"), wide: wide,
                                 context: preparationContext(at: date))
@@ -166,46 +172,33 @@ private struct RouteWeatherTile: View {
     let copy: RouteLocalizedCopy
     let action: () -> Void
 
-    /// Hourly values along the route, each at the point the mapped pace reaches in that hour.
-    private func conditions(_ forecast: RouteWeather) -> [RouteWeather.Conditions] { forecast.hours.map(\.conditions) }
-
-    private var tone: RouteDetailInsights.WeatherTone {
-        guard let available else { return .fair }
-        return RouteDetailInsights.weatherTone(
-            maximumPrecipitationMmPerHour: conditions(available).map(\.precipitationMm).max() ?? 0,
-            maximumWindKmh: conditions(available).map(\.windKmh).max() ?? 0)
-    }
+    private var outlook: RouteWeatherOutlook? { available?.outlook }
 
     private var colors: [Color] {
-        switch tone {
-        case .fair: [Color(red: 0.23, green: 0.51, blue: 0.84), Color(red: 0.36, green: 0.64, blue: 0.91), Color(red: 0.53, green: 0.76, blue: 0.94)]
-        case .wet: [Color(red: 0.29, green: 0.39, blue: 0.52), Color(red: 0.42, green: 0.53, blue: 0.65), Color(red: 0.58, green: 0.67, blue: 0.76)]
-        case .stormy: [Color(red: 0.18, green: 0.22, blue: 0.30), Color(red: 0.29, green: 0.33, blue: 0.42), Color(red: 0.42, green: 0.46, blue: 0.55)]
+        guard let outlook else {
+            return RouteWeatherCopy.skyColors(for: .fair)
         }
+        return RouteWeatherCopy.skyColors(for: outlook.skyTone)
     }
 
     private var symbol: String {
-        switch tone {
-        case .fair: "cloud.sun.fill"
-        case .wet: "cloud.rain.fill"
-        case .stormy: "cloud.bolt.rain.fill"
-        }
+        outlook?.filledSymbolName ?? "cloud.sun.fill"
     }
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 TileLabel(text: title)
-                if let available {
-                    let low = conditions(available).map(\.temperatureC).min() ?? 0
-                    let high = conditions(available).map(\.temperatureC).max() ?? 0
-                    Text("\(Int(low.rounded()))–\(Int(high.rounded()))°")
+                if let available, let outlook {
+                    Text(outlook.temperatureMinC == outlook.temperatureMaxC
+                         ? "\(outlook.temperatureMinC)°"
+                         : "\(outlook.temperatureMinC)–\(outlook.temperatureMaxC)°")
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .minimumScaleFactor(0.7)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(detail(available))
+                    Text(detail(available, outlook: outlook))
                         .font(.caption.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -224,7 +217,8 @@ private struct RouteWeatherTile: View {
             .background(alignment: .topTrailing) {
                 Image(systemName: symbol)
                     .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 34))
+                    .font(.system(size: 32))
+                    .shadow(color: .black.opacity(0.18), radius: 4, y: 1)
                     .padding(10)
                     .accessibilityHidden(true)
             }
@@ -245,14 +239,28 @@ private struct RouteWeatherTile: View {
         return copy.text("Weather", "Wetter") + " · " + day
     }
 
-    private func detail(_ forecast: RouteWeather) -> String {
-        let rain = conditions(forecast).map(\.precipitationMm).max() ?? 0
-        let wind = conditions(forecast).map(\.windKmh).max() ?? 0
-        if rain >= 0.1 {
-            return copy.text("Rain up to ", "Regen bis ")
-                + rain.formatted(.number.precision(.fractionLength(1)).locale(copy.language.locale)) + " mm/h"
+    private func detail(_ forecast: RouteWeather, outlook: RouteWeatherOutlook) -> String {
+        switch outlook.precipitation {
+        case let .likely(from, chance, kind):
+            let kindWord: String = switch kind {
+            case .snow: copy.text("Snow", "Schnee")
+            case .mixed: copy.text("Rain/snow", "Regen/Schnee")
+            case .rain, .none: copy.text("Rain", "Regen")
+            }
+            if let first = forecast.hours.first?.conditions.date, from <= first {
+                return "\(kindWord) · \(chance) %"
+            }
+            return "\(kindWord) " + copy.text("from ", "ab ") + RouteWeatherCopy.time(from, locale: copy.language.locale)
+        case let .possible(chance):
+            return copy.text("Showers ", "Schauer ") + "\(chance) % · \(outlook.maxWindKmh) km/h"
+        case .dry:
+            switch outlook.wind {
+            case let .strongGusts(gust), let .gusty(gust):
+                return copy.text("Dry · gusts ", "Trocken · Böen ") + "\(gust) km/h"
+            case .moderate:
+                return copy.text("Dry · wind up to ", "Trocken · Wind bis ") + "\(outlook.maxWindKmh) km/h"
+            }
         }
-        return copy.text("Dry · wind up to ", "Trocken · Wind bis ") + "\(Int(wind.rounded())) km/h"
     }
 }
 

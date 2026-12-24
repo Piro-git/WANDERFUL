@@ -152,18 +152,27 @@ not admissible for public load (`docs/handoffs/route-weather-fleet-20260930.md`)
   for the start point reach Apple; the About data-flow list discloses this, and
   lists it only while `ROUTE_WEATHER_ENABLED` is on.
 - `routeWeatherAvailable` now depends only on `ROUTE_WEATHER_ENABLED`, not on the
-  backend. The flag stays `false` pending signed device validation. Debug requests
-  `com.apple.developer.weatherkit`. Restore it in Release only with matching
-  provisioning and updated release checks. The free
-  Personal Team lane cannot use WeatherKit.
+  backend. `Shared.xcconfig` keeps `ROUTE_WEATHER_ENABLED=false` as the fail-closed
+  tracked default until launch configuration is turned on together with the privacy
+  policy paragraphs. `TrailMindRelease.entitlements`, `scripts/release-contract.json`
+  and `scripts/verify-release-artifact.sh` now require `com.apple.developer.weatherkit`
+  and `ROUTE_WEATHER_ENABLED=true` for V1 release artifacts.
 - The forecast tile, forecast sheet and packing highlights use a shared Apple
   Weather mark and legal link. Measurements without fresh source information
-  are withheld. Verify [Apple’s attribution requirements](https://developer.apple.com/weatherkit/)
-  with real WeatherKit responses on a signed device before activation.
-- Acceptance: live forecast on a signed device build, light and dark attribution
-  mark, offline/error state, App Privacy reconciliation (location sent to Apple
-  for the forecast). Decide later whether to remove the unused backend weather
-  endpoint and its `ROUTE_WEATHER_*` Vercel variables.
+  are withheld.
+- Signed device acceptance (2026-12-20/21, iPhone 17 Pro signed as `app.getwanderful.ios`
+  with paid Apple Developer provisioning and `com.apple.developer.weatherkit`):
+  verified live Apple WeatherKit forecast across start/halfway/finish (`1.57 s`,
+  `hoursCount=4`, `pointsCount=3`, daylight sunrise/sunset present), verified live
+  light and dark Apple Weather attribution marks (`Apple_Weather_blk_de_3X` and
+  `Apple_Weather_wht_de_3X`) and legal link on both the weather card and route tile,
+  verified Packing List context integration (`PreparationRouteContext`), verified
+  offline/error recovery UI and outside-horizon boundary.
+- Remaining before enabling `ROUTE_WEATHER_ENABLED=true` in the shipped launch build:
+  publish both drafted weather paragraphs in `datenschutz.html` / `privacy.html` and
+  reconcile App Privacy in App Store Connect (location sent to Apple for the forecast).
+  Decide later whether to remove the unused backend weather endpoint and its
+  `ROUTE_WEATHER_*` Vercel variables.
 
 ### Voice input
 
