@@ -4,12 +4,14 @@ import argparse
 import csv
 import json
 from pathlib import Path
+import posixpath
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs/release/APP_STORE_SUBMISSION_V1.md"
 PROMPTS = ROOT / "docs/release/FUNCTIONAL_GO_NO_GO_PROMPTS_V1.md"
 DEVICE_CHECKS = ROOT / "docs/release/TESTFLIGHT_ACCEPTANCE_V1.md"
+START = ROOT / "docs/release/APP_STORE_START_DE.md"
 PAYWALL = ROOT / "superwall/paywalls/wanderful-dein-n-chstes-abenteuer/config.ts"
 CAPTURE_SIZES = ("1206x2622", "1320x2868")
 
@@ -133,6 +135,18 @@ def worksheets(guide, prompts):
     return {"screenshot-plan.csv": captures, "testflight/route-checks.csv": trials}
 
 
+def standalone_guide(guide):
+    """Keep local links usable after taking the review pack out of the repository."""
+    def relative_link(match):
+        label, target = match.groups()
+        if target in (DEVICE_CHECKS.name, PROMPTS.name):
+            return f"[{label}](testflight/{target})"
+        repo_file = posixpath.normpath(f"docs/release/{target}")
+        return f"{label} (repository file `{repo_file}`)"
+
+    return re.sub(r"\[([^\]\n]+)\]\(((?!https?://)[^)\n]+\.md)\)", relative_link, guide)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Create a new directory of plain-text drafts")
@@ -143,6 +157,8 @@ def main():
         copy = fields(guide, contract, PAYWALL.read_text(encoding="utf-8"))
         prompts = PROMPTS.read_text(encoding="utf-8")
         checks = DEVICE_CHECKS.read_text(encoding="utf-8")
+        instructions = START.read_text(encoding="utf-8")
+        require(contract["product"]["bundle_identifier"] in instructions, "Check German bundle identifier")
         sheets = worksheets(guide, prompts)
         if args.output:
             args.output.mkdir()
@@ -150,7 +166,8 @@ def main():
                 target = args.output / filename
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(value, encoding="utf-8")
-            (args.output / GUIDE.name).write_text(guide, encoding="utf-8")
+            (args.output / GUIDE.name).write_text(standalone_guide(guide), encoding="utf-8")
+            (args.output / "LIESMICH.md").write_text(instructions, encoding="utf-8")
             (args.output / "testflight" / PROMPTS.name).write_text(prompts, encoding="utf-8")
             (args.output / "testflight" / DEVICE_CHECKS.name).write_text(checks, encoding="utf-8")
             for filename, rows in sheets.items():

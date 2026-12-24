@@ -34,6 +34,14 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             let later = app.buttons["route.tripStart.later"]
             let finish = app.descendants(matching: .any)["route.tripStart.finish"].firstMatch
             XCTAssertTrue(finish.waitForExistence(timeout: 10))
+            // The accessibility-sized fixture header can push the finish time below the fold.
+            if finish.frame.maxY > app.frame.maxY - 40 {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.77))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.46))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
+            XCTAssertTrue(earlier.isHittable)
+            XCTAssertTrue(later.isHittable)
             XCTAssertEqual(earlier.label, language == "de" ? "Eine Stunde früher starten" : "Start one hour earlier")
             XCTAssertEqual(later.label, language == "de" ? "Eine Stunde später starten" : "Start one hour later")
             XCTAssertGreaterThanOrEqual(earlier.frame.height, 44)
@@ -41,6 +49,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             XCTAssertTrue(finish.label.contains(language == "de" ? "Ziel ~" : "Finish ~"), finish.label)
             XCTAssertGreaterThanOrEqual(finish.frame.minY, later.frame.maxY)
             XCTAssertLessThanOrEqual(finish.frame.maxX, app.frame.maxX)
+            XCTAssertLessThanOrEqual(finish.frame.maxY, app.frame.maxY)
             capture("weather-finish-xxxl-" + language)
             app.terminate()
         }
@@ -131,6 +140,45 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             XCTAssertTrue(elements.matching(NSPredicate(format: "label CONTAINS %@", activity)).firstMatch.waitForExistence(timeout: 10), language)
             XCTAssertTrue(elements.matching(NSPredicate(format: "label CONTAINS %@", duration)).firstMatch.exists, language)
             XCTAssertTrue(elements.matching(NSPredicate(format: "label CONTAINS %@", experiences)).firstMatch.exists, language)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testOptionalAppleSignInCanBeSkippedInBothLanguages() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "onboarding-account", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let apple = app.descendants(matching: .any)["onboarding.account.apple"].firstMatch
+            let later = app.buttons["onboarding.secondary"]
+            XCTAssertTrue(apple.waitForExistence(timeout: 10))
+            XCTAssertTrue(apple.isHittable)
+            XCTAssertTrue(later.isHittable)
+            XCTAssertEqual(later.label, language == "de" ? "Später" : "Later")
+            later.tap()
+            XCTAssertTrue(app.buttons["onboarding.firstRoute.later"].waitForExistence(timeout: 8))
+            XCTAssertFalse(app.staticTexts["onboarding.account.error"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testSignedOutAccountDisablesDeletionAndExplainsSubscriptionInBothLanguages() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "account", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let apple = app.descendants(matching: .any)["account.apple.signIn"].firstMatch
+            XCTAssertTrue(apple.waitForExistence(timeout: 10))
+            XCTAssertTrue(apple.isHittable)
+            let delete = app.buttons["account.delete"]
+            XCTAssertTrue(delete.exists)
+            XCTAssertFalse(delete.isEnabled)
+            XCTAssertEqual(delete.label, language == "de" ? "Konto löschen" : "Delete account")
+            let warning = language == "de" ? "Das Löschen deines Kontos kündigt kein App-Store-Abonnement."
+                                           : "Deleting your account does not cancel an App Store subscription."
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", warning)).firstMatch.exists)
             app.terminate()
         }
     }
