@@ -97,6 +97,7 @@ struct LocationQueryContext: Hashable, Sendable {
     let requestedField: IntentMissingField
     let preferredCoordinate: Coordinate?
     let explicitlyRequestsNearby: Bool
+    let requiresAccessibleStart: Bool
 
     init(
         originalQuery: String,
@@ -106,7 +107,8 @@ struct LocationQueryContext: Hashable, Sendable {
         activityType: ActivityType,
         requestedField: IntentMissingField,
         preferredCoordinate: Coordinate? = nil,
-        explicitlyRequestsNearby: Bool = false
+        explicitlyRequestsNearby: Bool = false,
+        requiresAccessibleStart: Bool = false
     ) {
         self.originalQuery = originalQuery
         self.originalPrompt = originalPrompt
@@ -116,6 +118,7 @@ struct LocationQueryContext: Hashable, Sendable {
         self.requestedField = requestedField
         self.preferredCoordinate = preferredCoordinate
         self.explicitlyRequestsNearby = explicitlyRequestsNearby
+        self.requiresAccessibleStart = requiresAccessibleStart
     }
 
     var explicitCountryCode: String? {
@@ -271,6 +274,23 @@ enum LocationLanguageContext {
         .reduce(into: "") { $0.append($1) }
         .split(whereSeparator: \.isWhitespace)
         .joined(separator: " ")
+    }
+
+    /// “Kurort Rathen” and “Rathen” are one place; the title is a status, not a name.
+    /// Words that tell two places apart (“Bad”, “Stadt”, “Dorf”, “Klein”) must stay out of this list.
+    private static let placeTitles = [
+        "heilklimatischer kurort", "luftkurort", "kurort", "erholungsort",
+        "ostseeheilbad", "nordseeheilbad", "ostseebad", "nordseebad", "seebad",
+        "town of", "village of", "city of"
+    ]
+
+    /// Expects normalized words.
+    static func withoutPlaceTitle(_ name: String) -> String {
+        for title in placeTitles {
+            if name.hasPrefix(title + " ") { return String(name.dropFirst(title.count + 1)) }
+            if !title.hasSuffix(" of"), name.hasSuffix(" " + title) { return String(name.dropLast(title.count + 1)) }
+        }
+        return name
     }
 
     static func explicitCountryCode(in text: String) -> String? {
@@ -472,6 +492,12 @@ enum LocationResolutionPolicy {
         if query == name || primaryQueryName == name {
             score += 0.32
             evidence.append("exact place name")
+        } else if candidate.semanticKind == .settlement, !name.isEmpty,
+                  LocationLanguageContext.withoutPlaceTitle(primaryQueryName)
+                    == LocationLanguageContext.withoutPlaceTitle(name) {
+            // Slightly below an exact name, so a place carrying the same title still wins.
+            score += 0.27
+            evidence.append("same place name without its title")
         } else if query.contains(name) || display.contains(query) {
             score += 0.22
             evidence.append("place name contained in query")
@@ -615,6 +641,13 @@ final class LocationResolutionService: LocationResolving {
         do {
             let candidates = try await provider.candidates(for: context)
             try Task.checkCancellation()
+            if let search = provider as? any HikingStartProviding,
+               let entry = try await HikingStartSearch.resolve(context, candidates: candidates, using: search) {
+                try Task.checkCancellation()
+                // A failed lookup or ambiguous entrance may be transient.
+                if case .resolved = entry { cache[context] = entry }
+                return entry
+            }
             let resolution = LocationResolutionPolicy.resolve(context: context, candidates: candidates)
             cache[context] = resolution
             return resolution

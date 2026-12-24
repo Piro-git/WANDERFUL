@@ -75,6 +75,21 @@ test('soft distance deviation gives feedback but cannot become final success',as
  const result=await route({...input,request:{...input.request,intent:{...input.request.intent,targetDistanceKm:15}}});
  assert.equal(result.reasonCode,'soft_distance_deviation');assert.ok(result.statistics.distanceMeters>0);
 });
+test('an automatic loop is rejected for a graded mountain path, a chosen stop is not',async()=>{
+ const shaping=input.places.map(p=>({...p,routingRole:'shaping',trailJunction:true}));
+ const run=async(places,rating,intent={})=>{
+  const r=response();r.paths[0].details.hike_rating=[[1,2,rating]];
+  return createDynamicItineraryRouter({provider:{route:async()=>r}})({...input,places,
+   request:{...input.request,intent:{...input.request.intent,activityType:'hiking',...intent}}});
+ };
+ assert.equal((await run(shaping,2)).accepted,true);
+ const rejected=await run(shaping,3);
+ assert.equal(rejected.reasonCode,'difficulty_evidence_conflict');assert.ok(rejected.statistics.distanceMeters>0);
+ assert.equal((await run(shaping,2,{difficulty:'easy'})).reasonCode,'difficulty_evidence_conflict');
+ assert.equal((await run(shaping,3,{difficulty:'hard'})).accepted,true);
+ assert.equal((await run(shaping,4,{difficulty:'hard'})).reasonCode,'difficulty_evidence_conflict');
+ assert.equal((await run(input.places,4)).accepted,true);
+});
 test('incorrect provenance, missing snaps and fabricated statistics are rejected',async()=>{
  for(const mutate of [r=>{r.provider='mock';},r=>{delete r.snapped_waypoints;},r=>{r.paths[0].distance=15000;}]) {
   const r=response();mutate(r);const route=createDynamicItineraryRouter({provider:{route:async()=>r}});
@@ -185,4 +200,16 @@ test('a greener alternative that fails a hard limit never costs the valid first 
  assert.equal(kept.accepted,true);assert.equal(kept.statistics.distanceMeters,streetFirst.distance);
  const greener=await router({request:directRequest('hiking',{constraints:{maximumDistanceKm:trailNearby.distance/1000+1}}),places:[]});
  assert.equal(greener.statistics.distanceMeters,trailNearby.distance);
+});
+
+test('direct hiking alternatives can improve paving for a forest wish without trading paths for streets',async()=>{
+ const first=directPath({latitude:57.215,longitude:-4.7},'path','asphalt');
+ const street=directPath({latitude:57.215,longitude:-4.696},'residential','gravel');
+ const router=createDynamicItineraryRouter({provider:{route:async()=>({provider:'graphhopper',
+   snapped_waypoints:geom([directStart,directEnd]),paths:structuredClone([first,street,trailNearby])})}});
+ const distance=async desiredFeatures=>(await router({request:directRequest('hiking',{preferences:{desiredFeatures}}),places:[]})).statistics.distanceMeters;
+ assert.equal(await distance([]),first.distance);
+ assert.equal(await distance(['forest']),trailNearby.distance);
+ first.details.surface=[[0,1,'asphalt']];
+ assert.equal(await distance(['forest']),first.distance);
 });

@@ -28,7 +28,8 @@ test('accepted 12 km geometry can be reviewed and revised to 14.8 km while retai
  return {decision:reviews===1?'revise':'complete',summary:reviews===1?'Improve distance fit using a different discovered stop.':'Die gemessene Route entspricht der gewünschten Distanz.',remainingWishes:['Wald und wenig Betrieb sind nicht bestätigt.'],evidenceIds:context.selectedPlaces.map(p=>p.id)};}
  });
  assert.equal(routes,2);assert.equal(reviews,2);assert.equal(result.statistics.distanceMeters,14800);
- assert.equal(result.counts.generations,6);assert.equal(result.qualityReview.decision,'complete');
+ assert.equal(result.counts.generations,6);assert.equal(result.qualityReview.decision,'partial');
+ assert.match(result.qualityReview.remainingWishes.join(' '),/Wald|forest/i);
  assert.deepEqual(result.webResearch.routeEvidence.places.map(p=>p.selection),['selected','excluded']);
  assert.equal(result.places[0].id,places[1].id);
 });

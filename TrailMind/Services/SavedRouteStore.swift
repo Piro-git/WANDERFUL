@@ -640,7 +640,11 @@ nonisolated private struct PersistedRoute: Codable {
     let planningMetadata: PersistedPlanningMetadata?
     let verifiedCharacteristics: PersistedVerifiedCharacteristics?
     let localConditions: RouteLocalConditions?
+    let nearbyHighlights: [DynamicResearchStop]?
     let dynamicResearchStops: [DynamicResearchStop]?
+    let hikingDayCount: Int?
+    let stageTowns: [StageTown]?
+    let mappedTrailLines: [MappedTrailLine]?
     let routeStays: RouteStays?
     let dynamicResearchExplanation: String?
     // Additive optional fields: existing schema records decode without migration.
@@ -681,8 +685,12 @@ nonisolated private struct PersistedRoute: Codable {
         routeInstructions = route.routeInstructions.map(PersistedInstruction.init)
         planningMetadata = route.planningMetadata.map(PersistedPlanningMetadata.init)
         verifiedCharacteristics = route.verifiedCharacteristics.map(PersistedVerifiedCharacteristics.init)
+        hikingDayCount = route.hikingDayCount
+        stageTowns = route.stageTowns.isEmpty ? nil : route.stageTowns
+        mappedTrailLines = route.mappedTrailLines.isEmpty ? nil : route.mappedTrailLines
         routeStays = route.routeStays
         localConditions = route.localConditions
+        nearbyHighlights = route.nearbyHighlights.isEmpty ? nil : route.nearbyHighlights
         dynamicResearchStops = route.dynamicResearchStops.isEmpty ? nil : route.dynamicResearchStops
         // Source-bound model synthesis is response-scoped like its Google grounding.
         dynamicResearchExplanation = nil
@@ -713,6 +721,12 @@ nonisolated private struct PersistedRoute: Codable {
                     throw PersistedRouteError.invalidProvenance
                 }
                 routeProvenance = try provenance.value
+                if case let .routed(source) = routeProvenance {
+                    guard source.provider == .graphHopper || (source.strategy == .backend && activity == .hiking),
+                          researchVariant == nil || researchVariant?.geometryProvider == source.provider else {
+                        throw PersistedRouteError.invalidProvenance
+                    }
+                }
             default:
                 throw PersistedRouteError.unsupportedSchema
             }
@@ -742,12 +756,21 @@ nonisolated private struct PersistedRoute: Codable {
                 intentDebugMetadata: nil,
                 verifiedCharacteristics: verifiedCharacteristics?.value
             )
+            if route.activity == .hiking {
+                if route.routeType == .multiDay, let hikingDayCount, (2...30).contains(hikingDayCount) {
+                    route.hikingDayCount = hikingDayCount
+                    route.stageTowns = StageTown.checked(stageTowns ?? [], days: hikingDayCount, path: route.path)
+                }
+                route.mappedTrailLines = MappedTrailLine.checked(mappedTrailLines ?? [], now: .now)
+            }
             if let routeStays, (try? routeStays.validate(path: route.path)) != nil {
                 route.routeStays = routeStays
             }
             route.localConditions = localConditions
             try route.localConditions?.validate()
             route.dynamicResearchStops = dynamicResearchStops ?? []
+            route.nearbyHighlights = BackendDynamicResearchPlanningClient.checkedHighlights(
+                nearbyHighlights ?? [], on: route, now: .now, requireFresh: false)
             route.dynamicResearchExplanation = dynamicResearchExplanation
             route.plannedStartAt = plannedStartAt
             if schemaVersion == LocalSavedRouteStore.currentSchemaVersion {

@@ -40,10 +40,10 @@ enum TrailMindAboutAccessibilityID {
 
 enum TrailMindAboutContent {
     static let releasePromptParsingDetail =
-        "Online planning sends your route request, places, coordinates and relevant planning preferences to Wanderful's backend. When AI planning is enabled, Google Gemini helps interpret the request and research route context. GraphHopper calculates the route geometry."
+        "Online planning sends your route request, places, coordinates and relevant planning preferences to Wanderful's backend. When AI planning is enabled, Google Gemini helps interpret the request and research route context. GraphHopper, openrouteservice by HeiGIT or Geoapify calculates the route geometry."
     static let currentPromptParsingDetail = releasePromptParsingDetail
     static let onlinePlanningPermissionDetail =
-        "Allow Wanderful to send this request, requested places or coordinates, and relevant Trail Profile preferences to its backend. AI planning uses Google Gemini; research services receive relevant searches and GraphHopper receives routing coordinates and constraints. This includes follow-up answers and retries for this request. Avoid including private information you do not want these services to receive."
+        "Allow Wanderful to send this request, requested places or coordinates, and relevant Trail Profile preferences to its backend. Google Gemini helps plan your route. Research services receive relevant searches. The selected routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) receives coordinates and routing preferences. This includes follow-up answers and retries for this request. Avoid including private information you do not want these services to receive."
 
     static let currentCapabilityItems = [
         TrailMindAboutItem(
@@ -112,7 +112,7 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: "about.data.routing",
             title: "Geocoding and routing",
-            detail: "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which asks GraphHopper to calculate the route.",
+            detail: "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which selects GraphHopper, openrouteservice by HeiGIT or Geoapify for routing.",
             symbol: "point.bottomleft.forward.to.point.topright.scurvepath"
         ),
         TrailMindAboutItem(
@@ -256,6 +256,20 @@ enum TrailMindAboutContent {
             detail: "GraphHopper calculates route geometry and route statistics. Its official attribution page also lists routing and elevation data sources.",
             symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
             destination: URL(string: "https://www.graphhopper.com/attribution/")!
+        ),
+        TrailMindAboutCredit(
+            id: "about.credit.openRouteService",
+            title: "Routing with openrouteservice",
+            detail: "© openrouteservice by HeiGIT. Results are licensed under CC BY-SA 4.0.",
+            symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
+            destination: URL(string: "https://account.heigit.org/info/tos")!
+        ),
+        TrailMindAboutCredit(
+            id: "about.credit.geoapify",
+            title: "Powered by Geoapify",
+            detail: "Geoapify provides place search and hiking routes.",
+            symbol: "point.bottomleft.forward.to.point.topright.scurvepath",
+            destination: URL(string: "https://www.geoapify.com/")!
         ),
         TrailMindAboutCredit(
             id: "about.credit.openStreetMap",

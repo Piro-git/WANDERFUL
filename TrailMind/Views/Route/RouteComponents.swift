@@ -87,6 +87,7 @@ struct RouteCardSummary: View {
             }
             RouteMeasuredStats(route: route)
             ResearchRouteComparisonNotice(route: route)
+                .foregroundStyle(theme.inkSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -543,6 +544,9 @@ struct MapPreviewView: View {
     @Environment(AppLanguageController.self) private var languageController
     let route: TrailRoute
     var focusedStopID: String? = nil
+    var focusedStage: HikingStage? = nil
+    var offersTrailLayer = false
+    @State private var showsTrails = true
     var interactionModes: MapInteractionModes = [.pan, .zoom]
     var onStopInteraction: (() -> Void)? = nil
     @State private var position: MapCameraPosition = .automatic
@@ -550,6 +554,9 @@ struct MapPreviewView: View {
     @State private var mapSelectionID: String?
 
     private var stops: [RouteMapStop] { RouteMapStop.stops(on: route) }
+    private var focusedHighlight: DynamicResearchStop? {
+        route.nearbyHighlights.first { $0.id == focusedStopID }
+    }
     private var isGerman: Bool { languageController.language == .german }
 
     var body: some View {
@@ -557,14 +564,36 @@ struct MapPreviewView: View {
         let coordinates = geometry.mapPoints.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
         if coordinates.count >= 2 {
             Map(position: $position, interactionModes: interactionModes, selection: $mapSelectionID) {
+                if offersTrailLayer && showsTrails {
+                    ForEach(route.mappedTrailLines) { line in
+                        MapPolyline(coordinates: line.points.map { CLLocationCoordinate2D(latitude: $0[1], longitude: $0[0]) })
+                            .stroke(Color.brown, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [4, 4]))
+                    }
+                }
                 MapPolyline(coordinates: coordinates)
-                    .stroke(theme.forest, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                    .stroke(theme.forest.opacity(focusedStage == nil ? 1 : 0.3), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                if let stage = focusedStage {
+                    let points = route.path[stage.range].map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+                    MapPolyline(coordinates: points)
+                        .stroke(theme.forest, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                    if stage.range.lowerBound > 0, let first = points.first {
+                        Marker(isGerman ? "Etappenstart" : "Stage start", systemImage: "figure.hiking", coordinate: first).tint(theme.brandFill)
+                    }
+                    if stage.range.upperBound < route.path.count - 1, let last = points.last {
+                        Marker(isGerman ? "Etappenziel" : "Stage end", systemImage: "flag", coordinate: last).tint(theme.warning)
+                    }
+                }
                 if let start = coordinates.first {
                     Marker(geometry.isLoop ? (isGerman ? "Start/Ziel" : "Start/Finish") : "Start",
                            systemImage: "figure.hiking", coordinate: start).tint(theme.brandFill)
                 }
                 if !geometry.isLoop, let end = coordinates.last {
                     Marker(isGerman ? "Ziel" : "Finish", systemImage: "flag.checkered", coordinate: end).tint(theme.warning)
+                }
+                if let highlight = focusedHighlight {
+                    Marker(highlight.name, systemImage: "mappin.and.ellipse",
+                           coordinate: .init(latitude: highlight.coordinate.latitude, longitude: highlight.coordinate.longitude))
+                        .tint(theme.warning).tag(highlight.id)
                 }
                 ForEach(stops) { stop in
                     Annotation("\(stop.number). \(stop.name)",
@@ -596,6 +625,25 @@ struct MapPreviewView: View {
             }
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
             .safeAreaInset(edge: .top, spacing: 0) {
+                if offersTrailLayer && !route.mappedTrailLines.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle(isGerman ? "Pfade und Wege" : "Paths and tracks", isOn: $showsTrails)
+                            .font(.subheadline.weight(.semibold))
+                            .accessibilityIdentifier("route.map.trails")
+                        if showsTrails {
+                            Text(isGerman ? "Gestrichelt · Auswahl ohne Zugangsprüfung" : "Dashed · partial coverage, access unverified")
+                            if let url = URL(string: "https://www.openstreetmap.org/copyright") {
+                                Link("© OpenStreetMap contributors", destination: url)
+                            }
+                        }
+                    }
+                    .font(.caption)
+                    .padding(12)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .padding(12)
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
                 if let stop = stops.first(where: { $0.id == selectedStopID }) {
                     Text("\(stop.number). \(stop.name)")
                         .font(.subheadline.weight(.semibold))
@@ -617,7 +665,13 @@ struct MapPreviewView: View {
             .task(id: focusedStopID) {
                 selectedStopID = focusedStopID
                 mapSelectionID = focusedStopID
-                if let stop = stops.first(where: { $0.id == focusedStopID }) {
+                if let stage = focusedStage {
+                    let bounds = RouteThumbnailService.coordinateBounds(for: Array(route.path[stage.range]))
+                    position = .region(DefaultMapService.region(for: bounds))
+                } else if let highlight = focusedHighlight {
+                    position = .region(MKCoordinateRegion(center: .init(latitude: highlight.coordinate.latitude, longitude: highlight.coordinate.longitude),
+                        span: .init(latitudeDelta: 0.006, longitudeDelta: 0.006)))
+                } else if let stop = stops.first(where: { $0.id == focusedStopID }) {
                     position = .region(MKCoordinateRegion(center: .init(latitude: stop.coordinate.latitude, longitude: stop.coordinate.longitude),
                         span: .init(latitudeDelta: 0.012, longitudeDelta: 0.012)))
                 } else {
@@ -797,7 +851,6 @@ struct SafetyNoteCard: View {
 
 /// Text reflows at large type and remains separate from any quality badge.
 struct ResearchRouteComparisonNotice: View {
-    @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
     let route: TrailRoute
     var body: some View {
@@ -805,11 +858,14 @@ struct ResearchRouteComparisonNotice: View {
         if copy.variantDisclosure != nil || !copy.measuredComparisonLabels.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 if !copy.measuredComparisonLabels.isEmpty {
-                    Text(copy.measuredComparisonLabels.joined(separator: " · ")).font(.subheadline.weight(.semibold))
+                    // Keep the measured amount and its unit together as the card wraps.
+                    let comparison = copy.measuredComparisonLabels.joined(separator: " · ")
+                        .replacingOccurrences(of: " m ", with: "\u{00A0}m ")
+                        .replacingOccurrences(of: " km", with: "\u{00A0}km")
+                    Text(comparison).font(.subheadline.weight(.semibold))
                 }
                 if let disclosure = copy.variantDisclosure { Text(disclosure).font(.footnote) }
             }
-            .foregroundStyle(theme.inkSecondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("route.variant.disclosure")

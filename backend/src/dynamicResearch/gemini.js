@@ -12,11 +12,24 @@ export const RESEARCH_TOOLS = Object.freeze([
 ]);
 
 // Inject the existing durable accounting fetch here. This adapter never retries or probes.
-export function createGeminiResearchInteraction({apiKey,model,fetchImpl=globalThis.fetch,logger}) {
+// A trip of several days can hold more stops when the app accepts them.
+const STOP_WORDS=Object.freeze({4:'four',5:'five',6:'six'});
+export function researchTools(maximumStops=3) {
+  if(!STOP_WORDS[maximumStops])return RESEARCH_TOOLS;
+  return RESEARCH_TOOLS.map(tool=>{
+    if(tool.name!=='route_itinerary')return tool;
+    const changed=structuredClone(tool);
+    changed.description=changed.description.replace('up to three',`up to ${STOP_WORDS[maximumStops]}`);
+    for(const list of Object.values(changed.parameters.properties))list.maxItems=maximumStops;
+    return changed;
+  });
+}
+export function createGeminiResearchInteraction({apiKey,model,fetchImpl=globalThis.fetch,logger,maximumStops=3}) {
   if(typeof apiKey!=='string'||!apiKey.trim()||typeof model!=='string'||!/^gemini-[a-z0-9.-]+$/.test(model))throw new TypeError('research_configuration_missing');
+  const tools=researchTools(maximumStops);
   return async(input,{signal,allowLookups=true,allowSearches=true,onPrivateMetrics}={})=>{
    // Serialize once: the byte count is of the exact UTF-8 body passed to transport.
-   const body=JSON.stringify({model,store:false,input,...(model==='gemini-3.8-flash'?{generation_config:{thinking_level:'low'}}:{}),tools:allowLookups?RESEARCH_TOOLS.filter(t=>allowSearches||t.name!=='search_places'):RESEARCH_TOOLS.filter(t=>t.name==='route_itinerary')});
+   const body=JSON.stringify({model,store:false,input,...(model==='gemini-3.8-flash'?{generation_config:{thinking_level:'low'}}:{}),tools:allowLookups?tools.filter(t=>allowSearches||t.name!=='search_places'):tools.filter(t=>t.name==='route_itinerary')});
    const report=value=>{try{onPrivateMetrics?.(safeInteractionMetrics(value));}catch{}};
    report({requestBytes:Buffer.byteLength(body,'utf8'),thinkingMode:model==='gemini-3.8-flash'?'low':'provider_default',callDeadlineMs:30000});
    const response=await fetchBoundedJson({providerUsage:{logger,phase:'selection',call:'turn'},

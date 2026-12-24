@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sanitizeIntent} from '../src/parseIntent.js';
+import {parseIntentEndpoint,sanitizeIntent} from '../src/parseIntent.js';
 import {intentJsonSchema} from '../src/intentSchema.js';
 
 // A request that names only an area ("Sächsische Schweiz", "Harz") gets a start suggested by the
@@ -37,7 +37,7 @@ test('a multi-day trip in an area keeps the suggested start and end', () => {
   assert.equal(intent.startLocationQuery, null, 'the user named no start');
   assert.equal(intent.regionQuery, 'Sächsische Schweiz');
   assert.equal(intent.durationDays, 3);
-  assert.deepEqual(intent.startSuggestion, saxonSuggestion);
+  assert.deepEqual(intent.startSuggestion, {...saxonSuggestion, reason: null});
 });
 
 test('a loop in an area keeps only the suggested start', () => {
@@ -47,7 +47,7 @@ test('a loop in an area keeps only the suggested start', () => {
   }), prompt);
   // The loop repair copies the area into the start; that is no start of the user's own.
   assert.equal(intent.startLocationQuery, 'Sächsische Schweiz');
-  assert.deepEqual(intent.startSuggestion, {...saxonSuggestion, endLocationQuery: null});
+  assert.deepEqual(intent.startSuggestion, {...saxonSuggestion, endLocationQuery: null, reason: null});
 });
 
 test('a journey in an area keeps the suggested end', () => {
@@ -130,5 +130,64 @@ test('a malformed suggestion is ignored, never a failed reading', () => {
     const intent = sanitizeIntent(raw(prompt, {regionQuery: 'Harz', durationDays: 3, startSuggestion}), prompt);
     assert.equal(intent.startSuggestion, undefined);
     assert.equal(intent.regionQuery, 'Harz');
+  }
+});
+
+test('a proposed hiking corridor cannot promise a summit or turn it into a required stop', () => {
+  const prompt = 'Ich möchte mit Freunden drei Tage im Harz wandern.';
+  const endpoints = {startLocationQuery: 'Ilsenburg, Harz', endLocationQuery: 'Thale, Harz'};
+  const intent = sanitizeIntent(raw(prompt, {
+    regionQuery: 'Harz', durationDays: 3,
+    startSuggestion: {...endpoints, reason: 'Führt über den Brocken und durch das Bodetal.'}
+  }), prompt);
+  assert.deepEqual(intent.startSuggestion, {...endpoints, reason: null});
+  assert.deepEqual(intent.understanding.mustVisitPlaces, []);
+  for (const [locale, reason] of [['de', 'Vorschlag für eine Streckenwanderung.'], ['en', 'Suggested point-to-point hike.']]) {
+    const localized = sanitizeIntent(raw(prompt, {
+      regionQuery: 'Harz', durationDays: 3,
+      startSuggestion: {...endpoints, reason: 'Führt über den Brocken und durch das Bodetal.'}
+    }), prompt, {locale});
+    assert.deepEqual(localized.startSuggestion, {...endpoints, reason});
+  }
+});
+
+test('other activities retain a short suggested start explanation', () => {
+  const prompt = 'Radtour im Harz';
+  const startSuggestion = {startLocationQuery: 'Ilsenburg, Harz', endLocationQuery: null, reason: 'Start am Ortsrand.'};
+  const intent = sanitizeIntent(raw(prompt, {
+    regionQuery: 'Harz', activityType: 'biking', routeType: 'loop', startSuggestion
+  }), prompt);
+  assert.deepEqual(intent.startSuggestion, startSuggestion);
+});
+
+test('woodland area can repeat a loop start but cannot displace explicit departures',()=>{
+  const startSuggestion={startLocationQuery:'Tiergarten, Lüneburg',endLocationQuery:null,reason:null};
+  const loop={routeType:'loop',startLocationQuery:'Lüneburg',desiredFeatures:['forest'],startSuggestion};
+  for(const prompt of ['Waldwanderung bei Lüneburg','Wandern in der Nähe von Lüneburg','Hike near Lüneburg']) {
+    const result=sanitizeIntent(raw(prompt,loop),prompt);
+    assert.equal(result.regionQuery,'Lüneburg');
+    assert.equal(result.startSuggestion?.startLocationQuery,startSuggestion.startLocationQuery);
+  }
+  for(const prompt of ['ab Lüneburg','from Lüneburg','bei Lüneburg ab Bahnhof','near me in Lüneburg']) {
+    assert.equal(sanitizeIntent(raw(prompt,{...loop,regionQuery:'Lüneburg'}),prompt).startSuggestion,undefined);
+  }
+});
+
+test('Google forest proposals stay out of the app when the lookup is disabled or fails',async()=>{
+  const prompt='12 km Waldwanderung bei Lüneburg';
+  const model=raw(prompt,{routeType:'loop',regionQuery:'Lüneburg',desiredFeatures:['forest'],
+    startSuggestion:{startLocationQuery:'Tiergarten, Lüneburg',endLocationQuery:null,reason:null}});
+  for(const enabled of [false,true]) {
+    const env={AI_PROVIDER:'google',GOOGLE_API_KEY:'fixture',GEOAPIFY_API_KEY:'fixture',
+      DYNAMIC_HIKING_JUNCTIONS_ARCHIVE:'https://maps.example.org/trails',DYNAMIC_HIKING_STARTS:enabled?'enabled':''};
+    let calls=0;
+    const fetchImpl=async()=>{
+      if(++calls>1)throw new Error('offline');
+      return Response.json({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:JSON.stringify(model)}]}]});
+    };
+    const result=await parseIntentEndpoint({prompt,locale:'de'},{env,fetchImpl});
+    assert.equal(result.regionQuery,'Lüneburg');
+    assert.equal(result.startSuggestion,undefined);
+    assert.equal(calls,enabled?2:1);
   }
 });

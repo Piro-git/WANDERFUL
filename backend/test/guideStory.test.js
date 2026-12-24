@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildGuideFacts,deterministicGuideSections,verifyGuideNarration,routeGuide,guideSummary,narrationInput} from '../src/dynamicResearch/guideStory.js';
+import {applyForestEstimate} from '../src/dynamicResearch/hikingQuality.js';
 import {computeWishCoverage} from '../src/dynamicResearch/wishCoverage.js';
 import {createLinkedPlaceReader,linkedWikidataEvidence} from '../src/dynamicResearch/placeMedia.js';
 import {mappedElevationFact} from '../src/dynamicResearch/places.js';
@@ -169,4 +170,13 @@ test('the request may name the destination for the story',()=>{
   const {endLocationName,...older}=body;
   assert.doesNotThrow(()=>validateDynamicRequest(older));
   for(const value of ['',' ','x'.repeat(201),'<b>',42])assert.throws(()=>validateDynamicRequest({...body,endLocationName:value}));
+});
+
+test('a sampled woodland share is published as text and number, an unknown one not at all',async()=>{
+  const facts=await brocken();
+  assert.equal(Object.hasOwn(routeGuide(facts).guide,'forestPercent'),false);
+  applyForestEstimate(facts,14/24);
+  const {guide}=routeGuide(facts);
+  assert.equal(guide.forestPercent,58);
+  assert.match(guide.sections.find(s=>s.kind==='finish').text,/58/);
 });

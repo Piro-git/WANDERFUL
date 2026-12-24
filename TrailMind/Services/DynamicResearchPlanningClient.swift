@@ -12,7 +12,7 @@ nonisolated struct DynamicResearchCoordinate: Codable, Hashable, Sendable {
 }
 
 /// Where a ride leaves the bike network for a stop that no rideable way reaches: the point at
-/// which GraphHopper itself joined the stop to the network. The straight line from there to
+/// which the routing service joined the stop to the network. The straight line from there to
 /// the stop is not part of the route and is not a walking distance.
 nonisolated struct BikeStopApproach: Codable, Hashable, Sendable {
     static let maximumOffsetMeters = 400
@@ -28,6 +28,9 @@ nonisolated struct BikeStopApproach: Codable, Hashable, Sendable {
 }
 
 nonisolated struct DynamicResearchStop: Codable, Hashable, Identifiable, Sendable {
+    /// The most stops one route can have. A day out keeps three.
+    static let maximumPerRoute = 6
+
     struct Source: Codable, Hashable, Sendable {
         enum Provenance: Hashable, Sendable {
             case openStreetMap(version: Int, snapshotAt: String)
@@ -486,6 +489,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             var features = ["bike_stop_approach"]
             if supportsStopFreeLoop(request) { features.append("stop_free_loop") }
             body["clientFeatures"] = features
+        } else if request.activityType == .hiking {
+            // A hike over several days may come back with up to six places instead of three.
+            body["clientFeatures"] = request.routeType == .multiDay ? ["hiking_providers", "six_trip_stops"] : ["hiking_providers"]
         }
         body["intent"] = intent
         if let understanding = context.understanding {
@@ -503,6 +509,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             if !understanding.namedTrails.isEmpty { restated["namedTrails"] = understanding.namedTrails }
             body["understanding"] = restated
         }
+        if allowsJunctionLoop(request, context: context) { body["allowJunctionLoop"] = true }
         let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard data.count <= 16_384 else { throw OutdoorAdventurePlanningClientFailure.requestTooLarge }
         return data
@@ -516,7 +523,6 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               // Stops chosen by the planning model, or by the backend itself from the same
               // researched places when the model could not finish.
               ["gemini_tools", "application_selection"].contains(result["plannerSource"] as? String ?? ""),
-              result["geometryProvider"] as? String == "graphhopper",
               result["path"] is [String: Any] else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         let webResearchStatus: DynamicWebResearchStatus?
         if let rawStatus = result["webResearchStatus"] {
@@ -527,14 +533,19 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         } else {
             webResearchStatus = nil
         }
-        let primary = try validateRoute(result, request: request, start: start, end: end, context: context,
+        var primary = try validateRoute(result, request: request, start: start, end: end, context: context,
                                         now: now, requiresWebResearch: requiresWebResearch, webResearchStatus: webResearchStatus)
         var seen = Set<String>()
-        let alternatives = (result["alternatives"] as? [Any] ?? []).prefix(2).compactMap { raw -> RouteSuggestion? in
+        func hasClimb(_ payload: [String: Any]) -> Bool {
+            guard let path = payload["path"] as? [String: Any], let ascent = path["ascend"] as? Double else { return false }
+            return ascent.isFinite && ascent >= 0
+        }
+        var checked = (result["alternatives"] as? [Any] ?? []).prefix(2).compactMap { raw -> (route: TrailRoute, climb: Bool)? in
             // Decode each optional entry independently: a bad entry cannot poison its siblings or primary.
             guard var entry = raw as? [String: Any],
                   let metadataData = try? JSONSerialization.data(withJSONObject: entry),
                   let metadata = try? JSONDecoder().decode(ResearchRouteVariant.self, from: metadataData),
+                  metadata.geometryProvider.rawValue == result["geometryProvider"] as? String,
                   !seen.contains(metadata.variantId) else { return nil }
             entry.removeValue(forKey: "qualityReview")
             entry.removeValue(forKey: "guide")
@@ -545,25 +556,72 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 context: context, now: now, requiresWebResearch: false,
                 webResearchStatus: webResearchStatus, variant: metadata) else { return nil }
             seen.insert(metadata.variantId)
-            return RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? "")
+            return (route, hasClimb(entry))
         }
+        if request.routeType == .multiDay, request.activityType == .hiking, checked.count == 1 {
+            let compareClimb = hasClimb(result) && checked[0].climb
+            HikingTripComparison.compare(primary: &primary, alternative: &checked[0].route, compareClimb: compareClimb)
+        }
+        let alternatives = checked.map { RouteSuggestion(route: $0.route, explanation: $0.route.dynamicResearchExplanation ?? "") }
         try Task.checkCancellation()
         return DynamicResearchPlanningResult(suggestion: RouteSuggestion(route: primary,
             explanation: primary.dynamicResearchExplanation ?? primary.whyItMatches), alternatives: alternatives)
+    }
+
+    private static func allowsJunctionLoop(_ request: RoutePlanningRequest, context: ResearchLedPlanningContext) -> Bool {
+        guard request.routeType == .loop, request.activityType == .hiking,
+              let distance = request.targetDistanceKm, (2...20).contains(distance),
+              let intent = context.understanding else { return false }
+        return intent.mustVisitPlaces.isEmpty && intent.namedTrails.isEmpty && intent.wishKinds.isEmpty &&
+            intent.requiredWishKinds.isEmpty && !intent.companions.contains(.wheelchair) && !intent.companions.contains(.stroller)
+    }
+
+    // Shaping nodes are evidence for the route, never highlights. Check both
+    // positions on the measured line in traversal order, as we do for stops.
+    private static func verifyJunctions(_ result: [String: Any], on path: [GeoPoint]) throws {
+        guard let evidence = result["circuitEvidence"] as? [String: Any],
+              evidence["strategy"] as? String == "sourced_via_circuits_v1",
+              let targets = evidence["shapingTargets"] as? [[String: Any]], targets.count == 2 else {
+            throw OutdoorAdventurePlanningClientFailure.invalidResponse
+        }
+        var identifiers = Set<String>()
+        var position = 0.0
+        for target in targets {
+            guard let id = target["id"] as? String, id.hasPrefix("osm:node:"),
+                  let node = Int(id.dropFirst("osm:node:".count)), node > 0, identifiers.insert(id).inserted,
+                  let point = target["coordinate"] as? [String: Double],
+                  let latitude = point["latitude"], let longitude = point["longitude"],
+                  let next = RouteStopGeometry.firstPosition(of: DynamicResearchCoordinate(latitude: latitude, longitude: longitude),
+                                                             on: path, after: position), next > position else {
+                throw OutdoorAdventurePlanningClientFailure.invalidResponse
+            }
+            position = next
+        }
     }
 
     private static func supportsStopFreeLoop(_ request: RoutePlanningRequest) -> Bool {
         request.routeType == .loop && request.activityType == .biking
     }
 
+    /// Three places on a day out, six on a hike over several days.
+    private static func maximumStops(for request: RoutePlanningRequest) -> Int {
+        request.activityType == .hiking && request.routeType == .multiDay ? DynamicResearchStop.maximumPerRoute : 3
+    }
+
     private static func validateRoute(_ result: [String: Any], request: RoutePlanningRequest, start: Coordinate,
         end: Coordinate?, context: ResearchLedPlanningContext, now: Date, requiresWebResearch: Bool,
         webResearchStatus: DynamicWebResearchStatus?, variant: ResearchRouteVariant? = nil) throws -> TrailRoute {
-        guard result["accepted"] as? Bool == true, result["geometryProvider"] as? String == "graphhopper",
+        guard result["accepted"] as? Bool == true,
+              let provider = RouteProviderIdentity(rawValue: result["geometryProvider"] as? String ?? ""),
+              provider == .graphHopper || request.activityType == .hiking,
               let path = result["path"] as? [String: Any], let places = result["places"] as? [[String: Any]],
-              (0...3).contains(places.count) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+              places.count <= maximumStops(for: request) else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        let junctionLoop = result["junctionLoop"] as? Bool == true
+        if junctionLoop && (!places.isEmpty || !allowsJunctionLoop(request, context: context)) {
+            throw OutdoorAdventurePlanningClientFailure.invalidResponse
+        }
         if request.routeType == .loop && places.isEmpty {
-            guard supportsStopFreeLoop(request),
+            guard supportsStopFreeLoop(request) || junctionLoop,
                   let visits = result["stopVisits"] as? [[String: Any]], visits.isEmpty else {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
@@ -573,9 +631,9 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         let approaches = try bikeApproaches(result["stopVisits"], stops: stops, biking: request.activityType == .biking)
         for index in stops.indices { stops[index].bikeApproach = approaches[stops[index].id] }
         let selectedByApplication = variant == nil && result["plannerSource"] as? String == "application_selection"
-        let pathData = try JSONSerialization.data(withJSONObject: ["provider": "graphhopper", "paths": [path]])
+        let pathData = try JSONSerialization.data(withJSONObject: ["provider": provider.rawValue, "paths": [path]])
         var route = try GraphHopperClient.verifiedBackendRoute(fromSinglePathResponse: pathData,
-            requestedStart: start, requestedEnd: end ?? start, planningRequest: request, limits: .standard)
+            requestedStart: start, requestedEnd: end ?? start, planningRequest: request, limits: .standard, expectedProvider: provider)
         // Match the backend research router's 100 m endpoint approach limit.
         // The GraphHopper converter verifies geometry/provenance, but does not bind it to these anchors.
         let finish = end ?? start
@@ -598,6 +656,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 throw OutdoorAdventurePlanningClientFailure.invalidResponse
             }
         }
+        if junctionLoop { try verifyJunctions(result, on: route.path) }
         var minimumPosition = 0.0
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
@@ -669,7 +728,29 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                 route.routeStays = evidence
             }
         }
+        if request.activityType == .hiking {
+            if request.routeType == .multiDay {
+                let days = context.understanding?.requestedDays ?? 2
+                route.hikingDayCount = days
+                if let raw = result["stageTowns"] as? [String: Any], raw["days"] as? Int == days,
+                   let list = raw["towns"] as? [Any], list.count < days,
+                   let towns = try? JSONDecoder().decode([StageTown].self, from: JSONSerialization.data(withJSONObject: list)) {
+                    route.stageTowns = StageTown.checked(towns, days: days, path: route.path)
+                }
+            }
+            if let raw = result["trailLines"] as? [Any], raw.count <= 48,
+               let lines = try? JSONDecoder().decode([MappedTrailLine].self, from: JSONSerialization.data(withJSONObject: raw)) {
+                route.mappedTrailLines = MappedTrailLine.checked(lines, now: now)
+            }
+        }
         route.dynamicResearchStops = stops
+        if let raw = result["nearbyHighlights"] as? [[String: Any]], raw.count <= 28 {
+            let candidates = raw.compactMap { item -> DynamicResearchStop? in
+                guard let data = try? JSONSerialization.data(withJSONObject: item) else { return nil }
+                return try? JSONDecoder().decode(DynamicResearchStop.self, from: data)
+            }
+            route.nearbyHighlights = checkedHighlights(candidates, on: route, now: now, requireFresh: true)
+        }
         if let raw = result["wishCoverage"] as? [String: Any],
            let coverage = try? JSONDecoder().decode(RouteWishCoverage.self, from: JSONSerialization.data(withJSONObject: raw)),
            coverage.validate(routeDistanceMeters: route.distanceKilometers * 1_000, stopIDs: Set(stops.map(\.id))) {
@@ -678,6 +759,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         }
         if let raw = result["guide"] as? [String: Any],
            let story = try? JSONDecoder().decode(RouteGuideStory.self, from: JSONSerialization.data(withJSONObject: raw)),
+           story.providers.first == provider.rawValue,
            story.validate(stopIDs: Set(stops.map(\.id))) {
             // Optional enrichment: a malformed story never makes a verified route unusable.
             route.guideStory = story
@@ -718,10 +800,33 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         return approaches
     }
 
+    // These are optional proximity matches. Never add them to the ordered
+    // visits used for wish coverage, comparison, directions or replanning.
+    static func checkedHighlights(_ candidates: [DynamicResearchStop], on route: TrailRoute,
+                                  now: Date, requireFresh: Bool) -> [DynamicResearchStop] {
+        guard route.activity == .hiking, candidates.count <= 28 else { return [] }
+        var seen = Set(route.dynamicResearchStops.map(\.id))
+        var previous = 0.0
+        var result: [DynamicResearchStop] = []
+        for place in candidates {
+            guard seen.count < 28, !seen.contains(place.id), place.id.hasPrefix("osm:node:"),
+                  place.access == nil, place.photo == nil, place.bikeApproach == nil,
+                  PlanningEvidenceDate.validLabel(place.name, maximum: 180),
+                  ["viewpoint", "peak", "rock", "waterfall", "castle", "gorge", "lake", "landmark", "cave"].contains(place.category),
+                  place.hasValidSource(at: now, requireFresh: requireFresh),
+                  let position = RouteStopGeometry.firstPosition(of: place.coordinate, on: route.path,
+                      after: previous, maximumDistanceMeters: 50) else { continue }
+            previous = position
+            seen.insert(place.id)
+            result.append(place)
+        }
+        return result
+    }
+
     /// `route` is the saved route these stops belong to. Without it (photo lookups) only the
     /// stop records are checked; a bike-network point is then never shown as on a route.
     static func validateStoredEvidence(_ stops: [DynamicResearchStop], on route: TrailRoute? = nil) throws {
-        guard stops.count <= 3, Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        guard stops.count <= DynamicResearchStop.maximumPerRoute, Set(stops.map(\.id)).count == stops.count else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         for stop in stops {
             guard stop.coordinate.isValid, !stop.name.isEmpty, stop.name.count <= 180,
                   stop.hasValidSource(at: .now, requireFresh: false) else {

@@ -1,3 +1,4 @@
+import {MAX_HIKING_FORKS,routingName} from '../routing/hikingProviders.js';
 import {safeWaypointFailure,safeWaypointTarget,safeWaypointFailures} from '../llmPlanning/waypointFailureEvidence.js';
 import {safeBacktrackingFailure,measureRepeatedPath} from '../llmPlanning/backtrackingGeometry.js';
 import {validCoordinate,distanceMeters} from './places.js';
@@ -5,14 +6,22 @@ import {evaluateLLMRouteCandidateV1} from '../llmPlanning/llmFirstPlanningOrches
 import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeValidation.js';
 import {RouteError} from '../routing/routeErrors.js';
 import {assertWikidataPlace} from './wikidataPlaces.js';
-import {measuredWayShares} from './wayShares.js';
+import {measuredPavedShare,measuredWayShares} from './wayShares.js';
 import {rememberGeometry} from './legRepair.js';
+import {automaticSacLimit,highestSac} from './pathDifficulty.js';
+import {stopLimit} from './hikingTrip.js';
 import {promptLanguage} from './wishCoverage.js';
 import {WATERFALL_APPROACH_KIND,WATERFALL_APPROACH_MAX_METERS,waterfallApproachOffset,waterfallApproachText} from './waterfallApproach.js';
 
 export function prefersTrailWays(request) {
   return ['hiking','trailRunning'].includes(request.intent.activityType) &&
     !(request.understanding?.companions ?? []).some(c => c === 'stroller' || c === 'wheelchair');
+}
+
+// A soft preference only. The surface does not verify forest cover or quiet.
+export function prefersNaturalSurface(request) {
+  return request?.intent?.activityType==='hiking'&&prefersTrailWays(request)&&
+    (request.preferences?.desiredFeatures??[]).some(f=>/^(forest|quiet|quiet route)$/i.test(String(f).trim()));
 }
 
 function footRoutingPreferences(request) {
@@ -28,22 +37,29 @@ function footRoutingPreferences(request) {
 // A direct hike or trail run asks GraphHopper for its own alternative paths in
 // the same call. The standard graph serves these without flexible mode, so the
 // walking cost model is not sent with them. An alternative replaces the first
-// path only for a measured drop in streets and paved footways and a bounded
+// path only for a measured improvement in roads or preferred surface and a bounded
 // detour; every later check applies to the chosen path unchanged.
 export const TRAIL_ALTERNATIVES=Object.freeze({maxPaths:3,maxWeightFactor:1.4,maxShareFactor:0.6,maximumDetourRatio:1.25,minimumShareGain:0.05});
 const usesTrailAlternatives=(request,places)=>request.intent.routeType==='pointToPoint'&&places.length===0&&prefersTrailWays(request);
 // Greener alternatives first (fewest streets/paved footways), GraphHopper's first path last.
-export function trailAlternativeOrder(paths) {
+export function trailAlternativeOrder(paths,request) {
   const first=paths?.[0];
   if(!Array.isArray(paths)||!first)return [];
   if(paths.length<2||!(first.distance>0))return [first];
   const base=measuredWayShares(first,true),baseBuilt=base?.builtWays??base?.street;
-  if(!Number.isFinite(baseBuilt))return [first];
+  const basePaved=prefersNaturalSurface(request)?measuredPavedShare(first):null;
+  if(!Number.isFinite(baseBuilt)&&basePaved===null)return [first];
   const greener=paths.slice(1).flatMap(path=>{
     if(!(path?.distance>0)||path.distance>first.distance*TRAIL_ALTERNATIVES.maximumDetourRatio)return [];
-    const built=measuredWayShares(path,true)?.builtWays;
-    return Number.isFinite(built)&&built<=baseBuilt-TRAIL_ALTERNATIVES.minimumShareGain?[{path,built}]:[];
-  }).sort((a,b)=>a.built-b.built);
+    const ways=measuredWayShares(path,true),built=ways?.builtWays;
+    const paved=basePaved===null?null:measuredPavedShare(path);
+    const step=TRAIL_ALTERNATIVES.minimumShareGain;
+    const fewerRoads=Number.isFinite(baseBuilt)&&Number.isFinite(built)&&built<=baseBuilt-step;
+    const lessPaving=paved!==null&&paved<=basePaved-step&&
+      (!Number.isFinite(baseBuilt)||(Number.isFinite(built)&&built<=baseBuilt&&ways.street<=base.street));
+    return fewerRoads||lessPaving?[{path,built,paved}]:[];
+  }).sort((a,b)=>(Number.isFinite(baseBuilt)?a.built-b.built:0)||
+    (a.paved!==null&&b.paved!==null?a.paved-b.paved:0));
   return [...greener.map(g=>g.path),first];
 }
 export const selectTrailAlternative=paths=>trailAlternativeOrder(paths)[0];
@@ -78,13 +94,21 @@ function roundTripEvaluation(providerResponse,anchor) {
 // roundTrip ({seed}) asks GraphHopper for its own loop of the requested distance from the start,
 // without stops; every check below applies to it unchanged.
 export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.now}) {
+  const geometryProvider = provider?.id ?? 'graphhopper';
+  const name = routingName(geometryProvider);
   // insertedRoundTripMeters: internal to the circuit router's loop extension, the length of a
   // GraphHopper round trip stitched into this itinerary. Like a round trip request, that part is
   // exempt from the detour limit against the straight lines between the stops.
-  return async({request,places,roundTrip=null,insertedRoundTripMeters=0},{signal}={})=>{
+  return async({request,places,roundTrip=null,insertedRoundTripMeters=0},{signal,hikingCorridor=false}={})=>{
     const {intent}=request;
-    // The bounded pilot supports five provider locations including both endpoints.
-    if(places.length>3)return {accepted:false,reasonCode:'too_many_places'};
+    // Extra points belong only to the internal hiking detour pass. The model
+    // and client never exceed the stop limit of this request.
+    const shapingIndices=places.flatMap((p,i)=>p.routingRole==='shaping'?[i]:[]);
+    const extended=hikingCorridor&&['geoapify','openrouteservice'].includes(geometryProvider)&&intent?.activityType==='hiking'&&
+      intent.routeType==='pointToPoint'&&prefersTrailWays(request)&&shapingIndices.length<=MAX_HIKING_FORKS&&
+      shapingIndices.every(i=>places[i].trailJunction&&places[i].source?.provider==='openstreetmap'&&
+        places[i].access?.evidence?.some(e=>e.id===places[i].id))&&new Set(places.map(p=>p.id)).size===places.length;
+    if(places.length>stopLimit(request)+(extended?shapingIndices.length:0))return {accepted:false,reasonCode:'too_many_places'};
     if(!['hiking','trailRunning','biking'].includes(intent?.activityType))throw new TypeError('invalid_research_activity');
     const target=intent.targetDistanceKm;
     if(target!=null&&(!Number.isFinite(target)||target<=0))throw new TypeError('invalid_research_constraints');
@@ -115,7 +139,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       return safeWaypointTarget({kind:place.waterfallApproach?WATERFALL_APPROACH_KIND:entrance?'mapped_entrance':place.source?.provider==='wikidata'?'poi_entity_coordinate':place.id.startsWith('osm:way:')?'poi_way_center':place.id.startsWith('osm:relation:')?'poi_relation_center':'poi_node',
         accessState:place.access?.state??'unknown',sourceOffsetMeters:distanceMeters(place.waterfallApproach?.coordinate??place.coordinate,target),poiVisitConfirmed:false});
     };
-    const alternatives=usesTrailAlternatives(request,places);
+    const alternatives=geometryProvider==='graphhopper'&&usesTrailAlternatives(request,places);
     const routeRequest=validateRouteRequest({profile:intent.activityType==='biking'?'bike':'foot',routeType:intent.routeType,points,
       ...(roundTrip?{algorithm:'round_trip',roundTrip:{distanceMeters:Math.round(target*1000),seed:roundTrip.seed}}
       :alternatives?{algorithm:'alternative_route',alternativeRoute:{maxPaths:TRAIL_ALTERNATIVES.maxPaths,
@@ -125,7 +149,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     if(onPrivateReplay)await onPrivateReplay({type:'routing_sources',request,places});
     let providerResponse;
     try {
-      providerResponse=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true,
+      providerResponse=await provider.route(routeRequest,{signal,unsimplifiedGeometry:true,...(extended&&shapingIndices.length?{shapingIndices}:{}),
         retryDisconnectedEndpoints:intent.routeType==='pointToPoint'&&places.length===0&&routeRequest.profile==='foot'});
     } catch (error) {
       // A provider-confirmed missing connection is itinerary feedback, not a service outage.
@@ -139,7 +163,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     // Each greener alternative runs every check below; the first path is the
     // fallback, so a valid first path is never lost to a failing alternative.
     if(alternatives&&Array.isArray(providerResponse?.paths)&&providerResponse.paths.length>1) {
-      const order=trailAlternativeOrder(providerResponse.paths);
+      const order=trailAlternativeOrder(providerResponse.paths,request);
       for(const candidate of order.slice(0,-1)) {
         const result=evaluated({...providerResponse,paths:[candidate]});
         if(result.accepted)return result;
@@ -164,7 +188,7 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     // Statistics are disclosed only after validating real geometry, instructions and provenance.
     const evaluation=roundTrip?roundTripEvaluation(providerResponse,request.anchor):{providerResponse,waypoints:points};
     const quality=evaluateLLMRouteCandidateV1({intent:{...intent,targetDistanceKm:null},routeRequest,requestedWaypoints:evaluation.waypoints,
-      providerResponse:evaluation.providerResponse,maximumWaypointApproachMeters:100,...(insertedRoundTripMeters>0?{insertedRoundTripMeters}:{})});
+      providerResponse:evaluation.providerResponse,maximumWaypointApproachMeters:100,...(insertedRoundTripMeters>0?{insertedRoundTripMeters}:{})},geometryProvider);
     if(!quality.accepted) {
       const failed=quality.failedWaypointIndex;
       const unreachedPlaceId=Number.isInteger(failed)&&failed>0&&failed<=places.length&&
@@ -228,6 +252,9 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
       if(repeated.ratio>0.02)return rejected('repeated_path_excluded');
     }
     if(target!=null&&(path.distance<target*1000*0.8||path.distance>target*1000*1.3))return rejected('soft_distance_deviation');
+    // The application chose these turns, so nobody asked for a graded mountain path.
+    if(intent.activityType==='hiking'&&places.length&&places.every(p=>p.routingRole==='shaping'&&p.trailJunction)&&
+      highestSac(path)>automaticSacLimit(request))return rejected('difficulty_evidence_conflict');
     const waterfallVisits=new Map(),waterfallLimitations=[];
     for(const [index,point] of places.entries()) {
       const waterfall=point.waterfallApproach;
@@ -248,12 +275,12 @@ export function createDynamicItineraryRouter({provider,onPrivateReplay,now=Date.
     return {accepted:true,stopVisits:places.map(p=>waterfallVisits.get(p.id)??(p.bikeApproach
         ?{placeId:p.id,targetKind:'bike_network_point',targetReached:true,poiVisitConfirmed:false,
           targetCoordinate:{...p.bikeApproach.coordinate},straightLineOffsetMeters:p.bikeApproach.straightLineOffsetMeters}
-        :{placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false})),geometryProvider:'graphhopper',path:quality.path,statistics,waypointChecks:quality.waypointChecks,
+        :{placeId:p.id,targetKind:p.access?.target?.kind??'poi',targetReached:true,poiVisitConfirmed:false})),geometryProvider,path:quality.path,statistics,waypointChecks:quality.waypointChecks,
       metrics:quality.metrics,limitations:['Routes are planning aids. Check weather, local rules, trail conditions and water availability.',
         'Mapped place categories do not verify current views, access or safety.',...(approached?[BIKE_STOP_APPROACH.limitation]:[]),...waterfallLimitations],
       explanation:roundTrip?`GraphHopper calculated a ${(path.distance/1000).toFixed(1)} km round trip from your start against your requested ${target} km.`:
-        target==null?'Gemini selected and ordered sourced places. GraphHopper calculated the route.':
-        `Gemini selected and ordered sourced places. GraphHopper measured ${(path.distance/1000).toFixed(1)} km against your requested ${target} km.`};
+        target==null?`Gemini selected and ordered sourced places. ${name} calculated the route.`:
+        `Gemini selected and ordered sourced places. ${name} measured ${(path.distance/1000).toFixed(1)} km against your requested ${target} km.`};
     }
   };
 }

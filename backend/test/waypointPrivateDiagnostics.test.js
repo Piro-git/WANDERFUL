@@ -28,12 +28,12 @@ test('invalid identity references and oversized selections are omitted as a unit
 });
 
 test('negative evidence rejects invalid counts, identity strings, distances and arbitrary reasons',()=>{
- for(const patch of [{index:3},{count:6},{count:2},{role:'start'},{measurement:'PRIVATE'},{reasonCode:'PRIVATE'},{distanceMeters:Infinity},{distanceMeters:100},{distanceMeters:21000001},{thresholdMeters:151}]){
+ for(const patch of [{index:3},{count:9},{count:2},{role:'start'},{measurement:'PRIVATE'},{reasonCode:'PRIVATE'},{distanceMeters:Infinity},{distanceMeters:100},{distanceMeters:21000001},{thresholdMeters:151}]){
   const value=[{...negative,...patch}];
   if(patch.count===2)assert.equal(project({...row,waypointFailures:value}).waypointFailures,undefined);
   else assert.equal(safeWaypointFailures(value),null);
  }
- assert.equal(safeWaypointFailures(Array(6).fill(negative)),null);assert.equal(safeWaypointFailures([negative,negative]),null);
+ assert.equal(safeWaypointFailures(Array(9).fill(negative)),null);assert.equal(safeWaypointFailures([negative,negative]),null);
  assert.equal(project({...row,accepted:true}).waypointFailures,undefined);
  assert.equal(project({...row,reasonCode:'PRIVATE'}).waypointFailures,undefined);
 });

@@ -1,5 +1,5 @@
 import {distanceMeters,validCoordinate,PLACE_LIMITS,PLACE_SEARCH_KINDS} from './places.js';
-import {requestedWishKinds} from './wishCoverage.js';
+import {matchesKind,requestedWishKinds,requiredWishKinds,sameName} from './wishCoverage.js';
 
 // Structured wishes only, never a prompt regex or regional default. Older apps send
 // display labels ("Views"), newer ones raw values ("viewpoint"); forest, quiet and
@@ -20,8 +20,9 @@ function midpoint(a,b) {
 export function initialPlaceSearch(request) {
   const features=request.preferences?.desiredFeatures,wishes=request.understanding?.wishKinds;
   if(features!==undefined&&(!Array.isArray(features)||features.length>16))return null;
-  // Explicit understanding first, then the app's feature chips; at most six kinds.
-  const ordered=[...(Array.isArray(wishes)?wishes.slice(0,16):[]),...requestedWishKinds(request),...(features??[])].flatMap(featureKinds);
+  // Reserve search slots for required hiking wishes before the six-kind cap.
+  const required=request.intent?.activityType==='hiking'?requiredWishKinds(request):[];
+  const ordered=[...required,...(Array.isArray(wishes)?wishes.slice(0,16):[]),...requestedWishKinds(request),...(features??[])].flatMap(featureKinds);
   const kinds=[...new Set(ordered)].slice(0,6).sort();
   if(!kinds.length)return null;
   const requested=[request.intent?.targetDistanceKm,request.constraints?.maximumDistanceKm].find(km=>Number.isFinite(km)&&km>=1&&km<=100)??null;
@@ -47,11 +48,30 @@ function bearing(a,b) {
   const radians=Math.PI/180,lat=a.latitude*radians,end=b.latitude*radians,delta=(b.longitude-a.longitude)*radians;
   return Math.round((Math.atan2(Math.sin(delta)*Math.cos(end),Math.cos(lat)*Math.sin(end)-Math.sin(lat)*Math.cos(end)*Math.cos(delta))/radians+360)%360)%360;
 }
+// A dense cluster of a single category can crowd all other wishes out of
+// the pair table. Keep the source order within each group and the full registry.
+function tablePlaces(request,all) {
+  const limit=12;
+  if(request.intent.activityType!=='hiking'||all.length<=limit)return all.slice(0,limit);
+  const eligible=all.filter(p=>p.access?.state!=='excluded'&&p.routingRole!=='shaping');
+  const chosen=new Set();
+  for(const name of request.understanding?.mustVisitPlaces??[]) {
+    const matches=eligible.filter(p=>sameName(p.name,name));
+    if(matches.length===1)chosen.add(matches[0]);
+  }
+  for(const kind of new Set([...requiredWishKinds(request),...requestedWishKinds(request)])) {
+    const matches=p=>matchesKind(kind,p.category);
+    if([...chosen].some(matches))continue;
+    const candidate=eligible.find(p=>matches(p)&&p.access?.state==='documented')??eligible.find(matches);
+    if(candidate)chosen.add(candidate);
+  }
+  return [...new Set([...chosen,...eligible,...all])].slice(0,limit);
+}
 // Small supplemental table only. All complete records remain available separately.
 // A straight line is not a route, and collinearity never excludes a candidate.
 export function spatialSelectionHints(request,registered) {
   const all=registered.filter(p=>typeof p.id==='string'&&p.source&&validCoordinate(p.coordinate));
-  const chosen=all.slice(0,12),end=request.intent.routeType==='loop'?request.anchor:request.end;
+  const chosen=tablePlaces(request,all),end=request.intent.routeType==='loop'?request.anchor:request.end;
   const candidates=chosen.map(p=>({placeId:p.id,
     distanceFromStartMeters:Math.floor(distanceMeters(request.anchor,p.coordinate)),
     bearingFromStartDegrees:bearing(request.anchor,p.coordinate),
@@ -67,7 +87,7 @@ export function spatialSelectionHints(request,registered) {
   }
   return {kind:'selection_hints_only',omittedFromTable:all.length-chosen.length,candidates,
     pairColumns:['candidateIndexA','candidateIndexB','straightLineMeters','twoStopChordLowerBoundMeters'],pairs,
-    instruction:'Each pair row follows pairColumns; indices are zero-based positions in candidates, never place IDs. Select actual placeId strings from the complete records. A null lower bound means no verified end coordinate. Distances and bearings describe source POIs, not verified paths or visits. The two-stop chord lower bound uses the shorter ordering from start through both source POIs to end; a documented entrance may differ. This table is bounded, not a ranking or exclusion. Collinear highlights may form a valid loop over different real paths. Preserve explicitly requested named highlights; resolve important missing names from sources. Choose an ordered circuit using the complete records and source evidence, then let GraphHopper validate it. Never infer access, connection, safety or actual walking distance from these hints.'};
+    instruction:'Each pair row follows pairColumns; indices are zero-based positions in candidates, never place IDs. Select actual placeId strings from the complete records. A null lower bound means no verified end coordinate. Distances and bearings describe source POIs, not verified paths or visits. The two-stop chord lower bound uses the shorter ordering from start through both source POIs to end; a documented entrance may differ. This table is bounded, not a ranking or exclusion. Collinear highlights may form a valid loop over different real paths. Preserve explicitly requested named highlights; resolve important missing names from sources. Choose an ordered circuit using the complete records and source evidence, then let the routing service validate it. Never infer access, connection, safety or actual walking distance from these hints.'};
 }
 
 // Revision advice over existing source identities only, never a path-connectivity
@@ -85,5 +105,5 @@ export function loopCircuitSelection(request,registered,retainedPlaceIds,failedI
   })).sort((a,b)=>b.separationFromRetainedBearingDegrees-a.separationFromRetainedBearingDegrees||a.placeId.localeCompare(b.placeId));
   return {kind:'sourced_circuit_selection_hints_only',retainedPlaceIds:retained.map(p=>p.id),
     sourcedAlternatives:alternatives.slice(0,6),omittedAlternatives:Math.max(0,alternatives.length-6),
-    instruction:'Use the already disclosed source records and IDs directly; do not resolve known identities again. Preserve required destinations. After removing failed stops, preserve the loop shape with other sourced route-shaping points; one highlight can remain the only attraction, but start-highlight-start alone supplies no separate return-side shaping point to standard via-point routing. Prefer a plausible circuit within the requested distance. The angular order only highlights spatial alternatives: these are not verified paths or connections, and collinear places are not excluded. GraphHopper, distance, backtracking, access, current information and quality must still validate the result. If no supported circuit can be formed, report failure rather than inventing points or shifting coordinates.'};
+    instruction:'Use the already disclosed source records and IDs directly; do not resolve known identities again. Preserve required destinations. After removing failed stops, preserve the loop shape with other sourced route-shaping points; one highlight can remain the only attraction, but start-highlight-start alone supplies no separate return-side shaping point to standard via-point routing. Prefer a plausible circuit within the requested distance. The angular order only highlights spatial alternatives: these are not verified paths or connections, and collinear places are not excluded. Routing, distance, backtracking, access, current information and quality must still validate the result. If no supported circuit can be formed, report failure rather than inventing points or shifting coordinates.'};
 }

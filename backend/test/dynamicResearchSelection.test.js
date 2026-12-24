@@ -159,7 +159,7 @@ test('numeric waypoint and turn diagnostics cross both closed log boundaries wit
  const progress=safePrivateProgress({privatePlannerAttempts:[{attempt:1,accepted:false,durationMs:4,reasonCode:'waypoint_not_reached',waypointEvidence:{...evidence,...extra},...extra}],privatePlannerTurns:[{turn:1,durationMs:10.1,...extra}]});
  const out=[];createPrivatePlanningLogger({info:v=>out.push(v)}).info({event:'llm_first_planning_completed',...progress,...extra});
  assert.deepEqual(out[0].diagnosticRouteAttempts[0].waypointEvidence,evidence);assert.deepEqual(out[0].diagnosticModelTurns,[{turn:1,durationMs:10}]);assert.ok(!JSON.stringify(out).includes('PRIVATE'));assert.ok(!JSON.stringify(out).includes('coordinate'));
- for(const patch of [{index:5},{count:6},{role:'start'},{measurement:'invented'},{distanceMeters:Infinity},{distanceMeters:99},{thresholdMeters:151}])assert.equal(safeWaypointFailure({...evidence,...patch},'waypoint_not_reached'),null);
+ for(const patch of [{index:8},{count:9},{role:'start'},{measurement:'invented'},{distanceMeters:Infinity},{distanceMeters:99},{thresholdMeters:151}])assert.equal(safeWaypointFailure({...evidence,...patch},'waypoint_not_reached'),null);
 });
 
 test('instrumented full-path synthetic probe includes real fixture geometry, mandatory phases and reachable licensed image',async t=>{
@@ -201,4 +201,18 @@ test('category order does not turn an identical prefetched query into another lo
  const req={...request,preferences:{...request.preferences,desiredFeatures:['viewpoint','water']}};let searches=0,turn=0;
  const result=await planDynamicResearch(req,{search:async()=>{searches++;return places;},interact:async()=>++turn===1?{steps:[call('same','search_places',{radiusMeters:3000,kinds:['waterfall','viewpoint','lake']})]}:routing(),route:async()=>accepted},{limits:{...DYNAMIC_LIMITS,searches:1}});
  assert.equal(searches,1);assert.equal(result.counts.searches,1);
+});
+
+test('hiking reserves search and pair-table space for requirements and distinct requested highlights',()=>{
+ const understanding={wishKinds:['viewpoint','peak','hut','castle','cave','lake','waterfall'],requiredWishKinds:['waterfall'],mustVisitPlaces:['Named Ridge']};
+ const hike={...request,understanding};
+ assert.deepEqual(initialPlaceSearch(hike).kinds,['castle','cave','hut','peak','viewpoint','waterfall']);
+ const cluster=Array.from({length:15},(_,i)=>({...places[0],id:`osm:node:${i+1}`,name:`View ${i}`}));
+ const extra=(id,name,category,access)=>({...places[0],id,name,category,access});
+ const registry=[...cluster,extra('a','Closed','waterfall',{state:'excluded'}),extra('b','Falls','waterfall'),
+   extra('c','Named Ridge','peak'),extra('d','Lake','lake')];
+ const ids=req=>spatialSelectionHints(req,registry).candidates.map(p=>p.placeId);
+ assert.deepEqual(ids(hike).slice(0,4),['c','b',cluster[0].id,'d']);
+ assert.ok(!ids(hike).includes('a'));
+ assert.deepEqual(ids({...hike,intent:{...hike.intent,activityType:'biking'}}),cluster.slice(0,12).map(p=>p.id));
 });

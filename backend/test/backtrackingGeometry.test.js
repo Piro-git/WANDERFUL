@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {performance} from 'node:perf_hooks';
-import {measureBacktracking,measureRepeatedPath,safeBacktrackingEvidence} from '../src/llmPlanning/backtrackingGeometry.js';
+import {reverseRuns,measureBacktracking,measureRepeatedPath,safeBacktrackingEvidence} from '../src/llmPlanning/backtrackingGeometry.js';
 import {evaluateLLMRouteCandidateV1} from '../src/llmPlanning/llmFirstPlanningOrchestrator.js';
 import {createDynamicItineraryRouter} from '../src/dynamicResearch/routing.js';
 const R=6371000,degree=180/Math.PI/R;
@@ -106,4 +106,15 @@ test('simultaneous waypoint/backtracking evidence requires valid provenance, geo
   const verdict=evaluateLLMRouteCandidateV1({intent,routeRequest:{profile:'foot',routeType:'loop',points:waypoints},requestedWaypoints:waypoints,providerResponse});
   assert.equal(verdict.accepted,false);assert.equal(verdict.backtrackingEvidence,undefined);
  }
+});
+
+test('reverse runs locate summit turns across differently sampled edges and ignore crossings',()=>{
+  const points=[p(0,0),p(1000,0),p(1000,900),p(1000,300),p(1000,0),p(2000,0)];
+  const {runs,meters}=reverseRuns(points);
+  assert.equal(runs.length,1);
+  assert.ok(Math.abs(runs[0].start-1000)<0.01);
+  assert.ok(Math.abs(runs[0].end-2800)<0.01);
+  assert.equal(meters,measureBacktracking(points).repeatedLengthMeters);
+  assert.deepEqual(reverseRuns([p(0,0),p(500,500),p(500,0),p(0,500)]).runs,[]);
+  assert.equal(reverseRuns([]),null);
 });

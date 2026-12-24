@@ -1081,7 +1081,8 @@ struct OnboardingOnlinePlanningContent: View {
                     role: german ? "versteht deinen Wunsch" : "understands your request"),
             Service(id: "research", stepNumber: 2, icon: .map, wash: OnboardingPalette.skyWash, name: german ? "Recherche" : "Research",
                     role: german ? "findet passende Orte" : "finds matching places"),
-            Service(id: "graphhopper", stepNumber: 3, icon: .loop, wash: OnboardingPalette.mintWash, name: "GraphHopper",
+            Service(id: "routing", stepNumber: 3, icon: .loop, wash: OnboardingPalette.mintWash,
+                    name: german ? "Routendienst" : "Routing",
                     role: german ? "berechnet den Weg" : "calculates the path")
         ]
     }

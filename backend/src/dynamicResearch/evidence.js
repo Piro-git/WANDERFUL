@@ -3,6 +3,7 @@ import {assertWikidataPlace} from './wikidataPlaces.js';
 import {validateWebResearchEnvelope} from './webResearch.js';
 import {matchSourcePassage} from './sourceDocuments.js';
 import {publicSourceURL} from './publicSources.js';
+import {TRIP_STOPS} from './hikingTrip.js';
 
 const fail=()=>{throw Object.assign(new TypeError('invalid_route_evidence'),{code:'invalid_route_evidence'});};
 export function osmSourceURL(id) {
@@ -18,7 +19,7 @@ export function osmSourceURL(id) {
 export function reconcileRouteEvidence(web,{routeId,selectedPlaces,inspectedPlaces,sourceDocuments=[],now=Date.now()}) {
   validateWebResearchEnvelope(web);
   if(typeof routeId!=='string'||!/^measured-[1-9][0-9]*$/.test(routeId)||
-    !Array.isArray(selectedPlaces)||!selectedPlaces.length||selectedPlaces.length>3||
+    !Array.isArray(selectedPlaces)||!selectedPlaces.length||selectedPlaces.length>TRIP_STOPS.maximum||
     !Array.isArray(inspectedPlaces)||inspectedPlaces.length>10)fail();
   if(!Array.isArray(sourceDocuments)||sourceDocuments.length>3)fail();
   for(const doc of sourceDocuments) {

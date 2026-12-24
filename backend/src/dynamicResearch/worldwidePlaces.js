@@ -30,3 +30,13 @@ export function mergePlaceRecords(request,groups) {
   }
   return kept;
 }
+
+// Known sights come first. They may lie outside the searched categories and
+// carry the version that the other distributors leave out, so they replace a
+// second record of the same place.
+export function withKnownHighlights(known,places) {
+  if(!known.length)return places;
+  const same=(a,b)=>a.id===b.id||a.wikidataId&&a.wikidataId===b.wikidataId||
+    nameKey(a.name)===nameKey(b.name)&&distanceMeters(a.coordinate,b.coordinate)<=MERGE_LIMITS.duplicateNameMeters;
+  return [...known,...places.filter(p=>!known.some(k=>same(k,p)))].slice(0,MERGE_LIMITS.maximumPlaces);
+}

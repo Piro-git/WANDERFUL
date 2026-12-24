@@ -2,7 +2,7 @@ import {qualityModelContext} from './modelAccessView.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {safeLabel} from './places.js';
 import {guideText,openWishLines} from './wishCoverage.js';
-import {guideSummary,uncheckedWishes} from './guideStory.js';
+import {guideSummary,remainingUnchecked,uncheckedWishes} from './guideStory.js';
 import {DEFAULT_GOOGLE_MODEL} from '../intentSchema.js';
 
 const object=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -49,20 +49,23 @@ export function validateQualityReview(raw,{selectedPlaces,consideredPlaces,webRe
  * `review` is the validated reviewer decision, or null when the reviewer gave
  * no usable answer: the measured route is then still delivered, never lost.
  */
-export function publicQualityReview(review,{statistics,coverage,request,guide=null}) {
+export function publicQualityReview(review,{statistics,coverage,request,forestShare=null,guide=null}) {
   const distance=statistics?.distanceMeters;
   if(!Number.isFinite(distance)||distance<=0)throw Object.assign(new TypeError('invalid_quality_review'),{code:'invalid_quality_review'});
   const language=coverage.language==='de'?'de':'en';
   const open=openWishLines(coverage);
   const unmet=coverage.items.some(i=>i.status!=='on_route');
-  const unchecked=uncheckedWishes(request,language);
+  const unchecked=remainingUnchecked(uncheckedWishes(request,language),forestShare);
+  const missingForest=unchecked.some(w=>/^(forest|wald)$/i.test(w));
   const remainingWishes=[...open];
   if(unchecked.length&&(review===null||review.remainingWishes.length))
     remainingWishes.push((language==='de'?'Ohne Kartenprüfung: ':'Not checked against map data: ')+unchecked.join(', '));
+  else if(missingForest)
+    remainingWishes.unshift(language==='de'?'Wald auf der Strecke nicht bestätigt.':'Woodland along the route is unconfirmed.');
   if(review?.remainingWishes.length&&!remainingWishes.length)
     remainingWishes.push(language==='de'?'Einige Wünsche aus deiner Anfrage sind nicht bestätigt.':'Some requested preferences remain unverified.');
   // An explicit wish that is mapped elsewhere or not found is never "complete".
-  const decision=review===null?(remainingWishes.length?'partial':'complete'):unmet&&review.decision==='complete'?'partial':review.decision;
+  const decision=review===null?(remainingWishes.length?'partial':'complete'):(unmet||missingForest)&&review.decision==='complete'?'partial':review.decision;
   if(decision==='partial'&&!remainingWishes.length)
     remainingWishes.push(language==='de'?'Die automatische Prüfung deiner Anfrage war nicht vollständig.':'The automatic check of your request was incomplete.');
   return {schemaVersion:1,decision,summary:guide?guideSummary(guide.sections):guideText(coverage,{statistics,routeType:request?.intent?.routeType}),

@@ -35,10 +35,18 @@ struct RouteCardPhotoUITestView: View {
             let originalStops = route.dynamicResearchStops
             route = TrailRoute(id: route.id, provenance: route.provenance, title: "Synthetic stop map fixture", location: route.location,
                 activity: route.activity, distanceKilometers: route.distanceKilometers, elevationGainMeters: route.elevationGainMeters,
-                durationHours: route.durationHours, difficulty: route.difficulty, routeType: loop ? .loop : .pointToPoint,
+                durationHours: route.durationHours, difficulty: route.difficulty, routeType: args.contains("--card-photo-stages") ? .multiDay : (loop ? .loop : .pointToPoint),
                 summary: route.summary, whyItMatches: route.whyItMatches, highlights: [], waypoints: [], days: [], safetyNotes: [],
                 elevationProfile: [], path: loop ? path + [path[0]] : path)
             route.dynamicResearchStops = originalStops
+            if args.contains("--card-photo-stages") {
+                route.hikingDayCount = 2
+                route.stageTowns = [StageTown(day: 1, id: "osm:node:987010", name: "Testdorf", kind: .place,
+                    coordinate: .init(latitude: 51.8515, longitude: 10.6915), lodgings: 21, offsetMeters: 190)]
+                route.mappedTrailLines = [MappedTrailLine(id: "123.0", version: 1,
+                    snapshotAt: ISO8601DateFormatter().string(from: .now),
+                    points: [[10.6795,51.8668],[10.68,51.86],[10.675,51.858]])]
+            }
         }
         let original = route.dynamicResearchStops[0]
         let point = route.path[args.contains("--card-photo-map-stops") ? 1 : 0]

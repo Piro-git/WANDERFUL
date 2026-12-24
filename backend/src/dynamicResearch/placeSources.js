@@ -4,7 +4,8 @@ import {assertOverpassSourceReady} from '../ownerAccess/overpassSourceFetch.js';
 import {createGeoapifyPlaceSource} from './geoapifyPlaces.js';
 import {createWikidataAreaSearch} from './wikidataAreaPlaces.js';
 import {placeCoverage} from './placeCoverage.js';
-import {STAY_PLACE_KINDS,mergePlaceRecords} from './worldwidePlaces.js';
+import {STAY_PLACE_KINDS,mergePlaceRecords,withKnownHighlights} from './worldwidePlaces.js';
+import {createKnownHighlightSearch} from './knownHighlights.js';
 
 export const MAP_SOURCE_SLOT_MS=3000;
 export const OVERPASS_PLACE_SLOT_MS=8000;
@@ -29,6 +30,7 @@ export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Dat
  const osm=geoapify?createGeoapifyPlaceSource({fetchImpl,apiKey:geoapify.apiKey,now}):null;
  const items=createWikidataAreaSearch({fetchImpl,now});
  const wikidata=createWikidataNamedPlaceResolver({fetchImpl,now});
+ const known=createKnownHighlightSearch(options);
  const down=new Set();
  let unavailableKinds=[],discoveryUnavailable=false,focusedWaterfall=null;
  // Source failures are scoped to this request and never suppress a different source.
@@ -83,8 +85,16 @@ export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Dat
    const waterfallKinds=waterfalls?['waterfall']:[];
    return {groups:[...other.groups,waterfalls??[]],answeredKinds:[...other.answeredKinds,...waterfallKinds]};
   };
+  // Known sights along a longer trip, read beside the category search. They add
+  // to its result and never decide whether a category counts as answered.
+  const famous=async()=>{
+   if(!request.known)return [];
+   const mapped=await read(known,'search',request.known,options,OVERPASS_PLACE_SLOT_MS);
+   if(mapped)return mapped;
+   return osm?known.named(request.known,input=>osm.resolve({...input,language:request.language},options)):[];
+  };
   // A healthy search wholly inside the imported region retains its exact order and results.
-  const [copy,other]=await Promise.all([copyKinds.length?read(regional,'search',{...request,kinds:copyKinds},options):null,
+  const [highlights,copy,other]=await Promise.all([famous(),copyKinds.length?read(regional,'search',{...request,kinds:copyKinds},options):null,
    area==='inside'?null:worldwide(highlightKinds)]);
   const fallback=area==='inside'&&!copy?await worldwide(highlightKinds):null;
   const publicStays=!selfHosted&&!osm?request.kinds.filter(k=>stayKinds.has(k)):[];
@@ -93,7 +103,8 @@ export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Dat
    ...(fallback?.answeredKinds??[]),...(stays?publicStays:[])]);
   unavailableKinds=request.kinds.filter(k=>!answered.has(k));
   discoveryUnavailable=unavailableKinds.length===request.kinds.length;
-  return area==='inside'&&copy?copy:mergePlaceRecords(request,[copy,...(other?.groups??[]),...(fallback?.groups??[]),stays]);
+  const found=area==='inside'&&copy?copy:mergePlaceRecords(request,[copy,...(other?.groups??[]),...(fallback?.groups??[]),stays]);
+  return withKnownHighlights(highlights,found);
  }
  async function resolve(request,options){
   buildNamedPlaceSearch(request);
@@ -101,6 +112,12 @@ export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Dat
   const area=coverage(request);
   const copy=area==='outside'?null:await read(regional,'resolve',request,options);
   if(copy&&(area==='inside'||copy.state!=='no_match_in_region'))return copy;
+  // A local exact match avoids loose prefix searches. A missing tile cannot
+  // establish absence. Continue through the normal worldwide sources.
+  if(options?.archivedPlaces){
+   const archived=await options.archivedPlaces(request,options);
+   if(archived)return archived;
+  }
   const distributed=await osm?.resolve(request,options);
   if(distributed?.state==='resolved')return distributed;
   const mapped=await read(overpass,'resolve',request,options,OVERPASS_PLACE_SLOT_MS);

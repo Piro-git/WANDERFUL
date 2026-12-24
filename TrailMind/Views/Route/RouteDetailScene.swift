@@ -459,11 +459,24 @@ extension RouteLocalizedCopy {
             }
         } else if let features = route.planningMetadata?.desiredFeatures {
             for feature in features {
-                badges.append(RouteWishBadge(id: "feature.\(feature)", title: feature.label,
-                    detail: text("Requested only", "Nur gewünscht"), isVerified: false, symbol: "sparkle"))
+                // Sampled against mapped woodland. A small share is shown, but does not count as met.
+                let forest = feature == .forest && verified ? route.guideStory?.forestPercent : nil
+                badges.append(RouteWishBadge(id: "feature.\(feature)", title: wishTitle(feature),
+                    detail: forest.map { text("About \($0)% on the map", "Ca. \($0)\u{00A0}% laut Karte") } ?? text("Requested only", "Nur gewünscht"),
+                    isVerified: (forest ?? 0) >= 50, symbol: feature == .forest ? "tree" : "sparkle"))
             }
         }
         return badges
+    }
+
+    private func wishTitle(_ feature: DesiredFeature) -> String {
+        switch feature {
+        case .viewpoint: text("Views", "Aussicht")
+        case .forest: text("Forest", "Wald")
+        case .water: text("Water", "Wasser")
+        case .quiet: text("Quiet route", "Ruhige Route")
+        case .sunset: text("Sunset", "Sonnenuntergang")
+        }
     }
 
     private func shortMetDetail(_ item: RouteWishCoverage.Item) -> String {

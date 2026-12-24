@@ -72,6 +72,51 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(route.dynamicWebResearchStatus, .unavailable)
     }
 
+    func testMeasuredMultiDayHikeKeepsTrailLayerSeparateFromRoute() throws {
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload.removeValue(forKey: "webResearch")
+        payload["webResearchStatus"] = "unavailable"
+        payload["places"] = []
+        let end = Coordinate(latitude: 57.21, longitude: -4.68)
+        payload["path"] = [
+            "distance": 1_650, "time": 1_500_000, "ascend": 25, "descend": 0,
+            "points": ["type": "LineString", "coordinates": [[start.longitude, start.latitude], [-4.69,57.205], [end.longitude, end.latitude]]]
+        ] as [String: Any]
+        payload["trailLines"] = [["id":"37.0","version":1,"snapshotAt":ISO8601DateFormatter().string(from: WikidataPlanningFixture.now),
+                                  "points":[[-4.7,57.2],[-4.68,57.21]]] as [String:Any]]
+        payload["stageTowns"] = ["days": 2, "snapshotAt": "2026-09-07T00:00:00Z", "towns": [
+            ["day": 1, "id": "osm:node:42", "name": "Fixture village", "kind": "place", "lodgings": 5, "offsetMeters": 0,
+             "coordinate": ["latitude": 57.205, "longitude": -4.69]] as [String: Any]]] as [String: Any]
+        envelope["route"] = payload
+        let request = RoutePlanningRequest(routeType: .multiDay, startQuery: "Offline village", endQuery: "Offline destination",
+            activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: nil,
+            targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [])
+        let route = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: start, end: end, context: .unspecified,
+            now: WikidataPlanningFixture.now, requiresWebResearch: true).suggestion.route
+        XCTAssertTrue(route.isVerifiedRoutedResult)
+        XCTAssertEqual(route.hikingDayCount, 2)
+        XCTAssertEqual(route.mappedTrailLines.count, 1)
+        XCTAssertEqual(route.path.count, 3)
+        XCTAssertEqual(route.withPlanningMetadata(nil).mappedTrailLines, route.mappedTrailLines)
+        XCTAssertEqual(route.withPlanningMetadata(nil).hikingDayCount, 2)
+        XCTAssertEqual(route.stageTowns.map(\.name), ["Fixture village"])
+        XCTAssertEqual(route.withPlanningMetadata(nil).stageTowns, route.stageTowns)
+        XCTAssertEqual(HikingStage.plan(path: route.path, days: 2, towns: route.stageTowns).first?.town?.lodgings, 5)
+
+        // Optional context: a malformed answer or another day count never costs the route.
+        for broken in [["days": 3, "towns": [Any]()] as [String: Any], ["days": 2, "towns": [["day": 1]]]] {
+            payload["stageTowns"] = broken
+            envelope["route"] = payload
+            let plain = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+                request: request, start: start, end: end, context: .unspecified,
+                now: WikidataPlanningFixture.now, requiresWebResearch: true).suggestion.route
+            XCTAssertTrue(plain.stageTowns.isEmpty)
+            XCTAssertEqual(plain.hikingDayCount, 2)
+        }
+    }
+
     func testWebOutageStillRequiresValidRoutingAndIndependentStopEvidence() throws {
         var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
         var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
@@ -610,7 +655,26 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         }
     }
 
-    func testAdvertisedCyclingFeaturesMatchTheRouteType() throws {
+    func testHikingProvidersPreserveSourceAndStayOutOfCycling() throws {
+        for provider in [RouteProviderIdentity.openRouteService, .geoapify] {
+            var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+            var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+            payload["geometryProvider"] = provider.rawValue
+            envelope["route"] = payload
+            let data = try JSONSerialization.data(withJSONObject: envelope)
+            let result = try BackendDynamicResearchPlanningClient.validate(data, request: request,
+                start: start, end: nil, context: .unspecified, now: WikidataPlanningFixture.now)
+            let route = result.suggestion.route
+            guard case let .routed(source) = route.provenance else { return XCTFail("Missing provenance") }
+            XCTAssertEqual(source.provider, provider)
+            XCTAssertTrue(route.isVerifiedRoutedResult)
+            XCTAssertTrue(route.summary.contains(provider.displayName))
+            XCTAssertThrowsError(try BackendDynamicResearchPlanningClient.validate(data, request: rideRequest,
+                start: start, end: nil, context: .unspecified, now: WikidataPlanningFixture.now))
+        }
+    }
+
+    func testAdvertisedFeaturesMatchTheRouteType() throws {
         func features(for request: RoutePlanningRequest, end: Coordinate? = nil) throws -> [String]? {
             let body = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.requestBody(
                 prompt: "Plan a route", request: request, start: start, end: end, context: .unspecified)) as? [String: Any]
@@ -623,7 +687,91 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(try features(for: rideRequest), ["bike_stop_approach", "stop_free_loop"])
         XCTAssertEqual(try features(for: pointToPointRide, end: Coordinate(latitude: 57.21, longitude: -4.68)),
                        ["bike_stop_approach"])
-        XCTAssertNil(try features(for: request))
+        XCTAssertEqual(try features(for: request), ["hiking_providers"])
+        let tour = RoutePlanningRequest(routeType: .multiDay, startQuery: "Start", endQuery: "Finish",
+            activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: nil, targetDurationMinutes: nil,
+            difficulty: nil, desiredFeatures: [])
+        XCTAssertEqual(try features(for: tour, end: Coordinate(latitude: 57.21, longitude: -4.68)),
+                       ["hiking_providers", "six_trip_stops"])
+    }
+
+    /// A tour over several days with `count` mapped places in visit order and a guide naming each one.
+    private func tourEnvelope(stops count: Int) throws -> [String: Any] {
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload.removeValue(forKey: "webResearch")
+        payload["webResearchStatus"] = "unavailable"
+        let template = try XCTUnwrap((payload["places"] as? [[String: Any]])?.first)
+        let source = try XCTUnwrap(template["source"] as? [String: Any])
+        let points = (0...(count + 1)).map { index -> [Double] in
+            let share = Double(index) / Double(count + 1)
+            return [start.longitude + 0.02 * share, start.latitude + 0.01 * share]
+        }
+        payload["places"] = (1...count).map { index -> [String: Any] in
+            var place = template
+            place["id"] = "osm:node:\(index)"
+            place["name"] = "Offline sight \(index)"
+            place["coordinate"] = ["latitude": points[index][1], "longitude": points[index][0]]
+            place["source"] = source.merging(["url": "https://www.openstreetmap.org/node/\(index)"]) { _, new in new }
+            return place
+        }
+        payload["path"] = ["distance": 1_650, "time": 1_500_000, "ascend": 25, "descend": 0,
+                           "points": ["type": "LineString", "coordinates": points]] as [String: Any]
+        var sections: [[String: Any]] = [["kind": "start", "text": "Du startest in Offline village."]]
+        sections += (1...count).map { ["kind": "stop", "placeId": "osm:node:\($0)", "text": "Du erreichst Offline sight \($0)."] }
+        sections += [["kind": "finish", "text": "Du erreichst das Ziel."], ["kind": "food", "text": "Einkehr ist kartiert."],
+                     ["kind": "open", "text": "Ein Wunsch bleibt offen."], ["kind": "hints", "text": "Prüfe das Wetter vor dem Start."]]
+        payload["guide"] = ["schemaVersion": 1, "language": "de", "narratedBy": "application",
+                            "providers": ["graphhopper", "openstreetmap"], "sections": sections] as [String: Any]
+        envelope["route"] = payload
+        return envelope
+    }
+
+    private func validatedTour(_ envelope: [String: Any], routeType: TrailRouteType, activity: ActivityType = .hiking) throws -> TrailRoute {
+        let request = RoutePlanningRequest(routeType: routeType, startQuery: "Offline village", endQuery: "Offline destination",
+            activityType: activity, graphHopperProfile: "foot", targetDistanceKm: nil,
+            targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [])
+        return try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: start, end: Coordinate(latitude: 57.21, longitude: -4.68), context: .unspecified,
+            now: WikidataPlanningFixture.now, requiresWebResearch: true).suggestion.route
+    }
+
+    func testTourOverSeveralDaysKeepsSixStopsWithGuideMapNumbersAndRecheck() throws {
+        let route = try validatedTour(tourEnvelope(stops: 6), routeType: .multiDay)
+        let names = (1...6).map { "Offline sight \($0)" }
+        XCTAssertEqual(route.dynamicResearchStops.map(\.name), names)
+        XCTAssertEqual(RouteMapStop.stops(on: route).map(\.number), Array(1...6))
+        XCTAssertEqual(RouteDetailInsights.trailStops(on: route).map(\.name), names)
+        let story = try XCTUnwrap(route.guideStory)
+        XCTAssertEqual(story.sections.compactMap(story.stopNumber(of:)), Array(1...6))
+        XCTAssertNoThrow(try BackendDynamicResearchPlanningClient.validateStoredEvidence(route.dynamicResearchStops, on: route))
+        let recheck = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.reportRequestBody(
+            route: route, geometryJSON: "[]", plannedStartAt: nil, includesPlaceDetails: true)) as? [String: Any]
+        XCTAssertEqual((recheck?["routePlaces"] as? [Any])?.count, 6)
+    }
+
+    func testSixStopsBelongOnlyToHikesOverSeveralDays() throws {
+        XCTAssertThrowsError(try validatedTour(tourEnvelope(stops: 7), routeType: .multiDay))
+        XCTAssertThrowsError(try validatedTour(tourEnvelope(stops: 4), routeType: .pointToPoint))
+        XCTAssertNoThrow(try validatedTour(tourEnvelope(stops: 3), routeType: .pointToPoint))
+        // The visit order on the path still counts for every stop.
+        var envelope = try tourEnvelope(stops: 6)
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload["places"] = try XCTUnwrap(payload["places"] as? [[String: Any]]).reversed() as [[String: Any]]
+        envelope["route"] = payload
+        XCTAssertThrowsError(try validatedTour(envelope, routeType: .multiDay))
+    }
+
+    func testTourWithSixStopsSurvivesSaving() async throws {
+        let route = try validatedTour(tourEnvelope(stops: 6), routeType: .multiDay)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: WikidataPlanningFixture.now)
+        let result = try await LocalSavedRouteStore(directoryURL: directory).load()
+        XCTAssertEqual(result.skippedRecordCount, 0)
+        let restored = try XCTUnwrap(result.snapshots.first?.route)
+        XCTAssertEqual(restored.dynamicResearchStops, route.dynamicResearchStops)
+        XCTAssertEqual(restored.guideStory, route.guideStory)
     }
 
     func testStopFreeBikeLoopStillRequiresVerifiedGeometryAndConsistentStopEvidence() throws {
@@ -667,6 +815,58 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(fallback.dynamicRouteOutcome?.selectedByApplication, true)
         XCTAssertTrue(RouteLocalizedCopy(route: fallback, language: .german).outcomeExplanation
             .contains("Wanderful hat die Route automatisch ausgewählt."))
+    }
+
+    func testHikingLoopRequiresOptInAndTwoOrderedJunctionsOnTheVerifiedPath() throws {
+        let hike = RoutePlanningRequest(routeType: .loop, startQuery: "Village", endQuery: nil,
+            activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 6,
+            targetDurationMinutes: nil, difficulty: .moderate, desiredFeatures: [.forest])
+        func context(_ intent: IntentUnderstanding) -> ResearchLedPlanningContext {
+            .init(intent: Self.intent(understanding: intent), distanceFromProfile: false, preferencesFromProfile: false)
+        }
+        let free = context(IntentUnderstanding(wishes: ["forest"]))
+        let required = context(IntentUnderstanding(mustVisitPlaces: ["Summit"]))
+        func optedIn(_ value: ResearchLedPlanningContext) throws -> Bool {
+            let data = try BackendDynamicResearchPlanningClient.requestBody(prompt: "Loop", request: hike,
+                start: start, end: nil, context: value)
+            return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["allowJunctionLoop"] as? Bool == true
+        }
+        XCTAssertTrue(try optedIn(free))
+        for value in [required, .unspecified, context(IntentUnderstanding(namedTrails: ["Trail"])),
+                      context(IntentUnderstanding(companions: [.wheelchair])), context(IntentUnderstanding(wishKinds: [.peak]))] {
+            XCTAssertFalse(try optedIn(value))
+        }
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        payload.removeValue(forKey: "webResearch")
+        payload["webResearchStatus"] = "unavailable"
+        payload["places"] = []
+        payload["stopVisits"] = []
+        payload["junctionLoop"] = true
+        payload["plannerSource"] = "application_selection"
+        let path = try XCTUnwrap(payload["path"] as? [String: Any])
+        let points = try XCTUnwrap((path["points"] as? [String: Any])?["coordinates"] as? [[Double]])
+        func target(_ index: Int) -> [String: Any] {
+            ["id": "osm:node:\(index)", "coordinate": ["latitude": points[index][1], "longitude": points[index][0]]]
+        }
+        let a = target(points.count / 3), b = target(2 * points.count / 3)
+        func validate(_ targets: [[String: Any]], _ value: ResearchLedPlanningContext) throws -> TrailRoute {
+            payload["circuitEvidence"] = ["strategy": "sourced_via_circuits_v1", "shapingTargets": targets]
+            envelope["route"] = payload
+            return try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+                request: hike, start: start, end: nil, context: value, now: WikidataPlanningFixture.now,
+                requiresWebResearch: true).suggestion.route
+        }
+        let route = try validate([a,b], free)
+        XCTAssertTrue(route.isVerifiedRoutedResult)
+        XCTAssertTrue(route.dynamicResearchStops.isEmpty)
+        XCTAssertThrowsError(try validate([a,b], required))
+        XCTAssertThrowsError(try validate([a], free))
+        XCTAssertThrowsError(try validate([a,a], free))
+        XCTAssertThrowsError(try validate([b,a], free))
+        var far = b
+        far["coordinate"] = ["latitude": 10.0, "longitude": 20.0]
+        XCTAssertThrowsError(try validate([a,far], free))
     }
 
     func testDocumentedEntranceKeepsPOIIdentityAndRejectsUnrelatedBoundaryNode() throws {
@@ -1004,6 +1204,34 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         let message = PlannerViewModel.userMessage(for: OutdoorAdventurePlanningClientFailure.noAcceptableRoute)
         XCTAssertTrue(message.contains("in this attempt"))
         XCTAssertTrue(message.contains("hard limits"))
+    }
+
+    func testNearbyHighlightsAreIndependentOfRoutedVisitsAndCheckedOnSparseSegments() async throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/dynamic-research-offline.json")
+        var envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        var payload = try XCTUnwrap(envelope["route"] as? [String: Any])
+        let stops = try XCTUnwrap(payload["places"] as? [[String: Any]])
+        func point(_ id: Int, _ latitude: Double) throws -> [String: Any] {
+            var source = try XCTUnwrap(stops[0]["source"] as? [String: Any])
+            source["url"] = "https://www.openstreetmap.org/node/\(id)"
+            return ["id": "osm:node:\(id)", "name": "Ridge \(id)", "category": "viewpoint",
+                    "source": source, "coordinate": ["latitude": latitude, "longitude": -4.69]]
+        }
+        let near = try point(101, 57.205)
+        payload["nearbyHighlights"] = try [near, near, point(102, 57.25), stops[1], point(103, 57.215)]
+        envelope["route"] = payload
+        let now = try XCTUnwrap(PlanningEvidenceDate.parse("2026-09-07T01:00:00Z"))
+        let route = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: start, end: nil, context: .unspecified, now: now).suggestion.route
+        XCTAssertEqual(route.dynamicResearchStops.count, 3)
+        XCTAssertEqual(route.nearbyHighlights.map(\.id), ["osm:node:101", "osm:node:103"])
+        XCTAssertEqual(route.withPlanningMetadata(nil).nearbyHighlights, route.nearbyHighlights)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: now)
+        let saved = try await LocalSavedRouteStore(directoryURL: directory).load()
+        XCTAssertEqual(saved.snapshots.first?.route.nearbyHighlights, route.nearbyHighlights)
     }
 
     func testStopsInsideSparseSegmentsRemainAcceptedWithoutWeakeningOrderOrDistance() throws {

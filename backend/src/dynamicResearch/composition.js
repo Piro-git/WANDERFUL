@@ -1,15 +1,27 @@
+import {forestSnapshot} from './forestSnapshot.js';
+import {createHighlightLookup} from './nearbyHighlights.js';
 import {createStagedGenerateContentWebResearch} from './stagedGenerateContentWebResearch.js';
 import {createGenericConditionLookup,createGeminiConditionExtraction} from './genericConditions.js';
 import {createSourceDocumentLookup} from './sourceDocuments.js';
 import {createGeminiQualityReview} from './quality.js';
 import {createGeminiGuideNarrator} from './guideStory.js';
+import {hikingProviderFor} from '../routing/hikingProviders.js';
 import {createAccessLookup,createNearbyAccessLookup,createOverpassCache} from './access.js';
+import {createForestLookup} from './forestAreas.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
+import {stopLimit} from './hikingTrip.js';
 import {selfHostedPlaceSource} from './places.js';
 import {geoapifyPlaceSource} from './geoapifyPlaces.js';
-import {unknownAccess} from './access.js';
+import {createArchivedPlaceResolver} from './archivedPlaces.js';
+import {junctionArchive,walkArchive} from './junctionArchive.js';
+import {woodlandTiles} from './woodlandTiles.js';
+import {withMappedDifficulty} from './pathDifficulty.js';
+import {junctionSnapshot} from './junctionSnapshot.js';
+import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './access.js';
+import {createTrailwayLookup} from './trailways.js';
+import {createStageTownLookup} from './stageTowns.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
@@ -89,12 +101,18 @@ export function createCurrentInformationDependency({env,fetchImpl,observeResearc
 
 const isAccessOutage=error=>['provider_unavailable','timed_out','rate_limited','provider_rejected','configuration_missing'].includes(error?.code);
 
-export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,logger,
+export function createDynamicDependencies({callBudget,request,env,fetchImpl:requestFetch,provider,webResearchEnabled=false,observeResearchResponse,publicFetchImpl,onPrivateReplay,logger,
   overpassFailover=true,interactivePlanning=!callBudget&&overpassFailover}) {
   const config=selectedPlanningConfiguration(env);
   // The public lane passes no fetch; it then uses the global one, with the same failover.
   const baseFetch=requestFetch??globalFetch,overpassCache=overpassCacheFor(baseFetch);
   const fetchImpl=overpassFailover?withOverpassFailover(baseFetch):baseFetch;
+  // Published woodland tiles first, then the older single regional file.
+  const terrain={base:env.DYNAMIC_HIKING_TERRAIN_ARCHIVE,fetchImpl:baseFetch};
+  const woodland=interactivePlanning?[woodlandTiles(terrain),forestSnapshot(env.DYNAMIC_HIKING_FOREST_SNAPSHOT)].filter(Boolean):[];
+  const archive=interactivePlanning?junctionArchive({base:env.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE,fetchImpl:baseFetch}):undefined;
+  const hiking=interactivePlanning&&!callBudget&&request?.intent?.activityType==='hiking';
+  const archivedPlaces=hiking?createArchivedPlaceResolver({base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch}):undefined;
   if(config.provider!=='google')throw new TypeError('research_configuration_missing');
   // Explicit descriptive client identification is required before any public source request.
   const userAgent=env.DYNAMIC_RESEARCH_USER_AGENT;
@@ -106,15 +124,24 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
   const skipInitialWebResearch=webResearchEnabled&&(publicRelease||
     (interactivePlanning&&env.DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED!=='true'));
   const sourceReader=createLinkedPlaceReader({fetchImpl,userAgent});
-  const route=createDynamicItineraryRouter({provider,onPrivateReplay});
+  const selected=hikingProviderFor({env,request,provider,fetchImpl,callBudget,onPrivateReplay});
+  const route=createDynamicItineraryRouter({provider:hiking?withMappedDifficulty(selected,terrain):selected,onPrivateReplay});
+  // Only the walking services accept the extra points of a trail way.
+  const trailways=hiking&&selected!==provider?createTrailwayLookup({walks:walkArchive(terrain),archive}):undefined;
+  // Repair probes stitch GraphHopper-specific segments and must never cross providers.
+  const repairs=selected===provider?{
+    legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})
+  }:{};
   const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
   let accessOutage=false;
+  const trailLines=new Map();
+  const nearby=createNearbyAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // The private verification lanes retain their protocol and time allowances.
   return {
     ...(callBudget?{callBudget}:{}),
-    ...(interactivePlanning?{phaseMaximumMs:{web:20000,currentInformation:14000,quality:15000,evidence:3000,narration:3000}}:{}),
+    ...(interactivePlanning?{planHikingTrips:true,phaseMaximumMs:{web:20000,currentInformation:14000,quality:15000,evidence:3000,narration:3000}}:{}),
     ...(skipInitialWebResearch ? {skipInitialWebResearch:true} : {}),
     ...(webResearchEnabled&&!skipInitialWebResearch ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse,logger})} : {}),
     ...(webResearchEnabled&&!publicRelease ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl,directSourceReads:interactivePlanning,logger})} : {}),
@@ -128,29 +155,39 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
       // refusing or overloaded, access stays explicitly unknown instead of
       // failing a plan whose places came from the self-hosted copy.
       // After an outage in this request, later checks stay unknown without another wait.
-      try{checked=mapped.length&&!accessOutage&&sources.state()!=='named_fallback'?await access({...input,places:mapped},options):[];}
+      try{checked=mapped.length&&!accessOutage&&sources.state()!=='named_fallback'?await access({...input,places:mapped},{...options,trailLines}):[];}
       catch(error){if(options?.signal?.aborted||!isAccessOutage(error))throw error;accessOutage=true;}
       return input.places.map(p=>checked.find(c=>c.placeId===p.id)??unknownAccess(p,'source_unavailable'));
     },
     // Junctions around stops that are not on a mapped path, for loop shaping only.
     // Outages are tolerated by the planner; the itinerary is then routed as before.
-    nearbyAccess:createNearbyAccessLookup({fetchImpl,userAgent,cache:overpassCache}),
+    trailLines,
+    nearbyAccess:(input,options)=>nearby(input,{...options,trailLines}),
     accessSourceState:()=>accessOutage?'unavailable':'available',
     conditions:createConditionLookup({fetchImpl,userAgent}),
+    ...(interactivePlanning?{forestLookup:createForestLookup({fetchImpl,userAgent,snapshots:woodland}),...(woodland.length?{localForest:true}:{})}:{}),
     reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
     // Optional rewording of the guide story; off unless explicitly enabled. Every
     // narration is checked against the fact pack, and the application text stays the fallback.
     ...(env.GUIDE_STORY_NARRATION==='gemini'?{narrateGuide:createGeminiGuideNarrator({apiKey:config.apiKey,model:config.model,fetchImpl,logger})}:{}),
-    interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
+    interact:createGeminiResearchInteraction({apiKey:config.apiKey,model:config.model,fetchImpl,logger,maximumStops:hiking?stopLimit(request):3}),
+    protectHikingHighlights:interactivePlanning,
     search:sources.search,
-    resolve:sources.resolve,
+    resolve:hiking?(input,options)=>sources.resolve(input,{...options,hiking,archivedPlaces}):sources.resolve,
     placeSourceState:sources.state,
     unavailablePlaceKinds:sources.unavailableKinds,
     isOutsidePlaceCopy:sources.isOutsideCopy,
+    ...(hiking&&env.DYNAMIC_HIKING_PLACES_ARCHIVE?{highlightLookup:createHighlightLookup({
+      base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch})}:{}),
+    ...(archive?{archivedNearby:archivedNearbyTargets(archive)}:{}),
+    ...(trailways?{trailways}:{}),
+    ...(hiking?{stageTowns:createStageTownLookup({fetchImpl,userAgent})}:{}),
+    ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,archive,walks:walkArchive(terrain),
+      snapshot:junctionSnapshot(env.DYNAMIC_HIKING_JUNCTIONS_FILE)})}:{}),
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,
     route,
-    routeCandidates:createDynamicCircuitRouter({route,legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})}),
+    routeCandidates:createDynamicCircuitRouter({route,...repairs}),
     // Measured variants from the same research; set to "disabled" to deliver the primary route only.
     routeVariants:env.DYNAMIC_RESEARCH_ROUTE_VARIANTS!=='disabled',
     // Opt-in: a route the application selects itself when the planning model cannot finish.
