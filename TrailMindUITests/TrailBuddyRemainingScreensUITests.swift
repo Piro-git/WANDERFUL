@@ -23,6 +23,29 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         }
     }
 
+    @MainActor func testWeatherStartControlsAndFinishAtLargestTextSize() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "weather-loaded", "-wanderful.interfaceLanguage", language,
+                                   "--trailmind-ui-accessibility-xxxl"]
+            app.launch()
+            let earlier = app.buttons["route.tripStart.earlier"]
+            let later = app.buttons["route.tripStart.later"]
+            let finish = app.descendants(matching: .any)["route.tripStart.finish"].firstMatch
+            XCTAssertTrue(finish.waitForExistence(timeout: 10))
+            XCTAssertEqual(earlier.label, language == "de" ? "Eine Stunde früher starten" : "Start one hour earlier")
+            XCTAssertEqual(later.label, language == "de" ? "Eine Stunde später starten" : "Start one hour later")
+            XCTAssertGreaterThanOrEqual(earlier.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(later.frame.height, 44)
+            XCTAssertTrue(finish.label.contains(language == "de" ? "Ziel ~" : "Finish ~"), finish.label)
+            XCTAssertGreaterThanOrEqual(finish.frame.minY, later.frame.maxY)
+            XCTAssertLessThanOrEqual(finish.frame.maxX, app.frame.maxX)
+            capture("weather-finish-xxxl-" + language)
+            app.terminate()
+        }
+    }
+
     @MainActor func testForecastAttributionAndOptionalPackingPermission() {
         for screen in ["weather-tile", "weather-loaded", "preparation-weather"] {
             let app = XCUIApplication()

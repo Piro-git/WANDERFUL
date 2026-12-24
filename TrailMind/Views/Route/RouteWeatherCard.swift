@@ -107,25 +107,17 @@ struct RouteTripStartPicker: View {
                 .accessibilityIdentifier("route.tripStart.date")
 
                 if let durationHours, durationHours > 0 {
-                    HStack(spacing: 8) {
-                        shiftButton(title: text("−1 h"), enabled: canShiftEarlier,
-                                    accessibilityID: "route.tripStart.earlier") {
-                            self.start = start.addingTimeInterval(-3600)
+                    let finish = start.addingTimeInterval(durationHours * 3600)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            shiftControls(start)
+                            Spacer(minLength: 4)
+                            finishLabel(finish)
                         }
-                        shiftButton(title: text("+1 h"), enabled: canShiftLater,
-                                    accessibilityID: "route.tripStart.later") {
-                            self.start = start.addingTimeInterval(3600)
+                        VStack(alignment: .leading, spacing: 8) {
+                            shiftControls(start)
+                            finishLabel(finish)
                         }
-                        Spacer(minLength: 4)
-                        let finish = start.addingTimeInterval(durationHours * 3600)
-                        Label(
-                            String(format: text("Finish ~%@"), RouteWeatherCopy.time(finish, locale: locale)),
-                            systemImage: "flag.checkered"
-                        )
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(theme.inkSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
                     }
                 }
             }
@@ -156,6 +148,33 @@ struct RouteTripStartPicker: View {
         }
     }
 
+    private func shiftControls(_ start: Date) -> some View {
+        HStack(spacing: 8) {
+            shiftButton(title: text("−1 h"), enabled: canShiftEarlier,
+                        accessibilityID: "route.tripStart.earlier") {
+                self.start = start.addingTimeInterval(-3600)
+            }
+            .accessibilityLabel(text("Start one hour earlier"))
+            shiftButton(title: text("+1 h"), enabled: canShiftLater,
+                        accessibilityID: "route.tripStart.later") {
+                self.start = start.addingTimeInterval(3600)
+            }
+            .accessibilityLabel(text("Start one hour later"))
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func finishLabel(_ finish: Date) -> some View {
+        Label(
+            String(format: text("Finish ~%@"), RouteWeatherCopy.time(finish, locale: locale)),
+            systemImage: "flag.checkered"
+        )
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(theme.inkSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("route.tripStart.finish")
+    }
+
     private func shiftButton(title: String, enabled: Bool, accessibilityID: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
@@ -166,10 +185,10 @@ struct RouteTripStartPicker: View {
                 .frame(minHeight: 36)
                 .background(theme.field, in: Capsule())
                 .overlay { Capsule().stroke(theme.ink.opacity(enabled ? 0.14 : 0.06), lineWidth: 1) }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .frame(minHeight: 44)
-        .contentShape(.rect)
         .disabled(!enabled)
         .accessibilityIdentifier(accessibilityID)
     }

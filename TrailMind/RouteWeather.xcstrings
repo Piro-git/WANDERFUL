@@ -817,6 +817,40 @@
         }
       }
     },
+    "Start one hour earlier": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Stunde früher starten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start one hour earlier"
+          }
+        }
+      }
+    },
+    "Start one hour later": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Stunde später starten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start one hour later"
+          }
+        }
+      }
+    },
     "Finish ~%@": {
       "extractionState": "manual",
       "localizations": {

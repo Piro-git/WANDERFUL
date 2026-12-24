@@ -185,6 +185,7 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         let entitlements = try XCTUnwrap(
             PropertyListSerialization.propertyList(from: entitlementData, format: nil) as? [String: Any]
         )
+        XCTAssertEqual(entitlements["com.apple.developer.applesignin"] as? [String], ["Default"])
         XCTAssertEqual(entitlements["com.apple.developer.weatherkit"] as? Bool, true)
         XCTAssertEqual(entitlements["com.apple.developer.devicecheck.appattest-environment"] as? String, "production")
         // While weather is off, About does not describe the WeatherKit request.

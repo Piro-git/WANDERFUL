@@ -43,8 +43,8 @@
     "SUPABASE_ONBOARDING_SYNC_ENABLED": "false",
     "SUPERWALL_ENABLED": "true",
     "MONETIZATION_ENABLED": "false",
-    "WANDERFUL_ACCOUNT_ENABLED": "false",
-    "WANDERFUL_APPLE_SIGN_IN_ENABLED": "false",
+    "WANDERFUL_ACCOUNT_ENABLED": "true",
+    "WANDERFUL_APPLE_SIGN_IN_ENABLED": "true",
     "ROUTE_WEATHER_ENABLED": "true"
   },
   "service_configuration": {
@@ -119,6 +119,14 @@
       "NSPrivacyCollectedDataTypes": [
         {
           "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeDeviceID",
+          "NSPrivacyCollectedDataTypeLinked": true,
+          "NSPrivacyCollectedDataTypePurposes": [
+            "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+          ],
+          "NSPrivacyCollectedDataTypeTracking": false
+        },
+        {
+          "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeUserID",
           "NSPrivacyCollectedDataTypeLinked": true,
           "NSPrivacyCollectedDataTypePurposes": [
             "NSPrivacyCollectedDataTypePurposeAppFunctionality"

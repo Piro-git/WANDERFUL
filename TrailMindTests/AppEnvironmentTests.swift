@@ -314,6 +314,8 @@ final class AppEnvironmentTests: XCTestCase {
             backend: .exactHost("api.getwanderful.app"), supabase: .unavailable
         )
         let launch = try resolve(entries, signedIdentity: identity)
+        let flags = try XCTUnwrap(contract["feature_flags"] as? [String: String])
+        XCTAssertTrue(WanderfulAccountAccess.isEnabled(info: flags))
         XCTAssertEqual(enabledFeatureCount(launch.features), 4)
         XCTAssertTrue(launch.features.remoteIntent)
         XCTAssertTrue(launch.diagnostics.researchGuidedPlanningAvailable)

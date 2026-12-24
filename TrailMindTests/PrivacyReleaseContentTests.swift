@@ -202,6 +202,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
             )
             let expectedLinkage = [
                 "NSPrivacyCollectedDataTypeDeviceID": true,
+                "NSPrivacyCollectedDataTypeUserID": true,
                 "NSPrivacyCollectedDataTypePreciseLocation": false,
                 "NSPrivacyCollectedDataTypeOtherUserContent": false
             ]
