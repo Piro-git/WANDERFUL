@@ -257,8 +257,8 @@ with open(os.path.join(OUT, 'de.html'), 'w', encoding='utf-8') as output:
 
 
 # ---------- legal pages ----------
-# Claims that are true only after an owner action (paid Gemini tier, weather on).
-LIVE_LEGAL_FORBIDDEN = ('kostenpflichtigen Zugang', 'WeatherKit', 'paid tier')
+# Keep statements of active Gemini billing out until the owner confirms the switch.
+LIVE_LEGAL_FORBIDDEN = ('Projekt mit aktiver Abrechnung', 'project with active billing', 'kostenpflichtigen Zugang', 'paid tier')
 
 
 def live(name):

@@ -79,12 +79,13 @@
   <p>When Gemini uses Google Search to check sources, Google keeps the prompt, the context provided and the response for 30 days to generate results and search suggestions. Google may also use these records to test and troubleshoot the search feature.</p>
   <p>When the app shows notes from a Google search, it also shows Google’s search suggestions. The app loads their images, such as the Google logo, directly from Google’s servers (www.google.com, www.gstatic.com). Google receives your IP address and technical details of your device.</p>
 
-  <h3>Paths, places and photos</h3>
+  <h3>Paths, places, weather and photos</h3>
   <ul>
     <li><b>Place search in the app:</b> When you type the name of a start, destination or other place, the app looks it up with Apple Maps. Apple receives the place name you entered and, where relevant, the map area to search in. Apple’s privacy policy applies.</li>
     <li><b>Routing:</b> GraphHopper GmbH (Munich, Germany) calculates the paths. My server sends it the coordinates of the start, destination and intermediate points. To find places from your request, it also sends GraphHopper their names, for example of the start and destination.</li>
     <li><b>Places and path data:</b> My server looks up places along the route with Geoapify GmbH (Germany) and path data from OpenStreetMap through public Overpass servers. It also looks up places and details about them on Wikidata and Wikimedia Commons (Wikimedia Foundation Inc., USA). Only place names, areas and coordinates are sent, no information about you.</li>
     <li><b>Current notices:</b> When the app checks current notices for a route, my server queries official sources for routes in the areas they cover: warnings from the German Meteorological Service (Deutscher Wetterdienst) and path closures from the Harz National Park (through its map service on Esri’s ArcGIS Online), each for the map area of the route, as well as the notice pages of the Harz National Park and the City of Innsbruck. No information about you is sent.</li>
+    <li><b>Route weather:</b> If your version includes weather and you open it for a planned start time, the app requests an hourly forecast from Apple Weather (WeatherKit) for the start, halfway point and finish. It also requests sunrise and sunset at the start. Apple receives these coordinates and the time window of your trip. The app leaves out your request text and Trail Profile. Apple’s privacy policy applies.</li>
     <li><b>Photos:</b> Photos of places come from Wikimedia Commons and Wikidata. When online planning is on, the app can look up photos for routes, including saved ones. It sends a place identifier, a filename or a few route points rounded to about 100 m directly to these services. Turning off online planning stops new lookups. Previously saved previews can still appear. The app loads the images from the servers of the Wikimedia Foundation Inc. (USA). Wikimedia receives your IP address and technical details of your device.</li>
     <li><b>Maps:</b> The maps in the app come from Apple Maps. To show sunset and times in local time, the app asks Apple which time zone a route’s starting point is in. Apple’s privacy policy applies.</li>
   </ul>
@@ -95,8 +96,10 @@
   <h3>Voice input</h3>
   <p>When you speak your request, Apple’s speech recognition turns the recording into text. Apple may process the recording on its own servers. I do not receive or store audio recordings, only the text you send.</p>
 
-  <h3>No account needed</h3>
-  <p>The app needs no account and no sign-in. I receive neither your name nor your email address unless you write to me.</p>
+  <h3>Optional account</h3>
+  <p>You can plan and save routes without an account. If you choose Sign in with Apple when it is offered, the app uses Apple to verify your identity. It does not ask for your name or email address. Your iPhone keeps the Apple user identifier, a random account ID and a session token in its Keychain. Signing in does not upload your saved routes, Trail Profile or packing lists.</p>
+  <p>To manage the account, my server keeps its ID, a one-way hash of your Apple user identifier, an encrypted Apple token for revocation, timestamps and a hash of each session token. Sessions expire after 30 days. The server removes expired and signed-out sessions the next time you sign in or when you delete the account.</p>
+  <p>To delete the server account, choose Profile → Account → Delete account and confirm again with Apple. The server revokes the Apple authorization and removes the account and its sessions. Signing out or removing the app leaves the account in place. Account deletion leaves your local routes and packing lists on your iPhone. Manage any subscription separately in your Apple Account.</p>
 
   <h3>Abuse prevention</h3>
   <p>So that only genuine installations of the app use my server, the app uses Apple’s App Attest. For this my server stores an installation record with hashed identifiers and cryptographic verification data. To limit the number of requests, it briefly stores a hash of the connection address (pseudonymised, not in plain text). This is not a user account and is not used for advertising or tracking (Art. 6(1)(f) GDPR).</p>
