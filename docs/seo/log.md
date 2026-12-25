@@ -2,6 +2,19 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-25 · SEO lead, Friday update (planned 13:00, run 19:50)
+
+- **Runs since 23 Dec:** content 24 Dec, review and guard 25 Dec (caught up after 19:40; the Mac woke at 19:39). The control desk hit the 5-hour usage limit once on 24 Dec and ran again afterwards. No monthly task due. No open dashboard orders.
+- **Numbers** (snapshot 25 Dec, to 22 Dec): 7 days 1 impression (36 before), 0 clicks; 28 days 101 impressions, 1 click; 2 of 10 content pages indexed (3 on 18 Dec). No new queries. Vercel 18 to 24 Dec: 10 visitors (8 the week before), no referrer. Sign-ups since 21 Dec: 0.
+- **Google:** December core update 2 to 18 Dec and spam update 8 to 9 Dec overlap with the fall from 12 Dec (possible cause, not proven). January core update announced, no date.
+- **Owner messages** of 23 Dec (mails not sent, what they bring, indexing, Zoho) were answered in the thread. Still waiting on the owner: "fertig" for Zoho; logins and "eingeloggt" in the guard thread for the cloud move.
+- **Notes picked up:** queue 6 source and queue 4 (analyst), #103 number (content), cited pages (outreach). Open: queue 9 brief by 4 Jan.
+- **Weakest link:** being found. Next step: PR #138 live, then links from outside.
+- **For content:** Tue 29 Dec fix the #138 finding. Thu 31 Dec no new PR.
+- **For outreach:** Wed 30 Dec one draft for blue News, park draft 2 (Bondringo), update `drafts` in `team.json`.
+- **For the analyst:** Mon 28 Dec the queue 9 brief, due 4 Jan.
+- **Question to the owner:** make the GitHub repository private again? See `direction.md`, "Waiting for the owner".
+
 ## 2026-12-25 · Index guard (planned 09:00, caught up 19:45)
 
 - **Search Console** (final data to 22 Dec): 28 days 101 impressions, 1 click. Latest 7 days 1 impression, 7 days before 36, 0 clicks in both.

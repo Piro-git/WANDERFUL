@@ -1,10 +1,15 @@
 {
  "headline": {
   "tone": "warn",
-  "title": "Google zeigt gerade nur 2 von 10 Seiten",
-  "text": "Am Donnerstag wird der Artikel zur Rundwanderung repariert. Neue Artikel kommen frühestens nach dem 6. Januar."
+  "title": "Google zeigt unsere Seiten fast gar nicht mehr",
+  "text": "2 von 10 Seiten sind bei Google. Die reparierte Rundwanderung geht frühestens am 30. Dezember live."
  },
- "question": null,
+ "question": {
+  "id": "2026-12-25-repo-privat",
+  "text": "Soll ich das GitHub-Projekt wieder privat stellen?",
+  "why": "Es ist öffentlich: Code, Mail-Entwürfe und SEO-Zahlen kann jeder lesen. Privat werden die Test-Minuten bei GitHub wieder knapp. Schon Kopiertes bleibt kopiert.",
+  "recommendation": "Ja"
+ },
  "events": [
   {
    "from": "2026-12-02",
@@ -13,14 +18,14 @@
   }
  ],
  "visitors": {
-  "count": 37,
-  "from": "2026-11-24",
-  "to": "2026-12-21"
+  "count": 41,
+  "from": "2026-11-27",
+  "to": "2026-12-24"
  },
  "signups": {
   "count": 0,
   "since": "2026-12-21",
-  "checked": "2026-12-21"
+  "checked": "2026-12-25"
  },
  "ai": {
   "named": 0,
@@ -33,7 +38,7 @@
   "content": "Rundwanderungs-Artikel repariert: Jetzt steht drin, wann man im Winter spätestens los muss.",
   "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
   "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
-  "lead": "Repariert wird zuerst die Rundwanderung. Deine zwei Mails sind noch nicht raus."
+  "lead": "Erst die Rundwanderung live bringen, dann Links von außen. Eine Frage an dich ist offen."
  },
  "prs": {
   "103": {
@@ -94,6 +99,10 @@
  ],
  "dates": [
   {
+   "date": "2026-12-30",
+   "text": "Rundwanderung frühestens live"
+  },
+  {
    "date": "2027-01-06",
    "text": "Prüfung: Nimmt Google die Artikel wieder auf?"
   },
@@ -141,7 +150,7 @@
   },
   {
    "name": "Artikel über Wandern mit KI",
-   "state": "Startet am 6. Januar",
+   "state": "Startet am 6. Januar, Urteil am 5. Februar",
    "count": 2,
    "goal": 6,
    "unit": "Seiten bei Google",
@@ -149,6 +158,11 @@
   }
  ],
  "news": [
+  {
+   "at": "2026-12-25T18:49:48Z",
+   "agent": "lead",
+   "text": "Neuer Plan: Rundwanderung live bringen, ein Pressekontakt wird getauscht, sonst bis 6. Januar abwarten."
+  },
   {
    "at": "2026-12-25T18:47:26Z",
    "agent": "guard",
@@ -183,11 +197,6 @@
    "at": "2026-12-22T12:51:00Z",
    "agent": "lead",
    "text": "Die Rundwanderung wird am Donnerstag überarbeitet, weil Google sie erneut ausließ."
-  },
-  {
-   "at": "2026-12-22T09:02:00Z",
-   "agent": "content",
-   "text": "Zahl im ChatGPT-Artikel korrigiert. Er wartet auf die Prüfung am 6. Januar."
   }
  ]
 }
