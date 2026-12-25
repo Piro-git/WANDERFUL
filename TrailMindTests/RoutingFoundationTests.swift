@@ -128,6 +128,25 @@ final class RoutingFoundationTests: XCTestCase {
         XCTAssertEqual(result.suggestions.first?.route.distanceKilometers, 2)
     }
 
+    func testProfileOutingNeverSizesAMultiDayTrip() throws {
+        let base = RoutePlanningRequest(routeType: .multiDay, startQuery: "Ilsenburg", endQuery: "Thale", activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: nil, targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [])
+        for comfort in [HikingComfortableOutingV1.distanceKilometers(minimum: 10, maximum: 15), .durationMinutes(minimum: 180, maximum: 300)] {
+            var request = try HikingProfileRoutePlanningAdapterV1().adapt(
+                baseRequest: base,
+                explicitRequest: HikingExplicitRouteRequestV1(activity: .specified(.hiking), routeShape: .noPreference),
+                profile: HikingPreferenceProfileV1(comfortableOuting: comfort)
+            ).request
+            XCTAssertFalse(request.targetDistanceKm == nil && request.targetDurationMinutes == nil)
+            request.retainExplicitEndpointTargets(comfortWasSpecified: false)
+            XCTAssertEqual(request.routeType, .multiDay)
+            XCTAssertNil(request.targetDistanceKm)
+            XCTAssertNil(request.targetDurationMinutes)
+        }
+        var explicit = RoutePlanningRequest(routeType: .multiDay, startQuery: "Ilsenburg", endQuery: "Thale", activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 60, targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [])
+        explicit.retainExplicitEndpointTargets(comfortWasSpecified: true)
+        XCTAssertEqual(explicit.targetDistanceKm, 60)
+    }
+
     func testExplicitEndpointTargetsAndLoopDefaultsArePreserved() {
         var explicit = RoutePlanningRequest(routeType: .pointToPoint, startQuery: "A", endQuery: "B", activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: 12, targetDurationMinutes: 180, difficulty: nil, desiredFeatures: [])
         explicit.retainExplicitEndpointTargets(comfortWasSpecified: true)
