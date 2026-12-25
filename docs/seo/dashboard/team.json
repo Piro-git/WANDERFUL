@@ -28,7 +28,7 @@
   "date": "2026-12-21"
  },
  "agents": {
-  "guard": "Weiter 2 von 10 Seiten bei Google. Alle Seiten laufen technisch einwandfrei.",
+  "guard": "Weiter 2 von 10 Seiten bei Google, seit 12. Dezember kaum Suchanzeigen. Technisch läuft alles.",
   "keywords": "Nächste Themen: späteste Startzeit im Winter, dann KI-Route als GPX.",
   "content": "Rundwanderungs-Artikel repariert: Jetzt steht drin, wann man im Winter spätestens los muss.",
   "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
@@ -150,6 +150,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-25T18:47:26Z",
+   "agent": "guard",
+   "text": "Auch unsere 2 Seiten bei Google werden kaum noch gezeigt. Technische Fehler: keine gefunden."
+  },
+  {
    "at": "2026-12-25T18:44:26Z",
    "agent": "review",
    "text": "Rundwanderungs-Artikel noch nicht live: Eine Beispielrunde führt unnötig in eine Sackgasse."
@@ -183,11 +188,6 @@
    "at": "2026-12-22T09:02:00Z",
    "agent": "content",
    "text": "Zahl im ChatGPT-Artikel korrigiert. Er wartet auf die Prüfung am 6. Januar."
-  },
-  {
-   "at": "2026-12-21T22:44:00Z",
-   "agent": "keywords",
-   "text": "Zwei neue Themen recherchiert und die Reihenfolge angepasst."
   }
  ]
 }

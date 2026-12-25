@@ -2,6 +2,16 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-25 · Index guard (planned 09:00, caught up 19:45)
+
+- **Search Console** (final data to 22 Dec): 28 days 101 impressions, 1 click. Latest 7 days 1 impression, 7 days before 36, 0 clicks in both.
+- **Index: 2 of 10 content pages**, unchanged since 23 Dec: `/` (last crawl 22 Dec) and `/guides/komoot-alltrails-ai` (28 Nov). No page was crawled again since the last run, no page newly out. Live checks clean on all 14 sitemap pages. The full check of the pages that are out was not repeated: they are unchanged since the checks of 18, 21 and 23 Dec.
+- **New, verified:** the two indexed pages lost their impressions too. Both count as indexed in every snapshot since 14 Dec, but the whole site had 2 impressions from 12 to 22 Dec, against 99 from 25 Nov to 11 Dec. So pages leaving the index cannot be the only reason for the fall. Hypothesis, not proven: Google ranks the whole young site lower since the December core update (2 to 18 Dec).
+- **Merged SEO PRs:** none since the last run, so no IndexNow. #138 waits for its correction (review of today), #103 is on HOLD.
+- **Indexing requests:** none open, none made; browser not opened. No monthly task due (first monthly week 4 to 8 Jan). No open dashboard orders.
+- **For the lead:** (1) The 28-day total will fall by itself, because 99 of its 101 impressions are from before 12 Dec. At today's level it will be under 40 by about 8 Jan. Do not read that as a new loss. (2) Bet C also needs more impressions than in the 28 days before. On 8 Jan that comparison is still skewed by the high days of early December; 5 Feb, as planned, is the better date to judge it.
+- **Next recheck:** 14 days after PR #90 and #92 are 28 and 30 Dec; both fall into the guard runs of those days.
+
 ## 2026-12-25 · Review agent: PR #138, one finding, not merged
 
 - Head 6e5f3d9. Comment: https://github.com/Piro-git/WANDERFUL/pull/138#issuecomment-8073752895. Build, `check_site.py`, numbers, sunsets, sources and both pages at 390 px and desktop, light and dark, are fine.
