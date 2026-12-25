@@ -1,6 +1,6 @@
 # Wanderful V1 routing integration
 
-- Branch `codex/app-store-v1-routing` on `codex/app-store-v1-readiness`. Local work in progress, 2026-12-24.
+- Branch `codex/app-store-v1-routing` on `codex/app-store-v1-readiness`. Draft, 2026-12-25.
 - This is a separate, optional release candidate for the existing hiking stack. No deployment, hosting, database change or provider selection.
 
 ## Completed and decisions
@@ -11,7 +11,7 @@
 
 ## Checks
 
-The initial phase 38 integration passed JS build, 2,819 backend tests with 19 skips, all 10 route checks, 22 local map-data tests and the deployment configuration check. The new disclosure tests passed. Full phase 40 and simulator checks are in progress. The production dashboard, map hosting, paid providers and physical iPhone were not used.
+The integrated phase 40 candidate passed the locked Node 22 install, 637-file build, 2,835 backend tests with 19 skips, 10 route acceptance tests, 22 map-data tests, generated app configuration, offline public configuration and store copy checks. The site reproduced and passed its 14-page check. The [parent handoff](app-store-v1-readiness.md) records the main comparison. Simulator checks for the combined code are still open. No live routing or physical-device acceptance is claimed.
 
 ## Remaining and next action
 
