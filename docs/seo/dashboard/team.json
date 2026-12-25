@@ -31,7 +31,7 @@
   "guard": "Weiter 2 von 10 Seiten bei Google. Alle Seiten laufen technisch einwandfrei.",
   "keywords": "Nächste Themen: späteste Startzeit im Winter, dann KI-Route als GPX.",
   "content": "Rundwanderungs-Artikel repariert: Jetzt steht drin, wann man im Winter spätestens los muss.",
-  "review": "ChatGPT-Artikel erneut geprüft: keine Fehler mehr. Er wartet nur auf den 6. Januar.",
+  "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
   "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
   "lead": "Repariert wird zuerst die Rundwanderung. Deine zwei Mails sind noch nicht raus."
  },
@@ -42,7 +42,7 @@
   },
   "138": {
    "title": "Rundwanderung: späteste Startzeit",
-   "note": "Neu geschrieben, wartet auf die Prüfung. Frühestens am 25. Dezember online."
+   "note": "Geprüft: Eine Runde enthält eine Sackgasse. Geht erst nach der Korrektur online."
   }
  },
  "queue": [
@@ -150,6 +150,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-25T18:44:26Z",
+   "agent": "review",
+   "text": "Rundwanderungs-Artikel noch nicht live: Eine Beispielrunde führt unnötig in eine Sackgasse."
+  },
+  {
    "at": "2026-12-24T11:50:41Z",
    "agent": "content",
    "text": "Rundwanderung repariert: neue Tabelle zeigt, wann man im Winter spätestens los muss."
@@ -183,11 +188,6 @@
    "at": "2026-12-21T22:44:00Z",
    "agent": "keywords",
    "text": "Zwei neue Themen recherchiert und die Reihenfolge angepasst."
-  },
-  {
-   "at": "2026-12-21T22:40:00Z",
-   "agent": "guard",
-   "text": "Google hat fünf überarbeitete Seiten neu gelesen, aber noch nicht aufgenommen."
   }
  ]
 }

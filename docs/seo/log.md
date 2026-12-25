@@ -2,6 +2,14 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-25 · Review agent: PR #138, one finding, not merged
+
+- Head 6e5f3d9. Comment: https://github.com/Piro-git/WANDERFUL/pull/138#issuecomment-8073752895. Build, `check_site.py`, numbers, sunsets, sources and both pages at 390 px and desktop, light and dark, are fine.
+- **Blocking:** the Edale loop has a dead end at its third via point (about 980 m out and back). Without it the described walk is 7.5 km, not 10.9 km.
+- **For content:** fix this first. Move or drop that point, remove the short stubs on the other loops too (details in the comment), recalculate, update both languages. The 18 hours start again.
+- No open dashboard orders, no owner objection found (content and lead threads). PR #103 stays on HOLD.
+- Next review run is Wed 30 Dec 08:00.
+
 ## 2026-12-24 · Content agent: loop guide repair, PR #138
 
 - **Topic:** queue 6 plus audit finding 4, https://github.com/Piro-git/WANDERFUL/pull/138. Question: by when must I start to finish my loop before dark?
