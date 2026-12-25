@@ -13,7 +13,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
         XCTAssertFalse(disabled.contains { $0.id == id })
         let enabled = TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: true, account: false)
         let disclosure = try XCTUnwrap(enabled.first { $0.id == id })
-        for term in ["Superwall", "purchase information", "outline", "event analytics are off"] {
+        for term in ["Superwall", "IDFV", "IP address", "purchase information", "outline", "event analytics are off"] {
             XCTAssertTrue(disclosure.detail.contains(term))
         }
         XCTAssertFalse(TrailMindAboutContent.dataFlowFooter.contains("analytics"))
