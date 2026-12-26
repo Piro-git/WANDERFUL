@@ -95,6 +95,12 @@ nonisolated struct RouteWeather: Sendable {
         freshUntil.map { now < $0 } ?? false
     }
 
+    /// The finish shown in the picker, forecast and packing advice must refer to the same trip window.
+    func matchesTrip(start: Date?, durationHours: Double) -> Bool {
+        guard let start, plannedStartAt == start, self.durationHours == durationHours else { return false }
+        return state != .available || windowEnd == start.addingTimeInterval(durationHours * 3600)
+    }
+
     /// Only show measurements when the matching WeatherKit attribution is available.
     func displaySource(at now: Date) -> Source? {
         isFresh(at: now) ? source : nil

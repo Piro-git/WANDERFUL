@@ -269,6 +269,7 @@ struct HomeView: View {
     }
 
     @Environment(\.makeStartFromHereLocationProvider) private var makeStartFromHereLocationProvider
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
     @Environment(AppLanguageController.self) private var languageController
@@ -378,6 +379,7 @@ struct HomeView: View {
                     onPlanExample(prompt, example.routeType)
                 }
             )
+                .environment(\.dynamicTypeSize, dynamicTypeSize)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
@@ -921,9 +923,6 @@ private struct HomeExampleLocationView: View {
         let copy = OnlinePlanningConsentCopy(language: languageController.language)
         NavigationStack {
             Form {
-                if !allowsOnlinePlanning && dynamicTypeSize.isAccessibilitySize {
-                    OnlinePlanningSubmitDisclosure(copy: copy)
-                }
                 Section {
                     TextField("Start town or trailhead", text: $start)
                         .focused($focusedField, equals: .start)
@@ -948,31 +947,28 @@ private struct HomeExampleLocationView: View {
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+                if dynamicTypeSize.isAccessibilitySize {
+                    // Keep the entire disclosure and action reachable without
+                    // obscuring the location fields on a compact screen.
+                    Section {
+                        submitControls(copy)
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(TrailBackground())
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                VStack(spacing: 6) {
-                    if !allowsOnlinePlanning && !dynamicTypeSize.isAccessibilitySize {
-                        OnlinePlanningSubmitDisclosure(copy: copy)
-                    }
-                    ComposerBuildButton(
-                        title: allowsOnlinePlanning ? copy.build : copy.allowAndBuild,
-                        isEnabled: completedPrompt != nil
-                    ) {
-                        guard let prompt = completedPrompt else { return }
-                        // Tapping "Allow & build route" is the explicit, one-time permission.
-                        if !allowsOnlinePlanning { consentVersion = OnlinePlanningConsent.currentVersion }
-                        dismiss()
-                        onSubmit(prompt)
-                    }
-                    .accessibilityHint(allowsOnlinePlanning ? "" : copy.allowAndBuildHint)
-                    .accessibilityIdentifier("home.example.submit")
+                if !dynamicTypeSize.isAccessibilitySize {
+                    submitControls(copy)
+                        .padding(.horizontal, TrailSpacing.page)
+                        .padding(.vertical, 10)
                 }
-                .padding(.horizontal, TrailSpacing.page)
-                .padding(.vertical, 10)
             }
-            .task { focusedField = .start }
+            .task {
+                if !dynamicTypeSize.isAccessibilitySize { focusedField = .start }
+            }
             .navigationTitle(displayTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -985,6 +981,27 @@ private struct HomeExampleLocationView: View {
                         .accessibilityIdentifier("home.example.keyboardDone")
                 }
             }
+        }
+    }
+
+    private func submitControls(_ copy: OnlinePlanningConsentCopy) -> some View {
+        VStack(spacing: 6) {
+            if !allowsOnlinePlanning {
+                OnlinePlanningSubmitDisclosure(copy: copy)
+                    .accessibilityIdentifier("home.example.disclosure")
+            }
+            ComposerBuildButton(
+                title: allowsOnlinePlanning ? copy.build : copy.allowAndBuild,
+                isEnabled: completedPrompt != nil
+            ) {
+                guard let prompt = completedPrompt else { return }
+                // Tapping "Allow & build route" is the explicit, one-time permission.
+                if !allowsOnlinePlanning { consentVersion = OnlinePlanningConsent.currentVersion }
+                dismiss()
+                onSubmit(prompt)
+            }
+            .accessibilityHint(allowsOnlinePlanning ? "" : copy.allowAndBuildHint)
+            .accessibilityIdentifier("home.example.submit")
         }
     }
 }

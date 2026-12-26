@@ -1036,12 +1036,17 @@ struct OnboardingView: View {
             }
 
             if let secondaryTitle {
-                Button(LocalizedStringKey(secondaryTitle), action: secondaryAction)
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                    .foregroundStyle(theme.ink)
-                    .frame(minHeight: 44)
-                    .accessibilityHint(Text(LocalizedStringKey(secondaryHint)))
-                    .accessibilityIdentifier(secondaryIdentifier)
+                Button(action: secondaryAction) {
+                    Text(LocalizedStringKey(secondaryTitle))
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(theme.ink)
+                        .padding(.horizontal, 12)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(LocalizedStringKey(secondaryHint)))
+                .accessibilityIdentifier(secondaryIdentifier)
             }
         }
         .padding(.bottom, secondaryTitle == nil ? 14 : 6)

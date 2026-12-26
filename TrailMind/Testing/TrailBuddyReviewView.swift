@@ -10,6 +10,7 @@ struct TrailBuddyReviewView: View {
     let screen: String
     let route: TrailRoute
     @State private var onboardingComplete = false
+    @State private var reviewStart: Date? = TrailBuddyReviewView.weatherStart
     private let account = AccountStore(service: ReviewAccountService(), storage: ReviewAccountStorage())
 
     init(screen: String, route: TrailRoute) {
@@ -63,7 +64,7 @@ struct TrailBuddyReviewView: View {
         case "preparation": HikePreparationView(route: route)
         case "preparation-weather":
             HikePreparationView(route: route,
-                                context: .make(forecast: Self.weatherFixture, dark: nil, timeZone: nil,
+                                context: .make(forecast: weatherFixture, dark: nil, timeZone: nil,
                                                distanceKM: route.distanceKilometers),
                                 offersOnlineSuggestions: true)
         case "copilot": NavigationStack { RouteEditAIView(route: route) }
@@ -88,16 +89,16 @@ struct TrailBuddyReviewView: View {
     @ViewBuilder private var card: some View {
         let fixture = ResearchPresentationPreviewFixtures.complete
         switch screen {
-        case "weather": RouteWeatherCard(route: route, start: .constant(nil))
+        case "weather": RouteWeatherCard(route: route, start: .constant(nil), client: ReviewWeatherProvider())
         case "weather-tile":
             RouteBeforeYouGoSection(route: route, copy: RouteLocalizedCopy(route: route, language: .english),
-                                    showsWeather: true, forecast: Self.weatherFixture,
+                                    showsWeather: true, forecast: weatherFixture,
                                     conditions: nil, showsConditionsCheck: false, daylight: nil,
                                     onWeather: {}, onConditions: {})
         case "weather-loaded":
             Text("Synthetic offline forecast fixture").font(.caption)
-            RouteWeatherCard(route: route, start: .constant(Self.weatherFixture.plannedStartAt),
-                             initialForecast: Self.weatherFixture)
+            RouteWeatherCard(route: route, start: $reviewStart, client: ReviewWeatherProvider(),
+                             initialForecast: weatherFixture)
         case "conditions": RouteLocalConditionsView(conditions: nil)
         case "conditions-unavailable":
             let now = Date.now
@@ -121,30 +122,42 @@ struct TrailBuddyReviewView: View {
         default: Text("Synthetic offline fixture")
         }
     }
-    /// Created once so the card's start binding and the forecast share the same start.
-    private static let weatherFixture: RouteWeather = {
+    private static let weatherStart = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 3600).rounded(.up) * 3600 + 3600)
+
+    private var weatherFixture: RouteWeather {
+        ReviewWeatherProvider.make(start: Self.weatherStart, durationHours: route.durationHours)
+    }
+}
+
+/// Keep time changes in the simulator review isolated from the real WeatherKit client.
+private struct ReviewWeatherProvider: RouteWeatherProviding {
+    func forecast(route: TrailRoute, start: Date) async throws -> RouteWeather {
+        Self.make(start: start, durationHours: route.durationHours)
+    }
+
+    static func make(start: Date, durationHours: Double) -> RouteWeather {
         let now = Date.now
-        let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 3600).rounded(.up) * 3600 + 3600)
         let points = RouteWeatherPlan.sampleFractions.map { fraction in
-            RouteWeather.Point(fraction: fraction, latitude: 50, longitude: 10,
-                               arrivalAt: start.addingTimeInterval(fraction * 4 * 3600),
-                               conditions: reviewConditions(start.addingTimeInterval(fraction * 4 * 3600), index: Int(fraction * 4)))
+            let arrival = RouteWeatherPlan.arrival(fraction: fraction, start: start, durationHours: durationHours)
+            return RouteWeather.Point(fraction: fraction, latitude: 50, longitude: 10, arrivalAt: arrival,
+                                      conditions: reviewConditions(arrival, index: Int(fraction * durationHours)))
         }
         return RouteWeather(
-            state: .available, plannedStartAt: start, durationHours: 4, checkedAt: now,
-            windowEnd: start.addingTimeInterval(4 * 3600),
+            state: .available, plannedStartAt: start, durationHours: durationHours, checkedAt: now,
+            windowEnd: start.addingTimeInterval(durationHours * 3600),
             source: .init(serviceName: "Apple Weather",
                           legalPageURL: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!,
                           markLightURL: URL(string: "https://weatherkit.apple.com/assets/branding/combined-mark-light.png")!,
                           markDarkURL: URL(string: "https://weatherkit.apple.com/assets/branding/combined-mark-dark.png")!),
-            hours: (0...4).map { index in
-                RouteWeather.TripHour(pointFraction: index < 2 ? 0 : index < 4 ? 0.5 : 1,
-                                      conditions: reviewConditions(start.addingTimeInterval(Double(index) * 3600), index: index))
+            hours: (0...Int(durationHours)).map { index in
+                let hour = start.addingTimeInterval(Double(index) * 3600)
+                let fraction = RouteWeatherPlan.pointFraction(forHourStarting: hour, start: start, durationHours: durationHours)
+                return RouteWeather.TripHour(pointFraction: fraction, conditions: reviewConditions(hour, index: index))
             },
             points: points,
             daylight: .init(sunrise: start.addingTimeInterval(-3 * 3600), sunset: start.addingTimeInterval(8 * 3600)),
             updatedAt: now.addingTimeInterval(-1800), expiresAt: now.addingTimeInterval(3600))
-    }()
+    }
 
     private static func reviewConditions(_ date: Date, index: Int) -> RouteWeather.Conditions {
         RouteWeather.Conditions(date: date, temperatureC: 8 + Double(index) * 1.5, precipitationChance: index == 3 ? 0.6 : 0.1,

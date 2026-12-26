@@ -1,6 +1,6 @@
 # App Store submission pack — Wanderful V1
 
-**Candidate notes, 2026-12-24. Submission blocked.** These fields describe
+**Candidate notes, 2026-12-26. Submission blocked.** These fields describe
 the intended TestFlight build. The repository defaults leave the public host,
 planning, Superwall, optional accounts and weather off. Before using the copy,
 repeat the steps on the build selected for review.
@@ -62,7 +62,7 @@ characters and UTF-8 bytes (umlauts are 2 bytes); both are under 100.
 
 Validate the two localizations with `python3 scripts/app-store-copy.py` from the
 repository root. Add `--output /path/to/new-directory` to export separate plain
-text fields, `screenshot-plan.csv`, the [German device checklist](TESTFLIGHT_ACCEPTANCE_V1.md)
+text fields, `privacy-checks.csv`, `screenshot-plan.csv`, the [German device checklist](TESTFLIGHT_ACCEPTANCE_V1.md)
 and a blank `testflight/route-checks.csv` for the 25 route prompts. Keep completed
 copies private. See Apple’s
 [version fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
@@ -284,7 +284,7 @@ A local placement parameter by itself does not establish server collection.
 | **User Content — Audio Data** | No for Apple-only speech | — | — | — | Apple Speech may process audio on Apple servers. Apple excludes its own collection. Confirm that neither Wanderful nor another partner retains recordings. The submitted transcript is assessed separately. |
 | User Content — Gameplay Content | No | — | — | — | |
 | User Content — Customer Support | No | — | — | — | No in-app support channel. |
-| **User Content — Other User Content** | **Yes** | Verify | No | App Functionality (see Gemini note) | Route request text and Trail Profile preferences sent to the backend and Gemini (`OnlinePlanningConsent.swift`). A request can itself contain identifying details. Check linkage at each recipient. |
+| **User Content — Other User Content** | **Yes** | Verify | No | App Functionality, Product Personalization (verify) | Route requests and relevant Trail Profile preferences go to the backend and Gemini. Check linkage at each recipient. Check if retained preferences are used to tailor route recommendations. |
 | Browsing History | No | — | — | — | |
 | Search History | Verify | Verify | No | App Functionality if retained | Check search queries and place lookups retained by partners beyond the request. Declare any such search history in addition to retained free-form content. |
 | **Identifiers — User ID** | **Yes** | **Yes** | No | App Functionality | Optional account ID and hashed Apple subject. Also verify retention of the random Superwall alias. |
@@ -298,6 +298,22 @@ A local placement parameter by itself does not establish server collection.
 | Diagnostics — Other Diagnostic Data | No (verify Superwall) | — | — | — | Superwall receives device model and OS version. Superwall's App Privacy guidance decides whether this is declared here; check it. |
 | Surroundings, Body | No | — | — | — | |
 | Other Data Types | No | — | — | — | |
+
+The export includes `privacy-checks.csv`. Its 35 rows expand grouped answers
+into individual fields from [Apple’s questionnaire](https://developer.apple.com/app-store/app-privacy-details/).
+The expected manifest column comes from the release contract. An empty cell
+means that the bundled manifests declare no collection for that field.
+Server and provider practices still count. Compare the signed archive report
+and actual data use with the draft before filling in the blank final columns.
+Keep completed copies private.
+
+**Travel preferences.** The app can fill in unspecified route preferences
+from the local Trail Profile (`PlannerViewModel`) and include those values in
+planning requests (`DynamicResearchPlanningClient`). The app manifest lists
+App Functionality. If collected data is used for personalized recommendations,
+check Product Personalization as an additional purpose and reconcile the
+manifest and the App Store answers. A local-only suggestion does not itself
+establish off-device collection.
 
 **Gemini.** [Google’s terms](https://ai.google.dev/gemini-api/terms) distinguish
 model improvement from retention. Paid-service data rules also apply to unpaid

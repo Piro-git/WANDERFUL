@@ -30,22 +30,25 @@ final class RouteWeatherTests: XCTestCase {
         values.map { RouteWeather.TripHour(pointFraction: 0, conditions: $0) }
     }
 
-    private func forecast(start: Date, checked: Date, hasAttribution: Bool = true) -> RouteWeather {
-        let values = (0..<5).map { index -> RouteWeather.Conditions in
+    private func forecast(start: Date, checked: Date, hasAttribution: Bool = true, durationHours: Double = 4) -> RouteWeather {
+        let lastHour = Int(durationHours)
+        let values = (0...lastHour).map { index -> RouteWeather.Conditions in
             let hour = start.addingTimeInterval(Double(index) * 3600)
             return conditions(hour, temperature: 8 + Double(index), chance: index == 3 ? 0.7 : 0.1,
-                              gust: index == 4 ? 48 : 20, kind: index == 3 ? .rain : .none)
+                              gust: index == lastHour ? 48 : 20, kind: index == 3 ? .rain : .none)
         }
-        let fractions = [0.0, 0.5, 0.5, 1.0, 1.0]
         let points = RouteWeatherPlan.sampleFractions.map { fraction in
             RouteWeather.Point(fraction: fraction, latitude: 50, longitude: 10,
-                               arrivalAt: start.addingTimeInterval(fraction * 4 * 3600),
-                               conditions: values[Int(fraction * 4)])
+                               arrivalAt: start.addingTimeInterval(fraction * durationHours * 3600),
+                               conditions: values[Int(fraction * durationHours)])
         }
         return RouteWeather(
-            state: .available, plannedStartAt: start, durationHours: 4, checkedAt: checked,
-            windowEnd: start.addingTimeInterval(4 * 3600), source: hasAttribution ? source : nil,
-            hours: zip(fractions, values).map { RouteWeather.TripHour(pointFraction: $0, conditions: $1) },
+            state: .available, plannedStartAt: start, durationHours: durationHours, checkedAt: checked,
+            windowEnd: start.addingTimeInterval(durationHours * 3600), source: hasAttribution ? source : nil,
+            hours: values.map { value in
+                let fraction = RouteWeatherPlan.pointFraction(forHourStarting: value.date, start: start, durationHours: durationHours)
+                return RouteWeather.TripHour(pointFraction: fraction, conditions: value)
+            },
             points: points,
             daylight: .init(sunrise: start.addingTimeInterval(-3 * 3600), sunset: start.addingTimeInterval(4.5 * 3600)),
             updatedAt: checked.addingTimeInterval(-1800), expiresAt: checked.addingTimeInterval(3600)
@@ -221,6 +224,18 @@ final class RouteWeatherTests: XCTestCase {
         XCTAssertEqual(context.weatherSource, source)
     }
 
+    func testForecastMustMatchTheSelectedTripBeforeReuse() {
+        let start = now.addingTimeInterval(3600)
+        let value = forecast(start: start, checked: now, durationHours: 4.2)
+        XCTAssertTrue(value.matchesTrip(start: start, durationHours: 4.2))
+        XCTAssertFalse(value.matchesTrip(start: start, durationHours: 4))
+        XCTAssertFalse(value.matchesTrip(start: start.addingTimeInterval(3600), durationHours: 4.2))
+        XCTAssertFalse(value.matchesTrip(start: nil, durationHours: 4.2))
+        let outside = RouteWeather.unavailable(.outsideHorizon, start: start, durationHours: 4.2, now: now)
+        XCTAssertTrue(outside.matchesTrip(start: start, durationHours: 4.2))
+        XCTAssertNil(outside.displaySource(at: now))
+    }
+
     func testFreshnessFollowsExpiryAndModelAge() {
         let value = forecast(start: now.addingTimeInterval(3600), checked: now)
         XCTAssertTrue(value.isFresh(at: now))
@@ -254,11 +269,13 @@ final class RouteWeatherTests: XCTestCase {
     func testNativeCardSnapshotsInEnglishGermanAndLargeText() throws {
         let snapshotNow = Date(timeIntervalSince1970: floor(Date.now.timeIntervalSince1970 / 3600) * 3600)
         let start = snapshotNow.addingTimeInterval(3600)
-        let forecast = forecast(start: start, checked: Date.now)
+        let route = TestRouteFixtures.luneburgLoop
+        let forecast = forecast(start: start, checked: Date.now, durationHours: route.durationHours)
+        XCTAssertTrue(forecast.matchesTrip(start: start, durationHours: route.durationHours))
         XCTAssertTrue(forecast.isFresh(at: .now))
         for (language, size, available) in [("en", DynamicTypeSize.large, true), ("de", .large, true), ("de", .accessibility3, true), ("de", .large, false)] {
             let root = ScrollView {
-                RouteWeatherCard(route: TestRouteFixtures.luneburgLoop, start: .constant(available ? start : nil),
+                RouteWeatherCard(route: route, start: .constant(available ? start : nil),
                                  initialForecast: available ? forecast : nil).padding()
             }
             .environment(TrailTheme())
