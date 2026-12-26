@@ -622,7 +622,8 @@ struct RouteShapingSummary: Hashable, Sendable {
 
 struct RoutePlanningRequest: Hashable, Sendable {
     let routeType: TrailRouteType
-    let startQuery: String
+    /// Research may begin at another place when the user named only an area.
+    var startQuery: String
     let endQuery: String?
     let activityType: ActivityType
     let graphHopperProfile: String

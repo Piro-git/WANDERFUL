@@ -73,6 +73,9 @@ struct PlanFlowView: View {
                         notice: success.notice,
                         researchContext: success.researchContext,
                         understanding: success.understanding,
+                        startNote: success.startNote,
+                        closerStart: success.closerStart,
+                        onPlanFrom: planFromCloserStart,
                         onStartOver: planner.reset,
                         onOpenRoute: { openedRoute = $0 }
                     )
@@ -144,6 +147,13 @@ struct PlanFlowView: View {
         withAnimation(reduceMotion ? nil : .smooth) {
             planner.interfaceLanguage = languageController.language
             planner.startPlanning(prompt: prompt)
+        }
+    }
+
+    private func planFromCloserStart(_ start: ResearchRouteStart) {
+        withAnimation(reduceMotion ? nil : .smooth) {
+            planner.interfaceLanguage = languageController.language
+            planner.startPlanning(from: start)
         }
     }
 

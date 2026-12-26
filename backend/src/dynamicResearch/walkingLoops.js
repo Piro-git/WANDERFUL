@@ -7,15 +7,15 @@ export const walkGraphs=new WeakMap();
 
 // Way kinds written by scripts/osm-junctions/build_terrain.py: trail, paved or
 // urban walkway, quiet street, busy road, steps, then paths rated SAC T2 to T6.
-export const WALKWAY=1,STREET=2,ROAD=3;
-const TRAIL=0,STEPS=4,KINDS=10;
+export const TRAIL=0,WALKWAY=1,STREET=2,ROAD=3,STEPS=4;
+const KINDS=10;
 export const sacScale=kind=>kind>STEPS?kind-3:null;
 // The tiles estimate what each connection costs the router in both directions,
 // from length, slope, stairs and path rating. The estimate is close but not
 // exact, so a loop also has to work when those extras count for less or more.
 const TRUST=[1,0.6,1.4];
 // Way costs a few percent apart are a coin toss for this estimate.
-const TIE=0.9,CLOSE_CHECKS=24;
+const TIE=0.9,CLOSE_CHECKS=24,QUICK_TURNS=48;
 // Extra points that hold a router to the planned loop, in metres.
 const PINS=Object.freeze({every:500,shortest:30,aside:20});
 export const WALK_LIMITS=Object.freeze({nodes:130000,edges:180000,turns:96,settled:6000000,startMeters:250});
@@ -145,13 +145,14 @@ function measure(graph,start,legs) {
 }
 
 // Every ordered pair of turns, with the three legs the router would connect.
-function proposals(graph,anchor,turns,target) {
-  const key=[anchor.latitude,anchor.longitude,target,...turns.map(p=>p.id)].join();
+function proposals(graph,anchor,turns,target,quick=false) {
+  const TRUSTED=quick?TRUST.slice(0,1):TRUST,most=quick?QUICK_TURNS:WALK_LIMITS.turns;
+  const key=[anchor.latitude,anchor.longitude,target,quick,...turns.map(p=>p.id)].join();
   if(graph.plans.has(key))return graph.plans.get(key);
   const work={left:WALK_LIMITS.settled};
   const start=joinNetwork(graph,anchor);
   // Climbs can cost more than twice their length.
-  const legs=!start?[null]:TRUST.map(t=>{
+  const legs=!start?[null]:TRUSTED.map(t=>{
     const limit=target*1.2*Math.max(1,t);
     return {out:reach(graph,start,limit,work,t),home:reach(graph,start,limit,work,t,{home:true})};
   });
@@ -175,12 +176,13 @@ function proposals(graph,anchor,turns,target) {
     const fit=Math.floor(work.left*0.8/((WALK_LIMITS.settled-work.left)/2));
     const sorted=[...bins].sort((x,y)=>x[0]-y[0]).map(([,list])=>list.sort((a,b)=>b.appeal-a.appeal||a.p.id.localeCompare(b.p.id)));
     let chosen=sorted.flatMap(list=>list.slice(0,2)).slice(0,WALK_LIMITS.turns);
+    if(chosen.length>most)chosen=chosen.filter((_,i)=>Math.floor(i*most/chosen.length)>Math.floor((i-1)*most/chosen.length));
     if(chosen.length>fit)chosen=sorted.map(list=>list[0]);
     const step=Math.max(1,chosen.length/Math.max(1,fit));
     chosen=chosen.filter((_,i)=>i===0||Math.floor(i/step)>Math.floor((i-1)/step));
     for(const a of chosen) {
       // Stop where even the way home would make the loop far too long.
-      const trees=TRUST.map((t,r)=>reach(graph,[[a.node,0]],target*1.4*Math.max(1,t),work,t,{useful:(node,walked)=>
+      const trees=TRUSTED.map((t,r)=>reach(graph,[[a.node,0]],target*1.4*Math.max(1,t),work,t,{useful:(node,walked)=>
         legs[r].out.meters.get(a.node)+walked+(legs[r].home.meters.get(node)??Infinity)<=target*1.4}));
       // Out of budget. A partly compared set would favour some directions.
       if(trees.includes(null)){found=[];break;}
@@ -189,7 +191,7 @@ function proposals(graph,anchor,turns,target) {
         if(a===b)continue;
         const direct=legs[0].out.meters.get(a.node)+(trees[0].meters.get(b.node)??Infinity)+legs[0].home.meters.get(b.node);
         if(direct>target*1.4||direct<target*0.6||trees.some(t=>!t.meters.has(b.node)))continue;
-        const cases=TRUST.map((_,r)=>measure(graph,start,[out[r],pathTo(graph,trees[r],b.node),pathTo(graph,legs[r].home,b.node)]));
+        const cases=TRUSTED.map((_,r)=>measure(graph,start,[out[r],pathTo(graph,trees[r],b.node),pathTo(graph,legs[r].home,b.node)]));
         // Where the way costs far more than its length, small errors in slope or
         // stairs decide whether the router uses it at all.
         const effort=(legs[0].out.cost.get(a.node)+trees[0].cost.get(b.node)+legs[0].home.cost.get(b.node))/cases[0].meters;
@@ -277,11 +279,12 @@ function loopPins(graph,legs) {
 }
 
 // Up to three different loops, best first. Empty when the tiles do not reach a
-// sensible loop, so the caller can use its earlier estimate.
-export function walkingLoops({anchor,target,places,maximum=Infinity,gentle=false,maximumSac=2,forest=false,history=[]}) {
+// sensible loop, so the caller can use its earlier estimate. `quick` gives a
+// coarser answer, good enough to compare two starts.
+export function walkingLoops({anchor,target,places,maximum=Infinity,gentle=false,maximumSac=2,forest=false,history=[],quick=false}) {
   const graph=walkGraphs.get(places[0]);
   if(!graph)return [];
-  const all=proposals(graph,anchor,places.filter(p=>p.trailJunction&&graph.index.has(p.id)),target);
+  const all=proposals(graph,anchor,places.filter(p=>p.trailJunction&&graph.index.has(p.id)),target,quick);
   const tried=history.map(h=>all.find(c=>c.stops.every((p,i)=>p.id===h.stops[i]?.id)));
   // Learn from the last measured length how far this estimate is off here.
   const last=history.findLastIndex((h,i)=>h.distance>0&&tried[i]);
@@ -299,7 +302,7 @@ export function walkingLoops({anchor,target,places,maximum=Infinity,gentle=false
     a.loop.stops[1].id.localeCompare(b.loop.stops[1].id));
   // The best few get a closer look, as a second search per loop is slow.
   const work={left:WALK_LIMITS.settled};
-  for(const entry of ranked.slice(0,CLOSE_CHECKS))entry.cost+=tieRisk(graph,entry.loop,target,work);
+  if(!quick)for(const entry of ranked.slice(0,CLOSE_CHECKS))entry.cost+=tieRisk(graph,entry.loop,target,work);
   ranked.splice(0,CLOSE_CHECKS,...ranked.slice(0,CLOSE_CHECKS).sort((a,b)=>a.cost-b.cost));
   const result=[];
   for(const {loop} of ranked) {

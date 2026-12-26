@@ -1,0 +1,230 @@
+import XCTest
+@testable import TrailMind
+
+/// The user named only an area or a sight, so research may begin the loop at a better place.
+/// A start the user wrote, picked or stands at never moves.
+@MainActor
+final class OpenRouteStartTests: XCTestCase {
+    private let measuredStart = Coordinate(latitude: 57.2, longitude: -4.7)
+    /// About 4 km south of where the measured fixture path begins.
+    private let town = Coordinate(latitude: 57.164, longitude: -4.7)
+
+    private func start(name: String = "Am Waldrand, Süd", kind: String = "bus_stop", at point: Coordinate? = nil,
+                       thereAndBack: Double? = nil) -> [String: Any] {
+        let point = point ?? measuredStart
+        var raw: [String: Any] = ["id": "osm:node:7", "name": name, "kind": kind,
+                                  "coordinate": ["latitude": point.latitude, "longitude": point.longitude],
+                                  "source": ["provider": "openstreetmap", "url": "https://www.openstreetmap.org/node/7"]]
+        raw["thereAndBackMeters"] = thereAndBack
+        return raw
+    }
+
+    private var request: RoutePlanningRequest {
+        RoutePlanningRequest(routeType: .loop, startQuery: "Musterstadt", endQuery: nil, activityType: .hiking,
+                             graphHopperProfile: "foot", targetDistanceKm: nil, targetDurationMinutes: nil,
+                             difficulty: nil, desiredFeatures: [.forest])
+    }
+
+    private func intent(_ prompt: String, start: String?, region: String? = nil, places: [String] = [],
+                        suggestion: String? = nil, features: [DesiredFeature] = [], companions: [IntentUnderstanding.Companion] = []) -> AdventureIntent {
+        AdventureIntent(rawPrompt: prompt, parserSource: .remoteAI, confidence: 0.8, activityType: .hiking, routeType: .loop,
+                        startLocationQuery: start, endLocationQuery: nil, regionQuery: region, targetDistanceKm: nil,
+                        targetDurationMinutes: nil, difficulty: nil, desiredFeatures: features, avoidFeatures: [],
+                        understanding: IntentUnderstanding(mustVisitPlaces: places, companions: companions, startSuggestion: suggestion.map {
+                            IntentUnderstanding.StartSuggestion(start: $0, end: nil, reason: nil)
+                        }))
+    }
+
+    private func context(_ intent: AdventureIntent) -> ResearchLedPlanningContext {
+        ResearchLedPlanningContext(intent: ValidatedAdventureIntent(intent: PlannerViewModel.applyingStartSuggestion(to: intent)),
+                                   distanceFromProfile: false, preferencesFromProfile: false)
+    }
+
+    func testOnlyAnOpenStartIsOfferedToResearch() throws {
+        func features(_ context: ResearchLedPlanningContext, _ request: RoutePlanningRequest) throws -> [String] {
+            let body = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.requestBody(
+                prompt: "x", request: request, start: town, end: nil, context: context)) as? [String: Any]
+            return body?["clientFeatures"] as? [String] ?? []
+        }
+        let near = context(intent("Waldrunde bei Musterstadt", start: "Musterstadt", region: "Musterstadt"))
+        let suggested = context(intent("Runde über den Brocken", start: nil, places: ["Brocken"], suggestion: "Schierke, Harz"))
+        let own = context(intent("Waldrunde ab Musterstadt", start: "Musterstadt"))
+        let ownInArea = context(intent("Runde im Harz ab Goslar", start: "Goslar", region: "Harz", suggestion: "Schierke, Harz"))
+        XCTAssertTrue(try features(near, request).contains("open_start"))
+        XCTAssertTrue(try features(suggested, request).contains("open_start"))
+        XCTAssertFalse(try features(own, request).contains("open_start"))
+        XCTAssertFalse(try features(ownInArea, request).contains("open_start"))
+        let stroller = context(intent("Runde bei Musterstadt", start: "Musterstadt", region: "Musterstadt", companions: [.stroller]))
+        XCTAssertFalse(try features(stroller, request).contains("open_start"))
+        let run = RoutePlanningRequest(routeType: .loop, startQuery: "Musterstadt", endQuery: nil, activityType: .trailRunning,
+                                       graphHopperProfile: "foot", targetDistanceKm: nil, targetDurationMinutes: nil,
+                                       difficulty: nil, desiredFeatures: [])
+        XCTAssertFalse(try features(near, run).contains("open_start"))
+    }
+
+    func testTheMeasuredTourMayBeginAtTheChosenStartOnly() throws {
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        func validate(_ raw: Any?, places: [String] = [], open: Bool = true) throws -> DynamicResearchPlanningResult {
+            var route = try XCTUnwrap(envelope["route"] as? [String: Any])
+            route["start"] = raw
+            envelope["route"] = route
+            var context = context(intent("Waldrunde bei Musterstadt", start: "Musterstadt", region: "Musterstadt", places: places))
+            context.startIsOpen = open
+            return try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope), request: request,
+                start: town, end: nil, context: context, now: WikidataPlanningFixture.now, requiresWebResearch: true, language: .german)
+        }
+        let result = try validate(start())
+        XCTAssertEqual(result.start?.label(.german), "Haltestelle Am Waldrand Süd")
+        XCTAssertEqual(result.suggestion.route.location, "Haltestelle Am Waldrand Süd")
+        XCTAssertNil(result.closerStart)
+
+        XCTAssertThrowsError(try validate(nil), "The path begins far from the requested start.")
+        XCTAssertThrowsError(try validate(start(), open: false), "The user's own start never moves.")
+        XCTAssertThrowsError(try validate(start(kind: "castle")))
+        XCTAssertThrowsError(try validate(start(at: Coordinate(latitude: 57.19, longitude: -4.7))), "The path has to begin there.")
+    }
+
+    func testAStartIsAcceptedNearTheTownOrWithinReachOfTheSight() {
+        let near = ResearchRouteStart.maximumDistanceNearTown, sight = ResearchRouteStart.maximumDistanceForSight
+        let far = Coordinate(latitude: town.latitude + 0.2, longitude: town.longitude)
+        XCTAssertNil(ResearchRouteStart.read(start(at: far), near: town, within: near))
+        XCTAssertNotNil(ResearchRouteStart.read(start(at: far), near: town, within: sight))
+        for broken in [nil, "x", ["id": "osm:node:7"], start(name: "<b>")] as [Any?] {
+            XCTAssertNil(ResearchRouteStart.read(broken, near: town, within: near))
+        }
+        // A hint needs a long tour and a clearly shorter day.
+        let closer = start(name: "Schierke", kind: "village", thereAndBack: 14_900)
+        XCTAssertEqual(ResearchRouteStart.readShorter(closer, than: 28_100, near: town)?.name, "Schierke")
+        XCTAssertNil(ResearchRouteStart.readShorter(closer, than: 16_000, near: town))
+        XCTAssertNil(ResearchRouteStart.readShorter(closer, than: 18_500, near: town))
+        XCTAssertNil(ResearchRouteStart.readShorter(start(), than: 28_100, near: town))
+    }
+
+    func testAnAnsweredAreaIsReadAgainInsteadOfAskingTwice() async throws {
+        let prompt = "Eine Runde über den Brocken"
+        let parser = PromptReadingProvider { [self] text in
+            text.contains("Harz")
+                ? intent(text, start: "Harz", region: "Harz", places: ["Brocken"], suggestion: "Schierke, Harz")
+                : intent(text, start: nil, places: ["Brocken"])
+        }
+        let schierke = candidate("Schierke", at: Coordinate(latitude: 51.7652, longitude: 10.6567))
+        let research = MovedStartResearchClient()
+        let planner = planner(parser, ["Schierke, Harz": [schierke]], research)
+        planner.startPlanning(prompt: prompt)
+        await planner.generate()
+        XCTAssertNotNil(planner.currentClarification)
+
+        planner.submitClarification(.text("Harz"))
+        for _ in 0..<200 where research.starts.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(parser.prompts, [prompt, prompt + ", Harz"])
+        XCTAssertEqual(research.starts, [schierke.coordinate])
+        XCTAssertEqual(research.openStarts, [true])
+        XCTAssertNil(planner.currentClarification)
+    }
+
+    func testAnAreaTheRequestAlreadyNamesIsAskedAboutOnce() async throws {
+        let prompt = "Eine Runde im Harz"
+        let parser = PromptReadingProvider { [self] in intent($0, start: "Harz", region: "Harz") }
+        let research = MovedStartResearchClient()
+        let planner = planner(parser, [:], research)
+        planner.startPlanning(prompt: prompt)
+        await planner.generate()
+        XCTAssertNotNil(planner.currentClarification)
+        XCTAssertEqual(parser.prompts, [prompt])
+        XCTAssertNil(PlannerViewModel.prompt("Runde im Härz", naming: "Harz, Deutschland"))
+        XCTAssertEqual(PlannerViewModel.prompt("Eine Runde über den Brocken.", naming: " Harz "), "Eine Runde über den Brocken, Harz")
+    }
+
+    func testTheResultSaysWhereItBeginsAndOffersACloserStart() async throws {
+        let prompt = "Waldrunde bei Musterstadt"
+        let parser = PromptReadingProvider { [self] in intent($0, start: "Musterstadt", region: "Musterstadt", features: [.forest]) }
+        let research = MovedStartResearchClient()
+        var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        var route = try XCTUnwrap(envelope["route"] as? [String: Any])
+        route["start"] = start()
+        envelope["route"] = route
+        let open = context(intent(prompt, start: "Musterstadt", region: "Musterstadt"))
+        var result = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope), request: request,
+            start: town, end: nil, context: open, now: WikidataPlanningFixture.now, requiresWebResearch: true, language: .german)
+        let closer = try XCTUnwrap(ResearchRouteStart.read(start(name: "Schierke", kind: "village", thereAndBack: 14_900), near: town, within: 8_000))
+        result.closerStart = closer
+        research.result = result
+        let planner = planner(parser, ["Musterstadt": [candidate("Musterstadt", at: town)]], research)
+        planner.interfaceLanguage = .german
+        planner.startPlanning(prompt: prompt)
+        await planner.generate()
+
+        guard case let .suggestionsReady(success) = planner.state else { return XCTFail("Expected a tour, got \(planner.state)") }
+        XCTAssertEqual(success.startNote, "Start: Haltestelle Am Waldrand Süd. Etwa 4 km von Musterstadt entfernt, damit mehr von der Runde im Wald liegt.")
+        XCTAssertEqual(success.understanding?.suggestedStartInUse, "Haltestelle Am Waldrand Süd")
+        XCTAssertEqual(success.closerStart, closer)
+
+        // One tap plans the same request from there, without a new search for the place.
+        planner.startPlanning(from: closer)
+        await planner.generate()
+        XCTAssertEqual(parser.prompts.last, prompt + " – aber mit Start in Schierke")
+        XCTAssertEqual(research.starts.last, measuredStart)
+        XCTAssertEqual(research.openStarts, [true, false])
+    }
+
+    func testStartLabelsNameTheKindOfPlaceOnce() throws {
+        func label(_ name: String, _ kind: String, _ language: AppLanguage = .german) -> String? {
+            ResearchRouteStart.read(start(name: name, kind: kind), near: town, within: 8_000)?.label(language)
+        }
+        XCTAssertEqual(label("Schierke", "village"), "Schierke")
+        XCTAssertEqual(label("Ilsenburg", "station"), "Bahnhof Ilsenburg")
+        XCTAssertEqual(label("Bahnhof Ilsenburg", "station"), "Bahnhof Ilsenburg")
+        XCTAssertEqual(label("Bürgerhaus Parkplatz", "parking"), "Bürgerhaus Parkplatz")
+        XCTAssertEqual(label("Gorge Road Car Park", "parking", .english), "Gorge Road Car Park")
+        XCTAssertEqual(label("Heritage Resort", "bus_stop", .english), "Bus stop Heritage Resort")
+    }
+
+    private func candidate(_ name: String, at coordinate: Coordinate) -> LocationCandidate {
+        LocationCandidate(id: name, name: name, displayName: name, coordinate: coordinate, semanticKind: .settlement, provider: .appleGeocoder)
+    }
+
+    private func planner(_ parser: PromptReadingProvider, _ places: [String: [LocationCandidate]],
+                         _ research: MovedStartResearchClient) -> PlannerViewModel {
+        PlannerViewModel(intentParsingProvider: parser, locationResolver: FixtureLocationResolver(places: places), dynamicResearchClient: research)
+    }
+}
+
+@MainActor
+private final class PromptReadingProvider: IntentParsingProvider {
+    nonisolated let parserSource: IntentParserSource = .remoteAI
+    private let read: (String) -> AdventureIntent
+    private(set) var prompts: [String] = []
+
+    init(_ read: @escaping (String) -> AdventureIntent) { self.read = read }
+
+    func parseIntent(rawPrompt: String) async throws -> AdventureIntent {
+        prompts.append(rawPrompt)
+        return read(rawPrompt)
+    }
+}
+
+@MainActor
+private final class FixtureLocationResolver: LocationResolving {
+    private let places: [String: [LocationCandidate]]
+
+    init(places: [String: [LocationCandidate]]) { self.places = places }
+
+    func resolve(_ context: LocationQueryContext) async throws -> LocationResolution {
+        LocationResolutionPolicy.resolve(context: context, candidates: places[context.originalQuery] ?? [])
+    }
+}
+
+private final class MovedStartResearchClient: DynamicResearchPlanning, @unchecked Sendable {
+    private let lock = NSLock()
+    private var asked: [(Coordinate, Bool)] = []
+    var result: DynamicResearchPlanningResult?
+    var starts: [Coordinate] { lock.withLock { asked.map(\.0) } }
+    var openStarts: [Bool] { lock.withLock { asked.map(\.1) } }
+
+    func plan(prompt: String, request: RoutePlanningRequest, start: Coordinate, end: Coordinate?,
+              context: ResearchLedPlanningContext, language: AppLanguage) async throws -> DynamicResearchPlanningResult {
+        lock.withLock { asked.append((start, BackendDynamicResearchPlanningClient.acceptsOpenStart(request, context: context))) }
+        guard let result else { throw OutdoorAdventurePlanningClientFailure.unavailable }
+        return result
+    }
+}

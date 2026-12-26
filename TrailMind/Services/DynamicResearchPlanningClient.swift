@@ -225,6 +225,10 @@ struct DynamicResearchPlanningResult: @unchecked Sendable {
     let suggestion: RouteSuggestion
     var alternatives: [RouteSuggestion] = []
     var suggestions: [RouteSuggestion] { [suggestion] + alternatives }
+    /// The start research chose because the user left it open.
+    var start: ResearchRouteStart?
+    /// A start that makes a long day shorter, beside the user's own start.
+    var closerStart: ResearchRouteStart?
 }
 
 /// User-facing copy from a recognized research failure in the planning API.
@@ -344,7 +348,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                     }
                 }
                 try Task.checkCancellation()
-                return try Self.validate(data, request: request, start: start, end: end, context: context, requiresWebResearch: true)
+                return try Self.validate(data, request: request, start: start, end: end, context: context, requiresWebResearch: true, language: language)
             } catch let error as URLError where error.code == .cancelled {
                 throw CancellationError()
             } catch let error as URLError where error.code == .timedOut {
@@ -494,6 +498,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             var features = ["hiking_providers"]
             if request.routeType == .multiDay { features.append("six_trip_stops") }
             if acceptsOpenLoopLength(request, context: context) { features.append("open_loop_length") }
+            if acceptsOpenStart(request, context: context) { features.append("open_start") }
             body["clientFeatures"] = features
         }
         body["intent"] = intent
@@ -519,7 +524,8 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
     }
 
     static func validate(_ data: Data, request: RoutePlanningRequest, start: Coordinate,
-                         end: Coordinate?, context: ResearchLedPlanningContext, now: Date = .now, requiresWebResearch: Bool = false) throws -> DynamicResearchPlanningResult {
+                         end: Coordinate?, context: ResearchLedPlanningContext, now: Date = .now, requiresWebResearch: Bool = false,
+                         language: AppLanguage = .english) throws -> DynamicResearchPlanningResult {
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               object["schemaVersion"] as? Int == 3, object["state"] as? String == "routed",
               let result = object["route"] as? [String: Any], result["accepted"] as? Bool == true,
@@ -527,6 +533,17 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
               // researched places when the model could not finish.
               ["gemini_tools", "application_selection"].contains(result["plannerSource"] as? String ?? ""),
               result["path"] is [String: Any] else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        let requestedStart = start
+        var start = start, request = request
+        let sightNamed = context.understanding?.mustVisitPlaces.isEmpty == false
+        let limit = sightNamed ? ResearchRouteStart.maximumDistanceForSight : ResearchRouteStart.maximumDistanceNearTown
+        let chosenStart = acceptsOpenStart(request, context: context)
+            ? ResearchRouteStart.read(result["start"], near: requestedStart, within: limit) : nil
+        if let chosenStart {
+            // The measured path below has to begin and end here, and the tour is named after it.
+            start = chosenStart.point
+            request.startQuery = chosenStart.label(language)
+        }
         let webResearchStatus: DynamicWebResearchStatus?
         if let rawStatus = result["webResearchStatus"] {
             // A status contradicts delivered web evidence. A status this build does not
@@ -567,8 +584,18 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         }
         let alternatives = checked.map { RouteSuggestion(route: $0.route, explanation: $0.route.dynamicResearchExplanation ?? "") }
         try Task.checkCancellation()
+        let closerStart = chosenStart == nil && sightNamed
+            ? ResearchRouteStart.readShorter(result["closerStart"], than: primary.distanceKilometers * 1_000, near: requestedStart) : nil
         return DynamicResearchPlanningResult(suggestion: RouteSuggestion(route: primary,
-            explanation: primary.dynamicResearchExplanation ?? primary.whyItMatches), alternatives: alternatives)
+            explanation: primary.dynamicResearchExplanation ?? primary.whyItMatches), alternatives: alternatives,
+            start: chosenStart, closerStart: closerStart)
+    }
+
+    /// A loop whose start the user left open may begin at a better place nearby: at the edge of
+    /// the woods instead of the town hall, or in the village closest to the named summit.
+    static func acceptsOpenStart(_ request: RoutePlanningRequest, context: ResearchLedPlanningContext) -> Bool {
+        request.routeType == .loop && request.activityType == .hiking && context.startIsOpen &&
+            context.understanding?.companions.contains { $0 == .wheelchair || $0 == .stroller } != true
     }
 
     /// A loop without a stated length is planned around an assumed one (10 km for a hike).

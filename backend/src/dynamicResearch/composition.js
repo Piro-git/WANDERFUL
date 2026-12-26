@@ -24,6 +24,7 @@ import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './ac
 import {createTrailwayLookup} from './trailways.js';
 import {createReturnLookup} from './loopReturns.js';
 import {createStageTownLookup} from './stageTowns.js';
+import {createStartChooser} from './openStart.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
@@ -132,6 +133,9 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
   const trailways=hiking&&selected!==provider?createTrailwayLookup({walks:walkArchive(terrain),archive}):undefined;
   // Only openrouteservice follows a planned loop point by point for one request.
   const loopReturns=hiking&&selected?.id==='openrouteservice'?createReturnLookup({walks:walkArchive(terrain)}):undefined;
+  // Loops are compared on the published tiles alone, without further public reads.
+  const starts=hiking&&archive?createStartChooser({fetchImpl,userAgent,woods:woodlandTiles(terrain),walks:walkArchive(terrain),
+    junctions:createLoopJunctionLookup({fetchImpl:async()=>{throw new Error('tiles_only');},userAgent,archive,walks:walkArchive(terrain)})}):undefined;
   // Repair probes stitch GraphHopper-specific segments and must never cross providers.
   const repairs=selected===provider?{
     legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})
@@ -187,6 +191,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     ...(archive?{archivedNearby:archivedNearbyTargets(archive)}:{}),
     ...(trailways?{trailways}:{}),
     ...(loopReturns?{loopReturns}:{}),
+    ...(starts?{starts}:{}),
     ...(hiking?{stageTowns:createStageTownLookup({fetchImpl,userAgent})}:{}),
     ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,archive,walks:walkArchive(terrain),
       snapshot:junctionSnapshot(env.DYNAMIC_HIKING_JUNCTIONS_FILE)})}:{}),
