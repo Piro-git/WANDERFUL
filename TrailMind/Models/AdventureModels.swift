@@ -693,6 +693,16 @@ struct RoutePlanningRequest: Hashable, Sendable {
         plannedStartAt = startAt
     }
 
+    /// The planner found that a named place needs a longer loop than the assumed one.
+    mutating func dropAssumedLoopDistance() {
+        let startAt = plannedStartAt
+        self = Self(routeType: routeType, startQuery: startQuery, endQuery: endQuery,
+                    activityType: activityType, graphHopperProfile: graphHopperProfile,
+                    targetDistanceKm: nil, targetDurationMinutes: targetDurationMinutes, difficulty: difficulty,
+                    desiredFeatures: desiredFeatures, avoidFeatures: avoidFeatures)
+        plannedStartAt = startAt
+    }
+
     init(validatedIntent: ValidatedAdventureIntent) {
         let startQuery = validatedIntent.startLocationQuery ?? validatedIntent.regionQuery ?? ""
         self.init(

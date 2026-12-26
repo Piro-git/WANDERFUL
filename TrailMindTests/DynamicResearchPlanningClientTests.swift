@@ -695,6 +695,50 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
                        ["hiking_providers", "six_trip_stops"])
     }
 
+    func testFarNamedPlaceReplacesOnlyAnAssumedLoopLength() throws {
+        let envelope = try WikidataPlanningFixture.envelope(wikidata: false)
+        let path = try XCTUnwrap((envelope["route"] as? [String: Any])?["path"] as? [String: Any])
+        let kilometers = try XCTUnwrap(path["distance"] as? Double) / 1_000
+        let data = try JSONSerialization.data(withJSONObject: envelope)
+        func loop(_ target: Double, minutes: Int? = nil, activity: ActivityType = .hiking) -> RoutePlanningRequest {
+            RoutePlanningRequest(routeType: .loop, startQuery: "Start", endQuery: nil, activityType: activity,
+                graphHopperProfile: "foot", targetDistanceKm: target, targetDurationMinutes: minutes,
+                difficulty: nil, desiredFeatures: [])
+        }
+        func context(_ length: AdventureIntentPreferenceFieldStateV1, places: [String] = ["Brocken"],
+                     fromProfile: Bool = false) -> ResearchLedPlanningContext {
+            var explicitness = AdventureIntentPreferenceExplicitnessV1.allSpecified
+            explicitness.comfortableOuting = length
+            return ResearchLedPlanningContext(intent: Self.intent(understanding: IntentUnderstanding(mustVisitPlaces: places),
+                explicitness: explicitness), distanceFromProfile: fromProfile, preferencesFromProfile: false)
+        }
+        func features(_ request: RoutePlanningRequest, _ context: ResearchLedPlanningContext) throws -> [String]? {
+            let body = try JSONSerialization.jsonObject(with: BackendDynamicResearchPlanningClient.requestBody(
+                prompt: "Rundwanderung über den Brocken", request: request, start: start, end: nil, context: context)) as? [String: Any]
+            return body?["clientFeatures"] as? [String]
+        }
+        func route(_ request: RoutePlanningRequest, _ context: ResearchLedPlanningContext) throws -> TrailRoute {
+            try BackendDynamicResearchPlanningClient.validate(data, request: request, start: start, end: nil,
+                context: context, now: WikidataPlanningFixture.now).suggestion.route
+        }
+
+        let short = loop(kilometers / 2), fitting = loop(kilometers)
+        for open in [context(.omitted), context(.omitted, fromProfile: true)] {
+            XCTAssertEqual(try features(short, open), ["hiking_providers", "open_loop_length"])
+            // The assumed length is not shown as something the user asked for.
+            XCTAssertNil(try route(short, open).planningMetadata?.targetDistanceKm)
+            XCTAssertEqual(try route(fitting, open).planningMetadata?.targetDistanceKm, kilometers)
+            // Too short is still wrong.
+            XCTAssertThrowsError(try route(loop(kilometers * 2), open))
+        }
+        for (label, binding) in [("stated", context(.specified)), ("no place", context(.omitted, places: []))] {
+            XCTAssertEqual(try features(short, binding), ["hiking_providers"], label)
+            XCTAssertThrowsError(try route(short, binding), label)
+        }
+        XCTAssertEqual(try features(loop(6, minutes: 90), context(.omitted)), ["hiking_providers"])
+        XCTAssertEqual(try features(loop(6, activity: .trailRunning), context(.omitted)), nil)
+    }
+
     /// A tour over several days with `count` mapped places in visit order and a guide naming each one.
     private func tourEnvelope(stops count: Int) throws -> [String: Any] {
         var envelope = try WikidataPlanningFixture.envelope(wikidata: false)
@@ -1079,11 +1123,12 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertNil(plain["namedTrails"])
     }
 
-    private static func intent(understanding: IntentUnderstanding) -> ValidatedAdventureIntent {
+    private static func intent(understanding: IntentUnderstanding,
+                               explicitness: AdventureIntentPreferenceExplicitnessV1 = .allSpecified) -> ValidatedAdventureIntent {
         ValidatedAdventureIntent(intent: AdventureIntent(rawPrompt: "Über den Brocken mit Wasserfall", parserSource: .remoteAI,
             confidence: 0.9, activityType: .hiking, routeType: .loop, startLocationQuery: "Ilsenburg", endLocationQuery: nil, regionQuery: nil,
             targetDistanceKm: 15, targetDurationMinutes: nil, difficulty: nil, desiredFeatures: [.water], avoidFeatures: [],
-            understanding: understanding))
+            preferenceExplicitness: explicitness, understanding: understanding))
     }
 
     func testWishCoverageIsDecodedOnlyWhenItMatchesTheMeasuredRoute() throws {
