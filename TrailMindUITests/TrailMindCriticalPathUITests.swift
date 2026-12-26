@@ -542,6 +542,17 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testGermanExampleConsentAtLargestTextSize() {
+        let app = launch(.core, language: "de", extraArguments: ["--trailmind-ui-accessibility-xxxl"])
+        tapHomeExample(
+            "home.example.loop",
+            in: app,
+            until: element("planning.suggestions", in: app),
+            expectedConfirmation: "Erlauben & Route bauen"
+        )
+    }
+
+    @MainActor
     func testGermanMissingLocationClarification() {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "-wanderful.interfaceLanguage", "de"]
@@ -1616,7 +1627,8 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     private func tapHomeExample(
         _ identifier: String,
         in app: XCUIApplication,
-        until destination: XCUIElement
+        until destination: XCUIElement,
+        expectedConfirmation: String? = nil
     ) {
         let example = app.buttons[identifier]
         XCTAssertTrue(example.waitForExistence(timeout: 5))
@@ -1636,21 +1648,55 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let start = app.textFields["home.example.start"]
         XCTAssertTrue(tap(example, until: start, timeout: 8))
         let submit = app.buttons["home.example.submit"]
-        XCTAssertFalse(submit.isEnabled, "An example must not submit a preset place")
+        // Form creates rows lazily. At an accessibility size the action moves
+        // below the disclosure, which may take more than one screen.
+        func checkIncompleteExample(before field: XCUIElement) {
+            if !submit.exists {
+                dismissKeyboardIfPresent(in: app)
+                for _ in 0..<8 {
+                    if submit.exists { break }
+                    app.swipeUp()
+                }
+            }
+            XCTAssertTrue(submit.exists)
+            XCTAssertFalse(submit.isEnabled, "A route needs all its places before the user can confirm")
+            for _ in 0..<8 {
+                if field.exists && field.isHittable { break }
+                app.swipeDown()
+            }
+            XCTAssertTrue(field.isHittable)
+        }
+        checkIncompleteExample(before: start)
         start.tap()
         start.typeText("Ilsenburg")
-        let end = app.textFields["home.example.destination"]
-        if end.exists {
-            XCTAssertFalse(submit.isEnabled, "Point-to-point examples need a destination")
+        if identifier == "home.example.pointToPoint" || identifier == "home.example.bike" {
+            let end = app.textFields["home.example.destination"]
+            checkIncompleteExample(before: end)
             end.tap()
             end.typeText("Schierke")
         }
         dismissKeyboardIfPresent(in: app)
+        let permission = element("planning.onlineConsent", in: app)
+        for _ in 0..<8 {
+            if permission.exists { break }
+            app.swipeUp(velocity: .slow)
+        }
         allowOnlinePlanning(in: app)
+        XCTAssertTrue(waitUntilHittable(submit, in: app))
+        let disclosure = element("home.example.disclosure", in: app)
+        XCTAssertTrue(disclosure.exists)
+        XCTAssertTrue(disclosure.label.contains("18"))
+        XCTAssertTrue(disclosure.label.contains("Google Gemini"))
+        XCTAssertLessThanOrEqual(disclosure.frame.maxY, submit.frame.minY + 1)
+        if let expectedConfirmation {
+            XCTAssertEqual(submit.label, expectedConfirmation)
+            XCTAssertTrue(disclosure.label.contains("mindestens 18"))
+            captureScreen(named: "example-consent-largest-de")
+        }
         // A single confirmation must be enough, even during a slow navigation transition.
         XCTAssertTrue(submit.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertTrue(submit.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        submit.tap()
+        submit.press(forDuration: 0.15)
         XCTAssertTrue(
             destination.waitForExistence(timeout: 30),
             "The selected places should enter the expected planning state."
@@ -1874,9 +1920,14 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         for _ in 0..<maximumSwipes {
             if let overlay, overlay.exists, element.exists, element.frame.intersects(app.frame),
                element.frame.maxY > overlay.frame.minY {
-                // A full swipe can fling a partly visible row past the top on a compact iPhone.
-                let offset = min(app.frame.height * 0.4, element.frame.maxY - overlay.frame.minY + 24)
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                // Keep both ends inside the scrolling content. At AX5 on the SE,
+                // even 70% down the screen can land on the fixed Start Route button.
+                let viewport = app.frame
+                let bottom = overlay.frame.minY - viewport.minY
+                let startY = min(viewport.height * 0.7, bottom - 44)
+                guard startY > 88 else { return false }
+                let offset = min(startY - 88, viewport.height * 0.4, element.frame.maxY - overlay.frame.minY + 24)
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY / viewport.height))
                 let end = start.withOffset(CGVector(dx: 0, dy: -offset))
                 start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
             } else {
