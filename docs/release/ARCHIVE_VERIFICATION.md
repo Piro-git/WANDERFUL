@@ -1,11 +1,14 @@
 # TrailMind archive verification record
 
 Status: **no signed distribution archive has been verified**
-Latest local checks on 2026-12-15
+Latest local checks on 2026-12-26
 
 ## Current evidence boundary
 
-The integration cycle has produced passing Simulator builds/tests and a successful Release Simulator build, install, and launch. Those results prove compilation and Simulator behavior only.
+Both Debug and Release compiled for the simulator. The Release app passed the
+language selection, relaunch and public link checks. Three StoreKit unit tests
+failed on iOS 26.5 on both `main` and the candidate. Confirm purchase, expiry,
+revocation and restoration before selecting a distribution build.
 
 An unsigned generic-iOS-device archive/composition pass also succeeded. It is useful evidence that the app and its resources can be composed for a device destination, including the current privacy manifest and iPhone-only portrait configuration. Because code signing was disabled, it is **not** distribution, entitlement, App Attest, Organizer validation, upload, or App Store proof.
 
@@ -79,12 +82,13 @@ against the exact artifact intended for review.
 - Check the privacy manifest includes User ID linked for App Functionality.
   Reconcile the archive privacy report with the actual requests and disclosures.
 
-### Local verification on 2026-12-15
+### Local verification on 2026-12-26
 
-Xcode 26.5 built the app and the verifier rejected the checked-in defaults as
-expected. The isolated rehearsal used a sample SDK key and a generated test
-configuration for the required hostname. It had no provider verification.
-Neither rehearsal artifact was launched, signed for distribution or uploaded.
+Xcode 26.5 (17F42) built the app at `a322bde` and the verifier rejected the
+checked-in defaults as expected. A separate copy of `5d8d247` (the same code
+and a handoff update) used a sample SDK key and a generated test configuration
+for the required hostname. No provider was verified. Neither rehearsal
+artifact was launched, signed for distribution or uploaded.
 
 | Artifact | Checks passed | What blocked approval |
 | --- | --- | --- |

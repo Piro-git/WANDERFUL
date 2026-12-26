@@ -331,10 +331,10 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(paywall.waitForExistence(timeout: 5))
         XCTAssertTrue(waitUntilHittable(app.buttons["premium.subscribe.weekly"], in: app))
         XCTAssertTrue(app.staticTexts["Wanderful Premium Weekly"].exists)
-        XCTAssertTrue(app.staticTexts["€5.99"].exists)
+        XCTAssertTrue(app.staticTexts["6,99\u{00a0}€"].exists)
         XCTAssertTrue(waitUntilHittable(app.buttons["premium.subscribe.annual"], in: app))
         XCTAssertTrue(app.staticTexts["Wanderful Premium Annual"].exists)
-        XCTAssertTrue(app.staticTexts["€39.99"].exists)
+        XCTAssertTrue(app.staticTexts["44,99\u{00a0}€"].exists)
 
         let close = app.buttons["premium.close"]
         XCTAssertTrue(close.exists)

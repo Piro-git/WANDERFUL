@@ -222,11 +222,19 @@ def check_site(directory):
                      '30 days', 'Profile → Account → Delete account', 'IDFV', 'Superwall processes your IP address'),
         '/datenschutz': ('Wenn deine Version Wetterdaten anbietet', 'WeatherKit', 'Mit Apple anmelden',
                          '30 Tagen', 'Profil → Konto → Konto löschen', 'IDFV', 'Superwall verarbeitet deine IP-Adresse'),
-        '/support': ('Profile → Account → Delete account', 'Restore purchases', 'Cancel any App Store subscription separately'),
+        '/support': ('Profile → Account → Delete account', 'Restore purchases', 'Cancel any App Store subscription separately',
+                     'Profil → Konto → Konto löschen', 'Profil → Premium-Abo → Käufe wiederherstellen',
+                     'Ein Abo musst du separat bei Apple kündigen.'),
     }.items():
         html = artifact_path(directory, route).read_text(encoding='utf-8')
         for phrase in required:
             assert phrase in html, f'Missing disclosure or support path on {route}: {phrase}'
+    support = pages['/support']
+    assert support.find('a', href='#de', lang='de') and support.find('h2', id='de'), 'Missing German support destination'
+    assert support.find('a', href='#en', lang='en'), 'German support must link back to English'
+    assert support.find('a', href='/datenschutz', lang='de'), 'German support must link to the German policy'
+    contacts = [tag['href'] for tag in support.find('a') if tag.get('href', '').startswith('mailto:')]
+    assert len(contacts) == 2 and len(set(contacts)) == 1, 'Support addresses must match in both languages'
 
     # Unknown paths get a branded page that stays out of the index.
     assert any('noindex' in tag.get('content', '') for tag in missing.find('meta', name='robots')), '404 page is indexable'

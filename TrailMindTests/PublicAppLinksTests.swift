@@ -93,6 +93,21 @@ final class PublicAppLinksTests: XCTestCase {
         )
     }
 
+    func testSupportFollowsTheInterfaceLanguageOnTheBilingualPageOnly() {
+        func links(_ url: String) -> WanderfulPublicLinks {
+            WanderfulPublicLinks.resolve(infoDictionary: [PublicAppLinkKind.support.rawValue: url])
+        }
+
+        let publicURL = "https://getwanderful.app/support"
+        XCTAssertEqual(links(publicURL).supportURL(for: .english)?.absoluteString, publicURL)
+        XCTAssertEqual(links(publicURL).supportURL(for: .german)?.absoluteString, publicURL + "#de")
+        for other in ["https://getwanderful.app/help", "https://wanderful.app/support"] {
+            XCTAssertEqual(links(other).supportURL(for: .german)?.absoluteString, other)
+        }
+        XCTAssertNil(links("").supportURL(for: .german))
+        XCTAssertNil(links(publicURL + "#custom").supportURL(for: .german))
+    }
+
     func testPrivacyPolicyFallsBackToTheOnlyValidVersion() {
         let germanOnly = WanderfulPublicLinks.resolve(
             infoDictionary: [
