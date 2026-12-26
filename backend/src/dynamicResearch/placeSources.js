@@ -22,7 +22,7 @@ const outage=error=>['provider_unavailable','timed_out','rate_limited','provider
  error?.code==='invalid_place_evidence'&&['planner_search_response','planner_resolve_response'].includes(error.privateResearchStage);
 const stayKinds=new Set(STAY_PLACE_KINDS);
 
-export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Date.now,selfHosted=null,geoapify=null}={}){
+export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Date.now,selfHosted=null,geoapify=null,archivedSights}={}){
  const options={fetchImpl,userAgent,now};
  const regional={search:createDynamicPlaceSearch({...options,selfHosted}),resolve:createNamedPlaceResolver({...options,selfHosted})};
  const overpass={search:createDynamicPlaceSearch(options),resolve:createNamedPlaceResolver(options)};
@@ -30,7 +30,7 @@ export function createPlaceSources({fetchImpl=globalThis.fetch,userAgent,now=Dat
  const osm=geoapify?createGeoapifyPlaceSource({fetchImpl,apiKey:geoapify.apiKey,now}):null;
  const items=createWikidataAreaSearch({fetchImpl,now});
  const wikidata=createWikidataNamedPlaceResolver({fetchImpl,now});
- const known=createKnownHighlightSearch(options);
+ const known=createKnownHighlightSearch({...options,archived:archivedSights});
  const down=new Set();
  let unavailableKinds=[],discoveryUnavailable=false,focusedWaterfall=null;
  // Source failures are scoped to this request and never suppress a different source.

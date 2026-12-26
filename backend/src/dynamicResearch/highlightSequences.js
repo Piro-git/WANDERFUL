@@ -18,7 +18,8 @@ function approachEndsHere(access) {
 
 // Small ordered comparisons from the existing registry. Never replace a
 // model selection, drop a mandatory visit or submit a chord to the router.
-// `trip` describes several days: its straight-line reach, days and stop limit.
+// `trip` describes several days: its straight-line reach, days and stop limit,
+// and with a stated length the outline that should lead to it (`aimMeters`).
 export function highlightSequences(request,places,failed,requiredIds,attempted,trip={}) {
   const {anchor,end}=request;
   const direct=distanceMeters(anchor,end);
@@ -55,7 +56,7 @@ export function highlightSequences(request,places,failed,requiredIds,attempted,t
   }
   if(pool.filter(p=>p.mandatory).length!==fixed.size)return [];
   if(pool.some(p=>p.fame>0))return knownSequences({anchor,end,direct,pool,wishes,required,attempted,maximumStops,
-    days:trip.days,reach:Math.min(reach,maximum)});
+    days:trip.days,reach:Math.min(reach,maximum),aim:trip.aimMeters});
   // Bound the cubic comparison while keeping each wish and each region represented.
   pool.sort((a,b)=>a.priority-b.priority||a.extra-b.extra||a.id.localeCompare(b.id));
   const shortlist=new Set(pool.filter(p=>p.mandatory));
@@ -67,7 +68,8 @@ export function highlightSequences(request,places,failed,requiredIds,attempted,t
   // optional additions against the outline through the fixed stops alone.
   const baseline=[anchor,...ordered.filter(p=>p.mandatory).map(p=>p.point),end];
   const fixedLength=baseline.slice(1).reduce((sum,p,i)=>sum+distanceMeters(baseline[i],p),0);
-  const ceiling=Math.min(maximum,fixedLength+direct*0.25);
+  const aim=trip.aimMeters>0?trip.aimMeters:null;
+  const ceiling=Math.min(maximum,Math.max(fixedLength+direct*0.25,(aim??0)*1.1));
   function visit(stops,start) {
     if(stops.length>=2&&stops.filter(p=>p.mandatory).length===fixed.size&&required.every(k=>stops.some(p=>p.serves(k)))) {
       const ids=stops.map(p=>p.id);
@@ -81,7 +83,7 @@ export function highlightSequences(request,places,failed,requiredIds,attempted,t
       if(length<=ceiling&&!attempted.has(JSON.stringify(ids))) {
         const covered=wishes.filter(k=>stops.some(p=>p.serves(k))).length;
         const spread=stops.reduce((s,p,i)=>s+Math.abs(p.progress-(i+1)/(stops.length+1)),0);
-        const score=(length-direct)/direct+crowding+0.12*spread+0.08*stops.filter(p=>p.spur).length-
+        const score=(aim?2*Math.abs(length-aim)/aim:(length-direct)/direct)+crowding+0.12*spread+0.08*stops.filter(p=>p.spur).length-
           0.02*new Set(stops.map(p=>p.category)).size;
         const prev=best.get(ids.length);
         if(!prev||covered>prev.covered||(covered===prev.covered&&score<prev.score))
@@ -104,13 +106,18 @@ export function highlightSequences(request,places,failed,requiredIds,attempted,t
 // does not. Choose the most rewarding set the days can hold and visit it along
 // the shortest order. Every weight below is a planning heuristic in steps of
 // fame (see fameScore), measured on straight lines. The router has the last word.
-const TRIP=Object.freeze({shortlist:12,wish:3,stop:1.3,detour:1.5,gap:0.8,spur:0.6,twin:0.25,twinMeters:1500,sameMeters:300});
-function knownSequences({anchor,end,direct,pool,wishes,required,attempted,maximumStops,days,reach}) {
+const TRIP=Object.freeze({shortlist:12,wish:3,stop:1.3,detour:1.5,gap:0.8,spur:0.6,twin:0.25,twinMeters:1500,sameMeters:300,aim:15,aimSlack:0.05,plain:1.6});
+function knownSequences({anchor,end,direct,pool,wishes,required,attempted,maximumStops,days,reach,aim}) {
   const order=(a,b)=>a.priority-b.priority||b.fame-a.fame||a.extra-b.extra||a.id.localeCompare(b.id);
   const chosen=pool.filter(p=>p.mandatory);
   const add=p=>{if(chosen.length<TRIP.shortlist&&!chosen.some(q=>q===p||distanceMeters(q.point,p.point)<TRIP.sameMeters))chosen.push(p);};
   for(const k of wishes)pool.filter(p=>p.serves(k)).sort(order).slice(0,2).forEach(add);
   [...pool].sort((a,b)=>b.fame-a.fame||order(a,b)).filter(p=>p.fame>0).forEach(add);
+  // Few regions are dense with known sights. Ordinary highlights beside the way
+  // then fill the days, so that a trip does not hang on a single one.
+  const wanted=Math.min(maximumStops,Math.max(2,days??2)),sparse=chosen.length<wanted;
+  if(sparse)for(let i=0;i<3;i++)
+    pool.filter(p=>!p.fame&&!p.mandatory&&Math.max(0,Math.min(2,Math.floor(p.progress*3)))===i).sort(order).slice(0,2).forEach(add);
   const n=chosen.length,must=chosen.reduce((mask,p,i)=>p.mandatory?mask|1<<i:mask,0);
   const legs=chosen.map(p=>chosen.map(q=>distanceMeters(p.point,q.point)));
   const first=chosen.map(p=>distanceMeters(anchor,p.point)),last=chosen.map(p=>distanceMeters(p.point,end));
@@ -135,7 +142,7 @@ function knownSequences({anchor,end,direct,pool,wishes,required,attempted,maximu
     return {stops,meters};
   };
   // Places the user named may need more than a usual day. Keep them in any case.
-  const limit=Math.max(reach,must?outline(must).meters*1.05:0),spare=Math.max(1000,limit-direct),day=limit/(days??1);
+  const limit=Math.max(reach,must?outline(must).meters*1.05:0),spare=Math.max(1000,limit-direct,direct*0.15),day=limit/(days??1);
   const best=new Map();
   for(let mask=1;mask<size;mask++) {
     if(!cost[mask]||(mask&must)!==must)continue;
@@ -143,10 +150,13 @@ function knownSequences({anchor,end,direct,pool,wishes,required,attempted,maximu
     if(meters>limit||!required.every(k=>stops.some(p=>p.serves(k)))||attempted.has(JSON.stringify(stops.map(p=>p.id))))continue;
     const points=[anchor,...stops.map(p=>p.point),end];
     let score=TRIP.wish*wishes.filter(k=>stops.some(p=>p.serves(k))).length-TRIP.stop*stops.length-TRIP.detour*(meters-direct)/spare;
+    // A stated length counts more than a direct way: too short is as wrong as too long.
+    if(aim>0)score-=TRIP.aim*Math.max(0,Math.abs(meters-aim)/aim-TRIP.aimSlack);
     for(const p of stops) {
       const twin=stops.some(q=>q!==p&&(q.fame>p.fame||q.fame===p.fame&&q.id<p.id)&&distanceMeters(q.point,p.point)<TRIP.twinMeters);
       score+=p.fame*(twin?TRIP.twin:1);
     }
+    if(sparse)score+=TRIP.plain*Math.min(stops.length,wanted);
     for(let i=1;i<points.length;i++) {
       const leg=distanceMeters(points[i-1],points[i]);
       score-=TRIP.gap*Math.max(0,leg/day-1);

@@ -109,5 +109,7 @@ export function mergeConditionSnapshots(previous,next) {
   const notices=[...previous.notices,...next.notices];
   if(notices.length>80)throw Object.assign(new Error('research_history_limit'),{code:'research_history_limit'});
   const sources=[...new Map([...previous.sources,...next.sources].map(s=>[s.id,s])).values()];
-  return {...next,sources,notices,...((next.researchEvidence??previous.researchEvidence)?{researchEvidence:next.researchEvidence??previous.researchEvidence}:{}),limitations:[...new Set([...(previous.limitations??[]),...(next.limitations??[])])]};
+  // A closer look at one route does not undo the earlier check of a wider area.
+  const area=containsBounds(previous.area,next.area)?previous.area:next.area;
+  return {...next,area,sources,notices,...((next.researchEvidence??previous.researchEvidence)?{researchEvidence:next.researchEvidence??previous.researchEvidence}:{}),limitations:[...new Set([...(previous.limitations??[]),...(next.limitations??[])])]};
 }

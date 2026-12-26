@@ -344,18 +344,21 @@ test('a hiking variant spends its extra stop on a missing wish before another vi
 const tripRequest={...lineRequest,prompt:'Wanderung für 3 Tage (mehrtägige Tour mit Übernachtung)',
   intent:{...lineRequest.intent,targetDistanceKm:null},understanding:{mustVisitPlaces:[],companions:[],wishes:[]}};
 
-test('multi-day: try all and only commitments first, then a smaller reduction, never skip a named or fulfilled stop',()=>{
+test('multi-day: a shorter trip keeps two highlights and every named or fulfilled stop, never a bare connection',()=>{
   const selected=[P1,P2,P3];
   const options={request:tripRequest,multiDay:true,selected,registered:selected};
   const compact=params=>variantCandidates({...options,...params}).map(item=>ids(item.stops));
-  assert.deepEqual(compact({})[0],[]);
+  assert.ok(compact({}).length>0&&compact({}).every(stops=>stops.length===2));
   const pinned=compact({requiredPlaceIds:new Set([P2.id])});
   assert.equal(pinned.length,2);
-  assert.deepEqual(pinned[0],[P2.id]);
-  assert.ok(pinned[1].length===2&&pinned[1].includes(P2.id));
+  assert.ok(pinned.every(stops=>stops.length===2&&stops.includes(P2.id)));
   const named={...tripRequest,understanding:{mustVisitPlaces:[P3.name]}};
   assert.deepEqual(compact({request:named,primaryCoverage:{items:[{status:'on_route',place:{role:'stop',id:P1.id}}]}}),[[P1.id,P3.id]]);
-  assert.ok(compact({attemptedKeys:new Set(['[]'])}).every(stops=>stops.length>0));
+  assert.deepEqual(compact({selected:[P1,P2]}).map(stops=>stops.length),[1,1]);
+  assert.deepEqual(compact({selected:[P1],registered:[P1]}),[]);
+  // One highlight for each day when the primary has more to give up.
+  const five=[P1,P2,P3,place(7,47,11.04),place(8,47.01,11.05)];
+  assert.ok(compact({selected:five,registered:five,trip:{days:3,maximumStops:6},maximumStops:6}).every(stops=>stops.length>=3));
   assert.deepEqual(compact({requiredPlaceIds:new Set(ids(selected))}),[]);
 });
 
@@ -403,10 +406,10 @@ test('multi-day planning: one complementary verified path preserves the fixed st
     assert.ok(d.routeCalls.length<=routes);
     assert.equal(diagnostics.privateVariantSummary.accepted,routes===1?0:1);
     if(routes===1){assert.equal(result.alternatives,undefined);continue;}
-    assert.deepEqual(d.routeCalls[1],[P2.id]);
+    assert.ok(d.routeCalls[1].length===2&&d.routeCalls[1].includes(P2.id));
     assert.equal(result.alternatives.length,1);
     const [other]=result.alternatives;
-    assert.deepEqual(ids(other.places),[P2.id]);
+    assert.ok(other.places.length===2&&ids(other.places).includes(P2.id));
     assert.equal(other.qualityReviewed,false);
     assert.equal(other.qualityReview,undefined);
     assert.ok(other.statistics.distanceMeters<result.statistics.distanceMeters);
@@ -522,11 +525,11 @@ test('multi-day rejects a small side trip on an otherwise shared path, without c
   assert.ok(pathOverlap(long,short)>0.8&&pathOverlap(long,short)<0.9&&pathOverlap(short,long)>0.99);
   assert.equal(nearlyIdenticalPaths(long,short),false);
   assert.equal(nearlyIdenticalPaths(primary,direct,0.8),false);
-  const d=deps({turns:[[fc('r','route_itinerary',{placeIds:[detour.id]})]],registry:[detour],
-    route:input=>({...measure(input,{constantPath:input.places.length?long:short}),
-      statistics:{distanceMeters:input.places.length?8900:7600,elevationGainMeters:100}}),extra:{planHikingTrips:true}});
+  const d=deps({turns:[[fc('r','route_itinerary',{placeIds:[P3.id,detour.id]})]],registry:[P3,detour],
+    route:input=>({...measure(input,{constantPath:input.places.length>1?long:short}),
+      statistics:{distanceMeters:input.places.length>1?8900:7600,elevationGainMeters:100}}),extra:{planHikingTrips:true}});
   const r=await planDynamicResearch({...tripRequest,end:destination},d);
-  assert.equal(d.routeCalls.length,2);
+  assert.equal(d.routeCalls.length,3);
   assert.equal(r.alternatives,undefined);
 });
 
@@ -534,8 +537,8 @@ test('requested woodland can favor a moderate alternative, with bounded lookup a
   for(const mode of ['mapped','outage','missing','budget','large-detour']) {
     const samples=[];
     const d=deps({turns:[[fc('r','route_itinerary',{placeIds:ids([P1,P2,P3])})]],registry:[P1,P2,P3],
-      route:input=>({...measure(input),statistics:{distanceMeters:input.places.length===3?30000:
-        input.places.length===0?22000:mode==='large-detour'?28000:24000,elevationGainMeters:200}}),
+      route:(input,_,call)=>({...measure(input),statistics:{distanceMeters:input.places.length===3?30000:
+        call===2?22000:mode==='large-detour'?28000:24000,elevationGainMeters:200}}),
       extra:{planHikingTrips:true,forestLookup:async paths=>{
         samples.push(paths.length);
         if(paths.length===1)return [0.5];
@@ -556,9 +559,10 @@ test('full multi-day primary can still bypass pavement on the compact route usin
   const fork={osmId:id,coordinate,activityType:'hiking',relationship:'shared_node_on_trail_paths',trailJunction:true,
     evidence:[{id,coordinate},...[1,2].map(n=>({id:'osm:way:'+n,nodeIds:[900,n],highway:'path'}))]
       .map(e=>({...e,version:1,snapshotAt:'2026-10-10T12:00:00Z'}))};
+  const near=place(51,47,11.004);
   for(const mode of ['gain','missing','missed','outage']) {
-    const d=deps({turns:[[fc('r','route_itinerary',{placeIds:ids([P1,P2,P3]),requiredPlaceIds:[P3.id]})]],
-      registry:[P1,P2,P3],extra:{planHikingTrips:true,archivedNearby:async()=>[[fork]]},
+    const d=deps({turns:[[fc('r','route_itinerary',{placeIds:ids([near,P2,P3]),requiredPlaceIds:ids([near,P3])})]],
+      registry:[near,P2,P3],extra:{planHikingTrips:true,archivedNearby:async()=>[[fork]]},
       route:input=>{
         const result=measure(input,{elevation:()=>100});
         const shaped=input.places.some(p=>p.id===id);
@@ -570,11 +574,11 @@ test('full multi-day primary can still bypass pavement on the compact route usin
         return result;
       }});
     const result=await planDynamicResearch(tripRequest,d);
-    assert.deepEqual(d.routeCalls.at(-1),[id,P3.id]);
+    assert.deepEqual(d.routeCalls.at(-1),[near.id,id,P3.id]);
     assert.ok(d.routeCalls.length<=4);
     const [option]=result.alternatives;
-    assert.deepEqual(ids(option.places),[P3.id]);
-    assert.deepEqual(option.stopVisits.map(v=>v.placeId),[P3.id]);
+    assert.deepEqual(ids(option.places),ids([near,P3]));
+    assert.deepEqual(option.stopVisits.map(v=>v.placeId),ids([near,P3]));
     assert.equal(option.path.details.road_class[0][1],mode==='gain'?10:22,mode);
   }
 });
