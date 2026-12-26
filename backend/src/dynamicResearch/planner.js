@@ -1,5 +1,6 @@
 import {betterSequence,competingStops} from './sequenceComparison.js';
 import {highlightSequences} from './highlightSequences.js';
+import {withoutAssumedLength} from './loopLength.js';
 import {COMFORT,comfortableEffort,comfortableReach,committedStops,fewestStops,openTripLength,outline,shorterTrip,tripEffort} from './tripComfort.js';
 import {hikingOverlap,retraceProbes,retraceDetour} from './hikingRetrace.js';
 import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
@@ -1463,6 +1464,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             }
             for(const id of pinned)requiredPlaceIds.add(id);
             args={...args,placeIds:ids};
+            request=withoutAssumedLength(request,ids.filter(id=>pinned.has(id)).map(id=>places.get(id)));
           }
           if([...requiredPlaceIds].some(id=>!args.placeIds.includes(id)))fail('research_no_acceptable_route','required_place_omitted');
           at('planner_access',call.name);

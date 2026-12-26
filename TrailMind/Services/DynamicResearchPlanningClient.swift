@@ -491,7 +491,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             body["clientFeatures"] = features
         } else if request.activityType == .hiking {
             // A hike over several days may come back with up to six places instead of three.
-            body["clientFeatures"] = request.routeType == .multiDay ? ["hiking_providers", "six_trip_stops"] : ["hiking_providers"]
+            var features = ["hiking_providers"]
+            if request.routeType == .multiDay { features.append("six_trip_stops") }
+            if acceptsOpenLoopLength(request, context: context) { features.append("open_loop_length") }
+            body["clientFeatures"] = features
         }
         body["intent"] = intent
         if let understanding = context.understanding {
@@ -568,6 +571,15 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             explanation: primary.dynamicResearchExplanation ?? primary.whyItMatches), alternatives: alternatives)
     }
 
+    /// A loop without a stated length is planned around an assumed one (10 km for a hike).
+    /// A place the user named can lie too far away for it, for example a summit 12 km from the
+    /// start. The place then decides how long the loop is. A stated length stays binding.
+    static func acceptsOpenLoopLength(_ request: RoutePlanningRequest, context: ResearchLedPlanningContext) -> Bool {
+        request.routeType == .loop && request.activityType == .hiking &&
+            request.targetDistanceKm != nil && request.targetDurationMinutes == nil &&
+            context.distanceOrigin != "prompt" && context.understanding?.mustVisitPlaces.isEmpty == false
+    }
+
     private static func allowsJunctionLoop(_ request: RoutePlanningRequest, context: ResearchLedPlanningContext) -> Bool {
         guard request.routeType == .loop, request.activityType == .hiking,
               let distance = request.targetDistanceKm, (2...20).contains(distance),
@@ -631,6 +643,12 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         let approaches = try bikeApproaches(result["stopVisits"], stops: stops, biking: request.activityType == .biking)
         for index in stops.indices { stops[index].bikeApproach = approaches[stops[index].id] }
         let selectedByApplication = variant == nil && result["plannerSource"] as? String == "application_selection"
+        // Beyond the assumed length the route must not be compared with it either.
+        var request = request
+        if acceptsOpenLoopLength(request, context: context), let target = request.targetDistanceKm,
+           let meters = path["distance"] as? Double, meters > target * 1_300 {
+            request.dropAssumedLoopDistance()
+        }
         let pathData = try JSONSerialization.data(withJSONObject: ["provider": provider.rawValue, "paths": [path]])
         var route = try GraphHopperClient.verifiedBackendRoute(fromSinglePathResponse: pathData,
             requestedStart: start, requestedEnd: end ?? start, planningRequest: request, limits: .standard, expectedProvider: provider)

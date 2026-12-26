@@ -4,7 +4,8 @@ import {BIKE_TYPES} from '../routing/cycling/bikeType.js';
 // bike_stop_approach: a ride may reach a stop off the bike network at its nearest rideable point.
 // stop_free_loop: a loop may come back without stops (GraphHopper's own round trip from the start).
 // six_trip_stops: a hike over several days may come back with up to six stops instead of three.
-export const CLIENT_FEATURES=Object.freeze(['bike_stop_approach','stop_free_loop','hiking_providers','six_trip_stops']);
+// open_loop_length: a loop to a named place may be longer than the length the app assumed.
+export const CLIENT_FEATURES=Object.freeze(['bike_stop_approach','stop_free_loop','hiking_providers','six_trip_stops','open_loop_length']);
 const fail=()=>{throw Object.assign(new TypeError('invalid_request'),{code:'invalid_request'});};
 function fields(value,required,optional=[]) {
   if(!value||typeof value!=='object'||Array.isArray(value)||required.some(k=>!Object.hasOwn(value,k))||Object.keys(value).some(k=>![...required,...optional].includes(k)))fail();
@@ -57,9 +58,10 @@ export function validateDynamicRequest(body) {
   fields(body.intent,['activityType','routeType','targetDistanceKm','difficulty'],['bikeType','bikeAssist']);
   if(!['hiking','trailRunning','biking'].includes(body.intent.activityType)||!['loop','pointToPoint'].includes(body.intent.routeType)||
     ![null,'easy','moderate','hard'].includes(body.intent.difficulty))fail();
-  const hikingFeatures=['hiking_providers','six_trip_stops'];
+  const hikingFeatures=['hiking_providers','six_trip_stops','open_loop_length'];
   if(body.clientFeatures?.some(x=>hikingFeatures.includes(x)) &&
      (body.intent.activityType!=='hiking' || body.clientFeatures.some(x=>!hikingFeatures.includes(x))))fail();
+  if(body.clientFeatures?.includes('open_loop_length')&&body.intent.routeType!=='loop')fail();
   const biking=body.intent.activityType==='biking';
   if(body.intent.bikeType!==undefined&&body.intent.bikeType!==null&&(!biking||!BIKE_TYPES.includes(body.intent.bikeType)))fail();
   if(body.intent.bikeAssist!==undefined&&body.intent.bikeAssist!==null&&(!biking||typeof body.intent.bikeAssist!=='boolean'))fail();
