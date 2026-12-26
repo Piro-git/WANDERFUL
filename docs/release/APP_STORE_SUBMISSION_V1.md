@@ -177,7 +177,7 @@ Datenschutz: https://getwanderful.app/datenschutz
 
 | Field | English | German |
 | --- | --- | --- |
-| Support URL (required) | `https://getwanderful.app/support` | `https://getwanderful.app/support` (page is English; it says German questions are welcome) |
+| Support URL (required) | `https://getwanderful.app/support` | `https://getwanderful.app/support` (bilingual candidate, check “Hilfe auf Deutsch” after publication) |
 | Marketing URL (optional) | `https://getwanderful.app` | `https://getwanderful.app/de` (`site/de.html`, clean URLs on) |
 | Privacy Policy URL (per localization) | `https://getwanderful.app/privacy` | `https://getwanderful.app/datenschutz` |
 | Terms of Use (EULA) | Apple standard EULA — leave the custom EULA field empty in App Store Connect | same |

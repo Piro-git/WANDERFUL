@@ -57,6 +57,15 @@ struct WanderfulPublicLinks: Equatable, Sendable {
         }
     }
 
+    /// Only the bilingual Wanderful support page has a German section.
+    func supportURL(for language: AppLanguage) -> URL? {
+        guard language == .german,
+              let url = support.url,
+              url.absoluteString == "https://getwanderful.app/support"
+        else { return support.url }
+        return URL(string: "#de", relativeTo: url)?.absoluteURL ?? url
+    }
+
     nonisolated static func configuration(value: Any?) -> PublicAppLinkConfiguration {
         guard let value else { return .unavailable }
         guard let rawValue = value as? String else { return .invalid }

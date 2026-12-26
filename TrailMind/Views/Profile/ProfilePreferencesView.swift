@@ -182,7 +182,7 @@ struct ProfilePreferencesView: View {
                                     footer: nil
                                 )
                             ],
-                            externalLink: publicLinks.support.url.map {
+                            externalLink: publicLinks.supportURL(for: languageController.language).map {
                                 AboutExternalLink(
                                     title: "Support website",
                                     detail: "Open Wanderful's public support page.",

@@ -42,5 +42,5 @@ in das Protokoll eintragen. Ein leeres Feld bedeutet „noch nicht geprüft“.
 - [ ] Die 25 Beispiele aus `route-checks.csv` einzeln in der jeweiligen Sprache prüfen, sobald die Live-Kosten freigegeben sind. Das Blatt enthält keine vorweggenommenen Ergebnisse. Besonders die beiden Beispiele für Apple Review (10 und 11) wiederholen.
 - [ ] Beide Sprachen, große Schrift, VoiceOver und Farbschemata prüfen. Veraltete oder widersprüchliche Angaben im Store-Text berichtigen.
 - [ ] Für `screenshot-plan.csv` nur echte Ergebnisse aus der freigegebenen Version aufnehmen. Private Orte, Testkonten und Kaufdialoge ausschließen. Die Größen in App Store Connect erneut abgleichen.
-- [ ] Gegen den Datenschutzbericht des signierten Archivs und die tatsächlich beobachteten Datenflüsse prüfen. Die öffentlich erreichbaren Hilfs- und Datenschutzseiten in beiden Sprachen kontrollieren.
+- [ ] Die Datenschutzangaben mit dem Bericht des signierten Archivs und den tatsächlich beobachteten Datenflüssen vergleichen. Im Profil die Datenschutz- und Supportlinks öffnen. Bei deutscher App-Sprache muss die Supportseite direkt „Hilfe auf Deutsch“ zeigen, nach dem Wechsel auf Englisch die englische Hilfe.
 - [ ] Erst nach Klärung offener Fehler die Version und beide ersten Abos gemeinsam zur Prüfung vorbereiten.

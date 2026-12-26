@@ -248,7 +248,7 @@ private final class UITestPremiumStorefront: PremiumStorefront {
                 tier: .weekly,
                 displayName: "Wanderful Premium Weekly",
                 description: "Local UI test subscription.",
-                displayPrice: "€5.99",
+                displayPrice: "6,99\u{00a0}€",
                 periodDescription: "week",
                 introductoryOffer: nil
             ),
@@ -257,7 +257,7 @@ private final class UITestPremiumStorefront: PremiumStorefront {
                 tier: .annual,
                 displayName: "Wanderful Premium Annual",
                 description: "Local UI test subscription.",
-                displayPrice: "€39.99",
+                displayPrice: "44,99\u{00a0}€",
                 periodDescription: "year",
                 introductoryOffer: PremiumIntroductoryOffer(
                     paymentMode: .freeTrial,
