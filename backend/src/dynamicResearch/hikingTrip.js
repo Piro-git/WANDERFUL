@@ -16,7 +16,8 @@ export function stopLimit(request) {
 // How far a trip can reach in straight lines from place to place. Walked paths
 // are longer than these lines. Phase 35 measured 1.4 to 1.5 times across the
 // Harz. A usual day is a planning assumption only and never a promised stage.
-const DAY_KM=Object.freeze({easy:14,moderate:20,hard:24}),PATH_WINDING=1.45,MAXIMUM_REACH_METERS=300000;
+export const PATH_WINDING=1.45;
+const DAY_KM=Object.freeze({easy:14,moderate:20,hard:24}),MAXIMUM_REACH_METERS=300000;
 export function tripReachMeters(request,trip) {
   const direct=request.end?distanceMeters(request.anchor,request.end):0;
   const easy=wantsGentle(request)||request.understanding?.companions?.some(c=>['children','seniors','beginners'].includes(c));

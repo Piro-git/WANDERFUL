@@ -15,7 +15,8 @@ import {stopLimit} from './hikingTrip.js';
 import {selfHostedPlaceSource} from './places.js';
 import {geoapifyPlaceSource} from './geoapifyPlaces.js';
 import {createArchivedPlaceResolver} from './archivedPlaces.js';
-import {junctionArchive,walkArchive} from './junctionArchive.js';
+import {junctionArchive,placeArchive,walkArchive} from './junctionArchive.js';
+import {createArchivedSights} from './knownHighlights.js';
 import {woodlandTiles} from './woodlandTiles.js';
 import {withMappedDifficulty} from './pathDifficulty.js';
 import {junctionSnapshot} from './junctionSnapshot.js';
@@ -135,7 +136,8 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
   const repairs=selected===provider?{
     legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})
   }:{};
-  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
+  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env),
+    ...(hiking?{archivedSights:createArchivedSights({places:placeArchive({base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch}),walks:walkArchive(terrain)})}:{})}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
   let accessOutage=false;
