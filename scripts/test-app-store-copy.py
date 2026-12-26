@@ -24,6 +24,17 @@ class SubmissionCopyTests(unittest.TestCase):
             command = [sys.executable, str(script), "--output", str(target)]
             subprocess.run(command, cwd=parent, check=True, capture_output=True)
             self.assertEqual(len(list(target.rglob("*.txt"))), 33)
+            with (target / "privacy-checks.csv").open(encoding="utf-8-sig", newline="") as file:
+                privacy = {row["data_type"]: row for row in csv.DictReader(file)}
+            self.assertEqual(len(privacy), 35)
+            self.assertEqual({name for name, row in privacy.items() if row["expected_manifest"]},
+                             {"User ID", "Device ID", "Precise Location", "Other User Content", "Purchase History"})
+            self.assertEqual(privacy["User ID"]["expected_manifest"], "Wanderful (linked, AppFunctionality)")
+            self.assertIn("SuperwallKit", privacy["Purchase History"]["expected_manifest"])
+            self.assertIn("Analytics (verify)", privacy["Purchase History"]["draft_purposes"])
+            self.assertEqual(privacy["Search History"]["draft_collected"], "Verify")
+            self.assertTrue(all(not cell for row in privacy.values() for k, cell in row.items()
+                                if k.startswith("final_") or k == "evidence"))
             with (target / "screenshot-plan.csv").open(encoding="utf-8-sig", newline="") as file:
                 captures = list(csv.DictReader(file))
             self.assertEqual(len(captures), 32)
@@ -88,6 +99,19 @@ class SubmissionCopyTests(unittest.TestCase):
                 self.assertIn(before, guide)
                 with self.assertRaises(ValueError):
                     copy["fields"](guide.replace(before, after), contract, paywall)
+
+    def test_privacy_disagreements_require_review(self):
+        for change in (
+            guide.replace("**Location — Precise** | **Yes**", "Location — Precise | No"),
+            guide.replace("Other Data Types", "Contacts"),
+            guide.replace("User Content — Other User Content", "User Content — Request text"),
+        ):
+            with self.assertRaises(ValueError):
+                copy["privacy_worksheet"](change, contract)
+        changed = json.loads(json.dumps(contract))
+        changed["privacy_manifest"]["expected"]["NSPrivacyTracking"] = True
+        with self.assertRaises(ValueError):
+            copy["privacy_worksheet"](guide, changed)
 
     def test_feature_mismatch_and_incomplete_worksheets_fail_closed(self):
         for key in ("WANDERFUL_ACCOUNT_ENABLED", "WANDERFUL_APPLE_SIGN_IN_ENABLED",

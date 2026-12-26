@@ -135,6 +135,49 @@ def worksheets(guide, prompts):
     return {"screenshot-plan.csv": captures, "testflight/route-checks.csv": trials}
 
 
+def privacy_worksheet(guide, contract):
+    """Keep disclosures, expected manifest entries and final decisions separate."""
+    groups = {
+        "Contact Info (name, email, phone, address, other)": (
+            "Name", "Email Address", "Phone Number", "Physical Address", "Other User Contact Info"),
+        "Health & Fitness": ("Health", "Fitness"),
+        "Financial Info": ("Payment Info", "Credit Info", "Other Financial Info"),
+        "Location — Precise": ("Precise Location",),
+        "Location — Coarse": ("Coarse Location",),
+        "Surroundings, Body": ("Environment Scanning", "Hands", "Head"),
+    }
+    manifest = contract["privacy_manifest"]
+    declarations = {}
+    for source, contents in {"Wanderful": manifest["expected"], **manifest["embedded_expected"]}.items():
+        require(contents.get("NSPrivacyTracking") is False, "Reassess the draft tracking answer")
+        for item in contents.get("NSPrivacyCollectedDataTypes", []):
+            key = item["NSPrivacyCollectedDataType"]
+            require(item["NSPrivacyCollectedDataTypeTracking"] is False, f"Check tracking for {key}")
+            link = "linked" if item["NSPrivacyCollectedDataTypeLinked"] else "unlinked"
+            purposes = ", ".join(p.removeprefix("NSPrivacyCollectedDataTypePurpose")
+                                 for p in item["NSPrivacyCollectedDataTypePurposes"])
+            declarations.setdefault(key, []).append(f"{source.split('/')[0]} ({link}, {purposes})")
+
+    rows = [("data_type", "draft_collected", "draft_linked", "draft_tracking", "draft_purposes",
+             "reason", "expected_manifest", "final_collected", "final_linked", "final_tracking",
+             "final_purposes", "evidence")]
+    table = unique(r"^\| Apple data type \|[^\n]+\n\| ---[^\n]*\n((?:\|[^\n]+\n)+)",
+                   guide, "privacy table")
+    for line in table.splitlines():
+        cells = [c.strip().replace("**", "").replace("`", "") for c in line.strip("|").split("|")]
+        require(len(cells) == 6 and all(cells[:5]), "Incomplete App Privacy row")
+        title, collected, linked, tracking, purposes, reason = cells
+        for name in groups.get(title, (title.split(" — ")[-1],)):
+            expected = declarations.pop("NSPrivacyCollectedDataType" + name.replace(" ", ""), [])
+            if expected:
+                require(collected == "Yes" and tracking == "No", f"Reconcile manifest and guide for {name}")
+            rows.append((name, collected, linked, tracking, purposes, reason, " / ".join(expected),
+                         "", "", "", "", ""))
+    require(not declarations, "A privacy manifest data type is missing from the guide")
+    require(len(rows) == 36 and len({row[0] for row in rows[1:]}) == 35, "Expected 35 distinct Apple data types")
+    return rows
+
+
 def standalone_guide(guide):
     """Keep local links usable after taking the review pack out of the repository."""
     def relative_link(match):
@@ -160,6 +203,7 @@ def main():
         instructions = START.read_text(encoding="utf-8")
         require(contract["product"]["bundle_identifier"] in instructions, "Check German bundle identifier")
         sheets = worksheets(guide, prompts)
+        sheets["privacy-checks.csv"] = privacy_worksheet(guide, contract)
         if args.output:
             args.output.mkdir()
             for filename, value in copy.items():

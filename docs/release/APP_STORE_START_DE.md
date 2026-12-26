@@ -10,7 +10,7 @@ signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
 | --- | --- |
 | App-Informationen | `en-US/` und `de-DE/` mit Name und Untertitel |
 | Version 1.0 | Beschreibung, Werbetext, Keywords und Support-URL je Sprache. Die optionale Marketing-URL erst nach Freigabe der Landingpage verwenden. |
-| App-Datenschutz | Datenschutz-URL je Sprache. Die Antworten in Abschnitt 3 von `APP_STORE_SUBMISSION_V1.md` mit dem signierten Archiv und den echten Datenflüssen abgleichen. |
+| App-Datenschutz | Datenschutz-URL je Sprache. In `privacy-checks.csv` stehen alle 35 Datentypen. Abschnitt 3 von `APP_STORE_SUBMISSION_V1.md` erklärt die Annahmen. |
 | Abonnements | `subscriptions/annual/` und `subscriptions/weekly/` zum Abgleich mit den bestehenden Produkten. Die Produkt-IDs beibehalten. |
 | App Review | `review/app.txt` für die App sowie `review/annual.txt` und `review/weekly.txt` für die Abos. Persönliche Kontaktdaten direkt im Portal eintragen. |
 | TestFlight | `testflight/en-US/` und `testflight/de-DE/` für Beschreibung und Testhinweise |
@@ -39,6 +39,13 @@ signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
    optional. Für Gäste muss die erste eigene Route einschließlich Routenführung
    ohne Abo nutzbar bleiben. Freigabezeitpunkt und tatsächliche Einreichung
    separat bestätigen.
+
+In `privacy-checks.csv` sind die Spalten `draft_*` Entwürfe. Die Spalte
+`expected_manifest` zeigt, was die im Projekt erwarteten Datenschutzmanifeste
+angeben. Auch Daten, die dort fehlen, können beim Server oder bei einem
+Dienstleister anfallen. Die Spalten `final_*` erst nach dem Abgleich mit dem
+Datenschutzbericht des signierten Archivs und den tatsächlich genutzten Diensten
+ausfüllen. Unter `evidence` reichen kurze Verweise ohne persönliche Daten.
 
 Die ausführliche Prüfreihenfolge steht in `APP_STORE_SUBMISSION_V1.md`,
 Abschnitte 8 bis 10. Das ausgefüllte Testprotokoll bleibt privat.
