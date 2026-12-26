@@ -551,6 +551,9 @@ struct ResearchLedPlanningContext: Encodable, Equatable, Sendable {
     /// Forwarded to research only when the AI intent step produced it, which also proves
     /// the backend accepts the field.
     let understanding: IntentUnderstanding?
+    /// The user named only an area ("bei Lüneburg", "im Harz") or a sight, so the start is
+    /// Wanderful's to choose. Never true for a place the user wrote, picked or stands at.
+    var startIsOpen = false
 
     /// The research contract's upper bound for `constraints.maximumDurationMinutes`.
     static let maximumRouteDurationMinutes: Double = 1_440
@@ -588,10 +591,18 @@ struct ResearchLedPlanningContext: Encodable, Equatable, Sendable {
         } ?? false
         requiresConstraintClarification = constraints.requiresClarification && !aiResolvedLimit
         self.understanding = understanding
+        startIsOpen = understanding?.suggestedStartInUse != nil || Self.startIsOnlyTheArea(intent)
         distanceOrigin = intent.preferenceExplicitness.comfortableOuting == .specified
             ? "prompt" : distanceFromProfile ? "saved_profile" : "planner_suggestion"
         preferenceOrigin = intent.preferenceExplicitness.requestedExperiences == .specified
             ? "prompt" : preferencesFromProfile ? "saved_profile" : "planner_suggestion"
+    }
+
+    private static func startIsOnlyTheArea(_ intent: ValidatedAdventureIntent) -> Bool {
+        guard let region = intent.regionQuery?.trimmingCharacters(in: .whitespacesAndNewlines), !region.isEmpty else { return false }
+        guard let start = intent.startLocationQuery, !start.isEmpty else { return true }
+        return start.trimmingCharacters(in: .whitespacesAndNewlines)
+            .compare(region, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
     }
 
     func accepts(distanceKilometers: Double, durationHours: Double) -> Bool {

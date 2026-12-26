@@ -149,12 +149,23 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         // Schema 3 never falls back to an unresearched planner. Record the
         // explicit zero in the privacy-safe completion receipt as well.
         fallbackAttemptCount = 0;
+        // A start the user did not choose may move to a better place in the same area.
+        const start = await dependencies.starts?.choose(request, { signal: context.signal }) ?? null;
+        if (start) request = { ...request, anchor: start.coordinate, locationName: start.name };
+        const closer = start ? null : dependencies.starts?.closer(request, { signal: context.signal });
+        // Awaited below. A failed plan must not leave an unhandled rejection behind.
+        closer?.catch(() => {});
         const route = await planDynamicResearch(request, dependencies, {
           signal: context.signal, limits: dynamicResearchExecutionLimits(env),
           onPrivateReplay:options.onPrivateReplay,
           onPrivateDiagnostic: value => {privateDiagnostic={...(privateDiagnostic??{}),
             ...(value.initialWebFailure?safePrivateFailure(value.initialWebFailure):{}),...safePrivateProgress(value)};}
         });
+        if (start) route.start = start;
+        else {
+          const closerStart = await closer;
+          if (closerStart) route.closerStart = closerStart;
+        }
         let payload = { schemaVersion: 3, state: "routed", route };
         // Drop proximity-only context before removing any measured alternatives.
         if (Buffer.byteLength(JSON.stringify(payload), "utf8") > POLICY.limits.maximumResponseBytes) {

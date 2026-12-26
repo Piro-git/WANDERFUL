@@ -32,7 +32,7 @@ Core fields
   - "loop" when the user names one start or area, asks for a Runde/Rundweg/Rundtour/round trip, or names only a goal without a separate start ("auf den Brocken", "zum Wasserfall", "to the lake"); the goal then goes to mustVisitPlaces.
   - "pointToPoint" for a journey from one place to a different end point: "von A nach B", "von A zum/zur B", "von A auf den B", "A nach B", "A to B", "from A to B", "A → B", "bis nach B", one-way, Streckenwanderung, or a return by train/bus. A start plus a different goal is a journey unless the user asks for a Runde/Rundtour/loop or says hin und zurück.
   - null when nothing tells you where the outing happens, and for a multi-day trip (durationDays set) that asks for no Runde/Rundtour/loop: the app plans that trip from a start to a different end.
-- startLocationQuery: the town, village, trailhead or station where the outing starts, written so a map search finds it (add the region or country the user mentioned, e.g. "Ilsenburg, Harz"). Never put adjectives, activities or wishes into a location field. A goal is never the start: "zum Brocken wandern" without a named start means startLocationQuery null (the app asks) and the Brocken in mustVisitPlaces.
+- startLocationQuery: the town, village, trailhead or station where the outing starts, written so a map search finds it (add the region or country the user mentioned, e.g. "Ilsenburg, Harz"). Never put adjectives, activities or wishes into a location field. A goal is never the start: "zum Brocken wandern" without a named start means startLocationQuery null and the Brocken in mustVisitPlaces; a good start for it goes to startSuggestion.
   For "near me" / "bei mir", keep the location as "near me" / "bei mir". A visit time such as "tomorrow morning" is never part of a place name.
 - endLocationQuery: only for pointToPoint.
 - regionQuery: a broader area when no concrete start is given ("Harz", "Sächsische Schweiz", "Lake District").
@@ -44,8 +44,9 @@ Start suggestion
 - For a forest hike near a town, compare the town centre with at least two known woodland approaches. Prefer a specific, searchable trailhead or named public transport stop at the edge of woodland, qualified by its locality. Avoid a street alone, a generic parking label, a forest centroid, private businesses and campsites. Respect a requested transport mode. Do not invent an entrance. If unsure, give no suggestion. Do not put proposed places into the summary or the user's requirements.
 - For several days compare at least two pairs of endpoints. Prefer gateways close to a continuous walking trail and minimize urban approaches at BOTH ends. Consider daily effort and access to settlements along the way. Do not anchor the choice on the example towns. Do not claim accommodation is available.
 - For an open hiking trip, choose the endpoints together. Compare plausible walking corridors in the named area, using known trails and different natural highlights as leads. Prefer a coherent journey that fits the requested days, effort, companions and transport. Avoid choosing two nearby towns for a long trek merely because both are famous. Do not put proposed stops into the user's wishes, namedTrails or mustVisitPlaces. The map planner checks the proposals separately.
-- startSuggestion: only when the user names an area (regionQuery) but no start of their own, for example "in der Sächsischen Schweiz wandern", "3 Tage im Harz", "a day hike in the Lake District". Otherwise null: always null when the user names a start, says "near me" / "bei mir", or names no area.
-  - startLocationQuery: the town, village, station or well-known trailhead inside that area where this outing should best start, chosen for what the user asked: the most fitting highlights, paths and views for their wishes, size, difficulty and companions, and a start that is easy to reach (ideally by train or bus). Written so a map search finds it, with the area added ("Bad Schandau, Sächsische Schweiz"). Never the area's own name, never a peak, sight or trail that is not a place to start from.
+- startSuggestion: only when the user names no start of their own but either an area (regionQuery), for example "in der Sächsischen Schweiz wandern", "3 Tage im Harz", "a day hike in the Lake District", or, for a hike of one day or less, exactly one famous summit or sight that everyone places at once, for example "eine Runde über den Brocken", "a loop over Snowdon". Otherwise null: always null when the user names a start, says "near me" / "bei mir", names neither, or names a sight whose name exists in several places ("zum Königstuhl", "to Blue Lake").
+  - When a day hike is meant to reach a named summit or sight and the user states no size, start where a loop over it stays a normal day out of about 10 to 18 km: the village, station or well-known trailhead closest to it on foot, not the best-known town of the area.
+  - startLocationQuery: the town, village, station or well-known trailhead in that area (or beside that sight) where this outing should best start, chosen for what the user asked: the most fitting highlights, paths and views for their wishes, size, difficulty and companions, and a start that is easy to reach (ideally by train or bus). Written so a map search finds it, with the area or country added ("Bad Schandau, Sächsische Schweiz"). Never the area's own name, never a peak, sight or trail that is not a place to start from.
   - endLocationQuery: for a multi-day trip (durationDays set) or a journey (routeType "pointToPoint"), a different town, village or station in or at the edge of the same area where the trip should end, chosen so the whole trip fits the days and the user's wishes. Null for a loop or a one-day outing without a separate destination.
   - reason: null for hiking. No route has been calculated. Keep possible stops, transit and route claims out of the suggestion and summary. For other activities, at most 140 characters in the user's language explaining the choice of start without promising conditions, access or a specific itinerary.
   - The user's own place always wins: a suggestion is never copied into startLocationQuery, endLocationQuery or regionQuery, and the app shows it as a suggestion they can change.
@@ -113,7 +114,7 @@ Examples (other fields null or empty):
 6. "Was Schönes zum Abschalten am Wochenende"
 → hiking, routeType null, all locations null, desiredFeatures ["quiet"], confidence 0.3, summary "Ruhige Wanderung zum Abschalten am Wochenende – der Ort fehlt noch."
 7. "Ich möchte im Harz über den Brocken wandern und noch einen Wasserfall sehen"
-→ hiking, loop, region "Harz", desiredFeatures ["water"], startSuggestion {start "Ilsenburg, Harz", end null, reason null}, understanding: mustVisitPlaces ["Brocken"], wishKinds ["waterfall"], summary "Wanderung im Harz über den Brocken mit einem Wasserfall unterwegs."
+→ hiking, loop, region "Harz", desiredFeatures ["water"], startSuggestion {start "Schierke, Harz", end null, reason null}, understanding: mustVisitPlaces ["Brocken"], wishKinds ["waterfall"], summary "Wanderung im Harz über den Brocken mit einem Wasserfall unterwegs."
 8. "Hike a stretch of the West Highland Way from Kinlochleven to Fort William, with a waterfall and a pub at the end"
 → hiking, pointToPoint, start "Kinlochleven", end "Fort William", desiredFeatures ["water"], understanding: namedTrails ["West Highland Way"], wishes ["pub"], wishKinds ["waterfall", "food"], summary "Hike on the West Highland Way from Kinlochleven to Fort William with a waterfall and a pub."
 9. "Ich will unbedingt einen Wasserfall sehen, 12 km Runde ab Ilsenburg, darf ruhig steil sein"
@@ -130,6 +131,10 @@ Examples (other fields null or empty):
 → hiking, routeType null, start null, region "Harz", durationDays 3, desiredFeatures ["viewpoint"], startSuggestion {start "Ilsenburg, Harz", end "Thale, Harz", reason null}, understanding: wishKinds ["viewpoint"], summary "Dreitägige Wanderung mit Freunden im Harz mit schönen Aussichten."
 15. "A day hike in the Lake District with great views"
 → hiking, loop, region "Lake District", desiredFeatures ["viewpoint"], startSuggestion {start "Keswick, Lake District", end null, reason null}, understanding: wishKinds ["viewpoint"], summary "Day hike in the Lake District with great views."
+16. "Eine Runde über den Brocken"
+→ hiking, loop, all locations null, startSuggestion {start "Schierke, Harz", end null, reason null}, understanding: mustVisitPlaces ["Brocken"], confidence 0.7, summary "Rundwanderung über den Brocken."
+17. "I'd like to walk up Snowdon with friends"
+→ hiking, loop, all locations null, startSuggestion {start "Llanberis, Wales", end null, reason null}, understanding: mustVisitPlaces ["Snowdon"], confidence 0.7, summary "Hike up Snowdon with friends."
 `.trim();
 
 const ALLOWED_ACTIVITY_TYPES = new Set(["hiking", "trailRunning", "biking"]);
@@ -767,9 +772,6 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   if (confidence === null) {
     confidence = 0.3;
   }
-  if (routeType === "loop" && !cleanString(repairedIntent.startLocationQuery) && !cleanString(repairedIntent.regionQuery)) {
-    confidence = Math.min(confidence, 0.35);
-  }
   if (routeType === "pointToPoint" && (!cleanString(repairedIntent.startLocationQuery) || !cleanString(repairedIntent.endLocationQuery))) {
     confidence = Math.min(confidence, 0.35);
   }
@@ -788,17 +790,27 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     [startLocationQuery, endLocationQuery], repairedIntent.understanding, rawPrompt
   );
   const regionQuery = groundedLocationOrNull(repairedIntent.regionQuery, rawPrompt) ??
-    (activityType === "hiking" && routeType === "loop" && nearNamedArea(rawPrompt, startLocationQuery)
+    (activityType === "hiking" && routeType === "loop" && (nearNamedArea(rawPrompt, startLocationQuery) ||
+      // A walk in the woods "in" a town does not have to begin at its town hall.
+      (Array.isArray(repairedIntent.desiredFeatures) && repairedIntent.desiredFeatures.includes("forest") &&
+        nearNamedArea(rawPrompt, startLocationQuery, AROUND_TOWN)))
       ? startLocationQuery : null);
-  const fixedStart = activityType === "hiking" && explicitDeparture(rawPrompt, regionQuery);
-  const startSuggestion = fixedStart ? null : startSuggestionOrNull(repairedIntent.startSuggestion, {
-    startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays, activityType, locale: options.locale
-  });
   const understanding = sanitizeUnderstanding(repairedIntent.understanding, {
     startLocationQuery,
     endLocationQuery,
     regionQuery
   }, rawPrompt);
+  // One sight the user wrote is enough to know where a day hike belongs.
+  const [sight, ...otherSights] = understanding.mustVisitPlaces;
+  const onlySight = activityType === "hiking" && routeType === "loop" && durationDays === null && !otherSights.length &&
+    !startLocationQuery && !endLocationQuery && groundedLocationOrNull(sight, rawPrompt);
+  const fixedStart = activityType === "hiking" && explicitDeparture(rawPrompt, regionQuery);
+  const startSuggestion = fixedStart ? null : startSuggestionOrNull(repairedIntent.startSuggestion, {
+    startLocationQuery, endLocationQuery, regionQuery: regionQuery ?? (onlySight || null), routeType, durationDays, activityType, locale: options.locale
+  });
+  if (routeType === "loop" && !startSuggestion && !cleanString(repairedIntent.startLocationQuery) && !cleanString(repairedIntent.regionQuery)) {
+    confidence = Math.min(confidence, 0.35);
+  }
 
   // One wish model: the research contract's experience fields are derived from
   // the understanding, so the model states each wish once. Values an older
@@ -843,7 +855,7 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     // unchanged. Apps that predate these fields ignore them.
     ...(durationDays === null ? {} : { durationDays }),
     ...(trailEndpoints.length === 0 ? {} : { trailEndpoints }),
-    // Present only when the user named an area but no start of their own. Apps that predate
+    // Present only when the user named an area or one sight but no start of their own. Apps that predate
     // it ignore it and ask for the start as before.
     ...(startSuggestion === null ? {} : { startSuggestion }),
     difficulty: enumOrNull(repairedIntent.difficulty, ALLOWED_DIFFICULTIES),
@@ -868,15 +880,16 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
 
 // A model may repeat the area as the loop start. Match complete words
 // before treating the place as flexible. A fixed departure takes precedence.
-function nearNamedArea(prompt, place) {
+const NEAR_TOWN = ["bei", "in der nähe von", "near", "around", "close to"];
+const AROUND_TOWN = ["in", "um", "rund um", "rings um", "nahe"];
+function nearNamedArea(prompt, place, prefixes = NEAR_TOWN) {
   const name = comparableText(place);
   if (!name || /^(mir|me|bei mir|near me)$/.test(name)) return false;
   const text = ` ${comparableText(prompt)} `;
-  return ["bei", "in der nähe von", "near", "around", "close to"].some(prefix =>
-    text.includes(` ${prefix} ${name} `));
+  return prefixes.some(prefix => text.includes(` ${prefix} ${name} `));
 }
 
-function explicitDeparture(prompt, area) {
+export function explicitDeparture(prompt, area) {
   const text = ` ${comparableText(prompt)} `;
   if (/ (?:bei mir|in meiner nähe|near me|around me|close to me) /.test(text)) return true;
   if (!area) return false;
@@ -887,7 +900,8 @@ function explicitDeparture(prompt, area) {
     .some(prefix => start.includes(` ${prefix} ${name} `));
 }
 
-/// The model's suggested start (and end) for a request that names an area but no start. Kept
+/// The model's suggested start (and end) for a request that names an area (or one sight, which
+/// then stands in for the area) but no start. Kept
 /// only when the user's own reading has no start (a loop's start that merely repeats the area
 /// counts as none), so a suggestion never replaces a place the user wrote. It stays separate
 /// from the user's locations and is shown by the app as a suggestion.
@@ -1238,7 +1252,8 @@ function indicatesPointToPointPrompt(normalized) {
 function extractLoopLocation(prompt) {
   const explicit = prompt.match(/\b(?:um|bei|ab|around|near|from)\s+([^,.;!?\n]+)/i);
   if (explicit) {
-    return cleanLocationStringOrNull(explicit[1]);
+    // "um den Eibsee" is the lake; a capital article belongs to the name ("Den Haag").
+    return cleanLocationStringOrNull(explicit[1].replace(/^(?:den|dem|der|die|das|the)\s+(?=\p{Lu})/u, ""));
   }
 
   const region = prompt.match(/\b(?:im|in der|in den)\s+([^,.;!?\n]+)/i);
@@ -1415,13 +1430,17 @@ function foldedWords(value) {
 
 function editDistanceAtMost(a, b, limit) {
   if (Math.abs(a.length - b.length) > limit) return false;
+  let earlier = null;
   let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const current = [i];
     for (let j = 1; j <= b.length; j++) {
       current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      // Two swapped letters are one slip.
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) current[j] = Math.min(current[j], earlier[j - 2] + 1);
     }
-    if (Math.min(...current) > limit) return false;
+    if (Math.min(...current, ...previous) > limit) return false;
+    earlier = previous;
     previous = current;
   }
   return previous[b.length] <= limit;

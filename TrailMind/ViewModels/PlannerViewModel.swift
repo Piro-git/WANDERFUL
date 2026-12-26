@@ -402,6 +402,10 @@ final class PlannerViewModel {
         let notice: String?
         let researchContext: ResearchPlanningContext?
         var understanding: IntentUnderstanding? = nil
+        /// Where and why research began the loop somewhere else than the named area's middle.
+        var startNote: String? = nil
+        /// Offered when the user's own start makes the day long.
+        var closerStart: ResearchRouteStart? = nil
     }
 
     struct PlanningRecovery: Equatable, Sendable {
@@ -843,6 +847,12 @@ final class PlannerViewModel {
         beginUnderstanding(prompt: cleanPrompt)
     }
 
+    /// Plans the shown request again from the closer start research found.
+    func startPlanning(from start: ResearchRouteStart) {
+        guard case let .suggestionsReady(success) = state else { return }
+        startPlanning(prompt: start.prompt(success.originalPrompt, interfaceLanguage), pinnedStart: start.candidate(interfaceLanguage))
+    }
+
     func startTextRoute(prompt: String) {
         startPlanning(prompt: prompt)
     }
@@ -1215,6 +1225,7 @@ private extension PlannerViewModel {
                 throw PlannerIssue.unsupportedClarification
             }
             guard providerCandidate.semanticKind.isUsableRouteAnchor else {
+                if field == .startLocationQuery, rereadRequest(preparedAttempt, naming: providerCandidate.name) { return }
                 activeRequestID = nil
                 state = .awaitingClarification(
                     PendingClarification(
@@ -1533,6 +1544,46 @@ extension PlannerViewModel {
     static func isTrailOnly(_ place: String, in intent: AdventureIntent) -> Bool {
         guard let understanding = intent.understanding else { return false }
         return (understanding.namedTrails + understanding.trailEndpoints).contains { sameText($0, place) }
+    }
+
+    static func prompt(_ original: String, naming area: String) -> String? {
+        let area = area.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = LocationLanguageContext.normalizedWords(String(area.split(separator: ",").first ?? ""))
+        guard !name.isEmpty, !LocationLanguageContext.normalizedWords(original).contains(name) else { return nil }
+        return original.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,"))) + ", " + area
+    }
+
+    /// Whether a typed start turned out to be no place to set off from: a region, a park or
+    /// nothing the map search knows.
+    static func isOnlyAnArea(_ resolution: LocationResolution, query: String) -> Bool {
+        switch resolution {
+        case let .resolved(candidate):
+            !candidate.semanticKind.isUsableRouteAnchor
+        case let .needsClarification(clarification):
+            LocationLanguageContext.broadRegion(in: query) != nil
+                || !(clarification.candidates.first?.semanticKind.isUsableRouteAnchor ?? false)
+        case .noResults:
+            true
+        case .unavailable:
+            false
+        }
+    }
+
+    /// Says where the loop begins and why, using only what was measured.
+    static func startNote(for start: ResearchRouteStart, area: String, areaCenter: Coordinate, understanding: IntentUnderstanding?,
+                          wishesForest: Bool, language: AppLanguage) -> String {
+        let place = start.label(language), german = language == .german
+        if understanding?.mustVisitPlaces.isEmpty == false {
+            return german ? "Start: \(place). Näher am Ziel, damit die Runde eine normale Tagestour bleibt."
+                : "Start: \(place). Closer to the goal, so the loop stays a normal day out."
+        }
+        let name = area.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? area
+        let kilometers = max(1, Int((start.distance(from: areaCenter) / 1_000).rounded()))
+        let reason = wishesForest
+            ? (german ? "damit mehr von der Runde im Wald liegt" : "so more of the loop is in the woods")
+            : (german ? "damit weniger von der Runde durch den Ort führt" : "so less of the loop runs through town")
+        return german ? "Start: \(place). Etwa \(kilometers) km von \(name) entfernt, \(reason)."
+            : "Start: \(place). About \(kilometers) km from \(name), \(reason)."
     }
 
     static func sameText(_ lhs: String, _ rhs: String) -> Bool {
@@ -2564,11 +2615,12 @@ private extension PlannerViewModel {
             state = .generatingRoutes(resolved)
             stage = .routing
 
-            let researchPlanningContext = ResearchLedPlanningContext(
+            var researchPlanningContext = ResearchLedPlanningContext(
                 intent: planningIntent,
                 distanceFromProfile: profileAdaptation?.resolvedDefaults.comfortableOuting.source == .profileDefault,
                 preferencesFromProfile: profileAdaptation?.resolvedDefaults.requestedExperiences.source == .profileDefault
             )
+            if pinnedStart != nil { researchPlanningContext.startIsOpen = false }
             if researchPlanningContext.requiresConstraintClarification {
                 throw PlannerIssue.invalidIntent("Please confirm your maximum distance or time, for example ‘15 km maximum’ or ‘at most 3 hours’.")
             }
@@ -2598,9 +2650,16 @@ private extension PlannerViewModel {
                         try RouteEligibilityPolicy.validate(suggestion.route, for: .productionSuccess)
                     }
                     activeRequestID = nil
+                    var understanding = workingPrepared.intent.understanding
+                    let startNote = result.start.map {
+                        understanding?.suggestedStartInUse = $0.label(instructionLanguage)
+                        return Self.startNote(for: $0, area: planningRequest.startQuery, areaCenter: start,
+                                              understanding: understanding, wishesForest: planningRequest.desiredFeatures.contains(.forest),
+                                              language: instructionLanguage)
+                    }
                     state = .suggestionsReady(PlanningSuccess(originalPrompt: workingPrepared.originalPrompt,
                         suggestions: result.suggestions, notice: result.suggestion.route.dynamicResearchExplanation,
-                        researchContext: nil, understanding: workingPrepared.intent.understanding))
+                        researchContext: nil, understanding: understanding, startNote: startNote, closerStart: result.closerStart))
                     return
                 } catch where Self.personalTestFallsBackToStandardRouting(after: error) {
                     try ensureActive(requestID)
@@ -2868,6 +2927,8 @@ private extension PlannerViewModel {
             try await self.locationResolver.resolve(context)
         }
         try ensureActive(requestID)
+        if field == .startLocationQuery, Self.isOnlyAnArea(resolution, query: query),
+           rereadRequest(preparedAttempt, naming: query) { return nil }
 
         switch resolution {
         case let .resolved(candidate):
@@ -2906,6 +2967,19 @@ private extension PlannerViewModel {
         case .unavailable:
             throw GeocodingServiceError.unavailable
         }
+    }
+
+    /// An area is no place to start from. When the user answered the start question with one
+    /// ("Harz"), the request is read once more with that area added, so the intent step suggests
+    /// the start itself instead of the app asking a second time. Returns false when the request
+    /// already names the place, so this never repeats.
+    func rereadRequest(_ prepared: PreparedAttempt, naming area: String) -> Bool {
+        guard prepared.intent.parserSource == .remoteAI, pinnedStart == nil,
+              let prompt = Self.prompt(prepared.originalPrompt, naming: area) else { return false }
+        let attempt = PlanningAttempt(id: attemptIDProvider(), originalPrompt: prompt)
+        state = .understanding(attempt)
+        launchAttempt(id: attempt.id)
+        return true
     }
 
     func transitionToLocationClarification(
