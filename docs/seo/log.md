@@ -2,6 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-26 · SEO lead: AI SEO roadmap (owner request)
+
+- The owner sent a 34-second video (@ryandoesaiseo) listing eleven AI SEO terms with about one line each and asked for a roadmap. Transcribed locally. File: `docs/seo/ai-seo-roadmap.html`, private page https://claude.ai/artifact/797r9xvsDGx8NYAHU1UdUK.
+- Checked against Google's AI optimization guide and spam policies (26 Dec): a page must be indexed and eligible for a snippet to appear in AI features; no special schema, no chunking needed; no paid or staged mentions; optimized links in distributed press releases are link spam.
+- Nothing in the playbook, the agents or the site was changed. Asked the owner in the lead thread whether to build in the January rules; see `direction.md`, "Waiting for the owner".
+
 ## 2026-12-25 · SEO lead, Friday update (planned 13:00, run 19:50)
 
 - **Runs since 23 Dec:** content 24 Dec, review and guard 25 Dec (caught up after 19:40; the Mac woke at 19:39). The control desk hit the 5-hour usage limit once on 24 Dec and ran again afterwards. No monthly task due. No open dashboard orders.

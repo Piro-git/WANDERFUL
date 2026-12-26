@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KI-SEO-Fahrplan für Wanderful</title>
+<meta name="claude:search" content="Fahrplan in vier Etappen, der elf Begriffe aus einem Kurzvideo über KI-SEO auf die Website von Wanderful anwendet. Zeigt je Begriff, was schon da ist, was zu tun ist, wann und wer. Schwarz-weiß mit einem orangen Akzent.">
+<style>
+:root{
+  --bg:#f6f6f7; --card:#ffffff; --ink:#111113; --soft:#5c5c63; --line:#e3e3e7; --accent:#e4590c; --accent-soft:#fdeee5;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c0c0e; --card:#161619; --ink:#f4f4f5; --soft:#a2a2aa; --line:#2a2a30; --accent:#ff7a2f; --accent-soft:#2b190f; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0c0c0e; --card:#161619; --ink:#f4f4f5; --soft:#a2a2aa; --line:#2a2a30; --accent:#ff7a2f; --accent-soft:#2b190f; color-scheme:dark;}
+/* one column: verdict, 11-term overview, four stages on a time line, decision */
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);padding:32px 16px 56px}
+main{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:36px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:22px;letter-spacing:-.01em;text-wrap:balance}
+p{max-width:64ch}
+.soft{color:var(--soft)}
+header{display:flex;flex-direction:column;gap:12px}
+.overview{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;list-style:none}
+.overview li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.tag{font-size:12px;font-weight:600;white-space:nowrap;border-radius:99px;padding:2px 9px;border:1px solid var(--line);color:var(--soft)}
+.tag.have{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.tag.new{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.tag.no{text-decoration:line-through}
+.stage{border-left:2px solid var(--line);padding-left:18px;display:flex;flex-direction:column;gap:12px;position:relative}
+.stage::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--accent)}
+.stage.now::before{background:var(--accent)}
+.when{color:var(--accent);font-weight:600;font-size:14px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.step h3{font-size:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.step h3 span.term{font-weight:400;color:var(--soft);font-size:14px}
+dl{display:grid;grid-template-columns:76px 1fr;gap:4px 12px;font-size:15px}
+dt{color:var(--soft)}
+.ask{background:var(--card);border:2px solid var(--accent);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.ask ul,.src ul{padding-left:20px}
+.src{font-size:14px;color:var(--soft);display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:460px){dl{grid-template-columns:1fr;gap:0}dt{margin-top:6px;font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>KI-SEO-Fahrplan für Wanderful</h1>
+  <p>Das Video (34 Sekunden, @ryandoesaiseo) zählt elf Begriffe auf und erklärt jeden mit etwa einer Zeile. Anleitungen gibt es darin nicht. Den Fahrplan darunter habe ich selbst gebaut, abgeglichen mit unserer Website und mit den Regeln von Google.</p>
+  <p><strong>Das Wichtigste fehlt im Video:</strong> In Googles KI-Antworten kann nur eine Seite erscheinen, die bei Google aufgenommen ist. Bei uns sind das 2 von 10 (Stand 25.12.). Darum kommt das zuerst.</p>
+</header>
+
+<section aria-labelledby="h-all" style="display:flex;flex-direction:column;gap:12px">
+  <h2 id="h-all">Die elf Begriffe auf einen Blick</h2>
+  <ol class="overview">
+    <li>1 · Query Fan-Outs <span class="tag new">neu</span></li>
+    <li>2 · Schema <span class="tag have">Basis da</span></li>
+    <li>3 · Links nach außen <span class="tag have">da</span></li>
+    <li>4 · Entity Stacking <span class="tag new">neu</span></li>
+    <li>5 · Nennungen ohne Namen <span class="tag">wird gemessen</span></li>
+    <li>6 · Quellen der KI <span class="tag">angefangen</span></li>
+    <li>7 · Inhaltsnetz <span class="tag">angefangen</span></li>
+    <li>8 · Absätze <span class="tag">teilweise</span></li>
+    <li>9 · Klare Faktensätze <span class="tag new">neu</span></li>
+    <li>10 · Bestenlisten anderer <span class="tag new">neu</span></li>
+    <li>11 · Pressemitteilung streuen <span class="tag no">lassen</span></li>
+  </ol>
+</section>
+
+<section class="stage now" aria-labelledby="h-a">
+  <div><div class="when">Jetzt bis 6. Januar</div><h2 id="h-a">Erst bei Google hineinkommen</h2></div>
+  <div class="step">
+    <dl>
+      <dt>Team</dt><dd>Überarbeitete Rundwanderung korrigieren und veröffentlichen (frühestens 30.12.). Entwurf für blue News (30.12.). Am 6.1. prüfen.</dd>
+      <dt>Du</dt><dd>Die zwei Mails an Bergwelten und Skurka abschicken. Links von außen fehlen uns komplett.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="stage" aria-labelledby="h-b">
+  <div><div class="when">7. bis 31. Januar</div><h2 id="h-b">Kostenlose Regeln ins Team</h2></div>
+
+  <article class="step">
+    <h3>Die Unterfragen der KI beantworten <span class="term">1 · Query Fan-Outs</span></h3>
+    <p>Die KI zerlegt eine Frage in mehrere Suchen.</p>
+    <dl>
+      <dt>Tun</dt><dd>Zu jedem KI-Thema die Unterfragen aufschreiben und auf <em>einer</em> Seite beantworten. Keine eigene Seite je Variante, das wertet Google als Massenware.</dd>
+      <dt>Wer</dt><dd>Stichwort-Analyst, dann Autor</dd>
+    </dl>
+  </article>
+
+  <article class="step">
+    <h3>Jeder Abschnitt steht für sich <span class="term">8 · Passage Optimization</span></h3>
+    <p>Die KI zitiert einzelne Absätze.</p>
+    <dl>
+      <dt>Heute</dt><dd>Jede Seite beantwortet ihre Frage schon in den ersten Sätzen.</dd>
+      <dt>Tun</dt><dd>Dasselbe unter jeder Zwischenüberschrift. Nicht in Häppchen zerhacken, laut Google ist das unnötig.</dd>
+      <dt>Wer</dt><dd>Autor und Prüfer</dd>
+    </dl>
+  </article>
+
+  <article class="step">
+    <h3>Ein Steckbrief mit klaren Sätzen <span class="term">9 · Semantic Triples, Teil von 4</span></h3>
+    <p>Kurze Sätze nach dem Muster „wer, tut, was“, überall gleich.</p>
+    <dl>
+      <dt>Heute</dt><dd>ChatGPT verwechselt uns mit anderen Apps namens Wanderful (2 von 2 Antworten falsch, 21.12.).</dd>
+      <dt>Tun</dt><dd>Name, ein Satz was die App kann, „noch nicht veröffentlicht“, in Deutsch und Englisch.</dd>
+      <dt>Wer</dt><dd>Leitung entwirft, du gibst frei</dd>
+    </dl>
+  </article>
+
+  <article class="step">
+    <h3>Wissen, wo die KI abschreibt <span class="term">6 · Citation Seed Sites</span></h3>
+    <dl>
+      <dt>Heute</dt><dd>Erste Quellen stehen auf der Kontaktliste, zum Beispiel trekkingküche.de.</dd>
+      <dt>Tun</dt><dd>Bei der monatlichen KI-Probe jede genannte Quelle mit genauer Adresse festhalten und zuerst dort anklopfen. In Foren wie Reddit posten die Agenten weiterhin nicht.</dd>
+      <dt>Wer</dt><dd>Wächter und Outreach</dd>
+    </dl>
+  </article>
+
+  <article class="step">
+    <h3>Genannt werden, ohne dass jemand nach uns fragt <span class="term">5 · Non-Branded Mentions</span></h3>
+    <p>Das ist das eigentliche Ziel aller anderen Schritte.</p>
+    <dl>
+      <dt>Heute</dt><dd>0 von 8 KI-Antworten nennen uns (21.12.).</dd>
+      <dt>Tun</dt><dd>Jeden Monat mit denselben Fragen messen, als Nächstes am 6.1. Keine gekauften oder gestellten Nennungen.</dd>
+      <dt>Wer</dt><dd>Wächter</dd>
+    </dl>
+  </article>
+
+  <article class="step">
+    <h3>Quellen verlinken <span class="term">3 · Outbound Links</span></h3>
+    <dl>
+      <dt>Heute</dt><dd>Erledigt. Die Ratgeber verlinken unter anderem den Alpenverein, OpenStreetMap und BRouter.</dd>
+      <dt>Tun</dt><dd>Beibehalten: jede fremde Angabe bekommt ihre Quelle.</dd>
+    </dl>
+  </article>
+</section>
+
+<section class="stage" aria-labelledby="h-c">
+  <div><div class="when">Ab Februar, wenn die Seiten aufgenommen sind</div><h2 id="h-c">Ein Thema richtig rund machen</h2></div>
+
+  <article class="step">
+    <h3>Hauptseite mit Unterseiten <span class="term">7 · Semantic Content Networks</span></h3>
+    <dl>
+      <dt>Heute</dt><dd>Zwei Übersichten und drei Ratgeber je Sprache, untereinander verlinkt. Die Übersicht /ratgeber war am 20.12. sehr dünn (rund 155 Wörter).</dd>
+      <dt>Tun</dt><dd>Die Übersichten zu echten Hauptseiten über „Wandern mit KI planen“ ausbauen. Danach die Themen der Warteliste darum herum.</dd>
+      <dt>Wer</dt><dd>Autor</dd>
+    </dl>
+  </article>
+
+  <article class="step">
+    <h3>Bestenlisten finden <span class="term">10 · Third-Party Listicles</span></h3>
+    <dl>
+      <dt>Heute</dt><dd>Wir kennen keine Liste, die uns führt. Gezielt gesucht haben wir noch nicht.</dd>
+      <dt>Tun</dt><dd>Listen wie „Beste KI-Wander-Apps“ samt Autor sammeln. Anschreiben erst, wenn man die App laden kann. Keinen Platz kaufen.</dd>
+      <dt>Wer</dt><dd>Outreach</dd>
+    </dl>
+  </article>
+</section>
+
+<section class="stage" aria-labelledby="h-d">
+  <div><div class="when">Zum Start der App</div><h2 id="h-d">Überall dieselben Fakten</h2></div>
+
+  <article class="step">
+    <h3>Profile und App Store angleichen <span class="term">4 · Entity Stacking</span></h3>
+    <dl>
+      <dt>Tun</dt><dd>Steckbrief wortgleich in App Store und Profile übernehmen, Profile mit der Website verbinden. Vorher über den App-Namen entscheiden.</dd>
+      <dt>Wer</dt><dd>Du legst Konten an, das Team liefert die Texte</dd>
+    </dl>
+  </article>
+
+  <article class="step">
+    <h3>Angaben für Maschinen ergänzen <span class="term">2 · Schema</span></h3>
+    <dl>
+      <dt>Heute</dt><dd>Website, Firma und Artikel sind ausgezeichnet. Für KI-Antworten verlangt Google nichts Besonderes.</dd>
+      <dt>Tun</dt><dd>Zum Start App-Angaben und die Profil-Links ergänzen.</dd>
+      <dt>Wer</dt><dd>Autor</dd>
+    </dl>
+  </article>
+
+  <article class="step">
+    <h3>Eine eigene Ankündigung statt Massenversand <span class="term">11 · Press Syndication</span></h3>
+    <dl>
+      <dt>Lassen</dt><dd>Eine Mitteilung auf viele Nachrichtenseiten streuen. Links mit gezielt gewähltem Linktext darin zählt Google als Spam.</dd>
+      <dt>Stattdessen</dt><dd>Eine ehrliche Ankündigung an wenige passende Redaktionen, die du selbst schickst. Dazu die gefundenen Bestenlisten anschreiben.</dd>
+    </dl>
+  </article>
+</section>
+
+<section class="ask" aria-labelledby="h-ask">
+  <h2 id="h-ask">Deine Entscheidung</h2>
+  <p>Soll ich die Januar-Regeln ins Team einbauen? Empfehlung: <strong>Ja</strong>. Sie kosten nichts und ändern vor dem 6. Januar keine Seite.</p>
+  <ul>
+    <li>Unterfragen je KI-Thema</li>
+    <li>Antwort unter jeder Zwischenüberschrift</li>
+    <li>Quellen der KI genau festhalten</li>
+    <li>Steckbrief-Entwurf zur Freigabe</li>
+    <li>Ab Februar Bestenlisten sammeln</li>
+  </ul>
+  <p class="soft">Antworte im Chat mit „Ja, einbauen“ oder „Nein“.</p>
+</section>
+
+<section class="src" aria-label="Quellen">
+  <p><strong>Wortlaut im Video (Englisch):</strong> „Let's see if you really know AI SEO or if you're full of shit like everybody else. Query fan-outs, schema optimization, OBLs, entity stacking, non-branded mentions, citation seed sites, semantic content networks, passage optimization, semantic triples, third-party listicles, press syndication. Let me know in the comments if you knew everything from that list, because if you didn't, then you should follow me, because I'll teach you exactly how to learn AI SEO for the next year.“</p>
+  <p>Grundlage für die Google-Aussagen:</p>
+  <ul>
+    <li><a href="https://developers.google.com/search/docs/fundamentals/ai-optimization-guide">Google: Anleitung für KI-Funktionen in der Suche</a></li>
+    <li><a href="https://developers.google.com/search/docs/essentials/spam-policies">Google: Spam-Richtlinien</a></li>
+  </ul>
+  <p>Das gilt für Google. ChatGPT und andere können anders auswählen. Ob ein Schritt wirkt, zeigt erst unsere eigene Messung.</p>
+</section>
+</main>
+</body>
+</html>
