@@ -431,8 +431,7 @@ struct RouteDetailView: View {
             .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
         .task(id: tripStart) {
-            // A forecast for another start must not feed the weather tile or the packing list.
-            if let forecast = weatherForecast, forecast.plannedStartAt != tripStart { weatherForecast = nil }
+            if weatherForecast != nil && currentTripForecast == nil { weatherForecast = nil }
             // Keep a saved route's planned start; opening the route alone never rewrites it.
             // The pause coalesces date picker changes. Updating keeps the route's place in
             // Saved and never re-adds a route removed meanwhile.
@@ -467,7 +466,7 @@ struct RouteDetailView: View {
         .sheet(isPresented: $showsWeather) {
             detailSheet(title: copy.text("Weather", "Wetter"), isPresented: $showsWeather) {
                 if TrailMindBackendConfiguration.routeWeatherEnabled() {
-                    RouteWeatherCard(route: route, start: $tripStart, initialForecast: weatherForecast,
+                    RouteWeatherCard(route: route, start: $tripStart, initialForecast: currentTripForecast,
                                      onForecast: { weatherForecast = $0 })
                 }
             }
@@ -481,6 +480,14 @@ struct RouteDetailView: View {
             premiumAccess.recordVerifiedRouteViewed(route)
         }
         .task(id: route.path.first) { await resolveRouteTimeZone() }
+    }
+
+    // Hide an older window immediately, even before the next asynchronous refresh starts.
+    private var currentTripForecast: RouteWeather? {
+        guard let weatherForecast, weatherForecast.matchesTrip(start: tripStart, durationHours: route.durationHours) else {
+            return nil
+        }
+        return weatherForecast
     }
 
     private var routeWithTripStart: TrailRoute {
@@ -612,7 +619,7 @@ struct RouteDetailView: View {
                 RouteBeforeYouGoSection(
                     route: route, copy: copy,
                     showsWeather: TrailMindBackendConfiguration.routeWeatherEnabled(),
-                    forecast: weatherForecast,
+                    forecast: currentTripForecast,
                     conditions: currentConditions,
                     showsConditionsCheck: !route.dynamicResearchStops.isEmpty || route.localConditions != nil,
                     daylight: daylightSummary,

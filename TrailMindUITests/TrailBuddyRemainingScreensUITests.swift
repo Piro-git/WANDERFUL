@@ -51,6 +51,14 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             XCTAssertLessThanOrEqual(finish.frame.maxX, app.frame.maxX)
             XCTAssertLessThanOrEqual(finish.frame.maxY, app.frame.maxY)
             capture("weather-finish-xxxl-" + language)
+            let originalFinish = finish.label
+            let credit = app.descendants(matching: .any)["route.weather.attribution"].firstMatch
+            later.tap()
+            XCTAssertTrue(credit.waitForExistence(timeout: 8))
+            XCTAssertNotEqual(finish.label, originalFinish)
+            earlier.tap()
+            XCTAssertTrue(finish.wait(for: \.label, toEqual: originalFinish, timeout: 8))
+            XCTAssertTrue(credit.waitForExistence(timeout: 8))
             app.terminate()
         }
     }
@@ -80,8 +88,12 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
                 XCTAssertTrue(notice.waitForExistence(timeout: 5))
                 XCTAssertTrue(notice.label.contains("Google Gemini") && notice.label.contains("Tourart"), notice.label)
                 XCTAssertEqual(app.buttons["planning.permission.allow"].label, "Erlauben & Extras vorschlagen")
-                app.buttons["planning.permission.later"].tap()
-                XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+                let later = app.buttons["planning.permission.later"]
+                XCTAssertTrue(later.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                later.tap()
+                let dismissed = notice.waitForNonExistence(timeout: 8)
+                if !dismissed { capture("packing-after-not-now") }
+                XCTAssertTrue(dismissed)
                 XCTAssertTrue(suggest.isEnabled)
             }
             app.terminate()
@@ -155,9 +167,17 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             XCTAssertTrue(apple.waitForExistence(timeout: 10))
             XCTAssertTrue(apple.isHittable)
             XCTAssertTrue(later.isHittable)
+            XCTAssertGreaterThanOrEqual(later.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(later.frame.width, 44)
             XCTAssertEqual(later.label, language == "de" ? "Später" : "Later")
+            capture("account-before-skip-" + language)
             later.tap()
-            XCTAssertTrue(app.buttons["onboarding.firstRoute.later"].waitForExistence(timeout: 8))
+            let firstRoute = app.buttons["onboarding.firstRoute.later"]
+            let advanced = firstRoute.waitForExistence(timeout: 8)
+            if !advanced { capture("account-after-skip-" + language) }
+            XCTAssertTrue(advanced, language)
+            XCTAssertEqual(firstRoute.label, language == "de" ? "Erst mal umsehen" : "Look around first")
+            XCTAssertGreaterThanOrEqual(firstRoute.frame.height, 44)
             XCTAssertFalse(app.staticTexts["onboarding.account.error"].exists)
             app.terminate()
         }

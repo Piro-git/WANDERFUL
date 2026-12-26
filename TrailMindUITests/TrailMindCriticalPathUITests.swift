@@ -1872,7 +1872,16 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         if isRevealed() { return true }
 
         for _ in 0..<maximumSwipes {
-            app.swipeUp()
+            if let overlay, overlay.exists, element.exists, element.frame.intersects(app.frame),
+               element.frame.maxY > overlay.frame.minY {
+                // A full swipe can fling a partly visible row past the top on a compact iPhone.
+                let offset = min(app.frame.height * 0.4, element.frame.maxY - overlay.frame.minY + 24)
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                let end = start.withOffset(CGVector(dx: 0, dy: -offset))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+            } else {
+                app.swipeUp()
+            }
             if isRevealed() { return true }
         }
         return false

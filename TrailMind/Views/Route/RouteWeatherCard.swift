@@ -75,6 +75,7 @@ enum RouteWeatherCopy {
 /// One planned start shared by the weather card and local reports on the route detail.
 struct RouteTripStartPicker: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(TrailTheme.self) private var theme
     @Binding var start: Date?
     let now: Date
@@ -97,7 +98,7 @@ struct RouteTripStartPicker: View {
     var body: some View {
         if let start, start >= now.addingTimeInterval(-3600) {
             VStack(alignment: .leading, spacing: 10) {
-                DatePicker(
+                let picker = DatePicker(
                     text("Start"),
                     selection: Binding(get: { start }, set: { self.start = $0 }),
                     in: min(start, now)...,
@@ -105,6 +106,16 @@ struct RouteTripStartPicker: View {
                 )
                 .font(.subheadline.weight(.semibold))
                 .accessibilityIdentifier("route.tripStart.date")
+                if dynamicTypeSize.isAccessibilitySize {
+                    // The native date can fill the row. Keep the visual title together
+                    // and let the picker retain its own accessibility label.
+                    Text(text("Start"))
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityHidden(true)
+                    picker.labelsHidden()
+                } else {
+                    picker
+                }
 
                 if let durationHours, durationHours > 0 {
                     let finish = start.addingTimeInterval(durationHours * 3600)
@@ -331,7 +342,8 @@ struct RouteWeatherCard: View {
             VStack(alignment: .leading, spacing: 14) {
                 startPickerCard(at: context.date)
                 if let start, start >= context.date.addingTimeInterval(-3600) {
-                    if let forecast, forecast.plannedStartAt == start, forecast.displaySource(at: context.date) != nil,
+                    if let forecast, forecast.matchesTrip(start: start, durationHours: route.durationHours),
+                       forecast.displaySource(at: context.date) != nil,
                        let outlook = forecast.outlook {
                         summary(forecast, outlook: outlook)
                     } else {
@@ -341,11 +353,12 @@ struct RouteWeatherCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .task(id: FetchKey(start: start, refreshes: refreshes)) { await load() }
+        .task(id: FetchKey(start: start, durationHours: route.durationHours, refreshes: refreshes)) { await load() }
     }
 
     private struct FetchKey: Equatable {
         let start: Date?
+        let durationHours: Double
         let refreshes: Int
     }
 
@@ -370,7 +383,8 @@ struct RouteWeatherCard: View {
     /// Loads automatically once a start is chosen; a short pause lets the date picker settle.
     private func load() async {
         guard let start else { loading = false; onForecast(nil); return }
-        if let forecast, forecast.plannedStartAt == start, forecast.displaySource(at: .now) != nil {
+        if let forecast, forecast.matchesTrip(start: start, durationHours: route.durationHours),
+           forecast.displaySource(at: .now) != nil {
             loading = false; onForecast(forecast); return
         }
         loading = true; failed = false; onForecast(nil)
@@ -378,7 +392,8 @@ struct RouteWeatherCard: View {
             try await Task.sleep(for: .milliseconds(600))
             let value = try await client.forecast(route: route, start: start)
             try Task.checkCancellation()
-            guard value.state != .available || value.source != nil else {
+            guard value.state != .available ||
+                    (value.source != nil && value.matchesTrip(start: start, durationHours: route.durationHours)) else {
                 failed = true
                 loading = false
                 return
@@ -394,7 +409,7 @@ struct RouteWeatherCard: View {
     private func statusCard(at now: Date) -> some View {
         let message: String? = if loading { text("Checking the forecast for three points along the route…") }
             else if failed { text("Weather could not be loaded. Check your connection and try again; your route is unchanged.") }
-            else if let forecast, forecast.plannedStartAt == start {
+            else if let forecast, forecast.matchesTrip(start: start, durationHours: route.durationHours) {
                 switch forecast.state {
                 case .available: text("This forecast is out of date.")
                 case .outsideHorizon: text("This start is outside the available forecast. Forecasts reach about ten days ahead; check again closer to departure.")
