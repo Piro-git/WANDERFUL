@@ -37,17 +37,24 @@ def check_image(path, size, seen):
     return None
 
 
-def check_folder(root, full_plan=False):
+def check_folder(root, full_plan=False, *, notes=None):
     failures = []
     count = 0
+    if root.is_symlink():
+        return 0, ["choose the original screenshot folder instead of a link"]
     for locale in ("en-US", "de-DE"):
         for size in ((1206, 2622), (1320, 2868)):
             label = f"{locale}/{size[0]}x{size[1]}"
             folder = root / label
-            if not full_plan and size[0] == 1320 and not folder.exists():
+            if (root / locale).is_symlink() or folder.is_symlink():
+                failures.append(f"{label} linked folder")
                 continue
-            if (root / locale).is_symlink() or folder.is_symlink() or not folder.is_dir():
-                failures.append(f"{label} missing or linked folder")
+            if not full_plan and size[0] == 1320 and not folder.exists():
+                if notes is not None:
+                    notes.append(f"{label} missing. Check the large iPhone display slot in App Store Connect.")
+                continue
+            if not folder.is_dir():
+                failures.append(f"{label} missing folder")
                 continue
             files = sorted(p for p in folder.iterdir() if not p.name.startswith("."))
             if len(files) not in ((8,) if full_plan else range(1, 11)):
@@ -72,12 +79,15 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--full-plan", action="store_true", help="Require all four sets of eight")
     args = parser.parse_args()
+    notes = []
     try:
-        count, issues = check_folder(args.root, args.full_plan)
+        count, issues = check_folder(args.root, args.full_plan, notes=notes)
     except (ImportError, AttributeError):
         parser.error("Use a current Pillow release with Image.has_transparency_data")
     except OSError:
         parser.error("Cannot read the screenshot folders")
+    for note in notes:
+        print("NOTE", note)
     for issue in issues:
         print("FAIL", issue)
     print(f"Checked {count} local image files. {len(issues)} issues. Manual content review remains required.")

@@ -70,5 +70,12 @@ Dienstleister anfallen. Die Spalten `final_*` erst nach dem Abgleich mit dem
 Datenschutzbericht des signierten Archivs und den tatsächlich genutzten Diensten
 ausfüllen. Unter `evidence` reichen kurze Verweise ohne persönliche Daten.
 
+Für die Bilder empfiehlt sich je Sprache das Hochformat **1206 × 2622**
+und **1320 × 2868**. So sind das mittlere und das große Display aus
+[Apples Größenübersicht](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+abgedeckt. Die 32 Zeilen im Plan ergeben sich aus acht Vorschlägen in zwei
+Größen und zwei Sprachen. Vor dem Hochladen die aktuellen Pflichtfelder in
+App Store Connect prüfen.
+
 Die ausführliche Prüfreihenfolge steht in `APP_STORE_SUBMISSION_V1.md`,
 Abschnitte 8 bis 10. Das ausgefüllte Testprotokoll bleibt privat.
