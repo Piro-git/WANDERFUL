@@ -1,11 +1,12 @@
 # Wanderful V1 routing integration
 
-- Branch `codex/app-store-v1-routing` on `codex/app-store-v1-readiness`. Draft, 2026-12-26.
+- Branch `codex/app-store-v1-routing` on `codex/app-store-v1-readiness`. Draft, 2026-12-29.
 - This is a separate, optional release candidate for the existing hiking stack. No deployment, hosting, database change or provider selection.
 
 ## Completed and decisions
 
 - Merged the hiking work through phase 40 (`83a2383`). Kept the new onboarding and version 3 planning consent with all potential routing recipients. The integration leaves the existing GitHub schedules unchanged.
+- The parent now includes the phase 41 multi-day fix and its regression test (`0bd669b`), plus localized support, updated test prices and the compact keyboard changes. Phases 42–44 remain on their own branches. This review does not select new trip lengths or start points.
 - GraphHopper remains the default. The strict offline submission check flags any path calculator different from the one named in the public policies and App Review notes. Private experiments can still exercise other providers.
 - The new client sends `hiking_providers` and, for multi-day hikes, `six_trip_stops`. Roll out the compatible server before distributing this client. Test upgrades from older apps and permission renewal.
 

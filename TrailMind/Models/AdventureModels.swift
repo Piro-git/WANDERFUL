@@ -681,8 +681,10 @@ struct RoutePlanningRequest: Hashable, Sendable {
 
     /// Fixed endpoints define the trip when the user has not requested a size.
     /// Inferred/model/profile targets must not reject the real route between them.
+    /// A trip over several days has fixed endpoints too, and the profile's comfortable
+    /// outing is one day, never the length of the whole trip.
     mutating func retainExplicitEndpointTargets(comfortWasSpecified: Bool) {
-        guard routeType == .pointToPoint, !comfortWasSpecified else { return }
+        guard routeType != .loop, !comfortWasSpecified else { return }
         let startAt = plannedStartAt
         self = Self(routeType: routeType, startQuery: startQuery, endQuery: endQuery,
                     activityType: activityType, graphHopperProfile: graphHopperProfile,

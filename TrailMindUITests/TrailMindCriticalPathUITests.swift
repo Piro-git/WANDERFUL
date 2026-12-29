@@ -542,6 +542,32 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testExampleKeyboardMovesToDestinationAndFinishesWithoutGivingConsent() {
+        let app = launch(.core, language: "de")
+        let example = app.buttons["home.example.pointToPoint"]
+        XCTAssertTrue(example.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntilHittable(example, in: app))
+        let start = app.textFields["home.example.start"]
+        XCTAssertTrue(tap(example, until: start, timeout: 8))
+        start.tap()
+        start.typeText("Ilsenburg")
+        let destination = app.textFields["home.example.destination"]
+        XCTAssertTrue(destination.wait(for: \.isHittable, toEqual: true, timeout: 5),
+                      "The consent area must leave the destination reachable above the keyboard.")
+
+        // Next moves focus without another tap. Done must never authorize the request.
+        start.typeText("\n")
+        destination.typeText("Thale")
+        XCTAssertEqual(destination.value as? String, "Thale")
+        captureScreen(named: "example-destination-keyboard-de")
+        destination.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["home.example.submit"].isEnabled)
+        XCTAssertTrue(element("home.example.disclosure", in: app).label.contains("mindestens 18"))
+        XCTAssertFalse(element("planning.suggestions", in: app).exists)
+    }
+
+    @MainActor
     func testGermanExampleConsentAtLargestTextSize() {
         let app = launch(.core, language: "de", extraArguments: ["--trailmind-ui-accessibility-xxxl"])
         tapHomeExample(
