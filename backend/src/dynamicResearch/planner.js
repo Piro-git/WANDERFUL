@@ -3,7 +3,7 @@ import {highlightSequences} from './highlightSequences.js';
 import {withoutAssumedLength} from './loopLength.js';
 import {COMFORT,comfortableEffort,comfortableReach,committedStops,fewestStops,openTripLength,outline,shorterTrip,tripEffort} from './tripComfort.js';
 import {hikingOverlap,retraceProbes,retraceDetour} from './hikingRetrace.js';
-import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
+import {highlightLimit,nearbyHighlights,showsTrailHighlights} from './nearbyHighlights.js';
 import {knownLanguages} from './knownHighlights.js';
 import {hikingTrip,tripDiscovery,corridorOptions,stopLimit,tripReachMeters,PATH_WINDING} from './hikingTrip.js';
 import {mappedAccessModelContext} from './modelAccessView.js';
@@ -1718,7 +1718,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 selected.length<highlightLimit(measured.statistics.distanceMeters,trip?.days)) {
                 reserve('toolCalls');
                 try {
-                  const extra=await perform(signal=>deps.highlightLookup(measured.path.points.coordinates,{signal}),'evidence',1000);
+                  const extra=await perform(signal=>deps.highlightLookup(measured.path.points.coordinates,{signal,wide:showsTrailHighlights(request)}),'evidence',1000);
                   if(Array.isArray(extra))additionalHighlights=extra.filter(p=>p&&!places.has(p.id));
                 } catch {active();}
               }
@@ -1736,7 +1736,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               active();
               const worth=(share,asked)=>share>=(asked?0:0.1)?share:null;
               const surroundings={forest:worth(around?.forest??hike.forestShare,forestRequested),water:worth(around?.water,wish.water)};
-              applySurroundings(guideFacts,{...surroundings,waterWished:wish.water&&!wish.habit});
+              applySurroundings(guideFacts,{...surroundings,waterWished:wish.water&&!wish.habit,stretches:around?.stretches});
               let narration=null;
               if(guideFacts&&typeof deps.narrateGuide==='function'&&!deps.callBudget&&deadlineAt-now()>GUIDE_LIMITS.narrationReserveMs) {
                 at('planner_guide_story',call.name);
@@ -1756,7 +1756,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               }
               const told=finalGuide(guideFacts,narration,selected,coverage,measured),towns=await townsRun;
               active();
-              return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),...towns,
+              return {...measured,...highlightsFor(measured,sourcedPlaces),...(showsTrailHighlights(request)&&around?.stretches?.length?{stretches:around.stretches}:{}),
+                routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),...towns,
                 ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,forestShare:surroundings.forest,waterShare:surroundings.water,guide:told?.guide??null})}:{}),
                 ...(told?{guide:told.guide}:{}),
                 wishCoverage:publicWishCoverage(coverage),

@@ -6,7 +6,8 @@ import {BIKE_TYPES} from '../routing/cycling/bikeType.js';
 // six_trip_stops: a hike over several days may come back with up to six stops instead of three.
 // open_loop_length: a loop to a named place may be longer than the length the app assumed.
 // open_start: the user named only an area, so the loop may begin at another place in it.
-export const CLIENT_FEATURES=Object.freeze(['bike_stop_approach','stop_free_loop','hiking_providers','six_trip_stops','open_loop_length','open_start']);
+// trail_highlights: shows the longest parts in the woods and by the water, and mapped places up to 300 m beside the way.
+export const CLIENT_FEATURES=Object.freeze(['bike_stop_approach','stop_free_loop','hiking_providers','six_trip_stops','open_loop_length','open_start','trail_highlights']);
 const fail=()=>{throw Object.assign(new TypeError('invalid_request'),{code:'invalid_request'});};
 function fields(value,required,optional=[]) {
   if(!value||typeof value!=='object'||Array.isArray(value)||required.some(k=>!Object.hasOwn(value,k))||Object.keys(value).some(k=>![...required,...optional].includes(k)))fail();
@@ -59,7 +60,7 @@ export function validateDynamicRequest(body) {
   fields(body.intent,['activityType','routeType','targetDistanceKm','difficulty'],['bikeType','bikeAssist']);
   if(!['hiking','trailRunning','biking'].includes(body.intent.activityType)||!['loop','pointToPoint'].includes(body.intent.routeType)||
     ![null,'easy','moderate','hard'].includes(body.intent.difficulty))fail();
-  const hikingFeatures=['hiking_providers','six_trip_stops','open_loop_length','open_start'];
+  const hikingFeatures=['hiking_providers','six_trip_stops','open_loop_length','open_start','trail_highlights'];
   if(body.clientFeatures?.some(x=>hikingFeatures.includes(x)) &&
      (body.intent.activityType!=='hiking' || body.clientFeatures.some(x=>!hikingFeatures.includes(x))))fail();
   if(body.clientFeatures?.some(x=>['open_loop_length','open_start'].includes(x))&&body.intent.routeType!=='loop')fail();

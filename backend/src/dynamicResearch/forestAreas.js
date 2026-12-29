@@ -3,6 +3,7 @@ import {ACCESS_LIMITS} from './access.js';
 import {pathProfile} from './wishCoverage.js';
 
 const SAMPLES=24,SURROUNDINGS_SAMPLES=1000;
+export const STRETCHES=Object.freeze({gapMeters:150,minimumMeters:400,perKind:3});
 
 // The centre of a distance interval is a map query location only, never a via point.
 export function pointAt({points,along},meters) {
@@ -31,6 +32,22 @@ function query(keys) {
       type+'.a["landuse"="forest"]["area"!="no"];'+type+'.a["natural"="wood"]["area"!="no"];').join('')+');out count;').join('');
 }
 
+// The longest unbroken parts of a route inside sampled woods or beside sampled
+// water, in the order they are walked. A clearing or a bridge of up to
+// `gapMeters` does not end one. Shorter parts are left out, never lengthened.
+export function longestStretches(marks,length) {
+  const step=length/marks.length,runs=[];
+  for(const [i,mark] of marks.entries()) {
+    if(!mark)continue;
+    const last=runs.at(-1);
+    if(last&&(i-last.to)*step<=STRETCHES.gapMeters)last.to=i+1;
+    else runs.push({from:i,to:i+1});
+  }
+  return runs.filter(r=>(r.to-r.from)*step>=STRETCHES.minimumMeters)
+    .sort((a,b)=>(b.to-b.from)-(a.to-a.from)).slice(0,STRETCHES.perKind).sort((a,b)=>a.from-b.from)
+    .map(r=>({fromMeters:Math.round(r.from*step),toMeters:Math.round(r.to*step)}));
+}
+
 // Shares of a measured route in mapped woodland and beside mapped water, for the
 // user to read. Published tiles only, so the samples can be close together. Each
 // share is null when its map cannot answer for the whole route.
@@ -39,9 +56,13 @@ export function createSurroundingsLookup({woods,water,now=Date.now}) {
   return async(path,{signal}={})=>{
     const group=samples(path,50);
     if(!group||group.length>SURROUNDINGS_SAMPLES)return null;
-    const [forest,waterside]=await Promise.all([woods,water].map(read=>read?.([group],now,signal).catch(()=>null)));
+    const answers=await Promise.all([woods,water].map(read=>read?.([group],now,signal,{marks:true}).catch(()=>null)));
     signal?.throwIfAborted();
-    return {forest:forest?.[0]??null,water:waterside?.[0]??null};
+    const [forest,waterside]=answers.map(a=>a?.[0]??null),length=pathProfile(path.points.coordinates).along.at(-1);
+    const share=marks=>marks&&marks.filter(Boolean).length/marks.length;
+    return {forest:share(forest),water:share(waterside),
+      stretches:[['forest',forest],['water',waterside]].flatMap(([kind,marks])=>marks?longestStretches(marks,length).map(s=>({kind,...s})):[])
+        .sort((a,b)=>a.fromMeters-b.fromMeters)};
   };
 }
 
