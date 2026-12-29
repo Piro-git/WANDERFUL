@@ -35,7 +35,7 @@
  "agents": {
   "guard": "Weiter 2 von 10 Seiten bei Google, zuletzt keine Suchanzeigen. Keine Strafe, Technik in Ordnung.",
   "keywords": "Neues Thema: mehrtägige Touren mit KI. Zuerst danach: KI-Route als GPX aufs Handy.",
-  "content": "Rundwanderungs-Artikel repariert: Jetzt steht drin, wann man im Winter spätestens los muss.",
+  "content": "Sackgasse im Rundwanderungs-Artikel behoben. Er wird noch einmal geprüft.",
   "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
   "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
   "lead": "Die Steuerung hing seit Samstag und läuft wieder. Verpasste Läufe stehen noch aus."
@@ -47,7 +47,7 @@
   },
   "138": {
    "title": "Rundwanderung: späteste Startzeit",
-   "note": "Die Sackgasse ist noch nicht behoben. Frühestens am 1. Januar live."
+   "note": "Sackgasse behoben, wird noch einmal geprüft. Frühestens am 1. Januar live."
   }
  },
  "queue": [
@@ -168,6 +168,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-29T13:25:30Z",
+   "agent": "content",
+   "text": "Rundwanderungs-Artikel korrigiert: Sackgasse entfernt, alle Zeiten neu berechnet."
+  },
+  {
    "at": "2026-12-29T13:17:02Z",
    "agent": "keywords",
    "text": "Neues Thema gefunden: mehrtägige Wandertouren mit KI planen und jede Etappe nachprüfen."
@@ -201,11 +206,6 @@
    "at": "2026-12-24T11:50:41Z",
    "agent": "content",
    "text": "Rundwanderung repariert: neue Tabelle zeigt, wann man im Winter spätestens los muss."
-  },
-  {
-   "at": "2026-12-23T18:50:36Z",
-   "agent": "outreach",
-   "text": "Drei neue Kontakte gefunden, darunter ein Schweizer Nachrichtenportal mit frischem Artikel zu KI-Routen."
   }
  ]
 }

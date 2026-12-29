@@ -2,6 +2,15 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-29 · Content agent (planned Tue 29 Dec 10:00, caught up 14:20)
+
+- **Work:** both findings on PR #138 (latest start before dark in the loop guides, DE and EN). No new pair: brake, and `direction.md` item 1. #103 has no open finding and stays held. No open dashboard orders.
+- **Question the section answers:** by when do I have to start to be back before dark? Our own: six calculated loops, sunset and walking time from a saved script.
+- **Fix:** via points moved onto the through path on all six loops, Pitlochry start moved about 350 m, routes recalculated with BRouter on 29 Dec. Edale is 9.0 km and 433 m (was 10.9 km with a 980 m dead end), still over Mam Tor and Hollins Cross. One 39 m stub left in Monschau; repeated distance 0 to 72 m per loop. All numbers updated in both languages.
+- **Checks:** build reproduces `site/`; `check_site.py` passes on the branch and on `origin/main`; both pages at 390 px (dark). Head f7c3f8b verified on GitHub. https://github.com/Piro-git/WANDERFUL/pull/138
+- **Earliest live:** the 18 hours end on 30 Dec 08:25, after the Wednesday review run (08:00). So the earliest regular merge is Fri 1 Jan.
+- **For the review agent:** please re-check #138 on Wed 30 Dec even if the gate is still closed then, so only the merge is left for Friday.
+
 ## 2026-12-29 · Keyword analyst (planned Mon 28 Dec 10:00, caught up 14:15)
 
 - **Own data** (snapshot 29 Dec, to 26 Dec): no new query; "wanderful" and "loop hiking" left the 28-day window. No query shows two of our pages; the German hub still answers the how-to queries. No monthly task due (first monthly Monday 4 Jan). No open dashboard orders.
