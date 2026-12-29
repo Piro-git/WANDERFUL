@@ -24,6 +24,8 @@ Branch `codex/hiking-routing-phase46`, stacked on Phase 45 (PR #147). Backend an
 
 **Last try** (`applicationSelection.js`, `planner.js`, `composition.js`)
 - When the planning model fails or its choices all fail, the application now measures its own loop past a wished place near the start (about 15 % of the length away). The way back over the mapped paths fills up the length. The answer says that Wanderful chose the stops itself.
+- When the reviewer asks for a better match and no route is left, such a loop also replaces the reviewed route if it answers more of the wishes. Found on the Mac: 10 km from Lüneburg with a view came back without any viewpoint.
+- Woods, water and places along the way now come with every kind of answer. The route before an unfinished revision and the application's own route lacked them.
 - On by default for hikes on openrouteservice only, with two extra routes for each of at most two proposals. `DYNAMIC_RESEARCH_APPLICATION_FALLBACK=disabled` turns it off. All other providers and activities are unchanged.
 
 **The backend must be live before this app.** An older backend rejects `trail_highlights`, and the app sends it for every hike.
@@ -49,9 +51,10 @@ Four deliberately bad choices from Ilsenburg (Hermannsklippe, Rabenklippen, Renn
 ## Checks
 
 - `npm run build`: 639 files, no failure.
-- `npm test`: 2,884 tests, 2,865 passed, 18 skipped, 1 failed. `Phase 1 V2 committed-range diff-check evidence` also fails on `main`.
+- `npm test`: 2,886 tests, 2,867 passed, 18 skipped, 1 failed. `Phase 1 V2 committed-range diff-check evidence` also fails on `main`.
 - `routeAcceptance.test.js`: 10 passed. `configure-research-app.js --check`: verified.
 - iOS: 241 unit tests of the affected classes and the 5 UI tests of `ResearchRouteVariantsUITests` passed. Both sections were looked at in light, dark, English and the largest text size, drawn from the owner's tour.
+- The personal phone build succeeds and is installed on the owner's phone. The owner has not judged it yet.
 - Not run: the other iOS tests, a Release build.
 
 ## Open
