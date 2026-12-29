@@ -1,13 +1,14 @@
-import {woodlandArchive} from './junctionArchive.js';
+import {watersideArchive,woodlandArchive} from './junctionArchive.js';
 
 const SIDE=500,ROW=63,PLANE=SIDE*ROW,COLUMNS=7200;
 
-// Sampled woodland from published map tiles. A tile holds one bit per 0.0001
+// Sampled woodland or waterside from published map tiles. A tile holds one bit per 0.0001
 // degree, the precision route samples are rounded to, and a second plane for
 // points the source could not answer. A missing tile, an uncovered point or an
 // incomplete area returns null. It is never reported as "no woodland".
-export function woodlandTiles(options) {
-  const read=woodlandArchive(options);
+export const woodlandTiles=options=>sampled(woodlandArchive(options));
+export const watersideTiles=options=>sampled(watersideArchive(options));
+function sampled(read) {
   if(!read)return undefined;
   return async(groups,_now,signal)=>{
     const points=groups.map(group=>group.map(key=>{

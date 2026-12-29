@@ -2,7 +2,7 @@ import {connectedTurns,loopRanks,loopNetworks} from './loopTopology.js';
 import {plausibleLoop,walkGraphs,walkingLoops} from './walkingLoops.js';
 import {automaticSacLimit,wantsGentle} from './pathDifficulty.js';
 import {distanceMeters,validCoordinate} from './places.js';
-import {promptLanguage,requestedWishKinds,routeApproach,sameName} from './wishCoverage.js';
+import {promptLanguage,requestedWishKinds,routeApproach,sameName,withoutProfileWishes} from './wishCoverage.js';
 import {measuredPavedShare,measuredWayShares} from './wayShares.js';
 import {createDynamicItineraryRouter,prefersNaturalSurface,prefersTrailWays,routingTargetForPlace} from './routing.js';
 import {LEG_REPAIR,LOOP_EXTENSION,chooseLegAlternative,chooseLoopExtension,extensionDistance,legBoundaries,responseOf,weakestLeg} from './legRepair.js';
@@ -131,8 +131,18 @@ export function allowsJunctionLoop(request) {
   return request.allowJunctionLoop===true&&intent.activityType==='hiking'&&intent.routeType==='loop'&&
     Number.isFinite(intent.targetDistanceKm)&&intent.targetDistanceKm>=2&&intent.targetDistanceKm<=20&&
     prefersTrailWays(request)&&!!understanding&&!understanding.mustVisitPlaces?.length&&!understanding.namedTrails?.length&&
-    !understanding.requiredWishKinds?.length&&!requestedWishKinds(request).length;
+    !understanding.requiredWishKinds?.length&&!requestedWishKinds(withoutProfileWishes(request)).length;
 }
+
+// The woods and the water are surroundings, not places. The way itself can answer them.
+export function loopWish(request) {
+  const named=pattern=>[request.preferences?.desiredFeatures,request.understanding?.wishes].map(list=>(list??[]).some(f=>pattern.test(String(f).trim())));
+  const [forest,water]=[named(/^(forest|wald)$/i),named(/^(water|wasser)$/i)];
+  const saved=request.preferences?.preferenceOrigin==='saved_profile';
+  return {forest:forest.includes(true),water:water.includes(true),habit:saved&&!forest[1]&&!water[1],kinds:saved?requestedWishKinds(request):[]};
+}
+// A loop that keeps too little to the water does not answer a wish for it.
+export const WATER_LOOP_SHARE=0.15;
 
 // A loop without named stops needs two independent turns. Keep a bounded
 // sample across directions before scoring pairs, even in a dense path network.
@@ -141,7 +151,8 @@ export function junctionCircuits(request,allPlaces,history=[]) {
   const target=request.intent.targetDistanceKm*1000;
   if(!allowsJunctionLoop(request))return [];
   const settled=allPlaces.filter(settledTurn),shapingPlaces=settled.length>1?settled:allPlaces;
-  const walked=mappedLoops(request,shapingPlaces,target,history);
+  const wish=loopWish(request),walked=mappedLoops(request,shapingPlaces,target,history,wish);
+  if(wish.water&&!wish.habit)return walked.filter(loop=>loop.water>=WATER_LOOP_SHARE);
   if(walked.length===CIRCUIT_LIMITS.candidates)return walked;
   // Without a usable walking network, or beyond its few options, estimate from
   // the distribution of junctions as before.
@@ -158,11 +169,10 @@ function settledTurn(p) {
 }
 const plainWalk=request=>!wantsGentle(request)&&!request.preferences?.avoidFeatures?.length&&
   !request.constraints?.hardAvoidances?.length&&!request.understanding?.companions?.length;
-function mappedLoops(request,places,target,history) {
-  return walkingLoops({anchor:request.anchor,target,places,history,gentle:!plainWalk(request),maximumSac:plainWalk(request)?automaticSacLimit(request):1,
-    maximum:(request.constraints?.maximumDistanceKm??Infinity)*1000,
-    forest:[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])].some(f=>/^(forest|wald)$/i.test(String(f).trim()))
-  }).map(({stops,pins})=>({stops,key:keyOf(stops),shaped:true,pins}));
+function mappedLoops(request,places,target,history,wish) {
+  return walkingLoops({anchor:request.anchor,target,places,history,wish,gentle:!plainWalk(request),maximumSac:plainWalk(request)?automaticSacLimit(request):1,
+    maximum:(request.constraints?.maximumDistanceKm??Infinity)*1000
+  }).map(({stops,pins,water})=>({stops,key:keyOf(stops),shaped:true,pins,water}));
 }
 function estimatedCircuits(request,shapingPlaces,target,history) {
   const {anchor}=request;

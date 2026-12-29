@@ -32,6 +32,10 @@ export function requestedWishKinds(request) {
   const hasWaterfallWish=Array.isArray(restated)&&restated.some(wish=>typeof wish==='string'&&LEGACY_WATERFALL_WISHES.has(wish.trim().toLowerCase()));
   return [...new Set([...explicit,...legacy,...(hasWaterfallWish?['waterfall']:[])].filter(k=>KINDS.has(k)))].slice(0,WISH_COVERAGE_LIMITS.kinds);
 }
+// The saved profile tells what someone usually likes. It may shape a walk. Unlike a
+// wish for this walk, it never forces a place into it.
+export const withoutProfileWishes=request=>request?.preferences?.preferenceOrigin==='saved_profile'
+  ?{...request,preferences:{...request.preferences,desiredFeatures:[]}}:request;
 // Kinds the user stated as a requirement: a marked subset of the wished kinds.
 export function requiredWishKinds(request) {
   const wished=new Set(requestedWishKinds(request));

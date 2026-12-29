@@ -2,7 +2,7 @@ import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {ACCESS_LIMITS} from './access.js';
 import {pathProfile} from './wishCoverage.js';
 
-const SAMPLES=24;
+const SAMPLES=24,SURROUNDINGS_SAMPLES=1000;
 
 // The centre of a distance interval is a map query location only, never a via point.
 export function pointAt({points,along},meters) {
@@ -13,11 +13,12 @@ export function pointAt({points,along},meters) {
     longitude:((a.longitude+delta*fraction+540)%360)-180};
 }
 
-function samples(path) {
+function samples(path,every) {
   const profile=pathProfile(path?.points?.coordinates),length=profile?.along.at(-1);
   if(!(length>0))return null;
-  return Array.from({length:SAMPLES},(_,i)=>{
-    const point=pointAt(profile,length*(i+0.5)/SAMPLES);
+  const count=every?Math.ceil(length/every):SAMPLES;
+  return Array.from({length:count},(_,i)=>{
+    const point=pointAt(profile,length*(i+0.5)/count);
     return point.latitude.toFixed(4)+','+point.longitude.toFixed(4);
   });
 }
@@ -30,10 +31,24 @@ function query(keys) {
       type+'.a["landuse"="forest"]["area"!="no"];'+type+'.a["natural"="wood"]["area"!="no"];').join('')+');out count;').join('');
 }
 
+// Shares of a measured route in mapped woodland and beside mapped water, for the
+// user to read. Published tiles only, so the samples can be close together. Each
+// share is null when its map cannot answer for the whole route.
+export function createSurroundingsLookup({woods,water,now=Date.now}) {
+  if(!woods&&!water)return undefined;
+  return async(path,{signal}={})=>{
+    const group=samples(path,50);
+    if(!group||group.length>SURROUNDINGS_SAMPLES)return null;
+    const [forest,waterside]=await Promise.all([woods,water].map(read=>read?.([group],now,signal).catch(()=>null)));
+    signal?.throwIfAborted();
+    return {forest:forest?.[0]??null,water:waterside?.[0]??null};
+  };
+}
+
 export function createForestLookup({fetchImpl,userAgent,now=Date.now,snapshots=[]}) {
   return async(paths,{signal,localOnly=false}={})=>{
     if(!Array.isArray(paths)||!paths.length||paths.length>2)return null;
-    const groups=paths.map(samples);
+    const groups=paths.map(path=>samples(path));
     if(groups.includes(null))return null;
     for(const snapshot of snapshots) {
       try {

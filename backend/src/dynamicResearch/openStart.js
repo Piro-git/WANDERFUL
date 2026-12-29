@@ -130,7 +130,7 @@ export function createStartChooser({fetchImpl=globalThis.fetch,userAgent,woods,w
   async function loopFrom(request,anchor,signal) {
     const kilometers=Math.min(20,Math.max(2,request.intent.targetDistanceKm??10));
     const routingTargets=await junctions({anchor,targetDistanceKm:kilometers},{signal}).catch(error=>{signal.throwIfAborted();return [];});
-    const loops=walkingLoops({anchor,target:kilometers*1000,places:circuitShapingPlaces([{access:{routingTargets}}],'hiking'),forest:true,quick:true,
+    const loops=walkingLoops({anchor,target:kilometers*1000,places:circuitShapingPlaces([{access:{routingTargets}}],'hiking'),wish:{forest:true},quick:true,
       maximum:(request.constraints?.maximumDistanceKm??Infinity)*1000,gentle:wantsGentle(request),maximumSac:automaticSacLimit(request)});
     return loops.map(({wood,street,road,repeat})=>({wood,cost:1-wood+street+road+2*repeat,
       good:wood>=OPEN_START.goodWood&&street+road<=OPEN_START.goodStreets})).sort((a,b)=>a.cost-b.cost)[0]??null;
