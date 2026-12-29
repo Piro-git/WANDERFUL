@@ -4,7 +4,7 @@ import {parseKnownHighlights} from './knownHighlights.js';
 import {automaticSacLimit,wantsGentle} from './pathDifficulty.js';
 import {distanceMeters,safeLabel,validCoordinate} from './places.js';
 import {ROAD,STREET,WALKWAY,STEPS,joinNetwork,reach,walkGraph,walkingLoops} from './walkingLoops.js';
-import {sameName} from './wishCoverage.js';
+import {sameName,surroundingWish} from './wishCoverage.js';
 import {explicitDeparture} from '../parseIntent.js';
 
 // Where a loop begins when the user named only an area ("near Lüneburg", "in the
@@ -25,7 +25,7 @@ export const OPEN_START=Object.freeze({feature:'open_start',radiusMeters:6000,gr
 export const opensStart=request=>request.clientFeatures?.includes(OPEN_START.feature)===true&&
   request.intent.activityType==='hiking'&&request.intent.routeType==='loop';
 const wantsForest=request=>[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])]
-  .some(f=>/^(forest|wald)$/i.test(String(f).trim()));
+  .some(f=>surroundingWish(f)==='forest');
 // Without any other wish a walk "near" a town is meant for the country around it.
 const wantsNature=request=>!request.understanding?.wishKinds?.length&&!request.understanding?.wishes?.length&&
   !request.preferences?.desiredFeatures?.length;
@@ -130,7 +130,7 @@ export function createStartChooser({fetchImpl=globalThis.fetch,userAgent,woods,w
   async function loopFrom(request,anchor,signal) {
     const kilometers=Math.min(20,Math.max(2,request.intent.targetDistanceKm??10));
     const routingTargets=await junctions({anchor,targetDistanceKm:kilometers},{signal}).catch(error=>{signal.throwIfAborted();return [];});
-    const loops=walkingLoops({anchor,target:kilometers*1000,places:circuitShapingPlaces([{access:{routingTargets}}],'hiking'),forest:true,quick:true,
+    const loops=walkingLoops({anchor,target:kilometers*1000,places:circuitShapingPlaces([{access:{routingTargets}}],'hiking'),wish:{forest:true},quick:true,
       maximum:(request.constraints?.maximumDistanceKm??Infinity)*1000,gentle:wantsGentle(request),maximumSac:automaticSacLimit(request)});
     return loops.map(({wood,street,road,repeat})=>({wood,cost:1-wood+street+road+2*repeat,
       good:wood>=OPEN_START.goodWood&&street+road<=OPEN_START.goodStreets})).sort((a,b)=>a.cost-b.cost)[0]??null;

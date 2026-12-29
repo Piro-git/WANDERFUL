@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
-import {createForestLookup} from '../src/dynamicResearch/forestAreas.js';
-import {woodlandTiles} from '../src/dynamicResearch/woodlandTiles.js';
+import {createForestLookup,createSurroundingsLookup} from '../src/dynamicResearch/forestAreas.js';
+import {watersideTiles,woodlandTiles} from '../src/dynamicResearch/woodlandTiles.js';
+import {createLoopSights} from '../src/dynamicResearch/loopSights.js';
 import {junctionArchive,placeArchive,walkArchive} from '../src/dynamicResearch/junctionArchive.js';
 import {createLoopJunctionLookup} from '../src/dynamicResearch/access.js';
-import {circuitShapingPlaces,createDynamicCircuitRouter,junctionCircuits} from '../src/dynamicResearch/circuitRouting.js';
-import {plausibleLoop,walkGraph,walkGraphs,walkingLoops} from '../src/dynamicResearch/walkingLoops.js';
+import {allowsJunctionLoop,circuitShapingPlaces,createDynamicCircuitRouter,junctionCircuits,loopWish} from '../src/dynamicResearch/circuitRouting.js';
+import {joinNetwork,markSights,plausibleLoop,walkGraph,walkGraphs,walkingLoops} from '../src/dynamicResearch/walkingLoops.js';
 import {automaticSacLimit,highestSac,ratedSections,withMappedDifficulty} from '../src/dynamicResearch/pathDifficulty.js';
 import {betterForestLoop} from '../src/dynamicResearch/hikingQuality.js';
 import {distanceMeters} from '../src/dynamicResearch/places.js';
@@ -60,6 +61,21 @@ test('woodland tiles separate no woodland, unknown points and missing coverage',
   assert.equal(online,1);
   assert.equal(calls.filter(c=>c==='woods.json').length,1);
   assert.equal(calls.filter(c=>c.endsWith('.bin')).length,1);
+});
+
+test('a measured route tells its shares in the woods and by the water, each only when known',async()=>{
+  // Woods up to 10.025, water from 10 to 10.01, nothing known about water behind 10.04.
+  const files={'woods.json':archive(3,[[tile(50,10),bitmap(250)]]),'water.json':archive(7,[[tile(50,10),bitmap(100,400)]])};
+  const {fetchImpl}=host(files),options={base:root,fetchImpl,now:()=>now};
+  const read=createSurroundingsLookup({woods:woodlandTiles(options),water:watersideTiles(options),now:()=>now});
+  const {forest,water}=await read(path(10,10.0399));
+  assert.ok(Math.abs(forest-0.627)<0.02&&Math.abs(water-0.251)<0.02,`${forest} ${water}`);
+  const beyond=await read(path(10.001,10.049));
+  assert.ok(beyond.forest>0.4);
+  assert.equal(beyond.water,null);
+  assert.deepEqual(await read(path(10.06,10.08)),{forest:null,water:null});
+  assert.equal(await read({points:{coordinates:[]}}),null);
+  assert.equal(createSurroundingsLookup({}),undefined);
 });
 
 test('a region catalog reads overlapping regions, tolerates one failure and stays inside its list',async()=>{
@@ -116,7 +132,8 @@ function packed({nodes,edges}) {
   head.writeUInt32LE(nodes.length);head.writeUInt32LE(edges.length,4);
   return Buffer.concat([head,column(nodes,n=>n[0],8,'writeDoubleLE'),column(nodes,n=>n[1],4,'writeUInt32LE'),column(nodes,n=>n[2],4,'writeUInt32LE'),
     column(edges,e=>e[0],4,'writeUInt32LE'),column(edges,e=>e[1],4,'writeUInt32LE'),column(edges,e=>e[2],2,'writeUInt16LE'),
-    column(edges,e=>e[3]*10+e[4],1,'writeUInt8'),column(edges,e=>e[5],2,'writeUInt16LE'),column(edges,e=>e[6],2,'writeUInt16LE')]);
+    column(edges,e=>e[3]*10+e[4],1,'writeUInt8'),column(edges,e=>e[5],2,'writeUInt16LE'),column(edges,e=>e[6],2,'writeUInt16LE'),
+    ...(edges[0]?.length>7?[column(edges,e=>e[7],1,'writeUInt8')]:[])]);
 }
 const turns=ids=>ids.map(id=>({id:'osm:node:'+id,coordinate:coordinate(id),trailJunction:true}));
 function loops(ids,options={}) {
@@ -125,8 +142,14 @@ function loops(ids,options={}) {
   return walkingLoops({anchor,target:5000,places,...options});
 }
 test('the walking reader restores the packed columns and refuses a cut tile',async()=>{
-  const whole=drawn(onGround({2:9})),serve=raw=>walkArchive({base:root,now:()=>now,fetchImpl:host({'walks.json':archive(5,[[tile(50,10),raw]])}).fetchImpl})({anchors:[anchor],radius:300});
+  const whole=drawn(onGround({2:9})),serve=(raw,schema=5)=>walkArchive({base:root,now:()=>now,fetchImpl:host({'walks.json':archive(schema,[[tile(50,10),raw]])}).fetchImpl})({anchors:[anchor],radius:300});
   assert.deepEqual(await serve(packed(whole)),[whole]);
+  // The newer format adds the share beside water.
+  const wet={...whole,edges:whole.edges.map((e,i)=>[...e,i])};
+  assert.deepEqual(await serve(packed(wet),6),[wet]);
+  assert.deepEqual(walkGraph([wet]).edges.map(e=>Math.round(e.water*9)),[0,1,2,3,4,5,6]);
+  assert.ok(walkGraph([whole]).edges.every(e=>e.water===0));
+  await assert.rejects(serve(packed(whole),4));
   await assert.rejects(serve(packed(whole).subarray(0,-1)));
 });
 const names=list=>list.map(l=>l.stops.map(p=>Number(p.id.slice(9))).sort());
@@ -201,6 +224,88 @@ test('a dense city network still gets loops from fewer turns, and never more tha
     assert.ok(pins.length>=15&&pins.length<=21,String(pins.length));
     assert.ok(Math.abs(loop.meters-14000)<=2800);
   }
+});
+
+// Two circuits of 5 km: 2, 3 and 4 in the east, 6 and 7 in the west.
+const pair=(east,west)=>[...[[1,2],[2,3],[3,4],[4,1]].map(([a,b])=>[a,b,1250,...east]),...[[1,6,1900],[6,7,1200],[7,1,1900]].map(l=>[...l,...west])]
+  .map(([a,b,m,kind,wood,water=0])=>[a,b,m,kind,wood,m,m,water]);
+const side=(edges,options)=>names(loops([2,3,4,6,7],{edges,...options}))[0][0]<5?'east':'west';
+
+test('woods and the water lead a loop out of town, and a wish decides between them',()=>{
+  const TRAIL=0,PAVED=1,STREET=2;
+  // Without any wish: green ways before pavements and streets.
+  assert.equal(side(pair([PAVED,0],[TRAIL,9])),'west');
+  assert.equal(side(pair([STREET,0],[TRAIL,0])),'west');
+  // A river counts like the woods.
+  assert.equal(side(pair([TRAIL,0],[TRAIL,0,9])),'west');
+  assert.equal(side(pair([PAVED,0],[PAVED,0,9])),'west');
+  const both=pair([TRAIL,9,0],[TRAIL,0,9]);
+  assert.equal(side(both,{wish:{water:true}}),'west');
+  assert.equal(side(both,{wish:{forest:true}}),'east');
+  // A habit from the profile chooses between equals, but does not lead into town.
+  assert.equal(side(both,{wish:{water:true,habit:true}}),'west');
+  assert.equal(side(pair([TRAIL,9,0],[STREET,0,9]),{wish:{water:true,habit:true}}),'east');
+});
+
+test('the planned way leaves the street where a green way is a little longer',()=>{
+  // From 1 to 2 along a street, or 300 m longer through the woods.
+  const edges=[[1,2,1250,2,0],[1,2,1550,0,9],[2,3,1250,0,9],[3,4,1250,0,9],[4,1,1250,0,9]].map(([a,b,m,...way])=>[a,b,m,...way,m,m]);
+  const [green]=loops([2,3,4],{edges,target:5300}),[short]=loops([2,3,4],{edges,target:5300,detour:0});
+  assert.equal(green.street,0);
+  assert.ok(short.street>0.2);
+  assert.ok(Math.abs(green.meters-5300)<1);
+});
+
+test('sights beside the way decide between equal loops and never against the woods',()=>{
+  const at=(id,kind)=>({kind,...coordinate(id)}),TRAIL=0,STREET=2;
+  const chosen=(edges,sights,wish={})=>{
+    const places=turns([2,3,4,6,7]),graph=walkGraph([drawn(edges)]);
+    markSights(graph,sights);
+    for(const p of places)walkGraphs.set(p,graph);
+    return names(walkingLoops({anchor,target:5000,places,wish}))[0][0]<5?'east':'west';
+  };
+  const equal=pair([TRAIL,5],[TRAIL,5]);
+  assert.equal(chosen(equal,[at(7,'viewpoint')]),'west');
+  assert.equal(chosen(equal,[at(3,'viewpoint')]),'east');
+  assert.equal(chosen(equal,[at(7,'viewpoint'),at(3,'castle'),at(2,'rock')],{kinds:['viewpoint'],habit:true}),'west');
+  assert.equal(chosen(pair([TRAIL,9],[STREET,0]),[at(7,'viewpoint'),at(6,'viewpoint')],{kinds:['viewpoint'],habit:true}),'east');
+});
+
+test('named sights come from the published places, without closed or unnamed ones',async()=>{
+  const place=(id,tags)=>({type:'node',id,lat:50.02,lon:10.02,tags});
+  const cell=(140*8)*2880+190*8,{fetchImpl}=host({'places.json':archive(2,[[cell,JSON.stringify([place(1,{name:'Blick',tourism:'viewpoint'}),
+    place(2,{tourism:'viewpoint'}),place(3,{name:'Zu',natural:'peak',access:'private'}),place(4,{name:'Café',amenity:'cafe'}),
+    {type:'way',id:5,center:{lat:50.021,lon:10.02},tags:{name:'Burg',historic:'ruins'}}])]])});
+  const read=createLoopSights({base:root,fetchImpl,now:()=>now});
+  assert.deepEqual((await read({anchor,radius:500})).map(s=>s.kind),['viewpoint','castle']);
+  assert.equal(createLoopSights({}),undefined);
+});
+
+test('a start beside a path that leads nowhere joins the network behind it',()=>{
+  const nodes=[...drawn().nodes],[id,x,y]=nodes[0];
+  nodes.push([98,x+20,y+20],[99,x+60,y+20]);
+  const graph=walkGraph([{nodes,edges:[...drawn().edges,[7,8,30,0,0,30,30]]}]);
+  const joined=joinNetwork(graph,{latitude:anchor.latitude+20/E5,longitude:anchor.longitude+30/E5});
+  assert.ok(joined.every(([node])=>node<7));
+});
+
+test('what someone usually likes shapes a loop without forcing a stop into it',()=>{
+  const wishes=(preferences,understanding={})=>({anchor,intent:{activityType:'hiking',routeType:'loop',targetDistanceKm:5},allowJunctionLoop:true,
+    understanding,preferences:{avoidFeatures:[],...preferences}});
+  const habit=wishes({desiredFeatures:['viewpoint','water'],preferenceOrigin:'saved_profile'});
+  assert.equal(allowsJunctionLoop(habit),true);
+  assert.equal(allowsJunctionLoop(wishes({desiredFeatures:['viewpoint'],preferenceOrigin:'prompt'})),false);
+  assert.equal(allowsJunctionLoop({...habit,understanding:{wishKinds:['lake']}}),false);
+  assert.deepEqual(loopWish(habit),{forest:false,water:true,habit:true,kinds:['viewpoint']});
+  assert.deepEqual(loopWish(wishes({desiredFeatures:['forest'],preferenceOrigin:'saved_profile'},{wishes:['Wasser']})),{forest:true,water:true,habit:false,kinds:[]});
+  // A wish for water needs a loop that keeps to it. A habit does not.
+  const circuits=(edges,request)=>{
+    const places=turns([2,3,4]),graph=walkGraph([drawn(edges)]);
+    for(const p of places)walkGraphs.set(p,graph);
+    return junctionCircuits(request,places).length;
+  };
+  const wet=pair([0,5,9],[0,5]),dry=pair([0,5],[0,5]),wish=wishes({desiredFeatures:['water'],preferenceOrigin:'prompt'});
+  assert.deepEqual([circuits(wet,wish)>0,circuits(dry,wish),circuits(dry,habit)>0],[true,0,true]);
 });
 
 test('a start between two junctions joins its way and counts that part of it',()=>{

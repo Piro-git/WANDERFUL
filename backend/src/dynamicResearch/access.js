@@ -1,6 +1,6 @@
 import {loopNetworks,loopConnectors} from './loopTopology.js';
 import {trailNetworkBuilder} from './trailNetwork.js';
-import {walkGraph,walkGraphs} from './walkingLoops.js';
+import {markSights,walkGraph,walkGraphs} from './walkingLoops.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {distanceMeters,validCoordinate,safeLabel} from './places.js';
 import {WATERFALL_APPROACH_MAX_METERS} from './waterfallApproach.js';
@@ -328,12 +328,16 @@ export function archivedForks(archive) {
 // Search the walking area around the start, independently of any attraction.
 // Only shared nodes and potential access restrictions need individual records.
 // Keep the existing per-read size, timeout and snapshot limits.
-export function createLoopJunctionLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache,snapshot,archive,walks}={}) {
+export function createLoopJunctionLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache,snapshot,archive,walks,sights}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
   return async({anchor,targetDistanceKm},{signal,usable=targets=>targets.length>=2}={})=>{
     if(!validCoordinate(anchor)||!Number.isFinite(targetDistanceKm)||targetDistanceKm<2||targetDistanceKm>20)fail();
     // Optional ranking hints, read beside the junctions and never required.
-    const walking=walks?.({anchors:[anchor],radius:targetDistanceKm*450,signal}).then(walkGraph).catch(()=>null);
+    const passing=sights?.({anchor,radius:targetDistanceKm*450,signal}).catch(()=>[]);
+    const walking=walks?.({anchors:[anchor],radius:targetDistanceKm*450,signal}).then(walkGraph).then(async graph=>{
+      if(graph&&passing)markSights(graph,await passing);
+      return graph;
+    }).catch(()=>null);
     // Build the same optional graph for archive tiles, local snapshots
     // and live responses. Never combine records from separate sources.
     const assessment=(fromArchive=false)=>{

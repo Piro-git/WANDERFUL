@@ -178,6 +178,26 @@ final class HikingPreferenceProfileResolverTests: XCTestCase {
         XCTAssertEqual(result.resolvedDefaults.activity.source, .profileDefault)
     }
 
+    func testLakesInTheProfileBecomeALikingForWaterOnHikingLoopsOnly() throws {
+        for (activity, shape, expected) in [
+            (HikingProfileActivityV1.hiking, HikingPreferredRouteShapeV1.loop, [DesiredFeature.forest, .water]),
+            (.biking, .loop, [.forest])
+        ] {
+            let result = try HikingProfileRoutePlanningAdapterV1().adapt(
+                baseRequest: makeBaseRequest(),
+                explicitRequest: HikingExplicitRouteRequestV1(),
+                profile: makeProfile(
+                    activity: activity,
+                    comfort: .distanceKilometers(minimum: 10, maximum: 10),
+                    shape: shape,
+                    experiences: [.lakes, .forest],
+                    avoidances: []
+                )
+            )
+            XCTAssertEqual(result.request.desiredFeatures, expected, "\(activity)")
+        }
+    }
+
     func testAdapterNeverOverwritesExplicitCurrentRequest() throws {
         let base = makeBaseRequest(
             activity: .biking,

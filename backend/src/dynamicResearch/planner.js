@@ -8,11 +8,11 @@ import {knownLanguages} from './knownHighlights.js';
 import {hikingTrip,tripDiscovery,corridorOptions,stopLimit,tripReachMeters,PATH_WINDING} from './hikingTrip.js';
 import {mappedAccessModelContext} from './modelAccessView.js';
 import {prefersTrailWays,routingTargetForPlace} from './routing.js';
-import {betterForestLoop,betterTrailway,applyForestEstimate,corridorProbes,pairedDetour,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
+import {betterForestLoop,betterTrailway,applySurroundings,corridorProbes,pairedDetour,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
 import {CIRCUIT_LIMITS,circuitShapingPlaces} from './circuitRouting.js';
 import {automaticSacLimit,highestSac,wantsGentle} from './pathDifficulty.js';
 import {PLANNING_TIME,reservedTimeForPhase} from './planningTime.js';
-import {allowsJunctionLoop,junctionCircuits} from './circuitRouting.js';
+import {allowsJunctionLoop,junctionCircuits,loopWish} from './circuitRouting.js';
 import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
 import {PlanningCallLimitError} from './callBudget.js';
 import {initialPlaceSearch,spatialSelectionHints,loopCircuitSelection} from './selectionHints.js';
@@ -23,7 +23,7 @@ import {GEOMETRY_FAILURE_CAUSES} from '../llmPlanning/llmFirstPlanningOrchestrat
 import {VARIANT_LIMITS,variantReviewLimitation,variantCandidates,flexibleHike,selectMultiDayVariant,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
-import {computeWishCoverage,improvesWishCoverage,matchesKind,publicWishCoverage,requestedWishKinds,requiredWishKinds,wishRevision,sameName} from './wishCoverage.js';
+import {computeWishCoverage,improvesWishCoverage,matchesKind,publicWishCoverage,requestedWishKinds,requiredWishKinds,wishRevision,sameName,surroundingWish,withoutProfileWishes} from './wishCoverage.js';
 import {buildGuideFacts,routeGuide,narrationInput,GUIDE_LIMITS} from './guideStory.js';
 import {NEARBY_ACCESS_LIMITS,unknownAccess} from './access.js';
 import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} from './localConditions.js';
@@ -168,7 +168,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // Keep the structured wishKinds, required kinds, names and legacy inputs
   // without explicit planner provenance.
   const coverageRequest=multiDay&&request.preferences?.preferenceOrigin==='planner_suggestion'
-    ?{...request,preferences:{...request.preferences,desiredFeatures:[]}}:request;
+    ?{...request,preferences:{...request.preferences,desiredFeatures:[]}}:allowsJunctionLoop(request)?withoutProfileWishes(request):request;
   const brief=trip&&trip.mode!=='local'?trip:null;
   const skipWeb=deps.skipInitialWebResearch||trip?.mode==='local';
   const history=[{type:'user_input',content:[{type:'text',text:JSON.stringify({
@@ -590,7 +590,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // Optional, once per plan, after repairing wishes and before review. Reserve
   // room for the reviewer and a correction even when a provider stalls.
   const forestRequested=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])]
-    .some(w=>/^(forest|wald)$/i.test(String(w).trim()));
+    .some(w=>surroundingWish(w)==='forest');
   // One comparison before review, leaving one optional refinement and
   // both correction reservations. The model still reviews the actual winner.
   const comparedKeys=new Set();
@@ -1080,6 +1080,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   };
   try {
     const initialSearch=tripDiscovery(request,trip);
+    // A habit from the profile or water in general names no place. First look for a loop
+    // without stops, and search for places only when there is none. Water needs a map of it.
+    const wish=loopWish(request);
+    const loopFirst=allowsJunctionLoop(request)&&!deps.callBudget&&deps.loopJunctions&&deps.routeCandidates&&limits.routes>=3&&(!wish.water||wish.habit||deps.surroundings);
+    let postponed=Boolean(initialSearch&&loopFirst&&!initialPlaceSearch({...withoutProfileWishes(request),
+      preferences:{desiredFeatures:(withoutProfileWishes(request).preferences?.desiredFeatures??[]).filter(f=>!/^water$/i.test(String(f).trim()))}}));
     const fallbackKinds=['viewpoint','peak','rock','landmark'];
     const shapeSearch=initialSearch??initialPlaceSearch({...request,preferences:{desiredFeatures:fallbackKinds}});
     const searches=initialSearch?[initialSearch]:[];
@@ -1145,7 +1151,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const area=boundsFor([request.anchor,...(request.end?[request.end]:[])],Math.min(0.18,Math.max(0.02,(request.intent.targetDistanceKm??10)/111,besideKm/111)));
     // Initial category discovery depends only on the resolved request. Do not
     // start another search until the first result is known.
-    const overlappingSearch=deps.phaseMaximumMs&&searches[0];
+    const overlappingSearch=deps.phaseMaximumMs&&!postponed&&searches[0];
     let firstResult;
     if(deps.phaseMaximumMs) {
       [conditionSnapshot,,firstResult]=await Promise.all([collectConditions(area),loadInitialResearch(),
@@ -1157,10 +1163,13 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     if(!deps.phaseMaximumMs)await loadInitialResearch();
     recordInitialResearch();
     if(overlappingSearch)recordDiscovery(overlappingSearch,firstResult);
-    for(const search of overlappingSearch?searches.slice(1):searches) {
-      if(places.size||counts.searches>=limits.searches)break;
-      await discover(search);
-    }
+    const discoverPlaces=async list=>{
+      for(const search of list) {
+        if(places.size||counts.searches>=limits.searches)break;
+        await discover(search);
+      }
+    };
+    if(!postponed)await discoverPlaces(overlappingSearch?searches.slice(1):searches);
     await prepareNamedHighlights();
     const pendingLoopSearch=()=>counts.searches<limits.searches&&counts.toolCalls+1<limits.toolCalls
       ?searches.find(search=>!searchKeys.has(JSON.stringify([search.radiusMeters,search.kinds]))):null;
@@ -1169,7 +1178,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     // junctions must already form a plausible pair. Leave room for normal planning.
     let junctionSearchDone=false;
     const prepareJunctionLoop=async()=>{
-      if(junctionSearchDone||!allowsJunctionLoop(request)||initialSearch||requiredPlaceIds.size||deps.callBudget||
+      if(junctionSearchDone||!allowsJunctionLoop(request)||(initialSearch&&!postponed)||requiredPlaceIds.size||deps.callBudget||
         !deps.loopJunctions||!deps.routeCandidates||counts.routes||limits.routes<3||counts.toolCalls+1>=limits.toolCalls)return null;
       junctionSearchDone=true;
       if(!reserveBackground('accessChecks'))return null;
@@ -1246,6 +1255,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       const allowSearches=!(initialDiscovery&&deps.placeSourceState?.()==='named_fallback');
       const disclosedIds=new Set(places.keys());
       const junctionSources=await prepareJunctionLoop();
+      if(postponed&&!junctionSources) {
+        postponed=false;
+        await discoverPlaces(searches);
+        continue;
+      }
       const recoveryIds=deps.phaseMaximumMs&&lastRouteFailure==='loop_backtracking'&&canRevise()
         ?await recoverLoop({allowSearch:false}):null;
       let callContext,calls,coverageSelection=null;
@@ -1716,7 +1730,13 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               // reword it; any failure, timeout or doubt keeps the application text.
               const guideFacts=buildGuideFacts({request,coverage,geometryProvider:measured.geometryProvider,path:measured.path,statistics:measured.statistics,selectedPlaces:sourcedPlaces,
                 places:[...places.values()],localConditions:refreshed,placeEvidence});
-              applyForestEstimate(guideFacts,hike.forestShare);
+              // Unasked, a share is worth telling from a tenth of the way on.
+              const around=deps.surroundings&&measured.path?.points?.coordinates
+                ?await perform(signal=>deps.surroundings(measured.path,{signal}),'evidence',1500).catch(()=>null):null;
+              active();
+              const worth=(share,asked)=>share>=(asked?0:0.1)?share:null;
+              const surroundings={forest:worth(around?.forest??hike.forestShare,forestRequested),water:worth(around?.water,wish.water)};
+              applySurroundings(guideFacts,{...surroundings,waterWished:wish.water&&!wish.habit});
               let narration=null;
               if(guideFacts&&typeof deps.narrateGuide==='function'&&!deps.callBudget&&deadlineAt-now()>GUIDE_LIMITS.narrationReserveMs) {
                 at('planner_guide_story',call.name);
@@ -1737,7 +1757,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               const told=finalGuide(guideFacts,narration,selected,coverage,measured),towns=await townsRun;
               active();
               return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),...towns,
-                ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,forestShare:hike.forestShare,guide:told?.guide??null})}:{}),
+                ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,forestShare:surroundings.forest,waterShare:surroundings.water,guide:told?.guide??null})}:{}),
                 ...(told?{guide:told.guide}:{}),
                 wishCoverage:publicWishCoverage(coverage),
                 ...publicWeb(finalWeb),

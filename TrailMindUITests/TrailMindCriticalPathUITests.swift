@@ -1121,6 +1121,33 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testStartFromHereTakesAWishByTapAndInOwnWords() {
+        let app = launch(.core, extraArguments: ["--trailmind-ui-from-here", "--trailmind-ui-online-planning-allowed"])
+        let fromHere = app.buttons["home.fromHere"]
+        XCTAssertTrue(waitUntilHittable(fromHere, in: app))
+        fromHere.tap()
+
+        let submit = app.buttons["home.fromHere.submit"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        let woods = app.buttons["home.fromHere.wish.forest"]
+        XCTAssertTrue(waitUntilHittable(woods, in: app, above: submit))
+        XCTAssertFalse(woods.isSelected)
+        woods.tap()
+        XCTAssertTrue(woods.isSelected)
+
+        let wish = element("home.fromHere.wishText", in: app)
+        XCTAssertTrue(waitUntilHittable(wish, in: app, above: submit))
+        wish.tap()
+        wish.typeText("along the river\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Return ends the wish.")
+        XCTAssertEqual(wish.value as? String, "along the river")
+
+        XCTAssertTrue(tap(submit, until: element("planning.suggestions", in: app), timeout: 12))
+        let request = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "through the woods. along the river"))
+        XCTAssertTrue(request.firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testClosingStartFromHereIgnoresLateLocationAndLeavesHomeUsable() {
         let app = launch(.core, extraArguments: [
             "--trailmind-ui-from-here", "--trailmind-ui-from-here-late-result"

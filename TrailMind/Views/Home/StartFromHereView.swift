@@ -12,8 +12,11 @@ extension EnvironmentValues {
     }
 }
 
-/// Pick an activity and target distance before looking up the route's start.
+/// Pick an activity and target distance, and a wish if there is one, before looking up
+/// the route's start.
 struct StartFromHereView: View {
+    private static let wishFieldID = "wishField"
+
     private enum LocationState: Equatable {
         case idle
         case failed(CurrentLocationError)
@@ -30,6 +33,7 @@ struct StartFromHereView: View {
     @State private var locationState = LocationState.idle
     @State private var locationRequest: StartFromHereRequest?
     @State private var locationService: any CurrentLocationProviding
+    @FocusState private var isWritingWish: Bool
 
     let onSubmit: (String, LocationCandidate) -> Void
 
@@ -52,28 +56,19 @@ struct StartFromHereView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    greeting
-                    if !allowsOnlinePlanning && dynamicTypeSize.isAccessibilitySize {
-                        OnlinePlanningSubmitDisclosure(copy: consentCopy)
+            ScrollViewReader { scroll in
+                ScrollView { form }
+                    // The field grows with the wish. Keep its last line above the button.
+                    .onChange(of: request.wishText) {
+                        if isWritingWish { scroll.scrollTo(Self.wishFieldID, anchor: .bottom) }
                     }
-                    activityPicker.disabled(isLocating)
-                    distanceCard.disabled(isLocating)
-                    locationNote
-                    if allowsOnlinePlanning {
-                        OnlinePlanningStatusRow()
-                    } else {
-                        OnlinePlanningConsentCard()
-                    }
-                }
-                .padding(.horizontal, TrailSpacing.page)
-                .padding(.top, 4)
-                .padding(.bottom, 12)
-                .animation(reduceMotion ? nil : .snappy, value: locationState)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .safeAreaInset(edge: .bottom, spacing: 0) { buildBar }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // Beside the keyboard, large text or the permission text leaves no room for the field.
+                if !isWritingWish || (allowsOnlinePlanning && !dynamicTypeSize.isAccessibilitySize) { buildBar }
+            }
             .background {
                 LinearGradient(
                     colors: [theme.valleyTop, theme.valleyBottom],
@@ -103,6 +98,28 @@ struct StartFromHereView: View {
     }
 
     // MARK: Sections
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            greeting
+            if !allowsOnlinePlanning && dynamicTypeSize.isAccessibilitySize {
+                OnlinePlanningSubmitDisclosure(copy: consentCopy)
+            }
+            activityPicker.disabled(isLocating)
+            distanceCard.disabled(isLocating)
+            wishCard.disabled(isLocating)
+            locationNote
+            if allowsOnlinePlanning {
+                OnlinePlanningStatusRow()
+            } else {
+                OnlinePlanningConsentCard()
+            }
+        }
+        .padding(.horizontal, TrailSpacing.page)
+        .padding(.top, 4)
+        .padding(.bottom, 12)
+        .animation(reduceMotion ? nil : .snappy, value: locationState)
+    }
 
     private var greeting: some View {
         HStack(alignment: .bottom, spacing: 12) {
@@ -257,6 +274,120 @@ struct StartFromHereView: View {
         .accessibilityLabel(label)
     }
 
+    /// Optional: the button below works without any of this.
+    private var wishCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text("What are you in the mood for?", "Worauf hast du Lust?"))
+                    .font(.system(.subheadline, design: .rounded, weight: .heavy))
+                    .accessibilityAddTraits(.isHeader)
+                Text(text("Optional. You can leave this empty.", "Optional. Du kannst das auch leer lassen."))
+                    .font(.caption)
+                    .foregroundStyle(ComposerPalette.inkSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(WrappingChipLayout(spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                ForEach(StartFromHereRequest.wishChoices, id: \.self) { wish in
+                    wishChip(wish)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(text("Wishes", "Wünsche"))
+
+            wishField
+                .padding(.bottom, 8)
+                .id(Self.wishFieldID)
+                .padding(.bottom, -8)
+        }
+        .foregroundStyle(ComposerPalette.ink)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .composerSticker(cornerRadius: 22, lift: 4)
+        .sensoryFeedback(.selection, trigger: request.wishes)
+    }
+
+    private func wishChip(_ wish: DesiredFeature) -> some View {
+        let isSelected = request.wishes.contains(wish)
+        let isLargeText = dynamicTypeSize.isAccessibilitySize
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return Button {
+            request.toggleWish(wish)
+        } label: {
+            VStack(spacing: 4) {
+                Image(systemName: isSelected ? "checkmark" : wish.symbol)
+                    .font(.subheadline.weight(.heavy))
+                    .frame(minHeight: 20)
+                Text(wishTitle(wish))
+                    .font(.system(.footnote, design: .rounded, weight: .heavy))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(ComposerPalette.ink)
+            .padding(.horizontal, isLargeText ? 16 : 4)
+            .padding(.vertical, 8)
+            .frame(maxWidth: isLargeText ? nil : .infinity, minHeight: 56)
+            .background(isSelected ? ComposerPalette.sun : ComposerPalette.sand.opacity(0.55), in: shape)
+            .overlay { shape.strokeBorder(ComposerPalette.ink, lineWidth: isSelected ? 1.5 : 1) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(wishTitle(wish))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("home.fromHere.wish.\(wish.rawValue)")
+    }
+
+    private var wishField: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            TextField(
+                text("In your own words", "In deinen Worten"),
+                text: $request.wishText,
+                prompt: Text(text("e.g. along the river, café at the end", "z. B. am Fluss entlang, Café am Ende"))
+                    .foregroundStyle(ComposerPalette.inkSecondary),
+                axis: .vertical
+            )
+            .lineLimit(1...3)
+            .font(.system(.body, design: .rounded, weight: .semibold))
+            .tint(ComposerPalette.forest)
+            .focused($isWritingWish)
+            .submitLabel(.done)
+            .padding(.vertical, 11)
+            .accessibilityIdentifier("home.fromHere.wishText")
+            .onChange(of: request.wishText) { _, wish in
+                // A field that grows takes Return as a line break. Here it means "done".
+                if wish.contains(where: \.isNewline) {
+                    request.wishText = wish.split(whereSeparator: \.isNewline).joined(separator: " ")
+                    isWritingWish = false
+                } else if wish.count > StartFromHereRequest.maximumWishLength {
+                    request.wishText = String(wish.prefix(StartFromHereRequest.maximumWishLength))
+                }
+            }
+
+            if !request.wishText.isEmpty {
+                Button(text("Clear text", "Text löschen"), systemImage: "xmark.circle.fill") {
+                    request.wishText = ""
+                }
+                .labelStyle(.iconOnly)
+                .foregroundStyle(ComposerPalette.inkSecondary)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.fromHere.wishText.clear")
+            }
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, request.wishText.isEmpty ? 14 : 2)
+        .frame(minHeight: 46)
+        .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(ComposerPalette.ink, lineWidth: isWritingWish ? 2 : 1)
+        }
+    }
+
     @ViewBuilder
     private var locationNote: some View {
         if isLocating {
@@ -344,6 +475,7 @@ struct StartFromHereView: View {
 
     private func submit() {
         guard !isLocating else { return }
+        isWritingWish = false
         if !allowsOnlinePlanning { consentVersion = OnlinePlanningConsent.currentVersion }
         locationState = .idle
         locationRequest = request
@@ -354,7 +486,7 @@ struct StartFromHereView: View {
             let start = try await locationService.currentStart()
             try Task.checkCancellation()
             guard locationRequest == request, OnlinePlanningConsent.isGranted() else { return }
-            onSubmit(request.prompt(placeName: start.name), start)
+            onSubmit(request.prompt(placeName: start.name, language: languageController.language), start)
             dismiss()
         } catch is CancellationError {
             return
@@ -391,6 +523,16 @@ struct StartFromHereView: View {
         case .hiking: text("Hike", "Wandern")
         case .trailRunning: text("Trail run", "Trailrun")
         case .biking: text("Bike", "Rad")
+        }
+    }
+
+    private func wishTitle(_ wish: DesiredFeature) -> String {
+        switch wish {
+        case .forest: text("Woods", "Wald")
+        case .water: text("Water", "Wasser")
+        case .viewpoint: text("Views", "Aussicht")
+        case .quiet: text("Quiet", "Ruhe")
+        case .sunset: text("Sunset", "Sonnenuntergang")
         }
     }
 

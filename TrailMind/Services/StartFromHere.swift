@@ -4,8 +4,16 @@ import MapKit
 /// What the user picks on the "From here" sheet. The prompt always names a
 /// target distance, so the planner can rank available loops against it.
 struct StartFromHereRequest: Equatable, Sendable {
+    /// Quick choices that describe the surroundings, in the order they are shown.
+    static let wishChoices: [DesiredFeature] = [.forest, .water, .viewpoint, .quiet]
+    static let maximumWishLength = 160
+
     var activity: ActivityType
     var distanceKm: Int
+    /// Optional wishes for this walk only. The Trail Profile fills in when there are none.
+    private(set) var wishes: Set<DesiredFeature> = []
+    /// Optional wish in the user's own words.
+    var wishText = ""
 
     init(activity: ActivityType, distanceKm: Int? = nil) {
         self.activity = activity
@@ -76,15 +84,37 @@ struct StartFromHereRequest: Equatable, Sendable {
         Int((Double(distanceKm) / assumedPaceKmPerHour * 60 / 15).rounded()) * 15
     }
 
-    /// Uses the same English prompt shape as the other one-tap ideas, which the
-    /// parser and the online planner both read reliably.
-    func prompt(placeName: String) -> String {
-        let kind = switch activity {
-        case .hiking: "hiking loop"
-        case .trailRunning: "trail run loop"
-        case .biking: "bike loop"
+    mutating func toggleWish(_ wish: DesiredFeature) {
+        if wishes.remove(wish) == nil { wishes.insert(wish) }
+    }
+
+    /// The request as a sentence in the interface language, so the answer comes back in
+    /// it too. Place and distance come first: the parser and the online planner both read
+    /// that shape reliably, whatever wishes follow.
+    func prompt(placeName: String, language: AppLanguage) -> String {
+        let german = language == .german
+        let loop = switch activity {
+        case .hiking: german ? "Rundwanderung" : "Hiking loop"
+        case .trailRunning: german ? "Trailrun als Runde" : "Trail run loop"
+        case .biking: german ? "Radtour als Runde" : "Bike loop"
         }
-        return "Plan an approximately \(distanceKm) km \(kind) from \(placeName)"
+        let base = german
+            ? "\(loop) ab \(placeName), ungefähr \(distanceKm) km"
+            : "\(loop) from \(placeName), about \(distanceKm) km"
+        let chosen = Self.wishChoices.filter(wishes.contains).map { Self.phrase(for: $0, german: german) }
+        let sentence = ([base] + chosen).joined(separator: ", ")
+        let ownWords = wishText.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(Self.maximumWishLength)
+        return ownWords.isEmpty ? sentence : "\(sentence). \(ownWords)"
+    }
+
+    private static func phrase(for wish: DesiredFeature, german: Bool) -> String {
+        switch wish {
+        case .forest: german ? "durch den Wald" : "through the woods"
+        case .water: german ? "am Wasser entlang" : "along the water"
+        case .viewpoint: german ? "mit Aussicht" : "with views"
+        case .quiet: german ? "auf ruhigen Wegen" : "on quiet paths"
+        case .sunset: german ? "zum Sonnenuntergang" : "at sunset"
+        }
     }
 }
 
