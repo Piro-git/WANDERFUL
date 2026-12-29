@@ -905,6 +905,7 @@ private struct HomeRecentRouteRow: View {
 
 private struct HomeExampleLocationView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(TrailTheme.self) private var theme
     @Environment(\.dismiss) private var dismiss
     @Environment(AppLanguageController.self) private var languageController
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
@@ -914,57 +915,17 @@ private struct HomeExampleLocationView: View {
     @State private var start = ""
     @State private var destination = ""
     @FocusState private var focusedField: Field?
+    @ScaledMetric(relativeTo: .body) private var minimumHeightForPinnedConsent: CGFloat = 360
+    @ScaledMetric(relativeTo: .body) private var minimumHeightForPinnedButton: CGFloat = 220
     private enum Field: Hashable { case start, destination }
 
     private var allowsOnlinePlanning: Bool { OnlinePlanningConsent.isGranted(storedVersion: consentVersion) }
     private var completedPrompt: String? { example.completedPrompt(start: start, destination: destination) }
 
     var body: some View {
-        let copy = OnlinePlanningConsentCopy(language: languageController.language)
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Start town or trailhead", text: $start)
-                        .focused($focusedField, equals: .start)
-                        .accessibilityLabel("Start place")
-                        .accessibilityIdentifier("home.example.start")
-                    if example.needsDestination {
-                        TextField("Destination", text: $destination)
-                            .focused($focusedField, equals: .destination)
-                            .accessibilityIdentifier("home.example.destination")
-                    }
-                } header: {
-                    Text("Where would you like to go?")
-                } footer: {
-                    Text("Choose your places. Wanderful will check them before calculating a route.")
-                }
-                Section {
-                    if allowsOnlinePlanning {
-                        OnlinePlanningStatusRow()
-                    } else {
-                        OnlinePlanningConsentCard()
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                if dynamicTypeSize.isAccessibilitySize {
-                    // Keep the entire disclosure and action reachable without
-                    // obscuring the location fields on a compact screen.
-                    Section {
-                        submitControls(copy)
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(TrailBackground())
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !dynamicTypeSize.isAccessibilitySize {
-                    submitControls(copy)
-                        .padding(.horizontal, TrailSpacing.page)
-                        .padding(.vertical, 10)
-                }
+            GeometryReader { viewport in
+                locationForm(availableHeight: viewport.size.height)
             }
             .task {
                 if !dynamicTypeSize.isAccessibilitySize { focusedField = .start }
@@ -980,6 +941,61 @@ private struct HomeExampleLocationView: View {
                     Button("Done") { focusedField = nil }
                         .accessibilityIdentifier("home.example.keyboardDone")
                 }
+            }
+        }
+    }
+
+    private func locationForm(availableHeight: CGFloat) -> some View {
+        let copy = OnlinePlanningConsentCopy(language: languageController.language)
+        // The keyboard can leave too little room for both places above a pinned disclosure.
+        let minimumHeight = allowsOnlinePlanning ? minimumHeightForPinnedButton : minimumHeightForPinnedConsent
+        let inlineAction = dynamicTypeSize.isAccessibilitySize || availableHeight < minimumHeight
+        return Form {
+            Section {
+                TextField("Start town or trailhead", text: $start)
+                    .focused($focusedField, equals: .start)
+                    .submitLabel(example.needsDestination ? .next : .done)
+                    .onSubmit { focusedField = example.needsDestination ? .destination : nil }
+                    .accessibilityLabel("Start place")
+                    .accessibilityIdentifier("home.example.start")
+                if example.needsDestination {
+                    TextField("Destination", text: $destination)
+                        .focused($focusedField, equals: .destination)
+                        .submitLabel(.done)
+                        .onSubmit { focusedField = nil }
+                        .accessibilityIdentifier("home.example.destination")
+                }
+            } header: {
+                Text("Where would you like to go?")
+            } footer: {
+                Text("Choose your places. Wanderful will check them before calculating a route.")
+            }
+            Section {
+                if allowsOnlinePlanning {
+                    OnlinePlanningStatusRow()
+                } else {
+                    OnlinePlanningConsentCard()
+                }
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            if inlineAction {
+                Section {
+                    submitControls(copy)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .background(TrailBackground())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !inlineAction {
+                submitControls(copy)
+                    .padding(.horizontal, TrailSpacing.page)
+                    .padding(.vertical, 10)
+                    .background(theme.warmWhite, ignoresSafeAreaEdges: .bottom)
             }
         }
     }
