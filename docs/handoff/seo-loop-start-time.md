@@ -27,3 +27,11 @@ Edale 15 December) equal the US Naval Observatory to the minute.
 
 Routes are calculated, not walked. The German guide still shares its structure, the Eibsee comparison
 and the Schneverdingen test with the English one.
+
+## 29 December: review finding fixed
+
+Agent review of 6e5f3d9 (dead end in the Edale loop, short stubs on the others). Via points moved onto
+the through path on all six loops, Pitlochry start moved about 350 m to where the circuit begins, routes
+recalculated with BRouter on 29 December. No out-and-back left beyond one 39 m stub (Monschau); repeated
+distance 0 to 72 m per loop (before: up to 978 m). All tables, examples, turnaround and break figures
+updated in both languages. Edale is now 9.0 km and still passes Mam Tor and Hollins Cross.
