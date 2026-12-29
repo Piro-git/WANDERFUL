@@ -14,6 +14,7 @@
 - Updated both privacy pages, support, review notes, TestFlight, billing and screenshot plan. Verified both paywall locales with USD and EUR fixtures. Paywall toolchain uses the patched HTML parser. No campaign or price changes.
 - Added German help at `/support#de` linked directly from the German profile. Aligned the German local StoreKit catalog and UI test prices with the December 17 snapshot (EUR 44.99 yearly, 6.99 weekly). Apple still supplies the live storefront prices.
 - Documented SuperwallKit 4.16.1's vendor identifier header in both languages and flagged the purchase-purpose difference between its manifest and its documentation. Keep SDK events off. Confirm actual retention, linkage and analytics before publishing App Privacy.
+- Fixed the dark-mode icon contrast on cream and yellow activity, consent and action controls. Only the icons on these light backgrounds use the artwork with dark strokes. The dark activity test passed and the before and after simulator images confirmed the change.
 - The separate `codex/app-store-v1-routing` integration keeps the broader routing candidate out of this change.
 
 ## Checks
@@ -29,6 +30,7 @@
 - Both Release UI tests passed. The [isolated composition checks](../release/ARCHIVE_VERIFICATION.md) passed 47/47 with synthetic settings. The unsigned device archive compiled and was rejected on exactly the five signing and provisioning checks. No rehearsal was distributed.
 - All 104 offline Debug UI cases passed on `6047d4c`. The run resumed after the first 81 passes. Two cases required one unchanged rerun. The recording showed a missed swipe on the result photo and a missed Saved tab tap on relaunch. Check both on hardware. On the SE, all five compact tests passed after the keyboard fix. Three additional cases passed at the maximum iOS text size, including a dark high-contrast review and localized checkout.
 - The GPX regression test on an isolated copy of main produced a file rejected by the [GPX 1.1 schema](https://www.topografix.com/GPX/1/1/) at longitude +180°. Write the same meridian as −180° on export only. All 56 GPX tests passed with the correction. The schema accepted the synthetic file and gpxpy 1.6.2 read its four points, original name and elevations in order. Keep the final TestFlight export and independent import check open.
+- `3da8466` built in both configurations, passed 1,281 unit cases with the same four skips and three StoreKit failures, the separate loopback and system GPX share. Two Release runs each missed a different first interaction. A two-iteration check after adding tab selection assertions exposed the same issue at Back after relaunch. Check hittability and selection with one deliberate press before testing the destination. Repeat both Release flows on the next build.
 - December 29 read-only check. Backend production at `95be9a6` was READY and answered HTTP 200 on its Vercel host. The planned public API returned 404 at `/healthz`. The Vercel team was on Hobby. All four public pages matched main. Both privacy pages and support still differ from the candidate. No production changes.
 
 ## Remaining and next action

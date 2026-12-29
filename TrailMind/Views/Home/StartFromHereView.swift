@@ -141,6 +141,8 @@ struct StartFromHereView: View {
                 } label: {
                     VStack(spacing: 4) {
                         WanderfulIconImage(WanderfulIcon(activity: activity), size: 24)
+                            // The activity tiles stay cream or yellow in both appearances.
+                            .environment(\.colorScheme, .light)
                         Text(activityTitle(activity))
                             .font(.system(.caption, design: .rounded, weight: .heavy))
                             .lineLimit(1)

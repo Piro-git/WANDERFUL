@@ -9,10 +9,7 @@ final class SavedRoutePhotoUITests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
                 "--trailmind-ui-saved-photo", "-wanderful.interfaceLanguage", "en"] + extra
-            app.launch()
-            XCTAssertTrue(app.buttons["tab.saved"].waitForExistence(timeout: 10))
-            app.buttons["tab.saved"].tap()
-            XCTAssertTrue(app.descendants(matching: .any)["saved.populatedState"].firstMatch.waitForExistence(timeout: 10))
+            launchAndOpenSaved(app)
             let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved.photoSource.")).firstMatch
             XCTAssertTrue(source.waitForExistence(timeout: 10))
             XCTAssertTrue(reveal(source, in: app))
@@ -40,9 +37,7 @@ final class SavedRoutePhotoUITests: XCTestCase {
             XCTAssertTrue(app.scrollViews["route.detail"].waitForExistence(timeout: 8))
             app.terminate()
             app.launchArguments.append("--trailmind-ui-saved-photo-reopen")
-            app.launch()
-            XCTAssertTrue(app.buttons["tab.saved"].waitForExistence(timeout: 10))
-            app.buttons["tab.saved"].tap()
+            launchAndOpenSaved(app)
             let reopened = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "saved.photoSource.")).firstMatch
             XCTAssertTrue(reopened.waitForExistence(timeout: 10), "The persisted preview must reopen offline.")
             XCTAssertTrue(reveal(reopened, in: app))
@@ -50,6 +45,18 @@ final class SavedRoutePhotoUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    @MainActor
+    private func launchAndOpenSaved(_ app: XCUIApplication) {
+        app.launch()
+        let saved = app.buttons["tab.saved"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 10))
+        XCTAssertTrue(saved.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        saved.press(forDuration: 0.15)
+        XCTAssertTrue(saved.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["saved.populatedState"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     @MainActor
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         for _ in 0..<16 {
