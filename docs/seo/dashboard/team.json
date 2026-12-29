@@ -34,7 +34,7 @@
  },
  "agents": {
   "guard": "Weiter 2 von 10 Seiten bei Google, zuletzt keine Suchanzeigen. Keine Strafe, Technik in Ordnung.",
-  "keywords": "Nächste Themen: späteste Startzeit im Winter, dann KI-Route als GPX.",
+  "keywords": "Neues Thema: mehrtägige Touren mit KI. Zuerst danach: KI-Route als GPX aufs Handy.",
   "content": "Rundwanderungs-Artikel repariert: Jetzt steht drin, wann man im Winter spätestens los muss.",
   "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
   "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
@@ -60,14 +60,6 @@
    "when": "Neuer Artikel, frühestens nach der Prüfung am 6. Januar."
   },
   {
-   "id": "3",
-   "state": "later",
-   "from": "2027-01-06",
-   "title": "Tageswanderung planen",
-   "text": "Von einem Wunsch bis zur geprüften Route, mit allen Zahlen. Bisher unser größtes deutsches Suchthema.",
-   "when": "Neuer Artikel, frühestens nach der Prüfung am 6. Januar."
-  },
-  {
    "id": "9",
    "state": "later",
    "from": "2027-01-06",
@@ -76,11 +68,28 @@
    "when": "Die Leitung entscheidet am 8. Januar."
   },
   {
+   "id": "10",
+   "state": "later",
+   "from": "2027-01-06",
+   "title": "Mehrtagestour mit KI planen",
+   "text": "Wir prüfen, ob jede Etappe eines Chatbots wirklich so lang und steil ist wie behauptet.",
+   "when": "Neuer Artikel, frühestens nach der Prüfung am 6. Januar."
+  },
+  {
+   "id": "3",
+   "state": "later",
+   "from": "2027-01-06",
+   "title": "Tageswanderung planen",
+   "text": "Von einem Wunsch bis zur geprüften Route, mit allen Zahlen. Bisher unser größtes deutsches Suchthema.",
+   "when": "Neuer Artikel, frühestens nach der Prüfung am 6. Januar."
+  },
+  {
    "id": "8",
-   "state": "research",
+   "state": "later",
+   "from": "2027-01-06",
    "title": "Rundwanderung ab Bahnhof",
    "text": "Fertige Runden mit Puffer für den Fahrplan. Am besten vor dem Frühling.",
-   "when": "Der Analyst prüft erst, was andere dazu zeigen."
+   "when": "Neuer Artikel, frühestens nach der Prüfung am 6. Januar."
   },
   {
    "id": "7",
@@ -159,6 +168,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-29T13:17:02Z",
+   "agent": "keywords",
+   "text": "Neues Thema gefunden: mehrtägige Wandertouren mit KI planen und jede Etappe nachprüfen."
+  },
+  {
    "at": "2026-12-29T13:14:09Z",
    "agent": "guard",
    "text": "In der Woche bis 26. Dezember keine Suchanzeige. Google meldet keine Strafe, die Technik ist in Ordnung."
@@ -192,11 +206,6 @@
    "at": "2026-12-23T18:50:36Z",
    "agent": "outreach",
    "text": "Drei neue Kontakte gefunden, darunter ein Schweizer Nachrichtenportal mit frischem Artikel zu KI-Routen."
-  },
-  {
-   "at": "2026-12-23T18:33:00Z",
-   "agent": "guard",
-   "text": "Google hat auch die deutsche Rundwanderung neu gelesen, aber nicht aufgenommen. Am Donnerstag wird sie repariert."
   }
  ]
 }

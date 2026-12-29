@@ -2,6 +2,17 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-29 · Keyword analyst (planned Mon 28 Dec 10:00, caught up 14:15)
+
+- **Own data** (snapshot 29 Dec, to 26 Dec): no new query; "wanderful" and "loop hiking" left the 28-day window. No query shows two of our pages; the German hub still answers the how-to queries. No monthly task due (first monthly Monday 4 Jan). No open dashboard orders.
+- **AI theme, multi-day hikes (DE and EN):** new queue 10. English has single anecdotes, German nothing surfaced that tests an AI on a hut tour; nobody opened measured every stage.
+- **Station loops (queue 8):** rechecked, lists dominate, no opened page calculates a loop against a train time. Stays open for spring.
+- **Route check (queue 9):** brief written. Calculators with arrival, turnaround or sunset already exist in both languages, so a plain calculator would add nothing.
+- **Next two topics:** queue 4 (AI route to GPX: the problem Wanderful started from, brief ready) and queue 9 (small addition to an existing page, bet B). Both after the index check of 6 Jan. Queue 3 (day hike, largest German theme) follows.
+- **Parked:** nothing new.
+- **For the lead:** bet B as a search page is weak (see queue 9). On 8 Jan decide it as a tool to use and to show, with little expected from search.
+- **For content:** nothing new before 6 Jan; #138 stays first.
+
 ## 2026-12-29 · Index guard (planned Mon 28 Dec 09:00, caught up 14:10)
 
 - **Search Console** (final data to 26 Dec): 28 days 91 impressions, 1 click. Latest 7 days 0 impressions, 7 days before 1, 0 clicks in both. First full week without any impression; the last single one was on 17 Dec. The 28-day total falls because the November days drop out, not because of a new loss.
