@@ -19,7 +19,7 @@ INDEX = 'current.json'
 PLACES = 'places.json'
 CATALOG = 'regions.json'
 # Manifest name to schema and tiles per degree, as the backend reader expects.
-FORMATS = {INDEX: (1, 20), PLACES: (2, 8), 'woods.json': (3, 20), 'walks.json': (5, 20)}
+FORMATS = {INDEX: (1, 20), PLACES: (2, 8), 'woods.json': (3, 20), 'walks.json': (6, 20), 'water.json': (7, 20)}
 REGION = re.compile('[a-z0-9-]+(/[a-z0-9-]+){0,4}')
 NOTICE = Path(__file__).with_name('NOTICE.txt')
 # Limit retained objects even if an operator forgets to configure expiry.
@@ -174,7 +174,7 @@ def publish(folder, storage, name=INDEX):
 def publish_region(folder, region):
     """Publish one region completely, then list it for the backend."""
     storage, root = R2(region), R2()
-    names = [name for name in (INDEX, 'walks.json', 'woods.json') if (folder / name).exists()]
+    names = [name for name in (INDEX, 'walks.json', 'woods.json', 'water.json') if (folder / name).exists()]
     for name in names:
         validate(folder, name)
     for name in names:
@@ -193,7 +193,7 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path)
     parser.add_argument('--publish', action='store_true', help='Upload to configured R2 storage')
     parser.add_argument('--places', action='store_true', help='Select the optional named-place archive')
-    parser.add_argument('--terrain', choices=['walks', 'woods'], help='Select a terrain archive')
+    parser.add_argument('--terrain', choices=['walks', 'woods', 'water'], help='Select a terrain archive')
     args = parser.parse_args()
     name = PLACES if args.places else args.terrain + '.json' if args.terrain else INDEX
     if args.publish:

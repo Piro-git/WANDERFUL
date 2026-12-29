@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from build_terrain import Bits, Coverage, FULL, ROW, SIDE, build, outline, tags_of, way_kind
+from build_terrain import Bits, Coverage, FULL, ROW, SIDE, build, distance, is_water, outline, shores, tags_of, way_kind
 from publish import publish_region, validate, with_region
 from refresh import due
 from router_cost import STEPS, Heights, costs
@@ -62,6 +62,35 @@ class GridTests(unittest.TestCase):
         holed = cover.mask(tile(10.06, 50.01))
         self.assertFalse(holed[150] >> 150 & 1)
         self.assertEqual(holed[10], FULL)
+
+    def test_waterside_follows_the_distance_to_the_line(self):
+        for line in ([(10.041, 50.041), (10.0445, 50.043), (10.0445, 50.046)], [(10.05, 50.05), (10.051, 50.05)],
+                     [(10.0499, 60.0499), (10.0502, 60.0501)]):
+            water = Bits()
+            water.near(line, 60)
+            hits = 0
+            xs, ys = zip(*line)
+            for x in range(round(min(xs) * 1e4) - 25, round(max(xs) * 1e4) + 26):
+                for y in range(round(min(ys) * 1e4) - 10, round(max(ys) * 1e4) + 11):
+                    point = (x / 1e4, y / 1e4)
+                    parts = ((a[0] + (b[0] - a[0]) * i / 400, a[1] + (b[1] - a[1]) * i / 400) for a, b in zip(line, line[1:]) for i in range(401))
+                    away = min(distance(point, p) for p in parts)
+                    if abs(away - 60) > 0.5:
+                        self.assertEqual(water.at(*point), away < 60, (point, away))
+                        hits += away < 60
+            self.assertGreater(hits, 100)
+
+    def test_only_lasting_water_of_some_size(self):
+        self.assertEqual([is_water(tags_of(t)) for t in ('natural=water', 'natural=water,water=lake', 'waterway=riverbank',
+            'natural=water,water=wastewater', 'natural=water,intermittent=yes', 'natural=water,intermittent=no', 'landuse=forest')],
+            [True, True, True, False, False, True, False])
+        water = Bits()
+        square = lambda size: [(10, 50), (10 + size, 50), (10 + size, 50 + size), (10, 50 + size), (10, 50)]
+        shores(water)([square(0.0003)])
+        self.assertFalse(water.tiles)
+        shores(water)([square(0.003)])
+        self.assertTrue(water.at(9.9995, 50.001))
+        self.assertFalse(water.at(10.0015, 50.0015))
 
     def test_only_walkable_ways(self):
         self.assertEqual([way_kind(tags_of(t)) for t in (
@@ -134,15 +163,16 @@ class BuildTests(unittest.TestCase):
         stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         nodes = {1: (10.01, 50.01), 2: (10.03, 50.01), 3: (10.03, 50.03), 4: (10.01, 50.03),
                  5: (10.005, 50.02), 6: (10.02, 50.02), 7: (10.04, 50.02), 8: (10.02, 50.04),
-                 9: (10.041, 50.041), 10: (10.044, 50.044), 11: (10.012, 50.012), 12: (10.014, 50.012), 13: (10.014, 50.014)}
+                 9: (10.041, 50.041), 10: (10.044, 50.044), 14: (10.005, 50.0202), 15: (10.02, 50.0202), 16: (10.045, 50.02), 17: (10.045, 50.045), 11: (10.012, 50.012), 12: (10.014, 50.012), 13: (10.014, 50.014)}
         ways = [(21, [1, 2, 3, 4, 1], ''), (22, [5, 6, 7], 'highway=path'),
                 (23, [6, 8], 'highway=residential'), (24, [9, 10], ''),
-                (26, [11, 12, 13, 11], 'landuse=meadow')]
+                (26, [11, 12, 13, 11], 'landuse=meadow'), (27, [14, 15], 'waterway=stream'),
+                (28, [6, 8], 'waterway=drain'), (29, [16, 17], 'waterway=stream,intermittent=yes')]
         xml = [f'<osm version="0.6">']
         meta = f'version="1" timestamp="{stamp}"'
         xml += [f'<node id="{i}" {meta} lon="{x}" lat="{y}"/>' for i, (x, y) in nodes.items()]
         for key, refs, tag in ways:
-            tags = '<tag k="{}" v="{}"/>'.format(*tag.split('=')) if tag else ''
+            tags = ''.join('<tag k="{}" v="{}"/>'.format(*pair.split('=')) for pair in tag.split(',') if pair)
             xml.append(f'<way id="{key}" {meta}>' + ''.join(f'<nd ref="{r}"/>' for r in refs) + tags + '</way>')
         # Way 25 is outside the extract, so this wood cannot be assembled.
         xml.append(f'<relation id="30" {meta}><member type="way" ref="21" role="outer"/><member type="way" ref="26" role="inner"/>'
@@ -162,7 +192,7 @@ class BuildTests(unittest.TestCase):
             raw = gzip.decompress(binary.read_bytes())
             self.assertEqual(struct.unpack_from('<II', raw), (4, 3))
             self.assertEqual(struct.unpack_from('<4d', raw, 8), (5, 6, 7, 8))
-            table = list(zip(*(struct.unpack_from('<3' + code, raw, at) for code, at in zip('IIHBHH', (72, 84, 96, 102, 105, 111)))))
+            table = list(zip(*(struct.unpack_from('<3' + code, raw, at) for code, at in zip('IIHBHHB', (72, 84, 96, 102, 105, 111, 117)))))
             west, east, street = ([*row[:3], row[3] // 10, row[3] % 10, *row[4:]] for row in table)
             self.assertEqual([west[:2], east[:2], street[:2]], [[0, 1], [1, 2], [1, 3]])
             self.assertAlmostEqual(west[2], 1072, delta=3)
@@ -170,7 +200,12 @@ class BuildTests(unittest.TestCase):
             self.assertEqual([west[4], east[4], street[4]], [6, 4, 4])
             # Climbing east costs more than coming back, the street runs north.
             self.assertGreater(west[5], west[6])
-            self.assertEqual(street[5:], [street[2]] * 2)
+            self.assertEqual(street[5:7], [street[2]] * 2)
+            # The western path follows a stream. A drain and a dry bed do not count.
+            self.assertEqual([west[7], east[7], street[7]], [9, 0, 0])
+            manifest, binary = validate(folder / 'out', 'water.json')
+            raw = gzip.decompress(binary.read_bytes())
+            self.assertEqual([raw[y * ROW + (x >> 3)] >> (x & 7) & 1 for x, y in ((100, 200), (100, 204), (100, 206), (300, 200))], [1, 1, 0, 0])
             manifest, binary = validate(folder / 'out', 'woods.json')
             raw = gzip.decompress(binary.read_bytes())
             self.assertEqual(len(raw), 2 * SIDE * ROW)

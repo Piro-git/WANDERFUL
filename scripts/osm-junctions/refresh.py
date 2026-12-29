@@ -40,7 +40,7 @@ def refresh(region, root=None):
         if not root:
             publish_region(output, region)
             return
-        for name in (INDEX, 'walks.json', 'woods.json'):
+        for name in (INDEX, 'walks.json', 'woods.json', 'water.json'):
             manifest, _ = validate(output, name)
         path = root / CATALOG
         old = json.loads(path.read_bytes()) if path.exists() else None
