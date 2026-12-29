@@ -358,6 +358,35 @@ final class GPXExporterTests: XCTestCase {
     }
 
     @MainActor
+    func testGPX11UsesNegative180AtTheAntimeridian() async throws {
+        let path = [
+            Coordinate(latitude: 0, longitude: 179.99999),
+            Coordinate(latitude: 0.00001, longitude: 180, elevationMeters: 0),
+            Coordinate(latitude: 0.00002, longitude: -179.99999),
+            Coordinate(latitude: 0.00003, longitude: -180)
+        ]
+        let route = makeRoute(title: "GPX 1.1 & 180°", path: path)
+        let service = makeService()
+        let export = try await service.prepareExport(route: route)
+        let data = try Data(contentsOf: export.fileURL)
+        let removed = await service.cleanup(export)
+        XCTAssertTrue(removed)
+
+        // Only this synthetic file is retained for independent GPX validation.
+        let attachment = XCTAttachment(data: data, uniformTypeIdentifier: UTType.xml.identifier)
+        attachment.name = "Antimeridian.gpx"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        let probe = try parse(data)
+        XCTAssertEqual(probe.trackName, route.title)
+        XCTAssertEqual(probe.trackPoints.map { $0["lon"] }, ["179.99999", "-180", "-179.99999", "-180"])
+        XCTAssertEqual(probe.trackPoints.map { $0["lat"] }, ["0", "0.00001", "0.00002", "0.00003"])
+        XCTAssertEqual(probe.elevations, ["0"])
+        XCTAssertEqual(route.path.map(\.longitude), path.map(\.longitude))
+    }
+
+    @MainActor
     func testTrackPointsUseLatitudeThenLongitudeAndSerializeSignsAndZero() throws {
         let path = [
             Coordinate(latitude: 0, longitude: -0.0),

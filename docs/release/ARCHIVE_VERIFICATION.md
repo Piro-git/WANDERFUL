@@ -182,7 +182,7 @@ Apple documents privacy-report generation in [Describing data use in privacy man
 ### Device and TestFlight
 
 - [ ] Signed physical-device text point-to-point and loop journeys pass.
-- [ ] Skip account setup, then sign in, sign out, sign in again and delete a disposable Apple account with a fresh confirmation. Confirm grant revocation and check local routes remain available.
+- [ ] Skip account setup, then sign in with Apple, sign out and sign in again. From Profile, delete only the disposable Wanderful test account with fresh Apple confirmation. Leave the Apple Account intact. Confirm grant revocation and check local routes remain available.
 - [ ] Check the weather tile, forecast sheet and packing list on TestFlight. Verify the Apple Weather marks and source links, a changed start time, offline recovery and unavailable forecasts.
 - [ ] Voice grant/deny/revoke/interruption behavior passes on hardware.
 - [ ] Confirm one free route, Keychain persistence, an active subscription, an expired or revoked subscription, trial eligibility, price retry, cancellation, restore and subscription management. Verify both registered product IDs and both languages.
