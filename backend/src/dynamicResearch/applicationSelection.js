@@ -8,7 +8,7 @@ import {matchesKind,requestedWishKinds,requiredWishKinds,sameName} from './wishC
 // checks as a model itinerary. Straight lines are selection hints, never distances.
 export const APPLICATION_SELECTION=Object.freeze({itineraries:2,stops:3,
   // A sensible circuit's straight-line outline is about 0.7 of its walked length.
-  idealChordShare:0.7,maximumChordShare:0.85,fillBelowChordShare:0.5,minimumStopDistanceMeters:100});
+  idealChordShare:0.7,maximumChordShare:0.85,fillBelowChordShare:0.5,minimumStopDistanceMeters:100,nearbyShare:0.15});
 export const APPLICATION_SELECTION_LIMITATION='The planning assistant could not finish, so Wanderful chose these stops itself from the places it had researched for this request. The route was measured and checked, but not reviewed against your whole request.';
 // Used only when the request names no kind of place: Wanderful takes people into nature.
 const NATURE=Object.freeze(['peak','viewpoint','waterfall','lake','gorge','rock','cave','spring']);
@@ -16,6 +16,21 @@ const DEFAULT_KM=Object.freeze({hiking:10,trailRunning:8,biking:25});
 
 const chord=points=>points.slice(1).reduce((sum,p,i)=>sum+distanceMeters(points[i],p),0);
 const keyOf=stops=>JSON.stringify(stops.map(p=>p.id));
+
+// A hike whose way back can be planned over the mapped paths may start with one place
+// near the start: the way back fills up the length. A far place only makes the loop too long.
+export function nearbyLoopStop({request,places,failedPlaces=new Map(),requiredPlaceIds=new Set(),attemptedKeys=new Set()}) {
+  const target=request.intent?.targetDistanceKm*1000,maximum=request.constraints?.maximumDistanceKm*1000;
+  if(request.intent?.routeType!=='loop'||!(target>0)||requiredPlaceIds.size||request.understanding?.mustVisitPlaces?.length||!validCoordinate(request.anchor))return null;
+  const aim=Math.min(target,maximum>0?maximum:Infinity)*APPLICATION_SELECTION.nearbyShare;
+  const required=requiredWishKinds(request),kinds=required.size?[...required]:requestedWishKinds(request);
+  return places.filter(p=>typeof p?.id==='string'&&validCoordinate(p.coordinate)&&p.routingRole!=='shaping'&&!failedPlaces.has(p.id)&&
+      p.access?.state!=='excluded'&&!attemptedKeys.has(JSON.stringify([p.id]))&&
+      (kinds.length?kinds.some(kind=>matchesKind(kind,p.category)):NATURE.includes(p.category)))
+    .map(p=>({id:p.id,meters:distanceMeters(request.anchor,p.coordinate)}))
+    .filter(p=>p.meters>=APPLICATION_SELECTION.minimumStopDistanceMeters&&p.meters<=aim*2)
+    .sort((a,b)=>Math.abs(a.meters-aim)-Math.abs(b.meters-aim)||a.id.localeCompare(b.id))[0]?.id??null;
+}
 
 export function applicationItineraries({request,places,failedPlaces=new Map(),requiredPlaceIds=new Set(),attemptedKeys=new Set(),minimumStops=1}) {
   const loop=request.intent?.routeType==='loop';

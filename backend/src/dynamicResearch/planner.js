@@ -3,7 +3,7 @@ import {highlightSequences} from './highlightSequences.js';
 import {withoutAssumedLength} from './loopLength.js';
 import {COMFORT,comfortableEffort,comfortableReach,committedStops,fewestStops,openTripLength,outline,shorterTrip,tripEffort} from './tripComfort.js';
 import {hikingOverlap,retraceProbes,retraceDetour} from './hikingRetrace.js';
-import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
+import {highlightLimit,nearbyHighlights,showsTrailHighlights} from './nearbyHighlights.js';
 import {knownLanguages} from './knownHighlights.js';
 import {hikingTrip,tripDiscovery,corridorOptions,stopLimit,tripReachMeters,PATH_WINDING} from './hikingTrip.js';
 import {mappedAccessModelContext} from './modelAccessView.js';
@@ -30,7 +30,7 @@ import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} fro
 import {reconcileRouteEvidence} from './evidence.js';
 import {validateWebResearchEnvelope} from './webResearch.js';
 import {validCoordinate,distanceMeters,safeLabel,PLACE_SEARCH_KINDS,PLACE_LIMITS} from './places.js';
-import {applicationItineraries,APPLICATION_SELECTION_LIMITATION} from './applicationSelection.js';
+import {applicationItineraries,nearbyLoopStop,APPLICATION_SELECTION_LIMITATION} from './applicationSelection.js';
 import {explainOmittedHighlights,includeNamedStops,matchesName,namedHikingStops} from './hikingHighlights.js';
 import {WATERFALL_APPROACH_KIND,waterfallApproachOffset} from './waterfallApproach.js';
 
@@ -1017,7 +1017,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   };
   const fallbackEligible=error=>{
     if(deps.applicationFallback!==true||pendingRequiredCalls.size)return false;
-    if(controller.signal.aborted||!places.size||!conditionSnapshot||counts.routes>=limits.routes)return false;
+    if(controller.signal.aborted||!places.size||!conditionSnapshot||counts.routes>=limits.routes+(deps.fallbackRoutes??0))return false;
     if(error instanceof PlanningCallLimitError)return false;
     if(request.researchMode==='web_and_map'&&!webResearch&&!initialWebFailure)return false;
     if(['required_place_unresolved','required_place_omitted','required_place_unreachable','loop_circuit_unavailable'].includes(error?.privatePlannerReason))return false;
@@ -1045,8 +1045,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const flexible=multiDay&&!request.intent.targetDistanceKm&&!request.preferences?.targetDurationMinutes&&
       !request.constraints?.maximumDurationMinutes&&!request.understanding?.namedTrails?.length;
     const preferred=flexible?sequences()[0]:null;
-    const proposals=preferred?[preferred,...usual.filter(ids=>JSON.stringify(ids)!==JSON.stringify(preferred))].slice(0,2):usual;
+    const nearby=deps.loopReturns&&footLoop?nearbyLoopStop({request,places:[...places.values()],failedPlaces,requiredPlaceIds,attemptedKeys:routeKeys}):null;
+    const first=preferred??(nearby?[nearby]:null);
+    const proposals=first?[first,...usual.filter(ids=>JSON.stringify(ids)!==JSON.stringify(first))].slice(0,2):usual;
     for(const ids of proposals) {
+      // The model may have used every route. Where another one costs nothing, each proposal gets its own.
+      if(deps.fallbackRoutes)limits={...limits,routes:Math.max(limits.routes,counts.routes+deps.fallbackRoutes)};
       if(counts.routes>=limits.routes)break;
       routeKeys.add(JSON.stringify(ids));
       let {measured,selected}=await measureWishRepair(ids,{reserveCandidate,onCandidate:()=>{}});
@@ -1718,7 +1722,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                 selected.length<highlightLimit(measured.statistics.distanceMeters,trip?.days)) {
                 reserve('toolCalls');
                 try {
-                  const extra=await perform(signal=>deps.highlightLookup(measured.path.points.coordinates,{signal}),'evidence',1000);
+                  const extra=await perform(signal=>deps.highlightLookup(measured.path.points.coordinates,{signal,wide:showsTrailHighlights(request)}),'evidence',1000);
                   if(Array.isArray(extra))additionalHighlights=extra.filter(p=>p&&!places.has(p.id));
                 } catch {active();}
               }
@@ -1736,7 +1740,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               active();
               const worth=(share,asked)=>share>=(asked?0:0.1)?share:null;
               const surroundings={forest:worth(around?.forest??hike.forestShare,forestRequested),water:worth(around?.water,wish.water)};
-              applySurroundings(guideFacts,{...surroundings,waterWished:wish.water&&!wish.habit});
+              applySurroundings(guideFacts,{...surroundings,waterWished:wish.water&&!wish.habit,stretches:around?.stretches});
               let narration=null;
               if(guideFacts&&typeof deps.narrateGuide==='function'&&!deps.callBudget&&deadlineAt-now()>GUIDE_LIMITS.narrationReserveMs) {
                 at('planner_guide_story',call.name);
@@ -1756,7 +1760,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               }
               const told=finalGuide(guideFacts,narration,selected,coverage,measured),towns=await townsRun;
               active();
-              return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),...towns,
+              return {...measured,...highlightsFor(measured,sourcedPlaces),...(showsTrailHighlights(request)&&around?.stretches?.length?{stretches:around.stretches}:{}),
+                routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),...towns,
                 ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,forestShare:surroundings.forest,waterShare:surroundings.water,guide:told?.guide??null})}:{}),
                 ...(told?{guide:told.guide}:{}),
                 wishCoverage:publicWishCoverage(coverage),

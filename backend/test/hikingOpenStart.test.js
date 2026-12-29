@@ -134,6 +134,9 @@ const body=(extra={})=>({schemaVersion:3,parserSource:'remoteAI',prompt:'Eine Ru
   constraints:{maximumDistanceKm:null,maximumDurationMinutes:null,maximumElevationGainMeters:null,hardAvoidances:[]},clientFeatures:['hiking_providers','open_start'],...extra});
 test('only hiking loops can leave the start open',()=>{
   assert.deepEqual(validateDynamicRequest(body()).clientFeatures,['hiking_providers','open_start']);
+  const highlights={...body(),clientFeatures:['hiking_providers','trail_highlights']};
+  assert.deepEqual(validateDynamicRequest(highlights).clientFeatures,['hiking_providers','trail_highlights']);
+  assert.throws(()=>validateDynamicRequest({...highlights,intent:{...highlights.intent,activityType:'biking'}}));
   assert.throws(()=>validateDynamicRequest(body({end:at(21),intent:{activityType:'hiking',routeType:'pointToPoint',targetDistanceKm:null,difficulty:null}})),/invalid_request/);
   assert.throws(()=>validateDynamicRequest(body({intent:{activityType:'biking',routeType:'loop',targetDistanceKm:6,difficulty:null}})),/invalid_request/);
 });

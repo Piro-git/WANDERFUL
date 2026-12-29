@@ -49,3 +49,14 @@ test('additional map records never consume routing points or become visits, even
     assert.deepEqual(r.places.map(p=>p.id),ids);
   }
 });
+
+test('a client that shows the distance also gets places a short detour away, areas and somewhere to eat',()=>{
+  const wide={...request,clientFeatures:['hiking_providers','trail_highlights']},trip={...measured,statistics:{distanceMeters:15000}};
+  const at=(i,category,north,type='node')=>({...place(i),id:`osm:${type}:${i}`,name:category+' '+i,category,
+    coordinate:{latitude:51+north/111195,longitude:10+i/100},source:{provider:'openstreetmap',url:`https://www.openstreetmap.org/${type}/${i}`}});
+  const records=[at(2,'viewpoint',150),at(4,'castle',250,'way'),at(6,'food',200),at(8,'food',20),at(10,'food',20),at(12,'spring',40),at(14,'lake',350,'way'),at(16,'campsite',10)];
+  assert.deepEqual(nearbyHighlights(wide,null,trip,[],records,new Map()).nearbyHighlights.map(p=>p.name),['viewpoint 2','castle 4','food 8','food 10','spring 12']);
+  assert.deepEqual(nearbyHighlights(request,null,trip,[],records,new Map()),{});
+  const forged={...at(2,'castle',10,'way'),source:{provider:'openstreetmap',url:'https://www.openstreetmap.org/node/2'}};
+  assert.deepEqual(nearbyHighlights(wide,null,trip,[],[forged],new Map()),{});
+});

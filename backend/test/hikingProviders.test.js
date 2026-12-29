@@ -88,6 +88,16 @@ test('only capable hiking clients select an alternative, with a closed server co
   assert.throws(()=>validateDynamicRequest({...request,provider:'geoapify'}));
 });
 
+test('only a hike on openrouteservice gets the application fallback and its own routes by default',()=>{
+  const of=(id,change={},ask=request)=>{const {applicationFallback,fallbackRoutes}=createDynamicDependencies({env:{...envFor(id),...change},request:ask,provider,fetchImpl:async()=>assert.fail()});
+    return [applicationFallback,fallbackRoutes];};
+  assert.deepEqual(of('openrouteservice'),[true,2]);
+  assert.deepEqual(of('openrouteservice',{DYNAMIC_RESEARCH_APPLICATION_FALLBACK:'disabled'}),[false,2]);
+  assert.deepEqual(of('geoapify'),[false,undefined]);
+  assert.deepEqual(of('geoapify',{DYNAMIC_RESEARCH_APPLICATION_FALLBACK:'enabled'}),[true,undefined]);
+  assert.deepEqual(of('openrouteservice',{},{...request,intent:{...request.intent,activityType:'biking'}}),[false,undefined]);
+});
+
 for (const id of ['openrouteservice','geoapify']) {
   test(id+' uses the hiking profile, real leg offsets, locale, heights, stops and source', async () => {
     let calls=0, sent;

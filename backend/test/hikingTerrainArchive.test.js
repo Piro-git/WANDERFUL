@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
-import {createForestLookup,createSurroundingsLookup} from '../src/dynamicResearch/forestAreas.js';
+import {createForestLookup,createSurroundingsLookup,longestStretches} from '../src/dynamicResearch/forestAreas.js';
 import {watersideTiles,woodlandTiles} from '../src/dynamicResearch/woodlandTiles.js';
 import {createLoopSights} from '../src/dynamicResearch/loopSights.js';
 import {junctionArchive,placeArchive,walkArchive} from '../src/dynamicResearch/junctionArchive.js';
@@ -73,9 +73,22 @@ test('a measured route tells its shares in the woods and by the water, each only
   const beyond=await read(path(10.001,10.049));
   assert.ok(beyond.forest>0.4);
   assert.equal(beyond.water,null);
-  assert.deepEqual(await read(path(10.06,10.08)),{forest:null,water:null});
+  assert.deepEqual(await read(path(10.06,10.08)),{forest:null,water:null,stretches:[]});
   assert.equal(await read({points:{coordinates:[]}}),null);
   assert.equal(createSurroundingsLookup({}),undefined);
+  const {stretches}=await read(path(10,10.0399));
+  assert.deepEqual(stretches.map(s=>s.kind).sort(),['forest','water']);
+  assert.ok(stretches.every(s=>s.toMeters-s.fromMeters>=400&&s.fromMeters>=0));
+});
+
+test('stretches close short gaps, leave out short ones and keep the longest three in walking order',()=>{
+  const marks=text=>[...text].map(c=>c==='#');
+  // One mark every 50 m.
+  const at=text=>longestStretches(marks(text),text.length*50).map(s=>[s.fromMeters,s.toMeters]);
+  assert.deepEqual(at('..########...########....####....'),[[100,1050]]);
+  assert.deepEqual(at('########....#######....########'),[[0,400],[1150,1550]]);
+  assert.deepEqual(at('#########....########....##########....###########'),[[0,450],[1250,1750],[1950,2500]]);
+  assert.deepEqual(at('........'),[]);
 });
 
 test('a region catalog reads overlapping regions, tolerates one failure and stays inside its list',async()=>{

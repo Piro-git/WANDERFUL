@@ -170,6 +170,7 @@ export function createLLMFirstPlanningEndpoint(options = {}) {
         // Drop proximity-only context before removing any measured alternatives.
         if (Buffer.byteLength(JSON.stringify(payload), "utf8") > POLICY.limits.maximumResponseBytes) {
           delete route.nearbyHighlights;
+          delete route.stretches;
           for (const option of route.alternatives ?? []) delete option.nearbyHighlights;
         }
         // Optional variants must never cost the reviewed primary route its delivery.

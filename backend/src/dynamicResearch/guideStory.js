@@ -210,8 +210,13 @@ export function deterministicGuideSections(facts) {
   const target=first?stopObject(L,first):facts.routeType==='loop'?(de?'zurück zum Start':'back to the start'):facts.finish.name??(de?'zum Ziel':'to the finish');
   const firstLeg=first?first.legBefore:facts.finish.legBefore;
   const opening=startPlace||startHeight?(de?`Du startest${startPlace}${startHeight}.`:`You start${startPlace}${startHeight}.`):(de?'Die Tour beginnt am Startpunkt.':'You set off from the start.');
-  sections.push({kind:'start',text:de?`${opening} ${first?`Bis ${first.categoryLabel?'zum ersten Stopp':'zu '+first.name} sind es`:'Die Strecke misst'} ${legPhrase(L,firstLeg)}.`
-    :`${opening} ${first?'The first stretch is':'The route is'} ${legPhrase(L,firstLeg)}.`});
+  // Without a stop, the longest part in the woods tells more than two street names.
+  const woods=first?null:facts.woods;
+  const leg=legPhrase(L,woods?{...firstLeg,ways:[]}:firstLeg);
+  const inWoods=woods?(de?` Das längste Stück im Wald geht laut Karte etwa von km ${woods.from} bis km ${woods.to}.`
+    :` On the map, the longest part in the woods runs from about km ${woods.from} to km ${woods.to}.`):'';
+  sections.push({kind:'start',text:(de?`${opening} ${first?`Bis ${first.categoryLabel?'zum ersten Stopp':'zu '+first.name} sind es`:'Die Strecke misst'} ${leg}.`
+    :`${opening} ${first?'The first stretch is':'The route is'} ${leg}.`)+inWoods});
   facts.stops.forEach((stop,i)=>{
     const parts=[];
     if(i>0)parts.push(de?`Weiter geht es ${legPhrase(L,stop.legBefore)}.`:`Next comes ${legPhrase(L,stop.legBefore)}.`);
@@ -289,7 +294,7 @@ function packTexts(facts) {
   return texts.filter(t=>typeof t==='string'&&t);
 }
 function packNumbers(facts) {
-  const values=[facts.start.elevation,facts.finish.elevation,facts.total.km,facts.total.ascent,facts.total.descent,facts.total.hours,facts.total.minutes,
+  const values=[facts.woods?.from,facts.woods?.to,facts.start.elevation,facts.finish.elevation,facts.total.km,facts.total.ascent,facts.total.descent,facts.total.hours,facts.total.minutes,
     ...[...facts.stops.map(s=>s.legBefore),facts.finish.legBefore].flatMap(l=>[l.km,l.ascent,l.descent]),
     ...facts.stops.flatMap(s=>[s.km,s.offPathMeters,s.elevation?.meters])].filter(v=>typeof v==='string');
   const numbers=new Set(values.flatMap(v=>[v,v.replace(/[.,  ](?=\d{3}\b)/g,'')]));

@@ -985,6 +985,9 @@ struct VerifiedRouteCharacteristics: Hashable, Sendable {
     let surfaceCoverageMeters: Double
     let roadClassCoverageMeters: Double
     let hikeRatingCoverageMeters: Double
+    /// The same values in walking order. Empty on routes saved by an older version.
+    var surfaceSpans: [RouteWaySpan] = []
+    var roadClassSpans: [RouteWaySpan] = []
 
     var surfaceCoverageRatio: Double {
         ratio(surfaceCoverageMeters)
@@ -1694,6 +1697,7 @@ struct TrailRoute: Identifiable, Hashable {
     var dynamicWebResearchStatus: DynamicWebResearchStatus? = nil
     var localConditions: RouteLocalConditions? = nil
     var nearbyHighlights: [DynamicResearchStop] = []
+    var stretches: [RouteStretch] = []
     var dynamicResearchStops: [DynamicResearchStop] = []
     var dynamicResearchExplanation: String? = nil
     var researchComparisonLabels: [ResearchRouteVariant.Label] = []
@@ -1833,6 +1837,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicWebResearch = dynamicWebResearch
         result.dynamicWebResearchStatus = dynamicWebResearchStatus
         result.nearbyHighlights = nearbyHighlights
+        result.stretches = stretches
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.researchComparisonLabels = researchComparisonLabels
@@ -1879,6 +1884,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicWebResearch = dynamicWebResearch
         result.dynamicWebResearchStatus = dynamicWebResearchStatus
         result.nearbyHighlights = nearbyHighlights
+        result.stretches = stretches
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.researchComparisonLabels = researchComparisonLabels
@@ -1931,6 +1937,7 @@ struct TrailRoute: Identifiable, Hashable {
         result.dynamicWebResearch = dynamicWebResearch
         result.dynamicWebResearchStatus = dynamicWebResearchStatus
         result.nearbyHighlights = nearbyHighlights
+        result.stretches = stretches
         result.dynamicResearchStops = dynamicResearchStops
         result.dynamicResearchExplanation = dynamicResearchExplanation
         result.researchComparisonLabels = researchComparisonLabels
