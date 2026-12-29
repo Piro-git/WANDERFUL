@@ -314,6 +314,10 @@ struct HikingProfileRoutePlanningAdapterV1 {
                     return .forest
                 case .quietNature:
                     return .quiet
+                case .lakes where activity == .hiking && routeType == .loop:
+                    // The planner reads this as a liking for ways beside water. It never
+                    // forces a lake into the loop.
+                    return .water
                 case .waterfalls, .lakes, .peaks, .huts, .landmarks:
                     gaps.append(.unsupportedRequestedExperience(experience))
                     return nil

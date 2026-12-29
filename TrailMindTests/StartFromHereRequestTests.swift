@@ -5,29 +5,65 @@ import XCTest
 @MainActor
 final class StartFromHereRequestTests: XCTestCase {
     func testPromptAlwaysNamesDistanceActivityAndLoop() {
+        let hike = StartFromHereRequest(activity: .hiking, distanceKm: 12)
+        XCTAssertEqual(hike.prompt(placeName: "Ilsenburg", language: .english), "Hiking loop from Ilsenburg, about 12 km")
+        XCTAssertEqual(hike.prompt(placeName: "Ilsenburg", language: .german), "Rundwanderung ab Ilsenburg, ungefähr 12 km")
         XCTAssertEqual(
-            StartFromHereRequest(activity: .hiking, distanceKm: 12).prompt(placeName: "Ilsenburg"),
-            "Plan an approximately 12 km hiking loop from Ilsenburg"
+            StartFromHereRequest(activity: .trailRunning, distanceKm: 8).prompt(placeName: "Innsbruck", language: .english),
+            "Trail run loop from Innsbruck, about 8 km"
         )
         XCTAssertEqual(
-            StartFromHereRequest(activity: .trailRunning, distanceKm: 8).prompt(placeName: "Innsbruck"),
-            "Plan an approximately 8 km trail run loop from Innsbruck"
-        )
-        XCTAssertEqual(
-            StartFromHereRequest(activity: .biking, distanceKm: 40).prompt(placeName: "Lyon"),
-            "Plan an approximately 40 km bike loop from Lyon"
+            StartFromHereRequest(activity: .biking, distanceKm: 40).prompt(placeName: "Lyon", language: .german),
+            "Radtour als Runde ab Lyon, ungefähr 40 km"
         )
     }
 
     func testPromptParsesAsLoopWithTheChosenDistance() throws {
-        for activity in ActivityType.allCases {
-            let request = StartFromHereRequest(activity: activity)
-            let intent = try RoutePromptParser().parse(request.prompt(placeName: "Ilsenburg"))
-            XCTAssertEqual(intent.routeType, .loop, "\(activity)")
-            XCTAssertEqual(intent.activityType, activity)
-            XCTAssertEqual(intent.preferredDistanceKilometers, Double(request.distanceKm))
-            XCTAssertEqual(intent.startLocationQuery, "Ilsenburg")
+        for language in AppLanguage.allCases {
+            for activity in ActivityType.allCases {
+                var request = StartFromHereRequest(activity: activity)
+                XCTAssertTrue(try parsed(request, language).desiredFeatures.isEmpty)
+                StartFromHereRequest.wishChoices.forEach { request.toggleWish($0) }
+                request.wishText = "gern mit Café am Ende"
+                let intent = try parsed(request, language)
+                XCTAssertEqual(intent.routeType, .loop, "\(activity) \(language)")
+                XCTAssertEqual(intent.activityType, activity)
+                XCTAssertEqual(intent.preferredDistanceKilometers, Double(request.distanceKm))
+                XCTAssertEqual(intent.startLocationQuery, "Ilsenburg")
+                XCTAssertEqual(Set(intent.desiredFeatures), Set(StartFromHereRequest.wishChoices))
+            }
         }
+    }
+
+    func testWishesAreOptionalAndFollowTheirOrderOnTheSheet() {
+        var request = StartFromHereRequest(activity: .hiking, distanceKm: 10)
+        request.toggleWish(.water)
+        request.toggleWish(.forest)
+        XCTAssertEqual(request.prompt(placeName: "Lüneburg", language: .german),
+                       "Rundwanderung ab Lüneburg, ungefähr 10 km, durch den Wald, am Wasser entlang")
+        request.toggleWish(.water)
+        request.wishText = "  an der Ilmenau\nentlang  "
+        XCTAssertEqual(request.prompt(placeName: "Lüneburg", language: .german),
+                       "Rundwanderung ab Lüneburg, ungefähr 10 km, durch den Wald. an der Ilmenau entlang")
+        request.toggleWish(.forest)
+        request.wishText = " \n "
+        XCTAssertEqual(request.prompt(placeName: "Lüneburg", language: .german), "Rundwanderung ab Lüneburg, ungefähr 10 km")
+        request.wishText = String(repeating: "x", count: 5_000)
+        XCTAssertLessThan(request.prompt(placeName: "Lüneburg", language: .german).count, 300)
+    }
+
+    func testOnlyWishesOnTheSheetCountAsStated() {
+        var request = StartFromHereRequest(activity: .hiking, distanceKm: 10)
+        func state() -> AdventureIntentPreferenceFieldStateV1 {
+            RoutePromptParser().hikingPreferenceExplicitness(in: request.prompt(placeName: "Lüneburg", language: .german)).requestedExperiences
+        }
+        XCTAssertEqual(state(), .omitted, "Without a wish the Trail Profile may still shape the walk.")
+        request.toggleWish(.quiet)
+        XCTAssertEqual(state(), .specified)
+    }
+
+    private func parsed(_ request: StartFromHereRequest, _ language: AppLanguage) throws -> ParsedRoutePrompt {
+        try RoutePromptParser().parse(request.prompt(placeName: "Ilsenburg", language: language))
     }
 
     func testDefaultsComeFromTheTrailProfile() {
