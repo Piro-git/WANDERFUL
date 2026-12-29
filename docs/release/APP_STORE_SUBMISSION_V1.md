@@ -1,6 +1,6 @@
 # App Store submission pack — Wanderful V1
 
-**Candidate notes, 2026-12-26. Submission blocked.** These fields describe
+**Candidate notes, 2026-12-29. Submission blocked.** These fields describe
 the intended TestFlight build. The repository defaults leave the public host,
 planning, Superwall, optional accounts and weather off. Before using the copy,
 repeat the steps on the build selected for review.
@@ -17,6 +17,10 @@ repeat the steps on the build selected for review.
 - The [signed WeatherKit test](../handoff/route-weather-live-device.md) covered
   forecasts and Apple attribution on a physical iPhone. The distribution
   archive, public App Attest requests and TestFlight acceptance are still open.
+- On December 29 the Vercel backend for `main` answered HTTP 200 on its
+  existing host. `https://api.getwanderful.app/healthz` returned HTTP 404.
+  Both published privacy pages and support matched `main` and still need the
+  changes in this candidate. Recheck all public URLs after rollout.
 
 This file replaces these older drafts (they stay in the repository as history):
 `APP_STORE_METADATA_AND_TRACEABILITY.md`, `STORE_COPY_2026-09-15.md`,

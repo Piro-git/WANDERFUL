@@ -17,12 +17,14 @@ in das Protokoll eintragen. Ein leeres Feld bedeutet „noch nicht geprüft“.
 - [ ] Die App öffnet sich ohne Entwickler-Menü. Englisch und Deutsch sind auswählbar.
 - [ ] Einrichtung überspringen, ohne Konto fortfahren und eine Route per Text anfragen.
 - [ ] Online-Planung zunächst ablehnen. Prüfen, dass noch keine Anfrage beim Planungsdienst ankommt. Danach bewusst zustimmen und den Ablauf wiederholen.
+- [ ] Auf einem kleinen iPhone die Streckenwanderung öffnen. Start und Ziel müssen bei offener Tastatur erreichbar sein. Mit der Eingabetaste zum Ziel wechseln und die Eingabe abschließen. Erst die bewusste Bestätigung darf eine Anfrage auslösen.
 - [ ] Standort verweigern und den Startort tippen. Anschließend „in meiner Nähe“ an einem öffentlichen Ort mit ungefährer und mit präziser Freigabe prüfen.
 - [ ] Mikrofon und Spracherkennung erst ablehnen, dann erlauben. Die Aufnahme unterbrechen, den Text bearbeiten und vor dem Senden abbrechen. Die Texteingabe bleibt nutzbar.
 
 ## Route, Wetter und Orientierung
 
 - [ ] Die erste eigene Route öffnen, speichern und nach einem Neustart ohne Kauf erneut öffnen. Die GPX-Datei in einem unabhängigen Programm prüfen.
+- [ ] Im Wanderprofil 10 bis 15 km als übliche Tour wählen. Eine mehrtägige Strecke mit Start und Ziel ohne Gesamtlänge planen. Die Tagesvorgabe darf die gesamte Strecke nicht auf 12,5 km begrenzen. Danach eine Gesamtlänge ausdrücklich vorgeben und prüfen, ob sie berücksichtigt wird. Keine bestimmte Route als Ergebnis voraussetzen.
 - [ ] Im Wetterblatt die Startzeit ändern. Die alte Vorhersage darf nicht als aktuell erscheinen. Die Quellenangaben von Apple im hellen und dunklen Modus auf Kachel, Wetterblatt und Packliste öffnen.
 - [ ] Flugmodus und einen Start außerhalb des Vorhersagezeitraums testen. Fehlende Daten bleiben erkennbar. Nach Wiederverbindung erneut laden.
 - [ ] An einem vertrauten öffentlichen Startpunkt die Routenführung starten, Bildschirm sperren und zu einer anderen App wechseln. Rückkehr, Fortschritt, Verbindungsverlust und Akkuverbrauch beobachten. Bei Pause und Ende müssen die Standortaktualisierungen aufhören.
