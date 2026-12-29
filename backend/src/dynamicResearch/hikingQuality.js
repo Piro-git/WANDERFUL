@@ -5,7 +5,7 @@ import {CIRCUIT_LIMITS,circuitShapingPlaces,routeCharacter} from './circuitRouti
 import {pointAt} from './forestAreas.js';
 import {distanceMeters} from './places.js';
 import {hikingWayBounds,pavedBounds} from './wayShares.js';
-import {pathProfile,routeApproach,routeStopPositions} from './wishCoverage.js';
+import {pathProfile,routeApproach,routeStopPositions,surroundingWish} from './wishCoverage.js';
 
 // Multi-day trips may use incomplete data to locate a documented street.
 // Other trips retain the complete-classification requirement.
@@ -215,7 +215,7 @@ export function betterForestLoop(request,original,trial,forest) {
   const saved=a.repeat-b.repeat;
   const wishes=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])];
   const forestOnly=forest[1]>=0.5&&a.ways&&b.ways&&a.paved&&b.paved&&
-    wishes.length>0&&wishes.every(w=>/^(forest|wald)$/i.test(w))&&
+    wishes.length>0&&wishes.every(w=>surroundingWish(w)==='forest')&&
     !request.preferences?.avoidFeatures?.length&&!request.constraints?.hardAvoidances?.length;
   // Walking a quarter of a loop twice is felt more than a few samples of
   // woodland or a few hundred metres of distance. A real circuit then wins,

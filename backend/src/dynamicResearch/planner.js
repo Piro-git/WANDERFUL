@@ -23,7 +23,7 @@ import {GEOMETRY_FAILURE_CAUSES} from '../llmPlanning/llmFirstPlanningOrchestrat
 import {VARIANT_LIMITS,variantReviewLimitation,variantCandidates,flexibleHike,selectMultiDayVariant,nearlyIdenticalPaths,variantLabels,preservesOnRouteWishes} from './routeVariants.js';
 import {wantsRouteStays,researchRouteStays} from './routeStays.js';
 import {publicQualityReview,validateQualityReview} from './quality.js';
-import {computeWishCoverage,improvesWishCoverage,matchesKind,publicWishCoverage,requestedWishKinds,requiredWishKinds,wishRevision,sameName,withoutProfileWishes} from './wishCoverage.js';
+import {computeWishCoverage,improvesWishCoverage,matchesKind,publicWishCoverage,requestedWishKinds,requiredWishKinds,wishRevision,sameName,surroundingWish,withoutProfileWishes} from './wishCoverage.js';
 import {buildGuideFacts,routeGuide,narrationInput,GUIDE_LIMITS} from './guideStory.js';
 import {NEARBY_ACCESS_LIMITS,unknownAccess} from './access.js';
 import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} from './localConditions.js';
@@ -590,7 +590,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // Optional, once per plan, after repairing wishes and before review. Reserve
   // room for the reviewer and a correction even when a provider stalls.
   const forestRequested=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])]
-    .some(w=>/^(forest|wald)$/i.test(String(w).trim()));
+    .some(w=>surroundingWish(w)==='forest');
   // One comparison before review, leaving one optional refinement and
   // both correction reservations. The model still reviews the actual winner.
   const comparedKeys=new Set();

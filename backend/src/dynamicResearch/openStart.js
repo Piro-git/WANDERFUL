@@ -4,7 +4,7 @@ import {parseKnownHighlights} from './knownHighlights.js';
 import {automaticSacLimit,wantsGentle} from './pathDifficulty.js';
 import {distanceMeters,safeLabel,validCoordinate} from './places.js';
 import {ROAD,STREET,WALKWAY,STEPS,joinNetwork,reach,walkGraph,walkingLoops} from './walkingLoops.js';
-import {sameName} from './wishCoverage.js';
+import {sameName,surroundingWish} from './wishCoverage.js';
 import {explicitDeparture} from '../parseIntent.js';
 
 // Where a loop begins when the user named only an area ("near Lüneburg", "in the
@@ -25,7 +25,7 @@ export const OPEN_START=Object.freeze({feature:'open_start',radiusMeters:6000,gr
 export const opensStart=request=>request.clientFeatures?.includes(OPEN_START.feature)===true&&
   request.intent.activityType==='hiking'&&request.intent.routeType==='loop';
 const wantsForest=request=>[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])]
-  .some(f=>/^(forest|wald)$/i.test(String(f).trim()));
+  .some(f=>surroundingWish(f)==='forest');
 // Without any other wish a walk "near" a town is meant for the country around it.
 const wantsNature=request=>!request.understanding?.wishKinds?.length&&!request.understanding?.wishes?.length&&
   !request.preferences?.desiredFeatures?.length;

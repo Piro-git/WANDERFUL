@@ -2,7 +2,7 @@ import {connectedTurns,loopRanks,loopNetworks} from './loopTopology.js';
 import {plausibleLoop,walkGraphs,walkingLoops} from './walkingLoops.js';
 import {automaticSacLimit,wantsGentle} from './pathDifficulty.js';
 import {distanceMeters,validCoordinate} from './places.js';
-import {promptLanguage,requestedWishKinds,routeApproach,sameName,withoutProfileWishes} from './wishCoverage.js';
+import {promptLanguage,requestedWishKinds,routeApproach,sameName,surroundingWish,withoutProfileWishes} from './wishCoverage.js';
 import {measuredPavedShare,measuredWayShares} from './wayShares.js';
 import {createDynamicItineraryRouter,prefersNaturalSurface,prefersTrailWays,routingTargetForPlace} from './routing.js';
 import {LEG_REPAIR,LOOP_EXTENSION,chooseLegAlternative,chooseLoopExtension,extensionDistance,legBoundaries,responseOf,weakestLeg} from './legRepair.js';
@@ -136,8 +136,8 @@ export function allowsJunctionLoop(request) {
 
 // The woods and the water are surroundings, not places. The way itself can answer them.
 export function loopWish(request) {
-  const named=pattern=>[request.preferences?.desiredFeatures,request.understanding?.wishes].map(list=>(list??[]).some(f=>pattern.test(String(f).trim())));
-  const [forest,water]=[named(/^(forest|wald)$/i),named(/^(water|wasser)$/i)];
+  const named=wish=>[request.preferences?.desiredFeatures,request.understanding?.wishes].map(list=>(list??[]).some(f=>surroundingWish(f)===wish));
+  const [forest,water]=[named('forest'),named('water')];
   const saved=request.preferences?.preferenceOrigin==='saved_profile';
   return {forest:forest.includes(true),water:water.includes(true),habit:saved&&!forest[1]&&!water[1],kinds:saved?requestedWishKinds(request):[]};
 }

@@ -1,7 +1,7 @@
 import {qualityModelContext} from './modelAccessView.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {safeLabel} from './places.js';
-import {guideText,openWishLines} from './wishCoverage.js';
+import {guideText,openWishLines,surroundingWish} from './wishCoverage.js';
 import {guideSummary,remainingUnchecked,uncheckedWishes} from './guideStory.js';
 import {DEFAULT_GOOGLE_MODEL} from '../intentSchema.js';
 
@@ -56,7 +56,7 @@ export function publicQualityReview(review,{statistics,coverage,request,forestSh
   const open=openWishLines(coverage);
   const unmet=coverage.items.some(i=>i.status!=='on_route');
   const unchecked=remainingUnchecked(uncheckedWishes(request,language),forestShare,waterShare);
-  const missingForest=unchecked.some(w=>/^(forest|wald)$/i.test(w));
+  const missingForest=unchecked.some(w=>surroundingWish(w)==='forest');
   const remainingWishes=[...open];
   if(unchecked.length&&(review===null||review.remainingWishes.length))
     remainingWishes.push((language==='de'?'Ohne Kartenprüfung: ':'Not checked against map data: ')+unchecked.join(', '));

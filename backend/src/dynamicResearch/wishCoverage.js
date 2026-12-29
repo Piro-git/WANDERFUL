@@ -32,6 +32,11 @@ export function requestedWishKinds(request) {
   const hasWaterfallWish=Array.isArray(restated)&&restated.some(wish=>typeof wish==='string'&&LEGACY_WATERFALL_WISHES.has(wish.trim().toLowerCase()));
   return [...new Set([...explicit,...legacy,...(hasWaterfallWish?['waterfall']:[])].filter(k=>KINDS.has(k)))].slice(0,WISH_COVERAGE_LIMITS.kinds);
 }
+// A plain wish for the woods or the water around the way, in the user's own words
+// ("durch den Wald", "am Wasser entlang"). It names no place, and the map can measure it.
+const SURROUNDINGS=Object.freeze([['forest','wald|wälder|waldwege|forest|forests|woods|woodland'],['water','wasser|water']]
+  .map(([wish,words])=>[wish,new RegExp(`^(?:(?:gern|gerne|viel|möglichst|durch|im|in|am|an|mit|den|dem|das|der|die|lots of|much|through|along|by|past|near|with|the)\\s+)*(?:${words})(?:\\s+(?:entlang|vorbei))?$`,'iu')]));
+export const surroundingWish=text=>SURROUNDINGS.find(([,pattern])=>pattern.test(String(text).trim()))?.[0]??null;
 // The saved profile tells what someone usually likes. It may shape a walk. Unlike a
 // wish for this walk, it never forces a place into it.
 export const withoutProfileWishes=request=>request?.preferences?.preferenceOrigin==='saved_profile'

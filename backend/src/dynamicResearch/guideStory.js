@@ -2,7 +2,7 @@ import {routingName} from '../routing/hikingProviders.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {DEFAULT_GOOGLE_MODEL} from '../intentSchema.js';
 import {distanceMeters,safeLabel} from './places.js';
-import {foldedName,kindLabel,km,openWishParts,pathProfile,routeApproach,routeStopPositions,WISH_COVERAGE_LIMITS} from './wishCoverage.js';
+import {foldedName,kindLabel,km,openWishParts,pathProfile,routeApproach,routeStopPositions,surroundingWish,WISH_COVERAGE_LIMITS} from './wishCoverage.js';
 
 // The guide story: the measured route told stop by stop, like a hiking guide, from a
 // closed fact pack. Every number is a routing measurement (distance, elevation
@@ -78,14 +78,17 @@ const share=(part,total)=>total>0?Math.round(part/total*20)*5:0;
 // Only the mapped shares can answer the plain wish for woods or water.
 // A free-text wish such as "quiet shaded forest" remains unverified.
 export function remainingUnchecked(wishes,forestShare,waterShare=null) {
-  return wishes.filter(w=>!(forestShare>0&&/^(forest|wald)$/i.test(w))&&!(waterShare>0&&/^(water|wasser)$/i.test(w)));
+  const shares={forest:forestShare,water:waterShare};
+  return wishes.filter(w=>!(shares[surroundingWish(w)]>0));
 }
+const WATER_LABELS=Object.freeze(['Wasser','water']);
 const UNCHECKED_FEATURES=Object.freeze({forest:['Wald','forest'],quiet:['ruhige Wege','quiet paths'],sunset:['Sonnenuntergang','sunset']});
 export function uncheckedWishes(request,language) {
   const index=language==='de'?0:1;
   const features=(request?.preferences?.desiredFeatures??[]).map(f=>typeof f==='string'?f.trim().toLowerCase():'')
     .map(f=>f==='quiet route'?'quiet':f).filter(f=>Object.hasOwn(UNCHECKED_FEATURES,f)).map(f=>UNCHECKED_FEATURES[f][index]);
-  const wishes=(request?.understanding?.wishes??[]).map(w=>safeLabel(w,60)).filter(Boolean);
+  const wishes=(request?.understanding?.wishes??[]).map(w=>safeLabel(w,60)).filter(Boolean)
+    .map(w=>({forest:UNCHECKED_FEATURES.forest,water:WATER_LABELS})[surroundingWish(w)]?.[index]??w);
   return [...new Set([...features,...wishes])].slice(0,6);
 }
 
@@ -342,18 +345,25 @@ export function routeGuide(facts,narration=null) {
     } catch(error){narrationFallback=error?.privateGuideNarrationReason??'invalid';}
   }
   // Keep the map observation outside the narrator's text and the safety hints.
-  const de=facts.language==='de',observed=[];
-  if(facts.forestPercent)observed.push(de
-    ?'Die Stichprobe entlang der Route ergibt rund '+facts.forestPercent+' % Waldanteil laut OpenStreetMap.'
-    :'Sampling along the route suggests about '+facts.forestPercent+'% lies in woodland mapped in OpenStreetMap.');
-  // The distances behind the tiles: 60 m, and 35 m beside a stream.
-  if(facts.waterPercent)observed.push(de
-    ?'Rund '+facts.waterPercent+' % der Strecke liegen höchstens 60 m neben kartiertem Wasser (Fluss, Bach, Kanal, See oder Meer).'
-    :'About '+facts.waterPercent+'% lies within 60 m of mapped water (river, stream, canal, lake or sea).');
-  if(observed.length) {
-    const estimate=observed.join(' ');
-    const finish=sections.find(s=>s.kind==='finish');
-    finish.text=estimate+' '+clip(finish.text,GUIDE_LIMITS.sectionChars-estimate.length-1);
+  // The distances behind the water tiles: 60 m, and 35 m beside a stream.
+  const de=facts.language==='de',{forestPercent:forest,waterPercent:water}=facts;
+  const estimate=forest&&water?(de
+    ?'Laut OpenStreetMap liegen rund '+forest+' % der Strecke im Wald und '+water+' % am Wasser (höchstens 60 m entfernt).'
+    :'By OpenStreetMap about '+forest+'% lies in woodland and '+water+'% by the water (within 60 m).')
+    :forest?(de
+      ?'Die Stichprobe entlang der Route ergibt rund '+forest+' % Waldanteil laut OpenStreetMap.'
+      :'Sampling along the route suggests about '+forest+'% lies in woodland mapped in OpenStreetMap.')
+    :water?(de
+      ?'Laut OpenStreetMap liegen rund '+water+' % der Strecke am Wasser (höchstens 60 m entfernt).'
+      :'By OpenStreetMap about '+water+'% lies by the water (within 60 m).'):'';
+  if(estimate) {
+    const finish=sections.find(s=>s.kind==='finish'),room=GUIDE_LIMITS.sectionChars-estimate.length-1;
+    // Rather one sentence less than one that breaks off.
+    if(finish.text.length>room) {
+      const ends=[...finish.text.slice(0,room).matchAll(/(?<!\bSt)\.(?=\s\p{Lu})/gu)];
+      finish.text=ends.length?finish.text.slice(0,ends.at(-1).index+1):clip(finish.text,room);
+    }
+    finish.text=estimate+' '+finish.text;
   }
   return {guide:{schemaVersion:1,language:facts.language,narratedBy,sections,providers:facts.providers,
     ...(facts.forestPercent?{forestPercent:facts.forestPercent}:{}),...(facts.waterPercent?{waterPercent:facts.waterPercent}:{})},narrationFallback};
