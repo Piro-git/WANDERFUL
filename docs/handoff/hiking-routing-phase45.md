@@ -9,7 +9,7 @@ A 10 km loop with "Von hier starten" from the edge of the woods in Lüneburg led
 What the replay showed:
 
 - The tour probably came from the other installed app (state of `main`, without the hiking phases). This is not proven.
-- Phase 44 did better but not well: 39 % woods and about half of the way on town footways and paving stones.
+- Phase 44 did better but not well: 39 % woods, 27 % on town footways, 22 % on paving stones.
 - "Seen" from the profile never reached the backend. "Aussicht" from the profile did force a stop, which is the same kind of mistake.
 
 ## Changed
