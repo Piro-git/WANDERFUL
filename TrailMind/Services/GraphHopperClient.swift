@@ -1618,15 +1618,17 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
             hikeRatingBreakdown: hikeRating.values,
             surfaceCoverageMeters: surface.coverage,
             roadClassCoverageMeters: roadClass.coverage,
-            hikeRatingCoverageMeters: hikeRating.coverage
+            hikeRatingCoverageMeters: hikeRating.coverage,
+            surfaceSpans: surface.spans,
+            roadClassSpans: roadClass.spans
         )
     }
 
     private static func characteristicBreakdown(
         _ details: [GraphHopperPathDetail],
         segmentDistances: [Double]
-    ) throws -> (values: [VerifiedRouteCharacteristicValue], coverage: Double) {
-        guard !details.isEmpty, !segmentDistances.isEmpty else { return ([], 0) }
+    ) throws -> (values: [VerifiedRouteCharacteristicValue], coverage: Double, spans: [RouteWaySpan]) {
+        guard !details.isEmpty, !segmentDistances.isEmpty else { return ([], 0, []) }
 
         var segmentValues = Array<String?>(repeating: nil, count: segmentDistances.count)
         for (detailIndex, detail) in details.enumerated() {
@@ -1650,12 +1652,19 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
 
         var distancesByValue: [String: Double] = [:]
         var coverage = 0.0
+        var spans: [RouteWaySpan] = []
         for (index, value) in segmentValues.enumerated() {
             if index.isMultiple(of: 4_096) {
                 try Task.checkCancellation()
             }
-            guard let value else { continue }
             let distance = segmentDistances[index]
+            // A gap keeps its place in the order and stays without a value.
+            if let last = spans.last, last.value == value ?? "" {
+                spans[spans.count - 1] = RouteWaySpan(value: last.value, meters: last.meters + distance)
+            } else {
+                spans.append(RouteWaySpan(value: value ?? "", meters: distance))
+            }
+            guard let value else { continue }
             distancesByValue[value, default: 0] += distance
             coverage += distance
         }
@@ -1668,7 +1677,7 @@ struct GraphHopperClient: RoutingService, GraphHopperRouteCalculating, GraphHopp
                 }
                 return lhs.value < rhs.value
             }
-        return (values, coverage)
+        return (values, coverage, spans)
     }
 
     private static func distanceMeters(_ from: Coordinate, _ to: Coordinate) -> Double {

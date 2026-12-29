@@ -407,7 +407,8 @@ struct RouteDetailView: View {
             if opensTerrainAfterMap { opensTerrainAfterMap = false; showsTerrainPreview = true }
         }) { selection in
             NavigationStack {
-                MapPreviewView(route: route, focusedStopID: selection.focusedStopID, focusedStage: selection.stage, offersTrailLayer: true)
+                MapPreviewView(route: route, focusedStopID: selection.focusedStopID, focusedStage: selection.stage,
+                               focusedPart: selection.part, offersTrailLayer: true)
                     .ignoresSafeArea(edges: .bottom)
                     .overlay(alignment: .bottomTrailing) {
                         if offersTerrainPreview {
@@ -610,33 +611,19 @@ struct RouteDetailView: View {
                     }
                 }
             }
-            if !route.nearbyHighlights.isEmpty {
-                DisclosureGroup {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(copy.text("Within 50 m of the route. Access is unconfirmed.",
-                                       "Bis zu 50 m von der Route entfernt. Zugang ungeprüft."))
-                            .font(.subheadline).foregroundStyle(.white.opacity(0.9))
-                        ForEach(route.nearbyHighlights) { place in
-                            Button {
-                                routeMapSelection = RouteMapSelection(focusedStopID: place.id)
-                            } label: {
-                                Label(place.name, systemImage: "mappin.and.ellipse")
-                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            }
-                            .accessibilityHint(copy.text("Show on map", "Auf Karte anzeigen"))
-                        }
-                        if let url = URL(string: "https://www.openstreetmap.org/copyright") {
-                            Link("© OpenStreetMap contributors", destination: url).frame(minHeight: 44)
-                        }
-                        if route.nearbyHighlights.contains(where: { $0.source.isGeoapify }),
-                           let url = URL(string: "https://www.geoapify.com/") {
-                            Link("Powered by Geoapify", destination: url).frame(minHeight: 44)
-                        }
-                    }.padding(.top, 8)
-                } label: {
-                    Text(copy.text("Nearby highlights", "Highlights am Weg") + " (\(route.nearbyHighlights.count))")
-                        .font(.headline).frame(minHeight: 44)
-                }.foregroundStyle(.white).tint(.white)
+            let highlights = RouteDetailInsights.trailHighlights(on: route)
+            if !highlights.isEmpty {
+                RouteHighlightsView(highlights: highlights, copy: copy) { highlight in
+                    switch highlight {
+                    case let .stretch(stretch):
+                        routeMapSelection = RouteMapSelection(part: RouteDetailInsights.range(of: stretch, on: route.path), focusedStopID: nil)
+                    case let .place(place, _, _):
+                        routeMapSelection = RouteMapSelection(focusedStopID: place.id)
+                    }
+                }
+            }
+            if let characteristics = route.verifiedCharacteristics {
+                RouteGroundView(characteristics: characteristics, copy: copy)
             }
             if let count = route.hikingDayCount {
                 HikingStageList(stages: stages, count: count, copy: copy) { stage in
@@ -1936,6 +1923,7 @@ struct RouteStatsRow: View {
 
 private struct RouteMapSelection: Identifiable {
     var stage: HikingStage? = nil
+    var part: ClosedRange<Int>? = nil
     let id = UUID()
     let focusedStopID: String?
 }

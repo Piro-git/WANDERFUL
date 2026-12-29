@@ -641,6 +641,7 @@ nonisolated private struct PersistedRoute: Codable {
     let verifiedCharacteristics: PersistedVerifiedCharacteristics?
     let localConditions: RouteLocalConditions?
     let nearbyHighlights: [DynamicResearchStop]?
+    let stretches: [RouteStretch]?
     let dynamicResearchStops: [DynamicResearchStop]?
     let hikingDayCount: Int?
     let stageTowns: [StageTown]?
@@ -691,6 +692,7 @@ nonisolated private struct PersistedRoute: Codable {
         routeStays = route.routeStays
         localConditions = route.localConditions
         nearbyHighlights = route.nearbyHighlights.isEmpty ? nil : route.nearbyHighlights
+        stretches = route.stretches.isEmpty ? nil : route.stretches
         dynamicResearchStops = route.dynamicResearchStops.isEmpty ? nil : route.dynamicResearchStops
         // Source-bound model synthesis is response-scoped like its Google grounding.
         dynamicResearchExplanation = nil
@@ -771,6 +773,7 @@ nonisolated private struct PersistedRoute: Codable {
             route.dynamicResearchStops = dynamicResearchStops ?? []
             route.nearbyHighlights = BackendDynamicResearchPlanningClient.checkedHighlights(
                 nearbyHighlights ?? [], on: route, now: .now, requireFresh: false)
+            route.stretches = RouteStretch.checked(stretches ?? [], routeMeters: route.distanceKilometers * 1_000)
             route.dynamicResearchExplanation = dynamicResearchExplanation
             route.plannedStartAt = plannedStartAt
             if schemaVersion == LocalSavedRouteStore.currentSchemaVersion {
@@ -1158,6 +1161,9 @@ nonisolated private struct PersistedVerifiedCharacteristics: Codable {
     let surfaceCoverageMeters: Double
     let roadClassCoverageMeters: Double
     let hikeRatingCoverageMeters: Double
+    /// Optional additive fields: older records know the shares only.
+    let surfaceSpans: [RouteWaySpan]?
+    let roadClassSpans: [RouteWaySpan]?
 
     init(_ value: VerifiedRouteCharacteristics) {
         routeDistanceMeters = value.routeDistanceMeters
@@ -1167,6 +1173,8 @@ nonisolated private struct PersistedVerifiedCharacteristics: Codable {
         surfaceCoverageMeters = value.surfaceCoverageMeters
         roadClassCoverageMeters = value.roadClassCoverageMeters
         hikeRatingCoverageMeters = value.hikeRatingCoverageMeters
+        surfaceSpans = value.surfaceSpans.isEmpty ? nil : value.surfaceSpans
+        roadClassSpans = value.roadClassSpans.isEmpty ? nil : value.roadClassSpans
     }
 
     @MainActor var value: VerifiedRouteCharacteristics {
@@ -1177,7 +1185,9 @@ nonisolated private struct PersistedVerifiedCharacteristics: Codable {
             hikeRatingBreakdown: hikeRatingBreakdown.map(\.model),
             surfaceCoverageMeters: surfaceCoverageMeters,
             roadClassCoverageMeters: roadClassCoverageMeters,
-            hikeRatingCoverageMeters: hikeRatingCoverageMeters
+            hikeRatingCoverageMeters: hikeRatingCoverageMeters,
+            surfaceSpans: surfaceSpans ?? [],
+            roadClassSpans: roadClassSpans ?? []
         )
     }
 }

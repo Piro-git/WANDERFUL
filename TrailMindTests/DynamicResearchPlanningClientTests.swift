@@ -687,12 +687,12 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(try features(for: rideRequest), ["bike_stop_approach", "stop_free_loop"])
         XCTAssertEqual(try features(for: pointToPointRide, end: Coordinate(latitude: 57.21, longitude: -4.68)),
                        ["bike_stop_approach"])
-        XCTAssertEqual(try features(for: request), ["hiking_providers"])
+        XCTAssertEqual(try features(for: request), ["hiking_providers", "trail_highlights"])
         let tour = RoutePlanningRequest(routeType: .multiDay, startQuery: "Start", endQuery: "Finish",
             activityType: .hiking, graphHopperProfile: "foot", targetDistanceKm: nil, targetDurationMinutes: nil,
             difficulty: nil, desiredFeatures: [])
         XCTAssertEqual(try features(for: tour, end: Coordinate(latitude: 57.21, longitude: -4.68)),
-                       ["hiking_providers", "six_trip_stops"])
+                       ["hiking_providers", "trail_highlights", "six_trip_stops"])
     }
 
     func testFarNamedPlaceReplacesOnlyAnAssumedLoopLength() throws {
@@ -724,7 +724,7 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
 
         let short = loop(kilometers / 2), fitting = loop(kilometers)
         for open in [context(.omitted), context(.omitted, fromProfile: true)] {
-            XCTAssertEqual(try features(short, open), ["hiking_providers", "open_loop_length"])
+            XCTAssertEqual(try features(short, open), ["hiking_providers", "trail_highlights", "open_loop_length"])
             // The assumed length is not shown as something the user asked for.
             XCTAssertNil(try route(short, open).planningMetadata?.targetDistanceKm)
             XCTAssertEqual(try route(fitting, open).planningMetadata?.targetDistanceKm, kilometers)
@@ -732,10 +732,10 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
             XCTAssertThrowsError(try route(loop(kilometers * 2), open))
         }
         for (label, binding) in [("stated", context(.specified)), ("no place", context(.omitted, places: []))] {
-            XCTAssertEqual(try features(short, binding), ["hiking_providers"], label)
+            XCTAssertEqual(try features(short, binding), ["hiking_providers", "trail_highlights"], label)
             XCTAssertThrowsError(try route(short, binding), label)
         }
-        XCTAssertEqual(try features(loop(6, minutes: 90), context(.omitted)), ["hiking_providers"])
+        XCTAssertEqual(try features(loop(6, minutes: 90), context(.omitted)), ["hiking_providers", "trail_highlights"])
         XCTAssertEqual(try features(loop(6, activity: .trailRunning), context(.omitted)), nil)
     }
 
@@ -1265,6 +1265,7 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         }
         let near = try point(101, 57.205)
         payload["nearbyHighlights"] = try [near, near, point(102, 57.25), stops[1], point(103, 57.215)]
+        payload["stretches"] = [["kind": "forest", "fromMeters": 0, "toMeters": 900], ["kind": "water", "fromMeters": 200, "toMeters": 9_000_000]]
         envelope["route"] = payload
         let now = try XCTUnwrap(PlanningEvidenceDate.parse("2026-09-07T01:00:00Z"))
         let route = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
@@ -1277,6 +1278,13 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         _ = try await LocalSavedRouteStore(directoryURL: directory).save(route, at: now)
         let saved = try await LocalSavedRouteStore(directoryURL: directory).load()
         XCTAssertEqual(saved.snapshots.first?.route.nearbyHighlights, route.nearbyHighlights)
+        XCTAssertEqual(route.stretches, [RouteStretch(kind: .forest, fromMeters: 0, toMeters: 900)])
+        XCTAssertEqual(route.withPlanningMetadata(nil).stretches, route.stretches)
+        XCTAssertEqual(saved.snapshots.first?.route.stretches, route.stretches)
+        // One list in walking order, each place with its distance from the way.
+        let rows = RouteDetailInsights.trailHighlights(on: route)
+        XCTAssertEqual(rows.count, 3)
+        XCTAssertEqual(rows.map(\.kilometers), rows.map(\.kilometers).sorted())
     }
 
     func testStopsInsideSparseSegmentsRemainAcceptedWithoutWeakeningOrderOrDistance() throws {
