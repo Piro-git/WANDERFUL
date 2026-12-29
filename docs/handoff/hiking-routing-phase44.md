@@ -50,3 +50,10 @@ About 18 requests were read by the real model. All gave the wanted start or ques
 - The second option of a walk in the woods can still lead through town.
 - The note that a tour ends after sunset (`RouteDaylightNote`) belongs to route weather, which is switched off. Until then nothing warns about a 9 hour tour in December.
 - From Phase 43: tell the user when a stated length cannot reach the named place.
+
+## Continue here (29 December 2026)
+
+1. Rebuild the local map data. The snapshot of 20 December passed the seven day limit on 27 December, so forest and path data are not used until then. `scripts/osm-junctions/refresh.py <region> --output <private folder>` for the forks, terrain and woods, `build_places.py` for the names. Niedersachsen and Sachsen-Anhalt cover the Harz and Lüneburg.
+2. Owner's test on the phone: "Eine Runde über den Brocken", the answer "Harz", "Eine Runde durch den Wald bei Lüneburg", "ab Lüneburg" and three days in the Harz. No phone test of Phase 44 has happened.
+3. Then the daylight note without route weather, and a clear message when a stated length cannot reach the named place.
+4. Bringing the hiking stack to `main`: `codex/app-store-v1-routing` already joins current `main` with the hiking work through Phase 40 and resolves the onboarding conflict. Phases 41 to 44 are missing there. On 29 December they joined it without a text conflict in a trial merge. Nothing goes to `main` or live without the owner's approval, and the backend goes first.
