@@ -457,16 +457,34 @@ extension RouteLocalizedCopy {
                     detail: item.isMet ? shortMetDetail(item) : text("Not confirmed", "Nicht bestätigt"),
                     isVerified: item.isMet, symbol: item.kind.map(Self.symbol) ?? "mappin"))
             }
-        } else if let features = route.planningMetadata?.desiredFeatures {
-            for feature in features {
-                // Sampled against mapped woodland. A small share is shown, but does not count as met.
-                let forest = feature == .forest && verified ? route.guideStory?.forestPercent : nil
-                badges.append(RouteWishBadge(id: "feature.\(feature)", title: wishTitle(feature),
-                    detail: forest.map { text("About \($0)% on the map", "Ca. \($0)\u{00A0}% laut Karte") } ?? text("Requested only", "Nur gewünscht"),
-                    isVerified: (forest ?? 0) >= 50, symbol: feature == .forest ? "tree" : "sparkle"))
-            }
+        }
+        // Woods and water lie around the way and are never listed among the checked places.
+        let namesPlaces = route.wishCoverage?.items.isEmpty == false
+        for feature in route.planningMetadata?.desiredFeatures ?? [] where !namesPlaces || feature == .forest || feature == .water {
+            let share = verified ? mappedShare(of: feature) : nil
+            badges.append(RouteWishBadge(id: "feature.\(feature)", title: wishTitle(feature),
+                detail: share.map { text("About \($0.percent)% on the map", "Ca. \($0.percent)\u{00A0}% laut Karte") } ?? text("Requested only", "Nur gewünscht"),
+                isVerified: share?.isEnough ?? false, symbol: Self.symbol(feature)))
         }
         return badges
+    }
+
+    /// Sampled against mapped woodland and water. A small share is shown, but does not count
+    /// as met: half a walk in the woods is a forest walk, a sixth of it beside water is a lot.
+    private func mappedShare(of feature: DesiredFeature) -> (percent: Int, isEnough: Bool)? {
+        switch feature {
+        case .forest: route.guideStory?.forestPercent.map { ($0, $0 >= 50) }
+        case .water: route.guideStory?.waterPercent.map { ($0, $0 >= 15) }
+        case .viewpoint, .quiet, .sunset: nil
+        }
+    }
+
+    private static func symbol(_ feature: DesiredFeature) -> String {
+        switch feature {
+        case .forest: "tree"
+        case .water: "water.waves"
+        case .viewpoint, .quiet, .sunset: "sparkle"
+        }
     }
 
     private func wishTitle(_ feature: DesiredFeature) -> String {

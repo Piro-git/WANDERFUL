@@ -191,3 +191,50 @@ test('Google forest proposals stay out of the app when the lookup is disabled or
     assert.equal(calls,enabled?2:1);
   }
 });
+
+// One unmistakable sight is enough to know where a day hike belongs.
+const overBrocken = (prompt, extra = {}) => sanitizeIntent(raw(prompt, {
+  routeType: 'loop', confidence: 0.7, understanding: {mustVisitPlaces: ['Brocken']},
+  startSuggestion: {startLocationQuery: 'Schierke, Harz', endLocationQuery: null, reason: null}, ...extra
+}), prompt);
+
+test('a named summit without an area or a start gets a suggested start', () => {
+  const intent = overBrocken('Eine Runde über den Brocken');
+  assert.deepEqual(intent.startSuggestion, {startLocationQuery: 'Schierke, Harz', endLocationQuery: null, reason: null});
+  assert.equal(intent.startLocationQuery, null);
+  assert.equal(intent.regionQuery, null);
+  assert.equal(intent.confidence, 0.7);
+  // Without a suggestion the place is still missing.
+  assert.equal(overBrocken('Eine Runde über den Brocken', {startSuggestion: null}).confidence, 0.35);
+});
+
+test('a sight never overrides a start, a position, several days or an invented place', () => {
+  assert.equal(overBrocken('Runde ab Ilsenburg über den Brocken', {startLocationQuery: 'Ilsenburg'}).startSuggestion, undefined);
+  assert.equal(overBrocken('Runde bei mir über den Brocken').startSuggestion, undefined);
+  assert.equal(overBrocken('3 Tage über den Brocken', {routeType: null, durationDays: 3}).startSuggestion, undefined);
+  assert.equal(overBrocken('Eine Runde über einen Gipfel').startSuggestion, undefined, 'the user never wrote Brocken');
+  assert.equal(overBrocken('Runde über Brocken und Wurmberg', {understanding: {mustVisitPlaces: ['Brocken', 'Wurmberg']}}).startSuggestion, undefined);
+  assert.equal(overBrocken('Eine Runde über den Brocken', {startSuggestion: {startLocationQuery: 'Brocken, Harz', endLocationQuery: null, reason: null}}).startSuggestion, undefined);
+});
+
+test('a forest walk in a town names an area, any other walk there a start', () => {
+  const inTown = (prompt, desiredFeatures) => sanitizeIntent(raw(prompt, {routeType: 'loop', startLocationQuery: 'Lüneburg', desiredFeatures}), prompt);
+  for (const prompt of ['Waldrunde in Lüneburg', 'Waldspaziergang rund um Lüneburg', 'Durch den Wald um Lüneburg']) {
+    assert.equal(inTown(prompt, ['forest']).regionQuery, 'Lüneburg');
+  }
+  assert.equal(inTown('Spaziergang in Lüneburg', []).regionQuery, null);
+  assert.equal(inTown('Waldrunde ab Lüneburg', ['forest']).regionQuery, null);
+});
+
+test('two swapped letters are one typing slip', () => {
+  const prompt = 'Eine Runde über den Brocken, Illsneburg';
+  assert.equal(overBrocken(prompt, {startLocationQuery: 'Ilsenburg'}).startLocationQuery, 'Ilsenburg');
+  assert.equal(overBrocken('Eine Runde ab Goslar', {startLocationQuery: 'Ilsenburg'}).startLocationQuery, null);
+});
+
+test('the article before a place is not part of its name', () => {
+  const around = (prompt) => sanitizeIntent(raw(prompt, {routeType: 'loop'}), prompt).startLocationQuery;
+  assert.equal(around('Eine Runde um den Eibsee'), 'Eibsee');
+  assert.equal(around('A loop around the Serpentine'), 'Serpentine');
+  assert.equal(around('Eine Runde ab Den Haag'), 'Den Haag');
+});

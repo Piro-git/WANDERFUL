@@ -675,6 +675,30 @@ final class ResearchRoutePresentationTests: XCTestCase {
     // Older backends send no share, and an impossible one drops the story.
     XCTAssertTrue(try story("").validate(stopIDs: []))
     XCTAssertFalse(try story("\"forestPercent\":120,").validate(stopIDs: []))
+    XCTAssertFalse(try story("\"waterPercent\":0,").validate(stopIDs: []))
+  }
+
+  func testWaterWishShowsTheMeasuredShareAlsoBesideCheckedPlaces() throws {
+    var route = makeSuggestion(index: 0, desiredFeatures: [.water, .viewpoint]).route
+    func story(_ percent: Int) throws -> RouteGuideStory {
+      try JSONDecoder().decode(RouteGuideStory.self, from: Data("""
+        {"schemaVersion":1,"language":"de","narratedBy":"application","providers":["openstreetmap"],"waterPercent":\(percent),
+         "sections":[{"kind":"start","text":"Start."},{"kind":"finish","text":"Ziel."}]}
+        """.utf8))
+    }
+    func badges() -> [RouteWishBadge] { RouteLocalizedCopy(route: route, language: .german).wishBadges() }
+    route.guideStory = try story(39)
+    let water = badges().first { $0.id == "feature.water" }
+    XCTAssertEqual(water?.title, "Wasser")
+    XCTAssertEqual(water?.detail, "Ca. 39\u{00A0}% laut Karte")
+    XCTAssertEqual(water?.isVerified, true)
+    route.guideStory = try story(4)
+    XCTAssertEqual(badges().first { $0.id == "feature.water" }?.isVerified, false)
+    // A mapped viewpoint answers that wish itself; the water keeps its own badge.
+    route.wishCoverage = RouteWishCoverage(schemaVersion: 1, language: "de", items: [
+      .init(id: "kind:viewpoint", type: .kind, wish: "viewpoint", status: .onRoute, reason: nil, place: nil)
+    ])
+    XCTAssertEqual(badges().filter { $0.id.hasPrefix("feature.") }.map(\.id), ["feature.water"])
   }
 
   func testBroadRegionClarificationIsBoundedAndHumanReadable() throws {

@@ -625,7 +625,7 @@ final class PlannerViewModelTests: XCTestCase {
 
     func testFromHereRoutesFromTheDevicePositionWithoutGeocodingThePlaceName() async {
         let request = StartFromHereRequest(activity: .hiking, distanceKm: 12)
-        let prompt = request.prompt(placeName: "Ilsenburg")
+        let prompt = request.prompt(placeName: "Ilsenburg", language: .english)
         // The selected start and loop shape are authoritative even if parsing omits the start.
         let intent = makeIntent(rawPrompt: prompt, routeType: .pointToPoint, start: nil, end: nil, distance: 12)
         let devicePosition = Coordinate(latitude: 51.8702, longitude: 10.6911)
@@ -695,7 +695,7 @@ final class PlannerViewModelTests: XCTestCase {
         let pinned = CoreLocationCurrentLocationService.candidate(
             for: CLLocation(latitude: 51.8702, longitude: 10.6911), placeName: "Ilsenburg"
         )
-        let prompt = StartFromHereRequest(activity: .hiking, distanceKm: 12).prompt(placeName: pinned.name)
+        let prompt = StartFromHereRequest(activity: .hiking, distanceKm: 12).prompt(placeName: pinned.name, language: .english)
         let intent = makeIntent(rawPrompt: prompt, routeType: .loop, start: pinned.name, end: nil, distance: 12)
         let geocoder = StubGeocodingService(coordinates: [:])
         let router = StubRoutingCoordinator(routes: [TestRouteFixtures.luneburgLoop])

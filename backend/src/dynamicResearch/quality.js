@@ -1,7 +1,7 @@
 import {qualityModelContext} from './modelAccessView.js';
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {safeLabel} from './places.js';
-import {guideText,openWishLines} from './wishCoverage.js';
+import {guideText,openWishLines,surroundingWish} from './wishCoverage.js';
 import {guideSummary,remainingUnchecked,uncheckedWishes} from './guideStory.js';
 import {DEFAULT_GOOGLE_MODEL} from '../intentSchema.js';
 
@@ -49,14 +49,14 @@ export function validateQualityReview(raw,{selectedPlaces,consideredPlaces,webRe
  * `review` is the validated reviewer decision, or null when the reviewer gave
  * no usable answer: the measured route is then still delivered, never lost.
  */
-export function publicQualityReview(review,{statistics,coverage,request,forestShare=null,guide=null}) {
+export function publicQualityReview(review,{statistics,coverage,request,forestShare=null,waterShare=null,guide=null}) {
   const distance=statistics?.distanceMeters;
   if(!Number.isFinite(distance)||distance<=0)throw Object.assign(new TypeError('invalid_quality_review'),{code:'invalid_quality_review'});
   const language=coverage.language==='de'?'de':'en';
   const open=openWishLines(coverage);
   const unmet=coverage.items.some(i=>i.status!=='on_route');
-  const unchecked=remainingUnchecked(uncheckedWishes(request,language),forestShare);
-  const missingForest=unchecked.some(w=>/^(forest|wald)$/i.test(w));
+  const unchecked=remainingUnchecked(uncheckedWishes(request,language),forestShare,waterShare);
+  const missingForest=unchecked.some(w=>surroundingWish(w)==='forest');
   const remainingWishes=[...open];
   if(unchecked.length&&(review===null||review.remainingWishes.length))
     remainingWishes.push((language==='de'?'Ohne Kartenprüfung: ':'Not checked against map data: ')+unchecked.join(', '));

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {computeWishCoverage,guideText,openWishLines,promptLanguage,publicWishCoverage,requestedWishKinds,sameName,wishRevision} from '../src/dynamicResearch/wishCoverage.js';
+import {computeWishCoverage,guideText,openWishLines,promptLanguage,publicWishCoverage,requestedWishKinds,sameName,surroundingWish,wishRevision} from '../src/dynamicResearch/wishCoverage.js';
+import {remainingUnchecked,uncheckedWishes} from '../src/dynamicResearch/guideStory.js';
 import {publicQualityReview} from '../src/dynamicResearch/quality.js';
 import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner.js';
 
@@ -278,4 +279,14 @@ test('one named castle satisfies both the named stop and required category withi
     const repair=wishRevision(coverage,{request:hike,selectedPlaces:stops,places,requiredPlaceIds:new Set(stops.map(p=>p.id))});
     assert.deepEqual(repair.insertedPlaceIds,[castle.id]);
   }
+});
+
+test('plain phrases for woods and water are measured, named or finer wishes stay open',()=>{
+  for(const text of ['Wald','durch den Wald','im Wald','viel Wald','through the woods'])assert.equal(surroundingWish(text),'forest',text);
+  for(const text of ['Wasser','am Wasser','am Wasser entlang','along the water'])assert.equal(surroundingWish(text),'water',text);
+  for(const text of ['ruhiger Wald','quiet shaded forest','an der Ilmenau','Wasserfall','Waldcafé','Trinkwasser',''])assert.equal(surroundingWish(text),null,text);
+  const request={preferences:{desiredFeatures:['forest','water']},understanding:{wishes:['durch den Wald','am Wasser entlang','an der Ilmenau']}};
+  assert.deepEqual(uncheckedWishes(request,'de'),['Wald','Wasser','an der Ilmenau']);
+  assert.deepEqual(remainingUnchecked(uncheckedWishes(request,'de'),0.9,0.4),['an der Ilmenau']);
+  assert.deepEqual(remainingUnchecked(uncheckedWishes(request,'de'),0.9,null),['Wasser','an der Ilmenau']);
 });

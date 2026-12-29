@@ -75,19 +75,21 @@ The publisher refuses older snapshots, loss of more than 10% of previously cover
 
 ## Terrain tiles and regions
 
-`build_terrain.py` creates two more archives beside the trail forks. They use the same immutable binaries, checksums, freshness limit and range reads. Set `DYNAMIC_HIKING_TERRAIN_ARCHIVE` on the backend to their directory. Nothing is enabled by default.
+`build_terrain.py` creates three more archives beside the trail forks. They use the same immutable binaries, checksums, freshness limit and range reads. Set `DYNAMIC_HIKING_TERRAIN_ARCHIVE` on the backend to their directory. Nothing is enabled by default.
 
 ```sh
 python3 -B scripts/osm-junctions/test_terrain.py
 python3 -B scripts/osm-junctions/build_terrain.py /path/to/private-output /path/to/extracts/*.osm.pbf
 python3 -B scripts/osm-junctions/publish.py /path/to/private-output --terrain walks
 python3 -B scripts/osm-junctions/publish.py /path/to/private-output --terrain woods
+python3 -B scripts/osm-junctions/publish.py /path/to/private-output --terrain water
 ```
 
 Every `name.osm.pbf` needs its outline `name.poly` beside it. Geofabrik, BBBike and OpenStreetMap France publish both.
 
 - `woods.json` (schema 3) holds sampled woodland, one bit per 0.0001 degree. That is the precision route samples are rounded to, so the answer equals the source polygon except exactly on an edge. Polygons are assembled from the whole region before they are divided into tiles, which keeps large woods. Clearings are decided by their own tags. A second plane marks points outside the outline and areas that could not be assembled. Those and missing tiles are **unknown**, never "no woodland", and the existing online check follows.
-- `walks.json` (schema 5) holds a contracted walking network. Each connection has its length, way kind, SAC rating from T2, woodland share and an estimated router cost in both directions. The tiles are packed in binary columns. The backend uses them to choose which two turns of an automatic hiking loop deserve a routing call, and to add the mapped SAC rating to a measured Geoapify route, because Geoapify uses such paths without reporting them. They never supply geometry, statistics, access or a stop. Without them the previous estimate remains and ratings stay unknown.
+- `water.json` (schema 7) holds the waterside in the same bitmap: points within 60 m of a river, canal, lake, reservoir or the coast, or within 35 m of a stream. Seasonal and covered water, basins and pools are left out, and so are ponds under 2,000 square metres. The distance is to the mapped bank, or to the mapped line where a river has no bank. It says nothing about a view of the water, access to it or its quality.
+- `walks.json` (schema 6) holds a contracted walking network. Each connection has its length, way kind, SAC rating from T2, woodland share, waterside share and an estimated router cost in both directions. The backend still reads schema 5, which has no waterside share. The tiles are packed in binary columns. The backend uses them to choose which two turns of an automatic hiking loop deserve a routing call, and to add the mapped SAC rating to a measured Geoapify route, because Geoapify uses such paths without reporting them. They never supply geometry, statistics, access or a stop. Without them the previous estimate remains and ratings stay unknown.
 
 The cost estimate in `router_cost.py` follows the published default walking costs of the open-source router Valhalla, including slope. Measured Geoapify routes fit it closely, but Geoapify does not document it. Another router may need other values. Elevation comes from the public [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), which cover the whole world. The builder downloads the one-degree tiles it needs, about 25 MB each when unpacked. `--heights DIR` keeps them for the next build. A failed download stops the build instead of assuming level ground. A gap inside a tile counts as level. `NOTICE.txt` carries the required attributions and is published beside the archives.
 
@@ -99,7 +101,7 @@ Build and refresh each region on its own. A failed or stale region does not affe
 python3 -B scripts/osm-junctions/refresh.py europe/austria australia-oceania/new-zealand --output /path/to/maps
 ```
 
-This downloads one Geofabrik extract at a time, builds trail forks, walking network and woodland, verifies them and adds the region to `regions.json`. Point `DYNAMIC_HIKING_JUNCTIONS_ARCHIVE` and `DYNAMIC_HIKING_TERRAIN_ARCHIVE` at that `regions.json`, as an absolute path or HTTPS URL. The backend loads the catalog, then only the regions around the start, at most four. Near a border it combines them. Old generations stay in a local directory and need occasional removal.
+This downloads one Geofabrik extract at a time, builds trail forks, walking network, woodland and waterside, verifies them and adds the region to `regions.json`. Point `DYNAMIC_HIKING_JUNCTIONS_ARCHIVE` and `DYNAMIC_HIKING_TERRAIN_ARCHIVE` at that `regions.json`, as an absolute path or HTTPS URL. The backend loads the catalog, then only the regions around the start, at most four. Near a border it combines them. Old generations stay in a local directory and need occasional removal.
 
 `--publish` uploads to the R2 bucket described above, below `junctions/<region>/`, and lists the region only after its public range checks pass. The catalog has one writer. `--rotate 3` refreshes a third of the list per daily run and stays inside the seven-day age limit. [hiking-map-refresh.yml](../../.github/workflows/hiking-map-refresh.yml) does this when the repository variable `HIKING_MAPS_ENABLED` is `true` and `HIKING_MAP_REGIONS` lists the Geofabrik paths. Check Actions minutes, R2 storage and the 4 GB guard in `publish.py` first.
 

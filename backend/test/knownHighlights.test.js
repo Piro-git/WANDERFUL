@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {selectHighlights,renderHighlights} from '../scripts/build-known-highlights.js';
 import {KNOWN_HIGHLIGHT_LIMITS,parseKnownHighlights,fameScore,knownLanguages,placeFame,nearbyKnownHighlights,buildKnownHighlightQuery,
-  parseKnownHighlightRecords,createKnownHighlightSearch} from '../src/dynamicResearch/knownHighlights.js';
+  parseKnownHighlightRecords,createKnownHighlightSearch,createArchivedSights} from '../src/dynamicResearch/knownHighlights.js';
 import {createPlaceSources} from '../src/dynamicResearch/placeSources.js';
 import {withKnownHighlights} from '../src/dynamicResearch/worldwidePlaces.js';
 import {highlightSequences} from '../src/dynamicResearch/highlightSequences.js';
@@ -153,6 +153,48 @@ test('no proposals means no request, and a failed second look keeps the first re
   await assert.rejects(createKnownHighlightSearch({...options,load:async()=>list,fetchImpl:async()=>new Response('',{status:429})}).search(trip));
 });
 
+// Published tiles: the records, and one straight piece of way beside each place.
+function tiles(list,{kind=()=>0,beside=()=>0.0005,missing=()=>false}={}) {
+  const asked=[],xy=(longitude,latitude)=>[Math.round((longitude+180)*1e5),Math.round((latitude+90)*1e5)];
+  const near=anchors=>list.filter(c=>anchors.some(a=>a.longitude===c.coordinate.longitude));
+  return {asked,archived:createArchivedSights({
+    places:async({anchors,assess})=>{asked.push(anchors.length);const found=near(anchors);
+      if(found.some(missing))throw Object.assign(new Error('junction_archive_unavailable'),{code:'provider_unavailable'});
+      return {osm3s:{timestamp_osm_base:snapshot},elements:assess({elements:found.map(c=>element(c))})};},
+    walks:async({anchors})=>near(anchors).map(c=>{const {longitude,latitude}=c.coordinate,y=latitude+beside(c);
+      return {nodes:[[c.id*10,...xy(longitude-0.004,y)],[c.id*10+1,...xy(longitude+0.004,y)]],edges:[[0,1,570,kind(c),0,1,1]]};})
+  })};
+}
+const locally=async(list,options,fetchImpl=async()=>assert.fail('unexpected request'),request=trip)=>{
+  const {archived,asked}=tiles(list,options);
+  return {asked,found:await createKnownHighlightSearch({userAgent:'Offline fixture',now:()=>now,load:async()=>list,archived,fetchImpl}).search(request)};
+};
+test('published map tiles confirm the known sights without the public map service',async()=>{
+  const list=Array.from({length:9},(_,i)=>candidate(i+1,10.05+i/50,60-i));
+  const {found,asked}=await locally(list);
+  assert.deepEqual(names(found),names(list));
+  assert.deepEqual(asked,[4,4,1]);
+  assert.deepEqual(found[0].facts.at(-1),{code:'wikipedia_languages',value:60});
+  // The same rules as before: a way close by, and none that is rated too hard.
+  const strict=await locally(list,{beside:c=>c.id===2?0.002:0.0005,kind:c=>c.id===3?8:c.id===4?6:0},async()=>new Response('',{status:503}));
+  assert.deepEqual(names(strict.found),names(list.filter(c=>![2,3].includes(c.id))));
+});
+
+test('places the tiles do not confirm are still looked up, and an outage keeps the confirmed ones',async()=>{
+  const list=Array.from({length:9},(_,i)=>candidate(i+1,10.05+i/50,60-i)),asked=[];
+  const missing=c=>c.id>4;
+  const online=async(url,init)=>{
+    const wanted=[...new URLSearchParams(init.body).get('data').matchAll(/node\((\d+)\)/g)].map(m=>Number(m[1]));asked.push(wanted);
+    return Response.json(answer(...wanted.flatMap(id=>[element(list[id-1]),way()])));
+  };
+  assert.deepEqual(names((await locally(list,{missing},online)).found),names(list));
+  assert.deepEqual(asked,[[5,6,7,8,9]]);
+  assert.deepEqual(names((await locally(list,{missing},async()=>new Response('',{status:503}))).found),names(list.slice(0,4)));
+  // Nothing locally: the answer or the failure of the map service counts as before.
+  await assert.rejects(locally(list,{missing:()=>true},async()=>new Response('',{status:503})));
+  assert.equal(createArchivedSights({places:undefined,walks:async()=>[]}),undefined);
+});
+
 test('without the map service the best-known names are looked up elsewhere, with the same identity',async()=>{
   const list=[candidate(1,10.1,50),candidate(2,10.2,40),candidate(3,10.25,30),candidate(4,10.3,20,{kind:'w'}),candidate(5,10.15,9)],asked=[];
   const resolved=(id,ele)=>({state:'resolved',place:{id:'osm:node:'+id,name:'Place '+id,facts:ele?[{code:'mapped_elevation',value:ele}]:[]}});
@@ -272,8 +314,10 @@ test('the planner routes the suggested trip with more than three stops only for 
   assert.equal(seen.history.find(x=>x.discovery).discovery.known,undefined);
   assert.match(seen.history[0].instruction,/at most six intermediate places/);
   assert.match(seen.history.find(x=>x.corridorOptions).corridorOptions.instruction,/wikipedia_languages/);
+  // The comfortable trip comes first. The famous summit stays among the suggestions.
   const old=await plan(['hiking_providers']);
-  assert.ok(old.seen.routed.length<=3&&old.seen.routed.includes(summit.id));
+  assert.ok(old.seen.routed.length<=3);
+  assert.ok(old.seen.history.find(x=>x.corridorOptions).corridorOptions.suggestedSequences.some(ids=>ids.includes(summit.id)));
   assert.match(old.seen.history[0].instruction,/at most three intermediate places/);
 });
 

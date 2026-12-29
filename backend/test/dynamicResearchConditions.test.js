@@ -82,3 +82,10 @@ test('a failed corridor refresh or empty response cannot erase an earlier active
   assert.equal(result.sources[0].state,state);
  }
 });
+test('a later check of one route keeps the wider area that was checked before',async()=>{
+ const {mergeConditionSnapshots}=await import('../src/dynamicResearch/localConditions.js');
+ const inner=[9.4,50.9,10.6,51.1],outside=[8.5,50.9,10.6,51.1];
+ assert.deepEqual(mergeConditionSnapshots(snapshot([]),{...snapshot([]),area:inner}).area,area);
+ // An area that reaches farther was only checked by the later read.
+ assert.deepEqual(mergeConditionSnapshots(snapshot([]),{...snapshot([]),area:outside}).area,outside);
+});

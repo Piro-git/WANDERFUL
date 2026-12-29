@@ -5,7 +5,7 @@ import {CIRCUIT_LIMITS,circuitShapingPlaces,routeCharacter} from './circuitRouti
 import {pointAt} from './forestAreas.js';
 import {distanceMeters} from './places.js';
 import {hikingWayBounds,pavedBounds} from './wayShares.js';
-import {pathProfile,routeApproach,routeStopPositions} from './wishCoverage.js';
+import {pathProfile,routeApproach,routeStopPositions,surroundingWish} from './wishCoverage.js';
 
 // Multi-day trips may use incomplete data to locate a documented street.
 // Other trips retain the complete-classification requirement.
@@ -179,10 +179,15 @@ export function withShapingEvidence(original,trial,junction) {
       omittedPlaceIds:original.circuitEvidence?.omittedPlaceIds??[],shapingTargets}};
 }
 
-export function applyForestEstimate(facts,forestShare) {
-  if(!facts||!(forestShare>0&&forestShare<=1))return;
-  facts.forestPercent=Math.round(100*forestShare);
-  facts.unchecked=remainingUnchecked(facts.unchecked,forestShare);
+// `waterWished` tells that this walk was meant to lead along the water.
+export function applySurroundings(facts,{forest=null,water=null,waterWished=false}) {
+  const percent=share=>share>0&&share<=1?Math.round(100*share):0;
+  if(facts&&waterWished&&water!==null&&water<0.05&&!facts.stops.some(s=>['lake','waterfall','swimming'].includes(s.category)))
+    facts.open.push(facts.language==='de'?'Wasser (auf dieser Strecke liegt kaum kartiertes Wasser)':'water (hardly any mapped water lies along this route)');
+  if(!facts||!percent(forest)&&!percent(water))return;
+  if(percent(forest))facts.forestPercent=percent(forest);
+  if(percent(water))facts.waterPercent=percent(water);
+  facts.unchecked=remainingUnchecked(facts.unchecked,forest,water);
   if(!facts.providers.includes('openstreetmap'))facts.providers.push('openstreetmap');
 }
 
@@ -210,7 +215,7 @@ export function betterForestLoop(request,original,trial,forest) {
   const saved=a.repeat-b.repeat;
   const wishes=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])];
   const forestOnly=forest[1]>=0.5&&a.ways&&b.ways&&a.paved&&b.paved&&
-    wishes.length>0&&wishes.every(w=>/^(forest|wald)$/i.test(w))&&
+    wishes.length>0&&wishes.every(w=>surroundingWish(w)==='forest')&&
     !request.preferences?.avoidFeatures?.length&&!request.constraints?.hardAvoidances?.length;
   // Walking a quarter of a loop twice is felt more than a few samples of
   // woodland or a few hundred metres of distance. A real circuit then wins,

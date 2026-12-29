@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildGuideFacts,deterministicGuideSections,verifyGuideNarration,routeGuide,guideSummary,narrationInput} from '../src/dynamicResearch/guideStory.js';
-import {applyForestEstimate} from '../src/dynamicResearch/hikingQuality.js';
+import {applySurroundings} from '../src/dynamicResearch/hikingQuality.js';
 import {computeWishCoverage} from '../src/dynamicResearch/wishCoverage.js';
 import {createLinkedPlaceReader,linkedWikidataEvidence} from '../src/dynamicResearch/placeMedia.js';
 import {mappedElevationFact} from '../src/dynamicResearch/places.js';
@@ -175,8 +175,21 @@ test('the request may name the destination for the story',()=>{
 test('a sampled woodland share is published as text and number, an unknown one not at all',async()=>{
   const facts=await brocken();
   assert.equal(Object.hasOwn(routeGuide(facts).guide,'forestPercent'),false);
-  applyForestEstimate(facts,14/24);
+  applySurroundings(facts,{forest:14/24});
   const {guide}=routeGuide(facts);
   assert.equal(guide.forestPercent,58);
   assert.match(guide.sections.find(s=>s.kind==='finish').text,/58/);
+  // Water beside the way is told the same way. A wish that finds hardly any stays open.
+  applySurroundings(facts,{water:0.31,waterWished:true});
+  const wet=routeGuide(facts).guide;
+  assert.deepEqual([wet.forestPercent,wet.waterPercent],[58,31]);
+  assert.match(wet.sections.find(s=>s.kind==='finish').text,/58.*31 %.*60 m/);
+  assert.equal(facts.open.some(o=>/Wasser/.test(o)),false);
+  // A long ending loses a whole sentence, never half of one.
+  const long=structuredClone(facts);long.finish.name='Ort '+'x'.repeat(220);
+  const ending=routeGuide(long).guide.sections.find(s=>s.kind==='finish').text;
+  assert.ok(ending.length<=480&&ending.endsWith('.')&&!/…|DIN 33466/.test(ending),ending);
+  const dry={...facts,open:[],stops:[]};
+  applySurroundings(dry,{water:0.01,waterWished:true});
+  assert.match(dry.open[0],/Wasser/);
 });

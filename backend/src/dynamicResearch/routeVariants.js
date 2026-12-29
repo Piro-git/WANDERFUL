@@ -4,6 +4,7 @@ import {routingName} from '../routing/hikingProviders.js';
 import {distanceMeters,validCoordinate} from './places.js';
 import {buildCircuitCandidates,circuitShapingPlaces} from './circuitRouting.js';
 import {matchesKind,requestedWishKinds,requiredWishKinds,sameName} from './wishCoverage.js';
+import {COMFORT,committedStops,fartherTrip,outline,shorterTrip} from './tripComfort.js';
 
 // Route variants reuse the same researched place registry after the primary route
 // has passed geometry, conditions and the quality review. They never add a model
@@ -24,7 +25,7 @@ const chord=points=>points.slice(1).reduce((sum,p,i)=>sum+distanceMeters(points[
 
 // Coordinates only guide the order of attempts. The router measures every path.
 const highlights=new Set(['viewpoint','waterfall','lake','gorge','rock','peak']);
-export function variantCandidates({request,multiDay=false,selected,registered,primaryCoverage,failedPlaces=new Map(),accessChecked=new Set(),requiredPlaceIds=new Set(),attemptedKeys=new Set(),maximumStops=3}) {
+export function variantCandidates({request,multiDay=false,selected,registered,primaryCoverage,failedPlaces=new Map(),accessChecked=new Set(),requiredPlaceIds=new Set(),attemptedKeys=new Set(),maximumStops=3,trip}) {
   const loop=request.intent.routeType==='loop';
   const end=loop?request.anchor:request.end;
   const seen=new Set(attemptedKeys);
@@ -44,19 +45,21 @@ export function variantCandidates({request,multiDay=false,selected,registered,pr
     }
   }
 
-  const pinned=new Set(requiredPlaceIds);
-  if(multiDay) {
-    for(const item of primaryCoverage?.items??[]) {
-      if(item.status==='on_route'&&item.place?.role==='stop')pinned.add(item.place.id);
+  const pinned=multiDay?committedStops({request,selected,coverage:primaryCoverage,required:requiredPlaceIds}):new Set(requiredPlaceIds);
+  // A shorter trip over several days keeps two highlights, or one for each day
+  // when the primary has more to give up. It never becomes a bare connection.
+  const fewest=multiDay?Math.max(1,Math.min(selected.length-1,Math.max(2,trip?.days??2))):0;
+  if(multiDay&&selected.length) {
+    const options={request,selected,pinned,places:registered,failed:failedPlaces,checked:accessChecked,attempted:seen,trip:{maximumStops,...trip}};
+    if(trip?.farther) {
+      const farther=fartherTrip(options);
+      if(farther&&fresh(farther))out.push({...take('more_stops',farther),farther:true});
     }
-    for(const p of selected)if(request.understanding?.mustVisitPlaces?.some(name=>sameName(p.name,name)))pinned.add(p.id);
-    // Keep the relative order of every commitment. An empty list means the
-    // router must still connect the two resolved endpoints on the path network.
-    const compact=selected.filter(p=>pinned.has(p.id));
-    if(fresh(compact))out.push(take('fewer_stops',compact));
+    const shorter=shorterTrip({...options,budget:outline(request,selected)*COMFORT.shorterShare,minimum:fewest});
+    if(shorter&&fresh(shorter))out.push(take('fewer_stops',shorter));
   }
   const optional=selected.filter(p=>!pinned.has(p.id));
-  if(optional.length&&selected.length-1>=(loop?1:0)) {
+  if(optional.length&&selected.length-1>=(multiDay?fewest:loop?1:0)) {
     const base=perimeter(selected);
     const options=optional.map(p=>selected.filter(q=>q.id!==p.id))
       .filter(fresh).map(stops=>({stops,saving:base-perimeter(stops)}))
@@ -111,7 +114,7 @@ export function variantCandidates({request,multiDay=false,selected,registered,pr
 // As in stage balancing, 100 m of ascent counts like 1 km on the flat.
 // Keep the effort limits separate from the preference for trails. Only
 // flexible hikes may exchange a modest increase in effort for better ways.
-const minimumDifferenceMeters=500,maximumExtraRatio=1.35;
+const minimumDifferenceMeters=500,maximumExtraRatio=1.35,maximumFartherRatio=1.5;
 const streetHeavyMinimum=2/3,qualityStep=0.125,qualityEffortMargin=0.15;
 
 export function flexibleHike(request) {
@@ -151,6 +154,12 @@ export function selectMultiDayVariant(request,primary,items,{primaryCoverage,for
     const next=tripCost(item.measured);
     if(!next)continue;
     const compact=item.kind==='fewer_stops';
+    // The trip with the region's best-known sight. Its extra length is the point.
+    if(item.farther) {
+      if(next.distance-base.distance>=minimumDifferenceMeters&&next.distance<=base.distance*maximumFartherRatio)
+        options.push({item,cost:0,wishes:fulfilled(item.coverage),ways:next.ways,effort:next.distance});
+      continue;
+    }
     const delta=next.distance-base.distance;
     if((compact?-delta:delta)<minimumDifferenceMeters)continue;
     const wishes=fulfilled(item.coverage);
@@ -169,8 +178,9 @@ export function selectMultiDayVariant(request,primary,items,{primaryCoverage,for
     }
     options.push({item,cost,wishes,ways:next.ways,forest:forestShares?.[index],effort:effort(next)});
   }
-  options.sort((a,b)=>b.wishes-a.wishes||a.cost-b.cost);
+  options.sort((a,b)=>b.wishes-a.wishes||Number(!!b.item.farther)-Number(!!a.item.farther)||a.cost-b.cost);
   if(!options.length)return [];
+  if(options[0].item.farther)return [options[0].item];
   const [best,other]=options;
   // At most two accepted alternatives. Never trade away an explicit wish or
   // an actual shortcut just to add a stop on the longer side of the primary.

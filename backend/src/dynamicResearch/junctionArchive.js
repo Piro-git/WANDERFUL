@@ -12,13 +12,17 @@ const names={index:'places.json',schema:2,scale:8,caches:new WeakMap()};
 // Decoded tiles are returned as they are, without an OSM record assessment.
 // Nearby ranges may be joined, since a route crosses several small tiles.
 const woods={index:'woods.json',schema:3,scale:20,caches:new WeakMap(),gap:65536,decode:(raw,id)=>({id,raw})};
-const walks={index:'walks.json',schema:5,scale:20,caches:new WeakMap(),gap:65536,decode:raw=>walkTile(raw)};
+// Points beside rivers, streams, canals, lakes and the coast, in the same bitmap.
+const waterside={index:'water.json',schema:7,scale:20,caches:new WeakMap(),gap:65536,decode:(raw,id)=>({id,raw})};
+// Schema 6 adds how much of each connection runs beside water.
+const walks={index:'walks.json',schema:[5,6],scale:20,caches:new WeakMap(),gap:65536,decode:raw=>walkTile(raw)};
 const catalogs=new WeakMap();
 
 // Columns written by graph_tiles in scripts/osm-junctions/build_terrain.py.
 function walkTile(raw) {
   const nodes=raw.length<8?0:raw.readUInt32LE(0),edges=raw.length<8?0:raw.readUInt32LE(4);
-  if(raw.length!==8+nodes*16+edges*15)unavailable();
+  const water=raw.length===8+nodes*16+edges*16;
+  if(!water&&raw.length!==8+nodes*16+edges*15)unavailable();
   let at=8;
   const column=(count,size,read)=>{
     const start=at;
@@ -28,8 +32,8 @@ function walkTile(raw) {
   const table=(count,columns)=>Array.from({length:count},(_,i)=>columns.map(c=>c(i)));
   const node=[column(nodes,8,'readDoubleLE'),column(nodes,4,'readUInt32LE'),column(nodes,4,'readUInt32LE')];
   const edge=[column(edges,4,'readUInt32LE'),column(edges,4,'readUInt32LE'),column(edges,2,'readUInt16LE'),
-    column(edges,1,'readUInt8'),column(edges,2,'readUInt16LE'),column(edges,2,'readUInt16LE')];
-  return {nodes:table(nodes,node),edges:table(edges,edge).map(([a,b,meters,way,out,back])=>[a,b,meters,Math.floor(way/10),way%10,out,back])};
+    column(edges,1,'readUInt8'),column(edges,2,'readUInt16LE'),column(edges,2,'readUInt16LE'),...(water?[column(edges,1,'readUInt8')]:[])];
+  return {nodes:table(nodes,node),edges:table(edges,edge).map(([a,b,meters,way,...rest])=>[a,b,meters,Math.floor(way/10),way%10,...rest])};
 }
 
 // Immutable public map chunks only. Never cache requests, routes or user locations.
@@ -93,7 +97,7 @@ async function readRemote(url,range,limit,fetchImpl,signal) {
 
 function parseIndex(raw,format) {
   const {schema,snapshot,generation,tiles}=JSON.parse(raw);
-  if(schema!==format.schema||typeof snapshot!=='string'||typeof generation!=='string'||!hash.test(generation)||
+  if(![format.schema].flat().includes(schema)||typeof snapshot!=='string'||typeof generation!=='string'||!hash.test(generation)||
     !Array.isArray(tiles)||!tiles.length||tiles.length>48000)unavailable();
   const cells=new Map();
   let total=0,last=-1;
@@ -131,6 +135,7 @@ function nearbyCells(index,anchor,radius,scale) {
 export const junctionArchive=options=>archive(junctions,options);
 export const placeArchive=options=>archive(names,options);
 export const woodlandArchive=options=>archive(woods,options);
+export const watersideArchive=options=>archive(waterside,options);
 export const walkArchive=options=>archive(walks,options);
 
 // A directory URL, or null for anything a request must not be sent to.

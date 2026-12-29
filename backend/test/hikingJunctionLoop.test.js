@@ -9,6 +9,7 @@ import {createLoopJunctionLookup} from '../src/dynamicResearch/access.js';
 import {circuitShapingPlaces,createDynamicCircuitRouter,junctionCircuits} from '../src/dynamicResearch/circuitRouting.js';
 import {validateDynamicRequest} from '../src/dynamicResearch/contract.js';
 import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner.js';
+import {walkGraph,walkGraphs} from '../src/dynamicResearch/walkingLoops.js';
 
 const anchor={latitude:45,longitude:10};
 const request={schemaVersion:3,parserSource:'remoteAI',prompt:'A short loop on quiet forest tracks',anchor,end:null,
@@ -118,6 +119,54 @@ test('automatic circuit retries a rejected line and keeps the accepted geometry 
   assert.equal(result.counts.accessChecks,1);
   assert.equal(result.counts.routes,2);
   assert.equal(result.counts.qualityReviews,1);
+});
+
+test('a liking from the saved profile is searched for only when no loop without stops works',async()=>{
+  const habit={...request,preferences:{desiredFeatures:['viewpoint'],avoidFeatures:[],targetDurationMinutes:null,distanceOrigin:'prompt',preferenceOrigin:'saved_profile'}};
+  const run=async(accepted,limits)=>{
+    const events=[];
+    const deps=dependencies(async input=>{events.push('route');return accepted?measured(input):{accepted:false,reasonCode:'soft_distance_deviation'};});
+    deps.search=async({kinds})=>{events.push('search '+kinds);return [];};
+    deps.interact=async()=>{events.push('model');return {steps:[]};};
+    const result=await planDynamicResearch(habit,deps,limits).catch(error=>error);
+    return {events,result};
+  };
+  const {events,result}=await run(true);
+  assert.deepEqual(events,['route']);
+  assert.equal(result.junctionLoop,true);
+  // A liking is no open wish of this walk.
+  assert.deepEqual(result.wishCoverage.items,[]);
+  const failed=await run(false,{limits:{...DYNAMIC_LIMITS,routes:3}});
+  assert.equal(failed.events[0],'route');
+  assert.ok(failed.events.indexOf('search viewpoint')>0);
+  assert.ok(failed.events.indexOf('model')>failed.events.indexOf('search viewpoint'));
+});
+
+test('a wish for water tries a loop along it first and reports the measured share',async()=>{
+  const wish={...request,understanding:{mustVisitPlaces:[],wishes:[],companions:[]},
+    preferences:{desiredFeatures:['water'],avoidFeatures:[],targetDurationMinutes:null,distanceOrigin:'prompt',preferenceOrigin:'prompt'}};
+  const run=async(water,share)=>{
+    const events=[],deps=dependencies(async input=>{events.push('route');return measured(input);});
+    // The published tiles know how much of each way runs by the water.
+    const load=lookup();
+    deps.loopJunctions=async(...args)=>{
+      const targets=await load(...args),at=[anchor,...targets.map(t=>t.coordinate)];
+      const graph=walkGraph([{nodes:at.map((c,i)=>[i?i:99,Math.round((c.longitude+180)*1e5),Math.round((c.latitude+90)*1e5)]),
+        edges:at.map((_,i)=>[i,(i+1)%at.length,1000,0,5,1000,1000,water])}]);
+      for(const t of targets)walkGraphs.set(t,graph);
+      return targets;
+    };
+    deps.surroundings=async()=>({forest:0.05,water:share});
+    deps.search=async({kinds})=>{events.push('search '+kinds);return [];};
+    const result=await planDynamicResearch(wish,deps).catch(error=>error);
+    return {events,guide:result.guide};
+  };
+  const wet=await run(9,0.42);
+  assert.deepEqual(wet.events,['route']);
+  assert.equal(wet.guide.waterPercent,42);
+  assert.equal('forestPercent' in wet.guide,false);
+  assert.match(wet.guide.sections.find(s=>s.kind==='finish').text,/42/);
+  assert.equal((await run(0,0)).events[0],'search lake,waterfall');
 });
 
 test('failures, unavailable maps, ineligible wishes and older clients preserve ordinary selection',async()=>{

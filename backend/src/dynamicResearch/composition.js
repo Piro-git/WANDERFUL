@@ -7,7 +7,7 @@ import {createGeminiQualityReview} from './quality.js';
 import {createGeminiGuideNarrator} from './guideStory.js';
 import {hikingProviderFor} from '../routing/hikingProviders.js';
 import {createAccessLookup,createNearbyAccessLookup,createOverpassCache} from './access.js';
-import {createForestLookup} from './forestAreas.js';
+import {createForestLookup,createSurroundingsLookup} from './forestAreas.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
@@ -15,14 +15,17 @@ import {stopLimit} from './hikingTrip.js';
 import {selfHostedPlaceSource} from './places.js';
 import {geoapifyPlaceSource} from './geoapifyPlaces.js';
 import {createArchivedPlaceResolver} from './archivedPlaces.js';
-import {junctionArchive,walkArchive} from './junctionArchive.js';
-import {woodlandTiles} from './woodlandTiles.js';
+import {junctionArchive,placeArchive,walkArchive} from './junctionArchive.js';
+import {createArchivedSights} from './knownHighlights.js';
+import {createLoopSights} from './loopSights.js';
+import {watersideTiles,woodlandTiles} from './woodlandTiles.js';
 import {withMappedDifficulty} from './pathDifficulty.js';
 import {junctionSnapshot} from './junctionSnapshot.js';
 import {archivedNearbyTargets,createLoopJunctionLookup,unknownAccess} from './access.js';
 import {createTrailwayLookup} from './trailways.js';
 import {createReturnLookup} from './loopReturns.js';
 import {createStageTownLookup} from './stageTowns.js';
+import {createStartChooser} from './openStart.js';
 import {createLinkedPlaceReader} from './placeMedia.js';
 import {createGeminiResearchInteraction} from './gemini.js';
 import {createDynamicItineraryRouter} from './routing.js';
@@ -131,11 +134,16 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
   const trailways=hiking&&selected!==provider?createTrailwayLookup({walks:walkArchive(terrain),archive}):undefined;
   // Only openrouteservice follows a planned loop point by point for one request.
   const loopReturns=hiking&&selected?.id==='openrouteservice'?createReturnLookup({walks:walkArchive(terrain)}):undefined;
+  // Loops are compared on the published tiles alone, without further public reads.
+  const starts=hiking&&archive?createStartChooser({fetchImpl,userAgent,woods:woodlandTiles(terrain),walks:walkArchive(terrain),
+    junctions:createLoopJunctionLookup({fetchImpl:async()=>{throw new Error('tiles_only');},userAgent,archive,walks:walkArchive(terrain)})}):undefined;
+  const surroundings=hiking?createSurroundingsLookup({woods:woodlandTiles(terrain),water:watersideTiles(terrain)}):undefined;
   // Repair probes stitch GraphHopper-specific segments and must never cross providers.
   const repairs=selected===provider?{
     legAlternatives:createLegAlternativeProbe({provider}),loopExtension:createLoopExtensionProbe({provider})
   }:{};
-  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env)}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
+  const sources=createPlaceSources({fetchImpl,userAgent,selfHosted:selfHostedPlaceSource(env),geoapify:geoapifyPlaceSource(env),
+    ...(hiking?{archivedSights:createArchivedSights({places:placeArchive({base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch}),walks:walkArchive(terrain)})}:{})}),access=createAccessLookup({fetchImpl,userAgent,cache:overpassCache});
   // Set when the public access source refused or timed out in this request; the
   // nearby lookup reads the same source and is then not asked again.
   let accessOutage=false;
@@ -185,8 +193,11 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     ...(archive?{archivedNearby:archivedNearbyTargets(archive)}:{}),
     ...(trailways?{trailways}:{}),
     ...(loopReturns?{loopReturns}:{}),
+    ...(starts?{starts}:{}),
+    ...(surroundings?{surroundings}:{}),
     ...(hiking?{stageTowns:createStageTownLookup({fetchImpl,userAgent})}:{}),
     ...(interactivePlanning?{loopJunctions:createLoopJunctionLookup({fetchImpl,userAgent,cache:overpassCache,archive,walks:walkArchive(terrain),
+      ...(hiking?{sights:createLoopSights({base:env.DYNAMIC_HIKING_PLACES_ARCHIVE,fetchImpl:baseFetch})}:{}),
       snapshot:junctionSnapshot(env.DYNAMIC_HIKING_JUNCTIONS_FILE)})}:{}),
     enrich:sourceReader.enrich,
     photo:sourceReader.photo,

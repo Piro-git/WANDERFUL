@@ -864,6 +864,13 @@ private struct RemoteAdventureIntentResponse: Decodable {
 
         let activity = try activityTypeValue()
         let biking = activity == .biking
+        let desiredFeatures = desiredFeatures.compactMap(Self.desiredFeatureValue)
+        var explicitness = RoutePromptParser().hikingPreferenceExplicitness(in: fallbackRawPrompt)
+        // The word lists miss wishes such as "an der Ilmenau entlang". Once the planner read
+        // one from the words, the saved profile must not replace it.
+        if explicitness.requestedExperiences == .omitted, !desiredFeatures.isEmpty {
+            explicitness.requestedExperiences = .specified
+        }
         return AdventureIntent(
             rawPrompt: rawPrompt ?? fallbackRawPrompt,
             parserSource: .remoteAI,
@@ -876,7 +883,7 @@ private struct RemoteAdventureIntentResponse: Decodable {
             targetDistanceKm: targetDistanceKm,
             targetDurationMinutes: targetDurationMinutes.map { Int($0.rounded()) },
             difficulty: difficultyValue(),
-            desiredFeatures: desiredFeatures.compactMap(Self.desiredFeatureValue),
+            desiredFeatures: desiredFeatures,
             avoidFeatures: avoidFeatures.compactMap(Self.avoidFeatureValue),
             mustHaveResearchExperiences: (mustHaveExperiences ?? [])
                 .compactMap(Self.researchExperienceValue)
@@ -889,8 +896,7 @@ private struct RemoteAdventureIntentResponse: Decodable {
                     : nil
             },
             transportMode: transportModeValue(),
-            preferenceExplicitness: RoutePromptParser()
-                .hikingPreferenceExplicitness(in: fallbackRawPrompt),
+            preferenceExplicitness: explicitness,
             understanding: understandingValue(biking: biking)
         )
     }

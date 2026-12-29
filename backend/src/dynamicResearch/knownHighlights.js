@@ -1,5 +1,6 @@
 import {fetchBoundedJson} from '../llmPlanning/adapters/providerHttp.js';
 import {distanceMeters,parseNamedPlace,safeLabel,validCoordinate} from './places.js';
+import {sacScale,walkGraph} from './walkingLoops.js';
 
 // Known sights along a trip. The bundled worldwide index (see
 // scripts/build-known-highlights.js) counts the Wikipedia languages that
@@ -102,7 +103,45 @@ export function parseKnownHighlightRecords(payload,candidates,maximumSac,now) {
   return result.sort((a,b)=>b.score-a.score).map(({score,...place})=>place);
 }
 
-export function createKnownHighlightSearch({fetchImpl=globalThis.fetch,userAgent,now=Date.now,load=loadBundled}={}) {
+// The published map tiles hold the same records and the walking network. They
+// answer without the public map service, which is often busy. A tile that is
+// missing or too old confirms nothing.
+const metersToEdge=(point,a,b)=>{
+  const scale=Math.cos(point.latitude*Math.PI/180),xy=c=>[(c.longitude-point.longitude)*scale*111195,(c.latitude-point.latitude)*111195];
+  const [ax,ay]=xy(a),[bx,by]=xy(b),dx=bx-ax,dy=by-ay,length=dx*dx+dy*dy;
+  const t=length?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/length)):0;
+  return Math.hypot(ax+t*dx,ay+t*dy);
+};
+export function createArchivedSights({places,walks}={}) {
+  if(!places||!walks)return undefined;
+  const {pathMeters}=KNOWN_HIGHLIGHT_LIMITS;
+  const confirm=async(batch,{maximumSac,signal,now})=>{
+    const wanted=new Map(batch.map(p=>[`${p.type}:${p.id}`,p])),anchors=batch.map(p=>p.coordinate);
+    const [records,tiles]=await Promise.all([places({anchors,radius:KNOWN_HIGHLIGHT_LIMITS.movedMeters,signal,
+      assess:({elements})=>elements.filter(e=>wanted.has(`${e.type}:${e.id}`))}),walks({anchors,radius:pathMeters+50,signal})]);
+    const graph=walkGraph(tiles);
+    if(!graph)return [];
+    const elements=records.elements.flatMap(element=>{
+      const at=element.type==='node'?element:element.center;
+      const point={latitude:at?.lat,longitude:at?.lon};
+      if(!validCoordinate(point))return [];
+      // Connections are stored without their bends. Take the straight line only.
+      const kinds=new Set(graph.edges.filter(({a,b})=>metersToEdge(point,graph.nodes[a].coordinate,graph.nodes[b].coordinate)<=pathMeters).map(e=>e.kind));
+      return [element,...[...kinds].map(kind=>({type:'way',id:0,tags:{highway:'path',...(sacScale(kind)?{sac_scale:SAC[sacScale(kind)-1]}:{})}}))];
+    });
+    return parseKnownHighlightRecords({osm3s:records.osm3s,elements},batch,maximumSac,now);
+  };
+  return async(candidates,options)=>{
+    const batches=[];
+    for(let i=0;i<candidates.length;i+=4)batches.push(candidates.slice(i,i+4));
+    const found=await Promise.all(batches.map(batch=>confirm(batch,options).catch(()=>[])));
+    options.signal?.throwIfAborted();
+    const rank=new Map(candidates.map((p,i)=>[`osm:${p.type}:${p.id}`,i]));
+    return found.flat().sort((a,b)=>rank.get(a.id)-rank.get(b.id));
+  };
+}
+
+export function createKnownHighlightSearch({fetchImpl=globalThis.fetch,userAgent,now=Date.now,load=loadBundled,archived}={}) {
   const nearby=async request=>nearbyKnownHighlights(await load(),request);
   const confirm=async(candidates,request,signal)=>{
     if(!candidates.length)return [];
@@ -117,6 +156,14 @@ export function createKnownHighlightSearch({fetchImpl=globalThis.fetch,userAgent
   return {
     async search(request,{signal}={}) {
       const candidates=await nearby(request),size=KNOWN_HIGHLIGHT_LIMITS.candidates;
+      const local=archived?await archived(candidates.slice(0,size),{maximumSac:request.maximumSac,signal,now:now()}):[];
+      if(local.length>=KNOWN_HIGHLIGHT_LIMITS.enough)return local;
+      if(local.length) {
+        // The rest may lie outside the tiles, or be a summit whose path needs a closer look.
+        const open=candidates.slice(0,size).filter(p=>!local.some(q=>q.id===`osm:${p.type}:${p.id}`));
+        const more=await confirm(open,request,signal).catch(error=>{if(signal?.aborted)throw error;return [];});
+        return [...local,...more];
+      }
       const found=await confirm(candidates.slice(0,size),request,signal);
       // Around high mountains most famous summits have no hiking path. Look once more.
       if(found.length>=KNOWN_HIGHLIGHT_LIMITS.enough)return found;

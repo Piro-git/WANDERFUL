@@ -21,6 +21,8 @@ enum PlanningAccessibilityID {
     static let requestSummary = "planning.requestSummary"
     static let freeFirstRouteHint = "planning.freeFirstRouteHint"
     static let startOver = "planning.startOver"
+    static let startNote = "planning.startNote"
+    static let closerStart = "planning.closerStart"
 }
 
 struct GeneratingRouteView: View {
@@ -829,6 +831,9 @@ struct RouteSuggestionsView: View {
     let suggestions: [RouteSuggestion]
     let notice: String?
     let understanding: IntentUnderstanding?
+    let startNote: String?
+    let closerStart: ResearchRouteStart?
+    let onPlanFrom: ((ResearchRouteStart) -> Void)?
     let onStartOver: () -> Void
     /// Pushes a route; the parent owns the destination so it sits directly under the stack.
     var onOpenRoute: ((OpenedRouteSuggestion) -> Void)?
@@ -844,6 +849,9 @@ struct RouteSuggestionsView: View {
         researchContext:
             PlannerViewModel.ResearchPlanningContext? = nil,
         understanding: IntentUnderstanding? = nil,
+        startNote: String? = nil,
+        closerStart: ResearchRouteStart? = nil,
+        onPlanFrom: ((ResearchRouteStart) -> Void)? = nil,
         onStartOver: @escaping () -> Void,
         onOpenRoute: ((OpenedRouteSuggestion) -> Void)? = nil
     ) {
@@ -851,6 +859,9 @@ struct RouteSuggestionsView: View {
         self.suggestions = suggestions
         self.notice = notice
         self.understanding = understanding
+        self.startNote = startNote
+        self.closerStart = closerStart
+        self.onPlanFrom = onPlanFrom
         self.onStartOver = onStartOver
         self.onOpenRoute = onOpenRoute
         researchPresentations =
@@ -948,6 +959,13 @@ struct RouteSuggestionsView: View {
                     RouteWebResearchUnavailableNotice(route: route)
                 }
                 requestChips
+                if let startNote {
+                    PlanningNoticeView(message: startNote, symbol: "mappin.and.ellipse")
+                        .accessibilityIdentifier(PlanningAccessibilityID.startNote)
+                }
+                if let closerStart, let onPlanFrom {
+                    CloserStartHint(start: closerStart) { onPlanFrom(closerStart) }
+                }
                 if routeAccess?.offersFreeRoute == true {
                     Label("The first route you open is free, including Route Guidance.", systemImage: "gift.fill")
                         .font(.footnote.weight(.semibold))
@@ -1094,6 +1112,47 @@ private struct PlanningNoticeView: View {
         .background(theme.sand.opacity(0.62), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(message)
+    }
+}
+
+/// The user's own start stays. This offers a shorter day from a place closer to the sight.
+private struct CloserStartHint: View {
+    @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
+    let start: ResearchRouteStart
+    let onPlan: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(message, systemImage: "arrow.down.right.and.arrow.up.left")
+                .font(.footnote)
+                .foregroundStyle(theme.graphite)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: onPlan) {
+                Text(isGerman ? "Ab \(place) planen" : "Plan from \(place)")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(theme.forest)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(PlanningAccessibilityID.closerStart)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.sand.opacity(0.62), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+    }
+
+    private var isGerman: Bool { languageController.language == .german }
+    private var place: String { start.label(languageController.language) }
+    private var message: String {
+        guard let meters = start.thereAndBackMeters else {
+            return isGerman ? "Kürzer ab \(place)." : "Shorter from \(place)."
+        }
+        let kilometers = Int((meters / 1_000).rounded())
+        return isGerman ? "Kürzer ab \(place): etwa \(kilometers) km hin und zurück."
+            : "Shorter from \(place): about \(kilometers) km there and back."
     }
 }
 

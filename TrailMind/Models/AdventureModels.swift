@@ -103,6 +103,8 @@ nonisolated struct RouteGuideStory: Codable, Hashable, Sendable {
     let providers: [String]
     /// Share of sampled route points inside woodland mapped in OpenStreetMap. Older backends omit it.
     var forestPercent: Int?
+    /// Share of the route beside water mapped in OpenStreetMap (river, stream, canal, lake or sea).
+    var waterPercent: Int?
 
     static let knownProviders: Set<String> = ["graphhopper", "openrouteservice", "openstreetmap", "wikidata", "geoapify"]
 
@@ -111,7 +113,7 @@ nonisolated struct RouteGuideStory: Codable, Hashable, Sendable {
               (2...7 + DynamicResearchStop.maximumPerRoute).contains(sections.count), sections.first?.kind == .start,
               sections.filter({ $0.kind == .finish }).count == 1,
               providers.count <= 6, providers.allSatisfy(Self.knownProviders.contains),
-              (1...100).contains(forestPercent ?? 1) else { return false }
+              (1...100).contains(forestPercent ?? 1), (1...100).contains(waterPercent ?? 1) else { return false }
         let stops = sections.compactMap { $0.kind == .stop ? $0.placeId : nil }
         guard stops.count == sections.filter({ $0.kind == .stop }).count, stops.count <= DynamicResearchStop.maximumPerRoute,
               Set(stops).count == stops.count, Set(stops).isSubset(of: stopIDs) else { return false }
@@ -622,7 +624,8 @@ struct RouteShapingSummary: Hashable, Sendable {
 
 struct RoutePlanningRequest: Hashable, Sendable {
     let routeType: TrailRouteType
-    let startQuery: String
+    /// Research may begin at another place when the user named only an area.
+    var startQuery: String
     let endQuery: String?
     let activityType: ActivityType
     let graphHopperProfile: String
@@ -689,6 +692,16 @@ struct RoutePlanningRequest: Hashable, Sendable {
         self = Self(routeType: routeType, startQuery: startQuery, endQuery: endQuery,
                     activityType: activityType, graphHopperProfile: graphHopperProfile,
                     targetDistanceKm: nil, targetDurationMinutes: nil, difficulty: difficulty,
+                    desiredFeatures: desiredFeatures, avoidFeatures: avoidFeatures)
+        plannedStartAt = startAt
+    }
+
+    /// The planner found that a named place needs a longer loop than the assumed one.
+    mutating func dropAssumedLoopDistance() {
+        let startAt = plannedStartAt
+        self = Self(routeType: routeType, startQuery: startQuery, endQuery: endQuery,
+                    activityType: activityType, graphHopperProfile: graphHopperProfile,
+                    targetDistanceKm: nil, targetDurationMinutes: targetDurationMinutes, difficulty: difficulty,
                     desiredFeatures: desiredFeatures, avoidFeatures: avoidFeatures)
         plannedStartAt = startAt
     }
