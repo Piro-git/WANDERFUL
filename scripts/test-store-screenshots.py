@@ -30,6 +30,26 @@ class StoreScreenshotChecks(unittest.TestCase):
         (folder / "01.png").rename(folder / "03.png")
         self.assertIn("numbered", check["check_folder"](self.root)[1][0])
 
+    def test_large_display_notes_and_linked_folders(self):
+        inspect = check["check_folder"]
+        for language in ("en-US", "de-DE"):
+            medium = self.root / language / "1206x2622"
+            medium.mkdir(parents=True)
+            Image.new("RGB", (1206, 2622)).save(medium / "01.png")
+        large = self.root / "en-US" / "1320x2868"
+        large.mkdir()
+        Image.new("RGB", (1320, 2868)).save(large / "01.jpg")
+        notes = []
+        self.assertEqual(inspect(self.root, notes=notes), (3, []))
+        self.assertEqual(len(notes), 1)
+        self.assertIn("de-DE/1320x2868", notes[0])
+        (self.root / "de-DE" / "1320x2868").symlink_to(self.root / "missing")
+        self.assertIn("linked folder", inspect(self.root)[1][0])
+        linked = self.root / "linked"
+        linked.symlink_to(self.root)
+        self.assertEqual(inspect(linked)[0], 0)
+        self.assertIn("original screenshot folder", inspect(linked)[1][0])
+
     def test_format_dimensions_duplicates_alpha_and_private_metadata(self):
         seen = set()
         size = (2, 4)

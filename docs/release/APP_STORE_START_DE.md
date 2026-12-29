@@ -4,6 +4,28 @@
 und Prüflisten. Es enthält keine Zugangsdaten, echten Screenshots oder
 signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
 
+## Stand am 29. Dezember 2026
+
+- **Die nächste technische Hürde ist die öffentliche API.** Der Dienst auf
+  der bisherigen Vercel-Adresse antwortet. `https://api.getwanderful.app/healthz`
+  liefert noch HTTP 404. Erst nach Freigabe und Prüfung des öffentlichen
+  Dienstes die Produktionsfunktionen einschalten. Die neuen Hilfs- und
+  Datenschutztexte sind noch unveröffentlicht.
+- **App Store Connect ist vorbereitet.** Laut den Projektprotokollen
+  vom 17. und 22. Dezember existieren App-Eintrag, Abogruppe und beide Abos
+  mit Prüfbildern. Vereinbarung, Bank- und US-Steuerangaben waren aktiv.
+  Den aktuellen Status einschließlich der EU-Händlerprüfung im Portal abgleichen.
+  Die Prüfbilder der Abos ersetzen die Screenshots der App nicht.
+- **Vor der Freigabe sind Entscheidungen nötig.** Zielmärkte, Kostenlimits,
+  kommerzielle Nutzung der Dienste und die endgültigen Datenschutzangaben
+  bestätigen. Das verbundene Vercel-Team nutzt den Tarif Hobby. Für den
+  kommerziellen Start das [Hosting](https://vercel.com/legal/terms) klären.
+  Bei [GraphHopper](https://www.graphhopper.com/terms/) einen geeigneten Tarif
+  oder die Freigabe zur kommerziellen Nutzung nachweisen. Für Nutzer im EWR,
+  in der Schweiz und im Vereinigten Königreich setzt [Google Gemini](https://ai.google.dev/gemini-api/terms)
+  kostenpflichtige Dienste voraus. Die App ist ab 18 vorgesehen. Rechteinhaber
+  und Kontakt für App Review ausschließlich in App Store Connect eintragen.
+
 ## Wo gehört was hin?
 
 | Bereich in App Store Connect | Dateien im Export |
@@ -29,7 +51,8 @@ signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
 3. **Build und Abos prüfen.** Den final konfigurierten Build mit dem
    richtigen Apple-Team signieren und validieren. Über TestFlight Anmeldung,
    Routen, Wetter, Spracheingabe, Hintergrundführung, Käufe und Wiederherstellung
-   prüfen. Für die Abopreise gilt die Anzeige des jeweiligen App Store.
+   prüfen. Käufe in der [TestFlight-Sandbox](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox)
+   werden nicht abgebucht. Maßgeblich ist der Preis auf Apples Kaufblatt.
 4. **Store-Eintrag abschließen.** Im bestehenden Eintrag für `app.getwanderful.ios`
    die Namen, Zielmärkte, Altersfreigabe, Rechte, Datenschutz, Exportangaben und
    EU-Händlerprüfung kontrollieren. Die Texte an den getesteten Funktionsumfang
@@ -46,6 +69,13 @@ angeben. Auch Daten, die dort fehlen, können beim Server oder bei einem
 Dienstleister anfallen. Die Spalten `final_*` erst nach dem Abgleich mit dem
 Datenschutzbericht des signierten Archivs und den tatsächlich genutzten Diensten
 ausfüllen. Unter `evidence` reichen kurze Verweise ohne persönliche Daten.
+
+Für die Bilder empfiehlt sich je Sprache das Hochformat **1206 × 2622**
+und **1320 × 2868**. So sind das mittlere und das große Display aus
+[Apples Größenübersicht](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+abgedeckt. Die 32 Zeilen im Plan ergeben sich aus acht Vorschlägen in zwei
+Größen und zwei Sprachen. Vor dem Hochladen die aktuellen Pflichtfelder in
+App Store Connect prüfen.
 
 Die ausführliche Prüfreihenfolge steht in `APP_STORE_SUBMISSION_V1.md`,
 Abschnitte 8 bis 10. Das ausgefüllte Testprotokoll bleibt privat.

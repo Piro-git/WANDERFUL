@@ -1,6 +1,6 @@
 # App Store submission pack — Wanderful V1
 
-**Candidate notes, 2026-12-26. Submission blocked.** These fields describe
+**Candidate notes, 2026-12-29. Submission blocked.** These fields describe
 the intended TestFlight build. The repository defaults leave the public host,
 planning, Superwall, optional accounts and weather off. Before using the copy,
 repeat the steps on the build selected for review.
@@ -17,6 +17,10 @@ repeat the steps on the build selected for review.
 - The [signed WeatherKit test](../handoff/route-weather-live-device.md) covered
   forecasts and Apple attribution on a physical iPhone. The distribution
   archive, public App Attest requests and TestFlight acceptance are still open.
+- On December 29 the Vercel backend for `main` answered HTTP 200 on its
+  existing host. `https://api.getwanderful.app/healthz` returned HTTP 404.
+  Both published privacy pages and support matched `main` and still need the
+  changes in this candidate. Recheck all public URLs after rollout.
 
 This file replaces these older drafts (they stay in the repository as history):
 `APP_STORE_METADATA_AND_TRACEABILITY.md`, `STORE_COPY_2026-09-15.md`,
@@ -434,9 +438,10 @@ as necessary and check territory-specific requirements before submitting.
 
 **[Screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)**
 
-The app is iPhone only (`device_family [1]`). Apple lists a medium Dynamic Island
-display as required. Its size table also describes automatic scaling. Our capture
-plan covers **1206 × 2622** (iPhone 17 Pro) and **1320 × 2868** (iPhone 17 Pro Max)
+The app is iPhone only (`device_family [1]`). Apple’s summary calls for a medium
+Dynamic Island screenshot. The size table also calls for a large Face ID screenshot
+if a large Dynamic Island screenshot is missing. To cover both, plan for
+**1206 × 2622** (iPhone 17 Pro) and **1320 × 2868** (iPhone 17 Pro Max)
 in portrait. The 32 rows are our plan across two languages and two sizes.
 Apple accepts one to ten images per device size. Check the actual upload slots
 at submission, especially if building with the iOS 27.1 SDK or later from April 2027.
@@ -472,7 +477,8 @@ a debug fixture, claims of offline maps, or unsupported turn-by-turn directions.
 For the planned sizes, put real images in folders such as
 `en-US/1206x2622/01.png` and `de-DE/1320x2868/01.jpg` outside Git. Run
 `python3 scripts/check-store-screenshots.py /path/to/images` with Pillow installed.
-It checks the medium set in each language and any supplied large set. Add
+It checks the medium set in each language and any supplied large set. If a
+large set is missing, it prints a reminder to check the upload slot. Add
 `--full-plan` to require all eight images for each size and language. This is
 a local file check. Verify the pictures, displayed language, visible personal
 information, attribution and matching build manually before uploading.
