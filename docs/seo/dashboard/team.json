@@ -1,13 +1,13 @@
 {
  "headline": {
-  "tone": "bad",
-  "title": "Die Automatik des Teams hängt seit Samstag",
-  "text": "Verpasste Läufe werden nicht nachgeholt. Die Rundwanderung geht frühestens am 1. Januar live."
+  "tone": "warn",
+  "title": "Google zeigt unsere Seiten fast gar nicht mehr",
+  "text": "2 von 10 Seiten sind bei Google. Die reparierte Rundwanderung geht frühestens am 1. Januar live."
  },
  "question": {
-  "id": "2026-12-29-leitstelle",
-  "text": "Soll ich den feststeckenden Lauf der Leitstelle löschen?",
-  "why": "Er blockiert seit Samstag alle weiteren. Bitte im Chat der SEO-Leitung antworten: Hier im Dashboard kommt die Antwort gerade nicht an.",
+  "id": "2026-12-25-repo-privat",
+  "text": "Soll ich das GitHub-Projekt wieder privat stellen?",
+  "why": "Es ist öffentlich: Code, Mail-Entwürfe und SEO-Zahlen kann jeder lesen. Privat werden die Test-Minuten bei GitHub wieder knapp. Schon Kopiertes bleibt kopiert.",
   "recommendation": "Ja"
  },
  "events": [
@@ -38,7 +38,7 @@
   "content": "Rundwanderungs-Artikel repariert: Jetzt steht drin, wann man im Winter spätestens los muss.",
   "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
   "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
-  "lead": "Die Leitstelle hängt, drei Läufe fielen aus. Eine Frage an dich ist offen."
+  "lead": "Die Steuerung hing seit Samstag und läuft wieder. Verpasste Läufe stehen noch aus."
  },
  "prs": {
   "103": {
@@ -159,9 +159,9 @@
  ],
  "news": [
   {
-   "at": "2026-12-29T12:26:28Z",
+   "at": "2026-12-29T12:27:15Z",
    "agent": "lead",
-   "text": "Die Automatik hängt seit Samstag: Drei Läufe fielen aus. Eine Frage an dich ist offen."
+   "text": "Die Steuerung hing von Samstag bis heute Mittag. Drei verpasste Läufe stehen noch aus."
   },
   {
    "at": "2026-12-25T18:49:48Z",

@@ -4,12 +4,12 @@ Newest entry first. Facts with dates, then one recommendation.
 
 ## 2026-12-29 · SEO lead, Tuesday update
 
-- **Broken: the control desk.** No run since 26 Dec. Runs 58 and 59 failed with "Claude sent nothing for 10 minutes" (run 59 also had a hung download and connection resets; the Mac was asleep for parts of it). T3 has held run 60 in the queue of the thread "SEO-Nachholer" since 26 Dec 05:18 and refuses every later run. `due_runs.py` also says BUSY while that run waits.
-- **Missed, not caught up:** guard and analyst (Mon 28, 09:00 and 10:00), content (Tue 29, 10:00); the power log shows the Mac asleep at those times. Review (next Wed 30) and outreach (next Wed 30) had no missed run. No monthly task was due.
-- **State:** PR #138 unchanged (head 6e5f3d9, finding open), PR #103 held. Repository still public. No dashboard orders (collection empty). Numbers are those of the snapshot of 25 Dec: 2 of 10 indexed, 7 days 1 impression (36 before), 28 days 101.
-- **Owner messages since Friday:** the video request of 26 Dec, answered the same day. Its question ("Ja, einbauen") and the repository question are open.
-- **Question to the owner:** remove the held run? See `direction.md`, "Waiting for the owner". Nothing in T3 was changed.
-- **For content:** Thu 31 Dec (or a caught-up run) fix the #138 finding. **For the analyst:** queue 9 brief still due 4 Jan. **For the guard:** 6 Jan, do not count the loop pair as judged unless Google crawled the new version.
+- **Control desk stuck, working again:** no run from 26 Dec 05:18 to 29 Dec 13:25. Runs 58 and 59 failed with "Claude sent nothing for 10 minutes" (run 59 also had a hung download and connection resets; the Mac was asleep for parts of it), and T3 held run 60 in the queue of the thread "SEO-Nachholer". Run 60 ran at 13:25, shortly after the Mac woke; what released it is not visible. It started nothing because this lead run was active (BUSY). The lead changed nothing in T3.
+- **Missed, not yet caught up:** guard and analyst (Mon 28, 09:00 and 10:00), content (Tue 29, 10:00); the power log shows the Mac asleep at those times. Review and outreach had no missed run (both next Wed 30). No monthly task was due.
+- **State:** PR #138 unchanged (head 6e5f3d9, finding open), PR #103 held. Repository still public. No dashboard orders. Numbers are those of the snapshot of 25 Dec: 2 of 10 indexed, 7 days 1 impression (36 before), 28 days 101.
+- **Owner messages since Friday:** the video request of 26 Dec, answered the same day. Its question ("Ja, einbauen") is still open.
+- **Question to the owner:** make the repository private again (second and last time)? See `direction.md`, "Waiting for the owner".
+- **For content:** fix the #138 finding in the caught-up run or on Thu 31 Dec. **For the analyst:** queue 9 brief still due 4 Jan. **For the guard:** on 6 Jan, do not count the loop pair as judged unless Google crawled the new version. **For the lead:** on Friday check that the three missed runs happened; if the control desk got stuck again, tell the owner.
 
 ## 2026-12-26 · SEO lead: AI SEO roadmap (owner request)
 
