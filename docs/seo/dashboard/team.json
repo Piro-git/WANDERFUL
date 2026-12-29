@@ -1,13 +1,13 @@
 {
  "headline": {
-  "tone": "warn",
-  "title": "Google zeigt unsere Seiten fast gar nicht mehr",
-  "text": "2 von 10 Seiten sind bei Google. Die reparierte Rundwanderung geht frühestens am 30. Dezember live."
+  "tone": "bad",
+  "title": "Die Automatik des Teams hängt seit Samstag",
+  "text": "Verpasste Läufe werden nicht nachgeholt. Die Rundwanderung geht frühestens am 1. Januar live."
  },
  "question": {
-  "id": "2026-12-25-repo-privat",
-  "text": "Soll ich das GitHub-Projekt wieder privat stellen?",
-  "why": "Es ist öffentlich: Code, Mail-Entwürfe und SEO-Zahlen kann jeder lesen. Privat werden die Test-Minuten bei GitHub wieder knapp. Schon Kopiertes bleibt kopiert.",
+  "id": "2026-12-29-leitstelle",
+  "text": "Soll ich den feststeckenden Lauf der Leitstelle löschen?",
+  "why": "Er blockiert seit Samstag alle weiteren. Bitte im Chat der SEO-Leitung antworten: Hier im Dashboard kommt die Antwort gerade nicht an.",
   "recommendation": "Ja"
  },
  "events": [
@@ -38,7 +38,7 @@
   "content": "Rundwanderungs-Artikel repariert: Jetzt steht drin, wann man im Winter spätestens los muss.",
   "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
   "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
-  "lead": "Erst die Rundwanderung live bringen, dann Links von außen. Eine Frage an dich ist offen."
+  "lead": "Die Leitstelle hängt, drei Läufe fielen aus. Eine Frage an dich ist offen."
  },
  "prs": {
   "103": {
@@ -47,7 +47,7 @@
   },
   "138": {
    "title": "Rundwanderung: späteste Startzeit",
-   "note": "Geprüft: Eine Runde enthält eine Sackgasse. Geht erst nach der Korrektur online."
+   "note": "Die Sackgasse ist noch nicht behoben. Frühestens am 1. Januar live."
   }
  },
  "queue": [
@@ -99,7 +99,7 @@
  ],
  "dates": [
   {
-   "date": "2026-12-30",
+   "date": "2027-01-01",
    "text": "Rundwanderung frühestens live"
   },
   {
@@ -159,6 +159,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-29T12:26:28Z",
+   "agent": "lead",
+   "text": "Die Automatik hängt seit Samstag: Drei Läufe fielen aus. Eine Frage an dich ist offen."
+  },
+  {
    "at": "2026-12-25T18:49:48Z",
    "agent": "lead",
    "text": "Neuer Plan: Rundwanderung live bringen, ein Pressekontakt wird getauscht, sonst bis 6. Januar abwarten."
@@ -192,11 +197,6 @@
    "at": "2026-12-23T18:13:00Z",
    "agent": "review",
    "text": "ChatGPT-Artikel geprüft und in Ordnung. Er geht frühestens nach dem 6. Januar live."
-  },
-  {
-   "at": "2026-12-22T12:51:00Z",
-   "agent": "lead",
-   "text": "Die Rundwanderung wird am Donnerstag überarbeitet, weil Google sie erneut ausließ."
   }
  ]
 }
