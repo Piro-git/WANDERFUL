@@ -120,7 +120,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             let languageButton = app.buttons["languageSelection.\(language)"]
             XCTAssertTrue(languageButton.waitForExistence(timeout: 10), language)
             XCTAssertTrue(languageButton.wait(for: \.isHittable, toEqual: true, timeout: 5))
-            languageButton.tap()
+            languageButton.press(forDuration: 0.15)
             let confirm = app.buttons["languageSelection.continue"]
             XCTAssertTrue(languageButton.wait(for: \.isSelected, toEqual: true, timeout: 5))
             XCTAssertTrue(waitForLabel(language == "de" ? "Weiter" : "Continue", on: confirm))
@@ -150,7 +150,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             captureScreen(named: "onboarding-resumed-" + language)
             #endif
             // Save the welcome step before the next language starts.
-            app.buttons["onboarding.back"].tap()
+            let back = app.buttons["onboarding.back"]
+            XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 5), language)
+            back.press(forDuration: 0.15)
             XCTAssertTrue(app.staticTexts[welcome].waitForExistence(timeout: 10), language)
             app.terminate()
         }
@@ -726,7 +728,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             app.launch()
             let profile = app.buttons["tab.profile"]
             XCTAssertTrue(profile.waitForExistence(timeout: 10), language)
-            profile.tap()
+            XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5), language)
+            profile.press(forDuration: 0.15)
+            XCTAssertTrue(profile.wait(for: \.isSelected, toEqual: true, timeout: 5), language)
 
             // Inspect the links without leaving the app or contacting a website.
             for (row, link, title) in [
@@ -1238,6 +1242,30 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         retry.tap()
         XCTAssertTrue(allow.waitForExistence(timeout: 5))
         XCTAssertTrue(tap(allow, until: element("planning.suggestions", in: app), timeout: 8))
+    }
+
+    @MainActor
+    func testStartFromHereActivityChoicesInDarkMode() {
+        let app = launch(.core, language: "de", extraArguments: [
+            "--trailmind-ui-from-here", "--trailmind-ui-dark-mode"
+        ])
+        let start = app.buttons["home.fromHere"]
+        XCTAssertTrue(waitUntilHittable(start, in: app))
+        let submit = app.buttons["home.fromHere.submit"]
+        XCTAssertTrue(tap(start, until: submit))
+
+        let activities = ["Hiking", "Biking", "Trail running"]
+        let choices = activities.map { app.buttons["home.fromHere.activity.\($0)"] }
+        for choice in choices {
+            XCTAssertTrue(choice.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        }
+        captureScreen(named: "from-here-activities-dark")
+        for index in [1, 2, 0] {
+            choices[index].tap()
+            XCTAssertTrue(choices[index].wait(for: \.isSelected, toEqual: true, timeout: 5), activities[index])
+            XCTAssertEqual(choices.filter(\.isSelected).count, 1)
+            XCTAssertTrue(submit.isEnabled)
+        }
     }
 
     @MainActor

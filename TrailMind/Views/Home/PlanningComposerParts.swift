@@ -47,6 +47,7 @@ struct ComposerBuildButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 WanderfulIconImage(.spark, size: 22, relativeTo: .headline)
+                    .environment(\.colorScheme, .light)
                 Text(title)
             }
             .font(.system(.headline, design: .rounded, weight: .heavy))
@@ -167,6 +168,7 @@ struct OnlinePlanningConsentCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 9) {
                 WanderfulIconImage(.shield, size: 24, relativeTo: .headline)
+                    .environment(\.colorScheme, .light)
                 Text(copy.askTitle).font(.system(.subheadline, design: .rounded, weight: .heavy))
             }
             .accessibilityElement(children: .combine)
