@@ -30,7 +30,7 @@ import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} fro
 import {reconcileRouteEvidence} from './evidence.js';
 import {validateWebResearchEnvelope} from './webResearch.js';
 import {validCoordinate,distanceMeters,safeLabel,PLACE_SEARCH_KINDS,PLACE_LIMITS} from './places.js';
-import {applicationItineraries,APPLICATION_SELECTION_LIMITATION} from './applicationSelection.js';
+import {applicationItineraries,nearbyLoopStop,APPLICATION_SELECTION_LIMITATION} from './applicationSelection.js';
 import {explainOmittedHighlights,includeNamedStops,matchesName,namedHikingStops} from './hikingHighlights.js';
 import {WATERFALL_APPROACH_KIND,waterfallApproachOffset} from './waterfallApproach.js';
 
@@ -1017,7 +1017,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   };
   const fallbackEligible=error=>{
     if(deps.applicationFallback!==true||pendingRequiredCalls.size)return false;
-    if(controller.signal.aborted||!places.size||!conditionSnapshot||counts.routes>=limits.routes)return false;
+    if(controller.signal.aborted||!places.size||!conditionSnapshot||counts.routes>=limits.routes+(deps.fallbackRoutes??0))return false;
     if(error instanceof PlanningCallLimitError)return false;
     if(request.researchMode==='web_and_map'&&!webResearch&&!initialWebFailure)return false;
     if(['required_place_unresolved','required_place_omitted','required_place_unreachable','loop_circuit_unavailable'].includes(error?.privatePlannerReason))return false;
@@ -1045,8 +1045,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const flexible=multiDay&&!request.intent.targetDistanceKm&&!request.preferences?.targetDurationMinutes&&
       !request.constraints?.maximumDurationMinutes&&!request.understanding?.namedTrails?.length;
     const preferred=flexible?sequences()[0]:null;
-    const proposals=preferred?[preferred,...usual.filter(ids=>JSON.stringify(ids)!==JSON.stringify(preferred))].slice(0,2):usual;
+    const nearby=deps.loopReturns&&footLoop?nearbyLoopStop({request,places:[...places.values()],failedPlaces,requiredPlaceIds,attemptedKeys:routeKeys}):null;
+    const first=preferred??(nearby?[nearby]:null);
+    const proposals=first?[first,...usual.filter(ids=>JSON.stringify(ids)!==JSON.stringify(first))].slice(0,2):usual;
     for(const ids of proposals) {
+      // The model may have used every route. Where another one costs nothing, each proposal gets its own.
+      if(deps.fallbackRoutes)limits={...limits,routes:Math.max(limits.routes,counts.routes+deps.fallbackRoutes)};
       if(counts.routes>=limits.routes)break;
       routeKeys.add(JSON.stringify(ids));
       let {measured,selected}=await measureWishRepair(ids,{reserveCandidate,onCandidate:()=>{}});
