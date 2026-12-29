@@ -2,6 +2,18 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-29 · Index guard (planned Mon 28 Dec 09:00, caught up 14:10)
+
+- **Search Console** (final data to 26 Dec): 28 days 91 impressions, 1 click. Latest 7 days 0 impressions, 7 days before 1, 0 clicks in both. First full week without any impression; the last single one was on 17 Dec. The 28-day total falls because the November days drop out, not because of a new loss.
+- **Index: 2 of 10 content pages**, unchanged since 25 Dec: `/` (last crawl 22 Dec) and `/guides/komoot-alltrails-ai` (28 Nov). Live checks clean on all 14 sitemap pages.
+- **New, verified:** Google crawled `/de` again on 25 Dec and left it out again ("Crawled - currently not indexed"). No other page was crawled since the last run.
+- **Read in Search Console because of the empty week:** manual actions none, security issues none. Pages report (as of 25 Dec) same as on 21 Dec: 6 indexed including legal pages, 11 not (6 crawled, 2 discovered, 3 redirects). So a manual penalty is ruled out; an automatic downgrade by Google (core or spam update) stays possible and is not proven. Three unread messages in Search Console were not opened.
+- **14-day recheck of PR #90** (loop pair, due 28 Dec): both pages out, no crawl since 14 Dec (English) and 21 Dec (German). The technical check of 23 Dec was not repeated, the pages are unchanged.
+- **Google updates:** the January 2027 core update is announced, not started (Search Status Dashboard, 29 Dec).
+- **Merged SEO PRs:** none since #92, so no IndexNow. **Indexing requests:** none open, none made. No monthly task due (first monthly Monday is 4 Jan). No open dashboard orders.
+- **For the lead:** no change of plan needed from these numbers. Recommendation: keep PR #138 first; nothing else on the site gives Google something new before 6 Jan.
+- **Next recheck:** PR #92 pages, 14 days on 30 Dec (guard run of that day). After #138 is merged: request indexing for both loop URLs.
+
 ## 2026-12-29 · SEO lead, Tuesday update
 
 - **Control desk stuck, working again:** no run from 26 Dec 05:18 to 29 Dec 13:25. Runs 58 and 59 failed with "Claude sent nothing for 10 minutes" (run 59 also had a hung download and connection resets; the Mac was asleep for parts of it), and T3 held run 60 in the queue of the thread "SEO-Nachholer". Run 60 ran at 13:25, shortly after the Mac woke; what released it is not visible. It started nothing because this lead run was active (BUSY). The lead changed nothing in T3.

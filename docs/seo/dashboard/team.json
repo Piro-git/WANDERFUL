@@ -33,7 +33,7 @@
   "date": "2026-12-21"
  },
  "agents": {
-  "guard": "Weiter 2 von 10 Seiten bei Google, seit 12. Dezember kaum Suchanzeigen. Technisch läuft alles.",
+  "guard": "Weiter 2 von 10 Seiten bei Google, zuletzt keine Suchanzeigen. Keine Strafe, Technik in Ordnung.",
   "keywords": "Nächste Themen: späteste Startzeit im Winter, dann KI-Route als GPX.",
   "content": "Rundwanderungs-Artikel repariert: Jetzt steht drin, wann man im Winter spätestens los muss.",
   "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
@@ -159,6 +159,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-29T13:14:09Z",
+   "agent": "guard",
+   "text": "In der Woche bis 26. Dezember keine Suchanzeige. Google meldet keine Strafe, die Technik ist in Ordnung."
+  },
+  {
    "at": "2026-12-29T12:27:15Z",
    "agent": "lead",
    "text": "Die Steuerung hing von Samstag bis heute Mittag. Drei verpasste Läufe stehen noch aus."
@@ -192,11 +197,6 @@
    "at": "2026-12-23T18:33:00Z",
    "agent": "guard",
    "text": "Google hat auch die deutsche Rundwanderung neu gelesen, aber nicht aufgenommen. Am Donnerstag wird sie repariert."
-  },
-  {
-   "at": "2026-12-23T18:13:00Z",
-   "agent": "review",
-   "text": "ChatGPT-Artikel geprüft und in Ordnung. Er geht frühestens nach dem 6. Januar live."
   }
  ]
 }
