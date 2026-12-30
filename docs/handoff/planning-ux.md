@@ -4,7 +4,7 @@ Stand 2026-12-30. Branch `codex/planning-ux-plan`, von `origin/main` (`95be9a6`)
 
 Auftrag: Den Weg vom Wunsch zur Route prüfen und neu planen. Routen sollen sich von Hand und per Sprache anpassen lassen, Touren sollen in gemeinsamen Ausflügen liegen, Wetter und Packliste sollen dazugehören.
 
-Skizzen: [mockups.png](../design/planning-ux/mockups.png), [mockups.html](../design/planning-ux/mockups.html). Strecken und Werte darin stammen aus echten Testplanungen ab Ilsenburg; Wetter, Personen und Packliste sind Beispiele.
+Skizzen, zweiter Entwurf: [mockups.png](../design/planning-ux/mockups.png) zeigt alle sechs Bildschirme, [mockups.html](../design/planning-ux/mockups.html) lässt sich durchtippen. Strecken und Werte darin stammen aus echten Testplanungen ab Ilsenburg; Wetter, Personen und Packliste sind Beispiele.
 
 Geprüft wurde der Code von `codex/hiking-routing-phase47` (`fde6bbc`), weil dort der neueste Stand der Wanderplanung liegt, dazu vorhandene Bildschirmfotos aus Testläufen vom 29. und 30. Dezember. Die App wurde für diesen Check nicht selbst gestartet. Textfeld-Blatt, Packliste und Wetterkacheln sind nur aus dem Code beurteilt.
 
@@ -26,12 +26,38 @@ Geprüft wurde der Code von `codex/hiking-routing-phase47` (`fde6bbc`), weil dor
 
 Ein Bildschirm hat eine Aufgabe. Die Karte ist die Hauptsache. Die Anfrage bleibt die ganze Zeit ein änderbarer Entwurf.
 
-1. **Start:** ein Feld, dazu „Von hier“ oder „Anderer Ort“. Darunter der nächste Ausflug.
-2. **Planen:** ein Blatt für alle Einstiege. Freitext und Sprache füllen die Felder: Start, Runde/Strecke/Mehrtägig, km oder Stunden, Wünsche, Datum. Alles außer dem Start ist freiwillig.
-3. **Vergleichen:** alle Vorschläge auf einer Karte, darunter Karten zum Wischen mit einem Satz Begründung aus geprüften Daten. Die Anfrage steht oben und bleibt änderbar.
+1. **Start:** Buddy fragt „Wohin geht’s heute?“, darunter ein Feld mit „Von hier“ oder „Anderer Ort“ und der nächste Ausflug.
+2. **Planen:** ein Blatt für alle Einstiege. Der Wunsch steht als Satz da: „Eine Runde, 15 km ab hier am Samstag mit Wasser und Aussicht“. Jedes markierte Wort ist ein Feld; Schreiben, Sprechen und Antippen ändern denselben Satz. Strecke, mehrtägig und Stunden statt km sind Werte dieser Wörter. Alles außer dem Start ist freiwillig.
+3. **Vergleichen:** alle Vorschläge auf einer Karte. Gewechselt wird über die kleine Form jeder Runde, dazu eine Zeile Begründung aus geprüften Daten. Die Anfrage steht oben und bleibt änderbar.
 4. **Anpassen:** Punkt ziehen, lange auf die Karte drücken oder sagen, was anders sein soll. Die bisherige Strecke bleibt gestrichelt sichtbar, der Unterschied steht in km, Zeit und Höhenmetern da. Rückgängig geht immer.
 5. **Ausflug:** ersetzt „Gespeichert“. Tage, Touren, Vorschläge mit Stimmen, Treffpunkt, gemeinsame Packliste.
-6. **Bereit machen:** Tagesablauf mit Wetter an den Stopps, daraus die Packliste mit Grund je Gegenstand.
+6. **Bereit machen:** die Tour liegt als Balken im Tag, der Regen als Fläche dahinter. Wer die Tour verschiebt, ändert Wetter und Packliste. Jeder Gegenstand nennt seinen Grund.
+
+## Gestaltung
+
+Grundsatz: Bedienung wie bei Apple, Persönlichkeit durch Buddy. Wie bei Duolingo ist die Figur auf jedem Schritt dabei, aber immer mit einer Aufgabe.
+
+| Schritt | Was Buddy tut |
+|---|---|
+| Start | stellt die Frage |
+| Planen | liest die Karte |
+| Warten | läuft los und nennt den echten Arbeitsschritt |
+| Karte | markiert den Startpunkt |
+| Anpassen | freut sich über eine gelungene Änderung; bei einem Fehler zeigt er die ratlose Pose |
+| Ausflug | alle in der Gruppe haben ihren eigenen Buddy, auch als Profilbild bei Stimmen und Mitbringseln |
+| Bereit machen | trägt, was das Wetter verlangt |
+
+- **Zwei Ebenen:** Landschaft, Karte und Inhalt unten, Bedienelemente darüber. Glas (`glassEffect`) nur für schwebende Knöpfe und die Tableiste, nie für Karten oder Listen.
+- **Farben:** Gelb `#FFD66B` nur für die eine Hauptaktion und die eigene Tour im Tag. Grün `#2F6E4C` für Auswahl, Route und Mikrofon. Orange `#D9673A` nur für das, was sich gerade ändert. Text `#1F2B25`, Nebentext `#5B6A61`.
+- **Kontrast:** Nebentext auf Weiß 5,7:1, Text auf Gelb 10,5:1, Weiß auf Grün 6,1:1, aktiver Tab etwa 4,9:1.
+- **Schrift:** SF Pro Rounded für Titel und Zahlen, SF Pro für alles andere. Text 17 pt, Nebentext 14 bis 15 pt, kleinste Schrift 11 pt in der Tableiste.
+- **Tinte:** Nur Buddy und Gegenstände haben dunkle Umrisse. Knöpfe und Karten haben keine mehr.
+- **Knöpfe:** Hauptknopf und Kacheln haben eine Unterkante und geben beim Drücken nach. Standardleisten, Blätter und die Tableiste kommen vom System.
+- **Bewegung:** kurz und nur als Antwort auf eine Handlung. Bei „Bewegung reduzieren“ entfällt sie. Konfetti nur, wenn eine Tour in einen Ausflug kommt. Dazu leichte Haptik am Lineal und beim Einrasten eines Stopps.
+
+Noch nicht gezeichnet: dunkler Modus, große Schrift, leere Zustände und Fehler. Kleine Knöpfe wie „Bin dabei“ brauchen in der App eine Tippfläche von 44 pt.
+
+Die Figuren stammen aus dem Vorschlag auf `codex/mascot-refresh` und sind noch nicht freigegeben.
 
 ## Technische Entscheidungen
 
@@ -83,6 +109,7 @@ Grund: Die Planung ist der erste Eindruck, und eine fast passende Route ohne Än
 
 1. Wartet der Start auf Stufe 1 und 2?
 2. Gemeinsame Ausflüge über das eigene Backend mit Anmeldung?
+3. Ist der neue Buddy mit Garderobe freigegeben? Der Entwurf baut darauf auf.
 
 ## Nächster Schritt
 
@@ -90,4 +117,4 @@ Nach der Entscheidung und nach Stufe 0: neuer Branch von `main` für Stufe 1. Vo
 
 ## Prüfungen
 
-Nur Dokumente geändert. Keine Builds oder Tests ausgeführt.
+Nur Dokumente geändert, keine App-Builds oder App-Tests. Die durchtippbare Skizze wurde in WebKit per Skript bedient: Planen, Runde wechseln, Stopp ziehen, zurücknehmen, wiederholen, übernehmen, abstimmen und Startzeit ändern liefen ohne Skriptfehler. In Chromium wurde nur die Darstellung bei 728 und 360 px geprüft.
