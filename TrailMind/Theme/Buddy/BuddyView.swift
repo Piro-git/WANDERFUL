@@ -163,7 +163,7 @@ private struct MovingBuddy: View {
             .task(id: motion) { await live() }
     }
 
-    private static let feet = UnitPoint(x: 0.5, y: 0.94)
+    private nonisolated static let feet = UnitPoint(x: 0.5, y: 0.94)
 
     private func live() async {
         if motion == .walking {
