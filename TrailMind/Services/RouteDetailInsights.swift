@@ -99,7 +99,7 @@ enum RouteDetailInsights {
 
     // MARK: Highlights
 
-    /// One row of "Highlights am Weg": a long part in the woods or by the water, or a mapped place.
+    /// Something beside the way: a long part in the woods or by the water, or a mapped place.
     enum TrailHighlight: Identifiable, Equatable {
         case stretch(RouteStretch)
         case place(DynamicResearchStop, kilometers: Double, offsetMeters: Double)
@@ -125,6 +125,49 @@ enum RouteDetailInsights {
             return .place(place, kilometers: nearest.kilometers, offsetMeters: nearest.offsetMeters)
         }
         return (route.stretches.map(TrailHighlight.stretch) + places).sorted { $0.kilometers < $1.kilometers }
+    }
+
+    /// One card of "Unterwegs".
+    enum TrailStation: Identifiable, Equatable {
+        case stop(TrailStop)
+        case highlight(TrailHighlight)
+
+        var id: String {
+            switch self {
+            case let .stop(stop): stop.id
+            case let .highlight(highlight): highlight.id
+            }
+        }
+    }
+
+    /// Every stop in its order, and between them the highlights where the walker passes them.
+    /// More cards than `maximum` would bury the stops: places stay first, then the longest parts.
+    static func trailStations(on route: TrailRoute, maximum: Int = 8) -> [TrailStation] {
+        let stops = trailStops(on: route), highlights = trailHighlights(on: route)
+        func priority(_ highlight: TrailHighlight) -> Double {
+            if case let .stretch(stretch) = highlight { stretch.toMeters - stretch.fromMeters } else { .infinity }
+        }
+        let kept = Set(highlights.sorted { priority($0) > priority($1) }.prefix(max(3, maximum - stops.count)).map(\.id))
+        var waiting = highlights.filter { kept.contains($0.id) }[...]
+        var stations = [TrailStation]()
+        for stop in stops {
+            while let next = waiting.first, let kilometers = stop.alongRouteKilometers, next.kilometers < kilometers {
+                stations.append(.highlight(next))
+                waiting.removeFirst()
+            }
+            stations.append(.stop(stop))
+        }
+        return stations + waiting.map(TrailStation.highlight)
+    }
+
+    /// The way beside a highlight, for finding a photo taken there.
+    static func path(beside highlight: TrailHighlight, on path: [GeoPoint]) -> [GeoPoint] {
+        let part: RouteStretch = switch highlight {
+        case let .stretch(stretch): stretch
+        case let .place(_, kilometers, _):
+            RouteStretch(kind: .forest, fromMeters: max(0, kilometers * 1_000 - 200), toMeters: kilometers * 1_000 + 200)
+        }
+        return range(of: part, on: path).map { Array(path[$0]) } ?? []
     }
 
     /// Where the path comes closest to a place, measured on its lines and not only at its corners.

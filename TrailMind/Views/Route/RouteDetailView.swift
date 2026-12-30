@@ -289,7 +289,7 @@ struct RouteDetailView: View {
     private let offersTerrainPreview: Bool
     private let photoService: RouteCardStopPhotoService
     private let elevationLandmarks: RouteDetailInsights.ElevationLandmarks?
-    private let trailStops: [RouteDetailInsights.TrailStop]
+    private let trailStations: [RouteDetailInsights.TrailStation]
     private let stages: [HikingStage]
 
     init(
@@ -311,7 +311,7 @@ struct RouteDetailView: View {
         qualityPresentation = HikingRouteQualityEngine().presentation(for: route)
         offersTerrainPreview = RouteFlyoverPlan(path: RouteThumbnailService.shared.geometry(for: route).mapPoints) != nil
         elevationLandmarks = RouteDetailInsights.elevationLandmarks(path: route.path)
-        trailStops = RouteDetailInsights.trailStops(on: route)
+        trailStations = RouteDetailInsights.trailStations(on: route)
         if let days = route.hikingDayCount {
             let stays = route.routeStays
             stages = HikingStage.plan(path: route.path, days: days,
@@ -601,24 +601,18 @@ struct RouteDetailView: View {
                     RouteWishBadgesView(badges: badges, copy: copy)
                 }
             }
-            if !trailStops.isEmpty {
+            if !trailStations.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     ValleySectionTitle(title: copy.text("Along the way", "Unterwegs"),
                                        trailing: copy.text("Map", "Karte"),
                                        trailingAction: { routeMapSelection = RouteMapSelection(focusedStopID: nil) })
-                    RouteTrailView(route: route, stops: trailStops, copy: copy, photoService: photoService) { stop in
-                        routeMapSelection = RouteMapSelection(focusedStopID: stop.opensMap ? stop.id : nil)
-                    }
-                }
-            }
-            let highlights = RouteDetailInsights.trailHighlights(on: route)
-            if !highlights.isEmpty {
-                RouteHighlightsView(highlights: highlights, copy: copy) { highlight in
-                    switch highlight {
-                    case let .stretch(stretch):
-                        routeMapSelection = RouteMapSelection(part: RouteDetailInsights.range(of: stretch, on: route.path), focusedStopID: nil)
-                    case let .place(place, _, _):
-                        routeMapSelection = RouteMapSelection(focusedStopID: place.id)
+                    RouteTrailView(route: route, stations: trailStations, copy: copy, photoService: photoService) { station in
+                        routeMapSelection = switch station {
+                        case let .stop(stop): RouteMapSelection(focusedStopID: stop.opensMap ? stop.id : nil)
+                        case let .highlight(.place(place, _, _)): RouteMapSelection(focusedStopID: place.id)
+                        case let .highlight(.stretch(stretch)):
+                            RouteMapSelection(part: RouteDetailInsights.range(of: stretch, on: route.path), focusedStopID: nil)
+                        }
                     }
                 }
             }
