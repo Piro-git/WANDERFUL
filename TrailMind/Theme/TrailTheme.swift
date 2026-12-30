@@ -372,7 +372,7 @@ extension Font {
     static let wanderfulSection = Font.system(.headline, design: .rounded, weight: .heavy)
     static let wanderfulRowTitle = Font.system(.body, design: .rounded, weight: .bold)
     /// Titles and numbers on the planning screens.
-    static let wanderfulQuestion = Font.system(.largeTitle, design: .rounded, weight: .heavy)
+    static let wanderfulQuestion = Font.system(.title, design: .rounded, weight: .heavy)
     static let wanderfulScreenTitle = Font.system(.title2, design: .rounded, weight: .heavy)
     static let wanderfulCardTitle = Font.system(.title3, design: .rounded, weight: .bold)
     static let wanderfulFigure = Font.system(.title2, design: .rounded, weight: .heavy)

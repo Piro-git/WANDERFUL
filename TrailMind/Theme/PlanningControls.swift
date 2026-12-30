@@ -152,18 +152,17 @@ struct BubbleShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         let radius = min(28, rect.height / 2)
-        var path = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+        let path = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
         let x = min(max(rect.minX + rect.width * tail, rect.minX + radius + 14), rect.maxX - radius - 14)
         var tip = Path()
-        tip.move(to: CGPoint(x: x - 14, y: -1))
+        tip.move(to: CGPoint(x: x - 14, y: -2))
         tip.addCurve(to: CGPoint(x: x, y: 14), control1: CGPoint(x: x - 6, y: 0), control2: CGPoint(x: x - 4, y: 14))
-        tip.addCurve(to: CGPoint(x: x + 14, y: -1), control1: CGPoint(x: x + 4, y: 14), control2: CGPoint(x: x + 6, y: 0))
+        tip.addCurve(to: CGPoint(x: x + 14, y: -2), control1: CGPoint(x: x + 4, y: 14), control2: CGPoint(x: x + 6, y: 0))
         tip.closeSubpath()
         let place = pointsUp
             ? CGAffineTransform(translationX: 0, y: rect.minY).scaledBy(x: 1, y: -1)
             : CGAffineTransform(translationX: 0, y: rect.maxY)
-        path.addPath(tip.applying(place))
-        return path
+        return path.union(tip.applying(place))
     }
 }
 

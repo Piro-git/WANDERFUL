@@ -112,7 +112,7 @@ struct GeneratingRouteView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
-                .padding(.bottom, WanderfulTabBar.barHeight + WanderfulTabBar.humpRise + 28)
+                .padding(.bottom, 28)
             }
         }
         .background {
@@ -904,7 +904,7 @@ struct RouteSuggestionsView: View {
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
-            .padding(.bottom, WanderfulTabBar.humpRise + 40)
+            .padding(.bottom, 40)
         }
         .background {
             LinearGradient(colors: [theme.valleyTop, theme.valleyBottom], startPoint: .top, endPoint: .bottom)

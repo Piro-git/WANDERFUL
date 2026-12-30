@@ -108,11 +108,11 @@ struct OnlinePlanningConsentCopy {
     var turnOffHint: String {
         text("Wanderful will ask again before your next route request.", "Wanderful fragt vor deiner nächsten Routenanfrage erneut.")
     }
-    var build: String { text("Build route", "Route bauen") }
-    var allowAndBuild: String { text("Allow & build route", "Erlauben & Route bauen") }
+    var build: String { text("Plan route", "Route planen") }
+    var allowAndBuild: String { text("Allow & plan route", "Erlauben & Route planen") }
     var allowAndBuildHint: String {
-        text("Confirms you’re 18 or older, allows online planning for this and later requests, then builds the route.",
-             "Bestätigt, dass du mindestens 18 bist, erlaubt die Online-Planung für diese und spätere Anfragen und baut dann die Route.")
+        text("Confirms you’re 18 or older, allows online planning for this and later requests, then plans the route.",
+             "Bestätigt, dass du mindestens 18 bist, erlaubt die Online-Planung für diese und spätere Anfragen und plant dann die Route.")
     }
     // Profile
     var settingTitle: String { text("Online planning", "Online-Planung") }

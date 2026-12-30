@@ -62,6 +62,7 @@ struct TrailBuddyReviewView: View {
             NavigationStack { AccountView(store: account, authenticator: AppleAccountAuthenticator()) }
         case "language": AppLanguageSelectionView()
         case "buddy": BuddyReviewSheet()
+        case "plan-sentence", "plan-words", "plan-place", "plan-date", "plan-shape": PlanSheetReview(screen: screen)
         case "preparation": HikePreparationView(route: route)
         case "preparation-weather":
             HikePreparationView(route: route,
@@ -127,6 +128,27 @@ struct TrailBuddyReviewView: View {
 
     private var weatherFixture: RouteWeather {
         ReviewWeatherProvider.make(start: Self.weatherStart, durationHours: route.durationHours)
+    }
+}
+
+private struct PlanSheetReview: View {
+    let screen: String
+    @State private var session = PlanSession()
+    var body: some View {
+        PlanSheetView(session: session, onPlan: { _ in }, onClose: {})
+            .task {
+                session.draft.setDistance(15)
+                session.draft.toggleWish(.water)
+                session.draft.toggleWish(.viewpoint)
+                session.draft.plannedStart = Date.now.addingTimeInterval(86_400 * 3)
+                switch screen {
+                case "plan-words": session.describe()
+                case "plan-place": session.draft.shape = .pointToPoint; session.tapTogether(start: .place)
+                case "plan-date": session.tapTogether(start: .here); session.activeToken = .date
+                case "plan-shape": session.tapTogether(start: .here); session.activeToken = .shape
+                default: session.tapTogether(start: .here)
+                }
+            }
     }
 }
 

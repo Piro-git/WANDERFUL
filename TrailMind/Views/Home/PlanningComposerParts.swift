@@ -41,23 +41,18 @@ extension View {
 struct ComposerBuildButton: View {
     let title: String
     var isEnabled = true
+    var isWorking = false
     let action: () -> Void
+    @Environment(TrailTheme.self) private var theme
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                WanderfulIconImage(.spark, size: 22, relativeTo: .headline)
-                    .environment(\.colorScheme, .light)
+            HStack(spacing: 10) {
+                if isWorking { ProgressView().tint(theme.onSun) }
                 Text(title)
             }
-            .font(.system(.headline, design: .rounded, weight: .heavy))
-            .foregroundStyle(ComposerPalette.ink)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .padding(.horizontal, 12)
-            .composerSticker(isEnabled ? ComposerPalette.sun : ComposerPalette.sand, cornerRadius: 19, lift: 4)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.sun)
         .disabled(!isEnabled)
     }
 }
@@ -65,7 +60,7 @@ struct ComposerBuildButton: View {
 /// Numbered "who does what" list shared by every place that explains online planning.
 struct OnlinePlanningSteps: View {
     let copy: OnlinePlanningConsentCopy
-    var onCream = false
+    @Environment(TrailTheme.self) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -73,10 +68,9 @@ struct OnlinePlanningSteps: View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(index + 1)")
                         .font(.system(.caption, design: .rounded, weight: .heavy))
-                        .foregroundStyle(ComposerPalette.ink)
+                        .foregroundStyle(theme.onToken)
                         .frame(width: 24, height: 24)
-                        .background(ComposerPalette.sand, in: Circle())
-                        .overlay { Circle().strokeBorder(ComposerPalette.ink, lineWidth: 1.5) }
+                        .background(theme.token, in: Circle())
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                         .accessibilityHidden(true)
                     Text("\(Text(step.service).bold()) \(step.detail)")
@@ -85,15 +79,13 @@ struct OnlinePlanningSteps: View {
                 }
                 .padding(.vertical, 8)
                 .overlay(alignment: .top) {
-                    if index > 0 {
-                        Rectangle().fill(onCream ? ComposerPalette.ink.opacity(0.12) : .white.opacity(0.14)).frame(height: 1)
-                    }
+                    if index > 0 { Rectangle().fill(theme.separator).frame(height: 1) }
                 }
                 .accessibilityElement(children: .combine)
             }
             Text(copy.sharedData)
                 .font(.caption)
-                .opacity(0.85)
+                .foregroundStyle(theme.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 4)
         }
@@ -103,6 +95,8 @@ struct OnlinePlanningSteps: View {
 /// Shown once permission is granted: one quiet line that unfolds the details.
 struct OnlinePlanningStatusRow: View {
     @Environment(AppLanguageController.self) private var languageController
+    @Environment(TrailTheme.self) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(OnlinePlanningConsent.storageKey) private var consentVersion = 0
     @State private var isExpanded = false
 
@@ -110,20 +104,25 @@ struct OnlinePlanningStatusRow: View {
         let copy = OnlinePlanningConsentCopy(language: languageController.language)
         VStack(alignment: .leading, spacing: 4) {
             Button {
-                withAnimation(.snappy) { isExpanded.toggle() }
+                withAnimation(reduceMotion ? nil : .snappy) { isExpanded.toggle() }
             } label: {
                 HStack(spacing: 10) {
-                    WanderfulIconDisc(icon: .shield, diameter: 30, iconSize: 19)
+                    Image(systemName: "lock.shield.fill")
+                        .foregroundStyle(theme.selection)
+                        .frame(width: 26)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(copy.statusTitle).font(.system(.subheadline, design: .rounded, weight: .heavy))
-                        Text(copy.statusSubtitle).font(.caption.weight(.semibold)).opacity(0.8)
+                        Text(copy.statusTitle).font(.subheadline.weight(.semibold))
+                        Text(copy.statusSubtitle).font(.caption).foregroundStyle(theme.inkSecondary)
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.bold))
+                        .foregroundStyle(theme.inkSecondary)
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
                         .accessibilityHidden(true)
                 }
+                .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -143,17 +142,15 @@ struct OnlinePlanningStatusRow: View {
                         .accessibilityHint(copy.turnOffHint)
                         .accessibilityIdentifier("planning.onlineTurnOff")
                 }
-                .font(.system(.footnote, design: .rounded, weight: .heavy))
-                .foregroundStyle(ComposerPalette.sun)
-                .padding(.top, 6)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(theme.meadowText)
+                .frame(minHeight: 44)
             }
         }
-        .foregroundStyle(.white)
-        .padding(12)
-        .background(ComposerPalette.valley, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.18), lineWidth: 1)
-        }
+        .foregroundStyle(theme.ink)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(theme.inset, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -161,20 +158,22 @@ struct OnlinePlanningStatusRow: View {
 /// "Allow & build route", so allowing costs no extra tap.
 struct OnlinePlanningConsentCard: View {
     @Environment(AppLanguageController.self) private var languageController
+    @Environment(TrailTheme.self) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExpanded = false
 
     var body: some View {
         let copy = OnlinePlanningConsentCopy(language: languageController.language)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 9) {
-                WanderfulIconImage(.shield, size: 24, relativeTo: .headline)
-                    .environment(\.colorScheme, .light)
-                Text(copy.askTitle).font(.system(.subheadline, design: .rounded, weight: .heavy))
+        VStack(alignment: .leading, spacing: 2) {
+            Label {
+                Text(copy.askTitle).font(.headline)
+            } icon: {
+                Image(systemName: "lock.shield.fill").foregroundStyle(theme.selection)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Button {
-                withAnimation(.snappy) { isExpanded.toggle() }
+                withAnimation(reduceMotion ? nil : .snappy) { isExpanded.toggle() }
             } label: {
                 HStack(spacing: 4) {
                     Text(copy.howItWorks)
@@ -182,8 +181,8 @@ struct OnlinePlanningConsentCard: View {
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
                         .accessibilityHidden(true)
                 }
-                .font(.system(.footnote, design: .rounded, weight: .heavy))
-                .foregroundStyle(ComposerPalette.forest)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(theme.meadowText)
                 .frame(minHeight: 44)
                 .contentShape(.rect)
             }
@@ -191,20 +190,22 @@ struct OnlinePlanningConsentCard: View {
             .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
             .accessibilityIdentifier("planning.onlineConsent.details")
             if isExpanded {
-                OnlinePlanningSteps(copy: copy, onCream: true)
+                OnlinePlanningSteps(copy: copy)
                 if let url = WanderfulPublicLinks.current.privacyPolicyURL(for: languageController.language) {
                     Link(copy.privacyPolicy, destination: url)
-                        .font(.system(.footnote, design: .rounded, weight: .heavy))
-                        .foregroundStyle(ComposerPalette.forest)
-                        .padding(.top, 4)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(theme.meadowText)
+                        .frame(minHeight: 44)
                         .accessibilityIdentifier("planning.privacyPolicy")
                 }
             }
         }
-        .foregroundStyle(ComposerPalette.ink)
-        .padding(13)
+        .foregroundStyle(theme.ink)
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .composerSticker()
+        .background(theme.inset, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("planning.onlineConsent")
     }
@@ -280,6 +281,7 @@ struct OnlinePlanningPermissionSheet: View {
 
 struct OnlinePlanningSubmitDisclosure: View {
     let copy: OnlinePlanningConsentCopy
+    @Environment(TrailTheme.self) private var theme
 
     var body: some View {
         VStack(spacing: 4) {
@@ -287,11 +289,10 @@ struct OnlinePlanningSubmitDisclosure: View {
             Text(copy.permissionScope).fontWeight(.semibold)
         }
         .font(.caption)
-        .foregroundStyle(.primary)
+        .foregroundStyle(theme.ink)
         .multilineTextAlignment(.center)
-        .padding(8)
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
     }
 }

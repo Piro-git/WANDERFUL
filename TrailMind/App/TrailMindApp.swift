@@ -298,12 +298,10 @@ enum AppTab: Hashable, CaseIterable {
 }
 
 struct AppShellView: View {
-    @State private var selectedTab: AppTab = .plan
-    /// Tabs are built on first visit and then kept alive, so each keeps its
-    /// navigation and scroll state like a system tab view.
-    @State private var visitedTabs: Set<AppTab> = [.plan]
-    @State private var hidesTabBar = false
     @Environment(\.buddyMovesFreely) private var movesFreely
+    @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
+    @State private var selectedTab: AppTab = .plan
     @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
     private let planner: PlannerViewModel
 
@@ -312,40 +310,33 @@ struct AppShellView: View {
     }
 
     var body: some View {
-        ZStack {
-            tabContent(.plan) { PlanFlowView(planner: planner) }
-            tabContent(.saved) { SavedRoutesView() }
-            tabContent(.profile) { ProfilePreferencesView() }
+        TabView(selection: $selectedTab) {
+            Tab(title("Plan", "Planen"), systemImage: "map.fill", value: AppTab.plan) {
+                PlanFlowView(planner: planner).modifier(QuietWhenHidden(isShown: selectedTab == .plan && movesFreely))
+            }
+            .accessibilityIdentifier("tab.plan")
+            Tab(title("Trips", "Ausflüge"), systemImage: "backpack.fill", value: AppTab.saved) {
+                SavedRoutesView().modifier(QuietWhenHidden(isShown: selectedTab == .saved && movesFreely))
+            }
+            .accessibilityIdentifier("tab.saved")
+            Tab(title("Profile", "Profil"), systemImage: "person.fill", value: AppTab.profile) {
+                ProfilePreferencesView().modifier(QuietWhenHidden(isShown: selectedTab == .profile && movesFreely))
+            }
+            .accessibilityIdentifier("tab.profile")
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !hidesTabBar { WanderfulTabBar(selection: tabSelection) }
-        }
-        .onPreferenceChange(WanderfulTabBarHiddenKey.self) { hidesTabBar = $0 }
+        .tint(theme.meadowText)
         .onChange(of: onlinePlanningConsentVersion) { _, _ in
             planner.onlinePlanningConsentDidChange()
         }
     }
 
-    private var tabSelection: Binding<AppTab> {
-        Binding(
-            get: { selectedTab },
-            set: { tab in
-                visitedTabs.insert(tab)
-                selectedTab = tab
-            }
-        )
+    private func title(_ english: String, _ german: String) -> String {
+        languageController.language == .german ? german : english
     }
+}
 
-    @ViewBuilder
-    private func tabContent(_ tab: AppTab, @ViewBuilder content: () -> some View) -> some View {
-        if visitedTabs.contains(tab) {
-            let isSelected = selectedTab == tab
-            content()
-                .opacity(isSelected ? 1 : 0)
-                .allowsHitTesting(isSelected)
-                .accessibilityHidden(!isSelected)
-                .environment(\.buddyMovesFreely, isSelected && movesFreely)
-                .transformPreference(WanderfulTabBarHiddenKey.self) { if !isSelected { $0 = false } }
-        }
-    }
+/// Tabs stay alive in the background. Buddy rests there.
+private struct QuietWhenHidden: ViewModifier {
+    let isShown: Bool
+    func body(content: Content) -> some View { content.environment(\.buddyMovesFreely, isShown) }
 }

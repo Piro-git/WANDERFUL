@@ -349,7 +349,7 @@ struct RouteDetailView: View {
         .ignoresSafeArea(.container, edges: .top)
         .safeAreaInset(edge: .bottom, spacing: 0) { detailActions }
         .background(theme.valleyBottom.ignoresSafeArea())
-        .preference(key: WanderfulTabBarHiddenKey.self, value: true)
+        .toolbar(.hidden, for: .tabBar)
         .scrollIndicators(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

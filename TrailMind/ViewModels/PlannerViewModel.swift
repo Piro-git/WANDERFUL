@@ -556,12 +556,10 @@ final class PlannerViewModel {
     private let routingCoordinator: any RoutingCoordinating
     private let researchIntentAdapter: any AdventureResearchIntentAdaptingV1
     var plannedStartAt: Date? = nil
-    /// The route shape the user picked before planning. Nil lets the prompt decide.
-    var routeTypeChoice: TrailRouteType? = nil
     var interfaceLanguage: AppLanguage = .english
     private let dynamicResearchClient: (any DynamicResearchPlanning)?
     @ObservationIgnored private var pinnedStart: LocationCandidate?
-    /// A route kind fixed by what started this attempt (a route idea), not by the picker.
+    /// The kind picked for this attempt. Nil lets the prompt decide.
     /// It lives only as long as the attempt: a new request or Start Over clears it.
     @ObservationIgnored private var attemptRouteType: TrailRouteType?
     /// The request as a one-day route, kept while a multi-day reading came from its words alone.
@@ -813,16 +811,17 @@ final class PlannerViewModel {
     /// A pinned start (the phone's position for "From here") is used as the exact
     /// route start instead of geocoding the place named in the prompt.
     func startPlanning(prompt: String, pinnedStart: LocationCandidate?) {
-        startPlanning(prompt: prompt, pinnedStart: pinnedStart, routeType: nil)
+        startPlanning(prompt: prompt, pinnedStart: pinnedStart, routeType: pinnedStart == nil ? nil : .loop)
     }
 
-    /// Plans a route idea whose kind is already known. The kind applies to this attempt only
-    /// and never changes the shared route-kind picker (`routeTypeChoice`).
+    /// Plans a route whose kind is already known. The kind applies to this attempt only.
     func startPlanning(prompt: String, routeType: TrailRouteType) {
         startPlanning(prompt: prompt, pinnedStart: nil, routeType: routeType)
     }
 
-    private func startPlanning(prompt: String, pinnedStart: LocationCandidate?, routeType: TrailRouteType?) {
+    /// Plans with whatever was picked next to the words. Without a kind, the words decide it,
+    /// also for a tour from the phone's position.
+    func startPlanning(prompt: String, pinnedStart: LocationCandidate?, routeType: TrailRouteType?) {
         invalidateActiveRequest()
         self.pinnedStart = nil
         attemptRouteType = nil
@@ -1399,7 +1398,7 @@ extension PlannerViewModel {
         pinnedStartName: String? = nil, readsMultiDay: Bool = true
     ) -> AdventureIntent {
         let automatic: Bool = if readsMultiDay, case .automatic = multiDayReading(for: intent) { true } else { false }
-        let choice = choice ?? (automatic ? .multiDay : nil)
+        let choice = choice ?? (automatic ? .multiDay : pinnedStartName == nil ? nil : intent.routeType)
         guard let choice, choice != intent.routeType || pinnedStartName != nil else { return intent }
         var preferenceExplicitness = intent.preferenceExplicitness
         var startLocationQuery = pinnedStartName ?? intent.startLocationQuery
@@ -2838,7 +2837,7 @@ private extension PlannerViewModel {
         let understoodIntent = try await withTimeout(seconds: parsingTimeout) {
             try await self.intentParsingProvider.parseIntent(rawPrompt: attempt.originalPrompt)
         }
-        let pickedKind = pinnedStart == nil ? (attemptRouteType ?? routeTypeChoice) : .loop
+        let pickedKind = attemptRouteType
         let tripLength = attemptTripLength
         let choice = pickedKind ?? (tripLength == .multiDay ? .multiDay : nil)
         let parsedIntent = Self.applyingStartSuggestion(to: Self.applying(
