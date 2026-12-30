@@ -22,8 +22,8 @@
   },
   {
    "at": "2026-12-30T07:07:39Z",
-   "end": null,
-   "state": "running"
+   "end": "2026-12-30T07:11:37Z",
+   "state": "done"
   }
  ],
  "guard": [
