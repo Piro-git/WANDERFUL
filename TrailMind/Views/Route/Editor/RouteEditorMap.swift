@@ -93,13 +93,13 @@ struct RouteEditorMap: View {
         MapHold(space: Self.space) { phase, start, location in
             switch phase {
             case .began:
-                guard !model.isWorking else { return }
+                guard touch.held == nil, !model.isWorking else { return }
                 selection = nil
                 onTouch()
                 touch.location = location
                 touch.lift(MapTouch.newPoint, from: proxy.place(at: start))
             case .moved:
-                touch.location = location
+                if touch.held == MapTouch.newPoint { touch.location = location }
             case .ended, .cancelled:
                 guard touch.held == MapTouch.newPoint else { return }
                 let origin = touch.origin
