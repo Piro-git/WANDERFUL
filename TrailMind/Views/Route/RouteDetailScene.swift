@@ -180,6 +180,57 @@ struct RouteDetailStatsRow: View {
     }
 }
 
+// MARK: Next steps
+
+/// What can be done with a finished route, as small cream buttons under its numbers.
+struct RouteDetailNextSteps: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let copy: RouteLocalizedCopy
+    var onAdjust: (() -> Void)?
+
+    var body: some View {
+        if onAdjust != nil {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                if let onAdjust {
+                    Button(action: onAdjust) { Label(copy.text("Adjust", "Anpassen"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
+                        .accessibilityHint(copy.text("Change the way by hand or in your own words.", "Ändere den Weg von Hand oder mit deinen Worten."))
+                        .accessibilityIdentifier("route.adjust")
+                }
+            }
+            .buttonStyle(CreamStepStyle())
+        }
+    }
+}
+
+/// A small cream button with an ink outline that sinks when pressed, like the export button.
+private struct CreamStepStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(CreamStepLabel())
+            .font(.system(.subheadline, design: .rounded, weight: .heavy))
+            .foregroundStyle(WanderfulSticker.ink)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .wanderfulSticker(WanderfulSticker.cream, cornerRadius: 18, lift: configuration.isPressed ? 0 : 3)
+            .offset(y: configuration.isPressed ? 3 : 0)
+            .contentShape(.rect)
+            .animation(.snappy(duration: 0.12), value: configuration.isPressed)
+            .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in pressed }
+    }
+}
+
+private struct CreamStepLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon.imageScale(.medium).accessibilityHidden(true)
+            configuration.title.lineLimit(1).minimumScaleFactor(0.75)
+        }
+        .padding(.horizontal, 8)
+    }
+}
+
 // MARK: Elevation landscape
 
 /// The real elevation profile, drawn as a small hill with sun, firs and a summit

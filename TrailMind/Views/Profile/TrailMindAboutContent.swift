@@ -112,7 +112,7 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: "about.data.routing",
             title: "Geocoding and routing",
-            detail: "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which selects GraphHopper, openrouteservice by HeiGIT or Geoapify for routing.",
+            detail: "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which selects GraphHopper, openrouteservice by HeiGIT or Geoapify for routing. When you adjust a finished route, the app also sends its path, its stops and what you ask for.",
             symbol: "point.bottomleft.forward.to.point.topright.scurvepath"
         ),
         TrailMindAboutItem(

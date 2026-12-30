@@ -852,6 +852,18 @@ final class PlannerViewModel {
         startPlanning(prompt: start.prompt(success.originalPrompt, interfaceLanguage), pinnedStart: start.candidate(interfaceLanguage))
     }
 
+    /// A route changed by hand takes the place of the proposal it came from. What was
+    /// said about the old way does not belong to it any more, so it gets its own card.
+    func replaceRoute(of suggestionID: UUID, with route: TrailRoute) {
+        guard case let .suggestionsReady(success) = state,
+              let index = success.suggestions.firstIndex(where: { $0.id == suggestionID || $0.route.id == route.id }) else { return }
+        var suggestions = success.suggestions
+        suggestions[index] = RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? "")
+        state = .suggestionsReady(PlanningSuccess(
+            originalPrompt: success.originalPrompt, suggestions: suggestions, notice: success.notice, researchContext: success.researchContext,
+            understanding: success.understanding, startNote: success.startNote, closerStart: success.closerStart))
+    }
+
     func startTextRoute(prompt: String) {
         startPlanning(prompt: prompt)
     }

@@ -60,7 +60,21 @@ enum ReviewRoutes {
                               retrievedAt: "2026-11-10T00:00:00Z", snapshotAt: "2026-11-10T00:00:00Z"),
                 photo: nil)
         }
+        route.nearbyHighlights = nearby(route.path, index: index)
         return route
+    }
+
+    private static func nearby(_ path: [GeoPoint], index: Int) -> [DynamicResearchStop] {
+        [("Example rock", "rock", 0.32), ("Example spring", "spring", 0.72)].enumerated().map { number, item in
+            let point = path[Int(Double(path.count - 1) * item.2)], id = 987_900 + index * 10 + number
+            return DynamicResearchStop(
+                id: "osm:node:\(id)", name: item.0, category: item.1, wikidataId: nil,
+                coordinate: .init(latitude: point.latitude + 0.0012, longitude: point.longitude + 0.0016),
+                source: .init(provider: "openstreetmap", url: URL(string: "https://www.openstreetmap.org/node/\(id)")!, license: "ODbL-1.0",
+                              attribution: "© OpenStreetMap contributors", version: 1, updatedAt: "2026-11-10T00:00:00Z",
+                              retrievedAt: "2026-11-10T00:00:00Z", snapshotAt: "2026-11-10T00:00:00Z"),
+                photo: nil)
+        }
     }
 }
 #endif

@@ -4,7 +4,7 @@ import {distanceMeters} from '../dynamicResearch/places.js';
 import {automaticSacLimit,highestSac} from '../dynamicResearch/pathDifficulty.js';
 import {measureBacktracking} from '../llmPlanning/backtrackingGeometry.js';
 import {validateResearchGuidedRoutePathV1} from '../routeResearch/routedAlternativesContract.js';
-import {hikingProviderFor,MAX_HIKING_FORKS,MAX_LOOP_PINS} from '../routing/hikingProviders.js';
+import {hikingProviderFor,hikingSeconds,MAX_HIKING_FORKS,MAX_LOOP_PINS} from '../routing/hikingProviders.js';
 import {routeError,RouteError} from '../routing/routeErrors.js';
 import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeValidation.js';
 import {EDIT_LIMITS} from './contract.js';
@@ -38,8 +38,9 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
   const woods=woodlandTiles(terrain),surroundings=createSurroundingsLookup({woods,water:watersideTiles(terrain)});
 
   return async function edit(request,{signal}={}) {
+    // Runs use the same paths as hikes. Rides keep their own profile.
     const provider=hikingProviderFor({env,provider:graphHopper,fetchImpl,request:{clientFeatures:['hiking_providers'],
-      intent:{activityType:request.activityType,routeType:request.routeType}}});
+      intent:{activityType:request.activityType==='biking'?'biking':'hiking',routeType:request.routeType}}});
     const service={provider,id:provider.id??'graphhopper',
       alternatives:provider.alternatives??(provider.id?null:graphHopperAlternatives(provider,request.activityType))};
     if(request.edit.kind!=='words')return run(service,request,request.edit,signal);
@@ -214,6 +215,7 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
     const {snapped_waypoints:reached,...fields}=response.paths[0],path=validateResearchGuidedRoutePathV1(fields),coordinates=path.points.coordinates;
     const snapped=(reached??response.snapped_waypoints)?.coordinates;
     if(!Array.isArray(snapped)||snapped.length!==all.length||coordinates.some(c=>c.length!==3||!Number.isFinite(c[2])))throw routeError('routing_unavailable');
+    if(request.activityType==='trailRunning'&&id!=='graphhopper')atOwnPace(path,request.before);
     if(path.distance<200)throw new EditKept('no_connection');
     if(path.distance>EDIT_LIMITS.maximumMeters)throw routeError('route_distance_limit');
     // A point the network does not reach must not look as if the route went there.
@@ -266,6 +268,13 @@ function climbOf(line,profile,{from,to}) {
   return climb;
 }
 const retraced=coordinates=>{const m=measureBacktracking(coordinates.map(latLon));return m.complete?m.ratio:1;};
+// The hiking service times a walk. A run keeps the pace its route had before.
+function atOwnPace(path,{distanceMeters:meters,ascentMeters,durationSeconds}) {
+  if(!durationSeconds)return;
+  const pace=Math.min(2,Math.max(0.2,durationSeconds/hikingSeconds(meters,ascentMeters,ascentMeters)));
+  path.time=Math.round(path.time*pace);
+  for(const step of path.instructions)step.time=Math.round(step.time*pace);
+}
 const withoutPoint=(request,index)=>({...request,points:request.points.filter((_,i)=>i!==index)});
 // The way to a stop that is no longer wanted is free.
 function withoutStop(request,index) {
@@ -275,5 +284,5 @@ function withoutStop(request,index) {
 // The next command starts from the route the one before it returned.
 function following(request,result) {
   return {...request,line:result.path.points.coordinates,points:result.points,openLegs:[],
-    before:{distanceMeters:result.path.distance,ascentMeters:result.path.ascend,hikeRating:Math.max(request.before.hikeRating??0,highestSac(result.path))}};
+    before:{distanceMeters:result.path.distance,ascentMeters:result.path.ascend,durationSeconds:result.path.time/1000,hikeRating:Math.max(request.before.hikeRating??0,highestSac(result.path))}};
 }

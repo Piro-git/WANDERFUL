@@ -1,0 +1,201 @@
+import Foundation
+import Observation
+
+/// Changing a finished route: one change at a time, every state can be brought back.
+@Observable
+final class RouteEditorModel {
+    nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
+
+    struct Step: Sendable {
+        let route: TrailRoute
+        let points: [RouteEditPoint]
+        /// Where it runs somewhere else than the route the change began with, and what it replaced there.
+        var changed: [Part] = []
+        var replaced: [Part] = []
+    }
+
+    struct Part: Identifiable, Sendable {
+        let id = UUID()
+        let points: [GeoPoint]
+    }
+
+    /// What Buddy has to say after a change.
+    struct Remark: Identifiable, Equatable {
+        enum Kind: Equatable {
+            case done(lost: [String], gained: [String])
+            case refused(RouteEditKept, RouteEditCommand?)
+            case failed(OutdoorAdventurePlanningClientFailure)
+            case offline
+        }
+        let id = UUID()
+        let kind: Kind
+        /// The second half of a sentence that could not be done.
+        var left: RouteEditLeftover?
+
+        var isGood: Bool { if case .done = kind { true } else { false } }
+    }
+
+    private(set) var steps: [Step]
+    private(set) var index = 0
+    private(set) var isWorking = false
+    private(set) var remark: Remark?
+    /// The points as they were put, while the way to them is being looked for.
+    private(set) var pending: RouteEditDraft?
+    /// Set when a change waits for the permission to plan online.
+    var needsPermission = false
+
+    private let client: (any RouteEditServing)?
+    private let isAllowed: @Sendable () -> Bool
+    private var waiting: RouteEditChange?
+    private var task: Task<Void, Never>?
+    private(set) var language: AppLanguage
+
+    init(route: TrailRoute, client: (any RouteEditServing)?, language: AppLanguage,
+         isAllowed: @escaping @Sendable () -> Bool = { OnlinePlanningConsent.isGranted() }) {
+        steps = [Step(route: route, points: RouteEditDraft.points(of: route))]
+        self.client = client
+        self.language = language
+        self.isAllowed = isAllowed
+    }
+
+    var step: Step { steps[index] }
+    var original: TrailRoute { steps[0].route }
+    var route: TrailRoute { steps[index].route }
+    var points: [RouteEditPoint] { pending?.points ?? steps[index].points }
+    var hasChanges: Bool { index > 0 }
+    var canUndo: Bool { index > 0 && !isWorking }
+    var canRedo: Bool { index < steps.count - 1 && !isWorking }
+    var isLoop: Bool { original.routeType == .loop }
+    /// Everything between the two ends, in walking order.
+    var innerPoints: [RouteEditPoint] { points.filter { $0.kind == .stop || $0.kind == .via } }
+
+    // MARK: Changes
+
+    func command(_ command: RouteEditCommand) { run(.command(command)) }
+
+    func say(_ words: String) {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return }
+        run(.words(words))
+    }
+
+    func move(_ id: String, to coordinate: DynamicResearchCoordinate) {
+        guard let draft = RouteEditDraft.moving(id, to: coordinate, in: steps[index].points, isLoop: isLoop) else { return }
+        run(.points(draft))
+    }
+
+    /// A new point of one's own. `grabbed` is the place on the line it was pulled from.
+    func add(at coordinate: DynamicResearchCoordinate, grabbed: DynamicResearchCoordinate? = nil) {
+        guard innerPoints.count(where: { $0.kind == .via }) < RouteEditing.maximumOwnPoints else { return refuse(.tooManyPoints) }
+        let position = RouteEditDraft.index(of: grabbed ?? coordinate, on: route.path)
+        guard let draft = RouteEditDraft.adding(.own(at: coordinate, lineIndex: position), to: steps[index].points) else { return }
+        run(.points(draft))
+    }
+
+    /// A place beside the way becomes a stop.
+    func add(_ place: DynamicResearchStop) {
+        guard innerPoints.count(where: { $0.kind == .stop }) < RouteEditing.maximumStops else { return refuse(.tooManyPoints) }
+        let position = RouteEditDraft.index(of: place.routeCoordinate, on: route.path)
+        let point = RouteEditPoint(id: place.id, kind: .stop, coordinate: place.coordinate, lineIndex: position, name: place.name, category: place.category)
+        guard let draft = RouteEditDraft.adding(point, to: steps[index].points) else { return refuse(.alreadyThere) }
+        run(.points(draft))
+    }
+
+    func remove(_ id: String) {
+        guard let draft = RouteEditDraft.removing(id, from: steps[index].points) else { return }
+        run(.points(draft))
+    }
+
+    /// Positions count only the points between both ends.
+    func reorder(from: Int, to: Int) {
+        guard let draft = RouteEditDraft.reordering(from: from + 1, to: to + 1, in: steps[index].points, path: route.path) else { return }
+        run(.points(draft))
+    }
+
+    func undo() { guard canUndo else { return }; index -= 1; remark = nil }
+    func redo() { guard canRedo else { return }; index += 1; remark = nil }
+    func dismissRemark() { remark = nil }
+
+    /// Stops the search. The present route stays.
+    func cancel() {
+        task?.cancel()
+        task = nil
+        waiting = nil
+        pending = nil
+        isWorking = false
+    }
+
+    func continueAfterPermission() {
+        needsPermission = false
+        guard let change = waiting, isAllowed() else { return declinePermission() }
+        waiting = nil
+        run(change)
+    }
+
+    /// The permission sheet was closed without an answer.
+    func declinePermissionIfWaiting() { if waiting != nil { declinePermission() } }
+
+    func declinePermission() {
+        needsPermission = false
+        waiting = nil
+        pending = nil
+    }
+
+    // MARK: Asking
+
+    private func refuse(_ refusal: RouteEditRefusal) {
+        remark = Remark(kind: .refused(RouteEditKept(refusal: refusal), nil))
+    }
+
+    private func run(_ change: RouteEditChange) {
+        guard !isWorking else { return }
+        remark = nil
+        if case let .points(draft) = change { pending = draft }
+        guard isAllowed() else {
+            waiting = change
+            needsPermission = true
+            return
+        }
+        guard let client else {
+            pending = nil
+            remark = Remark(kind: .failed(.unavailable))
+            return
+        }
+        isWorking = true
+        let present = steps[index], language = language
+        task = Task { [weak self] in
+            let outcome: Result<RouteEditResult, Error>
+            do { outcome = .success(try await client.edit(present.route, points: present.points, change: change, language: language)) }
+            catch { outcome = .failure(error) }
+            guard let self, !Task.isCancelled else { return }
+            finish(outcome, change: change, before: present)
+        }
+    }
+
+    private func finish(_ outcome: Result<RouteEditResult, Error>, change: RouteEditChange, before: Step) {
+        task = nil
+        isWorking = false
+        pending = nil
+        switch outcome {
+        case let .success(result):
+            steps = Array(steps.prefix(index + 1)) + [Step(route: result.route, points: result.points,
+                changed: RouteGeometry.parts(of: result.route.path, awayFrom: original.path).map { Part(points: $0) },
+                replaced: RouteGeometry.parts(of: original.path, awayFrom: result.route.path).map { Part(points: $0) })]
+            index = steps.count - 1
+            let old = before.route.dynamicResearchStops, new = result.route.dynamicResearchStops
+            remark = Remark(kind: .done(lost: old.filter { stop in !new.contains { $0.id == stop.id } }.map(\.name),
+                                        gained: new.filter { stop in !old.contains { $0.id == stop.id } }.map(\.name)), left: result.left)
+        case let .failure(error as RouteEditKept):
+            let command: RouteEditCommand? = if case let .command(command) = change { command } else { nil }
+            remark = Remark(kind: .refused(error, command))
+        case let .failure(error as OutdoorAdventurePlanningClientFailure):
+            remark = Remark(kind: .failed(error))
+        case .failure(is CancellationError):
+            break
+        case .failure(is URLError):
+            remark = Remark(kind: .offline)
+        case .failure:
+            remark = Remark(kind: .failed(.unavailable))
+        }
+    }
+}

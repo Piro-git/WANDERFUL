@@ -40,7 +40,8 @@ export function validateRouteEdit(body) {
     openLegs.every(i=>Number.isInteger(i)&&i>=0&&i<points.length-1));
   need(only(edit,['kind'],['text'])&&KINDS.includes(edit.kind)&&(edit.kind==='words')===(edit.text!==undefined));
   if(edit.kind==='words')need(typeof edit.text==='string'&&safeLabel(edit.text.trim(),EDIT_LIMITS.wordLength));
-  need(only(before,['distanceMeters','ascentMeters'],['hikeRating'])&&
+  need(only(before,['distanceMeters','ascentMeters'],['hikeRating','durationSeconds'])&&
+    (before.durationSeconds===undefined||Number.isFinite(before.durationSeconds)&&before.durationSeconds>=10&&before.durationSeconds<=864000)&&
     Number.isFinite(before.distanceMeters)&&before.distanceMeters>=10&&before.distanceMeters<=EDIT_LIMITS.maximumMeters*2&&
     Number.isFinite(before.ascentMeters)&&before.ascentMeters>=0&&before.ascentMeters<=30000&&
     (before.hikeRating===undefined||Number.isInteger(before.hikeRating)&&before.hikeRating>=0&&before.hikeRating<=6));

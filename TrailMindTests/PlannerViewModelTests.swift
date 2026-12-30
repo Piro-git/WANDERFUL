@@ -407,6 +407,26 @@ final class PlannerViewModelTests: XCTestCase {
         }
     }
 
+    func testAnAdjustedRouteTakesThePlaceOfItsSuggestion() async throws {
+        let original = verifiedRoute(routeType: .pointToPoint)
+        let viewModel = makeViewModel(geocodingService: StubGeocodingService(coordinates: ["Ilsenburg": start, "Schierke": end]),
+                                      routingCoordinator: StubRoutingCoordinator(route: original))
+        viewModel.startPlanning(prompt: "Ilsenburg nach Schierke")
+        await viewModel.generate()
+        guard case let .suggestionsReady(before) = viewModel.state, let first = before.suggestions.first else { return XCTFail("A route must be ready.") }
+        var adjusted = first.route
+        adjusted.plannedStartAt = Date(timeIntervalSince1970: 1_800_000_000)
+        for _ in 0..<2 {
+            // Also a second change from the detail page, which still knows the first suggestion.
+            viewModel.replaceRoute(of: first.id, with: adjusted)
+            guard case let .suggestionsReady(after) = viewModel.state else { return XCTFail("The results must stay open.") }
+            XCTAssertEqual(after.suggestions.map(\.route), [adjusted])
+            XCTAssertNotEqual(after.suggestions.first?.id, first.id, "Notes about the old way must not stay with the new one.")
+            XCTAssertEqual(after.originalPrompt, before.originalPrompt)
+            adjusted.plannedStartAt = nil
+        }
+    }
+
     func testIdleSubmitGenerationProducesOneVerifiedSuggestion() async throws {
         let geocoder = StubGeocodingService(coordinates: ["Ilsenburg": start, "Schierke": end])
         let router = StubRoutingCoordinator(route: verifiedRoute(routeType: .pointToPoint))

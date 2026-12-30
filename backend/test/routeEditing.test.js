@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {readFileSync,writeFileSync} from 'node:fs';
 import test from 'node:test';
 import {distanceMeters} from '../src/dynamicResearch/places.js';
 import {createDevelopmentRouteAuthorizer} from '../src/routing/routeAuthorization.js';
@@ -143,6 +144,15 @@ test('a point set by hand moves to the nearest way, a named stop may not',async(
   assert.ok(distanceMeters(result.points[1],at(4400,3000))<1);
 });
 
+test('a run uses the same paths and keeps its own pace',async()=>{
+  const {fetchImpl}=service(),before={distanceMeters:14000,ascentMeters:300,hikeRating:1};
+  const walk=await createRouteEditor({env,provider,fetchImpl})(validateRouteEdit(body({edit:{kind:'reverse'}})));
+  const run=await createRouteEditor({env,provider,fetchImpl})(validateRouteEdit(body({activityType:'trailRunning',edit:{kind:'reverse'},
+    before:{...before,durationSeconds:7200}})));
+  assert.equal(run.geometryProvider,'openrouteservice');
+  assert.ok(run.path.time>0.45*walk.path.time&&run.path.time<0.6*walk.path.time);
+});
+
 test('flatter takes the lower way only when the climb is measurably smaller',async()=>{
   // The present line climbs to 3000 m north in the middle of its first leg.
   const up=[at(0,0),at(2000,2500),at(4000,0),at(4000,-1500),at(0,-1500),at(0,0)],line=trace(up);
@@ -226,4 +236,14 @@ test('the endpoint authorizes, limits, tells the story of the changed route and 
   assert.ok(lines.every(l=>l.event==='route_edit_completed')&&!/Burg|Dorf|latitude|10\.0/.test(text));
   const http=await handleIntentHttpRequest({method:'POST',url:'/api/edit-route',body:body(),headers:headers()},{...options,editLimiter:undefined});
   assert.equal(http.payload.state,'edited');
+});
+
+test('the app and this service agree on one request and its answer',async()=>{
+  // The iOS tests build the same request from a route and read the same answer.
+  const file=new URL('../../TrailMindTests/Fixtures/route-edit-contract.json',import.meta.url),contract=JSON.parse(readFileSync(file,'utf8'));
+  const request=validateRouteEdit(contract.request),{surroundings,...route}=await createRouteEditor({env,provider,fetchImpl:service().fetchImpl})(request);
+  const answer=JSON.parse(JSON.stringify({schemaVersion:1,state:'edited',...route}));
+  if(process.env.UPDATE_ROUTE_EDIT_CONTRACT==='1')writeFileSync(file,JSON.stringify({request:contract.request,answer})+'\n');
+  else assert.deepEqual(answer,contract.answer);
+  assert.deepEqual(answer.points.map(p=>p.kind),['start','via','stop','end']);
 });

@@ -91,7 +91,13 @@ struct RouteSuggestionsView: View {
         } message: {
             Text("Check your internet connection and try again. If the problem continues, reopen Wanderful.")
         }
-        .task(id: selected?.route.id) { await loadPhotos() }
+        .task(id: selected?.id) { await loadPhotos() }
+        // A changed route comes back as a new proposal in the same place. It stays chosen.
+        .onChange(of: suggestions) { old, new in
+            guard old.count == new.count else { return }
+            for (before, after) in zip(old, new) where before.id != after.id { galleries[after.route.id] = nil }
+            if let index = old.firstIndex(where: { $0.id == selectedID }) { selectedID = new[index].id }
+        }
         .sensoryFeedback(.selection, trigger: selectedID)
     }
 

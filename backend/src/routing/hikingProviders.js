@@ -132,7 +132,7 @@ function intervals(rows, last, translate) {
 // openrouteservice walks 5 km/h whatever the climb: one hour for 4.8 km with
 // 440 m of ascent. Use the formula of hiking signposts (DIN 33466) instead:
 // 4 km/h, 300 m up or 500 m down an hour, and half of the shorter of both times.
-function hikingSeconds(meters, up, down) {
+export function hikingSeconds(meters, up, down) {
   const flat = meters/4000, climb = up/300+down/500;
   return (Math.max(flat,climb)+Math.min(flat,climb)/2)*3600;
 }

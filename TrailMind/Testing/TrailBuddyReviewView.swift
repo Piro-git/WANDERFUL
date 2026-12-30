@@ -66,6 +66,11 @@ struct TrailBuddyReviewView: View {
         case "wait": WaitReview()
         case "flow-question", "flow-loop": PlanFlowReview(prompt: screen == "flow-loop" ? "15 km Rundwanderung ab Ilsenburg" : "12 km loop")
         case "compare", "compare-open": CompareReview(isOpen: screen == "compare-open")
+        case "editor", "editor-changed", "editor-refused", "editor-working": EditorReview(screen: screen)
+        case "editor-list":
+            if let route = ReviewRoutes.routes.first {
+                RouteStopListView(model: RouteEditorModel(route: route, client: RouteEditFixture(), language: languageController.language), photos: [:])
+            }
         case "preparation": HikePreparationView(route: route)
         case "preparation-weather":
             HikePreparationView(route: route,
@@ -76,6 +81,8 @@ struct TrailBuddyReviewView: View {
         case "offline": RouteOfflinePreparationView(route: route, savedRoutes: appModel.savedRoutes)
         case "paywall": PremiumPaywallView()
         case "stays", "stays-details", "wishes", "research-stops", "research-web", "photo-source": DynamicEvidenceUITestView()
+        case "detail":
+            if let route = ReviewRoutes.routes.first { NavigationStack { RouteDetailView(route: route) } }
         case "terrain-entry": NavigationStack { RouteDetailView(route: route) }
         default:
             NavigationStack {

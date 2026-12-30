@@ -246,7 +246,47 @@ private struct ActiveRouteGuidance: Identifiable {
     let route: TrailRoute
 }
 
+/// A finished route. Changing it swaps the page for one built from the new way.
 struct RouteDetailView: View {
+    @Environment(AppModel.self) private var appModel
+    @Environment(AppLanguageController.self) private var languageController
+    @Environment(\.routeEditClient) private var routeEditClient
+    /// The route as it was changed on this page, for the route it was opened with.
+    @State private var changed: (opened: TrailRoute, route: TrailRoute)?
+    @State private var version = 0
+    @State private var adjusting: TrailRoute?
+
+    let route: TrailRoute
+    var researchPresentation: ResearchRoutePresentation?
+    var plannedStartAt: Date?
+    var gpxService: any GPXService = DefaultGPXService()
+    var photoService: RouteCardStopPhotoService = .shared
+    /// Lets the list this route was opened from show the changed route as well.
+    var onChange: ((TrailRoute) -> Void)?
+
+    private var shown: TrailRoute {
+        if let changed, changed.opened == route || changed.route == route { changed.route } else { route }
+    }
+
+    var body: some View {
+        let client = routeEditClient ?? BackendRouteEditClient.standard
+        RouteDetailPage(route: shown, researchPresentation: version == 0 ? researchPresentation : nil, plannedStartAt: plannedStartAt,
+                        gpxService: gpxService, photoService: photoService,
+                        onAdjust: client != nil && RouteEditing.isOffered(for: shown) ? { adjusting = $0 } : nil)
+            .id(version)
+            .fullScreenCover(item: $adjusting) { present in
+                RouteEditorView(route: present, client: client, language: languageController.language, photoService: photoService) { route in
+                    changed = (self.route, route)
+                    version += 1
+                    adjusting = nil
+                    onChange?(route)
+                    if appModel.savedRoutes.isSaved(route) { Task { await appModel.savedRoutes.updateSaved(route) } }
+                } onClose: { adjusting = nil }
+            }
+    }
+}
+
+struct RouteDetailPage: View {
     private static let guidanceLocationNotice: LocalizedStringKey =
         "Wanderful uses your precise location during active Route Guidance, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
 
@@ -291,14 +331,17 @@ struct RouteDetailView: View {
     private let elevationLandmarks: RouteDetailInsights.ElevationLandmarks?
     private let trailStations: [RouteDetailInsights.TrailStation]
     private let stages: [HikingStage]
+    private let onAdjust: ((TrailRoute) -> Void)?
 
     init(
         route: TrailRoute,
         researchPresentation: ResearchRoutePresentation? = nil,
         plannedStartAt: Date? = nil,
         gpxService: any GPXService = DefaultGPXService(),
-        photoService: RouteCardStopPhotoService = .shared
+        photoService: RouteCardStopPhotoService = .shared,
+        onAdjust: ((TrailRoute) -> Void)? = nil
     ) {
+        self.onAdjust = onAdjust
         self.route = route
         self.photoService = photoService
         // One start for the trip: the saved route's, the planner's, or the reports' visit time.
@@ -573,7 +616,10 @@ struct RouteDetailView: View {
         VStack(alignment: .leading, spacing: 30) {
             header
             notices
-            RouteDetailStatsRow(route: route, copy: copy)
+            VStack(alignment: .leading, spacing: 12) {
+                RouteDetailStatsRow(route: route, copy: copy)
+                RouteDetailNextSteps(copy: copy, onAdjust: onAdjust.map { adjust in { adjust(routeWithTripStart) } })
+            }
             if route.elevationProfile.count > 1, route.elevationProfile.allSatisfy(\.isFinite) {
                 VStack(alignment: .leading, spacing: 12) {
                     ValleySectionTitle(title: copy.text("The trail in profile", "Der Weg im Profil"),

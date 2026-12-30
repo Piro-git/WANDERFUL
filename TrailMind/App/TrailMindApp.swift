@@ -226,6 +226,7 @@ struct TrailMindApp: App {
                         )
                     }
                 }
+                .environment(\.routeEditClient, RouteEditFixture())
                 .environment(\.dynamicTypeSize, uiTestComposition.dynamicTypeSize)
                 .environment(\.buddyMovesFreely, ProcessInfo.processInfo.arguments.contains("--trailmind-ui-motion"))
                 .preferredColorScheme(uiTestComposition.colorScheme)

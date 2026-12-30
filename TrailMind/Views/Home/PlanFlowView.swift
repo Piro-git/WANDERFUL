@@ -10,7 +10,9 @@ struct PlanFlowView: View {
     @State private var planner: PlannerViewModel
     @State private var session = PlanSession()
     @State private var hasPreparedSession = false
+    @Environment(\.routeEditClient) private var routeEditClient
     @State private var openedRoute: OpenedRouteSuggestion?
+    @State private var adjusting: RouteSuggestion?
     @State private var isLocatingFirstRoute = false
     /// Home in front of finished routes. They stay until a new plan replaces them.
     @State private var hasLeftResults = false
@@ -74,7 +76,8 @@ struct PlanFlowView: View {
                         onStartOver: startOver,
                         onOpenRoute: { openedRoute = $0 },
                         onLeave: leaveResults,
-                        onEditRequest: { session.resume(prompt: planner.prompt) }
+                        onEditRequest: { session.resume(prompt: planner.prompt) },
+                        onAdjust: editClient == nil ? nil : { adjusting = $0 }
                     )
                     .transition(.opacity)
 
@@ -114,8 +117,15 @@ struct PlanFlowView: View {
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: hasLeftResults)
             .navigationDestination(item: $openedRoute) { opened in
                 RouteDetailView(route: opened.suggestion.route, researchPresentation: opened.researchPresentation,
-                                plannedStartAt: planner.plannedStartAt)
+                                plannedStartAt: planner.plannedStartAt,
+                                onChange: { planner.replaceRoute(of: opened.suggestion.id, with: $0) })
             }
+        }
+        .fullScreenCover(item: $adjusting) { suggestion in
+            RouteEditorView(route: suggestion.route, client: editClient, language: languageController.language) { route in
+                planner.replaceRoute(of: suggestion.id, with: route)
+                adjusting = nil
+            } onClose: { adjusting = nil }
         }
         .sheet(isPresented: Binding(
             get: { planner.needsOnlinePlanningConsent },
@@ -168,6 +178,8 @@ struct PlanFlowView: View {
                 .transition(.opacity)
         }
     }
+
+    private var editClient: (any RouteEditServing)? { routeEditClient ?? BackendRouteEditClient.standard }
 
     private var readyRoutes: [TrailRoute] {
         guard case let .suggestionsReady(success) = planner.state else { return [] }
