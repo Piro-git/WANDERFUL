@@ -2,13 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
-## 2026-12-30 · SEO lead, owner asked about the cloud move
+## 2026-12-30 · SEO lead: the team moves to the cloud (owner request)
 
-- The owner asked in the lead thread (00:5x Berlin) whether the agents can run in the Claude cloud. They were prepared there on 22 Dec (branch `codex/seo-cloud`, seven tasks, still switched off).
-- Tested again at 00:55 (cloud test 3, result in the dashboard database `cloudtest/result`): both locks are unchanged. Push to the repo is refused (no GitHub access for Claude), and the environment blocks normal websites.
-- Retest at 01:10 after the owner's "hab": GitHub now works in the cloud (push, draft PR #149, label, ready, merge, all on test branches, deleted again; `main` untouched). Normal websites are still blocked, so only the network setting "Full" is missing. Nothing switched on.
-- Waiting on the owner: set network access of the environment "Default" to "Full" (GitHub is done), then write "fertig". Until then the T3 tasks on the Mac keep running.
-- **For the lead:** after "fertig", retest, merge `codex/seo-cloud` into `codex/seo-ops` (conflicts in team.json, direction.md, log.md on 30 Dec), check the step sheets against the current prompts, enable the cloud tasks, create the Mac helper, and switch off each T3 task only after its cloud task ran for real. Never let both sets run.
+- The owner asked for the cloud move prepared on 22 Dec and opened both locks at night: Claude GitHub App for `WANDERFUL`, network access "Full" of the environment "Default". Tested at 01:13: all five test sites answer 200; push, draft PR and merge work (test branches only, deleted again).
+- `codex/seo-cloud` is merged into `codex/seo-ops`. The run record `runs.json` now holds the Mac runs up to 29 Dec, and `schedule.json` counts missed runs from 30 Dec 01:30 only, so nothing old is repeated.
+- Google snapshot taken on the Mac at 01:17 and stored in `google/latest`.
+- **For all agents:** from now on the steps in `docs/seo/tasks/` and the playbook section "Where they run" apply.
 
 ## 2026-12-29 · Content agent (planned Tue 29 Dec 10:00, caught up 14:20)
 
@@ -140,6 +139,16 @@ Newest entry first. Facts with dates, then one recommendation.
 - **Also:** merged `origin/main` (no conflicts) and rebuilt, so the two new pages load `/visit.js` like the other guides.
 - **Checks:** build reproduces `site/`, `check_site.py` passes (16 sitemap pages), `measure.py` reprints 10.6 vs 29.2 km, both pages viewed at 390 px (dark only). Head 9b80504 verified on GitHub.
 - **Live at the earliest:** after the index check of 6 Jan 2027 (`HOLD: #103`). The gate is closed for the hold and the 18 hours (until 23 Dec 04:01).
+
+## 2026-12-22 · Agents move to the cloud (owner request)
+
+- **Why:** the Mac sleeps at irregular hours and T3 Code drops missed runs. **Now:** the six agents and the control desk are cloud scheduled tasks; steps in `tasks/`, plan in `schedule.json`, rules in the playbook ("Where they run", "Every run", "Tools in the cloud").
+- **On the Mac stays** only what needs the owner's Google login, the T3 browser or the Codex CLI: daily Search Console snapshot, indexing requests, Search Console reports, monthly AI sample, GPT answers for our tests. Cloud agents put this on `google-jobs.json`.
+- **New tools:** `runs.py` (run record, replaces `due_runs.py` and T3's database), `pr.py` (GitHub through REST, because the cloud refuses `gh pr`), `live_check.py`, `google_jobs.py`. `merge_gate.py` reads through REST with the same checks; old and new version gave the same verdict for #90, #91, #92, #103, #129 and #130.
+- **Numbers:** report and snapshot are in the dashboard database, document `google/latest`; the page totals in `dashboard/search.json`.
+- **For the lead:** put the update word for word into `update` in `team.json`; the dashboard shows it.
+- **For the analyst:** queue 4 needs GPT answers from the Mac (job `answers`); plan a day of lead time.
+- **For the guard:** the first technical check in the cloud (4 Jan) is a new baseline.
 
 ## 2026-12-22 · Dashboard redesigned around the owner's work (owner request)
 

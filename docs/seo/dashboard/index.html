@@ -151,6 +151,7 @@ table{width:100%;border-collapse:collapse;font-size:14px} th{padding:9px 14px;fo
 td small{display:block;font-size:12.5px;color:var(--ink-3);overflow-wrap:anywhere} th:first-child,td:first-child{padding-left:18px} th:last-child,td:last-child{padding-right:18px}
 
 /* content board */
+.update{display:grid;gap:8px;padding:18px 22px;line-height:1.5} .update p{max-width:72ch}
 .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start} .col{min-width:0} .col>.sec{padding:0 2px} .col>.sec h2 span{margin-left:6px;font-weight:500;color:var(--ink-3)}
 .stack{display:grid;gap:8px} .item{position:relative;padding:13px 15px 14px} .item:hover{border-color:var(--line-2)} .item p{margin-top:3px;font-size:13.5px;color:var(--ink-2)} .item .row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:10px} .item .btn,.item .wait{position:relative;z-index:1}
 .empty{padding:18px;border:1px dashed var(--line-2);border-radius:14px;font-size:14px;color:var(--ink-2)}
@@ -351,7 +352,7 @@ async function undo(item) {
 }
 function dueText() {
   const next = status && status.desk && status.desk.next;
-  return next && new Date(next) > Date.now() ? 'gegen ' + clock(next) : 'sobald dein Mac wach ist';
+  return next && new Date(next) > Date.now() ? (sameDay(next, Date.now()) ? 'gegen ' + clock(next) : when(next)) : 'innerhalb einer Stunde';
 }
 const waitLine = (item, text) => h('span', {class: 'wait'}, icon(item.status === 'running' ? 'run' : 'clock'), text || (item.status === 'running' ? 'Wird gerade erledigt' : cap(dueText())),
   item.status === 'open' && h('button', {class: 'btn plain', on: () => undo(item)}, 'Rückgängig'));
@@ -510,6 +511,7 @@ function drawHeute() {
         h('div', {style: 'padding:16px 20px 0'}, h('span', {class: 'big'}, String(search.month)), h('span', {class: 'unit'}, 'Google-Anzeigen, 28 Tage')), h('div', {class: 'plot', id: 'plot-small'}), h('a', {href: '#wachstum'}, 'Wachstum ansehen', icon('right')))),
     h('div', {class: 'live phone', 'data-live': true}),
     h('div', {}, h('div', {class: 'sec'}, h('h2', {}, 'Dein Team')), h('ul', {class: 'card crew'}, status.agents.map(agent => h('li', {}, icon(agent.key), h('button', {class: 'cover', on: () => openPanel('agent', agent.key)}, AGENTS[agent.key][0]), agentState(agent), agent.next && h('small', {}, cap(when(agent.next))))))),
+    status.update && h('div', {}, h('div', {class: 'sec'}, h('h2', {}, 'Update der Leitung'), h('p', {}, cap(when(status.update.at)))), h('div', {class: 'card update'}, String(status.update.text).split('\n').filter(Boolean).map(line => h('p', {}, line)))),
     h('div', {class: 'half'}, h('div', {}, h('div', {class: 'sec'}, h('h2', {}, 'Verlauf')), h('ul', {class: 'feed'}, history())),
       h('div', {}, h('div', {class: 'sec'}, h('h2', {}, 'Als Nächstes')), h('ul', {class: 'next'}, plan.map(entry => h('li', {}, h('time', {}, cap(entry.day) + (entry.time ? ' ' + entry.time : '')), h('div', {}, entry.text)))))));
 }
@@ -586,7 +588,8 @@ function drawTeam() {
           h('div', {class: 'dots', 'aria-hidden': 'true'}, week.filter(entry => slotOn(agent, entry.date)).map(entry => h('span', {}, icon(...SLOT[slotOn(agent, entry.date).state].slice(0, 2)), entry.name)))))),
         week.map(entry => { const slot = slotOn(agent, entry.date); return h('td', {class: 'd'}, slot && mark(slot), slot && h('small', {class: 'num'}, clock(slot.at))); }), h('td', {class: 'r'}, startButton(agent))))))),
     h('div', {class: 'live phone', 'data-live': true}),
-    h('p', {class: 'small muted'}, `Aufträge von dir erledigt die Leitstelle einmal pro Stunde, solange dein Mac wach ist. Nächstes Mal ${dueText()}.`));
+    h('p', {class: 'small muted'}, `Das Team arbeitet in der Cloud, auch wenn dein Mac aus ist. Deine Aufträge erledigt die Leitstelle jede Stunde von 7 bis 22 Uhr. Nächstes Mal ${dueText()}.`),
+    h('p', {class: 'small muted', style: 'margin-top:6px'}, 'Nur Arbeiten in deinem Google-Konto laufen über deinen Mac. ' + (status.mac && status.mac.jobs ? `Gerade ${status.mac.jobs === 1 ? 'wartet eine' : 'warten ' + status.mac.jobs}, bis er an ist.` : 'Gerade wartet nichts.')));
 }
 
 /* ---------- Kontakte ---------- */
@@ -732,8 +735,8 @@ function drawFrame() {
 }
 function drawFresh() {
   if (!status) return;
-  const old = Date.now() - new Date(status.updated) > 3 * 36e5;
-  document.querySelectorAll('[data-fresh]').forEach(node => node.replaceChildren(h('i', {class: 'dot ' + (old ? 'warn' : 'good')}), old ? `${cap(ago(status.updated))}, Mac schläft` : 'Stand ' + ago(status.updated)));
+  const old = Date.now() - new Date(status.updated) > 11 * 36e5;  // no control desk between 22:37 and 07:37
+  document.querySelectorAll('[data-fresh]').forEach(node => node.replaceChildren(h('i', {class: 'dot ' + (old ? 'warn' : 'good')}), old ? `${cap(ago(status.updated))}, veraltet` : 'Stand ' + ago(status.updated)));
 }
 function drawLive() {
   const on = publishing(), waiting = pending(['pause', 'resume']);
