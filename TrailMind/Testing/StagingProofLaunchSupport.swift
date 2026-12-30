@@ -2896,7 +2896,7 @@ final class StagingProofLaunchComposition {
         let savedRoutes = SavedRoutesModel(
             store: InMemorySavedRouteStore()
         )
-        appModel = AppModel(savedRoutes: savedRoutes)
+        appModel = AppModel(savedRoutes: savedRoutes, outings: OutingsModel(store: MemoryOutingStore()))
 
         let baseURL = TrailMindBackendConfiguration.baseURL(
             bundle: bundle

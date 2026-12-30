@@ -26,6 +26,9 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         askPanel
                         if !readyRoutes.isEmpty { readyRow.padding(.top, 12) }
+                        if let outing = appModel.outings.next() {
+                            HomeOutingRow(outing: outing) { appModel.outings.opening = outing.id }.padding(.top, 12)
+                        }
                         sections
                     }
                     .padding(.horizontal, 16)

@@ -21,6 +21,9 @@ struct RouteSuggestionsView: View {
     var onLeave: (() -> Void)?
     var onEditRequest: (() -> Void)?
     var onAdjust: ((RouteSuggestion) -> Void)?
+    /// The outing these routes were planned for. Taking one puts it there.
+    var outing: Outing?
+    var onTake: ((RouteSuggestion) -> Void)?
     var photoService: RouteCardStopPhotoService = .shared
     @State private var selectedID: UUID?
     @State private var isOpen = false
@@ -43,6 +46,8 @@ struct RouteSuggestionsView: View {
         onLeave: (() -> Void)? = nil,
         onEditRequest: (() -> Void)? = nil,
         onAdjust: ((RouteSuggestion) -> Void)? = nil,
+        outing: Outing? = nil,
+        onTake: ((RouteSuggestion) -> Void)? = nil,
         startsOpen: Bool = false
     ) {
         _isOpen = State(initialValue: startsOpen)
@@ -58,6 +63,8 @@ struct RouteSuggestionsView: View {
         self.onLeave = onLeave
         self.onEditRequest = onEditRequest
         self.onAdjust = onAdjust
+        self.outing = outing
+        self.onTake = onTake
         researchPresentations = ResearchPresentationProjector.routePresentations(suggestions: suggestions, context: researchContext)
     }
 
@@ -361,7 +368,10 @@ struct RouteSuggestionsView: View {
         let summary = RouteComparisonAccessibilitySummary(route: suggestion.route, comparisonLabel: suggestion.explanation,
                                                           researchPresentation: presentation, language: languageController.language)
         Group {
-            if let openThroughGate {
+            if let outing, let onTake, let routeAccess {
+                Button(text("Add to outing", "In den Ausflug")) { routeAccess.open(suggestion.route) { onTake(suggestion) } }
+                    .accessibilityHint(text("Adds the route to \(outing.title).", "Legt die Route in „\(outing.title)“."))
+            } else if let openThroughGate {
                 Button(text("Take it", "Nehmen")) { openThroughGate(suggestion) }
             } else {
                 NavigationLink(text("Take it", "Nehmen")) {
@@ -370,9 +380,9 @@ struct RouteSuggestionsView: View {
             }
         }
         .buttonStyle(.sun)
-        .accessibilityLabel(text("Take it. ", "Nehmen. ") + summary.label)
+        .accessibilityLabel((outing == nil ? text("Take it. ", "Nehmen. ") : text("Add to outing. ", "In den Ausflug. ")) + summary.label)
         .accessibilityHint(summary.hint)
-        .accessibilityInputLabels([text("Take it", "Nehmen")])
+        .accessibilityInputLabels([outing == nil ? text("Take it", "Nehmen") : text("Add to outing", "In den Ausflug")])
         .accessibilityIdentifier("route.open.\(suggestion.route.id.uuidString)")
     }
 

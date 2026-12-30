@@ -16,6 +16,8 @@ struct PlanFlowView: View {
     @State private var isLocatingFirstRoute = false
     /// Home in front of finished routes. They stay until a new plan replaces them.
     @State private var hasLeftResults = false
+    @State private var couldNotTake = false
+    @State private var servedTarget: UUID?
 
     #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
     private let ownerAcceptancePrompt: String?
@@ -77,7 +79,9 @@ struct PlanFlowView: View {
                         onOpenRoute: { openedRoute = $0 },
                         onLeave: leaveResults,
                         onEditRequest: { session.resume(prompt: planner.prompt) },
-                        onAdjust: editClient == nil ? nil : { adjusting = $0 }
+                        onAdjust: editClient == nil ? nil : { adjusting = $0 },
+                        outing: targetOuting,
+                        onTake: takeIntoOuting
                     )
                     .transition(.opacity)
 
@@ -143,6 +147,17 @@ struct PlanFlowView: View {
                     .transition(.opacity)
             }
         }
+        // Also when the outing opens this tab for the first time.
+        .onChange(of: appModel.outings.target, initial: true) { _, target in
+            guard let target, target.id != servedTarget else { return }
+            servedTarget = target.id
+            planTour(for: target)
+        }
+        .alert(isGerman ? "Tour nicht gesichert" : "Tour not saved", isPresented: $couldNotTake) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(isGerman ? "Öffne die Tour und leg sie von dort in den Ausflug." : "Open the tour and add it to the outing from there.")
+        }
         .task {
             if !hasPreparedSession {
                 hasPreparedSession = true
@@ -169,6 +184,7 @@ struct PlanFlowView: View {
             PlanSheetView(
                 session: session,
                 locationService: makeStartFromHereLocationProvider?(),
+                outing: targetOuting,
                 onPlan: startPlanning,
                 onClose: closePlanSheet
             )
@@ -176,6 +192,37 @@ struct PlanFlowView: View {
         } else {
             HomeView(session: session, readyRoutes: readyRoutes, onReturnToRoutes: { hasLeftResults = false })
                 .transition(.opacity)
+        }
+    }
+
+    private var isGerman: Bool { languageController.language == .german }
+
+    // MARK: Planning for an outing
+
+    private var targetOuting: Outing? { appModel.outings.target.flatMap { appModel.outings.outing($0.outing) } }
+
+    private func planTour(for target: OutingsModel.Target) {
+        guard let outing = appModel.outings.outing(target.outing) else { return }
+        hasPreparedSession = true
+        openedRoute = nil
+        planner.plannedStartAt = nil
+        planner.reset()
+        hasLeftResults = false
+        session.plan(for: outing.day(target.day)?.date(minutes: OutingTour.defaultStartMinutes), profile: appModel.hikingProfile)
+    }
+
+    /// The chosen tour goes straight to its day, and the outing opens.
+    private func takeIntoOuting(_ suggestion: RouteSuggestion) {
+        guard let target = appModel.outings.target else { return }
+        var route = suggestion.route
+        route.plannedStartAt = route.plannedStartAt ?? planner.plannedStartAt
+        Task {
+            if await appModel.put(route, into: target.outing, day: target.day) {
+                leaveResults()
+                appModel.outings.opening = target.outing
+            } else {
+                couldNotTake = true
+            }
         }
     }
 
@@ -187,6 +234,7 @@ struct PlanFlowView: View {
     }
 
     private func leaveResults() {
+        appModel.outings.target = nil
         hasLeftResults = true
         session.clear(profile: appModel.hikingProfile)
     }
@@ -230,11 +278,13 @@ struct PlanFlowView: View {
 
     private func closePlanSheet() {
         session.isOpen = false
+        appModel.outings.target = nil
         // Closing after an edit leaves the finished request behind.
         if planner.isEditing { planner.reset() }
     }
 
     private func startOver() {
+        appModel.outings.target = nil
         planner.plannedStartAt = nil
         hasLeftResults = false
         planner.reset()

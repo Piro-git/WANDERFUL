@@ -33,6 +33,7 @@ struct LipButtonStyle: ButtonStyle {
             .background { Capsule().fill(kind == .main ? theme.sunLip : theme.tileLine).offset(y: Self.lip) }
             .padding(.bottom, Self.lip)
             .contentShape(.capsule)
+            .compositingGroup()
             .opacity(isEnabled ? 1 : 0.5)
             .animation(.snappy(duration: 0.12), value: configuration.isPressed)
             .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in pressed }
@@ -66,6 +67,7 @@ struct LipTileStyle: ButtonStyle {
             .background { shape.fill(line).offset(y: 4) }
             .padding(.bottom, 4)
             .contentShape(shape)
+            .compositingGroup()
             .opacity(isEnabled ? 1 : 0.5)
             .animation(.snappy(duration: 0.12), value: configuration.isPressed)
             .sensoryFeedback(.selection, trigger: isOn)

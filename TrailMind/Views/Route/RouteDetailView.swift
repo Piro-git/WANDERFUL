@@ -271,6 +271,7 @@ struct RouteDetailView: View {
     var body: some View {
         let client = routeEditClient ?? BackendRouteEditClient.standard
         RouteDetailPage(route: shown, researchPresentation: version == 0 ? researchPresentation : nil, plannedStartAt: plannedStartAt,
+                        outingStart: appModel.outings.start(of: shown.id),
                         gpxService: gpxService, photoService: photoService,
                         onAdjust: client != nil && RouteEditing.isOffered(for: shown) ? { adjusting = $0 } : nil)
             .id(version)
@@ -315,6 +316,8 @@ struct RouteDetailPage: View {
     @State private var showsElevation = false
     @State private var showsWeather = false
     @State private var showsConditions = false
+    @State private var choosesOuting = false
+    @State private var asksToLeaveOuting = false
     @State private var weatherForecast: RouteWeather?
     @State private var routeTimeZone: (start: GeoPoint, zone: TimeZone)?
     #if DEBUG
@@ -337,6 +340,7 @@ struct RouteDetailPage: View {
         route: TrailRoute,
         researchPresentation: ResearchRoutePresentation? = nil,
         plannedStartAt: Date? = nil,
+        outingStart: Date? = nil,
         gpxService: any GPXService = DefaultGPXService(),
         photoService: RouteCardStopPhotoService = .shared,
         onAdjust: ((TrailRoute) -> Void)? = nil
@@ -344,8 +348,8 @@ struct RouteDetailPage: View {
         self.onAdjust = onAdjust
         self.route = route
         self.photoService = photoService
-        // One start for the trip: the saved route's, the planner's, or the reports' visit time.
-        let start = route.plannedStartAt ?? plannedStartAt ?? PlanningEvidenceDate.parse(route.localConditions?.visitTime)
+        // One start for the trip: the outing's, the saved route's, the planner's, or the reports' visit time.
+        let start = outingStart ?? route.plannedStartAt ?? plannedStartAt ?? PlanningEvidenceDate.parse(route.localConditions?.visitTime)
         _tripStart = State(initialValue: start)
         _persistedTripStart = State(initialValue: start)
         self.researchPresentation = researchPresentation
@@ -405,7 +409,11 @@ struct RouteDetailPage: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         persistedTripStart = tripStart
-                        Task { await appModel.savedRoutes.toggle(routeWithTripStart) }
+                        if appModel.savedRoutes.isSaved(route), appModel.outings.outing(with: route.id) != nil {
+                            asksToLeaveOuting = true
+                        } else {
+                            Task { await appModel.toggleSaved(routeWithTripStart) }
+                        }
                     } label: {
                         if appModel.savedRoutes.pendingRouteIDs.contains(route.id) {
                             ProgressView()
@@ -432,6 +440,13 @@ struct RouteDetailPage: View {
             Button("OK", role: .cancel) { appModel.savedRoutes.clearError() }
         } message: {
             Text(appModel.savedRoutes.errorMessage ?? "Please try again.")
+        }
+        .sheet(isPresented: $choosesOuting) { AddToOutingSheet(route: routeWithTripStart, start: tripStart) }
+        .confirmationDialog(copy.text("Remove from saved routes?", "Aus den gespeicherten Routen nehmen?"),
+                            isPresented: $asksToLeaveOuting, titleVisibility: .visible) {
+            Button(copy.text("Remove", "Entfernen"), role: .destructive) { Task { await appModel.toggleSaved(routeWithTripStart) } }
+        } message: {
+            Text(copy.text("The tour also leaves its outing.", "Die Tour verlässt damit auch ihren Ausflug."))
         }
         .sheet(item: presentedExportBinding) { export in
             GPXActivityView(
@@ -490,6 +505,8 @@ struct RouteDetailPage: View {
             // Saved and never re-adds a route removed meanwhile.
             guard tripStart != persistedTripStart, appModel.savedRoutes.isSaved(route) else { return }
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            // The outing keeps the date; a tour can only move within its days.
+            if let tripStart, let start = appModel.outings.setStart(tripStart, of: route.id), start != tripStart { self.tripStart = start }
             persistedTripStart = tripStart
             await appModel.savedRoutes.updateSaved(routeWithTripStart)
         }
@@ -618,7 +635,9 @@ struct RouteDetailPage: View {
             notices
             VStack(alignment: .leading, spacing: 12) {
                 RouteDetailStatsRow(route: route, copy: copy)
-                RouteDetailNextSteps(copy: copy, onAdjust: onAdjust.map { adjust in { adjust(routeWithTripStart) } })
+                RouteDetailNextSteps(copy: copy, onAdjust: onAdjust.map { adjust in { adjust(routeWithTripStart) } },
+                                     outing: appModel.outings.outing(with: route.id),
+                                     onOuting: presentation.allowsProductionActions ? { choosesOuting = true } : nil)
             }
             if route.elevationProfile.count > 1, route.elevationProfile.allSatisfy(\.isFinite) {
                 VStack(alignment: .leading, spacing: 12) {

@@ -7,6 +7,7 @@ final class AppModel {
     nonisolated deinit {} // Avoid the iOS 26.0–26.2 isolated deinit crash (swiftlang/swift#88036).
 
     let savedRoutes: SavedRoutesModel
+    let outings: OutingsModel
     private let preferencesStore: UserPreferencesStore?
     private let hikingProfileStore: (any HikingPreferenceProfileStoreV1)?
     private var hasStartedHikingProfileLoad = false
@@ -21,6 +22,7 @@ final class AppModel {
 
     init(
         savedRoutes: SavedRoutesModel = SavedRoutesModel(),
+        outings: OutingsModel = OutingsModel(),
         preferences: UserPreferences = UserPreferences(),
         preferencesStore: UserPreferencesStore? = nil,
         hikingProfileStore: (any HikingPreferenceProfileStoreV1)? = nil,
@@ -28,6 +30,7 @@ final class AppModel {
             NoOpHikingPreferenceProfileSyncClientV1()
     ) {
         self.savedRoutes = savedRoutes
+        self.outings = outings
         self.preferences = preferences
         self.preferencesStore = preferencesStore
         self.hikingProfileStore = hikingProfileStore

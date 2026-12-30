@@ -1,23 +1,5 @@
 import SwiftUI
 
-/// Route adapter stays outside the planning models and engine.
-private extension TrailRoute {
-    var preparationInput: PreparationInput {
-        .init(routeID: id, isHiking: activity == .hiking, distanceKM: distanceKilometers, durationHours: durationHours,
-              activity: preparationActivity, ascentMeters: Double(elevationGainMeters))
-    }
-    var preparationActivity: PreparationActivity {
-        switch activity {
-        case .hiking: .hiking
-        case .trailRunning: .trailRunning
-        case .biking: .biking
-        }
-    }
-    func preparationItems(_ state: PreparationState) -> [PreparationItem] {
-        PreparationCatalogue.items(for: preparationInput, stay: state.stay) + (state.enrichment?.items ?? []) + state.customItems
-    }
-}
-
 /// The route detail's packing tile: sage green that deepens as items get packed,
 /// with a check once everything is in the bag. Opens the packing sheet.
 struct HikePreparationTile: View {
@@ -126,7 +108,7 @@ struct HikePreparationTile: View {
             return
         }
         loadFailed = false
-        progress = state.progress(items: route.preparationItems(state))
+        progress = state.progress(items: state.items(for: route.preparationInput))
     }
 }
 
@@ -169,7 +151,7 @@ struct HikePreparationView: View {
 
     private var copy: RouteLocalizedCopy { RouteLocalizedCopy(route: route, language: languageController.language) }
     private var input: PreparationInput { route.preparationInput }
-    private var items: [PreparationItem] { route.preparationItems(state) }
+    private var items: [PreparationItem] { state.items(for: input) }
     private var activeItems: [PreparationItem] { items.filter { state.status($0.id) != .excluded } }
     private var progress: (packed: Int, total: Int) { state.progress(items: items) }
     private var isComplete: Bool { progress.total > 0 && progress.packed == progress.total }

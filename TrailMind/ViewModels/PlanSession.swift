@@ -59,6 +59,13 @@ final class PlanSession {
         isOpen = true
     }
 
+    /// A fresh wish for one day of an outing.
+    func plan(for day: Date?, profile: HikingPreferenceProfileV1?) {
+        clear(profile: profile)
+        if let day, day > .now { draft.plannedStart = day }
+        tapTogether(start: .here)
+    }
+
     /// Reopens the sheet for a request that is being changed. A request that did not come
     /// from this sheet, for example the first route after onboarding, is shown as text.
     func resume(prompt: String) {

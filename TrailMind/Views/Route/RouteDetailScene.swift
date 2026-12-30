@@ -187,9 +187,12 @@ struct RouteDetailNextSteps: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let copy: RouteLocalizedCopy
     var onAdjust: (() -> Void)?
+    /// The outing this route is part of.
+    var outing: Outing?
+    var onOuting: (() -> Void)?
 
     var body: some View {
-        if onAdjust != nil {
+        if onAdjust != nil || onOuting != nil {
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: 10))
                 : AnyLayout(HStackLayout(spacing: 8))
@@ -198,6 +201,14 @@ struct RouteDetailNextSteps: View {
                     Button(action: onAdjust) { Label(copy.text("Adjust", "Anpassen"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") }
                         .accessibilityHint(copy.text("Change the way by hand or in your own words.", "Ändere den Weg von Hand oder mit deinen Worten."))
                         .accessibilityIdentifier("route.adjust")
+                }
+                if let onOuting {
+                    Button(action: onOuting) {
+                        Label(outing == nil ? copy.text("To outing", "In Ausflug") : copy.text("In outing", "Im Ausflug"),
+                              systemImage: outing == nil ? "calendar.badge.plus" : "calendar.badge.checkmark")
+                    }
+                    .accessibilityHint(outing.map(\.title) ?? copy.text("Choose an outing and a day.", "Wähle einen Ausflug und einen Tag."))
+                    .accessibilityIdentifier("route.outing")
                 }
             }
             .buttonStyle(CreamStepStyle())

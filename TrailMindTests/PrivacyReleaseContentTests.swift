@@ -150,7 +150,11 @@ final class PrivacyReleaseContentTests: XCTestCase {
         )
         XCTAssertEqual(
             try dataFlowDetail(id: "about.data.savedRoutes"),
-            "New saves accept only verified routed results and are stored as protected files on this device, excluded from device backups. Recovered legacy records remain labeled unverified. In Saved, use the trash button to delete all saved routes."
+            "New saves accept only verified routed results and are stored as protected files on this device, excluded from device backups. Recovered legacy records remain labeled unverified. Under Trips, open the menu with the three dots to delete all saved routes."
+        )
+        XCTAssertEqual(
+            try dataFlowDetail(id: "about.data.outings"),
+            "Names, dates, meeting points, votes and who brings what are stored as a protected file on this device, excluded from device backups. Wanderful does not send them anywhere. When you send a plan, the app or person you select in the share sheet receives its text."
         )
         XCTAssertEqual(
             SavedRoutesViewContent.unverifiedLabel,

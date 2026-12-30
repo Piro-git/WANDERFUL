@@ -45,6 +45,7 @@ struct TrailBuddyReviewView: View {
     @ViewBuilder private var destination: some View {
         switch screen {
         case "saved", "saved-empty": SavedRoutesView()
+        case _ where OutingReview.screens.contains(screen): OutingReview(screen: screen)
         case "profile", "about", "privacy", "help": ProfilePreferencesView()
         case "trail-profile":
             HikingProfileEditorView(profile: HikingPreferenceProfileV1()) { _ in true }

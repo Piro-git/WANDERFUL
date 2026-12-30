@@ -302,12 +302,14 @@ struct AppShellView: View {
     @Environment(\.buddyMovesFreely) private var movesFreely
     @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
-    @State private var selectedTab: AppTab = .plan
+    @Environment(AppModel.self) private var appModel
+    @State private var selectedTab: AppTab
     @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
     private let planner: PlannerViewModel
 
-    init(planner: PlannerViewModel = PlannerViewModel()) {
+    init(planner: PlannerViewModel = PlannerViewModel(), startsOn tab: AppTab = .plan) {
         self.planner = planner
+        _selectedTab = State(initialValue: tab)
     }
 
     var body: some View {
@@ -326,6 +328,10 @@ struct AppShellView: View {
             .accessibilityIdentifier("tab.profile")
         }
         .tint(theme.meadowText)
+        .onAppear { appModel.outings.loadIfNeeded() }
+        // An outing asks for a tour on the Plan tab; the finished tour leads back to it.
+        .onChange(of: appModel.outings.target) { _, target in if target != nil { selectedTab = .plan } }
+        .onChange(of: appModel.outings.opening) { _, outing in if outing != nil { selectedTab = .saved } }
         .onChange(of: onlinePlanningConsentVersion) { _, _ in
             planner.onlinePlanningConsentDidChange()
         }

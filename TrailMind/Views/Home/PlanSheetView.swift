@@ -5,6 +5,8 @@ import UIKit
 /// write and speak freely. Both end in the same request.
 struct PlanSheetView: View {
     @Bindable var session: PlanSession
+    /// Set while the tour is planned for one of its days.
+    var outing: Outing?
     let onPlan: (PlanSession.Request) -> Void
     let onClose: () -> Void
 
@@ -25,8 +27,10 @@ struct PlanSheetView: View {
     @State private var cheer = 0
 
     init(session: PlanSession, locationService: (any CurrentLocationProviding)? = nil, voiceService: (any VoicePlanningService)? = nil,
+         outing: Outing? = nil,
          onPlan: @escaping (PlanSession.Request) -> Void, onClose: @escaping () -> Void) {
         self.session = session
+        self.outing = outing
         self.onPlan = onPlan
         self.onClose = onClose
         _locationService = State(initialValue: locationService ?? CoreLocationCurrentLocationService())
@@ -112,6 +116,12 @@ struct PlanSheetView: View {
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    if let outing, !isTyping {
+                        Label(text("For “\(outing.title)”", "Für „\(outing.title)“"), systemImage: "backpack.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(theme.changeText)
+                            .accessibilityIdentifier("plan.outing")
+                    }
                     if session.mode == .sentence { sentence } else { ownWords }
                     if let token = session.activeToken {
                         PlanTokenEditor(session: session, token: token, locationError: locationError, isLocating: lookup != nil, focus: $focus)
