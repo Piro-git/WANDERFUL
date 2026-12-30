@@ -32,7 +32,20 @@ Der Branch baut auf Ständen auf, die noch nicht in `main` liegen: `codex/app-st
 
 ## Prüfungen
 
-CHECKS
+Alles lokal, am 30.12.2026, mit `origin/main` (95be9a6) im Branch. Aufnahmen: [app-1.jpg](../design/planning-ux/app-1.jpg), [app-2.jpg](../design/planning-ux/app-2.jpg).
+
+| Prüfung | Ergebnis |
+|---|---|
+| App, Debug und Release für den Simulator | gebaut, ohne neue Warnungen |
+| Alle UI-Tests, iPhone 17 Pro, iOS 26.5 | 125 von 125 bestanden. Die 18 `TrailMindStagingProofUITests` brauchen ihren eigenen Runner und laufen hier nicht; sie sind unverändert |
+| Bedienungshilfen | Apples Prüfung über 22 neue Bildschirme bestanden; größte Schrift, hell und dunkel angesehen |
+| Kleines iPhone (SE 3) | Ausflüge, geteilte Ausflüge, Bereit machen, Anpassen, Buddy, Bedienungshilfen und die wichtigsten Hauptwege bestanden, nicht alle UI-Tests |
+| Unit-Tests | 1418, davon 4 übersprungen und 4 rot: 3 StoreKit-Tests (Fehler des Simulators 26.5, siehe [ui-test-baseline.md](ui-test-baseline.md)) und 1 Schlüsselbund-Test, der nur in einem signierten Build läuft (dort 8 von 8 grün) |
+| Backend, Node 22 | `npm run build` ok; `npm test` 2930 Tests, 0 rot, 20 übersprungen |
+| Routen-Abnahme und Konfiguration | `routeAcceptance` 10 von 10; `configure-research-app --check` ok |
+| Release-Prüfer | 91 Fälle bestanden |
+| Website | `make_site.py` erzeugt den eingecheckten Stand; `check_site.py` ok |
+| Bestand | Bilder, Highlights, Packliste, Wetter, Steigung, Untergründe, Übernachtung, GPX, 3D-Vorschau, Offline-Karten und Route Guidance vor und nach dem Umbau verglichen: nichts fehlt |
 
 ## Nicht geprüft
 
