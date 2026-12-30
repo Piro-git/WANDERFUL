@@ -2,6 +2,14 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-30 · Outreach agent (cloud, Wed 10:00)
+
+- **Mentions:** none confirmed (three web searches). No draft is marked sent, so no follow-up. No open dashboard orders.
+- **Draft 5, blue News** (row 8), as `direction.md` item 2 allows: article reopened, figures checked against the live German test page. Draft 2 (Bondringo) is parked; four drafts wait (5, 3, 4, 1).
+- **Targets:** Vertige Media added (row 11, no contact found); The WanderWeGo Co. parked (sells hike planning). The cited page (trekkingküche.de) was already decided.
+- **For the lead:** draft 5 is ready to send and first in line, because its article is from 17 Dec. The address is the work address on the author page.
+- **Recommendation:** send draft 5, then 3 and 4.
+
 ## 2026-12-30 · Index guard (cloud, Wed 09:00)
 
 - **Live check:** all 14 pages fine.

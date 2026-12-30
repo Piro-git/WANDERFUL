@@ -38,7 +38,7 @@
   "keywords": "Neues Thema: mehrtägige Touren mit KI. Zuerst danach: KI-Route als GPX aufs Handy.",
   "content": "Sackgasse im Rundwanderungs-Artikel behoben. Er wird noch einmal geprüft.",
   "review": "Rundwanderungs-Artikel geprüft: Zahlen stimmen. Ein Quellen-Link muss noch getauscht werden.",
-  "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
+  "outreach": "Neue Mail an blue News ist fertig. Vier Mails warten auf dich, die an den britischen Blog ist zurückgestellt.",
   "lead": "Das Team arbeitet seit dem 30. Dezember in der Cloud. Der erste Lauf dort hat geklappt."
  },
  "prs": {
@@ -123,22 +123,22 @@
  ],
  "drafts": [
   {
+   "id": "5",
+   "now": true,
+   "why": "Schweizer Nachrichtenportal. Berichtete am 17. Dezember über Risiken von KI-Routen. Je früher, desto besser."
+  },
+  {
    "id": "3",
    "now": true,
    "why": "Großes Bergmagazin. Schrieb schon über Tourenplanung mit KI, aber ohne Zahlen. Die haben wir."
   },
   {
    "id": "4",
-   "now": true,
    "why": "Bekannter US-Blog. Warnte im Juni vor KI-Routen und nannte nur Einzelfälle."
   },
   {
    "id": "1",
    "why": "Wandermagazin mit einem Beitrag über Gehzeiten. Unser Beispiel vom Eibsee passt dazu."
-  },
-  {
-   "id": "2",
-   "why": "Blog eines britischen Bergführers. Das Formular fasst nur 180 Zeichen, die Seite nennt auch eine Mailadresse."
   }
  ],
  "bets": [
@@ -168,6 +168,11 @@
   }
  ],
  "news": [
+  {
+   "at": "2026-12-30T09:08:20Z",
+   "agent": "outreach",
+   "text": "Mail an blue News ist fertig. Bitte bald senden, der Artikel dort ist vom 17. Dezember."
+  },
   {
    "at": "2026-12-30T07:11:34Z",
    "agent": "review",
@@ -202,11 +207,6 @@
    "at": "2026-12-29T12:27:15Z",
    "agent": "lead",
    "text": "Die Steuerung hing von Samstag bis heute Mittag. Drei verpasste Läufe stehen noch aus."
-  },
-  {
-   "at": "2026-12-25T18:49:48Z",
-   "agent": "lead",
-   "text": "Neuer Plan: Rundwanderung live bringen, ein Pressekontakt wird getauscht, sonst bis 6. Januar abwarten."
   }
  ]
 }
