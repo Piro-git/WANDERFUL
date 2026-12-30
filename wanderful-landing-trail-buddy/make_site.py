@@ -263,9 +263,9 @@ LIVE_LEGAL_FORBIDDEN = ('Projekt mit aktiver Abrechnung', 'project with active b
 
 def live(name):
     s = open(os.path.join(HERE, name)).read()
-    # Draft paragraphs and list items hold sentences that are true only after an
+    # Draft headings, paragraphs and list items hold sentences that are true only after an
     # owner action; they and their to-do notes never reach the live page.
-    s = re.sub(r'\s*<(p|li) class="draft">.*?</\1>', '', s, flags=re.S)
+    s = re.sub(r'\s*<(h3|p|li) class="draft">.*?</\1>', '', s, flags=re.S)
     # to-do notes in parentheses inside <mark> are internal; drop them
     s = re.sub(r'\s*<mark>\((?:[^<]|<(?!/mark>))*?\)</mark>', '', s)
     s = s.replace('<meta name="robots" content="noindex">\n', '')
@@ -501,6 +501,10 @@ write_page('/404', 'en', 'Page not found | Wanderful', 'This page doesn’t exis
   {FOOTER['en']}
 </footer>
 ''', robots='<meta name="robots" content="noindex">\n')
+
+# ---------- invitation to a shared outing: /ausflug#<token>, not listed anywhere ----------
+shutil.copy(os.path.join(HERE, 'ausflug.html'), os.path.join(OUT, 'ausflug.html'))
+shutil.copy(os.path.join(HERE, 'media', 'buddy-wave.svg'), os.path.join(images_dir, 'buddy-wave.svg'))
 
 # ---------- llms.txt: a plain-text map of the site for AI assistants ----------
 llms = ['# Wanderful', '',

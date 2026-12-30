@@ -44,6 +44,8 @@ Limits: 13 people, 30 tours, 24 things, 40 outings per account, 1.2 million char
 3. This backend version is live. An older one refuses the account login as soon as it can reach the new tables.
 4. The owner approves the database change. Run `backend/sql/shared-outings-v1.sql` once as `postgres`. It refuses to run a second time.
 5. Set `SHARED_OUTINGS_ENABLED=true`, redeploy from `main`, and check that `preview` with an invented token answers `410` instead of `404` or `503`.
-6. Publish the privacy page that names shared outings, update the App Privacy answers, then ship an app build with `WANDERFUL_SHARED_OUTINGS_ENABLED = true`.
+6. `https://api.getwanderful.app` must answer: the invitation page (`wanderful-landing-trail-buddy/ausflug.html`) asks it for the preview. On 2026-12-30 `/healthz` there still answered `404`.
+7. In `privacy.html` and `datenschutz.html`, remove `class="draft"` and the notes from the section about trips with friends, rebuild and publish the site. Update the App Privacy answers.
+8. Ship an app build with `WANDERFUL_SHARED_OUTINGS_ENABLED = true` (`Configuration/Shared.xcconfig` and `scripts/release-contract.json`).
 
 Rollback: set `SHARED_OUTINGS_ENABLED=false` and redeploy. The app keeps its copy of every outing.

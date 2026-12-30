@@ -94,7 +94,7 @@ def check_site(directory):
     assert set(pages) == {
         '/' if file.relative_to(directory).as_posix() == 'index.html'
         else '/' + file.relative_to(directory).with_suffix('').as_posix()
-        for file in directory.rglob('*.html') if file.name != '404.html'
+        for file in directory.rglob('*.html') if file.name not in ('404.html', 'ausflug.html')
     }, 'The sitemap and generated pages differ'
     missing = Page((directory / '404.html').read_text(encoding='utf-8'))
     link_pages = {**pages, '/404': missing}
@@ -239,6 +239,16 @@ def check_site(directory):
     # Unknown paths get a branded page that stays out of the index.
     assert any('noindex' in tag.get('content', '') for tag in missing.find('meta', name='robots')), '404 page is indexable'
     assert not missing.find('link', rel='canonical'), '404 page has a canonical URL'
+    # The invitation page carries a secret in its address: no index, no analytics, no referrer.
+    text = (directory / 'ausflug.html').read_text(encoding='utf-8')
+    invitation = Page(text)
+    assert any('noindex' in tag.get('content', '') for tag in invitation.find('meta', name='robots')), 'Invitation page is indexable'
+    assert invitation.find('meta', name='referrer', content='no-referrer'), 'Invitation page sends a referrer'
+    assert not [tag for tag in invitation.find('script') if tag.get('src')], 'Invitation page loads another script'
+    assert 'innerHTML' not in text, 'Names of outings are text, never markup'
+    for tag in invitation.find('a') + invitation.find('img'):
+        target = tag.get('href') or tag.get('src')
+        assert artifact_path(directory, target).is_file(), f'Broken link on the invitation page: {target}'
     # llms.txt only points at pages that exist and are in the sitemap.
     listed = re.findall(r'\]\((https://[^)]+)\)', (directory / 'llms.txt').read_text(encoding='utf-8'))
     assert listed and set(listed) <= set(urls), 'llms.txt lists a URL outside the sitemap'
