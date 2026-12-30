@@ -134,6 +134,7 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
   const trailways=hiking&&selected!==provider?createTrailwayLookup({walks:walkArchive(terrain),archive}):undefined;
   // Only openrouteservice follows a planned loop point by point for one request.
   const loopReturns=hiking&&selected?.id==='openrouteservice'?createReturnLookup({walks:walkArchive(terrain)}):undefined;
+  const freeRoutes=hiking&&selected?.id==='openrouteservice'&&!callBudget;
   // Loops are compared on the published tiles alone, without further public reads.
   const starts=hiking&&archive?createStartChooser({fetchImpl,userAgent,woods:woodlandTiles(terrain),walks:walkArchive(terrain),
     junctions:createLoopJunctionLookup({fetchImpl:async()=>{throw new Error('tiles_only');},userAgent,archive,walks:walkArchive(terrain)})}):undefined;
@@ -206,6 +207,8 @@ export function createDynamicDependencies({callBudget,request,env,fetchImpl:requ
     // Measured variants from the same research; set to "disabled" to deliver the primary route only.
     routeVariants:env.DYNAMIC_RESEARCH_ROUTE_VARIANTS!=='disabled',
     // Opt-in: a route the application selects itself when the planning model cannot finish.
-    applicationFallback:env.DYNAMIC_RESEARCH_APPLICATION_FALLBACK==='enabled'
+    // On openrouteservice's free quota a hike gets it, with two routes for each proposal, unless it is switched off.
+    applicationFallback:env.DYNAMIC_RESEARCH_APPLICATION_FALLBACK==='enabled'||freeRoutes&&env.DYNAMIC_RESEARCH_APPLICATION_FALLBACK!=='disabled',
+    ...(freeRoutes?{fallbackRoutes:2}:{})
   };
 }

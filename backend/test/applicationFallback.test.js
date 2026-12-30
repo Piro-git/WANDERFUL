@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applicationItineraries,APPLICATION_SELECTION_LIMITATION} from '../src/dynamicResearch/applicationSelection.js';
-import {planDynamicResearch} from '../src/dynamicResearch/planner.js';
+import {applicationItineraries,nearbyLoopStop,APPLICATION_SELECTION_LIMITATION} from '../src/dynamicResearch/applicationSelection.js';
+import {planDynamicResearch,DYNAMIC_LIMITS} from '../src/dynamicResearch/planner.js';
 
 const anchor={latitude:51.8,longitude:10.6};
 const at=(latitude,longitude)=>({latitude,longitude});
@@ -49,9 +49,9 @@ test('named and required destinations are kept or nothing is proposed',()=>{
 
 const call=(id,name,args)=>({type:'function_call',id,name,arguments:args});
 const through=places=>[[anchor.longitude,anchor.latitude],...places.map(p=>[p.coordinate.longitude,p.coordinate.latitude]),[anchor.longitude,anchor.latitude]];
-function fixture({interact,route,review,applicationFallback=true}={}) {
+function fixture({interact,route,review,applicationFallback=true,fallbackRoutes}={}) {
   const seen={turns:0,routes:[],reviews:0};
-  const deps={applicationFallback,search:async()=>[brocken,falls],
+  const deps={applicationFallback,...(fallbackRoutes?{fallbackRoutes}:{}),search:async()=>[brocken,falls],
     interact:async(...args)=>{seen.turns++;return (interact??(async()=>({steps:[]})))(seen,...args);},
     route:async({places})=>{seen.routes.push(places.map(p=>p.id));
       return route?route(places,seen):{accepted:true,path:{points:{coordinates:through(places)}},
@@ -76,6 +76,33 @@ test('by default a failed research request fails exactly as before',async()=>{
   const {seen,deps}=fixture({applicationFallback:false});
   await assert.rejects(planDynamicResearch(request(),deps),{code:'model_did_not_finish_route'});
   assert.deepEqual(seen.routes,[]);
+});
+
+test('after the model used every route the application may measure its own where routes are free',async()=>{
+  // The model insists on the Brocken; only the loop past the waterfall is a good one.
+  const interact=async seen=>({steps:[call('r'+seen.turns,'route_itinerary',{placeIds:seen.turns%2?[brocken.id]:[brocken.id,falls.id]})]});
+  const route=(places,seen)=>places.some(p=>p.id===brocken.id)?{accepted:false,reasonCode:'excessive_backtracking',statistics:{distanceMeters:17868}}
+    :{accepted:true,path:{points:{coordinates:through(places)}},statistics:{distanceMeters:16000,durationSeconds:18000,elevationGainMeters:600},limitations:[]};
+  const limits={...DYNAMIC_LIMITS,routes:2},before=fixture({interact,route}),after=fixture({interact,route,fallbackRoutes:3});
+  await assert.rejects(planDynamicResearch(request(),before.deps,{limits}),{code:'research_no_acceptable_route'});
+  assert.equal(before.seen.routes.length,2);
+  const result=await planDynamicResearch(request(),after.deps,{limits});
+  assert.deepEqual(result.places.map(p=>p.name),['Ilsefälle']);assert.equal(result.plannerSource,'application_selection');
+  assert.equal(after.seen.routes.length,3);assert.ok(result.limitations.includes(APPLICATION_SELECTION_LIMITATION));
+});
+
+test('a loop with a planned way back starts with a wished place near the start, never with a far one',()=>{
+  const near=place(20,'Bäumlersklippe','viewpoint',at(51.82,10.6)),far=place(21,'Zeterklippe','viewpoint',at(51.86,10.6)),pond=place(22,'Teich','lake',at(51.81,10.6));
+  const wish=request({wishKinds:['viewpoint']},{targetDistanceKm:15}),pick=(change={},r=wish)=>nearbyLoopStop({request:r,places:[far,pond,near],...change});
+  assert.equal(pick(),near.id);
+  assert.equal(pick({attemptedKeys:new Set([JSON.stringify([near.id])])}),null,'6.7 km away is too far for 15 km');
+  assert.equal(pick({failedPlaces:new Map([[near.id,'x']])}),null);
+  assert.equal(pick({},request({wishKinds:[]},{targetDistanceKm:15})),near.id,'without a wish a natural highlight');
+  // A named place, a required one or a one-way hike is left to the usual proposals.
+  assert.equal(pick({},request({wishKinds:['viewpoint'],mustVisitPlaces:['Zeterklippe']},{targetDistanceKm:15})),null);
+  assert.equal(pick({requiredPlaceIds:new Set([far.id])}),null);
+  assert.equal(pick({},request({wishKinds:['viewpoint']},{targetDistanceKm:15,routeType:'pointToPoint'})),null);
+  assert.equal(pick({},request({wishKinds:['viewpoint']},{targetDistanceKm:null})),null);
 });
 
 test('an unavailable planning model is bridged, a failed fallback keeps the original failure',async()=>{

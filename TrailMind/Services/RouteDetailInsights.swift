@@ -97,6 +97,115 @@ enum RouteDetailInsights {
         return best.along / 1_000
     }
 
+    // MARK: Highlights
+
+    /// Something beside the way: a long part in the woods or by the water, or a mapped place.
+    enum TrailHighlight: Identifiable, Equatable {
+        case stretch(RouteStretch)
+        case place(DynamicResearchStop, kilometers: Double, offsetMeters: Double)
+
+        var id: String {
+            switch self {
+            case let .stretch(stretch): "stretch.\(stretch.kind.rawValue).\(Int(stretch.fromMeters))"
+            case let .place(place, _, _): place.id
+            }
+        }
+
+        var kilometers: Double {
+            switch self {
+            case let .stretch(stretch): stretch.fromMeters / 1_000
+            case let .place(_, kilometers, _): kilometers
+            }
+        }
+    }
+
+    static func trailHighlights(on route: TrailRoute) -> [TrailHighlight] {
+        let places = route.nearbyHighlights.compactMap { place -> TrailHighlight? in
+            guard let nearest = nearestPoint(to: place.coordinate, on: route.path) else { return nil }
+            return .place(place, kilometers: nearest.kilometers, offsetMeters: nearest.offsetMeters)
+        }
+        return (route.stretches.map(TrailHighlight.stretch) + places).sorted { $0.kilometers < $1.kilometers }
+    }
+
+    /// One card of "Unterwegs".
+    enum TrailStation: Identifiable, Equatable {
+        case stop(TrailStop)
+        case highlight(TrailHighlight)
+
+        var id: String {
+            switch self {
+            case let .stop(stop): stop.id
+            case let .highlight(highlight): highlight.id
+            }
+        }
+    }
+
+    /// Every stop in its order, and between them the highlights where the walker passes them.
+    /// More cards than `maximum` would bury the stops: places stay first, then the longest parts.
+    static func trailStations(on route: TrailRoute, maximum: Int = 8) -> [TrailStation] {
+        let stops = trailStops(on: route), highlights = trailHighlights(on: route)
+        func priority(_ highlight: TrailHighlight) -> Double {
+            if case let .stretch(stretch) = highlight { stretch.toMeters - stretch.fromMeters } else { .infinity }
+        }
+        let kept = Set(highlights.sorted { priority($0) > priority($1) }.prefix(max(3, maximum - stops.count)).map(\.id))
+        var waiting = highlights.filter { kept.contains($0.id) }[...]
+        var stations = [TrailStation]()
+        for stop in stops {
+            while let next = waiting.first, let kilometers = stop.alongRouteKilometers, next.kilometers < kilometers {
+                stations.append(.highlight(next))
+                waiting.removeFirst()
+            }
+            stations.append(.stop(stop))
+        }
+        return stations + waiting.map(TrailStation.highlight)
+    }
+
+    /// The way beside a highlight, for finding a photo taken there.
+    static func path(beside highlight: TrailHighlight, on path: [GeoPoint]) -> [GeoPoint] {
+        let part: RouteStretch = switch highlight {
+        case let .stretch(stretch): stretch
+        case let .place(_, kilometers, _):
+            RouteStretch(kind: .forest, fromMeters: max(0, kilometers * 1_000 - 200), toMeters: kilometers * 1_000 + 200)
+        }
+        return range(of: part, on: path).map { Array(path[$0]) } ?? []
+    }
+
+    /// Where the path comes closest to a place, measured on its lines and not only at its corners.
+    static func nearestPoint(to coordinate: DynamicResearchCoordinate, on path: [GeoPoint],
+                             maximumOffsetMeters: Double = 310) -> (kilometers: Double, offsetMeters: Double)? {
+        guard coordinate.isValid, path.count >= 2 else { return nil }
+        let metersPerDegree = 6_371_000 * Double.pi / 180
+        let east = metersPerDegree * cos(coordinate.latitude * .pi / 180)
+        func local(_ point: GeoPoint) -> (x: Double, y: Double) {
+            let turn = (point.longitude - coordinate.longitude).remainder(dividingBy: 360)
+            return (turn * east, (point.latitude - coordinate.latitude) * metersPerDegree)
+        }
+        var along = 0.0
+        var best: (along: Double, offset: Double)?
+        for (start, end) in zip(path, path.dropFirst()) {
+            let a = local(start), b = local(end)
+            let dx = b.x - a.x, dy = b.y - a.y, squared = dx * dx + dy * dy
+            let fraction = squared > 0 ? min(1, max(0, -(a.x * dx + a.y * dy) / squared)) : 0
+            let offset = hypot(a.x + fraction * dx, a.y + fraction * dy), length = distanceMeters(start, end)
+            if offset < (best?.offset ?? .infinity) { best = (along + fraction * length, offset) }
+            along += length
+        }
+        guard let best, best.offset <= maximumOffsetMeters, best.along.isFinite else { return nil }
+        return (best.along / 1_000, best.offset)
+    }
+
+    /// The path corners between two distances, for showing one part on the map.
+    static func range(of stretch: RouteStretch, on path: [GeoPoint]) -> ClosedRange<Int>? {
+        guard path.count >= 2 else { return nil }
+        var along = 0.0, lower = 0, upper = path.count - 1
+        for index in path.indices.dropFirst() {
+            along += distanceMeters(path[index - 1], path[index])
+            if along <= stretch.fromMeters { lower = index }
+            if along >= stretch.toMeters { upper = index; break }
+        }
+        return lower < upper ? lower...upper : nil
+    }
+
     // MARK: Daylight
 
     struct Daylight: Equatable, Sendable {

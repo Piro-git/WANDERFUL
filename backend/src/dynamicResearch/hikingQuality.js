@@ -5,7 +5,7 @@ import {CIRCUIT_LIMITS,circuitShapingPlaces,routeCharacter} from './circuitRouti
 import {pointAt} from './forestAreas.js';
 import {distanceMeters} from './places.js';
 import {hikingWayBounds,pavedBounds} from './wayShares.js';
-import {pathProfile,routeApproach,routeStopPositions,surroundingWish} from './wishCoverage.js';
+import {km,pathProfile,routeApproach,routeStopPositions,surroundingWish} from './wishCoverage.js';
 
 // Multi-day trips may use incomplete data to locate a documented street.
 // Other trips retain the complete-classification requirement.
@@ -180,12 +180,14 @@ export function withShapingEvidence(original,trial,junction) {
 }
 
 // `waterWished` tells that this walk was meant to lead along the water.
-export function applySurroundings(facts,{forest=null,water=null,waterWished=false}) {
+export function applySurroundings(facts,{forest=null,water=null,waterWished=false,stretches=[]}) {
   const percent=share=>share>0&&share<=1?Math.round(100*share):0;
   if(facts&&waterWished&&water!==null&&water<0.05&&!facts.stops.some(s=>['lake','waterfall','swimming'].includes(s.category)))
     facts.open.push(facts.language==='de'?'Wasser (auf dieser Strecke liegt kaum kartiertes Wasser)':'water (hardly any mapped water lies along this route)');
   if(!facts||!percent(forest)&&!percent(water))return;
   if(percent(forest))facts.forestPercent=percent(forest);
+  const woods=stretches.filter(s=>s.kind==='forest').sort((a,b)=>(b.toMeters-b.fromMeters)-(a.toMeters-a.fromMeters))[0];
+  if(woods)facts.woods={from:km(facts.language,woods.fromMeters),to:km(facts.language,woods.toMeters)};
   if(percent(water))facts.waterPercent=percent(water);
   facts.unchecked=remainingUnchecked(facts.unchecked,forest,water);
   if(!facts.providers.includes('openstreetmap'))facts.providers.push('openstreetmap');

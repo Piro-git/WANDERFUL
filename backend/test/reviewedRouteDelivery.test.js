@@ -98,3 +98,43 @@ test('a malformed optional lookup during a revision still delivers the reviewed 
   assert.ok(result.limitations.includes(REVISION_UNFINISHED_LIMITATION));
   assert.deepEqual([seen.routes,seen.reviews],[1,1]);
 });
+
+const STRETCH={kind:'forest',fromMeters:1000,toMeters:3400};
+const withContext=deps=>({...deps,surroundings:async()=>({forest:0.4,water:null,stretches:[STRETCH]}),
+  highlightLookup:async(coordinates,{wide})=>wide?[{...place(9,'Bank am Hang','viewpoint',51.8205,10.659),origin:'archive'}]:[]});
+
+test('the route before a revision and the application route also tell woods and places along the way',async()=>{
+  const wide={...request,clientFeatures:['trail_highlights']},broken=async()=>({steps:[call('x','not_a_tool',{})]});
+  const before=await planDynamicResearch(wide,withContext(fixture({secondTurn:broken}).deps));
+  assert.ok(before.limitations.includes(REVISION_UNFINISHED_LIMITATION));
+  assert.deepEqual(before.stretches,[STRETCH]);assert.match(JSON.stringify(before.guide),/40 %/);
+  // An older app never asked for the parts.
+  assert.equal((await planDynamicResearch(request,withContext(fixture({secondTurn:broken}).deps))).stretches,undefined);
+  // A map that cannot be read leaves the route as it is.
+  const offline=await planDynamicResearch(wide,{...withContext(fixture({secondTurn:broken}).deps),surroundings:async()=>{throw Error('offline');}});
+  assert.equal(offline.accepted,true);assert.equal(offline.stretches,undefined);
+  const own=await planDynamicResearch(wide,{...withContext(fixture({secondTurn:broken}).deps),interact:async()=>({steps:[]}),applicationFallback:true});
+  assert.equal(own.plannerSource,'application_selection');assert.deepEqual(own.stretches,[STRETCH]);
+});
+
+test('a reviewed route without the wish gives way to a free loop that has it',async()=>{
+  const {DYNAMIC_LIMITS}=await import('../src/dynamicResearch/planner.js');
+  const near=place(3,'Kleine Fälle','waterfall',51.815,10.6);
+  // Both stops together retrace. The reviewer asks for the waterfall, and the correction uses the last route.
+  const run=async change=>{
+    const {seen,deps}=fixture({});
+    const measure=deps.route;
+    const result=await planDynamicResearch(request,{...deps,search:async()=>[peak,near],loopReturns:async()=>null,
+      interact:async()=>{seen.turns++;return {steps:[call('r'+seen.turns,'route_itinerary',{placeIds:seen.turns===1?[peak.id]:[near.id,peak.id]})]};},
+      route:async input=>{const measured=await measure(input);return input.places.length>1?{accepted:false,reasonCode:'excessive_backtracking',statistics:measured.statistics}:measured;},...change},
+      {limits:{...DYNAMIC_LIMITS,routes:3}});
+    return {seen,result};
+  };
+  const free=await run({applicationFallback:true,fallbackRoutes:2});
+  assert.deepEqual(free.result.places.map(p=>p.name),['Kleine Fälle']);assert.equal(free.result.plannerSource,'application_selection');
+  assert.deepEqual(free.result.wishCoverage.items.map(i=>[i.wish,i.status]),[['waterfall','on_route']]);
+  // Where routes cost money the reviewed route is delivered as before.
+  const paid=await run({applicationFallback:true});
+  assert.deepEqual(paid.result.places.map(p=>p.name),['Brocken']);assert.ok(paid.seen.routes<free.seen.routes);
+  assert.ok(paid.result.limitations.includes(REVISION_UNFINISHED_LIMITATION));
+});

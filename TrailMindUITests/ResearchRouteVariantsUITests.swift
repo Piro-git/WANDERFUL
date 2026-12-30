@@ -112,12 +112,8 @@ final class ResearchRouteVariantsUITests: XCTestCase {
             XCTAssertLessThan(notice.frame.maxY, firstAction, "The complete disclosure remains above the fixed actions")
         }
         if multiDay {
-            let toggle = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Highlights am Weg")).firstMatch
-            for _ in 0..<10 where !toggle.isHittable { detail.swipeUp() }
-            XCTAssertTrue(toggle.isHittable)
-            toggle.tap()
-            let highlight = app.buttons["Ridge overlook"]
-            for _ in 0..<4 where !highlight.isHittable { detail.swipeUp() }
+            let highlight = app.buttons["route.highlight.osm:node:9001"]
+            for _ in 0..<10 where !highlight.isHittable { detail.swipeUp() }
             XCTAssertTrue(highlight.isHittable)
             capture(app, "nearby-highlights-de")
             highlight.tap()

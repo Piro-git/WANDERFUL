@@ -217,3 +217,14 @@ test('route highlights use checked node tiles and skip private or discontinued r
   assert.deepEqual(found.map(p=>p.id),['osm:node:12']);
   assert.equal(found[0].source.version,2);
 });
+
+test('a client with trail highlights also gets described sights and ponds, never a victim\'s memorial',async()=>{
+  const {createHighlightLookup}=await import('../src/dynamicResearch/nearbyHighlights.js');
+  const named=(id,name,tags,more={})=>({...point(id,name),...more,tags:{name,...tags}});
+  const area={type:'way',lat:undefined,lon:undefined,center:{lat:51.8,lon:10.62}};
+  const {fetchImpl}=origin([named(21,'Old tower',{historic:'yes',man_made:'tower',wikidata:'Q1'}),named(22,'Pond',{natural:'water'},area),
+    named(23,'Resident',{historic:'memorial',wikidata:'Q2'}),named(24,'House',{historic:'house'}),named(25,'Inn',{amenity:'restaurant'})]);
+  const lookup=createHighlightLookup({base,fetchImpl,now:()=>now}),line=[[10.61,51.8],[10.63,51.8]];
+  assert.deepEqual((await lookup(line,{wide:true})).map(p=>[p.name,p.category]).sort(),[['Inn','food'],['Old tower','landmark'],['Pond','lake']]);
+  assert.deepEqual(await lookup(line),[]);
+});

@@ -3,7 +3,7 @@ import {highlightSequences} from './highlightSequences.js';
 import {withoutAssumedLength} from './loopLength.js';
 import {COMFORT,comfortableEffort,comfortableReach,committedStops,fewestStops,openTripLength,outline,shorterTrip,tripEffort} from './tripComfort.js';
 import {hikingOverlap,retraceProbes,retraceDetour} from './hikingRetrace.js';
-import {highlightLimit,nearbyHighlights} from './nearbyHighlights.js';
+import {highlightLimit,nearbyHighlights,showsTrailHighlights} from './nearbyHighlights.js';
 import {knownLanguages} from './knownHighlights.js';
 import {hikingTrip,tripDiscovery,corridorOptions,stopLimit,tripReachMeters,PATH_WINDING} from './hikingTrip.js';
 import {mappedAccessModelContext} from './modelAccessView.js';
@@ -30,7 +30,7 @@ import {boundsFor,containsBounds,evaluateConditions,mergeConditionSnapshots} fro
 import {reconcileRouteEvidence} from './evidence.js';
 import {validateWebResearchEnvelope} from './webResearch.js';
 import {validCoordinate,distanceMeters,safeLabel,PLACE_SEARCH_KINDS,PLACE_LIMITS} from './places.js';
-import {applicationItineraries,APPLICATION_SELECTION_LIMITATION} from './applicationSelection.js';
+import {applicationItineraries,nearbyLoopStop,APPLICATION_SELECTION_LIMITATION} from './applicationSelection.js';
 import {explainOmittedHighlights,includeNamedStops,matchesName,namedHikingStops} from './hikingHighlights.js';
 import {WATERFALL_APPROACH_KIND,waterfallApproachOffset} from './waterfallApproach.js';
 
@@ -961,6 +961,33 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     try{return nearbyHighlights(request,trip?.days,measured,stops,[...places.values(),...additionalHighlights],failedPlaces);}
     catch{return {};} // Optional map context cannot invalidate a measured plan.
   };
+  // Named places, woods and water along the delivered line. Optional map context:
+  // whatever cannot be read in time is left out, for every kind of answer.
+  const readHighlights=async(measured,selected)=>{
+    if(!deps.highlightLookup||deps.callBudget||request.intent.activityType!=='hiking'||
+      !measured.path?.points?.coordinates||counts.toolCalls>=limits.toolCalls||
+      now()+PLANNING_TIME.responseReserveMs+1200>=deadlineAt||
+      selected.length>=highlightLimit(measured.statistics.distanceMeters,trip?.days))return;
+    reserve('toolCalls');
+    try {
+      const extra=await perform(signal=>deps.highlightLookup(measured.path.points.coordinates,{signal,wide:showsTrailHighlights(request)}),'evidence',1000);
+      if(Array.isArray(extra))additionalHighlights=extra.filter(p=>p&&!places.has(p.id));
+    } catch {active();}
+  };
+  const readSurroundings=async measured=>{
+    const around=deps.surroundings&&measured.path?.points?.coordinates
+      ?await perform(signal=>deps.surroundings(measured.path,{signal}),'evidence',1500).catch(()=>null):null;
+    active();
+    return around;
+  };
+  const tellSurroundings=(facts,around,forestShare=null)=>{
+    // Unasked, a share is worth telling from a tenth of the way on.
+    const wish=loopWish(request),worth=(share,asked)=>share>=(asked?0:0.1)?share:null;
+    const forest=worth(around?.forest??forestShare,forestRequested),water=worth(around?.water,wish.water);
+    applySurroundings(facts,{forest,water,waterWished:wish.water&&!wish.habit,stretches:around?.stretches});
+    return {forestShare:forest,waterShare:water};
+  };
+  const stretchesOf=around=>showsTrailHighlights(request)&&around?.stretches?.length?{stretches:around.stretches}:{};
   const publicVariants=(primary,items)=>{
     if(!items.length)return null;
     const labels=variantLabels(primary.statistics,items.map(i=>i.measured.statistics),request.intent.targetDistanceKm);
@@ -989,10 +1016,11 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
   // A revision the reviewer asked for may not finish: the deadline, a budget or a
   // malformed model turn ends planning first. The itinerary it would have replaced
   // was already measured, checked against conditions and reviewed, so it is
-  // delivered as a partial match instead of an error. No provider is called here.
+  // delivered as a partial match instead of an error. No provider is called here;
+  // only the map context of the line is read when there is time.
   // Caller cancellation, a reviewer rejection, a grown set of required places and
   // an official restriction are never worked around.
-  const deliverReviewedCandidate=error=>{
+  const deliverReviewedCandidate=async error=>{
     const c=reviewedCandidate;
     if(!c||pendingRequiredCalls.size||signal?.aborted||error?.code==='request_cancelled'||error?.code==='active_official_restriction'||
       diagnosticRoute?.reasonCode==='quality_rejected')return null;
@@ -1007,17 +1035,21 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       return {...place,...(place.access?{access}:{}),photo:completedMedia.get(place.id)?.photo??null};});
     const guideFacts=buildGuideFacts({request,coverage:coverage,path:c.measured.path,statistics:c.measured.statistics,selectedPlaces:sourcedPlaces,
       places:[...places.values()],localConditions,placeEvidence});
+    let around=null;
+    if(!controller.signal.aborted)try{await readHighlights(c.measured,c.selected);around=await readSurroundings(c.measured);}catch{/* the route stands without it */}
+    if(signal?.aborted)return null;
+    const shares=tellSurroundings(guideFacts,around);
     const told=finalGuide(guideFacts,null,c.selected,coverage,c.measured);
-    return {...c.measured,...highlightsFor(c.measured,sourcedPlaces),routeId:c.routeId,places:sourcedPlaces,localConditions,
+    return {...c.measured,...highlightsFor(c.measured,sourcedPlaces),...stretchesOf(around),routeId:c.routeId,places:sourcedPlaces,localConditions,
       limitations:[...routeLimitations(c.measured),REVISION_UNFINISHED_LIMITATION],
       // The reviewer did not accept this itinerary as complete.
-      qualityReview:publicQualityReview({...c.qualityReview,decision:'partial'},{statistics:c.measured.statistics,coverage:coverage,request,guide:told?.guide??null}),
+      qualityReview:publicQualityReview({...c.qualityReview,decision:'partial'},{statistics:c.measured.statistics,coverage:coverage,request,...shares,guide:told?.guide??null}),
       ...(told?{guide:told.guide}:{}),wishCoverage:publicWishCoverage(coverage),
       ...publicWeb(c.finalWeb),plannerSource:c.measured.junctionLoop?'application_selection':'gemini_tools',counts:{...counts}};
   };
   const fallbackEligible=error=>{
     if(deps.applicationFallback!==true||pendingRequiredCalls.size)return false;
-    if(controller.signal.aborted||!places.size||!conditionSnapshot||counts.routes>=limits.routes)return false;
+    if(controller.signal.aborted||!places.size||!conditionSnapshot||counts.routes>=limits.routes+(deps.fallbackRoutes??0))return false;
     if(error instanceof PlanningCallLimitError)return false;
     if(request.researchMode==='web_and_map'&&!webResearch&&!initialWebFailure)return false;
     if(['required_place_unresolved','required_place_omitted','required_place_unreachable','loop_circuit_unavailable'].includes(error?.privatePlannerReason))return false;
@@ -1045,8 +1077,12 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     const flexible=multiDay&&!request.intent.targetDistanceKm&&!request.preferences?.targetDurationMinutes&&
       !request.constraints?.maximumDurationMinutes&&!request.understanding?.namedTrails?.length;
     const preferred=flexible?sequences()[0]:null;
-    const proposals=preferred?[preferred,...usual.filter(ids=>JSON.stringify(ids)!==JSON.stringify(preferred))].slice(0,2):usual;
+    const nearby=deps.loopReturns&&footLoop?nearbyLoopStop({request,places:[...places.values()],failedPlaces,requiredPlaceIds,attemptedKeys:routeKeys}):null;
+    const first=preferred??(nearby?[nearby]:null);
+    const proposals=first?[first,...usual.filter(ids=>JSON.stringify(ids)!==JSON.stringify(first))].slice(0,2):usual;
     for(const ids of proposals) {
+      // The model may have used every route. Where another one costs nothing, each proposal gets its own.
+      if(deps.fallbackRoutes)limits={...limits,routes:Math.max(limits.routes,counts.routes+deps.fallbackRoutes)};
       if(counts.routes>=limits.routes)break;
       routeKeys.add(JSON.stringify(ids));
       let {measured,selected}=await measureWishRepair(ids,{reserveCandidate,onCandidate:()=>{}});
@@ -1065,13 +1101,15 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       if(refreshed.blockingNoticeIds.length)continue;
       const guideFacts=buildGuideFacts({request,coverage,geometryProvider:measured.geometryProvider,path:measured.path,statistics:measured.statistics,selectedPlaces:sourcedPlaces,
         places:[...places.values()],localConditions:refreshed,placeEvidence});
+      await readHighlights(measured,selected);
+      const around=await readSurroundings(measured),shares=tellSurroundings(guideFacts,around);
       const told=finalGuide(guideFacts,null,selected,coverage,measured);
       const km=(measured.statistics.distanceMeters/1000).toFixed(1),target=request.intent.targetDistanceKm;
-      return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,...towns,
+      return {...measured,...highlightsFor(measured,sourcedPlaces),...stretchesOf(around),routeId,places:sourcedPlaces,localConditions:refreshed,...towns,
         limitations:[...routeLimitations(measured),APPLICATION_SELECTION_LIMITATION],
         explanation:'Wanderful selected and ordered sourced places because the planning assistant could not finish. '+
           (target==null?`${routingName(measured.geometryProvider)} calculated the route.`:`${routingName(measured.geometryProvider)} measured ${km} km against your requested ${target} km.`),
-        ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(null,{statistics:measured.statistics,coverage,request,guide:told?.guide??null})}:{}),
+        ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(null,{statistics:measured.statistics,coverage,request,...shares,guide:told?.guide??null})}:{}),
         ...(told?{guide:told.guide}:{}),
         wishCoverage:publicWishCoverage(coverage),
         ...publicWeb(finalWeb),plannerSource:'application_selection',counts:{...counts}};
@@ -1712,16 +1750,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               if(mediaResult.error)throw mediaResult.error;
               const sourcedPlaces=mediaResult.value;
               const options=variantRun?await variantRun:null;
-              if(deps.highlightLookup&&!deps.callBudget&&request.intent.activityType==='hiking'&&
-                measured.path?.points?.coordinates&&counts.toolCalls<limits.toolCalls&&
-                now()+PLANNING_TIME.responseReserveMs+1200<deadlineAt&&
-                selected.length<highlightLimit(measured.statistics.distanceMeters,trip?.days)) {
-                reserve('toolCalls');
-                try {
-                  const extra=await perform(signal=>deps.highlightLookup(measured.path.points.coordinates,{signal}),'evidence',1000);
-                  if(Array.isArray(extra))additionalHighlights=extra.filter(p=>p&&!places.has(p.id));
-                } catch {active();}
-              }
+              await readHighlights(measured,selected);
               const variants=options?publicVariants(measured,options):null;
               active();
               const refreshed=measured.path?.points?.coordinates?conditionsForRoute(measured.path.points.coordinates,selected):localConditions;
@@ -1730,13 +1759,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               // reword it; any failure, timeout or doubt keeps the application text.
               const guideFacts=buildGuideFacts({request,coverage,geometryProvider:measured.geometryProvider,path:measured.path,statistics:measured.statistics,selectedPlaces:sourcedPlaces,
                 places:[...places.values()],localConditions:refreshed,placeEvidence});
-              // Unasked, a share is worth telling from a tenth of the way on.
-              const around=deps.surroundings&&measured.path?.points?.coordinates
-                ?await perform(signal=>deps.surroundings(measured.path,{signal}),'evidence',1500).catch(()=>null):null;
-              active();
-              const worth=(share,asked)=>share>=(asked?0:0.1)?share:null;
-              const surroundings={forest:worth(around?.forest??hike.forestShare,forestRequested),water:worth(around?.water,wish.water)};
-              applySurroundings(guideFacts,{...surroundings,waterWished:wish.water&&!wish.habit});
+              const around=await readSurroundings(measured),shares=tellSurroundings(guideFacts,around,hike.forestShare);
               let narration=null;
               if(guideFacts&&typeof deps.narrateGuide==='function'&&!deps.callBudget&&deadlineAt-now()>GUIDE_LIMITS.narrationReserveMs) {
                 at('planner_guide_story',call.name);
@@ -1756,8 +1779,9 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               }
               const told=finalGuide(guideFacts,narration,selected,coverage,measured),towns=await townsRun;
               active();
-              return {...measured,...highlightsFor(measured,sourcedPlaces),routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),...towns,
-                ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,forestShare:surroundings.forest,waterShare:surroundings.water,guide:told?.guide??null})}:{}),
+              return {...measured,...highlightsFor(measured,sourcedPlaces),...stretchesOf(around),
+                routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),...towns,
+                ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,...shares,guide:told?.guide??null})}:{}),
                 ...(told?{guide:told.guide}:{}),
                 wishCoverage:publicWishCoverage(coverage),
                 ...publicWeb(finalWeb),
@@ -1829,8 +1853,16 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     fail('research_budget_exhausted');
   } catch(error) {
     let delivered=null;
-    try{delivered=deliverReviewedCandidate(error);}catch{/* The original failure is reported below. */}
-    if(delivered){qualityFallback='revision_unfinished_previous_route';return delivered;}
+    try{delivered=await deliverReviewedCandidate(error);}catch{/* The original failure is reported below. */}
+    // The reviewer asked for a better match and there was no route left for it. Where routes are
+    // free, a loop past a wished place near the start may still answer more of the request.
+    const met=answer=>(answer?.wishCoverage?.items??[]).filter(item=>item.status==='on_route').length;
+    if(delivered&&deps.fallbackRoutes&&footLoop&&met(delivered)<delivered.wishCoverage?.items?.length&&fallbackEligible(error)) {
+      let closer=null;
+      try{closer=await applicationFallback();}catch{/* The reviewed route stands. */}
+      if(met(closer)>met(delivered)&&!controller.signal.aborted)return closer;
+    }
+    if(delivered&&!signal?.aborted){qualityFallback='revision_unfinished_previous_route';return delivered;}
     if(fallbackEligible(error)) {
       let rescued=null;
       try{rescued=await applicationFallback();}catch{/* The original failure is reported below. */}

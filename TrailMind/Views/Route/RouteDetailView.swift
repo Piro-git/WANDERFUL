@@ -289,7 +289,7 @@ struct RouteDetailView: View {
     private let offersTerrainPreview: Bool
     private let photoService: RouteCardStopPhotoService
     private let elevationLandmarks: RouteDetailInsights.ElevationLandmarks?
-    private let trailStops: [RouteDetailInsights.TrailStop]
+    private let trailStations: [RouteDetailInsights.TrailStation]
     private let stages: [HikingStage]
 
     init(
@@ -311,7 +311,7 @@ struct RouteDetailView: View {
         qualityPresentation = HikingRouteQualityEngine().presentation(for: route)
         offersTerrainPreview = RouteFlyoverPlan(path: RouteThumbnailService.shared.geometry(for: route).mapPoints) != nil
         elevationLandmarks = RouteDetailInsights.elevationLandmarks(path: route.path)
-        trailStops = RouteDetailInsights.trailStops(on: route)
+        trailStations = RouteDetailInsights.trailStations(on: route)
         if let days = route.hikingDayCount {
             let stays = route.routeStays
             stages = HikingStage.plan(path: route.path, days: days,
@@ -407,7 +407,8 @@ struct RouteDetailView: View {
             if opensTerrainAfterMap { opensTerrainAfterMap = false; showsTerrainPreview = true }
         }) { selection in
             NavigationStack {
-                MapPreviewView(route: route, focusedStopID: selection.focusedStopID, focusedStage: selection.stage, offersTrailLayer: true)
+                MapPreviewView(route: route, focusedStopID: selection.focusedStopID, focusedStage: selection.stage,
+                               focusedPart: selection.part, offersTrailLayer: true)
                     .ignoresSafeArea(edges: .bottom)
                     .overlay(alignment: .bottomTrailing) {
                         if offersTerrainPreview {
@@ -607,43 +608,23 @@ struct RouteDetailView: View {
                     RouteWishBadgesView(badges: badges, copy: copy)
                 }
             }
-            if !trailStops.isEmpty {
+            if !trailStations.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     ValleySectionTitle(title: copy.text("Along the way", "Unterwegs"),
                                        trailing: copy.text("Map", "Karte"),
                                        trailingAction: { routeMapSelection = RouteMapSelection(focusedStopID: nil) })
-                    RouteTrailView(route: route, stops: trailStops, copy: copy, photoService: photoService) { stop in
-                        routeMapSelection = RouteMapSelection(focusedStopID: stop.opensMap ? stop.id : nil)
+                    RouteTrailView(route: route, stations: trailStations, copy: copy, photoService: photoService) { station in
+                        routeMapSelection = switch station {
+                        case let .stop(stop): RouteMapSelection(focusedStopID: stop.opensMap ? stop.id : nil)
+                        case let .highlight(.place(place, _, _)): RouteMapSelection(focusedStopID: place.id)
+                        case let .highlight(.stretch(stretch)):
+                            RouteMapSelection(part: RouteDetailInsights.range(of: stretch, on: route.path), focusedStopID: nil)
+                        }
                     }
                 }
             }
-            if !route.nearbyHighlights.isEmpty {
-                DisclosureGroup {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(copy.text("Within 50 m of the route. Access is unconfirmed.",
-                                       "Bis zu 50 m von der Route entfernt. Zugang ungeprüft."))
-                            .font(.subheadline).foregroundStyle(.white.opacity(0.9))
-                        ForEach(route.nearbyHighlights) { place in
-                            Button {
-                                routeMapSelection = RouteMapSelection(focusedStopID: place.id)
-                            } label: {
-                                Label(place.name, systemImage: "mappin.and.ellipse")
-                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            }
-                            .accessibilityHint(copy.text("Show on map", "Auf Karte anzeigen"))
-                        }
-                        if let url = URL(string: "https://www.openstreetmap.org/copyright") {
-                            Link("© OpenStreetMap contributors", destination: url).frame(minHeight: 44)
-                        }
-                        if route.nearbyHighlights.contains(where: { $0.source.isGeoapify }),
-                           let url = URL(string: "https://www.geoapify.com/") {
-                            Link("Powered by Geoapify", destination: url).frame(minHeight: 44)
-                        }
-                    }.padding(.top, 8)
-                } label: {
-                    Text(copy.text("Nearby highlights", "Highlights am Weg") + " (\(route.nearbyHighlights.count))")
-                        .font(.headline).frame(minHeight: 44)
-                }.foregroundStyle(.white).tint(.white)
+            if let characteristics = route.verifiedCharacteristics {
+                RouteGroundView(characteristics: characteristics, copy: copy)
             }
             if let count = route.hikingDayCount {
                 HikingStageList(stages: stages, count: count, copy: copy) { stage in
@@ -1943,6 +1924,7 @@ struct RouteStatsRow: View {
 
 private struct RouteMapSelection: Identifiable {
     var stage: HikingStage? = nil
+    var part: ClosedRange<Int>? = nil
     let id = UUID()
     let focusedStopID: String?
 }

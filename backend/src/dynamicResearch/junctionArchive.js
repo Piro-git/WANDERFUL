@@ -14,15 +14,17 @@ const names={index:'places.json',schema:2,scale:8,caches:new WeakMap()};
 const woods={index:'woods.json',schema:3,scale:20,caches:new WeakMap(),gap:65536,decode:(raw,id)=>({id,raw})};
 // Points beside rivers, streams, canals, lakes and the coast, in the same bitmap.
 const waterside={index:'water.json',schema:7,scale:20,caches:new WeakMap(),gap:65536,decode:(raw,id)=>({id,raw})};
-// Schema 6 adds how much of each connection runs beside water.
-const walks={index:'walks.json',schema:[5,6],scale:20,caches:new WeakMap(),gap:65536,decode:raw=>walkTile(raw)};
+// Schema 6 adds how much of each connection runs beside water, schema 8 how much
+// beside a road with traffic.
+const walks={index:'walks.json',schema:[5,6,8],scale:20,caches:new WeakMap(),gap:65536,decode:raw=>walkTile(raw)};
 const catalogs=new WeakMap();
 
 // Columns written by graph_tiles in scripts/osm-junctions/build_terrain.py.
 function walkTile(raw) {
   const nodes=raw.length<8?0:raw.readUInt32LE(0),edges=raw.length<8?0:raw.readUInt32LE(4);
-  const water=raw.length===8+nodes*16+edges*16;
-  if(!water&&raw.length!==8+nodes*16+edges*15)unavailable();
+  // Newer tiles end with the waterside share, then the roadside share.
+  const shares=[0,1,2].find(k=>raw.length===8+nodes*16+edges*(15+k));
+  if(shares===undefined)unavailable();
   let at=8;
   const column=(count,size,read)=>{
     const start=at;
@@ -32,7 +34,7 @@ function walkTile(raw) {
   const table=(count,columns)=>Array.from({length:count},(_,i)=>columns.map(c=>c(i)));
   const node=[column(nodes,8,'readDoubleLE'),column(nodes,4,'readUInt32LE'),column(nodes,4,'readUInt32LE')];
   const edge=[column(edges,4,'readUInt32LE'),column(edges,4,'readUInt32LE'),column(edges,2,'readUInt16LE'),
-    column(edges,1,'readUInt8'),column(edges,2,'readUInt16LE'),column(edges,2,'readUInt16LE'),...(water?[column(edges,1,'readUInt8')]:[])];
+    column(edges,1,'readUInt8'),column(edges,2,'readUInt16LE'),column(edges,2,'readUInt16LE'),...Array.from({length:shares},()=>column(edges,1,'readUInt8'))];
   return {nodes:table(nodes,node),edges:table(edges,edge).map(([a,b,meters,way,...rest])=>[a,b,meters,Math.floor(way/10),way%10,...rest])};
 }
 

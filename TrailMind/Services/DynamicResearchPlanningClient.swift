@@ -495,7 +495,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             body["clientFeatures"] = features
         } else if request.activityType == .hiking {
             // A hike over several days may come back with up to six places instead of three.
-            var features = ["hiking_providers"]
+            var features = ["hiking_providers", "trail_highlights"]
             if request.routeType == .multiDay { features.append("six_trip_stops") }
             if acceptsOpenLoopLength(request, context: context) { features.append("open_loop_length") }
             if acceptsOpenStart(request, context: context) { features.append("open_start") }
@@ -796,6 +796,10 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             }
             route.nearbyHighlights = checkedHighlights(candidates, on: route, now: now, requireFresh: true)
         }
+        if request.activityType == .hiking, let raw = result["stretches"] as? [Any],
+           let stretches = try? JSONDecoder().decode([RouteStretch].self, from: JSONSerialization.data(withJSONObject: raw)) {
+            route.stretches = RouteStretch.checked(stretches, routeMeters: route.distanceKilometers * 1_000)
+        }
         if let raw = result["wishCoverage"] as? [String: Any],
            let coverage = try? JSONDecoder().decode(RouteWishCoverage.self, from: JSONSerialization.data(withJSONObject: raw)),
            coverage.validate(routeDistanceMeters: route.distanceKilometers * 1_000, stopIDs: Set(stops.map(\.id))) {
@@ -851,17 +855,16 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
                                   now: Date, requireFresh: Bool) -> [DynamicResearchStop] {
         guard route.activity == .hiking, candidates.count <= 28 else { return [] }
         var seen = Set(route.dynamicResearchStops.map(\.id))
-        var previous = 0.0
         var result: [DynamicResearchStop] = []
         for place in candidates {
-            guard seen.count < 28, !seen.contains(place.id), place.id.hasPrefix("osm:node:"),
+            guard seen.count < 28, !seen.contains(place.id),
+                  ["osm:node:", "osm:way:", "osm:relation:"].contains(where: place.id.hasPrefix),
                   place.access == nil, place.photo == nil, place.bikeApproach == nil,
                   PlanningEvidenceDate.validLabel(place.name, maximum: 180),
-                  ["viewpoint", "peak", "rock", "waterfall", "castle", "gorge", "lake", "landmark", "cave"].contains(place.category),
+                  ["viewpoint", "peak", "rock", "waterfall", "castle", "gorge", "lake", "landmark", "cave",
+                   "hut", "spring", "food"].contains(place.category),
                   place.hasValidSource(at: now, requireFresh: requireFresh),
-                  let position = RouteStopGeometry.firstPosition(of: place.coordinate, on: route.path,
-                      after: previous, maximumDistanceMeters: 50) else { continue }
-            previous = position
+                  RouteDetailInsights.nearestPoint(to: place.coordinate, on: route.path) != nil else { continue }
             seen.insert(place.id)
             result.append(place)
         }

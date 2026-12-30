@@ -545,6 +545,8 @@ struct MapPreviewView: View {
     let route: TrailRoute
     var focusedStopID: String? = nil
     var focusedStage: HikingStage? = nil
+    /// A part of the path to bring forward, without calling it a stage.
+    var focusedPart: ClosedRange<Int>? = nil
     var offersTrailLayer = false
     @State private var showsTrails = true
     var interactionModes: MapInteractionModes = [.pan, .zoom]
@@ -558,6 +560,9 @@ struct MapPreviewView: View {
         route.nearbyHighlights.first { $0.id == focusedStopID }
     }
     private var isGerman: Bool { languageController.language == .german }
+    private var emphasizedPart: ClosedRange<Int>? {
+        (focusedStage?.range ?? focusedPart).flatMap { route.path.indices.contains($0.upperBound) ? $0 : nil }
+    }
 
     var body: some View {
         let geometry = RouteThumbnailService.shared.geometry(for: route)
@@ -571,11 +576,13 @@ struct MapPreviewView: View {
                     }
                 }
                 MapPolyline(coordinates: coordinates)
-                    .stroke(theme.forest.opacity(focusedStage == nil ? 1 : 0.3), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                    .stroke(theme.forest.opacity(emphasizedPart == nil ? 1 : 0.3), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                if let part = emphasizedPart {
+                    MapPolyline(coordinates: route.path[part].map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) })
+                        .stroke(theme.forest, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                }
                 if let stage = focusedStage {
                     let points = route.path[stage.range].map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-                    MapPolyline(coordinates: points)
-                        .stroke(theme.forest, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
                     if stage.range.lowerBound > 0, let first = points.first {
                         Marker(isGerman ? "Etappenstart" : "Stage start", systemImage: "figure.hiking", coordinate: first).tint(theme.brandFill)
                     }
@@ -665,8 +672,8 @@ struct MapPreviewView: View {
             .task(id: focusedStopID) {
                 selectedStopID = focusedStopID
                 mapSelectionID = focusedStopID
-                if let stage = focusedStage {
-                    let bounds = RouteThumbnailService.coordinateBounds(for: Array(route.path[stage.range]))
+                if let part = emphasizedPart {
+                    let bounds = RouteThumbnailService.coordinateBounds(for: Array(route.path[part]))
                     position = .region(DefaultMapService.region(for: bounds))
                 } else if let highlight = focusedHighlight {
                     position = .region(MKCoordinateRegion(center: .init(latitude: highlight.coordinate.latitude, longitude: highlight.coordinate.longitude),
