@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Buddy anpassen</title>
+<style>
+body{margin:0;font-family:ui-rounded,"SF Pro Rounded",var(--font-sans,system-ui),system-ui,sans-serif;color:var(--foreground,#1f2b25)}
+*{box-sizing:border-box}svg{display:block;width:100%;height:100%}button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.wrap{display:grid;grid-template-columns:minmax(0,390px) minmax(0,1fr);gap:28px;align-items:start}
+.phone{--ink:#1f2b25;color:var(--ink);background:linear-gradient(#c4e8db,#e2f3ea 60%);border-radius:38px;padding:18px 20px 22px;display:grid;gap:12px}
+.bar{display:flex;align-items:center;gap:10px}
+.back{width:44px;height:44px;flex:none;border-radius:50%;border:1.8px solid var(--ink);background:#fbf9f3;display:grid;place-items:center}
+.back svg{width:20px;height:20px}
+.trail{position:relative;flex:1;height:26px}
+.trail i{position:absolute;left:0;right:14px;top:8px;height:10px;border-radius:5px;border:1.5px solid rgba(31,43,37,.65);background:#f4f1e6}
+.trail i+i{right:auto;width:52%;background:linear-gradient(90deg,#7dbb6a,#2f6e4c);border-color:var(--ink)}
+.trail b{position:absolute;left:calc(52% - 13px);top:0;width:26px;height:26px;border-radius:50%;border:1.8px solid var(--ink);background:#ffd66b;padding:2px 3px 3px}
+.trail svg.flag{position:absolute;right:0;top:-2px;width:13px;height:18px}
+.pill{justify-self:start;display:flex;gap:7px;align-items:center;font-size:12px;font-weight:800;letter-spacing:.08em;color:#2f6e4c;background:#f4f1e6;border:1.2px solid rgba(31,43,37,.28);border-radius:20px;padding:4px 11px}
+.pill:before{content:"";width:8px;height:8px;border-radius:50%;background:#e0703f;border:1px solid var(--ink)}
+h1{font-size:27px;line-height:1.12;font-weight:800;letter-spacing:-.01em;margin:0}
+.phone p{margin:-4px 0 0;font-size:15px;line-height:1.35;color:#46534c}
+.stage{position:relative;height:236px;border-radius:26px;border:1.8px solid var(--ink);box-shadow:0 3px 0 rgba(31,43,37,.16);overflow:hidden;background:#dcefe8}
+.stage>svg.bg{position:absolute;inset:0}
+.stage .me{position:absolute;left:50%;bottom:8px;width:206px;height:216px;margin-left:-100px}
+.stage .me.hop{animation:hop .42s cubic-bezier(.3,1.5,.5,1)}
+.dice{position:absolute;right:10px;top:10px;width:46px;height:46px;border-radius:50%;border:1.8px solid var(--ink);background:#ffd66b;box-shadow:0 2.5px 0 var(--ink);padding:10px}
+.dice:active{transform:translateY(2px);box-shadow:0 .5px 0 var(--ink)}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);background:#fbf9f3;border:1.6px solid var(--ink);border-radius:23px;padding:3px}
+.tabs button{border:0;background:none;border-radius:19px;height:40px;padding:0;font-size:13px;font-weight:700;letter-spacing:-.01em}
+.tabs button[aria-selected=true]{background:#ffd66b;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.opts{height:296px;display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr}
+.opts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.o{position:relative;border:1.5px solid rgba(31,43,37,.68);background:#fbf9f3;border-radius:16px;padding:4px 3px 5px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:2px;min-width:0;transition:transform .12s}
+.o:active{transform:scale(.97)}
+.o span{font-size:11.5px;font-weight:700;line-height:1.2;text-align:center;letter-spacing:-.01em}
+.o[aria-checked=true]{background:#fff2c9;border:2.4px solid var(--ink);padding:3.1px 2.1px 4.1px}
+.o[aria-checked=true]:after{content:"";position:absolute;right:-5px;top:-5px;width:22px;height:22px;border-radius:50%;border:1.8px solid var(--ink);background:#ffd66b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.4l3.4 3.4L15 6.6' fill='none' stroke='%231f2b25' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100%}
+.go{height:58px;border-radius:29px;border:2px solid var(--ink);background:#ffd66b;box-shadow:0 3.5px 0 var(--ink);font-size:17px;font-weight:800;display:flex;justify-content:space-between;align-items:center;padding:0 22px;margin-top:2px}
+.go:active{transform:translateY(3px);box-shadow:0 .5px 0 var(--ink)}.go svg{width:22px;height:22px}
+:focus-visible{outline:3px solid #3e98b3;outline-offset:2px}
+.side h2{font-size:18px;font-weight:800;margin:4px 0 4px}.side>p{margin:0 0 16px;font-size:14px;line-height:1.45;color:var(--muted-foreground,#56645c)}
+.poses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.side h2.small{margin-top:26px}.sizes{display:flex;align-items:center;gap:16px;margin-top:10px}.sizes div{flex:none;border-radius:50%;background:#e2f3ea;overflow:hidden}
+figure{margin:0}.tile{background:#e2f3ea;border-radius:20px;padding:8px;aspect-ratio:200/214}figcaption{font-size:13px;font-weight:600;padding:6px 4px 0}
+.stage .eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.6s infinite}
+.stage .arm{transform-origin:42px 143px;animation:wave 4s ease-in-out infinite}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+@keyframes wave{0%,45%,100%{transform:rotate(0)}8%,24%{transform:rotate(-6deg)}16%,32%{transform:rotate(9deg)}}
+@keyframes hop{0%{transform:scale(1.04,.94)}45%{transform:translateY(-10px) scale(.98,1.03)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.stage .eyes,.stage .arm,.stage .me.hop{animation:none}.o,.dice,.go{transition:none}}
+@media(max-width:680px){.wrap{grid-template-columns:minmax(0,1fr)}.phone{max-width:400px;width:100%;margin:auto;padding:16px 14px 20px;border-radius:32px}}
+</style></head><body><div class="wrap">
+<section class="phone" aria-label="Onboarding-Schritt">
+ <div class="bar"><button class="back" aria-label="Zurück"><svg viewBox="0 0 20 20"><path d="M12.5 4L6.5 10l6 6" fill="none" stroke="#1f2b25" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <div class="trail" aria-hidden="true"><i></i><i></i><b id="mini"></b><svg class="flag" viewBox="0 0 13 18"><path d="M2 17V1" stroke="#1f2b25" stroke-width="1.8" stroke-linecap="round"/><path d="M2 1.4L12 5 2 9z" fill="#e0703f" stroke="#1f2b25" stroke-width="1.2" stroke-linejoin="round"/></svg></div></div>
+ <div class="pill">DEIN BUDDY</div>
+ <h1>Such dir deinen Buddy aus</h1>
+ <p>Nimm einen fertigen Look oder misch selbst.</p>
+ <div class="stage"><svg class="bg" viewBox="0 0 350 236" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="46" cy="46" r="18" fill="#ffd66b" stroke="#1f2b25" stroke-width="1.8"/><path d="M-10 206L62 104l44 48 66-84 78 92 48-48 74 82v60H-10Z" fill="#a6d3bd" stroke="#1f2b25" stroke-width="1.8" stroke-linejoin="round"/><path d="M-10 202q185-30 370 0v50H-10Z" fill="#5c9e7b" stroke="#1f2b25" stroke-width="1.8"/></svg>
+  <div class="me" id="me" role="img"></div>
+  <button class="dice" id="dice" aria-label="Zufälliger Look"><svg viewBox="0 0 24 24" fill="none" stroke="#1f2b25" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.8 0 3-1.3 4-3M14 9.8C15 8.200 16 7 17.500 7H21M18.500 4.200L21.300 7l-2.800 2.800M18.500 14.200l2.800 2.800-2.800 2.800"/></svg></button></div>
+ <div class="tabs" role="tablist" id="tabs"></div>
+ <div class="opts" role="radiogroup" id="opts"></div>
+ <button class="go">Weiter<svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 11h15M12 4.500L18.500 11 12 17.500" fill="none" stroke="#1f2b25" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</section>
+<section class="side"><h2>So begleitet er dich danach</h2><p>Deine Auswahl gilt für jede Pose. Probier etwas aus, und alle Bilder ändern sich mit.</p><div class="poses" id="poses"></div><h2 class="small">Und als kleines Profilbild</h2><div class="sizes" id="sizes"></div></section>
+</div>
+<script>
+const D=/*DATA*/null, BOX="-8 -12 214 224.7", base=D.colors.meadow;
+const TABS=[["looks","Looks"],["color","Farbe"],["head","Kopf"],["outfit","Outfit"],["friend","Begleiter"]];
+let me={color:"meadow",head:"scout-hat",outfit:"neckerchief",friend:"bird"}, tab="looks";
+const $=id=>document.getElementById(id);
+const dye=(s,c)=>base.reduce((t,hex,i)=>t.replaceAll(hex,D.colors[c][i]),s);
+const svg=(s,box=BOX)=>`<svg viewBox="${box}" aria-hidden="true">${s}</svg>`;
+function draw(m,pose="wave",box){const p=D.poses[pose];return svg(dye(p.back+`<g transform="${p.t}">${p.body}${D.outfits[m.outfit]||""}${D.heads[m.head]||""}</g>`+p.front+(p.friend[m.friend]||""),m.color),box)}
+const top_=(m,box)=>svg(dye(`<g transform="rotate(-2.5 100 176)">${D.poses.wave.body}${D.outfits[m.outfit]||""}${D.heads[m.head]||""}</g>`,m.color),box);
+const look=k=>{const [color,head,outfit,friend]=D.looks[k];return{color,head:head||"",outfit:outfit||"",friend:friend||""}};
+const same=(a,b)=>["color","head","outfit","friend"].every(k=>a[k]===b[k]);
+const none='<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="14" fill="none" stroke="#56645c" stroke-width="3"/><path d="M20 40L40 20" stroke="#56645c" stroke-width="3" stroke-linecap="round"/></svg>';
+function thumb(t,k){
+ if(t==="looks")return top_(look(k),"9 -9 180 189");
+ if(t==="color")return top_({color:k,head:"",outfit:""},"16 4 168 178");
+ if(t==="head")return top_({...me,head:k,outfit:""},"14 -11 170 124");
+ if(t==="outfit")return top_({...me,head:"",outfit:k},"4 62 192 122");
+ if(!k)return none;
+ return svg(D.poses.wave.friend[k],k==="bird"||k==="butterfly"?"161 24 48 48":"-10 152 54 54")}
+const names=Object.fromEntries(Object.entries(D.labels).map(([t,l])=>[t,Object.fromEntries(l)]));
+function stage(hop){
+ $("me").innerHTML=draw(me);
+ $("me").setAttribute("aria-label",`Buddy, Farbe ${names.color[me.color]}, Kopf ${names.head[me.head]}, Outfit ${names.outfit[me.outfit]}, Begleiter ${names.friend[me.friend]}`);
+ $("mini").innerHTML=top_(me,"7 -9 184 193.2");
+ $("poses").innerHTML=[["map","Route wird geplant"],["walk","Unterwegs"],["jump","Ziel erreicht"],["oops","Nichts gefunden"]].map(([p,t])=>`<figure><div class="tile">${draw(me,p)}</div><figcaption>${t}</figcaption></figure>`).join("");
+ $("sizes").innerHTML=[88,60,44,30].map(w=>`<div style="width:${w}px;height:${w}px">${top_(me,"-1 -22 200 200")}</div>`).join("");
+ if(hop){const m=$("me");m.classList.remove("hop");void m.offsetWidth;m.classList.add("hop")}}
+const chosen=k=>tab==="looks"?same(look(k),me):me[tab]===k;
+function options(){
+ $("tabs").innerHTML=TABS.map(([k,t])=>`<button role="tab" data-tab="${k}" aria-selected="${k===tab}">${t}</button>`).join("");
+ $("opts").className="opts"+(["head","outfit","friend"].includes(tab)?" three":"");
+ $("opts").setAttribute("aria-label",TABS.find(t=>t[0]===tab)[1]);
+ $("opts").innerHTML=D.labels[tab].map(([k,t])=>`<button class="o" role="radio" data-k="${k}" aria-checked="${chosen(k)}">${thumb(tab,k)}<span>${t}</span></button>`).join("")}
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.tab;options();$("tabs").querySelector("[aria-selected=true]").focus({preventScroll:true})};
+$("opts").onclick=e=>{const b=e.target.closest(".o");if(!b)return;const k=b.dataset.k;me=tab==="looks"?look(k):{...me,[tab]:k};stage(true);options();$("opts").querySelector(`[data-k="${k}"]`).focus({preventScroll:true})};
+$("dice").onclick=()=>{const r=t=>{const l=D.labels[t];return l[Math.floor(Math.random()*l.length)][0]};me={color:r("color"),head:r("head"),outfit:r("outfit"),friend:r("friend")};stage(true);options()};
+const start=new URLSearchParams(location.search||location.hash.slice(1));if(start.get("tab"))tab=start.get("tab");
+stage();options();
+</script></body></html>
