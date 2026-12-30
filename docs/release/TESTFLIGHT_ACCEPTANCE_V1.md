@@ -15,6 +15,7 @@ in das Protokoll eintragen. Ein leeres Feld bedeutet „noch nicht geprüft“.
 ## Vor der ersten Route
 
 - [ ] Die App öffnet sich ohne Entwickler-Menü. Englisch und Deutsch sind auswählbar.
+- [ ] Die erste Frage nach der Sprachwahl öffnen und die App neu starten. Sprache und Frage bleiben erhalten. Den Zurück-Pfeil einmal antippen und prüfen, ob die Begrüßung erscheint.
 - [ ] Einrichtung überspringen, ohne Konto fortfahren und eine Route per Text anfragen.
 - [ ] Online-Planung zunächst ablehnen. Prüfen, dass noch keine Anfrage beim Planungsdienst ankommt. Danach bewusst zustimmen und den Ablauf wiederholen.
 - [ ] Auf einem kleinen iPhone die Streckenwanderung öffnen. Start und Ziel müssen bei offener Tastatur erreichbar sein. Mit der Eingabetaste zum Ziel wechseln und die Eingabe abschließen. Erst die bewusste Bestätigung darf eine Anfrage auslösen.
@@ -38,6 +39,7 @@ in das Protokoll eintragen. Ein leeres Feld bedeutet „noch nicht geprüft“.
 - [ ] In der TestFlight-Sandbox abbrechen, kaufen, wiederherstellen und verwalten. Ablauf und Widerruf prüfen. Bei fehlendem Preis darf „Erneut versuchen“ keinen Kauf starten. Die erste Route bleibt zugänglich.
 - [ ] Mit einem eigens dafür vorgesehenen Testkonto über Apple anmelden, abmelden und erneut anmelden. Eine abgebrochene Löschung lässt das Konto bestehen.
 - [ ] Nur dieses Testkonto unter Profil → Konto löschen und mit Apple bestätigen. Widerruf der Apple-Freigabe und Löschung der Serversitzungen kontrollieren. Lokale Routen bleiben erhalten. Ein Abo wird getrennt bei Apple verwaltet.
+- [ ] In einem getrennten Durchlauf die Anmeldung für Wanderful in den Apple-Einstellungen eines Testkontos widerrufen. Profil → Konto erneut öffnen. Die App muss zur erneuten Anmeldung auffordern. Den Zustand der Serversitzungen getrennt prüfen.
 
 ## Abschluss
 

@@ -4,12 +4,14 @@
 und Prüflisten. Es enthält keine Zugangsdaten, echten Screenshots oder
 signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
 
-## Stand am 29. Dezember 2026
+## Stand am 30. Dezember 2026
 
-- **Die nächste technische Hürde ist die öffentliche API.** Der Dienst auf
-  der bisherigen Vercel-Adresse antwortet. `https://api.getwanderful.app/healthz`
-  liefert noch HTTP 404. Erst nach Freigabe und Prüfung des öffentlichen
-  Dienstes die Produktionsfunktionen einschalten. Die neuen Hilfs- und
+- **Die nächste technische Hürde ist die öffentliche API.** Das Backend
+  antwortet auf seiner Vercel-Adresse. `api.getwanderful.app` erreicht Vercel,
+  ist aber keinem Deployment zugeordnet. Deshalb meldet `/healthz` HTTP 404
+  mit `DEPLOYMENT_NOT_FOUND`. Erst den öffentlichen Dienst freigeben, die
+  Adresse dem richtigen Backend zuordnen und `/healthz` sowie `/readyz`
+  prüfen. Danach den Zugriff vom iPhone testen. Die neuen Hilfs- und
   Datenschutztexte sind noch unveröffentlicht.
 - **App Store Connect ist vorbereitet.** Laut den Projektprotokollen
   vom 17. und 22. Dezember existieren App-Eintrag, Abogruppe und beide Abos
@@ -23,8 +25,14 @@ signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
   Bei [GraphHopper](https://www.graphhopper.com/terms/) einen geeigneten Tarif
   oder die Freigabe zur kommerziellen Nutzung nachweisen. Für Nutzer im EWR,
   in der Schweiz und im Vereinigten Königreich setzt [Google Gemini](https://ai.google.dev/gemini-api/terms)
-  kostenpflichtige Dienste voraus. Die App ist ab 18 vorgesehen. Rechteinhaber
-  und Kontakt für App Review ausschließlich in App Store Connect eintragen.
+  kostenpflichtige Dienste voraus. Rechteinhaber und Kontakt für App Review
+  ausschließlich in App Store Connect eintragen.
+- **Wanderful ist für Erwachsene vorgesehen.** Wer online plant, bestätigt
+  selbst, mindestens 18 zu sein. Die App fragt bei Apple keine Altersgruppe
+  ab. Vor der Auswahl der Länder prüfen, ob die
+  [regionalen Vorgaben zur Altersprüfung](https://developer.apple.com/support/age-assurance/)
+  weitere Schritte erfordern. Die Einstufung im Store und die Abfrage in
+  der App sind getrennte Schritte.
 
 ## Wo gehört was hin?
 
