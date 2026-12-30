@@ -2,6 +2,15 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-30 · Index guard (cloud, started 01:18; run record says planned Mon 28 Dec 09:00)
+
+- The Mon 28 Dec run was already caught up on the Mac on 29 Dec (entry below). This is the first cloud run of the guard.
+- **Live check:** all 14 pages fine.
+- **Search Console** (snapshot 30 Dec 01:17, final data to 26 Dec, same period as on 29 Dec): 28 days 91 impressions, 1 click. Latest 7 days 0 impressions, 7 days before 1, 0 clicks in both.
+- **Index: 2 of 10 content pages** (`/`, `/guides/komoot-alltrails-ai`), no change since the last run.
+- **14-day recheck of PR #92** (due 30 Dec): `/guides/check-ai-hiking-route`, `/ratgeber/ki-wanderroute-pruefen`, `/guides` and `/ratgeber` are all out, each last crawled 19 Dec, so after the change. Technical check not repeated: pages unchanged since the check of 21 Dec.
+- **Merged SEO PRs:** only #90 and #92, both processed, so no IndexNow. **Mac list:** no open job, none added. No monthly task due (first monthly Monday is 4 Jan). No open dashboard orders.
+
 ## 2026-12-30 · SEO lead: the team moves to the cloud (owner request)
 
 - The owner asked for the cloud move prepared on 22 Dec and opened both locks at night: Claude GitHub App for `WANDERFUL`, network access "Full" of the environment "Default". Tested at 01:13: all five test sites answer 200; push, draft PR and merge work (test branches only, deleted again).
