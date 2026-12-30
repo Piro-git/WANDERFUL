@@ -135,4 +135,3 @@ def shadow(cx=100, rx=62, cy=200): return e(cx, cy, rx, 7.5, "#000", extra=' fil
 def svg(*c, box="0 0 200 210", size=(200, 210)):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size[0]}" height="{size[1]}" viewBox="{box}">\n'
             + "\n".join(c) + "\n</svg>\n")
-

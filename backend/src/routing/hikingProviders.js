@@ -27,19 +27,13 @@ export function hikingProviderFor({env, request, provider, fetchImpl = fetch, ca
   if (!ors && id !== 'geoapify') throw routeError('configuration_missing');
   const key = (ors ? env.OPENROUTESERVICE_API_KEY : env.GEOAPIFY_API_KEY)?.trim();
   if (!key) throw routeError('configuration_missing');
-  return {
-    id,
-    async route(query, {signal,shapingIndices=[]} = {}) {
-      // Internal, zero-based intermediate indices. Never forwarded as API options.
-      if(!Array.isArray(shapingIndices)||shapingIndices.length>(ors?MAX_LOOP_PINS+2:MAX_HIKING_FORKS)||
-        new Set(shapingIndices).size!==shapingIndices.length||
-        shapingIndices.some(i=>!Number.isInteger(i)||i<0||i>=query.points.length-2))throw routeError('invalid_request');
-      if (query.profile !== 'foot' || query.algorithm || query.points.length < 2 || query.points.length > MAX_HIKING_POINTS+shapingIndices.length) throw routeError('invalid_request');
+  // One request. `read` turns the checked JSON into the shared route format.
+  async function send(query, signal, read, options) {
       const timeout = AbortSignal.timeout(20000);
       const active = signal ? AbortSignal.any([signal, timeout]) : timeout;
       try {
         active.throwIfAborted();
-        const {url, init} = ors ? orsRequest(query, key) : geoRequest(query, key);
+        const {url, init} = ors ? orsRequest(query, key, options) : geoRequest(query, key);
         const response = await fetchImpl(url, {...init, signal: active, redirect: 'error'});
         const bytes = await readBoundedProviderBody(response, response.ok ? 2097152 : 8192, active);
         active.throwIfAborted();
@@ -53,23 +47,45 @@ export function hikingProviderFor({env, request, provider, fetchImpl = fetch, ca
           }
           throw routeError('routing_unavailable');
         }
-        const data = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes));
-        return normalizeHikingRoute(id, data, query.points.length,shapingIndices);
+        return read(JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes)));
       } catch (error) {
         if (signal?.aborted) throw routeError('request_cancelled');
         if (timeout.aborted) throw routeError('route_timed_out');
         // A transport error may contain a request URL with a credential.
         throw error instanceof RouteError ? error : routeError('routing_unavailable');
       }
-    }
+  }
+  return {
+    id,
+    async route(query, {signal,shapingIndices=[]} = {}) {
+      // Internal, zero-based intermediate indices. Never forwarded as API options.
+      if(!Array.isArray(shapingIndices)||shapingIndices.length>(ors?MAX_LOOP_PINS+2:MAX_HIKING_FORKS)||
+        new Set(shapingIndices).size!==shapingIndices.length||
+        shapingIndices.some(i=>!Number.isInteger(i)||i<0||i>=query.points.length-2))throw routeError('invalid_request');
+      if (query.profile !== 'foot' || query.algorithm || query.points.length < 2 || query.points.length > MAX_HIKING_POINTS+shapingIndices.length) throw routeError('invalid_request');
+      return send(query, signal, data => normalizeHikingRoute(id, data, query.points.length, shapingIndices));
+    },
+    // Up to three ways between two points, to change part of a finished route.
+    ...(ors ? {async alternatives(query, {signal} = {}) {
+      if (query.profile !== 'foot' || query.points.length !== 2) throw routeError('invalid_request');
+      return send(query, signal, data => {
+        if (!Array.isArray(data?.features) || !data.features.length || data.features.length > 3) throw routeError('routing_unavailable');
+        // The way records of a second or third proposal can be out of order. Its line
+        // and heights still count; the finished route is measured in full anyway.
+        return data.features.map(feature => {
+          const read = properties => normalizeHikingRoute(id, {...data, features:[{...feature, properties}]}, 2).paths[0];
+          try { return read(feature.properties); } catch { return read({...feature.properties, extras:{}}); }
+        });
+      }, {alternative_routes:{target_count:3, weight_factor:1.8, share_factor:0.6}});
+    }} : {})
   };
 }
 
-function orsRequest(query, key) {
+function orsRequest(query, key, options = {}) {
   const url = new URL('https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson');
   const body = JSON.stringify({coordinates: query.points.map(p => [p.longitude,p.latitude]),
     language: query.locale, elevation: true, instructions: true,
-    extra_info: ['surface','waytype','traildifficulty']});
+    extra_info: ['surface','waytype','traildifficulty'], ...options});
   return {url, init:{method:'POST', headers:{Authorization:key, 'Content-Type':'application/json'}, body}};
 }
 
