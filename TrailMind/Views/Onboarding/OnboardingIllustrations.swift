@@ -166,29 +166,21 @@ enum OnboardingSketchIcon: Hashable, Sendable {
 // MARK: - Hand-Sketched Medallion View
 
 /// A warm, slightly hand-sketched Wanderful icon sitting inside an organic
-/// tinted medallion with crisp ink framing.
+/// tinted medallion.
 struct OnboardingSketchBadge: View {
     let icon: OnboardingSketchIcon
     var size: CGFloat = 46
-    var isSelected: Bool = false
 
     var body: some View {
         ZStack {
             // Soft off-center watercolor wash gives a gentle hand-tinted feel.
             Circle()
-                .fill(isSelected ? OnboardingPalette.paper : icon.badgeWash)
+                .fill(icon.badgeWash)
                 .overlay {
                     Circle()
-                        .fill(icon.accentColor.opacity(isSelected ? 0.24 : 0.14))
+                        .fill(icon.accentColor.opacity(0.14))
                         .scaleEffect(0.84)
                         .offset(x: 2, y: 2)
-                }
-                .overlay {
-                    Circle()
-                        .strokeBorder(
-                            OnboardingPalette.ink.opacity(isSelected ? 0.92 : 0.65),
-                            lineWidth: isSelected ? 1.8 : 1.4
-                        )
                 }
 
             OnboardingSketchArtwork(icon: icon)
@@ -1155,58 +1147,6 @@ struct OnboardingSketchArtwork: View {
     }
 }
 
-// MARK: - Welcome Hero Scene (Page 1)
-
-/// Full Wanderful landscape with Trail Buddy standing on the meadow path,
-/// cleanly framed as a storybook sticker — never decapitating the sun or peaks.
-struct OnboardingWelcomeHeroScene: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var height: CGFloat = 216
-    @State private var buddyEntered = false
-
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            LinearGradient(
-                colors: [OnboardingPalette.skyWash, OnboardingPalette.mintWash],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            Image("wf.home.scene")
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-
-            WanderfulMascot()
-                .frame(height: height * 0.56)
-                .scaleEffect(buddyEntered || reduceMotion ? 1 : 0.92, anchor: .bottom)
-                .offset(x: 6, y: buddyEntered || reduceMotion ? -10 : 4)
-                .animation(
-                    reduceMotion ? nil : .spring(duration: 0.62, bounce: 0.34),
-                    value: buddyEntered
-                )
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(OnboardingPalette.ink, lineWidth: 2)
-        }
-        .background {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(OnboardingPalette.ink)
-                .offset(y: 4)
-        }
-        .accessibilityHidden(true)
-        .onAppear {
-            guard !buddyEntered else { return }
-            buddyEntered = true
-        }
-    }
-}
-
 // MARK: - Interactive Comfort Landscape (Page 3)
 
 /// Live hand-drawn Wanderful mountain horizon that responds smoothly as the
@@ -1391,20 +1331,10 @@ struct OnboardingComfortLandscape: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(OnboardingPalette.cream, in: Capsule())
-                .overlay { Capsule().strokeBorder(OnboardingPalette.ink, lineWidth: 1.5) }
                 .padding(10)
         }
         .frame(height: 104)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(OnboardingPalette.ink, lineWidth: 2)
-        }
-        .background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(OnboardingPalette.ink)
-                .offset(y: 3)
-        }
         .animation(reduceMotion ? nil : .spring(duration: 0.42, bounce: 0.25), value: selectedTier)
         .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.18), value: unit)
         .accessibilityHidden(true)
@@ -1513,15 +1443,6 @@ struct OnboardingDoorstepScene: View {
         }
         .frame(height: 118)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(OnboardingPalette.ink, lineWidth: 2)
-        }
-        .background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(OnboardingPalette.ink)
-                .offset(y: 3)
-        }
         .accessibilityHidden(true)
     }
 }

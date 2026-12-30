@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct ProfilePreferencesView: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
     @Environment(PremiumAccessStore.self) private var premiumAccess
@@ -12,6 +11,7 @@ struct ProfilePreferencesView: View {
     @State private var isEditingTrailProfile = false
     @State private var isConfirmingReset = false
     @State private var isConfirmingDelete = false
+    @State private var dressesBuddy = false
     private let publicLinks: WanderfulPublicLinks
 
     init(publicLinks: WanderfulPublicLinks = .current) {
@@ -295,6 +295,7 @@ struct ProfilePreferencesView: View {
         .sheet(isPresented: $showsOnlinePlanningPermission) {
             OnlinePlanningPermissionSheet(publicLinks: publicLinks)
         }
+        .sheet(isPresented: $dressesBuddy) { BuddyWardrobeSheet() }
     }
 
     private var onlinePlanningCopy: OnlinePlanningConsentCopy {
@@ -321,27 +322,30 @@ struct ProfilePreferencesView: View {
         )
     }
 
+    /// The person's own Buddy, who can be dressed here.
     private var profileHeader: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-            : AnyLayout(HStackLayout(spacing: 16))
-        return layout {
-            WanderfulMascot().frame(width: 64, height: 78)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Wanderful")
-                    .font(dynamicTypeSize.isAccessibilitySize ? .trailSection : .trailTitle)
-                Text("A focused planner for routed outdoor options.")
-                    .font(.subheadline)
-                    .foregroundStyle(theme.inkSecondary)
-            }
+        VStack(alignment: .leading, spacing: 14) {
+            WanderfulMascot(motion: .lively)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+                .frame(maxWidth: .infinity)
+                .frame(height: 196)
+                .background { LandscapeView(landscape: .morning, ground: 172) }
+                .clipShape(.rect(cornerRadius: TrailSpacing.radius, style: .continuous))
+                .contentShape(.rect)
+                .onTapGesture { dressesBuddy = true }
+                .accessibilityHidden(true)
+            Button("Dress your Buddy") { dressesBuddy = true }
+                .buttonStyle(.quietLip)
+                .accessibilityIdentifier("profile.buddy")
+            Text("A focused planner for routed outdoor options.")
+                .font(.subheadline)
+                .foregroundStyle(theme.inkSecondary)
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .accessibilityLabel("Wanderful. A focused planner for routed outdoor options.")
+                .accessibilityIdentifier(TrailMindAboutAccessibilityID.header)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: TrailSpacing.radius))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Wanderful. A focused planner for routed outdoor options.")
-        .accessibilityIdentifier(TrailMindAboutAccessibilityID.header)
     }
 
     private func sectionHeader(

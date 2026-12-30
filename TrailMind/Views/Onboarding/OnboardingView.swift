@@ -10,6 +10,7 @@ struct OnboardingView: View {
         case distance
         case companions
         case interests
+        case buddy
         case trust
         case onlinePlanning = "online-planning"
         case location
@@ -26,7 +27,7 @@ struct OnboardingView: View {
             case .companions: "OnboardingRouteShapeJourney"
             case .interests: "OnboardingExperiencesJourney"
             case .trust, .onlinePlanning: "OnboardingTrustJourney"
-            case .location, .account, .firstRoute: "OnboardingProfileJourney"
+            case .buddy, .location, .account, .firstRoute: "OnboardingProfileJourney"
             }
         }
 
@@ -37,7 +38,6 @@ struct OnboardingView: View {
 
     struct Page: Identifiable, Sendable {
         let step: Step
-        let eyebrow: String
         let title: String
         let body: String
 
@@ -215,6 +215,7 @@ struct OnboardingView: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
     @Environment(AppLanguageController.self) private var languageController
+    @Environment(BuddyLookStore.self) private var buddy: BuddyLookStore?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -238,6 +239,8 @@ struct OnboardingView: View {
     @State private var hasChosenStart = false
     @State private var advanceTask: Task<Void, Never>?
     @State private var didSkipToFirstRoute = false
+    /// Buddy was dressed by hand, so answers no longer change the suggestion.
+    @State private var hasDressedBuddy = false
     @FocusState private var focusedField: Field?
 
     private let steps: [Step]
@@ -255,61 +258,56 @@ struct OnboardingView: View {
     static let pages = [
         Page(
             step: .welcome,
-            eyebrow: "FROM IDEA TO TRAIL",
             title: "Say what you feel like. We’ll find the way.",
             body: "Describe your trip. See your route, distance, estimated time and elevation gain."
         ),
         Page(
             step: .experience,
-            eyebrow: "WHERE YOU ARE",
             title: "How often do you head outside?",
             body: "Every question here is optional. Your first route wish starts from your answer."
         ),
         Page(
             step: .distance,
-            eyebrow: "YOUR COMFORT",
             title: "What feels like a comfortable day?",
             body: "A broad distance or time range is enough. You can change it for every route."
         ),
         Page(
             step: .companions,
-            eyebrow: "YOUR COMPANY",
             title: "Who usually comes along?",
             body: "Wanderful adds your company to your first route wish. Check each route yourself before you go."
         ),
         Page(
             step: .interests,
-            eyebrow: "YOUR TASTE",
             title: "What makes a day outside feel worth it?",
             body: "Choose up to three requested preferences. Wanderful only confirms them when route data can."
         ),
         Page(
+            step: .buddy,
+            title: "Choose your Buddy",
+            body: "You can change the look any time in Profile."
+        ),
+        Page(
             step: .trust,
-            eyebrow: "PLAN WITH CLEAR LIMITS",
             title: "Routed options. Honest guidance.",
             body: "Wanderful combines AI-assisted planning with routed geometry and estimated stats. Review the route and current conditions before starting."
         ),
         Page(
             step: .onlinePlanning,
-            eyebrow: "ONLINE PLANNING",
             title: "Allow once, then just plan.",
             body: "To turn your words into a real route, three services work together."
         ),
         Page(
             step: .location,
-            eyebrow: "YOUR STARTING POINT",
             title: "Start right from your door",
             body: "With location access, routes can start where you are. You can always type a place instead."
         ),
         Page(
             step: .account,
-            eyebrow: "ALMOST THERE",
             title: "Your free account",
             body: "One tap with Apple, no password. It’s optional: planning works without it."
         ),
         Page(
             step: .firstRoute,
-            eyebrow: "YOUR FIRST ROUTE",
             title: "Where to?",
             body: "We’ve prepared a wish from your answers. Change anything, then plan."
         )
@@ -339,78 +337,82 @@ struct OnboardingView: View {
     private var isGerman: Bool { languageController.language == .german }
     private var currentStep: Step { steps[selectedPage] }
     private var currentPage: Page { Self.pages.first { $0.step == currentStep } ?? Self.pages[0] }
-    private var progress: Double { Double(selectedPage + 1) / Double(steps.count) }
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [theme.skyTop, theme.skyBottom, theme.mint],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-
-            ContourLines()
-                .stroke(
-                    colorScheme == .dark ? Color.white.opacity(0.055) : OnboardingPalette.forest.opacity(0.065),
-                    lineWidth: 1.1
-                )
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-
-            VStack(spacing: 0) {
-                header
-
-                if showsLiveProfileStrip {
-                    OnboardingLiveProfileStrip(stamps: profileStamps)
-                        .padding(.top, 4)
-                        .padding(.bottom, 2)
-                        .animation(reduceMotion ? nil : .snappy, value: profileStamps)
-                }
-
-                Group {
-                    if reduceMotion {
-                        ZStack {
-                            pageView(for: currentStep, isActive: true)
-                                .id(currentStep)
-                                .transition(pageTransition)
-                        }
-                        .animation(reduceMotion ? nil : .snappy, value: selectedPage)
-                    } else {
-                        ScrollView(.horizontal) {
-                            LazyHStack(spacing: 0) {
-                                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                                    pageView(for: step, isActive: index == selectedPage)
-                                        .containerRelativeFrame(.horizontal)
-                                        .accessibilityHidden(index != selectedPage)
-                                        .id(index)
-                                }
-                            }
-                            .scrollTargetLayout()
-                        }
-                        .scrollIndicators(.hidden)
-                        .scrollTargetBehavior(GatedPagingBehavior(destinations: steps.indices.map(swipeDestination)))
-                        .scrollPosition(id: $scrolledPage)
-                        .onScrollPhaseChange { _, phase in
-                            guard phase == .idle else { return }
-                            // The page at rest always matches the header and the buttons.
-                            selectScrolledPage()
-                            if scrolledPage != selectedPage { scrolledPage = selectedPage }
-                        }
-                        .accessibilityIdentifier("onboarding.pager")
-                    }
-                }
-
-                actions
-            }
+        GeometryReader { screen in
+            let height = screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom
+            pages(screenHeight: height)
+                .background(alignment: .top) { backdrop(screenHeight: height).ignoresSafeArea() }
         }
         .onChange(of: scrolledPage) { selectScrolledPage() }
         .onChange(of: selectedPage) { oldIndex, newIndex in
             handlePageDidChange(from: oldIndex, to: newIndex)
         }
+        .onAppear { hasDressedBuddy = buddy?.hasChosen == true }
         .sensoryFeedback(.selection, trigger: draft.persona)
         .sensoryFeedback(.selection, trigger: draft.requestedExperiences)
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: selectedPage)
+    }
+
+    /// Sky for the questions, a whole landscape for the welcome. The keyboard doesn't move it.
+    private func backdrop(screenHeight: CGFloat) -> some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [theme.skyTop, theme.skyBottom, theme.mint], startPoint: .top, endPoint: .bottom)
+            if currentStep == .welcome {
+                OnboardingWelcomeScene(height: screenHeight, isLargeText: dynamicTypeSize.isAccessibilitySize)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: currentStep == .welcome)
+        .accessibilityHidden(true)
+    }
+
+    private func pages(screenHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            header
+
+            if showsLiveProfileStrip {
+                OnboardingLiveProfileStrip(stamps: profileStamps)
+                    .padding(.top, 4)
+                    .padding(.bottom, 2)
+                    .animation(reduceMotion ? nil : .snappy, value: profileStamps)
+            }
+
+            Group {
+                if reduceMotion {
+                    ZStack {
+                        pageView(for: currentStep, screenHeight: screenHeight, isActive: true)
+                            .id(currentStep)
+                            .transition(pageTransition)
+                    }
+                    .animation(reduceMotion ? nil : .snappy, value: selectedPage)
+                } else {
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 0) {
+                            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                                pageView(for: step, screenHeight: screenHeight, isActive: index == selectedPage)
+                                    .containerRelativeFrame(.horizontal)
+                                    .accessibilityHidden(index != selectedPage)
+                                    .id(index)
+                            }
+                        }
+                        .scrollTargetLayout()
+                    }
+                    .scrollIndicators(.hidden)
+                    .scrollTargetBehavior(GatedPagingBehavior(destinations: steps.indices.map(swipeDestination)))
+                    .scrollPosition(id: $scrolledPage)
+                    .onScrollPhaseChange { _, phase in
+                        guard phase == .idle else { return }
+                        // The page at rest always matches the header and the buttons.
+                        selectScrolledPage()
+                        if scrolledPage != selectedPage { scrolledPage = selectedPage }
+                    }
+                    .accessibilityIdentifier("onboarding.pager")
+                }
+            }
+
+            actions
+        }
     }
 
     private func page(for step: Step) -> Page {
@@ -418,10 +420,10 @@ struct OnboardingView: View {
     }
 
     @ViewBuilder
-    private func pageView(for step: Step, isActive: Bool) -> some View {
+    private func pageView(for step: Step, screenHeight: CGFloat, isActive: Bool) -> some View {
         let model = page(for: step)
         if step == .welcome {
-            OnboardingWelcomePage(page: model, isActive: isActive)
+            OnboardingWelcomePage(page: model, screenHeight: screenHeight, isActive: isActive)
         } else {
             OnboardingPageContainer(
                 page: model,
@@ -545,6 +547,8 @@ struct OnboardingView: View {
                 .accessibilityIdentifier("onboarding.skipPersonalization")
             }
             .foregroundStyle(theme.ink)
+            // The name is a logo here; a larger one would cover Buddy.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .padding(.horizontal, 22)
             .padding(.top, 8)
             .padding(.bottom, 2)
@@ -553,61 +557,31 @@ struct OnboardingView: View {
                 HStack(spacing: 12) {
                     // A pre-alert screen offers no way around the system prompt.
                     if isLocationAsk {
-                        Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+                        Color.clear.frame(width: 48, height: 48).accessibilityHidden(true)
                     } else {
-                        Button(action: moveBack) {
-                            Image(systemName: "chevron.left")
-                                .font(.headline.weight(.bold))
-                                .foregroundStyle(theme.ink)
-                                .frame(width: 44, height: 44)
-                                .background(
-                                    colorScheme == .dark ? theme.surface : OnboardingPalette.cream,
-                                    in: Circle()
-                                )
-                                .overlay {
-                                    Circle().strokeBorder(
-                                        colorScheme == .dark ? theme.outline : OnboardingPalette.ink.opacity(0.75),
-                                        lineWidth: 1.5
-                                    )
-                                }
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(WanderfulPressStyle(pressOffset: 1.5))
-                        .accessibilityLabel("Previous step")
-                        .accessibilityIdentifier("onboarding.back")
+                        FloatingIconButton(symbol: "chevron.left", label: "Previous step", identifier: "onboarding.back", action: moveBack)
                     }
 
                     Spacer(minLength: 12)
 
                     Text("\(selectedPage + 1) of \(steps.count)")
-                        .font(.system(.footnote, design: .rounded, weight: .heavy))
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .monospacedDigit()
                         .foregroundStyle(theme.inkSecondary)
                         .contentTransition(.numericText())
-                        .padding(.horizontal, 11)
-                        .padding(.vertical, 6)
-                        .background(
-                            colorScheme == .dark ? theme.surface : OnboardingPalette.cream,
-                            in: Capsule()
-                        )
-                        .overlay {
-                            Capsule().strokeBorder(
-                                colorScheme == .dark ? theme.outline : OnboardingPalette.ink.opacity(0.35),
-                                lineWidth: 1.2
-                            )
-                        }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
                 .foregroundStyle(theme.ink)
 
                 OnboardingProgressRoute(
                     stepCount: steps.count,
                     currentIndex: selectedPage,
-                    progress: progress,
                     onSelectStep: isLocationAsk ? nil : { index in
                         didSkipToFirstRoute = false
                         move(to: index)
                     }
                 )
-                .frame(height: 28)
+                .frame(height: 36)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Onboarding progress")
                 .accessibilityValue(Text("Step \(selectedPage + 1) of \(steps.count)"))
@@ -631,7 +605,6 @@ struct OnboardingView: View {
                     OnboardingChoiceRow(
                         title: OnboardingPersonaCopy.title(level),
                         subtitle: OnboardingPersonaCopy.subtitle(level),
-                        symbol: OnboardingPersonaCopy.symbol(level),
                         sketchIcon: OnboardingSketchIcon(level: level),
                         isSelected: draft.persona.experience == level,
                         accessibilityID: "onboarding.experience.\(level.rawValue)"
@@ -649,6 +622,8 @@ struct OnboardingView: View {
             companionsStep
         case .interests:
             interestsStep
+        case .buddy:
+            BuddyWardrobe(look: buddyLook, stageHeight: 182)
         case .trust:
             OnboardingTrustCard()
         case .onlinePlanning:
@@ -686,7 +661,6 @@ struct OnboardingView: View {
                     OnboardingChoiceRow(
                         title: localizedComfortLabel(range),
                         subtitle: comfortSubtitle(range, in: comfortRanges),
-                        symbol: range.unit == .kilometers ? "ruler.fill" : "clock.fill",
                         sketchIcon: OnboardingSketchIcon.comfort(unit: range.unit, tier: index),
                         isSelected: draft.comfortRange == range,
                         accessibilityID: comfortAccessibilityID(range)
@@ -710,7 +684,6 @@ struct OnboardingView: View {
                     OnboardingChoiceRow(
                         title: OnboardingPersonaCopy.title(companion),
                         subtitle: OnboardingPersonaCopy.subtitle(companion),
-                        symbol: OnboardingPersonaCopy.symbol(companion),
                         sketchIcon: OnboardingSketchIcon(companion: companion),
                         isSelected: draft.persona.companions.contains(companion),
                         accessibilityID: "onboarding.companion.\(companion.rawValue)"
@@ -726,6 +699,21 @@ struct OnboardingView: View {
             }
         }
         .animation(reduceMotion ? nil : .snappy, value: draft.persona.companions)
+    }
+
+    /// The chosen look, or a suggestion that follows the answers until Buddy is dressed by hand.
+    private var buddyLook: Binding<BuddyLook> {
+        Binding(
+            get: { hasDressedBuddy ? buddy?.look ?? suggestedLook : suggestedLook },
+            set: { look in
+                hasDressedBuddy = true
+                buddy?.choose(look)
+            }
+        )
+    }
+
+    private var suggestedLook: BuddyLook {
+        BuddyPreset.suggested(activities: draft.activity.map { [$0] } ?? [], hikesWithDog: draft.persona.companions.contains(.dog))
     }
 
     private var companionBuddyReaction: String? {
@@ -753,15 +741,7 @@ struct OnboardingView: View {
     }
 
     private var interestsStep: some View {
-        let selectedOrdered = Draft.RequestedExperience.allCases.filter {
-            draft.requestedExperiences?.contains($0) == true
-        }
-        return VStack(alignment: .leading, spacing: 12) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                OnboardingTasteCollector(selected: selectedOrdered)
-                    .animation(reduceMotion ? nil : .snappy, value: selectedOrdered)
-            }
-
+        VStack(alignment: .leading, spacing: 12) {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(spacing: 11) {
                     ForEach(Draft.RequestedExperience.allCases) { experience in
@@ -784,13 +764,10 @@ struct OnboardingView: View {
                 }
             }
 
-            HStack {
-                Text("\(draft.requestedExperiences?.count ?? 0) of 3 chosen")
-                    .font(.system(.caption, design: .rounded, weight: .heavy))
-                    .foregroundStyle(theme.meadowText)
-                    .contentTransition(.numericText())
-                Spacer()
-            }
+            Text("\(draft.requestedExperiences?.count ?? 0) of 3 chosen")
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(theme.meadowText)
+                .contentTransition(.numericText())
 
             Text("Requested features are preferences, not verified guarantees.")
                 .font(.footnote)
@@ -820,19 +797,16 @@ struct OnboardingView: View {
             }
             OnboardingChoicePanel {
                 OnboardingBenefitRow(
-                    symbol: "location.fill",
                     sketchIcon: .doorstepPin,
                     title: "Routes from where you are",
                     subtitle: "No need to type a start"
                 )
                 OnboardingBenefitRow(
-                    symbol: "hand.raised.fill",
                     sketchIcon: .privacyShield,
                     title: "Only when you ask",
                     subtitle: "Read once when you plan near you, and during Route Guidance you start"
                 )
                 OnboardingBenefitRow(
-                    symbol: "gearshape.fill",
                     sketchIcon: .compassDial,
                     title: "Change it any time",
                     subtitle: "In the iPhone Settings app"
@@ -870,13 +844,11 @@ struct OnboardingView: View {
 
             OnboardingChoicePanel {
                 OnboardingBenefitRow(
-                    symbol: "person.badge.key.fill",
                     sketchIcon: .profileKey,
                     title: "Your profile stays on this iPhone",
                     subtitle: "The account stores no routes or answers"
                 )
                 OnboardingBenefitRow(
-                    symbol: "faceid",
                     sketchIcon: .faceIdPass,
                     title: "No password",
                     subtitle: "Sign in with Face ID or Touch ID"
@@ -894,14 +866,16 @@ struct OnboardingView: View {
 
     private var firstRouteStep: some View {
         VStack(alignment: .leading, spacing: 14) {
-            OnboardingProfilePassportCard(stamps: profileStamps)
-
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 8))
-            layout {
-                startChip(.nearMe, title: "Near me", symbol: "location.fill")
-                startChip(.place, title: "From a place", symbol: "mappin.and.ellipse")
+            OnboardingSwitch(
+                options: [
+                    .init(value: StartChoice.nearMe, title: "Near me", symbol: "location.fill", accessibilityID: "onboarding.firstRoute.start.near-me"),
+                    .init(value: StartChoice.place, title: "From a place", symbol: "mappin.and.ellipse", accessibilityID: "onboarding.firstRoute.start.place")
+                ],
+                selection: startChoice
+            ) { choice in
+                hasChosenStart = true
+                startChoice = choice
+                focusedField = choice == .place ? .place : nil
             }
 
             if let note = firstRouteLocationNote {
@@ -922,27 +896,15 @@ struct OnboardingView: View {
                     .foregroundStyle(theme.ink)
                     .padding(.horizontal, 18)
                     .frame(minHeight: 54)
-                    .background(
-                        colorScheme == .dark ? theme.surface : OnboardingPalette.paper,
-                        in: Capsule()
-                    )
-                    .overlay {
-                        Capsule().strokeBorder(
-                            colorScheme == .dark ? theme.outline : OnboardingPalette.ink.opacity(0.78),
-                            lineWidth: 1.6
-                        )
-                    }
+                    .background(theme.panel, in: Capsule())
                     .accessibilityLabel("Start place")
                     .accessibilityIdentifier("onboarding.firstRoute.place")
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    WanderfulIconImage(.spark, size: 18)
-                    Text("Your wish")
-                        .font(.system(.caption, design: .rounded, weight: .heavy))
-                        .foregroundStyle(theme.meadowText)
-                }
+                Text("Your wish")
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(theme.meadowText)
                 TextField("Describe your route", text: $wish, axis: .vertical)
                     .lineLimit(3...6)
                     .focused($focusedField, equals: .wish)
@@ -951,11 +913,13 @@ struct OnboardingView: View {
                     .accessibilityLabel("Your wish")
                     .accessibilityIdentifier("onboarding.firstRoute.wish")
                 Label("Tip: tap the microphone on the keyboard to dictate.", systemImage: "mic.fill")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(theme.inkSecondary)
             }
             .padding(16)
-            .onboardingStickerCard(cornerRadius: 22, lift: 3)
+            .onboardingCard(cornerRadius: 24)
+
+            OnboardingProfilePassportCard(stamps: profileStamps)
 
             Label("Saved on this iPhone. No account needed.", systemImage: "iphone.gen3")
                 .font(.footnote.weight(.semibold))
@@ -970,40 +934,6 @@ struct OnboardingView: View {
 
     private var firstRouteLocationNote: String? {
         Self.firstRouteLocationNote(for: locationAuthorization, startChoice: startChoice)
-    }
-
-    private func startChip(_ choice: StartChoice, title: LocalizedStringKey, symbol: String) -> some View {
-        let isSelected = startChoice == choice
-        return Button {
-            hasChosenStart = true
-            startChoice = choice
-            focusedField = choice == .place ? .place : nil
-        } label: {
-            Label(title, systemImage: symbol)
-                .font(.system(.subheadline, design: .rounded, weight: .heavy))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 46)
-                .foregroundStyle(isSelected ? OnboardingPalette.ink : theme.ink)
-                .background(
-                    isSelected
-                        ? OnboardingPalette.sun
-                        : (colorScheme == .dark ? theme.surface : OnboardingPalette.paper),
-                    in: Capsule()
-                )
-                .overlay {
-                    Capsule().strokeBorder(
-                        isSelected
-                            ? OnboardingPalette.ink
-                            : (colorScheme == .dark ? theme.outline : OnboardingPalette.ink.opacity(0.65)),
-                        lineWidth: isSelected ? 1.8 : 1.4
-                    )
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(WanderfulPressStyle(pressOffset: 1.5))
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("onboarding.firstRoute.start.\(choice == .nearMe ? "near-me" : "place")")
     }
 
     // MARK: - Actions
@@ -1040,6 +970,7 @@ struct OnboardingView: View {
                     Text(LocalizedStringKey(secondaryTitle))
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(theme.ink)
+                        .multilineTextAlignment(.center)
                         .padding(.horizontal, 12)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
@@ -1053,39 +984,10 @@ struct OnboardingView: View {
     }
 
     private var primaryButton: some View {
-        let shape = Capsule()
-        let fillColor = isPrimaryEnabled ? OnboardingPalette.sun : OnboardingPalette.sand
-        return Button(action: primaryAction) {
-            HStack(spacing: 12) {
-                Text(LocalizedStringKey(dynamicTypeSize.isAccessibilitySize ? compactPrimaryTitle : primaryTitle))
-                    .multilineTextAlignment(.leading)
-                if !dynamicTypeSize.isAccessibilitySize {
-                    Spacer(minLength: 12)
-                    if currentStep == .firstRoute {
-                        WanderfulIconImage(.spark, size: 22)
-                    } else {
-                        Image(systemName: "arrow.right")
-                            .font(.body.weight(.heavy))
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
-            .font(.system(.headline, design: .rounded, weight: .heavy))
-            .foregroundStyle(OnboardingPalette.ink)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 58)
-            .background(fillColor, in: shape)
-            .background {
-                shape.fill(OnboardingPalette.ink).offset(y: isPrimaryEnabled ? 3.5 : 1.5)
-            }
-            .overlay {
-                shape.strokeBorder(OnboardingPalette.ink, lineWidth: 2)
-            }
-            .opacity(isPrimaryEnabled ? 1 : 0.62)
-            .contentShape(shape)
+        Button(action: primaryAction) {
+            Text(LocalizedStringKey(dynamicTypeSize.isAccessibilitySize ? compactPrimaryTitle : primaryTitle))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.sun)
         .disabled(!isPrimaryEnabled)
         .padding(.horizontal, 22)
         .padding(.top, 10)
@@ -1352,6 +1254,8 @@ struct OnboardingView: View {
         focusedField = nil
         direction = newIndex < oldIndex ? -1 : 1
         let step = steps[newIndex]
+        // Continue is enough: whoever moves on takes the suggested look along.
+        if steps[oldIndex] == .buddy, newIndex > oldIndex, !hasDressedBuddy { buddy?.choose(suggestedLook) }
         if step == .welcome { didSkipToFirstRoute = false }
         if step == .account { accountState = .idle }
         if step == .location { readLocationAuthorization() }
@@ -1568,15 +1472,6 @@ enum OnboardingPersonaCopy {
         }
     }
 
-    static func symbol(_ level: TrailPersona.ExperienceLevel) -> String {
-        switch level {
-        case .beginner: "leaf.fill"
-        case .occasional: "figure.walk"
-        case .regular: "figure.hiking"
-        case .veryActive: "mountain.2.fill"
-        }
-    }
-
     static func title(_ companion: TrailPersona.Companion) -> String {
         switch companion {
         case .solo: "On my own"
@@ -1594,16 +1489,6 @@ enum OnboardingPersonaCopy {
         case .children: "Family outings"
         case .dog: "Out on four paws"
         case .group: "Out as a group"
-        }
-    }
-
-    static func symbol(_ companion: TrailPersona.Companion) -> String {
-        switch companion {
-        case .solo: "figure.hiking"
-        case .partner: "figure.2"
-        case .children: "figure.and.child.holdinghands"
-        case .dog: "dog.fill"
-        case .group: "person.3.fill"
         }
     }
 }

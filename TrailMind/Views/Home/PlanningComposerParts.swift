@@ -1,42 +1,5 @@
 import SwiftUI
 
-/// Fixed sticker colours for the illustrated planning surfaces: cream cards
-/// with an ink outline and a hard ink drop, like the home scene's drawings.
-enum ComposerPalette {
-    static let ink = Color(red: 0x1F / 255, green: 0x2B / 255, blue: 0x25 / 255)
-    static let inkSecondary = Color(red: 0x56 / 255, green: 0x64 / 255, blue: 0x5C / 255)
-    static let cream = Color(red: 0xF4 / 255, green: 0xF1 / 255, blue: 0xE6 / 255)
-    static let sand = Color(red: 0xE9 / 255, green: 0xD3 / 255, blue: 0xA6 / 255)
-    static let sun = Color(red: 0xFF / 255, green: 0xD6 / 255, blue: 0x6B / 255)
-    static let forest = Color(red: 0x2F / 255, green: 0x6E / 255, blue: 0x4C / 255)
-    /// Solid valley green, so white text keeps its contrast on any page background.
-    static let valley = Color(red: 0x2C / 255, green: 0x68 / 255, blue: 0x49 / 255)
-}
-
-private struct ComposerStickerModifier: ViewModifier {
-    let fill: Color
-    let cornerRadius: CGFloat
-    let lift: CGFloat
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        content
-            .background {
-                ZStack {
-                    shape.fill(ComposerPalette.ink).offset(y: lift)
-                    shape.fill(fill)
-                }
-            }
-            .overlay { shape.strokeBorder(ComposerPalette.ink, lineWidth: 2) }
-    }
-}
-
-extension View {
-    func composerSticker(_ fill: Color = ComposerPalette.cream, cornerRadius: CGFloat = 22, lift: CGFloat = 3) -> some View {
-        modifier(ComposerStickerModifier(fill: fill, cornerRadius: cornerRadius, lift: lift))
-    }
-}
-
 /// The primary action for online planning.
 struct ComposerBuildButton: View {
     let title: String

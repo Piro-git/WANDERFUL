@@ -61,6 +61,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         app.buttons["onboarding.interest.views"].tap()
         continueButton.tap()
 
+        XCTAssertTrue(app.staticTexts["Choose your Buddy"].waitForExistence(timeout: 5))
+        continueButton.tap()
+
         XCTAssertTrue(
             app.staticTexts["Routed options. Honest guidance."].waitForExistence(timeout: 5),
             "Continue should advance to the planning-safety step."
@@ -193,7 +196,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         // Every question is optional; Continue without an answer adds no default.
         for title in ["What feels like a comfortable day?",
-                      "Who usually comes along?", "What makes a day outside feel worth it?",
+                      "Who usually comes along?", "What makes a day outside feel worth it?", "Choose your Buddy",
                       "Routed options. Honest guidance."] {
             continueButton.tap()
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), title)
@@ -226,7 +229,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(tap(continueButton, until: app.buttons["onboarding.experience.regular"]))
 
         // Experience and distance stay unanswered: Continue alone moves on.
-        let answers: [String?] = [nil, nil, "onboarding.companion.solo", "onboarding.interest.views"]
+        let answers: [String?] = [nil, nil, "onboarding.companion.solo", "onboarding.interest.views", "buddy.option.rain"]
         for choiceID in answers {
             if let choiceID {
                 let choice = app.buttons[choiceID]
@@ -1111,7 +1114,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Say what you feel like. We’ll find the way."].waitForExistence(timeout: 5))
         for title in [
             "How often do you head outside?", "What feels like a comfortable day?", "Who usually comes along?",
-            "What makes a day outside feel worth it?", "Routed options. Honest guidance.", "Allow once, then just plan."
+            "What makes a day outside feel worth it?", "Choose your Buddy", "Routed options. Honest guidance.", "Allow once, then just plan."
         ] {
             XCTAssertTrue(tap(continueButton, until: app.staticTexts[title]), title)
         }

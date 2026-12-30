@@ -233,7 +233,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
     @MainActor func testPolishedLargestLayouts() {
         let screens = ["profile", "about", "privacy", "help", "copilot", "trail-profile", "research-fit", "research-highlights",
             "research-limitations", "research-summary", "research-clarification"]
-            + ["welcome", "experience", "distance", "companions", "interests", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
+            + ["welcome", "experience", "distance", "companions", "interests", "buddy", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
         captureScreens(variant: "xxxl", arguments: ["--trailmind-ui-dark-mode", "--trailmind-ui-accessibility-xxxl",
             "-UIAccessibilityDarkerSystemColorsEnabled", "YES", "-UIAccessibilityReduceMotionEnabled", "YES"], screens: screens)
     }
@@ -257,7 +257,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         let screens = ["saved-empty", "saved", "profile", "about", "privacy", "help", "trail-profile", "account", "language", "preparation", "copilot",
             "weather", "stays", "conditions", "offline", "wishes", "research-fit", "research-highlights",
             "research-limitations", "research-summary", "research-clarification", "research-stops", "terrain-entry", "paywall", "onboarding-loading", "onboarding-recovery"]
-            + ["welcome", "experience", "distance", "companions", "interests", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
+            + ["welcome", "experience", "distance", "companions", "interests", "buddy", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
         for screen in requestedScreens ?? screens {
             let app = XCUIApplication()
             var extra: [String] = []

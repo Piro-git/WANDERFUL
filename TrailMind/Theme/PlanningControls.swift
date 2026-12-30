@@ -84,6 +84,25 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
+/// A round tick that fills with green.
+struct RoundCheck: View {
+    let isOn: Bool
+    @Environment(TrailTheme.self) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 30
+
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(theme.inkSecondary.opacity(0.45), lineWidth: 2)
+            Circle().fill(theme.selection).scaleEffect(isOn ? 1 : 0.4).opacity(isOn ? 1 : 0)
+            Image(systemName: "checkmark").font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(.white).opacity(isOn ? 1 : 0)
+        }
+        .frame(width: size, height: size)
+        .animation(reduceMotion ? nil : .bouncy(duration: 0.3), value: isOn)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The green round microphone button.
 struct MicrophoneButton: View {
     let label: LocalizedStringKey

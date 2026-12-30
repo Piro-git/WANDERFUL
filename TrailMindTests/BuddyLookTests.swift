@@ -36,4 +36,11 @@ final class BuddyLookTests: XCTestCase {
         XCTAssertNotEqual(wet, look)
         XCTAssertEqual(look.dressed(for: .fair), look)
     }
+
+    func testTheFirstLookFollowsTheAnswers() {
+        XCTAssertEqual(BuddyPreset.suggested(activities: [], hikesWithDog: false), BuddyPreset.scout.look)
+        XCTAssertEqual(BuddyPreset.suggested(activities: [.trailRunning], hikesWithDog: false), BuddyPreset.trailRun.look)
+        XCTAssertEqual(BuddyPreset.suggested(activities: [.biking], hikesWithDog: false), BuddyPreset.bike.look)
+        XCTAssertEqual(BuddyPreset.suggested(activities: [.hiking], hikesWithDog: true).companion, .dog)
+    }
 }

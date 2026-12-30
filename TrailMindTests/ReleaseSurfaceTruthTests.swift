@@ -86,14 +86,14 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         let launchSteps = OnboardingView.steps(includingAccount: false)
         XCTAssertEqual(launchSteps, [
             .welcome, .experience, .distance, .companions, .interests,
-            .trust, .onlinePlanning, .location, .firstRoute
+            .buddy, .trust, .onlinePlanning, .location, .firstRoute
         ])
         XCTAssertEqual(OnboardingView.steps(includingAccount: true).count, launchSteps.count + 1)
         XCTAssertEqual(OnboardingView.pages.map(\.step), OnboardingView.Step.allCases)
         XCTAssertEqual(OnboardingView.pages.first?.title, "Say what you feel like. We’ll find the way.")
 
         let copy = OnboardingView.pages
-            .flatMap { [$0.eyebrow, $0.title, $0.body] }
+            .flatMap { [$0.title, $0.body] }
             .joined(separator: " ")
         let trustPage = OnboardingView.pages.first { $0.step == .trust }
         XCTAssertTrue(trustPage?.body.contains("AI-assisted planning with routed geometry and estimated stats") == true)

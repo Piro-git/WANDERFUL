@@ -67,6 +67,7 @@ struct TrailBuddyReviewView: View {
             NavigationStack { AccountView(store: account, authenticator: AppleAccountAuthenticator()) }
         case "language": AppLanguageSelectionView()
         case "buddy": BuddyReviewSheet()
+        case "wardrobe": BuddyWardrobeSheet()
         case "plan-sentence", "plan-words", "plan-place", "plan-date", "plan-shape": PlanSheetReview(screen: screen)
         case "wait": WaitReview()
         case "flow-question", "flow-loop": PlanFlowReview(prompt: screen == "flow-loop" ? "15 km Rundwanderung ab Ilsenburg" : "12 km loop")
