@@ -146,7 +146,7 @@ function packed({nodes,edges}) {
   return Buffer.concat([head,column(nodes,n=>n[0],8,'writeDoubleLE'),column(nodes,n=>n[1],4,'writeUInt32LE'),column(nodes,n=>n[2],4,'writeUInt32LE'),
     column(edges,e=>e[0],4,'writeUInt32LE'),column(edges,e=>e[1],4,'writeUInt32LE'),column(edges,e=>e[2],2,'writeUInt16LE'),
     column(edges,e=>e[3]*10+e[4],1,'writeUInt8'),column(edges,e=>e[5],2,'writeUInt16LE'),column(edges,e=>e[6],2,'writeUInt16LE'),
-    ...(edges[0]?.length>7?[column(edges,e=>e[7],1,'writeUInt8')]:[])]);
+    ...[7,8].filter(k=>edges[0]?.length>k).map(k=>column(edges,e=>e[k],1,'writeUInt8'))]);
 }
 const turns=ids=>ids.map(id=>({id:'osm:node:'+id,coordinate:coordinate(id),trailJunction:true}));
 function loops(ids,options={}) {
@@ -162,6 +162,11 @@ test('the walking reader restores the packed columns and refuses a cut tile',asy
   assert.deepEqual(await serve(packed(wet),6),[wet]);
   assert.deepEqual(walkGraph([wet]).edges.map(e=>Math.round(e.water*9)),[0,1,2,3,4,5,6]);
   assert.ok(walkGraph([whole]).edges.every(e=>e.water===0));
+  // Then the share beside a road with traffic. Older tiles know only the roads themselves.
+  const loud={...wet,edges:wet.edges.map((e,i)=>[...e,9-i])};
+  assert.deepEqual(await serve(packed(loud),8),[loud]);
+  assert.deepEqual(walkGraph([loud]).edges.map(e=>Math.round(e.traffic*9)),[9,8,7,6,5,4,3]);
+  assert.deepEqual(walkGraph([{...whole,edges:[[0,1,900,3,0,900,900],[1,2,900,0,0,900,900]]}]).edges.map(e=>e.traffic),[1,0]);
   await assert.rejects(serve(packed(whole),4));
   await assert.rejects(serve(packed(whole).subarray(0,-1)));
 });
@@ -267,6 +272,32 @@ test('the planned way leaves the street where a green way is a little longer',()
   assert.equal(green.street,0);
   assert.ok(short.street>0.2);
   assert.ok(Math.abs(green.meters-5300)<1);
+});
+
+test('a path beside a road with traffic is no better than the road, and a closed road is quiet',()=>{
+  const TRAIL=0,STREET=2,ROAD=3,beside=(list,east,west)=>list.map((e,i)=>[...e,i<4?east:west]);
+  const equal=pair([TRAIL,9],[TRAIL,9]);
+  assert.equal(side(beside(equal,9,0)),'west');
+  assert.equal(side(beside(equal,0,9)),'east');
+  // Even a quiet street in the open is nicer than a wooded path along a main road.
+  assert.equal(side(beside(pair([TRAIL,9],[STREET,0]),9,0)),'west');
+  assert.equal(side(beside(pair([ROAD,9],[TRAIL,0]),0,9)),'east');
+  // From 1 to 2 beside the road, or 500 m longer away from it.
+  const edges=[[1,2,1250,0,9,9],[1,2,1750,0,9,0],[2,3,1250,0,9,0],[3,4,1250,0,9,0],[4,1,1250,0,9,0]].map(([a,b,m,kind,wood,loud])=>[a,b,m,kind,wood,m,m,0,loud]);
+  assert.equal(loops([2,3,4],{edges,target:5500})[0].traffic,0);
+});
+
+test('a loop that would come back the same way gets another way back, held by pins',()=>{
+  // The way home over 2 is 300 m shorter than the one over 4.
+  const edges=level([[1,2,1250,0,9],[2,3,1250,0,9],[3,4,1500,0,9],[4,1,1300,0,9]]);
+  const [loop]=loops([2,3],{edges,target:5300});
+  assert.equal(loop.repeat,0);
+  assert.equal(loop.meters,5300);
+  assert.equal(loop.legs().flat().length,4);
+  const near=(p,id)=>distanceMeters(p,coordinate(id))<700;
+  assert.ok(loop.pins().flat().some(p=>near(p,4)));
+  // Without another way there is no loop.
+  assert.deepEqual(loops([2,3],{edges:edges.slice(0,2),target:5000}),[]);
 });
 
 test('sights beside the way decide between equal loops and never against the woods',()=>{
