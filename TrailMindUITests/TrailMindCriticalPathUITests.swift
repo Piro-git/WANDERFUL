@@ -460,7 +460,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             let preparation = app.buttons["route.preparation"]
             XCTAssertTrue(waitUntilHittable(preparation, in: app, maximumSwipes: 14))
             preparation.tap()
-            XCTAssertTrue(app.navigationBars["Pack & prepare"].waitForExistence(timeout: 5))
+            XCTAssertTrue(element("ready.page", in: app).waitForExistence(timeout: 5))
             let item = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "preparation.item.")).firstMatch
             XCTAssertTrue(waitUntilHittable(item, in: app, maximumSwipes: 10))
             let previous = item.value as? String

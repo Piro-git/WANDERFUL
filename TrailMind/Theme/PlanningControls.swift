@@ -262,7 +262,10 @@ private struct DriftingClouds: View {
 
 /// A drawing from the planning set: wishes and things to pack.
 struct WanderfulItemImage: View {
-    enum Item: String { case wood, water, view, quiet, coat, bottle, boot, aid, pot, power, sun, food, light, tent, map }
+    nonisolated enum Item: String, CaseIterable, Sendable {
+        case wood, water, view, quiet, coat, bottle, boot, aid, pot, power, sun, food, light, tent, map
+        case repair, fire, shirt, sock, sleep, helmet, pack, star, foil, bag, mat, hut, cloud, sign, chat
+    }
     let item: Item
     @ScaledMetric private var size: CGFloat
 

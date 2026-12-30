@@ -311,7 +311,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
                 XCTAssertNotEqual(item.value as? String, previous)
                 item.tap()
                 XCTAssertEqual(item.value as? String, previous)
-                for _ in 0..<8 { app.swipeDown() }
+                for _ in 0..<4 { app.swipeDown() }
             }
             if screen == "stays-details" {
                 let places = app.buttons["View places (1)"]

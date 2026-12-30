@@ -394,6 +394,7 @@ final class RouteWeatherTests: XCTestCase {
         struct FailingWeatherProvider: RouteWeatherProviding {
             struct OfflineError: Error {}
             func forecast(route: TrailRoute, start: Date) async throws -> RouteWeather { throw OfflineError() }
+            func day(route: TrailRoute, start: Date) async throws -> RouteDayForecast { throw OfflineError() }
         }
         let copyDE = RouteLocalizedCopy(route: route, language: .german)
         let copyEN = RouteLocalizedCopy(route: route, language: .english)

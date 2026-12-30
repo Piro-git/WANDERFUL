@@ -123,23 +123,34 @@ final class OutingsModel {
         persist()
     }
 
-    /// Moves the start of a tour. A single tour takes the date of its outing along;
-    /// otherwise the tour stays within the days of the outing. Returns the new start.
+    /// Moves the start of a tour. A single tour takes the date of its outing along, and gives
+    /// an open outing its date; otherwise the tour stays within the days of the outing.
+    /// Returns the new start.
     @discardableResult
     func setStart(_ date: Date, of route: UUID) -> Date? {
-        guard let outing = outing(with: route), let first = outing.firstDay else { return nil }
-        let offset = first.days(until: OutingDay(date))
+        guard let outing = outing(with: route) else { return nil }
+        let day = OutingDay(date)
         let minutes = Calendar.current.component(.hour, from: date) * 60 + Calendar.current.component(.minute, from: date)
         change(outing.id) { outing in
             guard let index = outing.tours.firstIndex(where: { $0.id == route }) else { return }
-            if !(0..<outing.dayCount).contains(offset), outing.tours.count == 1 {
-                outing.firstDay = first.adding(offset - outing.tours[index].day)
-            } else {
+            let offset = outing.firstDay.map { $0.days(until: day) }
+            if let offset, (0..<outing.dayCount).contains(offset) {
+                outing.tours[index].day = offset
+            } else if offset == nil || outing.tours.count == 1 {
+                outing.firstDay = day.adding(-outing.tours[index].day)
+            } else if let offset {
                 outing.tours[index].day = min(max(0, offset), outing.dayCount - 1)
             }
             outing.tours[index].startMinutes = minutes
         }
         return start(of: route)
+    }
+
+    /// When a tour that shares its outing with others may set off. Nil when it is free to move.
+    func days(of route: UUID) -> ClosedRange<Date>? {
+        guard let outing = outing(with: route), outing.tours.count > 1, let first = outing.firstDay?.date(),
+              let end = outing.lastDay?.adding(1).date(), first < end else { return nil }
+        return first...end.addingTimeInterval(-60)
     }
 
     func finishCelebration() { celebrated = nil }

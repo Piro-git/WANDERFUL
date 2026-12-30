@@ -43,13 +43,15 @@ nonisolated struct PreparationRouteContext: Equatable {
         // Each hour is taken at the sampled point the mapped pace reaches in that hour.
         let hours = forecast.hours.sorted { $0.conditions.date < $1.conditions.date }
         let conditions = hours.map(\.conditions)
-        let rain = hours.first { $0.conditions.precipitationMm >= rainMmPerHour }
+        let rain = conditions.first(where: \.isWet)
+        let duration = max(forecast.durationHours, 0.01) * 3_600
         context.weather = Weather(
             minimumC: conditions.map(\.temperatureC).min() ?? 0,
             maximumC: conditions.map(\.temperatureC).max() ?? 0,
             maximumWindKmh: conditions.map(\.windKmh).max() ?? 0,
             maximumPrecipitationMmPerHour: conditions.map(\.precipitationMm).max() ?? 0,
-            rainFromKm: rain.map { $0.pointFraction * distanceKM },
+            // Where an even pace has taken you when the wet hour begins.
+            rainFromKm: rain.map { min(max($0.date.timeIntervalSince(start) / duration, 0), 1) * distanceKM },
             checkedAt: forecast.checkedAt)
         return context
     }
@@ -92,7 +94,7 @@ nonisolated enum PreparationHighlight: Equatable, Identifiable {
                 result.append(.dark(arrival: arrival, dark: dark))
             }
             if let weather = context.weather {
-                if weather.maximumPrecipitationMmPerHour >= PreparationRouteContext.rainMmPerHour
+                if weather.rainFromKm != nil || weather.maximumPrecipitationMmPerHour >= PreparationRouteContext.rainMmPerHour
                     || weather.minimumC < PreparationRouteContext.coldC
                     || weather.maximumWindKmh >= PreparationRouteContext.windKmh {
                     result.append(.weather(weather))

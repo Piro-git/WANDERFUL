@@ -17,7 +17,11 @@ struct TrailBuddyReviewView: View {
         self.screen = screen
         self.route = route
         URLProtocol.registerClass(ReviewOfflineProtocol.self)
+        Self.unpacked
     }
+
+    /// Every launch starts with unpacked lists.
+    private static let unpacked: Void = ReviewRoutes.routes.forEach { PreparationStore().remove($0.id) }
 
     var body: some View {
         Group {
@@ -72,12 +76,10 @@ struct TrailBuddyReviewView: View {
             if let route = ReviewRoutes.routes.first {
                 RouteStopListView(model: RouteEditorModel(route: route, client: RouteEditFixture(), language: languageController.language), photos: [:])
             }
-        case "preparation": HikePreparationView(route: route)
+        case "preparation": ReadyReview(route: route, start: nil, showsWeather: false)
         case "preparation-weather":
-            HikePreparationView(route: route,
-                                context: .make(forecast: weatherFixture, dark: nil, timeZone: nil,
-                                               distanceKM: route.distanceKilometers),
-                                offersOnlineSuggestions: true)
+            ReadyReview(route: route, start: Self.weatherStart, client: ReviewWeatherProvider())
+        case _ where screen.hasPrefix("ready"): ReadyReview(screen: screen)
         case "copilot": NavigationStack { RouteEditAIView(route: route) }
         case "offline": RouteOfflinePreparationView(route: route, savedRoutes: appModel.savedRoutes)
         case "paywall": PremiumPaywallView()
@@ -107,7 +109,7 @@ struct TrailBuddyReviewView: View {
             RouteBeforeYouGoSection(route: route, copy: RouteLocalizedCopy(route: route, language: .english),
                                     showsWeather: true, forecast: weatherFixture,
                                     conditions: nil, showsConditionsCheck: false, daylight: nil,
-                                    onWeather: {}, onConditions: {})
+                                    packing: route.preparationInput, onPack: {}, onWeather: {}, onConditions: {})
         case "weather-loaded":
             Text("Synthetic offline forecast fixture").font(.caption)
             RouteWeatherCard(route: route, start: $reviewStart, client: ReviewWeatherProvider(),
@@ -123,7 +125,7 @@ struct TrailBuddyReviewView: View {
                 notices: [], blockingNoticeIds: [], limitations: [])
             RouteBeforeYouGoSection(route: route, copy: RouteLocalizedCopy(route: route, language: languageController.language),
                                     showsWeather: false, forecast: nil, conditions: unavailable, showsConditionsCheck: true,
-                                    daylight: nil, onWeather: {}, onConditions: {})
+                                    daylight: nil, packing: route.preparationInput, onPack: {}, onWeather: {}, onConditions: {})
             RouteLocalConditionsView(conditions: unavailable)
         case "research-fit": WhyThisRouteFitsView(reasons: fixture.fitReasons)
         case "research-highlights": VerifiedResearchHighlightsView(highlights: fixture.highlights)
@@ -197,7 +199,6 @@ private struct PlanSheetReview: View {
 /// Every pose, look and drawing on one page.
 private struct BuddyReviewSheet: View {
     @Environment(TrailTheme.self) private var theme
-    private let items: [WanderfulItemImage.Item] = [.wood, .water, .view, .quiet, .coat, .bottle, .boot, .aid, .pot, .power, .sun, .food, .light, .tent, .map]
     private let poses: [BuddyPose] = [.wave, .map, .walk, .jump, .oops]
 
     var body: some View {
@@ -212,7 +213,7 @@ private struct BuddyReviewSheet: View {
                     }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8)) {
-                    ForEach(items, id: \.self) { WanderfulItemImage($0, size: 38) }
+                    ForEach(WanderfulItemImage.Item.allCases, id: \.self) { WanderfulItemImage($0, size: 38) }
                 }
                 Button("Route planen") {}.buttonStyle(.sun)
                 Button("Anpassen") {}.buttonStyle(.quietLip)
@@ -223,8 +224,71 @@ private struct BuddyReviewSheet: View {
     }
 }
 
+/// The screen before the start in different weather, always from the same made-up forecast.
+private struct ReadyReview: View {
+    @State private var start: Date?
+    private let route: TrailRoute
+    private let showsWeather: Bool
+    private let client: ReviewWeatherProvider
+
+    init(route: TrailRoute, start: Date?, showsWeather: Bool = true, client: ReviewWeatherProvider = ReviewWeatherProvider()) {
+        self.route = route
+        self.showsWeather = showsWeather
+        self.client = client
+        _start = State(initialValue: start)
+    }
+
+    init(screen: String) {
+        let days = screen == "ready-far" ? 20 : 3
+        let minutes: Int = switch screen {
+        case "ready-late": 14 * 60 + 30
+        case "ready-early": 8 * 60
+        default: 10 * 60
+        }
+        let day: ReviewWeatherProvider.Day = switch screen {
+        case "ready-dry": .dry
+        case "ready-snow": .snow
+        case "ready-hot": .hot
+        case "ready-failed": .failing
+        default: .afternoonRain
+        }
+        self.init(route: ReviewRoutes.routes[0], start: screen == "ready-open" ? nil : OutingDay(.now).adding(days).date(minutes: minutes),
+                  showsWeather: screen != "ready-plain" && screen != "ready-late", client: ReviewWeatherProvider(day: day))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Color.clear.navigationDestination(isPresented: .constant(true)) {
+                ReadyView(route: route, start: $start, showsWeather: showsWeather, offersExtras: true, client: client)
+            }
+        }
+    }
+}
+
 /// Keep time changes in the simulator review isolated from the real WeatherKit client.
 private struct ReviewWeatherProvider: RouteWeatherProviding {
+    enum Day { case afternoonRain, dry, snow, hot, failing }
+    var day = Day.afternoonRain
+
+    func day(route: TrailRoute, start: Date) async throws -> RouteDayForecast {
+        if day == .failing { throw URLError(.notConnectedToInternet) }
+        if let state = RouteWeatherPlan.precheck(start: start, durationHours: route.durationHours, now: .now) { return .unavailable(state) }
+        let window = RouteWeatherPlan.dayWindow(of: start, durationHours: route.durationHours, now: .now)
+        let midnight = Calendar.current.startOfDay(for: start)
+        let hours = stride(from: window.start, to: window.end, by: 3_600).map { hour -> RouteWeather.Conditions in
+            let time = hour.timeIntervalSince(midnight) / 3_600
+            let wet = (day == .afternoonRain && time >= 13 && time < 18) || (day == .snow && time >= 9 && time < 15)
+            let base: Double = switch day { case .snow: -3; case .hot: 20; default: 7 }
+            return .init(date: hour, temperatureC: base + max(0, 8 - abs(time - 14)), precipitationChance: wet ? 0.8 : 0.1, precipitationMm: wet ? 1.1 : 0,
+                         precipitation: wet ? (day == .snow ? .snow : .rain) : .none, windKmh: 14, gustKmh: 28, uvIndex: 4,
+                         symbolName: wet ? (day == .snow ? "cloud.snow" : "cloud.rain") : "cloud.sun")
+        }
+        let point = route.path[0], example = Self.make(start: start, durationHours: route.durationHours)
+        return .available(RouteDayWeather(samples: RouteWeatherPlan.sampleFractions.map { .init(fraction: $0, point: point) },
+                                          forecasts: Dictionary(uniqueKeysWithValues: RouteWeatherPlan.sampleFractions.map { ($0, hours) }),
+                                          source: example.source!, daylight: nil, checkedAt: .now, updatedAt: example.updatedAt, expiresAt: example.expiresAt))
+    }
+
     func forecast(route: TrailRoute, start: Date) async throws -> RouteWeather {
         Self.make(start: start, durationHours: route.durationHours)
     }

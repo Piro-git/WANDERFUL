@@ -277,6 +277,8 @@ struct RouteWeatherAttribution: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
     let source: RouteWeather.Source
+    /// Without a plate of its own, on a page that already is a plain surface.
+    var isBare = false
 
     var body: some View {
         let label = RouteWeatherCopy.text("Other data sources", locale: locale)
@@ -292,10 +294,10 @@ struct RouteWeatherAttribution: View {
                 }
             }
             .font(.caption.weight(.semibold))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, isBare ? 4 : 12)
             .padding(.vertical, 6)
             .frame(minHeight: 44)
-            .background(.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background { if !isBare { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.background) } }
             .contentShape(.rect)
         }
         // Override the packing list's green tint on the system background.

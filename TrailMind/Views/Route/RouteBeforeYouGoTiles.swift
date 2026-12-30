@@ -11,20 +11,15 @@ struct RouteBeforeYouGoSection: View {
     let conditions: RouteLocalConditions?
     let showsConditionsCheck: Bool
     let daylight: RouteDaylightSummary?
+    /// The list of this route, or the shared one of its outing.
+    let packing: PreparationInput
+    let onPack: () -> Void
     let onWeather: () -> Void
     let onConditions: () -> Void
 
     private enum Tile: Hashable { case weather, pack, notice, daylight }
 
     private var notices: [RouteLocalConditions.Notice] { conditions?.notices ?? [] }
-
-    /// Weather and daylight for the packing list. Nil when the forecast feature is off,
-    /// so the list never asks for a start time it can't use.
-    private func preparationContext(at date: Date) -> PreparationRouteContext? {
-        guard showsWeather else { return nil }
-        return .make(forecast: forecast, dark: daylight?.daylight.dark, timeZone: daylight?.timeZone,
-                     distanceKM: route.distanceKilometers, now: date)
-    }
 
     private var tiles: [Tile] {
         var tiles: [Tile] = []
@@ -42,7 +37,7 @@ struct RouteBeforeYouGoSection: View {
 
     var body: some View {
         // Refresh an open detail screen only when a displayed result expires.
-        // The tile, credit and packing list must agree on forecast availability.
+        // The tile and its credit must agree on forecast availability.
         let now = Date.now
         let forecastExpiry = showsWeather ? forecast?.freshUntil : nil
         let reportExpiry = conditions.flatMap { PlanningEvidenceDate.parse($0.expiresAt) }
@@ -94,8 +89,7 @@ struct RouteBeforeYouGoSection: View {
             let source = forecast?.displaySource(at: date)
             RouteWeatherTile(available: source == nil ? nil : forecast, copy: copy, action: onWeather)
         case .pack:
-            HikePreparationTile(route: route, title: copy.text("Packing list", "Packliste"), wide: wide,
-                                context: preparationContext(at: date))
+            HikePreparationTile(input: packing, title: copy.text("Packing list", "Packliste"), wide: wide, onOpen: onPack)
         case .notice:
             RouteNoticeTile(notices: notices, blocking: !(conditions?.blockingNoticeIds.isEmpty ?? true), copy: copy, action: onConditions)
         case .daylight:

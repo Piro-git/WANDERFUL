@@ -4,10 +4,18 @@ import WeatherKit
 
 protocol RouteWeatherProviding {
     func forecast(route: TrailRoute, start: Date) async throws -> RouteWeather
+    /// The day of this start, for trying other times without asking again.
+    func day(route: TrailRoute, start: Date) async throws -> RouteDayForecast
+}
+
+nonisolated enum RouteDayForecast: Sendable {
+    case available(RouteDayWeather)
+    case unavailable(RouteWeather.State)
 }
 
 /// Route forecast from Apple WeatherKit on the device. Only the three sampled route
-/// coordinates and the trip window reach Apple; no prompt, profile or backend is involved.
+/// coordinates and the hours of the trip or its day reach Apple; no prompt, profile or
+/// backend is involved.
 struct RouteWeatherClient: RouteWeatherProviding {
     private let service: WeatherService
 
@@ -21,25 +29,29 @@ struct RouteWeatherClient: RouteWeatherProviding {
         if let state = RouteWeatherPlan.precheck(start: start, durationHours: duration, now: now) {
             return .unavailable(state, start: start, durationHours: duration, now: now)
         }
-        let samples = RouteWeatherPlan.samplePoints(path: route.path)
-        guard samples.count == RouteWeatherPlan.sampleFractions.count else {
+        let window = RouteWeatherPlan.hourWindow(start: start, durationHours: duration)
+        guard let weather = try await weather(along: route, in: window, start: start, now: now) else {
             return .unavailable(.unavailable, start: start, durationHours: duration, now: now)
         }
-        let window = RouteWeatherPlan.hourWindow(start: start, durationHours: duration)
+        return weather.weather(start: start, durationHours: duration)
+    }
+
+    func day(route: TrailRoute, start: Date) async throws -> RouteDayForecast {
+        let now = Date.now
+        if let state = RouteWeatherPlan.precheck(start: start, durationHours: route.durationHours, now: now) { return .unavailable(state) }
+        let window = RouteWeatherPlan.dayWindow(of: start, durationHours: route.durationHours, now: now)
+        guard let weather = try await weather(along: route, in: window, start: start, now: now) else { return .unavailable(.unavailable) }
+        return .available(weather)
+    }
+
+    private func weather(along route: TrailRoute, in window: DateInterval, start: Date, now: Date) async throws -> RouteDayWeather? {
+        let samples = RouteWeatherPlan.samplePoints(path: route.path).map { RouteDayWeather.Sample(fraction: $0.fraction, point: $0.point) }
+        guard samples.count == RouteWeatherPlan.sampleFractions.count else { return nil }
 
         async let attributionTask = service.attribution
-        async let startHourlyTask = service.weather(
-            for: CLLocation(latitude: samples[0].point.latitude, longitude: samples[0].point.longitude),
-            including: .hourly(startDate: window.start, endDate: window.end)
-        )
-        async let halfwayHourlyTask = service.weather(
-            for: CLLocation(latitude: samples[1].point.latitude, longitude: samples[1].point.longitude),
-            including: .hourly(startDate: window.start, endDate: window.end)
-        )
-        async let finishHourlyTask = service.weather(
-            for: CLLocation(latitude: samples[2].point.latitude, longitude: samples[2].point.longitude),
-            including: .hourly(startDate: window.start, endDate: window.end)
-        )
+        async let startHourlyTask = hourly(at: samples[0].point, in: window)
+        async let halfwayHourlyTask = hourly(at: samples[1].point, in: window)
+        async let finishHourlyTask = hourly(at: samples[2].point, in: window)
         async let daylightTask = daylight(at: samples[0].point, start: start)
 
         let (attribution, startHourly, halfwayHourly, finishHourly) = try await (
@@ -48,42 +60,26 @@ struct RouteWeatherClient: RouteWeatherProviding {
         let resolvedDaylight = await daylightTask
         try Task.checkCancellation()
 
-        let hourlyBySample = [startHourly, halfwayHourly, finishHourly]
-        var forecasts: [Double: [RouteWeather.Conditions]] = [:]
-        var points: [RouteWeather.Point] = []
-        var updated: [Date] = [], expires: [Date] = []
-        for ((fraction, point), hourly) in zip(samples, hourlyBySample) {
-            let conditions = hourly.forecast.map(Self.conditions)
-            guard let value = RouteWeatherPlan.point(fraction: fraction, location: point, start: start,
-                                                     durationHours: duration, conditions: conditions) else {
-                return .unavailable(.outsideHorizon, start: start, durationHours: duration, now: now)
-            }
-            forecasts[fraction] = conditions
-            points.append(value)
-            updated.append(hourly.metadata.date)
-            expires.append(hourly.metadata.expirationDate)
-        }
-        guard let hours = RouteWeatherPlan.timeline(start: start, durationHours: duration, forecasts: forecasts) else {
-            return .unavailable(.outsideHorizon, start: start, durationHours: duration, now: now)
-        }
-        return RouteWeather(
-            state: .available,
-            plannedStartAt: start,
-            durationHours: duration,
-            checkedAt: now,
-            windowEnd: start.addingTimeInterval(duration * 3600),
+        let hourly = [startHourly, halfwayHourly, finishHourly]
+        return RouteDayWeather(
+            samples: samples,
+            forecasts: Dictionary(uniqueKeysWithValues: zip(samples, hourly).map { ($0.fraction, $1.forecast.map(Self.conditions)) }),
             source: RouteWeather.Source(
                 serviceName: attribution.serviceName,
                 legalPageURL: attribution.legalPageURL,
                 markLightURL: attribution.combinedMarkLightURL,
                 markDarkURL: attribution.combinedMarkDarkURL
             ),
-            hours: hours,
-            points: points,
             daylight: resolvedDaylight,
-            updatedAt: updated.min(),
-            expiresAt: expires.min()
+            checkedAt: now,
+            updatedAt: hourly.map(\.metadata.date).min(),
+            expiresAt: hourly.map(\.metadata.expirationDate).min()
         )
+    }
+
+    private func hourly(at point: GeoPoint, in window: DateInterval) async throws -> Forecast<HourWeather> {
+        try await service.weather(for: CLLocation(latitude: point.latitude, longitude: point.longitude),
+                                  including: .hourly(startDate: window.start, endDate: window.end))
     }
 
     /// Sunrise and sunset for the start day at the start point. Optional: the trip forecast

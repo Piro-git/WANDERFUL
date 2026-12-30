@@ -288,7 +288,7 @@ struct RouteDetailView: View {
 }
 
 struct RouteDetailPage: View {
-    private static let guidanceLocationNotice: LocalizedStringKey =
+    static let guidanceLocationNotice: LocalizedStringKey =
         "Wanderful uses your precise location during active Route Guidance, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
 
     @Environment(AppLanguageController.self) private var languageController
@@ -318,6 +318,7 @@ struct RouteDetailPage: View {
     @State private var showsConditions = false
     @State private var choosesOuting = false
     @State private var asksToLeaveOuting = false
+    @State private var getsReady = false
     @State private var weatherForecast: RouteWeather?
     @State private var routeTimeZone: (start: GeoPoint, zone: TimeZone)?
     #if DEBUG
@@ -503,12 +504,13 @@ struct RouteDetailPage: View {
             // Keep a saved route's planned start; opening the route alone never rewrites it.
             // The pause coalesces date picker changes. Updating keeps the route's place in
             // Saved and never re-adds a route removed meanwhile.
-            guard tripStart != persistedTripStart, appModel.savedRoutes.isSaved(route) else { return }
+            guard tripStart != persistedTripStart else { return }
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            // The outing keeps the date; a tour can only move within its days.
-            if let tripStart, let start = appModel.outings.setStart(tripStart, of: route.id), start != tripStart { self.tripStart = start }
-            persistedTripStart = tripStart
-            await appModel.savedRoutes.updateSaved(routeWithTripStart)
+            await persistTripStart()
+        }
+        .navigationDestination(isPresented: $getsReady) {
+            ReadyView(route: routeWithTripStart, start: settledTripStart, days: appModel.outings.days(of: route.id),
+                      onForecast: { weatherForecast = $0 })
         }
         .fullScreenCover(isPresented: $showsTerrainPreview) {
             RouteTerrainPreviewView(route: route)
@@ -550,6 +552,22 @@ struct RouteDetailPage: View {
             premiumAccess.recordVerifiedRouteViewed(route)
         }
         .task(id: route.path.first) { await resolveRouteTimeZone() }
+    }
+
+    /// A start chosen on the next screen is written at once; this page is not visible then.
+    private var settledTripStart: Binding<Date?> {
+        Binding(get: { tripStart }, set: { start in
+            tripStart = start
+            Task { await persistTripStart() }
+        })
+    }
+
+    private func persistTripStart() async {
+        guard tripStart != persistedTripStart, appModel.savedRoutes.isSaved(route) else { return }
+        // The outing keeps the date; a tour can only move within its days.
+        if let tripStart, let start = appModel.outings.setStart(tripStart, of: route.id), start != tripStart { self.tripStart = start }
+        persistedTripStart = tripStart
+        await appModel.savedRoutes.updateSaved(routeWithTripStart)
     }
 
     // Hide an older window immediately, even before the next asynchronous refresh starts.
@@ -702,7 +720,8 @@ struct RouteDetailPage: View {
     private var planningSections: some View {
         VStack(alignment: .leading, spacing: 30) {
             VStack(alignment: .leading, spacing: 12) {
-                ValleySectionTitle(title: copy.text("Before you go", "Bevor du losgehst"))
+                ValleySectionTitle(title: copy.text("Before you go", "Bevor du losgehst"),
+                                   trailing: copy.text("Get ready", "Bereit machen"), trailingAction: { getsReady = true })
                 RouteBeforeYouGoSection(
                     route: route, copy: copy,
                     showsWeather: TrailMindBackendConfiguration.routeWeatherEnabled(),
@@ -710,6 +729,8 @@ struct RouteDetailPage: View {
                     conditions: currentConditions,
                     showsConditionsCheck: !route.dynamicResearchStops.isEmpty || route.localConditions != nil,
                     daylight: daylightSummary,
+                    packing: appModel.packingInput(for: route),
+                    onPack: { getsReady = true },
                     onWeather: { showsWeather = true },
                     onConditions: { showsConditions = true })
                     .id(route.id)

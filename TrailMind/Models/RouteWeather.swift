@@ -297,6 +297,16 @@ nonisolated enum RouteWeatherPlan {
                             end: Date(timeIntervalSince1970: max(last, first + 3600)))
     }
 
+    /// The rest of the start's day, and as far into the night as a late start would reach.
+    static func dayWindow(of start: Date, durationHours: Double, now: Date, calendar: Calendar = .current) -> DateInterval {
+        let trip = hourWindow(start: start, durationHours: durationHours)
+        let midnight = calendar.startOfDay(for: start)
+        let next = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(86_400)
+        let first = min(trip.start, max(midnight, hourWindow(start: now, durationHours: 1).start))
+        let last = max(trip.end, min(hourWindow(start: next, durationHours: durationHours).end, now.addingTimeInterval(forecastHorizon)))
+        return DateInterval(start: first, end: last)
+    }
+
     /// Points at the start, halfway by distance and the finish of the route line.
     static func samplePoints(path: [GeoPoint]) -> [(fraction: Double, point: GeoPoint)] {
         guard path.count >= 2, path.allSatisfy({ $0.latitude.isFinite && $0.longitude.isFinite }) else { return [] }

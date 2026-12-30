@@ -12,13 +12,12 @@ struct OutingView: View {
     @State private var sheet: Sheet?
     @State private var asksToDelete = false
     @State private var cheer = 0
-    @State private var closedSheets = 0
+    @State private var ready: TrailRoute?
 
     private enum Sheet: Identifiable {
         case edit, people, thing
         case times(UUID)
         case saved(day: Int)
-        case packing(TrailRoute)
         var id: String {
             switch self {
             case .edit: "edit"
@@ -26,7 +25,6 @@ struct OutingView: View {
             case .thing: "thing"
             case let .times(id): "times.\(id)"
             case let .saved(day): "saved.\(day)"
-            case .packing: "packing"
             }
         }
     }
@@ -67,14 +65,14 @@ struct OutingView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 6)
-                    OutingDays(outing: outing, words: words, onTimes: { sheet = .times($0) }, onPrepare: { sheet = .packing($0) },
+                    OutingDays(outing: outing, words: words, onTimes: { sheet = .times($0) }, onPrepare: { ready = $0 },
                                onPlan: { plan(outing, day: $0) }, onSaved: { sheet = .saved(day: $0) })
                     let row = isLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
                     row {
                         if !outing.tours.isEmpty {
                             OutingMoreTours(outing: outing, words: words, onPlan: { plan(outing, day: $0) }, onSaved: { sheet = .saved(day: $0) })
                         }
-                        OutingPackingRow(outing: outing, version: closedSheets) { sheet = .packing($0) }
+                        OutingPackingRow(outing: outing) { ready = $0 }
                     }
                     .padding(.top, 10)
                     if outing.isTogether {
@@ -101,15 +99,19 @@ struct OutingView: View {
         .overlay { ConfettiView(trigger: cheer).ignoresSafeArea() }
         .accessibilityIdentifier("outing.page")
         .toolbar { toolbar(outing, words: words) }
-        .sheet(item: $sheet, onDismiss: { closedSheets += 1 }) { sheet in
+        .sheet(item: $sheet) { sheet in
             switch sheet {
             case .edit: OutingFormSheet(outing: outing)
             case .people: OutingPeopleSheet(id: id)
             case .thing: OutingThingSheet(id: id)
             case let .times(tour): OutingTimesSheet(outing: outing, tourID: tour)
             case let .saved(day): SavedTourPicker(outing: outing, day: day)
-            case let .packing(route): HikePreparationView(route: route)
             }
+        }
+        .navigationDestination(item: $ready) { route in
+            ReadyView(route: route, start: Binding(get: { appModel.outings.start(of: route.id) }, set: { start in
+                if let start { appModel.outings.setStart(start, of: route.id) }
+            }), days: appModel.outings.days(of: route.id))
         }
         .confirmationDialog(text("Delete “\(outing.title)”?", "„\(outing.title)“ löschen?"), isPresented: $asksToDelete, titleVisibility: .visible) {
             Button(text("Delete outing", "Ausflug löschen"), role: .destructive) { appModel.outings.delete(id) }
@@ -205,8 +207,6 @@ private struct OutingHero: View {
 /// How far the shared packing list is.
 private struct OutingPackingRow: View {
     let outing: Outing
-    /// Changes when a sheet closes, because packing happens there.
-    let version: Int
     let onOpen: (TrailRoute) -> Void
     @Environment(AppModel.self) private var appModel
     @Environment(TrailTheme.self) private var theme
@@ -222,11 +222,11 @@ private struct OutingPackingRow: View {
             .buttonStyle(PressableStyle())
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("outing.packing")
-            .task(id: PackingTrigger(input: input, version: version)) { progress = PreparationStore().progress(for: input) }
+            .onChange(of: input, initial: true) { progress = PreparationStore().progress(for: input) }
+            // Packing happens on another screen.
+            .onAppear { progress = PreparationStore().progress(for: input) }
         }
     }
-
-    private struct PackingTrigger: Equatable { let input: PreparationInput; let version: Int }
 
     private func status(german: Bool) -> String {
         guard let progress, progress.total > 0 else { return german ? "Liste ansehen" : "See the list" }

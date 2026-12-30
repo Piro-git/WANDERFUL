@@ -101,30 +101,32 @@ final class DynamicEvidenceUITests: XCTestCase {
 
     @MainActor
     func testPreparationUsesSelectedLanguageAndPackingControls() {
-        for (language, title, water, packed, camping) in [
-            ("de", "Packen & vorbereiten", "Wasser & Trinkflaschen", "Gepackt", "Übernachtung im Zelt"),
-            ("en", "Pack & prepare", "Water & carrying bottles", "Packed", "Overnight · camping")
+        for (language, water, packed, change, camping, tent) in [
+            ("de", "Liter Wasser", "Eingepackt", "Liste ändern", "Mit Zelt", "Zelt"),
+            ("en", " of water", "Packed", "Edit list", "With a tent", "Tent")
         ] {
             let app = launch(extra: ["--trailmind-ui-preparation"], language: language)
-            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
-            let stay = app.buttons["preparation.stay"]
-            // The list loads its saved state first; controls are enabled once it has.
-            expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: stay)
-            waitForExpectations(timeout: 5)
-            stay.tap()
-            app.buttons[camping].tap()
+            let more = app.buttons["preparation.more"]
+            XCTAssertTrue(more.waitForExistence(timeout: 10))
+            for _ in 0..<6 where !more.isHittable { app.swipeUp() }
+            more.tap()
+            app.buttons[camping].firstMatch.tap()
             let item = app.buttons["preparation.item.water"]
             for _ in 0..<6 where !item.isHittable { app.swipeUp() }
-            XCTAssertEqual(item.label, water)
-            let unpacked = language == "de" ? "Nicht gepackt" : "Not packed"
+            XCTAssertTrue(item.label.contains(water), item.label)
+            let unpacked = language == "de" ? "Nicht eingepackt" : "Not packed"
             let initialValue = item.value as? String
             XCTAssertTrue([packed, unpacked].contains(initialValue ?? ""))
             item.tap()
             XCTAssertEqual(item.value as? String, initialValue == packed ? unpacked : packed)
             item.tap()
             XCTAssertEqual(item.value as? String, initialValue)
-            let exclude = app.buttons["preparation.exclude.water"]
-            XCTAssertTrue(exclude.exists)
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'preparation.item.' AND label BEGINSWITH %@", tent)).firstMatch.exists)
+            for _ in 0..<6 where !more.isHittable { app.swipeDown() }
+            more.tap()
+            app.buttons[change].firstMatch.tap()
+            XCTAssertTrue(app.steppers["preparation.water"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'preparation.exclude.'")).firstMatch.exists)
             let attachment = XCTAttachment(screenshot: app.screenshot())
             attachment.name = "Packing list · " + language
             attachment.lifetime = .keepAlways
@@ -137,17 +139,20 @@ final class DynamicEvidenceUITests: XCTestCase {
     func testPreparationSurvivesRestartAndLanguageChange() {
         let arguments = ["--trailmind-ui-preparation", "--trailmind-ui-preparation-persistence"]
         let app = launch(extra: arguments, language: "de")
-        XCTAssertTrue(app.navigationBars["Packen & vorbereiten"].waitForExistence(timeout: 10))
         let water = app.buttons["preparation.item.water"]
+        XCTAssertTrue(app.staticTexts["preparation.progress"].waitForExistence(timeout: 10))
+        // An earlier run may have left the bottles in the pack.
+        if !water.exists { showPacked(in: app) }
         for _ in 0..<6 where !water.isHittable { app.swipeUp() }
-        if water.value as? String != "Gepackt" { water.tap() }
-        XCTAssertEqual(water.value as? String, "Gepackt")
+        if water.value as? String != "Eingepackt" { water.tap() }
+        XCTAssertEqual(water.value as? String, "Eingepackt")
         app.terminate()
         let reopened = launch(extra: arguments, language: "en")
-        XCTAssertTrue(reopened.navigationBars["Pack & prepare"].waitForExistence(timeout: 10))
+        // What is already in the pack is folded away when the list opens again.
+        showPacked(in: reopened)
         let restored = reopened.buttons["preparation.item.water"]
         for _ in 0..<6 where !restored.isHittable { reopened.swipeUp() }
-        XCTAssertEqual(restored.label, "Water & carrying bottles")
+        XCTAssertTrue(restored.label.contains(" of water"), restored.label)
         XCTAssertEqual(restored.value as? String, "Packed")
         let attachment = XCTAttachment(screenshot: reopened.screenshot())
         attachment.name = "Restored packing after language change · en"
@@ -184,6 +189,14 @@ final class DynamicEvidenceUITests: XCTestCase {
             add(lower)
             app.terminate()
         }
+    }
+
+    @MainActor
+    private func showPacked(in app: XCUIApplication) {
+        let stowed = app.buttons["preparation.showPacked"], start = app.buttons.matching(NSPredicate(format: "identifier IN {'ready.start', 'ready.done'}")).firstMatch
+        XCTAssertTrue(stowed.waitForExistence(timeout: 10))
+        for _ in 0..<12 where !stowed.isHittable || stowed.frame.maxY > start.frame.minY { app.swipeUp(velocity: .slow) }
+        stowed.tap()
     }
 
     @MainActor

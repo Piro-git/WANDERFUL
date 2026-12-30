@@ -112,15 +112,10 @@ final class PreparationRouteContextTests: XCTestCase {
         XCTAssertEqual(PreparationStore(defaults: defaults).recentAdditions(), ["Camera", "Cap"])
     }
 
-    @MainActor
-    func testRainSamplePositionStaysAtOrBeforeTheFinishInBothLanguages() {
-        let en = RouteLocalizedCopy(route: MockRoutes.luneburgLoop, language: .english)
-        let de = RouteLocalizedCopy(route: MockRoutes.luneburgLoop, language: .german)
-        XCTAssertEqual(en.packingRainLocation(kilometers: 0), "rain at the start")
-        XCTAssertEqual(de.packingRainLocation(kilometers: 0), "Regen am Start")
-        XCTAssertEqual(en.packingRainLocation(kilometers: 0.325), "rain at about 325 m")
-        XCTAssertEqual(de.packingRainLocation(kilometers: 1.789), "Regen bei ca. km 1,7")
-        XCTAssertNil(en.packingRainLocation(kilometers: .nan))
+    func testRainAloneIsReasonEnoughForTheJacket() {
+        let route = input()
+        let context = PreparationRouteContext(plannedStart: start, dark: nil, weather: weather(rain: 0.1, rainFromKm: 9))
+        XCTAssertEqual(PreparationHighlight.highlights(context: context, input: route, available: ids(route), waterLitres: 2).map(\.itemID), ["layers", "water"])
     }
 
     @MainActor
