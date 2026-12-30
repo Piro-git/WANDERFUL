@@ -11,7 +11,7 @@ contract = json.loads(Path(__file__).with_name("release-contract.json").read_tex
 
 
 class PublicSubmissionTests(unittest.TestCase):
-    def probe(self, overrides=None, config=contract):
+    def probe(self, overrides=None, config=contract, vercel_errors=None):
         self.visits = []
 
         def fake(host, path):
@@ -20,11 +20,11 @@ class PublicSubmissionTests(unittest.TestCase):
                 result = overrides[path]
                 if isinstance(result, Exception):
                     raise result
-                return result
+                return (*result, (vercel_errors or {}).get(path))
             if host == "api.getwanderful.app":
-                return 200, {"/healthz": b'{"status":"live"}', "/readyz": b'{"status":"ready"}'}[path]
+                return 200, {"/healthz": b'{"status":"live"}', "/readyz": b'{"status":"ready"}'}[path], None
             self.assertEqual(host, "getwanderful.app")
-            return 200, (check["SITE"] / (path[1:] + ".html")).read_bytes()
+            return 200, (check["SITE"] / (path[1:] + ".html")).read_bytes(), None
 
         return dict(check["checks"](config, get=fake))
 
@@ -41,6 +41,15 @@ class PublicSubmissionTests(unittest.TestCase):
         result = self.probe({"/healthz": (404, b"unbound")})
         self.assertEqual(result["api/healthz"], "HTTP 404")
         self.assertNotIn("api/readyz", result)
+
+    def test_vercel_missing_deployment_is_distinct_from_an_application_404(self):
+        response = {"/healthz": (404, b"private details")}
+        result = self.probe(response, vercel_errors={"/healthz": "DEPLOYMENT_NOT_FOUND"})
+        self.assertIn("Vercel DEPLOYMENT_NOT_FOUND", result["api/healthz"])
+        self.assertNotIn("api/readyz", result)
+        self.assertNotIn("private", str(result))
+        unknown = self.probe(response, vercel_errors={"/healthz": "untrusted diagnostic"})
+        self.assertEqual(unknown["api/healthz"], "HTTP 404")
 
     def test_old_html_redirects_and_transport_failure_are_visible_without_content(self):
         failures = self.probe({"/privacy": (200, b"stale page"), "/support": (301, b"redirect target"),

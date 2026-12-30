@@ -1,6 +1,6 @@
 # App Store submission pack — Wanderful V1
 
-**Candidate notes, 2026-12-29. Submission blocked.** These fields describe
+**Candidate notes, 2026-12-30. Submission blocked.** These fields describe
 the intended TestFlight build. The repository defaults leave the public host,
 planning, Superwall, optional accounts and weather off. Before using the copy,
 repeat the steps on the build selected for review.
@@ -17,8 +17,10 @@ repeat the steps on the build selected for review.
 - The [signed WeatherKit test](../handoff/route-weather-live-device.md) covered
   forecasts and Apple attribution on a physical iPhone. The distribution
   archive, public App Attest requests and TestFlight acceptance are still open.
-- On December 29 the Vercel backend for `main` answered HTTP 200 on its
-  existing host. `https://api.getwanderful.app/healthz` returned HTTP 404.
+- On December 30 the Vercel backend for `main` answered HTTP 200 on its
+  existing host. `https://api.getwanderful.app/healthz` reached Vercel but
+  returned HTTP 404 with `DEPLOYMENT_NOT_FOUND`. The project had only its
+  default domain. The team had no deployment alias for the API subdomain.
   Both published privacy pages and support matched `main` and still need the
   changes in this candidate. Recheck all public URLs after rollout.
 
@@ -192,12 +194,19 @@ before submission. Confirm language, contact details, redirects and policy conte
 The optional marketing URLs currently lead to a prelaunch waitlist. Leave those
 fields empty until the pages reflect release availability.
 
+Before assigning the API domain, confirm that the approved public configuration
+is in place and the production deployment of `backend` is READY at the current
+`main` commit. Do not expose the personal test service. With rollout approval,
+attach just `api.getwanderful.app` to the production backend in Vercel. Preserve
+the website's root and `www` domains. Check HTTPS without a redirect and use
+the DNS settings Vercel reports for this project.
+
 After confirming the intended deployment, run `python3 scripts/check-submission-urls.py --live`
 from the release checkout. This performs anonymous HTTPS reads of the two privacy
 pages, support and imprint, then checks the API's `/healthz` and, if live, `/readyz`.
 It flags redirects, unavailable endpoints and byte differences against the local
 site. Review any content differences before submission. This does not send route
-requests, test App Attest or verify a purchase. The four offline test cases in
+requests, test App Attest or verify a purchase. The five offline test cases in
 `python3 scripts/test-submission-urls.py` use synthetic responses.
 
 ### Subscription fields
@@ -373,6 +382,14 @@ if necessary. Both privacy policies specify 18+. Separately confirm that the aud
 and access arrangements meet the [Gemini API age requirements](https://ai.google.dev/gemini-api/terms).
 The store rating alone does not establish compliance.
 
+Check [Apple's regional age assurance guidance](https://developer.apple.com/support/age-assurance/)
+for each proposed storefront before choosing availability, including any
+state-specific rules in the US. Wanderful asks the user to confirm they are
+18 or older before online planning. It does not request an age category from
+Apple. If a target market requires additional checks, resolve them before
+offering the app there. Keep storefront availability separate from the
+places a person can enter in the planner.
+
 ## 5. App Review notes (English, paste into "Notes")
 
 Paste the following only after testing both examples on the candidate build.
@@ -525,6 +542,12 @@ information, attribution and matching build manually before uploading.
    Verify the [dedicated account service](../../backend/docs/apple-account-lane.md),
    sign in, sign out, sign in again and delete with fresh Apple confirmation.
    Check the account and all sessions were removed and the Apple grant revoked.
+   Separately test revocation from Apple Account settings with a disposable
+   account. Reopen Profile → Account and confirm the app asks for sign-in
+   again. This tests the local credential check. The backend does not yet
+   receive [Apple's server notifications](https://developer.apple.com/help/account/capabilities/enabling-server-to-server-notifications/).
+   Verify how externally revoked grants and remaining sessions are handled
+   before finalizing the retention answers.
    On an English iPhone, choose German in Wanderful and check the offer, restore
    alert and German privacy link. Switch back without restarting and repeat.
    Run the reverse check on a German iPhone. The storefront determines the currency.

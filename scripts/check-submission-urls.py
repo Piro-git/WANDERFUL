@@ -31,7 +31,7 @@ def fetch(host, path):
     try:
         conn.request("GET", path, headers={"Accept-Encoding": "identity", "Cache-Control": "no-cache"})
         response = conn.getresponse()
-        return response.status, response.read(LIMIT + 1)
+        return response.status, response.read(LIMIT + 1), response.getheader("x-vercel-error")
     finally:
         conn.close()
 
@@ -39,7 +39,10 @@ def fetch(host, path):
 def checks(contract, get=fetch, site=SITE):
     def request(host, path, status=None):
         try:
-            code, body = get(host, path)
+            code, body, vercel_error = get(host, path)
+            # Only report this known diagnostic. Never echo arbitrary headers or bodies.
+            if code == 404 and vercel_error == "DEPLOYMENT_NOT_FOUND":
+                return "HTTP 404 (Vercel DEPLOYMENT_NOT_FOUND, check the project domain and deployment)"
             if code != 200:
                 return f"HTTP {code}"
             if len(body) > LIMIT:
