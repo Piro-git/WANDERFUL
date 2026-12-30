@@ -1,6 +1,8 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Back to start" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Zurück zum Start" } } } },
+    "Route map" : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Routenkarte" } } } },
     "No local source could be checked for this route." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Für diese Route konnte keine lokale Quelle geprüft werden." } } } },
     "To check local reports, Wanderful sends the route path and planned start time to its server. The server checks regional sources where available. Some areas have no coverage." : { "localizations" : { "de" : { "stringUnit" : { "state" : "translated", "value" : "Um lokale Meldungen zu prüfen, sendet Wanderful den Routenverlauf und die geplante Startzeit an seinen Server. Der Server prüft verfügbare regionale Quellen. Für manche Gebiete gibt es keine Abdeckung." } } } },
     "Saved information needs a fresh check." : {"localizations": {"de": {"stringUnit": {"state": "translated", "value": "Die gespeicherten Angaben müssen erneut geprüft werden."}}}},

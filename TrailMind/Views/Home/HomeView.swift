@@ -3,6 +3,9 @@ import SwiftUI
 /// Buddy asks, one field answers. Everything else sits quietly below.
 struct HomeView: View {
     let session: PlanSession
+    /// Finished routes that are still waiting for a choice.
+    var readyRoutes: [TrailRoute] = []
+    var onReturnToRoutes: () -> Void = {}
 
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
@@ -22,6 +25,7 @@ struct HomeView: View {
                         .frame(height: hero)
                     VStack(alignment: .leading, spacing: 0) {
                         askPanel
+                        if !readyRoutes.isEmpty { readyRow.padding(.top, 12) }
                         sections
                     }
                     .padding(.horizontal, 16)
@@ -99,6 +103,37 @@ struct HomeView: View {
                 .background(isMain ? theme.token : theme.inset, in: Capsule())
         }
         .buttonStyle(PressableStyle())
+    }
+
+    /// Back to the routes from the last request.
+    private var readyRow: some View {
+        Button(action: onReturnToRoutes) {
+            HStack(spacing: 12) {
+                RouteShapeGlyph(route: readyRoutes[0], color: theme.selection, lineWidth: 3)
+                    .frame(width: 34, height: 34)
+                    .padding(7)
+                    .background(.white, in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(readyRoutes.count == 1 ? text("Your route is ready", "Deine Route ist fertig")
+                         : text("Your routes are ready", "Deine Routen sind fertig"))
+                        .font(.wanderfulRowTitle)
+                    Text(readyRoutes.map { RouteDisplayFormat.distance(kilometers: $0.distanceKilometers, language: languageController.language) }
+                        .joined(separator: " · "))
+                        .font(.subheadline)
+                        .opacity(0.85)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).opacity(0.7).accessibilityHidden(true)
+            }
+            .foregroundStyle(theme.ink)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 64)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.readyRoutes")
     }
 
     // MARK: Below the field

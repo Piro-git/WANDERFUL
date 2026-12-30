@@ -12,6 +12,8 @@ struct PlanFlowView: View {
     @State private var hasPreparedSession = false
     @State private var openedRoute: OpenedRouteSuggestion?
     @State private var isLocatingFirstRoute = false
+    /// Home in front of finished routes. They stay until a new plan replaces them.
+    @State private var hasLeftResults = false
 
     #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
     private let ownerAcceptancePrompt: String?
@@ -40,19 +42,9 @@ struct PlanFlowView: View {
                 TrailBackground()
 
                 switch planner.state {
-                case .idle, .editing:
-                    if session.isOpen {
-                        PlanSheetView(
-                            session: session,
-                            locationService: makeStartFromHereLocationProvider?(),
-                            onPlan: startPlanning,
-                            onClose: closePlanSheet
-                        )
-                        .transition(.opacity)
-                    } else {
-                        HomeView(session: session)
-                            .transition(.opacity)
-                    }
+                case .idle, .editing: start
+
+                case .suggestionsReady where session.isOpen || hasLeftResults: start
 
                 case .understanding, .resolvingLocations, .generatingRoutes, .preparingSuggestions:
                     GeneratingRouteView(planner: planner)
@@ -80,16 +72,19 @@ struct PlanFlowView: View {
                         closerStart: success.closerStart,
                         onPlanFrom: planFromCloserStart,
                         onStartOver: startOver,
-                        onOpenRoute: { openedRoute = $0 }
+                        onOpenRoute: { openedRoute = $0 },
+                        onLeave: leaveResults,
+                        onEditRequest: { session.resume(prompt: planner.prompt) }
                     )
-                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+                    .transition(.opacity)
 
                 case let .noRoutes(recovery):
                     PlanningRecoveryView(
                         recovery: recovery,
                         presentation: .noRoutes,
                         onRetry: planner.retryGeneration,
-                        onEditPrompt: editRequest
+                        onEditPrompt: editRequest,
+                        onClose: startOver
                     )
                     .transition(.opacity)
 
@@ -98,7 +93,8 @@ struct PlanFlowView: View {
                         recovery: recovery,
                         presentation: .error,
                         onRetry: planner.retryGeneration,
-                        onEditPrompt: editRequest
+                        onEditPrompt: editRequest,
+                        onClose: startOver
                     )
                     .transition(.opacity)
 
@@ -107,13 +103,15 @@ struct PlanFlowView: View {
                         recovery: recovery,
                         presentation: .cancelled,
                         onRetry: planner.retryGeneration,
-                        onEditPrompt: editRequest
+                        onEditPrompt: editRequest,
+                        onClose: startOver
                     )
                     .transition(.opacity)
                 }
             }
             .animation(reduceMotion ? nil : .smooth, value: planner.phase)
             .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: session.isOpen)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: hasLeftResults)
             .navigationDestination(item: $openedRoute) { opened in
                 RouteDetailView(route: opened.suggestion.route, researchPresentation: opened.researchPresentation,
                                 plannedStartAt: planner.plannedStartAt)
@@ -155,7 +153,34 @@ struct PlanFlowView: View {
         #endif
     }
 
+    /// Home, or the plan sheet in front of it.
+    @ViewBuilder private var start: some View {
+        if session.isOpen {
+            PlanSheetView(
+                session: session,
+                locationService: makeStartFromHereLocationProvider?(),
+                onPlan: startPlanning,
+                onClose: closePlanSheet
+            )
+            .transition(.opacity)
+        } else {
+            HomeView(session: session, readyRoutes: readyRoutes, onReturnToRoutes: { hasLeftResults = false })
+                .transition(.opacity)
+        }
+    }
+
+    private var readyRoutes: [TrailRoute] {
+        guard case let .suggestionsReady(success) = planner.state else { return [] }
+        return success.suggestions.map(\.route)
+    }
+
+    private func leaveResults() {
+        hasLeftResults = true
+        session.clear(profile: appModel.hikingProfile)
+    }
+
     private func startPlanning(_ prompt: String) {
+        hasLeftResults = false
         withAnimation(reduceMotion ? nil : .smooth) {
             planner.interfaceLanguage = languageController.language
             planner.startPlanning(prompt: prompt)
@@ -163,6 +188,7 @@ struct PlanFlowView: View {
     }
 
     private func planFromCloserStart(_ start: ResearchRouteStart) {
+        hasLeftResults = false
         withAnimation(reduceMotion ? nil : .smooth) {
             planner.interfaceLanguage = languageController.language
             planner.startPlanning(from: start)
@@ -177,6 +203,7 @@ struct PlanFlowView: View {
 
     /// The plan sheet's request: a sentence, and what was tapped rather than written.
     private func startPlanning(_ request: PlanSession.Request) {
+        hasLeftResults = false
         withAnimation(reduceMotion ? nil : .smooth) {
             planner.interfaceLanguage = languageController.language
             planner.plannedStartAt = request.plannedStart
@@ -197,6 +224,7 @@ struct PlanFlowView: View {
 
     private func startOver() {
         planner.plannedStartAt = nil
+        hasLeftResults = false
         planner.reset()
         session.clear(profile: appModel.hikingProfile)
     }

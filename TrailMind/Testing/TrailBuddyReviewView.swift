@@ -63,6 +63,9 @@ struct TrailBuddyReviewView: View {
         case "language": AppLanguageSelectionView()
         case "buddy": BuddyReviewSheet()
         case "plan-sentence", "plan-words", "plan-place", "plan-date", "plan-shape": PlanSheetReview(screen: screen)
+        case "wait": WaitReview()
+        case "flow-question", "flow-loop": PlanFlowReview(prompt: screen == "flow-loop" ? "15 km Rundwanderung ab Ilsenburg" : "12 km loop")
+        case "compare", "compare-open": CompareReview(isOpen: screen == "compare-open")
         case "preparation": HikePreparationView(route: route)
         case "preparation-weather":
             HikePreparationView(route: route,
@@ -128,6 +131,37 @@ struct TrailBuddyReviewView: View {
 
     private var weatherFixture: RouteWeather {
         ReviewWeatherProvider.make(start: Self.weatherStart, durationHours: route.durationHours)
+    }
+}
+
+/// The waiting screen with a planner that never finishes.
+private struct WaitReview: View {
+    @State private var planner = UITestLaunchComposition.resolve()?.planner ?? PlannerViewModel()
+    var body: some View {
+        GeneratingRouteView(planner: planner)
+            .task { planner.startPlanning(prompt: "Rundwanderung ab Ilsenburg, 15 km, mit Wasser und Aussicht") }
+    }
+}
+
+/// The real flow with a request already on its way.
+private struct PlanFlowReview: View {
+    let prompt: String
+    @State private var planner = UITestLaunchComposition.resolve()?.planner ?? PlannerViewModel()
+    var body: some View {
+        PlanFlowView(planner: planner).task { planner.startPlanning(prompt: prompt) }
+    }
+}
+
+private struct CompareReview: View {
+    let isOpen: Bool
+    @State private var opened: OpenedRouteSuggestion?
+    var body: some View {
+        NavigationStack {
+            RouteSuggestionsView(prompt: "Rundwanderung ab Ilsenburg, 15 km, mit Wasser und Aussicht",
+                                 suggestions: Array(ReviewRoutes.suggestions.prefix(2)), notice: nil, onStartOver: {},
+                                 onOpenRoute: { opened = $0 }, onLeave: {}, onEditRequest: {}, onAdjust: { _ in }, startsOpen: isOpen)
+                .navigationDestination(item: $opened) { RouteDetailView(route: $0.suggestion.route) }
+        }
     }
 }
 
