@@ -9,6 +9,7 @@ struct TrailMindApp: App {
     @State private var premiumAccess: PremiumAccessStore
     @State private var routeAccess: RouteAccessGate
     @State private var languageController: AppLanguageController
+    @State private var buddyLook: BuddyLookStore
     @State private var sessionStartup = TrailMindSessionStartupState()
     #if DEBUG
     private let stagingProofComposition:
@@ -54,6 +55,19 @@ struct TrailMindApp: App {
         }
         #else
         _languageController = State(initialValue: AppLanguageController())
+        #endif
+        #if DEBUG && targetEnvironment(simulator)
+        if uiTestComposition != nil {
+            // UI tests start with an undressed Buddy and never touch the stored one.
+            let suite = "com.trailmind.ui-tests.buddy"
+            let defaults = UserDefaults(suiteName: suite)!
+            defaults.removePersistentDomain(forName: suite)
+            _buddyLook = State(initialValue: BuddyLookStore(defaults: defaults))
+        } else {
+            _buddyLook = State(initialValue: BuddyLookStore())
+        }
+        #else
+        _buddyLook = State(initialValue: BuddyLookStore())
         #endif
         #if DEBUG && targetEnvironment(simulator)
         _premiumAccess = State(
@@ -110,6 +124,7 @@ struct TrailMindApp: App {
             .environment(premiumAccess)
             .environment(routeAccess)
             .environment(languageController)
+            .environment(buddyLook)
             .environment(\.locale, languageController.language.locale)
             #if canImport(SuperwallKit)
             .onChange(of: languageController.language) { _, language in
@@ -212,6 +227,7 @@ struct TrailMindApp: App {
                     }
                 }
                 .environment(\.dynamicTypeSize, uiTestComposition.dynamicTypeSize)
+                .environment(\.buddyMovesFreely, ProcessInfo.processInfo.arguments.contains("--trailmind-ui-motion"))
                 .preferredColorScheme(uiTestComposition.colorScheme)
                 .environment(
                     \.routeGuidanceDependencies,
@@ -287,6 +303,7 @@ struct AppShellView: View {
     /// navigation and scroll state like a system tab view.
     @State private var visitedTabs: Set<AppTab> = [.plan]
     @State private var hidesTabBar = false
+    @Environment(\.buddyMovesFreely) private var movesFreely
     @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
     private let planner: PlannerViewModel
 
@@ -327,6 +344,7 @@ struct AppShellView: View {
                 .opacity(isSelected ? 1 : 0)
                 .allowsHitTesting(isSelected)
                 .accessibilityHidden(!isSelected)
+                .environment(\.buddyMovesFreely, isSelected && movesFreely)
                 .transformPreference(WanderfulTabBarHiddenKey.self) { if !isSelected { $0 = false } }
         }
     }

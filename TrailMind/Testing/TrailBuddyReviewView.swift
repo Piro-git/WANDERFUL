@@ -61,6 +61,7 @@ struct TrailBuddyReviewView: View {
         case "account":
             NavigationStack { AccountView(store: account, authenticator: AppleAccountAuthenticator()) }
         case "language": AppLanguageSelectionView()
+        case "buddy": BuddyReviewSheet()
         case "preparation": HikePreparationView(route: route)
         case "preparation-weather":
             HikePreparationView(route: route,
@@ -126,6 +127,35 @@ struct TrailBuddyReviewView: View {
 
     private var weatherFixture: RouteWeather {
         ReviewWeatherProvider.make(start: Self.weatherStart, durationHours: route.durationHours)
+    }
+}
+
+/// Every pose, look and drawing on one page.
+private struct BuddyReviewSheet: View {
+    @Environment(TrailTheme.self) private var theme
+    private let items: [WanderfulItemImage.Item] = [.wood, .water, .view, .quiet, .coat, .bottle, .boot, .aid, .pot, .power, .sun, .food, .light, .tent, .map]
+    private let poses: [BuddyPose] = [.wave, .map, .walk, .jump, .oops]
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
+                    ForEach(poses, id: \.self) { BuddyView(pose: $0, motion: $0 == .walk ? .walking : .lively) }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4)) {
+                    ForEach(BuddyPreset.allCases, id: \.self) { preset in
+                        VStack { BuddyView(look: preset.look); BuddyAvatar(look: preset.look) }
+                    }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8)) {
+                    ForEach(items, id: \.self) { WanderfulItemImage($0, size: 38) }
+                }
+                Button("Route planen") {}.buttonStyle(.sun)
+                Button("Anpassen") {}.buttonStyle(.quietLip)
+            }
+            .padding()
+        }
+        .background(theme.mint)
     }
 }
 

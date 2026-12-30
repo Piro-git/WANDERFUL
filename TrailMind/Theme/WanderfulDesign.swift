@@ -74,16 +74,12 @@ struct WanderfulIconDisc: View {
     }
 }
 
-/// Trail Buddy, the Wanderful guide. Decorative: it never carries information
-/// that isn't also given in text.
+/// The person's own Trail Buddy as a small companion next to text.
 struct WanderfulMascot: View {
-    var body: some View {
-        Image("wf.mascot")
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-            .accessibilityHidden(true)
-    }
+    var pose: BuddyPose = .wave
+    var motion: BuddyMotion = .still
+
+    var body: some View { BuddyView(pose: pose, motion: motion) }
 }
 
 /// A rounded card with a small speech tail on top, so a card reads as the
