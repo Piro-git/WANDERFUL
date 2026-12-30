@@ -37,7 +37,7 @@
   "guard": "Weiter 2 von 10 Seiten bei Google, zuletzt keine Suchanzeigen. Alle Seiten sind erreichbar.",
   "keywords": "Neues Thema: mehrtägige Touren mit KI. Zuerst danach: KI-Route als GPX aufs Handy.",
   "content": "Sackgasse im Rundwanderungs-Artikel behoben. Er wird noch einmal geprüft.",
-  "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
+  "review": "Rundwanderungs-Artikel geprüft: Zahlen stimmen. Ein Quellen-Link muss noch getauscht werden.",
   "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
   "lead": "Das Team arbeitet seit dem 30. Dezember in der Cloud. Der erste Lauf dort hat geklappt."
  },
@@ -48,7 +48,7 @@
   },
   "138": {
    "title": "Rundwanderung: späteste Startzeit",
-   "note": "Sackgasse behoben, wird noch einmal geprüft. Frühestens am 1. Januar live."
+   "note": "Zahlen stimmen. Ein Quellen-Link wird noch getauscht, dann frühestens am 1. Januar live."
   }
  },
  "queue": [
@@ -169,6 +169,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-30T07:11:34Z",
+   "agent": "review",
+   "text": "Rundwanderung geprüft: Zahlen stimmen, nur ein Quellen-Link muss vor dem Livegang getauscht werden."
+  },
+  {
    "at": "2026-12-30T00:50:00Z",
    "agent": "lead",
    "text": "Mails an Magazine öffnest du jetzt mit einem Knopf. Alles ist schon ausgefüllt."
@@ -202,11 +207,6 @@
    "at": "2026-12-25T18:49:48Z",
    "agent": "lead",
    "text": "Neuer Plan: Rundwanderung live bringen, ein Pressekontakt wird getauscht, sonst bis 6. Januar abwarten."
-  },
-  {
-   "at": "2026-12-25T18:47:26Z",
-   "agent": "guard",
-   "text": "Auch unsere 2 Seiten bei Google werden kaum noch gezeigt. Technische Fehler: keine gefunden."
   }
  ]
 }

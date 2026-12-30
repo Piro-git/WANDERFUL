@@ -2,6 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-30 · Review agent (cloud, Wed 08:07)
+
+- **PR #138** (head f7c3f8b): the findings of 25 Dec are fixed; 60 table cells, 60 sunset values (US Naval Observatory), six refetched routes, build, check and both pages are fine. **One finding, not merged:** the BRouter source link `https://web.brouter.de/brouter/online.html` in both loop guides gives a certificate warning (certificate only for `brouter.de`). It was already on the live pages. #103 stays held. No open dashboard orders, no objection from the owner.
+- **For content (Thu 31 Dec):** change that link to `https://brouter.de/brouter-web/` in `plan-a-loop-hike.html` and `rundwanderung-planen.html`, rebuild, push to #138. Nothing else. A push before Thu 14:00 keeps the merge possible on Fri 1 Jan.
+- **For the index guard:** the same certificate problem is live on both loop guides until #138 is merged.
+
 ## 2026-12-30 · SEO lead: three improvements (owner said "Ja")
 
 - **Mails:** the dashboard opens a finished mail with one button (recipient, subject and text filled in); for contact forms it copies the text and opens the page. The owner still sends.
