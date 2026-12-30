@@ -10,72 +10,56 @@ struct AppLanguageSelectionView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                WanderfulMascot().frame(width: 112, height: 136)
-                    .padding(.top, 24)
-                VStack(spacing: 12) {
-                    Text("Choose your language")
-                        .font(.trailTitle)
-                        .foregroundStyle(theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("You can change this any time in Profile.")
-                        .font(.subheadline)
-                        .foregroundStyle(theme.inkSecondary)
-                }
-                .multilineTextAlignment(.center)
+        BuddyPage(pose: .wave) {
+            Text("Choose your language")
+                .font(.wanderfulCardTitle)
+                .accessibilityAddTraits(.isHeader)
+        } content: {
+            VStack(spacing: 10) {
+                languageButton(.german, subtitle: "Die App auf Deutsch nutzen")
+                languageButton(.english, subtitle: "Use the app in English")
+            }
+            Text("You can change this any time in Profile.")
+                .font(.subheadline)
+                .foregroundStyle(theme.inkSecondary)
                 .frame(maxWidth: .infinity)
-                .padding(24)
-                .background(theme.surface, in: SpeechCardShape())
-                .shadow(color: theme.cardShadow, radius: 14, y: 5)
-
-                VStack(spacing: 12) {
-                    languageButton(.german, subtitle: "Die App auf Deutsch nutzen")
-                    languageButton(.english, subtitle: "Use the app in English")
-                }
-            }
-            .padding(24)
+                .multilineTextAlignment(.center)
         }
-        .background(theme.mint)
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "Continue") {
-                languageController.select(selectedLanguage)
-            }
-            .environment(\.locale, selectedLanguage.locale)
-            .accessibilityIdentifier("languageSelection.continue")
-            .padding(20)
-            .background(theme.mint)
+            Button("Continue") { languageController.select(selectedLanguage) }
+                .buttonStyle(.sun)
+                .accessibilityIdentifier("languageSelection.continue")
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
         }
+        // The page already speaks the chosen language.
+        .environment(\.locale, selectedLanguage.locale)
         .onAppear { selectedLanguage = languageController.language }
     }
 
     private func languageButton(_ language: AppLanguage, subtitle: LocalizedStringKey) -> some View {
-        Button {
-            selectedLanguage = language
-        } label: {
+        let isSelected = selectedLanguage == language
+        return Button { selectedLanguage = language } label: {
             HStack(spacing: 14) {
-                Image(systemName: selectedLanguage == language ? "largecircle.fill.circle" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(selectedLanguage == language ? theme.meadowText : theme.inkSecondary)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(language.displayName)
-                        .font(.wanderfulRowTitle)
-                        .foregroundStyle(theme.ink)
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(theme.inkSecondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(language.displayName).font(.wanderfulRowTitle)
+                    Text(subtitle).font(.subheadline).foregroundStyle(isSelected ? theme.onToken.opacity(0.85) : theme.inkSecondary)
                 }
-                Spacer()
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                RoundCheck(isOn: isSelected)
             }
-            .padding(18)
-            .background(selectedLanguage == language ? theme.mintSelected : theme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(selectedLanguage == language ? theme.meadowText : .clear, lineWidth: 2)
-            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LipTileStyle(isOn: isSelected))
         .accessibilityIdentifier("languageSelection.\(language.rawValue)")
-        .accessibilityAddTraits(selectedLanguage == language ? .isSelected : [])
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+}
+
+#Preview {
+    AppLanguageSelectionView()
+        .environment(TrailTheme())
+        .environment(AppLanguageController())
 }

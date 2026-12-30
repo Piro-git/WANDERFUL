@@ -246,8 +246,54 @@ private struct ActiveRouteGuidance: Identifiable {
     let route: TrailRoute
 }
 
+/// A finished route. Changing it swaps the page for one built from the new way.
 struct RouteDetailView: View {
-    private static let guidanceLocationNotice: LocalizedStringKey =
+    @Environment(AppModel.self) private var appModel
+    @Environment(AppLanguageController.self) private var languageController
+    @Environment(\.routeEditClient) private var routeEditClient
+    /// The route as it was changed on this page, for the route it was opened with.
+    @State private var changed: (opened: TrailRoute, route: TrailRoute)?
+    @State private var version = 0
+    @State private var adjusting: TrailRoute?
+
+    let route: TrailRoute
+    var researchPresentation: ResearchRoutePresentation?
+    var plannedStartAt: Date?
+    var gpxService: any GPXService = DefaultGPXService()
+    var photoService: RouteCardStopPhotoService = .shared
+    /// Lets the list this route was opened from show the changed route as well.
+    var onChange: ((TrailRoute) -> Void)?
+
+    private var shown: TrailRoute {
+        if let changed, changed.opened == route || changed.route == route { changed.route } else { route }
+    }
+
+    var body: some View {
+        let client = routeEditClient ?? BackendRouteEditClient.standard
+        RouteDetailPage(route: shown, researchPresentation: version == 0 ? researchPresentation : nil, plannedStartAt: plannedStartAt,
+                        outingStart: appModel.outings.start(of: shown.id),
+                        gpxService: gpxService, photoService: photoService,
+                        onAdjust: client != nil && RouteEditing.isOffered(for: shown) ? { adjusting = $0 } : nil)
+            .id(version)
+            .fullScreenCover(item: $adjusting) { present in
+                RouteEditorView(route: present, client: client, language: languageController.language, photoService: photoService) { route in
+                    changed = (self.route, route)
+                    version += 1
+                    adjusting = nil
+                    onChange?(route)
+                    if appModel.savedRoutes.isSaved(route) {
+                        Task {
+                            await appModel.savedRoutes.updateSaved(route)
+                            appModel.sharedOutings?.routeAdjusted(route.id)
+                        }
+                    }
+                } onClose: { adjusting = nil }
+            }
+    }
+}
+
+struct RouteDetailPage: View {
+    static let guidanceLocationNotice: LocalizedStringKey =
         "Wanderful uses your precise location during active Route Guidance, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
 
     @Environment(AppLanguageController.self) private var languageController
@@ -275,6 +321,9 @@ struct RouteDetailView: View {
     @State private var showsElevation = false
     @State private var showsWeather = false
     @State private var showsConditions = false
+    @State private var choosesOuting = false
+    @State private var asksToLeaveOuting = false
+    @State private var getsReady = false
     @State private var weatherForecast: RouteWeather?
     @State private var routeTimeZone: (start: GeoPoint, zone: TimeZone)?
     #if DEBUG
@@ -291,18 +340,22 @@ struct RouteDetailView: View {
     private let elevationLandmarks: RouteDetailInsights.ElevationLandmarks?
     private let trailStations: [RouteDetailInsights.TrailStation]
     private let stages: [HikingStage]
+    private let onAdjust: ((TrailRoute) -> Void)?
 
     init(
         route: TrailRoute,
         researchPresentation: ResearchRoutePresentation? = nil,
         plannedStartAt: Date? = nil,
+        outingStart: Date? = nil,
         gpxService: any GPXService = DefaultGPXService(),
-        photoService: RouteCardStopPhotoService = .shared
+        photoService: RouteCardStopPhotoService = .shared,
+        onAdjust: ((TrailRoute) -> Void)? = nil
     ) {
+        self.onAdjust = onAdjust
         self.route = route
         self.photoService = photoService
-        // One start for the trip: the saved route's, the planner's, or the reports' visit time.
-        let start = route.plannedStartAt ?? plannedStartAt ?? PlanningEvidenceDate.parse(route.localConditions?.visitTime)
+        // One start for the trip: the outing's, the saved route's, the planner's, or the reports' visit time.
+        let start = outingStart ?? route.plannedStartAt ?? plannedStartAt ?? PlanningEvidenceDate.parse(route.localConditions?.visitTime)
         _tripStart = State(initialValue: start)
         _persistedTripStart = State(initialValue: start)
         self.researchPresentation = researchPresentation
@@ -349,7 +402,7 @@ struct RouteDetailView: View {
         .ignoresSafeArea(.container, edges: .top)
         .safeAreaInset(edge: .bottom, spacing: 0) { detailActions }
         .background(theme.valleyBottom.ignoresSafeArea())
-        .preference(key: WanderfulTabBarHiddenKey.self, value: true)
+        .toolbar(.hidden, for: .tabBar)
         .scrollIndicators(.hidden)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -362,7 +415,11 @@ struct RouteDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         persistedTripStart = tripStart
-                        Task { await appModel.savedRoutes.toggle(routeWithTripStart) }
+                        if appModel.savedRoutes.isSaved(route), appModel.outings.outing(with: route.id) != nil {
+                            asksToLeaveOuting = true
+                        } else {
+                            Task { await appModel.toggleSaved(routeWithTripStart) }
+                        }
                     } label: {
                         if appModel.savedRoutes.pendingRouteIDs.contains(route.id) {
                             ProgressView()
@@ -389,6 +446,13 @@ struct RouteDetailView: View {
             Button("OK", role: .cancel) { appModel.savedRoutes.clearError() }
         } message: {
             Text(appModel.savedRoutes.errorMessage ?? "Please try again.")
+        }
+        .sheet(isPresented: $choosesOuting) { AddToOutingSheet(route: routeWithTripStart, start: tripStart) }
+        .confirmationDialog(copy.text("Remove from saved routes?", "Aus den gespeicherten Routen nehmen?"),
+                            isPresented: $asksToLeaveOuting, titleVisibility: .visible) {
+            Button(copy.text("Remove", "Entfernen"), role: .destructive) { Task { await appModel.toggleSaved(routeWithTripStart) } }
+        } message: {
+            Text(copy.text("The tour also leaves its trip.", "Die Tour verlässt damit auch ihren Ausflug."))
         }
         .sheet(item: presentedExportBinding) { export in
             GPXActivityView(
@@ -441,15 +505,17 @@ struct RouteDetailView: View {
             .environment(\.dynamicTypeSize, dynamicTypeSize)
         }
         .task(id: tripStart) {
-            // A forecast for another start must not feed the weather tile or the packing list.
-            if let forecast = weatherForecast, forecast.plannedStartAt != tripStart { weatherForecast = nil }
+            if weatherForecast != nil && currentTripForecast == nil { weatherForecast = nil }
             // Keep a saved route's planned start; opening the route alone never rewrites it.
             // The pause coalesces date picker changes. Updating keeps the route's place in
             // Saved and never re-adds a route removed meanwhile.
-            guard tripStart != persistedTripStart, appModel.savedRoutes.isSaved(route) else { return }
+            guard tripStart != persistedTripStart else { return }
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            persistedTripStart = tripStart
-            await appModel.savedRoutes.updateSaved(routeWithTripStart)
+            await persistTripStart()
+        }
+        .navigationDestination(isPresented: $getsReady) {
+            ReadyView(route: routeWithTripStart, start: settledTripStart, days: appModel.outings.days(of: route.id),
+                      onForecast: { weatherForecast = $0 })
         }
         .fullScreenCover(isPresented: $showsTerrainPreview) {
             RouteTerrainPreviewView(route: route)
@@ -477,7 +543,7 @@ struct RouteDetailView: View {
         .sheet(isPresented: $showsWeather) {
             detailSheet(title: copy.text("Weather", "Wetter"), isPresented: $showsWeather) {
                 if TrailMindBackendConfiguration.routeWeatherEnabled() {
-                    RouteWeatherCard(route: route, start: $tripStart, initialForecast: weatherForecast,
+                    RouteWeatherCard(route: route, start: $tripStart, initialForecast: currentTripForecast,
                                      onForecast: { weatherForecast = $0 })
                 }
             }
@@ -491,6 +557,30 @@ struct RouteDetailView: View {
             premiumAccess.recordVerifiedRouteViewed(route)
         }
         .task(id: route.path.first) { await resolveRouteTimeZone() }
+    }
+
+    /// A start chosen on the next screen is written at once; this page is not visible then.
+    private var settledTripStart: Binding<Date?> {
+        Binding(get: { tripStart }, set: { start in
+            tripStart = start
+            Task { await persistTripStart() }
+        })
+    }
+
+    private func persistTripStart() async {
+        guard tripStart != persistedTripStart, appModel.savedRoutes.isSaved(route) else { return }
+        // The outing keeps the date; a tour can only move within its days.
+        if let tripStart, let start = appModel.outings.setStart(tripStart, of: route.id), start != tripStart { self.tripStart = start }
+        persistedTripStart = tripStart
+        await appModel.savedRoutes.updateSaved(routeWithTripStart)
+    }
+
+    // Hide an older window immediately, even before the next asynchronous refresh starts.
+    private var currentTripForecast: RouteWeather? {
+        guard let weatherForecast, weatherForecast.matchesTrip(start: tripStart, durationHours: route.durationHours) else {
+            return nil
+        }
+        return weatherForecast
     }
 
     private var routeWithTripStart: TrailRoute {
@@ -566,7 +656,12 @@ struct RouteDetailView: View {
         VStack(alignment: .leading, spacing: 30) {
             header
             notices
-            RouteDetailStatsRow(route: route, copy: copy)
+            VStack(alignment: .leading, spacing: 12) {
+                RouteDetailStatsRow(route: route, copy: copy)
+                RouteDetailNextSteps(copy: copy, onAdjust: onAdjust.map { adjust in { adjust(routeWithTripStart) } },
+                                     outing: appModel.outings.outing(with: route.id),
+                                     onOuting: presentation.allowsProductionActions ? { choosesOuting = true } : nil)
+            }
             if route.elevationProfile.count > 1, route.elevationProfile.allSatisfy(\.isFinite) {
                 VStack(alignment: .leading, spacing: 12) {
                     ValleySectionTitle(title: copy.text("The trail in profile", "Der Weg im Profil"),
@@ -630,14 +725,17 @@ struct RouteDetailView: View {
     private var planningSections: some View {
         VStack(alignment: .leading, spacing: 30) {
             VStack(alignment: .leading, spacing: 12) {
-                ValleySectionTitle(title: copy.text("Before you go", "Bevor du losgehst"))
+                ValleySectionTitle(title: copy.text("Before you go", "Bevor du losgehst"),
+                                   trailing: copy.text("Get ready", "Bereit machen"), trailingAction: { getsReady = true })
                 RouteBeforeYouGoSection(
                     route: route, copy: copy,
                     showsWeather: TrailMindBackendConfiguration.routeWeatherEnabled(),
-                    forecast: weatherForecast,
+                    forecast: currentTripForecast,
                     conditions: currentConditions,
                     showsConditionsCheck: !route.dynamicResearchStops.isEmpty || route.localConditions != nil,
                     daylight: daylightSummary,
+                    packing: appModel.packingInput(for: route),
+                    onPack: { getsReady = true },
                     onWeather: { showsWeather = true },
                     onConditions: { showsConditions = true })
                     .id(route.id)

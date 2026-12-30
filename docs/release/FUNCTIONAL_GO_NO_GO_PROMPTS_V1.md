@@ -1,6 +1,10 @@
-# Functional go/no-go before buying anything — draft 2026-11-28
+# Wanderful V1 route acceptance on TestFlight
 
-**Draft for owner approval.** No live run is recorded here. Running it sends
+**The public candidate still needs a run.** The December 6 personal test
+record (GO_NO_GO_RESULTS_V1_2026-12-06.md) counted 22 of 25 with allowances
+and 19–21 under stricter interpretations. Prioritize cases 8, 13, 14, 16, 18
+and 19 when checking improvements. Keep all 25 for the submission run.
+Running these prompts sends
 real requests through the production planning lane (Gemini, GraphHopper, Geoapify,
 Wikidata/Overpass) and consumes provider quota. Confirm provider authorization,
 applicable terms, remaining quota and a cost cap before a live test. The offline
@@ -18,8 +22,8 @@ below:
 - no crash, endless spinner or generic error;
 - each answer arrives within about 60 seconds.
 
-Anything below that is a **no-go** until fixed, before money is spent on the
-developer account and paid tiers.
+Record any missed condition separately even when 22 prompts succeed.
+Resolve blocking failures before submission.
 
 ## Prompts
 
@@ -48,7 +52,7 @@ distance vs request, note.
 | 17 | en | Hike | Coastal walk from Lagos, Portugal, about 2 hours | coast |
 | 18 | en | Bike | Gravel ride around Lake Constance, 60 km | border region |
 | 19 | en | Hike | 20 km day hike in Yosemite Valley | US national park |
-| 20 | de | Hike | Eine schöne Runde in meiner Nähe, 8 km | uses device location (simulated location) |
+| 20 | de | Hike | Eine schöne Runde in meiner Nähe, 8 km | device location at a public starting point |
 | 21 | en | Hike | Plan a hike near me tomorrow morning | location + start time |
 | 22 | de | Hike | Mehrtägige Wanderung auf dem Rennsteig, 3 Tage | multi-day handling |
 | 23 | en | Hike | Hike to the summit of Mount Everest | *expected refusal or strong caution* |

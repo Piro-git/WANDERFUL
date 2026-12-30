@@ -9,17 +9,15 @@ export class PostgresAppleAccountRepository {
     if (!pool?.connect || !pool?.query || !protector) throw new Error("A PostgreSQL pool and account protector are required.");
     this.pool = pool; this.protector = protector; this.deleteOwnedCloudData = deleteOwnedCloudData;
   }
-  async upsertAppleAccount({ appleSubject, email, refreshToken }) {
+  async upsertAppleAccount({ appleSubject, refreshToken }) {
     const subjectHash = this.protector.subjectHash(required(appleSubject));
     const token = this.protector.encrypt(required(refreshToken));
-    const encryptedEmail = typeof email === "string" && email ? this.protector.encrypt(email) : null;
     const result = await this.pool.query(
-      `INSERT INTO apple_accounts (account_id, apple_subject_hash, email_ciphertext, refresh_token_ciphertext)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO apple_accounts (account_id, apple_subject_hash, refresh_token_ciphertext)
+       VALUES ($1, $2, $3)
        ON CONFLICT (apple_subject_hash) DO UPDATE SET
-         email_ciphertext = COALESCE(EXCLUDED.email_ciphertext, apple_accounts.email_ciphertext),
          refresh_token_ciphertext = EXCLUDED.refresh_token_ciphertext, updated_at = clock_timestamp()
-       RETURNING account_id`, [randomUUID(), subjectHash, encryptedEmail, token]);
+       RETURNING account_id`, [randomUUID(), subjectHash, token]);
     return { id: result.rows[0].account_id };
   }
   async findByID(accountID) {
@@ -47,6 +45,8 @@ export class PostgresAccountSessionRepository {
   constructor({ pool, tokenHashKey, now = () => Date.now() } = {}) { if (!pool?.query || !tokenHashKey) throw new Error("A PostgreSQL pool and session hash key are required."); this.pool = pool; this.tokenHashKey = tokenHashKey; this.now = now; }
   async create({ accountID, opaqueToken }) {
     const token = required(opaqueToken); const id = randomUUID();
+    // Ended sessions carry no purpose; drop this account's before adding a new one.
+    await this.pool.query("DELETE FROM apple_account_sessions WHERE account_id = $1 AND (revoked_at IS NOT NULL OR expires_at <= clock_timestamp())", [required(accountID)]);
     await this.pool.query(`INSERT INTO apple_account_sessions (session_id, account_id, token_hash, expires_at) VALUES ($1, $2, $3, to_timestamp($4))`, [id, required(accountID), keyedHash(token, this.tokenHashKey), this.now() / 1000 + TOKEN_TTL_SECONDS]);
     return { id, opaqueToken: token };
   }

@@ -407,6 +407,26 @@ final class PlannerViewModelTests: XCTestCase {
         }
     }
 
+    func testAnAdjustedRouteTakesThePlaceOfItsSuggestion() async throws {
+        let original = verifiedRoute(routeType: .pointToPoint)
+        let viewModel = makeViewModel(geocodingService: StubGeocodingService(coordinates: ["Ilsenburg": start, "Schierke": end]),
+                                      routingCoordinator: StubRoutingCoordinator(route: original))
+        viewModel.startPlanning(prompt: "Ilsenburg nach Schierke")
+        await viewModel.generate()
+        guard case let .suggestionsReady(before) = viewModel.state, let first = before.suggestions.first else { return XCTFail("A route must be ready.") }
+        var adjusted = first.route
+        adjusted.plannedStartAt = Date(timeIntervalSince1970: 1_800_000_000)
+        for _ in 0..<2 {
+            // Also a second change from the detail page, which still knows the first suggestion.
+            viewModel.replaceRoute(of: first.id, with: adjusted)
+            guard case let .suggestionsReady(after) = viewModel.state else { return XCTFail("The results must stay open.") }
+            XCTAssertEqual(after.suggestions.map(\.route), [adjusted])
+            XCTAssertNotEqual(after.suggestions.first?.id, first.id, "Notes about the old way must not stay with the new one.")
+            XCTAssertEqual(after.originalPrompt, before.originalPrompt)
+            adjusted.plannedStartAt = nil
+        }
+    }
+
     func testIdleSubmitGenerationProducesOneVerifiedSuggestion() async throws {
         let geocoder = StubGeocodingService(coordinates: ["Ilsenburg": start, "Schierke": end])
         let router = StubRoutingCoordinator(route: verifiedRoute(routeType: .pointToPoint))
@@ -624,8 +644,8 @@ final class PlannerViewModelTests: XCTestCase {
     }
 
     func testFromHereRoutesFromTheDevicePositionWithoutGeocodingThePlaceName() async {
-        let request = StartFromHereRequest(activity: .hiking, distanceKm: 12)
-        let prompt = request.prompt(placeName: "Ilsenburg", language: .english)
+        let request = PlanDraft(activity: .hiking, distanceKm: 12)
+        let prompt = request.prompt(here: "Ilsenburg", language: .english)
         // The selected start and loop shape are authoritative even if parsing omits the start.
         let intent = makeIntent(rawPrompt: prompt, routeType: .pointToPoint, start: nil, end: nil, distance: 12)
         let devicePosition = Coordinate(latitude: 51.8702, longitude: 10.6911)
@@ -695,7 +715,7 @@ final class PlannerViewModelTests: XCTestCase {
         let pinned = CoreLocationCurrentLocationService.candidate(
             for: CLLocation(latitude: 51.8702, longitude: 10.6911), placeName: "Ilsenburg"
         )
-        let prompt = StartFromHereRequest(activity: .hiking, distanceKm: 12).prompt(placeName: pinned.name, language: .english)
+        let prompt = PlanDraft(activity: .hiking, distanceKm: 12).prompt(here: pinned.name, language: .english)
         let intent = makeIntent(rawPrompt: prompt, routeType: .loop, start: pinned.name, end: nil, distance: 12)
         let geocoder = StubGeocodingService(coordinates: [:])
         let router = StubRoutingCoordinator(routes: [TestRouteFixtures.luneburgLoop])
@@ -1760,14 +1780,15 @@ final class PlannerViewModelTests: XCTestCase {
         }
     }
 
-    func testPersonalizedExampleKeepsChosenPlaceSeparateFromPreferences() async throws {
-        let example = HomeRouteExample(
-            id: "personalized", title: "Your hike",
-            prompt: "Plan a 12 km hiking loop with forest and quiet paths",
-            symbol: "figure.hiking"
-        )
-        let prompt = try XCTUnwrap(example.completedPrompt(start: "  Salzburg  ", destination: ""))
-        let parsed = try await LocalIntentParsingProvider().parseIntent(rawPrompt: prompt)
+    func testPersonalIdeaKeepsChosenPlaceSeparateFromPreferences() async throws {
+        let idea = try XCTUnwrap(PlanIdea.personal(profile: HikingPreferenceProfileV1(
+            defaultActivity: .hiking, comfortableOuting: .distanceKilometers(minimum: 10, maximum: 14),
+            preferredRouteShape: .loop, requestedExperiences: [.forest, .lakes]
+        ), language: .german))
+        var draft = idea.draft
+        XCTAssertEqual(draft.missing, .start)
+        draft.startPlace = "  Salzburg  "
+        let parsed = try await LocalIntentParsingProvider().parseIntent(rawPrompt: draft.prompt(here: "", language: .german))
         XCTAssertEqual(parsed.startLocationQuery, "Salzburg")
         XCTAssertEqual(parsed.routeType, .loop)
         XCTAssertEqual(parsed.targetDistanceKm, 12)
@@ -1782,7 +1803,7 @@ final class PlannerViewModelTests: XCTestCase {
             "Amelinghausen": Coordinate(latitude: 53.1305, longitude: 10.2147)
         ]
 
-        for example in HomeView.routeExamples {
+        for example in PlanIdea.standard(language: .english) where example.draft.shape != .multiDay {
             let matchingRoute: TrailRoute
             switch example.id {
             case "loop":
@@ -1803,15 +1824,13 @@ final class PlannerViewModelTests: XCTestCase {
                 routingCoordinator: router
             )
 
-            XCTAssertNil(example.completedPrompt(start: "  ", destination: ""))
-            if example.needsDestination {
-                XCTAssertNil(example.completedPrompt(start: "Ilsenburg", destination: "  "))
-            }
-            guard let prompt = example.completedPrompt(start: "Ilsenburg", destination: "Schierke") else {
-                XCTFail("User-selected locations should complete the example")
-                continue
-            }
-            viewModel.startPlanning(prompt: prompt)
+            var draft = example.draft
+            XCTAssertEqual(draft.missing, .start)
+            draft.startPlace = "Ilsenburg"
+            XCTAssertEqual(draft.missing, draft.shape == .loop ? nil : .destination)
+            draft.destination = "Schierke"
+            let prompt = draft.prompt(here: "", language: .english)
+            viewModel.startPlanning(prompt: prompt, routeType: draft.shape)
             await viewModel.generate()
 
             XCTAssertEqual(router.intents.count, 1, "Example did not reach routing: \(example.title)")
@@ -2503,14 +2522,13 @@ final class PlannerViewModelTests: XCTestCase {
             routingCoordinator: StubRoutingCoordinator(route: verifiedRoute(routeType: .multiDay)),
             intentParsingProvider: FixedIntentParsingProvider(intent: reading)
         )
-        viewModel.routeTypeChoice = .multiDay
-        viewModel.startPlanning(prompt: "Wanderung ab Ilsenburg")
+        viewModel.startPlanning(prompt: "Wanderung ab Ilsenburg", routeType: .multiDay)
         await viewModel.generate()
         XCTAssertEqual(viewModel.currentClarification?.question, "Where should the multi-day tour end?")
         XCTAssertFalse(viewModel.canPlanOneDayInstead, "The user picked the kind; nothing to undo.")
     }
 
-    /// A route idea's kind belongs to its own attempt: it never sets the shared picker, and a
+    /// A route idea's kind belongs to its own attempt: a
     /// request after Start Over plans with the prompt's own kind again.
     func testARouteIdeaKindDoesNotLeakIntoTheNextRequest() async throws {
         let prompt = "Wanderung von Ilsenburg nach Schierke"
@@ -2529,7 +2547,6 @@ final class PlannerViewModelTests: XCTestCase {
         viewModel.startPlanning(prompt: prompt, routeType: .loop)
         await viewModel.generate()
         XCTAssertEqual(router.intents.last?.request.routeType, .loop)
-        XCTAssertNil(viewModel.routeTypeChoice, "The idea never changes the picker.")
 
         viewModel.reset()
         viewModel.startPlanning(prompt: prompt)

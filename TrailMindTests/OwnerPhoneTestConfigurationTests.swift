@@ -10,13 +10,13 @@ final class OwnerPhoneTestConfigurationTests: XCTestCase {
     }
 
     func testOwnerIdentityIsRestrictedToExactLocalApplications() {
-        for identifier in ["com.trailmind.app.local", "com.piroscheibe.wanderful.local"] {
+        for identifier in ["com.trailmind.app.local", "com.piroscheibe.wanderful.local", "app.getwanderful.ios"] {
             XCTAssertTrue(OwnerPhoneTestConfiguration.allowsIdentity(environment: "local", bundleIdentifier: identifier))
             for environment in [nil, "staging", "production"] as [String?] {
                 XCTAssertFalse(OwnerPhoneTestConfiguration.allowsIdentity(environment: environment, bundleIdentifier: identifier))
             }
         }
-        for identifier in [nil, "com.trailmind.app", "com.piroscheibe.wanderful", "com.other.local"] as [String?] {
+        for identifier in [nil, "com.trailmind.app", "com.piroscheibe.wanderful", "app.getwanderful.ios.other", "com.other.local"] as [String?] {
             XCTAssertFalse(OwnerPhoneTestConfiguration.allowsIdentity(environment: "local", bundleIdentifier: identifier))
         }
     }

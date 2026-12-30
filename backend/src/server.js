@@ -33,6 +33,8 @@ import { postgresOutdoorEvidenceRepositoryFromRuntime } from "./outdoorEvidence/
 import { createRouteEndpoint } from "./routing/routeEndpoint.js";
 import { RouteError, routeError, routeErrorResult } from "./routing/routeErrors.js";
 import { createGraphHopperProvider } from "./routing/graphHopperProvider.js";
+import { EDIT_LIMITS, ROUTE_EDIT_PATH } from "./routeEditing/contract.js";
+import { createRouteEditEndpoint } from "./routeEditing/editEndpoint.js";
 
 export function createIntentServer(options = {}) {
   return createServer(createIntentRequestHandler(options));
@@ -44,8 +46,7 @@ export function createIntentRequestHandler(options = {}) {
   const appAttestEndpoint = options.appAttestEndpoint ?? appAttestRuntime.endpoint;
   const appleAccountRuntime = options.appleAccountRuntime ?? createAppleAccountRuntime({
     env: options.env ?? process.env,
-    pool: options.accountPostgresPool ?? options.postgresPool,
-    deleteOwnedCloudData: options.deleteOwnedAccountCloudData
+    pool: options.accountPostgresPool ?? options.postgresPool
   });
   const accountEndpoint = options.accountEndpoint ?? appleAccountRuntime?.endpoint;
   const weatherEndpoint = options.weatherEndpoint ?? createWeatherEndpoint({
@@ -63,6 +64,12 @@ export function createIntentRequestHandler(options = {}) {
     intentAuthorizer: options.intentAuthorizer ?? appAttestRuntime.intentAuthorizer
   });
   const routeEndpoint = options.routeEndpoint ?? createRouteEndpoint({
+    ...options,
+    provider: routeProvider,
+    appAttestRepository: appAttestRuntime.repository,
+    authorizer: options.authorizer ?? (appAttestRuntime.repository ? appAttestRuntime.routeAuthorizer : undefined)
+  });
+  const routeEditEndpoint = options.routeEditEndpoint ?? createRouteEditEndpoint({
     ...options,
     provider: routeProvider,
     appAttestRepository: appAttestRuntime.repository,
@@ -196,6 +203,7 @@ export function createIntentRequestHandler(options = {}) {
         {
           ...options,
           routeEndpoint,
+          routeEditEndpoint,
           outdoorEvidenceEndpoint,
           outdoorAdventurePlanningEndpoint,
           llmFirstPlanningEndpoint,
@@ -287,6 +295,15 @@ export async function handleIntentHttpRequest(request, options = {}) {
     if (request.method === "POST" && request.url === "/api/route") {
       const routeEndpoint = options.routeEndpoint ?? createRouteEndpoint(options);
       return await routeEndpoint(request.body, {
+        headers: request.headers,
+        signal: request.signal,
+        requestId: request.requestId
+      });
+    }
+
+    if (request.method === "POST" && request.url === ROUTE_EDIT_PATH) {
+      const endpoint = options.routeEditEndpoint ?? createRouteEditEndpoint(options);
+      return await endpoint(request.body, {
         headers: request.headers,
         signal: request.signal,
         requestId: request.requestId
@@ -484,7 +501,7 @@ function safeAdditionalHeaders(headers) {
 }
 
 function isKnownPostPath(url) {
-  return url === "/api/parse-intent" || url === "/api/route" ||
+  return url === "/api/parse-intent" || url === "/api/route" || url === ROUTE_EDIT_PATH ||
     url === "/api/outdoor-evidence/corridor" ||
     url === LLM_FIRST_PLANNING_POLICY_V1.endpointPath ||
     url === OUTDOOR_ADVENTURE_ORCHESTRATION_POLICY_V1.endpointPath ||
@@ -496,6 +513,7 @@ function isKnownPostPath(url) {
 
 function bodyLimit(url, env) {
   if (url === "/api/route") return routeBodyLimit(env);
+  if (url === ROUTE_EDIT_PATH) return EDIT_LIMITS.bodyBytes;
   if (url === "/api/outdoor-evidence/corridor") return outdoorEvidenceBodyLimit(env);
   if (url === LLM_FIRST_PLANNING_POLICY_V1.endpointPath) {
     return 524_288; // Bounded full-geometry condition recheck; schema 3 retains its own 16 KiB limit.

@@ -154,7 +154,7 @@ contract_is_valid() {
     (.environment.name == "production") and
     (.environment.app_attest_info_key == "TRAILMIND_APP_ATTEST_ENVIRONMENT") and
     (.environment.app_attest_environment == "production") and
-    (.feature_flags | type == "object" and length == 13) and
+    (.feature_flags | type == "object" and length == 14) and
     (.feature_flags | keys | sort) == ([
       "DIRECT_GRAPHHOPPER_ENABLED",
       "INSECURE_LOCAL_BACKEND_AUTH_ENABLED",
@@ -168,11 +168,13 @@ contract_is_valid() {
       "MONETIZATION_ENABLED",
       "ROUTE_WEATHER_ENABLED",
       "WANDERFUL_ACCOUNT_ENABLED",
-      "WANDERFUL_APPLE_SIGN_IN_ENABLED"
+      "WANDERFUL_APPLE_SIGN_IN_ENABLED",
+      "WANDERFUL_SHARED_OUTINGS_ENABLED"
     ] | sort) and
     (.feature_flags | all(to_entries[];
       .value == (if (.key == "REMOTE_INTENT_ENABLED" or .key == "RESEARCH_GUIDED_PLANNING_ENABLED" or
-                     .key == "SUPERWALL_ENABLED") then "true" else "false" end))) and
+                     .key == "SUPERWALL_ENABLED" or .key == "ROUTE_WEATHER_ENABLED" or
+                     .key == "WANDERFUL_ACCOUNT_ENABLED" or .key == "WANDERFUL_APPLE_SIGN_IN_ENABLED") then "true" else "false" end))) and
     (.service_configuration == {
       INTENT_BACKEND_BASE_URL: "https://api.getwanderful.app/",
       SUPABASE_PROJECT_URL: "",
@@ -198,6 +200,7 @@ contract_is_valid() {
     (.platforms["simulator-app"].allowed_architectures | type == "array" and length > 0) and
     (.platforms["distribution-signed-archive"].allowed_architectures | type == "array" and length > 0) and
     (.platforms["distribution-signed-archive"].requires_beta_reports_active == true) and
+    (.platforms["distribution-signed-archive"].app_attest_environment == "production") and
     (.privacy_manifest.filename == "PrivacyInfo.xcprivacy") and
     (.privacy_manifest.expected | type == "object") and
     (.privacy_manifest.embedded_expected | type == "object" and length == 2) and
@@ -677,15 +680,12 @@ validate_code_signature() {
     record_failure "entitlement_contract"
     return 0
   }
-  # Weather remains off until the App ID, service and provisioning are ready.
-  if ! print -r -- "$entitlements_json" | jq -e 'has("com.apple.developer.weatherkit") | not' >/dev/null 2>&1; then
-    record_failure "entitlement_contract"
-    return 0
-  fi
   if [[ "$mode" == "simulator-app" ]]; then
     if print -r -- "$entitlements_json" | jq -e \
         '(."get-task-allow" != true) and
-         (."com.apple.developer.devicecheck.appattest-environment" != "development")' >/dev/null 2>&1; then
+         (."com.apple.developer.devicecheck.appattest-environment" != "development") and
+         ((has("com.apple.developer.applesignin") | not) or (."com.apple.developer.applesignin" == ["Default"])) and
+         ((has("com.apple.developer.weatherkit") | not) or (."com.apple.developer.weatherkit" == true))' >/dev/null 2>&1; then
       record_pass "entitlement_contract"
     else
       record_failure "entitlement_contract"
@@ -700,6 +700,8 @@ validate_code_signature() {
       --arg identifier "$expected_identifier" \
       '(."get-task-allow" != true) and
        (."com.apple.developer.devicecheck.appattest-environment" == $environment) and
+       (."com.apple.developer.weatherkit" == true) and
+       (."com.apple.developer.applesignin" == ["Default"]) and
        (."com.apple.developer.team-identifier" == $team) and
        (."application-identifier" as $applicationIdentifier |
         ($applicationIdentifier | type == "string") and
@@ -746,7 +748,7 @@ profile_expiration_is_future() {
   [[ "$expiration_epoch" == <1-> && "$current_epoch" == <1-> && "$expiration_epoch" -gt "$current_epoch" ]]
 }
 
-profile_array_json() {
+profile_value_json() {
   # macOS 15 can reject direct JSON extraction when another profile field
   # contains a plist date or data value. Isolate the value as a plist first.
   plutil -extract "$2" xml1 -o - "$1" 2>/dev/null |
@@ -788,8 +790,7 @@ validate_provisioning_profile() {
   local code_entitlements_plist="${temporary_directory}/profile-code-entitlements.plist"
   local signature_details code_team expected_identifier expected_environment
   local profile_teams profile_prefixes profile_prefix profile_app_identifier profile_team_identifier
-  local profile_app_attest profile_get_task_allow
-  local profile_beta_reports_active required_beta_reports_active
+  local profile_entitlements
   local code_entitlements_json code_app_identifier identifier_suffix
   local expected_team="${TRAILMIND_EXPECTED_TEAM_IDENTIFIER:-}"
   local profile_has_provisioned_devices=false
@@ -803,16 +804,14 @@ validate_provisioning_profile() {
     record_failure "provisioning_profile_contract"
     return 0
   fi
-  profile_teams="$(profile_array_json "$decoded_profile" TeamIdentifier)" || {
+  profile_teams="$(profile_value_json "$decoded_profile" TeamIdentifier)" || {
     record_failure "provisioning_profile_contract"
     return 0
   }
-  profile_prefixes="$(profile_array_json "$decoded_profile" ApplicationIdentifierPrefix)" || profile_prefixes='[]'
+  profile_prefixes="$(profile_value_json "$decoded_profile" ApplicationIdentifierPrefix)" || profile_prefixes='[]'
   profile_app_identifier="$(plutil -extract 'Entitlements.application-identifier' raw -o - "$decoded_profile" 2>/dev/null)" || profile_app_identifier=""
   profile_team_identifier="$(plutil -extract 'Entitlements.com\.apple\.developer\.team-identifier' raw -o - "$decoded_profile" 2>/dev/null)" || profile_team_identifier=""
-  profile_app_attest="$(plutil -extract 'Entitlements.com\.apple\.developer\.devicecheck\.appattest-environment' raw -o - "$decoded_profile" 2>/dev/null)" || profile_app_attest=""
-  profile_get_task_allow="$(plutil -extract 'Entitlements.get-task-allow' raw -o - "$decoded_profile" 2>/dev/null)" || profile_get_task_allow="missing"
-  profile_beta_reports_active="$(plutil -extract 'Entitlements.beta-reports-active' raw -o - "$decoded_profile" 2>/dev/null)" || profile_beta_reports_active="missing"
+  profile_entitlements="$(profile_value_json "$decoded_profile" Entitlements)" || profile_entitlements='{}'
   if plutil -extract ProvisionedDevices xml1 -o - "$decoded_profile" >/dev/null 2>&1; then
     profile_has_provisioned_devices=true
   fi
@@ -825,7 +824,6 @@ validate_provisioning_profile() {
   code_team="$(print -r -- "$signature_details" | sed -n 's/^TeamIdentifier=//p' | sed -n '1p')"
   expected_identifier="$(jq -r '.product.bundle_identifier' "$RELEASE_VERIFIER_CONTRACT")"
   expected_environment="$(jq -r '.platforms["distribution-signed-archive"].app_attest_environment' "$RELEASE_VERIFIER_CONTRACT")"
-  required_beta_reports_active="$(jq -r '.platforms["distribution-signed-archive"].requires_beta_reports_active' "$RELEASE_VERIFIER_CONTRACT")"
   identifier_suffix=".${expected_identifier}"
   if [[ "$profile_app_identifier" == *"$identifier_suffix" ]]; then
     profile_prefix="${profile_app_identifier%$identifier_suffix}"
@@ -840,13 +838,20 @@ validate_provisioning_profile() {
        'type == "array" and index($team) != null' >/dev/null 2>&1 &&
      print -r -- "$profile_prefixes" | jq -e --arg prefix "$profile_prefix" \
        'type == "array" and index($prefix) != null' >/dev/null 2>&1 &&
+     # A profile can list multiple permitted environments. The signed app
+     # itself must still select the single production environment.
+     print -r -- "$profile_entitlements" | jq -e --arg environment "$expected_environment" '
+       (."com.apple.developer.devicecheck.appattest-environment" |
+         . == $environment or
+         (type == "array" and all(.[]; . == "development" or . == $environment) and index($environment) != null)) and
+       (."com.apple.developer.applesignin" == ["Default"]) and
+       (."com.apple.developer.weatherkit" == true) and
+       (."get-task-allow" == false) and
+       (."beta-reports-active" == true)
+     ' >/dev/null 2>&1 &&
      [[ "$profile_team_identifier" == "$code_team" &&
         -n "$profile_prefix" &&
         "$profile_app_identifier" == "$code_app_identifier" &&
-        "$profile_app_attest" == "$expected_environment" &&
-        "$profile_get_task_allow" == "false" &&
-        "$required_beta_reports_active" == "true" &&
-        "$profile_beta_reports_active" == "true" &&
         "$profile_has_provisioned_devices" == "false" &&
         "$profile_has_provisions_all_devices" == "false" ]]; then
     record_pass "provisioning_profile_contract"

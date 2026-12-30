@@ -185,12 +185,60 @@ final class OnboardingFirstRouteTests: XCTestCase {
     func testPersonaCopyHasGermanTranslations() throws {
         let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
         let german = try XCTUnwrap(Bundle(path: path))
-        let keys = TrailPersona.ExperienceLevel.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
+        let keys = TrailPersona.ExperienceLevel.allCases.flatMap {
+            [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0), OnboardingPersonaCopy.shortLabel($0)]
+        }
             + TrailPersona.Companion.allCases.flatMap { [OnboardingPersonaCopy.title($0), OnboardingPersonaCopy.subtitle($0)] }
-            + OnboardingView.pages.flatMap { [$0.eyebrow, $0.title, $0.body] }
+            + OnboardingView.Draft.RequestedExperience.allCases.flatMap { [$0.title, $0.subtitle] }
+            + OnboardingView.pages.flatMap { [$0.title, $0.body] }
+            + [
+                "Your Trail Profile", "Your Trail Profile is ready", "Ready when you are",
+                "Saved on this iPhone to shape your first route.",
+                "Tell me where to start — you can tune preferences anytime.",
+                "Pick a distance to preview", "Pick a time window",
+                "Real paths, honest estimates — you stay the guide outside.",
+                "Sign in with one tap, or skip and head straight to your first route.",
+                "Your profile stays on this iPhone", "The account stores no routes or answers"
+            ]
         for key in keys {
             XCTAssertNotEqual(german.localizedString(forKey: key, value: nil, table: nil), key, "Missing German for \(key)")
         }
+    }
+
+    func testValidatedSwipeDestinationRespectsConsentAndLocationPreAlertGates() throws {
+        let steps = OnboardingView.steps(includingAccount: false)
+        let consent = try XCTUnwrap(steps.firstIndex(of: .onlinePlanning))
+        let location = try XCTUnwrap(steps.firstIndex(of: .location))
+        let firstRoute = try XCTUnwrap(steps.firstIndex(of: .firstRoute))
+        func destination(from: Int, to: Int, allowed: Bool = false, skipped: Bool = false) -> Int {
+            OnboardingView.validatedSwipeDestination(
+                from: from, to: to, steps: steps,
+                allowsOnlinePlanning: allowed, locationAuthorization: .notDetermined, didSkipToFirstRoute: skipped
+            )
+        }
+        // Welcome -> experience swipes forward freely.
+        XCTAssertEqual(destination(from: 0, to: 1), 1)
+        // Swiping forward past undecided online-planning bounces back; swiping back to trust works.
+        XCTAssertEqual(destination(from: consent, to: consent + 1), consent)
+        XCTAssertEqual(destination(from: consent, to: consent - 1), consent - 1)
+        // Location pre-alert locks both forward and backward swipes.
+        XCTAssertEqual(destination(from: location, to: location + 1, allowed: true), location)
+        XCTAssertEqual(destination(from: location, to: location - 1, allowed: true), location)
+        // After Skip on Welcome, swiping right from firstRoute returns straight to Welcome.
+        XCTAssertEqual(destination(from: firstRoute, to: firstRoute - 1, skipped: true), 0)
+    }
+
+    func testSwipingForwardCannotSkipTheAccountStep() throws {
+        let steps = OnboardingView.steps(includingAccount: true)
+        let account = try XCTUnwrap(steps.firstIndex(of: .account))
+        func destination(to index: Int) -> Int {
+            OnboardingView.validatedSwipeDestination(
+                from: account, to: index, steps: steps,
+                allowsOnlinePlanning: true, locationAuthorization: .denied, didSkipToFirstRoute: false
+            )
+        }
+        XCTAssertEqual(destination(to: account + 1), account)
+        XCTAssertEqual(destination(to: account - 1), account - 1)
     }
 
     func testLocationPurposeHasGermanTranslation() throws {

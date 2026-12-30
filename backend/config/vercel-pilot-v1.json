@@ -46,6 +46,7 @@
     "APP_ATTEST_ALLOW_IN_MEMORY": "false",
     "ROUTE_WEATHER_ENABLED": "false",
     "APPLE_ACCOUNT_ENABLED": "false",
+    "SHARED_OUTINGS_ENABLED": "false",
     "PREPARATION_AI_ENABLED": "false"
   },
   "operatorProvided": [

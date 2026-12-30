@@ -6,7 +6,7 @@ Plan me a circular walk from Edale railway station, about 12 km long with no mor
 
 ## Answer
 
-**Edale station circular via Mam Tor and Rushup Edge**  
+**Edale station circular via Mam Tor and Rushup Edge**
 About **11.5 km** with **400 m of total ascent**. Allow **3 hours 30 minutes** of walking, excluding stops. Distance and ascent are estimates.
 
 1. **Edale railway station** — From the valley road, take the footpath up to Hollins Cross.

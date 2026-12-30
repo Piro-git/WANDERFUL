@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 
 // Route models are immutable value snapshots. Persistence transfers them across
@@ -610,6 +611,67 @@ nonisolated private enum SavedRouteDateCoding {
         let legacyFormatter = ISO8601DateFormatter()
         legacyFormatter.formatOptions = [.withInternetDateTime]
         return legacyFormatter.date(from: value)
+    }
+}
+
+/// A route on its way to friends: the same record that is saved on the phone, packed small.
+/// What arrives comes from somebody else, so it passes the same checks as a saved file.
+nonisolated enum SharedRouteCodec {
+    /// Together with the other fields of a request this stays below the limit of the service.
+    static let packedLimit = 1_200_000
+    private static let unpackedLimit = 16_000_000
+
+    static func pack(_ route: TrailRoute) async -> String? {
+        let record = await MainActor.run { () -> PersistedRoute? in
+            guard (try? RouteEligibilityPolicy.validate(route, for: .persistence)) != nil else { return nil }
+            return PersistedRoute(route: route, createdAt: .now, savedAt: .now)
+        }
+        guard let record, let data = try? encoder.encode(record),
+              let packed = try? (data as NSData).compressed(using: .zlib) else { return nil }
+        let text = packed.base64EncodedString()
+        return text.count <= packedLimit ? text : nil
+    }
+
+    static func unpack(_ text: String) async -> TrailRoute? {
+        guard text.count <= packedLimit, let packed = Data(base64Encoded: text), let data = inflate(packed),
+              let record = try? decoder.decode(PersistedRoute.self, from: data),
+              record.schemaVersion == LocalSavedRouteStore.currentSchemaVersion else { return nil }
+        return await MainActor.run {
+            guard let route = try? record.snapshot.route, (try? RouteEligibilityPolicy.validate(route, for: .persistence)) != nil else { return nil }
+            return route
+        }
+    }
+
+    /// Stops at a fixed size, however small the packed text is.
+    private static func inflate(_ packed: Data) -> Data? {
+        let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: unpackedLimit)
+        defer { buffer.deallocate() }
+        let count = packed.withUnsafeBytes { (source: UnsafeRawBufferPointer) -> Int in
+            guard let start = source.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+            return compression_decode_buffer(buffer, unpackedLimit, start, packed.count, nil, COMPRESSION_ZLIB)
+        }
+        return count > 0 && count < unpackedLimit ? Data(bytes: buffer, count: count) : nil
+    }
+
+    private static var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(SavedRouteDateCoding.string(from: date))
+        }
+        return encoder
+    }
+
+    private static var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let value = try decoder.singleValueContainer().decode(String.self)
+            guard let date = SavedRouteDateCoding.date(from: value) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Invalid route timestamp."))
+            }
+            return date
+        }
+        return decoder
     }
 }
 

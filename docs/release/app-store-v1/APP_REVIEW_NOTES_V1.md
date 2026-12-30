@@ -7,10 +7,10 @@ Wanderful is an iPhone outdoor planner. It uses backend AI-assisted planning and
 ## Reviewer path
 
 1. On first launch, complete optional personalization or choose **Skip personalization**.
-2. In Home, type a request with a concrete start place, activity and target distance, or choose an example and fill its places.
-3. Read the online data-sharing explanation. Online planning is off by default. Allow it in onboarding or Profile, or choose **Allow & build route** when you first send a route request. Permission lasts for later requests, including follow-up answers and retries. Turn it off in Profile or from the online planning status in the composer. After turning it off, a request, follow-up answer or retry asks for permission before sending again. You can close without sending.
-4. Build the route, answer any clarification, compare routed options and research/source limitations, and open a route detail.
-5. Save a verified result, open Saved, export GPX using the system share sheet, and exercise local deletion.
+2. In Home, type a request with a concrete start place, activity and target distance, or tap **From here**, **Another place** or an idea and tap the words of the sentence.
+3. Read the online data-sharing explanation. Online planning is off by default. Allow it in onboarding or Profile, or choose **Allow & plan route** when you first send a route request. Permission lasts for later requests, including follow-up answers and retries. Turn it off in Profile or from the online planning status in the composer. After turning it off, a request, follow-up answer or retry asks for permission before sending again. You can close without sending.
+4. Plan the route, answer any clarification, compare the options on one map, pull up the panel for photos and notes, and open a route with **Take it**. **Adjust** changes the route.
+5. Save a verified result, open Trips, export GPX using the system share sheet, and exercise local deletion.
 6. In Profile, inspect Help & safety, Privacy & data, and the approved public links.
 
 Reviewer prompt: PHONE TO INSERT the exact request that produced a real result in the final signed build, with date and build receipt. Example syntax is “Plan a 10 km hiking loop around [specific place]”; do not submit the bracketed placeholder.

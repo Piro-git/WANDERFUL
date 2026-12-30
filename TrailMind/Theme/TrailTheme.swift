@@ -229,6 +229,105 @@ final class TrailTheme {
         increasedContrastDark: TrailTheme.hex(0x59274F)
     )
 
+    // MARK: Planning screens
+    // One yellow action per screen, green for what is selected, orange only for
+    // what is changing right now.
+    let sun = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xFFD66B),
+        dark: TrailTheme.hex(0xFFD66B),
+        increasedContrastLight: TrailTheme.hex(0xFFE08C),
+        increasedContrastDark: TrailTheme.hex(0xFFE08C)
+    )
+    let sunLip = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xDFA32C),
+        dark: TrailTheme.hex(0xB9831B),
+        increasedContrastLight: TrailTheme.hex(0x8A5E0C),
+        increasedContrastDark: TrailTheme.hex(0xFFFFFF)
+    )
+    /// Text on yellow stays dark in both appearances.
+    let onSun = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x1F2B25),
+        dark: TrailTheme.hex(0x1F2B25),
+        increasedContrastLight: TrailTheme.hex(0x0E1712),
+        increasedContrastDark: TrailTheme.hex(0x0E1712)
+    )
+    let selection = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x2F6E4C),
+        dark: TrailTheme.hex(0x37805A),
+        increasedContrastLight: TrailTheme.hex(0x1D5236),
+        increasedContrastDark: TrailTheme.hex(0x2A6546)
+    )
+    let change = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xD9673A),
+        dark: TrailTheme.hex(0xF08A5D),
+        increasedContrastLight: TrailTheme.hex(0xA8431B),
+        increasedContrastDark: TrailTheme.hex(0xFFB08C)
+    )
+    /// Orange dark enough for small text.
+    let changeText = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xA9481F),
+        dark: TrailTheme.hex(0xF6A27C),
+        increasedContrastLight: TrailTheme.hex(0x84300C),
+        increasedContrastDark: TrailTheme.hex(0xFFC4A8)
+    )
+    /// The page behind cards.
+    let meadowPage = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xF2F6F1),
+        dark: TrailTheme.hex(0x0E1713),
+        increasedContrastLight: TrailTheme.hex(0xF7FAF6),
+        increasedContrastDark: TrailTheme.hex(0x080E0B)
+    )
+    /// Sheets and cards that float over a landscape or a map.
+    let panel = TrailTheme.adaptive(
+        light: .white,
+        dark: TrailTheme.hex(0x18231D),
+        increasedContrastLight: .white,
+        increasedContrastDark: TrailTheme.hex(0x101914)
+    )
+    let inset = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xF2F6F1),
+        dark: TrailTheme.hex(0x223029),
+        increasedContrastLight: TrailTheme.hex(0xE8EFE8),
+        increasedContrastDark: TrailTheme.hex(0x2A3A32)
+    )
+    let tileLine = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xDCE5DD),
+        dark: TrailTheme.hex(0x35463D),
+        increasedContrastLight: TrailTheme.hex(0x6B7B72),
+        increasedContrastDark: TrailTheme.hex(0x9DB0A5)
+    )
+    let token = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xE0F2E6),
+        dark: TrailTheme.hex(0x274435),
+        increasedContrastLight: TrailTheme.hex(0xD2EBDB),
+        increasedContrastDark: TrailTheme.hex(0x2F5240)
+    )
+    let onToken = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x1D5236),
+        dark: TrailTheme.hex(0xB9E6C7),
+        increasedContrastLight: TrailTheme.hex(0x0D3520),
+        increasedContrastDark: TrailTheme.hex(0xDDF7E5)
+    )
+    let tokenLine = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x7CC08F),
+        dark: TrailTheme.hex(0x5BA273),
+        increasedContrastLight: TrailTheme.hex(0x2F6E4C),
+        increasedContrastDark: TrailTheme.hex(0x9FDCB2)
+    )
+    /// Rain in the day bar and its text.
+    let rainArea = TrailTheme.adaptive(
+        light: TrailTheme.hex(0xCFE6F3),
+        dark: TrailTheme.hex(0x27495C),
+        increasedContrastLight: TrailTheme.hex(0xB5D8EC),
+        increasedContrastDark: TrailTheme.hex(0x305A70)
+    )
+    let rainText = TrailTheme.adaptive(
+        light: TrailTheme.hex(0x1F5D80),
+        dark: TrailTheme.hex(0x9BD0EC),
+        increasedContrastLight: TrailTheme.hex(0x0E4160),
+        increasedContrastDark: TrailTheme.hex(0xC6E7F8)
+    )
+
     private nonisolated static func hex(_ value: UInt32) -> UIColor {
         UIColor(
             red: CGFloat((value >> 16) & 0xFF) / 255,
@@ -272,6 +371,12 @@ extension Font {
     static let wanderfulPrompt = Font.system(.title3, design: .rounded, weight: .heavy)
     static let wanderfulSection = Font.system(.headline, design: .rounded, weight: .heavy)
     static let wanderfulRowTitle = Font.system(.body, design: .rounded, weight: .bold)
+    /// Titles and numbers on the planning screens.
+    static let wanderfulQuestion = Font.system(.title, design: .rounded, weight: .heavy)
+    static let wanderfulScreenTitle = Font.system(.title2, design: .rounded, weight: .heavy)
+    static let wanderfulCardTitle = Font.system(.title3, design: .rounded, weight: .bold)
+    static let wanderfulFigure = Font.system(.title2, design: .rounded, weight: .heavy)
+    static let wanderfulAction = Font.system(.headline, design: .rounded, weight: .heavy)
     static let wanderfulTabLabel = Font.system(.caption2, design: .rounded, weight: .bold)
 }
 

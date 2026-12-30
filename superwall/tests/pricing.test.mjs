@@ -45,8 +45,13 @@ globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-for (const lang of ["en", "de"]) {
-  test(`${lang}: missing prices, retry, restore, late data, trial eligibility and plan changes`, async t => {
+// Either app language can be used in either storefront. These are sample
+// StoreKit responses. No billing amount should come from the language file.
+for (const [currencyCode, annualPrice, annualRaw, perWeek, weeklyPrice, weeklyRaw] of [
+  ["EUR", "44,99\u00a0€", 44.99, "0,87\u00a0€", "6,99\u00a0€", 6.99],
+  ["USD", "$39.99", 39.99, "$0.77", "$5.99", 5.99],
+]) for (const lang of ["en", "de"]) {
+  test(`${lang} / ${currencyCode}: missing prices, retry, restore, late data, trial eligibility and plan changes`, async t => {
     Object.assign(host, { lang, products: {}, bought: [], callbacks: [], closed: 0, restored: 0,
       links: [], device: {}, params: {}, eligible: true, retryStatus: "failure" });
     const root = createRoot(document.querySelector("#root"));
@@ -65,15 +70,15 @@ for (const lang of ["en", "de"]) {
     ]);
     await click(".button");
     assert.ok(document.body.textContent.includes(copy.plans.reopen));
-    host.products.annual = { variables: { price: "€39.99" } };
+    host.products.annual = { variables: { price: annualPrice } };
     await render();
     assert.ok(!document.body.textContent.includes(copy.plans.reopen));
     delete host.products.annual;
     await render();
     await click(".links .link");
     assert.equal(host.restored, 1);
-    host.products.annual = { variables: { price: "  ", trialPeriodDays: 7, weeklyPrice: "€0.80", rawPrice: 40 } };
-    host.products.weekly = { variables: { price: "€5.99", rawPrice: 5.99 } };
+    host.products.annual = { variables: { price: "  ", trialPeriodDays: 7, weeklyPrice: perWeek, rawPrice: annualRaw } };
+    host.products.weekly = { variables: { price: weeklyPrice, rawPrice: weeklyRaw } };
     host.retryStatus = "success";
     await render();
     assert.equal(document.querySelector(".timeline, .plan-badge, .plan-detail"), null);
@@ -86,35 +91,36 @@ for (const lang of ["en", "de"]) {
     await render();
     assert.equal(document.querySelector(".button").textContent, copy.cta.retry);
     assert.equal(document.querySelector(".timeline"), null);
-    annual.price = "€39.99";
+    annual.price = annualPrice;
     for (const intro of [undefined, " ", "2.99", false]) {
       annual.rawTrialPeriodPrice = intro;
       await render();
       assert.equal(document.querySelector(".timeline"), null);
-      assert.match(document.querySelector(".button").textContent, /€39\.99/);
+      assert.ok(document.querySelector(".button").textContent.includes(annualPrice));
     }
     annual.rawTrialPeriodPrice = "0.00";
-    annual.currencyCode = "EUR";
-    host.products.weekly.variables.currencyCode = "USD";
+    annual.currencyCode = currencyCode;
+    host.products.weekly.variables.currencyCode = currencyCode === "EUR" ? "USD" : "EUR";
     await render();
     assert.equal(document.querySelector(".plan-badge"), null);
-    host.products.weekly.variables.currencyCode = "EUR";
+    host.products.weekly.variables.currencyCode = currencyCode;
     host.params = { distance_km: 9 };
     host.device = { fontScale: 1.3 };
     await render();
     assert.equal(document.querySelector("h1").textContent, copy.headline.route);
     assert.ok(document.querySelector(".plan-badge"));
     assert.equal(document.querySelector(".actions .legal"), null);
-    assert.match(document.querySelector(".timeline").textContent, /€39\.99/);
-    assert.match(document.querySelector(".legal").textContent, /€39\.99/);
+    assert.ok(document.querySelector(".timeline").textContent.includes(annualPrice));
+    assert.ok(document.querySelector(".legal").textContent.includes(annualPrice));
     assert.deepEqual(host.bought, []);
     host.eligible = false;
     await render();
     assert.equal(document.querySelector(".timeline"), null);
-    assert.match(document.querySelector(".button").textContent, /€39\.99/);
+    assert.ok(document.querySelector(".button").textContent.includes(annualPrice));
     await click(".button");
     await click(".plan:last-child");
-    assert.match(document.querySelector(".legal").textContent, /€5\.99/);
+    assert.ok(document.querySelector(".legal").textContent.includes(weeklyPrice));
+    assert.equal(document.querySelector(".timeline"), null);
     await click(".button");
     delete host.products.weekly;
     await render();

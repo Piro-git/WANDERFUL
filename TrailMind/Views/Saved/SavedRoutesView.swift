@@ -19,10 +19,16 @@ enum SavedRoutesViewContent {
     ]
 }
 
+/// The Trips tab: outings first, then every saved tour that is not part of one.
 struct SavedRoutesView: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
+    @Environment(AppLanguageController.self) private var languageController
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var destructiveAction: SavedRoutesDestructiveAction?
+    @State private var opened: UUID?
+    @State private var isCreating = false
+    @State private var showsPast = false
 
     private var isShowingDestructiveConfirmation: Binding<Bool> {
         Binding(
@@ -38,51 +44,72 @@ struct SavedRoutesView: View {
         )
     }
 
+    private func text(_ english: String, _ german: String) -> String { languageController.language == .german ? german : english }
+    private var words: OutingWords { OutingWords(language: languageController.language) }
+
+    private var looseTours: [SavedRouteSnapshot] {
+        let taken = Set(appModel.outings.outings.flatMap { $0.tours.map(\.id) })
+        return appModel.savedRoutes.snapshots.filter { !taken.contains($0.id) }
+    }
+
     var body: some View {
         NavigationStack {
-            ZStack {
-                theme.mint.ignoresSafeArea()
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: TrailSpacing.section) {
-                        SavedRoutesHeader()
-
-                        if let notice = appModel.savedRoutes.loadNotice {
-                            SavedRouteRecoveryNoticeView(
-                                message: notice,
-                                canDiscardUnusableRecords: appModel.savedRoutes.canDiscardUnusableRecords,
-                                isWorking: appModel.savedRoutes.isPerformingAnyOperation,
-                                discardAction: confirmDiscardUnusableRecords
-                            )
-                        }
-
-                        SavedRoutesContentView(
-                            state: appModel.savedRoutes.contentState,
-                            snapshots: appModel.savedRoutes.snapshots,
-                            pendingRouteIDs: appModel.savedRoutes.pendingRouteIDs,
-                            isPerformingAnyOperation: appModel.savedRoutes.isPerformingAnyOperation,
-                            removeAction: remove,
-                            retryAction: retryLoad,
-                            resetAction: confirmReset
-                        )
+            ScrollView {
+                let hero: CGFloat = dynamicTypeSize.isAccessibilitySize ? 190 : 262
+                VStack(spacing: 0) {
+                    TripsHero(line: heroLine).frame(height: hero)
+                    VStack(alignment: .leading, spacing: 0) {
+                        outings
+                        savedTours
                     }
-                    .padding(TrailSpacing.page)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 22)
                     .padding(.bottom, 40)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(theme.meadowPage, in: UnevenRoundedRectangle(topLeadingRadius: 38, topTrailingRadius: 38, style: .continuous))
+                    .padding(.top, -30)
+                }
+                .background(alignment: .top) {
+                    LandscapeView(landscape: .gold, ground: hero + 44 + 400)
+                        .frame(height: hero + 400)
+                        .padding(.top, -400)
                 }
             }
-            .navigationTitle("Saved")
+            .scrollIndicators(.hidden)
+            .refreshesOutings(appModel.sharedOutings)
+            .clearsHeroEdge()
+            .ignoresSafeArea(edges: .top)
+            .background { theme.meadowPage.ignoresSafeArea() }
+            .navigationTitle(text("Trips", "Ausflüge"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { isCreating = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel(text("New trip", "Neuer Ausflug"))
+                        .accessibilityIdentifier("trips.new")
+                }
                 if !appModel.savedRoutes.snapshots.isEmpty || appModel.savedRoutes.recoveryReport.hasNotice {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button(role: .destructive, action: confirmDeleteAll) {
-                            Image(systemName: "trash")
+                        Menu {
+                            Button("Delete all saved routes", systemImage: "trash", role: .destructive, action: confirmDeleteAll)
+                                .disabled(appModel.savedRoutes.isPerformingAnyOperation)
+                                .accessibilityIdentifier("saved.deleteAll")
+                        } label: {
+                            Image(systemName: "ellipsis")
                         }
-                        .disabled(appModel.savedRoutes.isPerformingAnyOperation)
-                        .accessibilityLabel("Delete all saved routes")
-                        .accessibilityIdentifier("saved.deleteAll")
+                        .accessibilityLabel(text("More", "Mehr"))
+                        .accessibilityIdentifier("trips.more")
                     }
                 }
+            }
+            .navigationDestination(item: $opened) { OutingView(id: $0) }
+            .sheet(isPresented: $isCreating) { OutingFormSheet { opened = $0.id } }
+            .onChange(of: appModel.outings.opening, initial: true) { _, id in
+                guard let id else { return }
+                appModel.outings.opening = nil
+                show(id)
             }
             .task(loadSavedRoutes)
             .confirmationDialog(
@@ -120,7 +147,150 @@ struct SavedRoutesView: View {
         }
     }
 
+    // MARK: Outings
+
+    private var heroLine: String {
+        guard let next = appModel.outings.next() else { return text("Where to next?", "Wohin als Nächstes?") }
+        return words.countdown(to: next)
+    }
+
+    @ViewBuilder private var outings: some View {
+        let upcoming = appModel.outings.upcoming(), past = appModel.outings.past()
+        heading(text("Trips", "Ausflüge"))
+        if appModel.outings.failure != nil { outingsNotice }
+        VStack(spacing: 10) {
+            ForEach(upcoming) { row($0) }
+            if upcoming.isEmpty { firstOuting } else {
+                Button { isCreating = true } label: {
+                    Label(text("New trip", "Neuer Ausflug"), systemImage: "plus")
+                        .font(.system(.body, design: .rounded, weight: .semibold))
+                        .foregroundStyle(theme.onToken)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(theme.token, in: Capsule())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityIdentifier("trips.newRow")
+            }
+            if !past.isEmpty {
+                DisclosureGroup(isExpanded: $showsPast) {
+                    VStack(spacing: 10) { ForEach(past) { row($0) } }.padding(.top, 8)
+                } label: {
+                    Text(text("Past trips (\(past.count))", "Vergangene Ausflüge (\(past.count))"))
+                        .font(.system(.body, design: .rounded, weight: .semibold))
+                        .foregroundStyle(theme.ink)
+                        .frame(minHeight: 44)
+                }
+                .tint(theme.inkSecondary)
+                .padding(.horizontal, 6)
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: appModel.outings.outings)
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.wanderfulQuestion)
+            .foregroundStyle(theme.ink)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 6)
+            .padding(.bottom, 12)
+    }
+
+    private func row(_ outing: Outing) -> some View {
+        ZStack {
+            Button { opened = outing.id } label: { EmptyView() }
+                .buttonStyle(OutingCardSurface())
+                .accessibilityHidden(true)
+            OutingRow(outing: outing, route: outing.tours.lazy.compactMap { appModel.savedRoute($0.id) }.first)
+                .allowsHitTesting(false)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { opened = outing.id }
+        .accessibilityIdentifier("trips.outing.\(outing.id.uuidString.lowercased())")
+    }
+
+    /// What an outing is good for, before there is one.
+    private var firstOuting: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                ForEach([WanderfulItemImage.Item.map, .coat, .pot], id: \.self) { item in
+                    WanderfulItemImage(item, size: 40)
+                        .frame(maxWidth: .infinity, minHeight: 72)
+                        .background(theme.inset, in: .rect(cornerRadius: 20, style: .continuous))
+                }
+            }
+            Text(text("Plan a day out together", "Plant einen Ausflug zusammen")).font(.wanderfulCardTitle).foregroundStyle(theme.ink)
+            Text(text("Tours, the date, who comes along and who brings what, all in one place.",
+                      "Touren, Termin, wer mitkommt und wer was mitbringt, alles an einem Ort."))
+                .font(.subheadline)
+                .foregroundStyle(theme.inkSecondary)
+            Button(text("Create trip", "Ausflug anlegen")) { isCreating = true }
+                .buttonStyle(.sun)
+                .accessibilityIdentifier("trips.first")
+        }
+        .padding(14)
+        .background(theme.panel, in: .rect(cornerRadius: 30, style: .continuous))
+    }
+
+    private var outingsNotice: some View {
+        Label(appModel.outings.failure == .unreadable
+              ? text("Your trips could not be read. The file stays unchanged.", "Deine Ausflüge konnten nicht gelesen werden. Die Datei bleibt unverändert.")
+              : text("The last change could not be saved.", "Die letzte Änderung konnte nicht gesichert werden."),
+              systemImage: "exclamationmark.triangle.fill")
+            .font(.footnote)
+            .foregroundStyle(theme.inkSecondary)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.sand.opacity(0.65), in: .rect(cornerRadius: 16, style: .continuous))
+            .padding(.bottom, 10)
+            .accessibilityIdentifier("trips.notice")
+    }
+
+    /// An outing can be asked for while another page of this tab is open.
+    private func show(_ id: UUID) {
+        guard opened != nil else { return opened = id }
+        opened = nil
+        Task { opened = id }
+    }
+
+    // MARK: Saved tours
+
+    @ViewBuilder private var savedTours: some View {
+        let hasOutings = !appModel.outings.outings.isEmpty
+        let state = appModel.savedRoutes.contentState
+        if state != .populated || !looseTours.isEmpty || appModel.savedRoutes.loadNotice != nil {
+            VStack(alignment: .leading, spacing: 0) {
+                if !(state == .empty && hasOutings) {
+                    heading(hasOutings ? text("Single tours", "Einzelne Touren") : text("Saved tours", "Gespeicherte Touren"))
+                }
+                if let notice = appModel.savedRoutes.loadNotice {
+                    SavedRouteRecoveryNoticeView(
+                        message: notice,
+                        canDiscardUnusableRecords: appModel.savedRoutes.canDiscardUnusableRecords,
+                        isWorking: appModel.savedRoutes.isPerformingAnyOperation,
+                        discardAction: confirmDiscardUnusableRecords
+                    )
+                    .padding(.bottom, 14)
+                }
+                if !(state == .empty && hasOutings) {
+                    SavedRoutesContentView(
+                        state: state,
+                        snapshots: looseTours,
+                        pendingRouteIDs: appModel.savedRoutes.pendingRouteIDs,
+                        isPerformingAnyOperation: appModel.savedRoutes.isPerformingAnyOperation,
+                        removeAction: remove,
+                        retryAction: retryLoad,
+                        resetAction: confirmReset
+                    )
+                }
+            }
+            .padding(.top, 30)
+        }
+    }
+
     private func loadSavedRoutes() async {
+        appModel.outings.loadIfNeeded()
         await appModel.savedRoutes.loadIfNeeded()
     }
 
@@ -129,7 +299,7 @@ struct SavedRoutesView: View {
     }
 
     private func remove(_ routeID: UUID) {
-        Task { await appModel.savedRoutes.remove(routeID: routeID) }
+        Task { await appModel.removeSaved(routeID) }
     }
 
     private func confirmDeleteAll() {
@@ -149,7 +319,7 @@ struct SavedRoutesView: View {
         Task {
             switch action {
             case .deleteAll, .resetUnavailableStore:
-                await appModel.savedRoutes.removeAll()
+                await appModel.removeAllSaved()
             case .discardUnusableRecords:
                 await appModel.savedRoutes.discardUnusableRecords()
             }
@@ -190,23 +360,34 @@ private enum SavedRoutesDestructiveAction {
     }
 }
 
-private struct SavedRoutesHeader: View {
-    @Environment(TrailTheme.self) private var theme
+/// Buddy looks forward to the next outing.
+private struct TripsHero: View {
+    let line: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var cheer = 0
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                WanderfulIconImage(.saved, size: 32)
-                Text("Your trail shelf")
-                    .font(.trailTitle)
-                    .foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text(LocalizedStringKey(SavedRoutesViewContent.headerSubtitle))
-                    .foregroundStyle(theme.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        // The largest text leaves no room for a bubble; the list below says the same.
+        let isLarge = dynamicTypeSize.isAccessibilitySize
+        HStack(alignment: .bottom, spacing: 6) {
+            BuddyView(pose: .map, motion: .lively, cheer: cheer)
+                .frame(width: isLarge ? 104 : 154, height: isLarge ? 110 : 162)
+                .contentShape(.rect)
+                .onTapGesture { cheer += 1 }
+            if !isLarge {
+                // Below the buttons of the navigation bar.
+                SpeechBubble(tail: 0) {
+                    Text(line).font(.wanderfulCardTitle).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.bottom, 52)
             }
             Spacer(minLength: 0)
         }
+        .padding(.leading, 26)
+        .padding(.trailing, 20)
+        .padding(.bottom, 24)
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -425,22 +606,17 @@ private struct SavedRouteRow: View {
 private struct SavedRoutesEmptyView: View {
     @Environment(TrailTheme.self) private var theme
     var body: some View {
-        VStack(spacing: 20) {
-            WanderfulMascot().frame(width: 116, height: 140)
-            VStack(spacing: 12) {
-                Text(LocalizedStringKey(SavedRoutesViewContent.emptyTitle))
-                    .font(.trailSection).foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text(LocalizedStringKey(SavedRoutesViewContent.emptyMessage))
-                    .foregroundStyle(theme.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(24)
-            .background(theme.surface, in: SpeechCardShape())
-            .shadow(color: theme.cardShadow, radius: 14, y: 5)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(LocalizedStringKey(SavedRoutesViewContent.emptyTitle))
+                .font(.wanderfulRowTitle).foregroundStyle(theme.ink)
+            Text(LocalizedStringKey(SavedRoutesViewContent.emptyMessage))
+                .font(.subheadline)
+                .foregroundStyle(theme.inkSecondary)
         }
-        .padding(.vertical, 20)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.panel, in: .rect(cornerRadius: 26, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }

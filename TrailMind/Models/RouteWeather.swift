@@ -18,6 +18,7 @@ nonisolated struct RouteWeather: Sendable {
     struct Conditions: Sendable, Equatable {
         let date: Date
         let temperatureC: Double
+        let apparentTemperatureC: Double?
         /// 0...1, as reported by the forecast.
         let precipitationChance: Double
         let precipitationMm: Double
@@ -27,8 +28,24 @@ nonisolated struct RouteWeather: Sendable {
         let uvIndex: Int
         let symbolName: String
 
+        init(date: Date, temperatureC: Double, apparentTemperatureC: Double? = nil,
+             precipitationChance: Double, precipitationMm: Double, precipitation: PrecipitationKind,
+             windKmh: Double, gustKmh: Double, uvIndex: Int, symbolName: String) {
+            self.date = date
+            self.temperatureC = temperatureC
+            self.apparentTemperatureC = apparentTemperatureC
+            self.precipitationChance = precipitationChance
+            self.precipitationMm = precipitationMm
+            self.precipitation = precipitation
+            self.windKmh = windKmh
+            self.gustKmh = gustKmh
+            self.uvIndex = uvIndex
+            self.symbolName = symbolName
+        }
+
         var isFinite: Bool {
-            temperatureC.isFinite && precipitationChance.isFinite && precipitationMm.isFinite
+            temperatureC.isFinite && (apparentTemperatureC?.isFinite ?? true)
+                && precipitationChance.isFinite && precipitationMm.isFinite
                 && windKmh.isFinite && gustKmh.isFinite
         }
     }
@@ -78,6 +95,12 @@ nonisolated struct RouteWeather: Sendable {
         freshUntil.map { now < $0 } ?? false
     }
 
+    /// The finish shown in the picker, forecast and packing advice must refer to the same trip window.
+    func matchesTrip(start: Date?, durationHours: Double) -> Bool {
+        guard let start, plannedStartAt == start, self.durationHours == durationHours else { return false }
+        return state != .available || windowEnd == start.addingTimeInterval(durationHours * 3600)
+    }
+
     /// Only show measurements when the matching WeatherKit attribution is available.
     func displaySource(at now: Date) -> Source? {
         isFresh(at: now) ? source : nil
@@ -105,18 +128,29 @@ nonisolated struct RouteWeatherOutlook: Sendable, Equatable {
         case gusty(gustKmh: Int)
         case strongGusts(gustKmh: Int)
     }
+    enum SkyTone: Sendable, Equatable {
+        case fair, cloudy, wet, stormy, cold
+    }
     static let likelyChance = 0.5
     static let possibleChance = 0.25
     static let gustyKmh = 40.0
     static let strongGustKmh = 60.0
     static let highUV = 6
+    static let coldC = 2.0
 
     let precipitation: Precipitation
     let temperatureMinC: Int
     let temperatureMaxC: Int
+    let apparentMinC: Int?
+    let apparentMaxC: Int?
     let wind: Wind
+    let maxWindKmh: Int
+    let maxGustKmh: Int
+    let maxPrecipitationChancePercent: Int
+    let maxPrecipitationMmPerHour: Double
     let maxUVIndex: Int
     let symbolName: String
+    let skyTone: SkyTone
 
     init?(hours: [RouteWeather.TripHour]) {
         let conditions = hours.map(\.conditions)
@@ -124,7 +158,9 @@ nonisolated struct RouteWeatherOutlook: Sendable, Equatable {
               let minimum = conditions.map(\.temperatureC).min(),
               let maximum = conditions.map(\.temperatureC).max(),
               let chance = conditions.map(\.precipitationChance).max(),
-              let gust = conditions.map({ max($0.gustKmh, $0.windKmh) }).max()
+              let maxWind = conditions.map(\.windKmh).max(),
+              let gust = conditions.map({ max($0.gustKmh, $0.windKmh) }).max(),
+              let maxMm = conditions.map(\.precipitationMm).max()
         else { return nil }
         if let first = conditions.first(where: { $0.precipitationChance >= Self.likelyChance }) {
             let wettest = conditions.max { $0.precipitationChance < $1.precipitationChance } ?? first
@@ -140,13 +176,62 @@ nonisolated struct RouteWeatherOutlook: Sendable, Equatable {
         }
         temperatureMinC = Int(minimum.rounded())
         temperatureMaxC = Int(maximum.rounded())
+        let apparentValues = conditions.compactMap(\.apparentTemperatureC)
+        if apparentValues.count == conditions.count,
+           let apparentMin = apparentValues.min(),
+           let apparentMax = apparentValues.max() {
+            apparentMinC = Int(apparentMin.rounded())
+            apparentMaxC = Int(apparentMax.rounded())
+        } else {
+            apparentMinC = nil
+            apparentMaxC = nil
+        }
+        maxWindKmh = Int(maxWind.rounded())
         let gustValue = Int(gust.rounded())
+        maxGustKmh = gustValue
         wind = gust >= Self.strongGustKmh ? .strongGusts(gustKmh: gustValue)
             : gust >= Self.gustyKmh ? .gusty(gustKmh: gustValue) : .moderate
+        maxPrecipitationChancePercent = Self.percent(chance)
+        maxPrecipitationMmPerHour = maxMm
         maxUVIndex = conditions.map(\.uvIndex).max() ?? 0
+        if gust >= Self.strongGustKmh || symbolName.contains("bolt") {
+            skyTone = .stormy
+        } else if case let .likely(_, _, kind) = precipitation {
+            skyTone = kind == .snow ? .cold : .wet
+        } else if case .possible = precipitation {
+            skyTone = .wet
+        } else if minimum <= Self.coldC || symbolName.contains("snow") {
+            skyTone = .cold
+        } else if symbolName.hasPrefix("sun") || symbolName.contains("sun") {
+            skyTone = .fair
+        } else {
+            skyTone = .cloudy
+        }
     }
 
     var hasHighUV: Bool { maxUVIndex >= Self.highUV }
+
+    /// Filled variant for high-contrast tiles and hero cards when available.
+    var filledSymbolName: String {
+        switch symbolName {
+        case "sun.max": "sun.max.fill"
+        case "cloud": "cloud.fill"
+        case "cloud.sun": "cloud.sun.fill"
+        case "cloud.moon": "cloud.moon.fill"
+        case "cloud.drizzle": "cloud.drizzle.fill"
+        case "cloud.rain": "cloud.rain.fill"
+        case "cloud.heavyrain": "cloud.heavyrain.fill"
+        case "cloud.snow": "cloud.snow.fill"
+        case "cloud.sleet": "cloud.sleet.fill"
+        case "cloud.hail": "cloud.hail.fill"
+        case "cloud.fog": "cloud.fog.fill"
+        case "cloud.bolt": "cloud.bolt.fill"
+        case "cloud.bolt.rain": "cloud.bolt.rain.fill"
+        case "cloud.sun.rain": "cloud.sun.rain.fill"
+        case "cloud.sun.bolt": "cloud.sun.bolt.fill"
+        default: symbolName
+        }
+    }
 
     private static func percent(_ chance: Double) -> Int {
         Int((min(max(chance, 0), 1) * 100 / 10).rounded() * 10)
@@ -210,6 +295,16 @@ nonisolated enum RouteWeatherPlan {
         let last = floor(start.addingTimeInterval(durationHours * 3600).timeIntervalSince1970 / 3600) * 3600 + 3600
         return DateInterval(start: Date(timeIntervalSince1970: first),
                             end: Date(timeIntervalSince1970: max(last, first + 3600)))
+    }
+
+    /// The rest of the start's day, and as far into the night as a late start would reach.
+    static func dayWindow(of start: Date, durationHours: Double, now: Date, calendar: Calendar = .current) -> DateInterval {
+        let trip = hourWindow(start: start, durationHours: durationHours)
+        let midnight = calendar.startOfDay(for: start)
+        let next = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight.addingTimeInterval(86_400)
+        let first = min(trip.start, max(midnight, hourWindow(start: now, durationHours: 1).start))
+        let last = max(trip.end, min(hourWindow(start: next, durationHours: durationHours).end, now.addingTimeInterval(forecastHorizon)))
+        return DateInterval(start: first, end: last)
     }
 
     /// Points at the start, halfway by distance and the finish of the route line.

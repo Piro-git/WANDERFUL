@@ -14,8 +14,12 @@ struct RouteMapSnapshotView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
     let route: TrailRoute
+    /// Small cards show the line only, without numbered stops.
+    var isThumbnail = false
 
     @State private var snapshot: UIImage?
+
+    private var stops: [RouteMapStop] { isThumbnail ? [] : RouteMapStop.stops(on: route) }
 
     var body: some View {
         GeometryReader { proxy in
@@ -34,7 +38,7 @@ struct RouteMapSnapshotView: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: snapshot != nil)
             .task(id: RouteMapSnapshotRequest.Key(
                 routeID: route.id, width: Int(proxy.size.width), height: Int(proxy.size.height),
-                isDark: colorScheme == .dark, stops: RouteMapStop.stops(on: route), isHighContrast: contrast == .increased
+                isDark: colorScheme == .dark, stops: stops, isHighContrast: contrast == .increased
             )) {
                 let geometry = RouteThumbnailService.shared.geometry(for: route)
                 guard proxy.size.width >= 40, proxy.size.height >= 40, geometry.mapPoints.count >= 2 else { return }
@@ -52,7 +56,7 @@ struct RouteMapSnapshotView: View {
                     lineColor: UIColor(theme.forest).resolvedColor(with: traits),
                     startColor: UIColor(theme.brandFill).resolvedColor(with: traits),
                     finishColor: UIColor(theme.warning).resolvedColor(with: traits),
-                    stopColor: UIColor(theme.mapStop).resolvedColor(with: traits), stops: RouteMapStop.stops(on: route),
+                    stopColor: UIColor(theme.mapStop).resolvedColor(with: traits), stops: stops,
                     isHighContrast: contrast == .increased
                 )
                 let image = await RouteMapSnapshotRenderer.shared.image(for: request)
@@ -111,7 +115,7 @@ struct RouteMapSnapshotRequest {
         var latitudeDelta = max((maxLat - minLat) * 1.35, 0.008)
         var longitudeDelta = max((maxLon - minLon) * 1.35, 0.008 / cosine)
         // Keep every numbered pin above the pager control, including the southmost stop.
-        let reservedBottom = min(56.0, size.height * 0.3)
+        let reservedBottom = size.height < 140 ? 0 : min(56.0, size.height * 0.3)
         let visibleHeight = max(size.height - reservedBottom, 1)
         let aspect = size.width / visibleHeight
         if longitudeDelta * cosine / latitudeDelta < aspect {

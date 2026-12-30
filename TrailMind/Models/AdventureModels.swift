@@ -1707,7 +1707,7 @@ struct TrailRoute: Identifiable, Hashable {
     var guideStory: RouteGuideStory? = nil
     /// Start chosen for this trip; drives route weather and local report checks.
     var plannedStartAt: Date? = nil
-    let id: UUID
+    private(set) var id: UUID
     let provenance: RouteProvenance
     let title: String
     let location: String
@@ -1800,6 +1800,13 @@ struct TrailRoute: Identifiable, Hashable {
         let hours = Int(durationHours)
         let minutes = Int((durationHours - Double(hours)) * 60)
         return minutes == 0 ? "\(hours) hr" : "\(hours) hr \(minutes) min"
+    }
+
+    /// A changed route stays the same route for saving, access and links to it.
+    func keepingID(_ id: UUID) -> TrailRoute {
+        var result = self
+        result.id = id
+        return result
     }
 
     func withPlanningMetadata(_ metadata: RoutePlanningMetadata?) -> TrailRoute {

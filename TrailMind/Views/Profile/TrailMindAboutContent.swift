@@ -75,21 +75,41 @@ enum TrailMindAboutContent {
     static var dataFlowItems: [TrailMindAboutItem] {
         dataFlowItems(
             weather: TrailMindBackendConfiguration.routeWeatherEnabled(),
-            subscriptions: SuperwallConfiguration.publicAPIKey() != nil
+            subscriptions: SuperwallConfiguration.publicAPIKey() != nil,
+            account: WanderfulAccountAccess.isAvailable,
+            sharing: SharedOutingsModel.isAvailable
         )
     }
 
-    static func dataFlowItems(weather: Bool, subscriptions: Bool) -> [TrailMindAboutItem] {
+    static func dataFlowItems(weather: Bool, subscriptions: Bool, account: Bool, sharing: Bool = false) -> [TrailMindAboutItem] {
         allDataFlowItems.filter { item in
             switch item.id {
             case routeWeatherDataFlowID: weather
             case subscriptionDataFlowID: subscriptions
+            case accountDataFlowID: account
             default: true
             }
-        }
+        }.map { item in sharing ? sharingDataFlowItems.first { $0.id == item.id } ?? item : item }
     }
 
+    /// What changes as soon as outings can be planned together.
+    static let sharingDataFlowItems = [
+        TrailMindAboutItem(
+            id: "about.data.outings",
+            title: "Trips",
+            detail: "Names, dates, meeting points, votes and who brings what are stored as a protected file on this device. Only when you plan a trip together does Wanderful's backend also store it, encrypted: title, dates, names, Buddies, tours with their starting points, meeting points, votes and who brings what. Everybody with the link can join and see this. You can turn the link off, stop sharing or leave at any time. A trip nobody has changed for 400 days is deleted from the server. Packing lists are not shared.",
+            symbol: "backpack.fill"
+        ),
+        TrailMindAboutItem(
+            id: accountDataFlowID,
+            title: "Your optional account",
+            detail: "If you sign in with Apple, Wanderful's backend stores a random account ID, a one-way hash of your Apple user ID and an encrypted Apple token that is used to end the connection when you delete the account. The app does not ask for your email address. Your Trail Profile, packing lists and routes stay on this iPhone, except for the tours in trips you share. Deleting the account takes you out of them; tours you added stay with the group without your name.",
+            symbol: "person.crop.circle"
+        )
+    ]
+
     static let subscriptionDataFlowID = "about.data.subscriptions"
+    static let accountDataFlowID = "about.data.account"
 
     static let routeWeatherDataFlowID = "about.data.weather"
 
@@ -109,7 +129,7 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: "about.data.routing",
             title: "Geocoding and routing",
-            detail: "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which selects GraphHopper, openrouteservice by HeiGIT or Geoapify for routing.",
+            detail: "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which selects GraphHopper, openrouteservice by HeiGIT or Geoapify for routing. When you adjust a finished route, the app also sends its path, its stops and what you ask for.",
             symbol: "point.bottomleft.forward.to.point.topright.scurvepath"
         ),
         TrailMindAboutItem(
@@ -127,14 +147,20 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: routeWeatherDataFlowID,
             title: "Route weather",
-            detail: "When you open the weather for a route with a planned start, Wanderful asks Apple Weather for an hourly forecast at the start, halfway point and finish of the route for your trip window, and for sunrise and sunset at the start. Apple receives those coordinates and times; your request text and profile are not sent. Forecasts can change; check official warnings before setting off.",
+            detail: "When you open the weather or get ready for a route with a planned start, Wanderful asks Apple Weather for an hourly forecast at the start, halfway point and finish of the route for the day of your trip, and for sunrise and sunset at the start. Apple receives those coordinates and times; your request text and profile are not sent. Forecasts can change; check official warnings before setting off.",
             symbol: "cloud.sun.fill"
         ),
         TrailMindAboutItem(
             id: "about.data.savedRoutes",
             title: "Saved routes",
-            detail: "New saves accept only verified routed results and are stored as protected files on this device, excluded from device backups. Recovered legacy records remain labeled unverified. In Saved, use the trash button to delete all saved routes.",
+            detail: "New saves accept only verified routed results and are stored as protected files on this device, excluded from device backups. Recovered legacy records remain labeled unverified. Under Trips, open the menu with the three dots to delete all saved routes.",
             symbol: "internaldrive.fill"
+        ),
+        TrailMindAboutItem(
+            id: "about.data.outings",
+            title: "Trips",
+            detail: "Names, dates, meeting points, votes and who brings what are stored as a protected file on this device, excluded from device backups. Wanderful does not send them anywhere. When you send a plan, the app or person you select in the share sheet receives its text.",
+            symbol: "backpack.fill"
         ),
         TrailMindAboutItem(
             id: "about.data.gpx",
@@ -151,8 +177,14 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: subscriptionDataFlowID,
             title: "Premium purchases",
-            detail: "Apple handles payment. Superwall uses a random user ID, device details and purchase information to show offers and check access. The offer uses route stats and a simplified outline without coordinates or place names. Superwall event analytics are off.",
+            detail: "Apple handles payment. To show offers and check access, Superwall uses a random user ID, a device ID for this developer’s apps (IDFV), your IP address, device details and purchase information. The offer uses route stats and a simplified outline without coordinates or place names. Superwall event analytics are off.",
             symbol: "creditcard"
+        ),
+        TrailMindAboutItem(
+            id: accountDataFlowID,
+            title: "Your optional account",
+            detail: "If you sign in with Apple, Wanderful's backend stores a random account ID, a one-way hash of your Apple user ID and an encrypted Apple token that is used to end the connection when you delete the account. The app does not ask for your name or email address. Your Trail Profile, routes and packing lists stay on this iPhone.",
+            symbol: "person.crop.circle"
         ),
         TrailMindAboutItem(
             id: "about.data.appAttest",
@@ -162,8 +194,14 @@ enum TrailMindAboutContent {
         )
     ]
 
-    static let dataFlowFooter =
-        "Wanderful has no user accounts, cloud sync or advertising."
+    static var dataFlowFooter: String { dataFlowFooter(account: WanderfulAccountAccess.isAvailable, sharing: SharedOutingsModel.isAvailable) }
+
+    static func dataFlowFooter(account: Bool, sharing: Bool = false) -> String {
+        if sharing { return "An account is optional. Wanderful has no advertising." }
+        return account
+            ? "An account is optional. Wanderful has no cloud sync or advertising."
+            : "Wanderful has no user accounts, cloud sync or advertising."
+    }
 
     static let planningBoundaryItems = [
         TrailMindAboutItem(
@@ -184,7 +222,7 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: "about.privacyControl.routes",
             title: "Delete saved routes",
-            detail: "Open Saved and use the trash button to delete all routes stored by Wanderful on this iPhone.",
+            detail: "Open Trips and use the menu with the three dots to delete all routes stored by Wanderful on this iPhone. A trip is deleted from the menu on its own page.",
             symbol: "trash.fill"
         ),
         TrailMindAboutItem(

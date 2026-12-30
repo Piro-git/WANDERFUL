@@ -19,6 +19,9 @@ WANDERFUL_ACCOUNT_ENABLED = false
 // profiles have been regenerated. This flag is intentionally independent from
 // the backend/account flag so an incomplete portal setup cannot prompt users.
 WANDERFUL_APPLE_SIGN_IN_ENABLED = false
+// Planning an outing together needs accounts and the backend steps in
+// backend/docs/shared-outings.md. Until then outings stay on the phone.
+WANDERFUL_SHARED_OUTINGS_ENABLED = false
 
 // Local values may be supplied only by ignored Local.xcconfig. The validator
 // accepts HTTP only for exact loopback hosts in a local build.

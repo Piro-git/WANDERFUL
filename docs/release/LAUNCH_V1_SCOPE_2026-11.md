@@ -1,8 +1,9 @@
-# Launch V1 scope — owner decision 2026-11-01, gates reviewed 2026-12-14
+# Launch V1 scope — candidate review 2026-12-24
 
-Status: **scope decided; release NO-GO until every gate below closes.**
-Base reviewed: `main` @ `81ef09b`; the route weather section was re-checked against
-`main` @ `1a45d4e` when it was merged (2026-11-28). This document supersedes the feature-boundary
+**Hold submission.** This candidate builds on `main` at `95be9a6` and includes
+the signed-device WeatherKit work. Its release settings are deliberately
+disabled until the public services and final build qualify.
+This document supersedes the feature-boundary
 parts of `CURRENT_RELEASE_CHECKLIST_2026-09-15.md`, `RELEASE_GATE_MATRIX.md` and
 `RELEASE_BLOCKERS_V1.json` (their "keep disabled" dispositions described an earlier
 reduced V1). Their evidence rules still apply.
@@ -16,9 +17,9 @@ steps, store copy and pricing. Earlier dates below record prior decisions.
 | --- | --- | --- |
 | AI planning (Gemini via backend) | **In** | Off: `RESEARCH_GUIDED_PLANNING_ENABLED`/`REMOTE_INTENT_ENABLED` false, `PRODUCTION_BACKEND_BASE_URL` empty |
 | Payments (subscription) | **In** | Off: `SUPERWALL_ENABLED`/`MONETIZATION_ENABLED` false, keys and product IDs empty |
-| Accounts / Sign in with Apple | **Later** | Off — keep `WANDERFUL_ACCOUNT_ENABLED`/`WANDERFUL_APPLE_SIGN_IN_ENABLED` false |
+| Accounts / Sign in with Apple | **In**, optional (moved in 2026-12-22) | Off: `WANDERFUL_ACCOUNT_ENABLED`/`WANDERFUL_APPLE_SIGN_IN_ENABLED` false until the gates below pass |
 | Route Guidance with background location | **In** | Compiled in; `location` background mode and When-In-Use string present; no physical acceptance |
-| Route weather | **In** | Off: `ROUTE_WEATHER_ENABLED` false; moved to on-device WeatherKit, needs signed device validation |
+| Route weather | **In** | Off: `ROUTE_WEATHER_ENABLED` false; moved to on-device WeatherKit, signed device check passed on December 21, TestFlight still open |
 | Voice input (Apple Speech) | **In** | Compiled in; microphone/Speech strings present; no physical acceptance |
 
 The current Release defaults cannot plan a route. The public planning host and
@@ -37,7 +38,11 @@ requires, among others:
   and `OUTDOOR_EVIDENCE_PROVIDER_ENABLED` are false, their separate product,
   cancellation and evidence database URLs are not required. Run
   `node backend/scripts/check-public-lane-config.js` offline to exercise the
-  example. It cannot establish readiness of a deployed service.
+  example. For the actual candidate, the operator can run
+  `node backend/scripts/check-public-lane-config.js --submission /path/to/private.env`
+  from the repository root with a protected file kept outside the checkout.
+  This additionally checks the bundle, build and Apple account configuration.
+  Neither check contacts a provider or establishes live readiness.
 - `TRAILMIND_RUNTIME_PROFILE=dynamic-research-v1`, `AI_PROVIDER=google`,
   `DYNAMIC_WEB_RESEARCH_ENABLED`, `LLM_FIRST_PLANNING_ENABLED`,
   `INTENT_PROVIDER_ENABLED`, `ROUTE_PROVIDER_ENABLED`, `DYNAMIC_RESEARCH_USER_AGENT`,
@@ -60,8 +65,20 @@ defaults disabled until the public service is verified.
 Recheck place coverage, provider quotas and freshness of any self-hosted place
 data against the final deployment. Confirm the Gemini paid service for EEA,
 UK and Switzerland, retention, age restrictions, cost ceilings and alerting.
-Consent version 2 names Google Gemini, discloses the recipients and asks users to
-confirm they are at least 18. Verify revocation, retries and denial in TestFlight.
+Consent version 4 names Google Gemini, discloses the recipients, covers adjusting a
+finished route and asks users to confirm they are at least 18. Verify revocation, retries and denial in TestFlight.
+
+The routing candidate adds two hiking client features. Qualify its compatible
+backend before distributing that client. The earlier backend rejects the new
+feature names. Existing clients keep the original provider.
+
+The submission notes and published privacy text describe GraphHopper as the
+path calculator. Keep both `DYNAMIC_HIKING_PROVIDER` and `DYNAMIC_HIKING_LOOP_PROVIDER`
+unset or set to `graphhopper` for this submission. The offline `--submission`
+check flags a different recipient. Before changing providers, review coordinate
+processing, terms, attribution, GPX redistribution and both public policies.
+Exercise the selected service on the submitted build. Earlier comparisons of
+openrouteservice and Geoapify are separate experiments.
 
 ### Payments
 
@@ -74,19 +91,20 @@ rejects `MONETIZATION_ENABLED` together with `SUPERWALL_ENABLED`):
 2. **Native StoreKit** — `PremiumPaywallView` with weekly/annual product IDs,
    restore and manage-subscription buttons.
 
-Dashboard checked 2026-12-12. Products `com.trailmind.app.premium.annual`
-(USD 39.99/year, 7-day trial for eligible subscribers) and
-`com.trailmind.app.premium.weekly` (USD 5.99/week, no trial) map to
-`wanderful_premium`. Paywall 302366 version 4 is private. Campaign 107450
-still targets the older 267685 with placement and audience disabled.
-App Store Connect is disconnected.
+The [December 17 setup record](https://github.com/Piro-git/WANDERFUL/blob/602f4a8/docs/handoff/app-store-submission-v1.md)
+and [December 22 onboarding record](../handoff/onboarding-redesign.md) supersede
+the earlier disabled campaign. They record the Paid Apps Agreement, banking and
+tax setup, the Wanderful Premium group, and both subscriptions with review
+screenshots. Campaign 107450 uses paywall 302366 v4 and placement
+`personal_route_preview`. Verify these records against the release build.
 
-Gates:
-
-- Decided: Superwall, with the prices recorded under Owner decisions; keep
-  `MONETIZATION_ENABLED` false (it conflicts with `SUPERWALL_ENABLED`).
-- Create the subscription group and products in App Store Connect; Paid Apps
-  Agreement, tax and banking active.
+- `com.trailmind.app.premium.annual` costs USD 39.99/year with a seven-day
+  trial for eligible subscribers. `com.trailmind.app.premium.weekly` costs
+  USD 5.99/week without a trial. Both grant `wanderful_premium`. Germany showed
+  EUR 44.99/year and EUR 6.99/week with automatic equalization on December 17.
+  Always render the storefront price returned by Apple.
+- Keep `MONETIZATION_ENABLED` false when enabling `SUPERWALL_ENABLED`.
+  Verify both products in the same submission as version 1.0.
 - Verify Restore purchases and Manage subscription under Profile on TestFlight.
 - Paywall shows price, period, trial terms, Terms of Use (EULA) and Privacy links
   (Guideline 3.1.2).
@@ -96,12 +114,25 @@ Gates:
 - Sandbox/TestFlight acceptance: purchase, cancel, restore, expiry, refund/revoke.
 - App Privacy: Purchases (and any Superwall identifiers) declared.
 
-### Accounts (later)
+### Accounts (optional, Sign in with Apple only)
 
-Keep both account flags false. `claude/onboarding-v2` adds an optional Sign in with
-Apple step; it must stay hidden while accounts are deferred. When accounts ship,
-in-app account deletion (Guideline 5.1.1(v)) and the account migrations are
-required.
+The step sits at the end of onboarding and can be skipped with "Later"; no other
+login provider in V1. The account stores no profile and no routes, so neither the
+app nor the store text may promise sync or backup.
+
+- Done: capability on `app.getwanderful.ios`, database tables with their own login,
+  backend lane (`backend/docs/apple-account-lane.md`), in-app deletion with a fresh
+  Apple confirmation (Guideline 5.1.1(v)).
+- Included in this candidate are the Release entitlement and verifier, the
+  linked User ID disclosure, guest access and account deletion instructions,
+  and English and German policy edits. These edits still need publication.
+- The [December 22 account handoff](../handoff/apple-account-backend.md)
+  records the database and capability setup. Finish the Apple key setup in
+  the protected deployment environment. Verify the public service before
+  switching on both app flags. Test guest use, sign in, sign out, sign in
+  again and deletion with a disposable account on a signed iPhone. Verify
+  revocation, session removal, local route preservation and separate
+  subscription management.
 
 ### Route Guidance with background location
 
@@ -143,18 +174,27 @@ not admissible for public load (`docs/handoffs/route-weather-fleet-20260930.md`)
   for the start point reach Apple; the About data-flow list discloses this, and
   lists it only while `ROUTE_WEATHER_ENABLED` is on.
 - `routeWeatherAvailable` now depends only on `ROUTE_WEATHER_ENABLED`, not on the
-  backend. The flag stays `false` pending signed device validation. Debug requests
-  `com.apple.developer.weatherkit`. Restore it in Release only with matching
-  provisioning and updated release checks. The free
-  Personal Team lane cannot use WeatherKit.
+  backend. `Shared.xcconfig` keeps `ROUTE_WEATHER_ENABLED=false` as the fail-closed
+  tracked default until launch configuration is turned on together with the privacy
+  policy paragraphs. `TrailMindRelease.entitlements`, `scripts/release-contract.json`
+  and `scripts/verify-release-artifact.sh` now require `com.apple.developer.weatherkit`
+  and `ROUTE_WEATHER_ENABLED=true` for V1 release artifacts.
 - The forecast tile, forecast sheet and packing highlights use a shared Apple
   Weather mark and legal link. Measurements without fresh source information
-  are withheld. Verify [Apple’s attribution requirements](https://developer.apple.com/weatherkit/)
-  with real WeatherKit responses on a signed device before activation.
-- Acceptance: live forecast on a signed device build, light and dark attribution
-  mark, offline/error state, App Privacy reconciliation (location sent to Apple
-  for the forecast). Decide later whether to remove the unused backend weather
-  endpoint and its `ROUTE_WEATHER_*` Vercel variables.
+  are withheld.
+- Signed device acceptance (2026-12-20/21, iPhone 17 Pro signed as `app.getwanderful.ios`
+  with paid Apple Developer provisioning and `com.apple.developer.weatherkit`):
+  verified live Apple WeatherKit forecast across start/halfway/finish (`1.57 s`,
+  `hoursCount=4`, `pointsCount=3`, daylight sunrise/sunset present), verified live
+  light and dark Apple Weather attribution marks (`Apple_Weather_blk_de_3X` and
+  `Apple_Weather_wht_de_3X`) and legal link on both the weather card and route tile,
+  verified Packing List context integration (`PreparationRouteContext`), verified
+  offline/error recovery UI and outside-horizon boundary.
+- Remaining before enabling `ROUTE_WEATHER_ENABLED=true` in the shipped launch build:
+  publish both drafted weather paragraphs in `datenschutz.html` / `privacy.html` and
+  reconcile App Privacy in App Store Connect (location sent to Apple for the forecast).
+  Decide later whether to remove the unused backend weather endpoint and its
+  `ROUTE_WEATHER_*` Vercel variables.
 
 ### Voice input
 
@@ -166,16 +206,15 @@ retention and any other audio processing against Apple’s App Privacy definitio
 
 On 2026-12-16 the owner confirmed Apple Developer Program membership.
 Apple registered `app.getwanderful.ios` with In-App Purchase. The owner confirmed
-both WeatherKit settings on that identifier. Signing, App Attest and real
-WeatherKit responses still require verification on a device.
+both WeatherKit settings on that identifier. The signed WeatherKit test is
+documented above. The existing App Store Connect record and subscription status
+are summarized in the [submission pack](APP_STORE_SUBMISSION_V1.md).
 
-Remaining checks include selection of the paid team (`DEVELOPMENT_TEAM` is empty), App Store Connect
-record, age rating, export compliance, EU trader status, verification of public
-privacy policy, support and imprint pages (the app's links are set: see the owner
-decisions of 2026-11-30), App Privacy from the signed archive's privacy report, 6.9-inch screenshots of the
-enabled features only, TestFlight acceptance, and paid hosting where provider
-terms require it (verify Vercel plan for commercial use, Supabase plan without
-auto-pause).
+Remaining checks include the paid team in the distribution build, production
+App Attest, age rating, export compliance, EU trader verification, publication
+of final privacy and support copy, final archive privacy report, iPhone screenshots
+of enabled features, TestFlight acceptance, provider rights, commercial hosting
+and database availability. Verify the enabled plans and quotas before launch.
 
 ## Owner decisions 2026-11-01
 
@@ -185,6 +224,14 @@ auto-pause).
 3. `claude/onboarding-v2` becomes the V1 onboarding, with the Sign in with Apple
    step hidden while accounts are deferred and the avatar step resolved before
    release (final artwork or no avatar step).
+
+   Superseded 2026-12-22: the step is part of V1, see "Accounts" above.
+
+## Owner decisions 2026-12-22
+
+1. Accounts move into V1: Sign in with Apple only, optional, at the end of onboarding.
+2. The paywall stays behind the first own route, which is free including Route
+   Guidance. It opens with the second route.
 
 ## Owner decisions 2026-11-28
 
@@ -218,8 +265,8 @@ auto-pause).
 ## Owner decisions 2026-12-06
 
 - The annual plan stays at 39.99 with an eligible 7-day introductory trial.
-  The weekly plan is now 5.99 without a trial. The intended amounts apply to USD
-  and EUR. Verify storefront pricing and local billing language before release.
+  The weekly plan is now 5.99 without a trial. The original equal USD/EUR target
+  was superseded by automatic price equalization on December 17. See Payments.
 - The intended audience is adults 18 and up. Complete the age questionnaire
   accurately, apply the higher age override where needed and verify the provider
   requirements separately.

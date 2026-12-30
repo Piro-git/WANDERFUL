@@ -563,7 +563,8 @@ nonisolated struct DefaultGPXService: GPXService {
                 try Task.checkCancellation()
             }
             let latitude = Self.decimalString(point.latitude)
-            let longitude = Self.decimalString(point.longitude)
+            // GPX 1.1 uses [-180, 180). Both endpoints describe the same meridian.
+            let longitude = Self.decimalString(point.longitude == 180 ? -180 : point.longitude)
             let encodedPoint: String
             if let elevation = point.elevationMeters {
                 encodedPoint = """

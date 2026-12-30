@@ -1,5 +1,6 @@
 import pg from "pg";
 import {createVercelPrivateOwnerHandler,isPrivateOwnerPath} from '../src/ownerAccess/vercelOwnerRuntime.js';
+import { accountLaneEnabled, createVercelAccountHandler, isAccountPath } from "../src/accounts/vercelAccountRuntime.js";
 import { prepareVercelDatabaseCA, requireVerifiedDatabaseTLS } from "../src/operations/vercelDatabaseCA.js";
 import { createIntentRequestHandler } from "../src/server.js";
 import { createOperationalLogger } from "../src/operations/operationalEvents.js";
@@ -48,7 +49,9 @@ export function createVercelHandler(options = {}) {
             }
             const handler = (options.createApplicationHandler ?? createIntentRequestHandler)({
               env, operationalState, appAttestRuntime, appAttestRepository, logger,
-              accountPostgresPool: pools.appSecurity,
+              // Accounts are served by their own lane and database role below. The
+              // app-security role has no access to account tables.
+              appleAccountRuntime: {},
               postgresPool: pools.outdoorEvidence,
               outdoorResearchPool: pools.outdoorResearch,
               outdoorResearchCancellationPool: pools.outdoorResearchCancellation
@@ -103,6 +106,15 @@ export function createVercelHandler(options = {}) {
 }
 
 export function createVercelEntrypoint(options={}){
+  const env=options.env??process.env;
+  const planningHandler=createPlanningEntrypoint(options);
+  if(!accountLaneEnabled(env)||env.OWNER_ACCESS_CAMPAIGN_ENABLED==='true')return planningHandler;
+  const accountHandler=createVercelAccountHandler({...options,env,logger:options.accountLogger});
+  return (request,response)=>isAccountPath(request.url)
+    ?accountHandler(request,response):planningHandler(request,response);
+}
+
+function createPlanningEntrypoint(options){
   // Personal iPhone test lane replaces the public App Attest/database runtime
   // entirely while enabled. It never falls through to another authenticator.
   if(personalTestEnabled(options.env??process.env)){

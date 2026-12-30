@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Einladung zu einem Ausflug · Wanderful</title>
+<meta name="description" content="Jemand plant einen Ausflug mit dir. Öffne die Einladung in Wanderful und plane mit.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Kommst du mit?">
+<meta property="og:description" content="Jemand plant einen Ausflug mit dir. Öffne die Einladung in Wanderful und plane mit.">
+<meta property="og:image" content="https://getwanderful.app/images/og-de.jpg">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="/legal.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+main{max-width:520px}
+.buddy{display:block;width:150px;height:auto;margin:4px auto 0}
+.hello{text-align:center;font-weight:800;font-size:1.2rem;margin:0 0 4px}
+h1{text-align:center;margin:6px 0 4px}
+.when{text-align:center;color:var(--ink-2);margin:0 0 18px}
+.tours{list-style:none;margin:0 0 22px;padding:4px 18px;background:var(--card);border:1px solid var(--line);border-radius:22px}
+.tours li{margin:0;padding:12px 0}
+.tours li+li{border-top:1px solid var(--line)}
+.tours b{display:block}
+.tours span{color:var(--ink-2);font-size:.95rem}
+.open{display:block;text-align:center;text-decoration:none;font-weight:900;color:#2b2410;background:#ffd66b;border-radius:30px;padding:15px 20px;box-shadow:0 5px 0 #d9a72e;transition:transform .12s,box-shadow .12s}
+.open:active{transform:translateY(4px);box-shadow:0 1px 0 #d9a72e}
+.more{text-align:center;color:var(--ink-2);font-size:.95rem;margin-top:22px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="/">Wanderful</a></header>
+<main aria-live="polite">
+  <img class="buddy" src="/images/buddy-wave.svg" alt="" width="150" height="158">
+  <p class="hello" id="hello">Kommst du mit?</p>
+  <h1 id="title">Einladung zu einem Ausflug</h1>
+  <p class="when" id="when">Öffne die Einladung in Wanderful und plane mit.</p>
+  <ul class="tours" id="tours" hidden></ul>
+  <a class="open" id="open" href="/de" hidden>In Wanderful öffnen</a>
+  <p class="more" id="more"><span id="note">Zum Mitplanen brauchst du Wanderful auf dem iPhone.</span> <a id="home" href="/de">Was ist Wanderful?</a></p>
+</main>
+<footer class="foot"><a href="/support">Support</a> · <a href="/impressum">Impressum</a> · <a id="privacy" href="/datenschutz">Datenschutz</a></footer>
+<script>
+// The part after # is the key to the outing. It stays in this page, goes to Wanderful's
+// server only as the body of one request, and this page loads no analytics.
+(async () => {
+  const german = /^de\b/i.test(navigator.language || 'de');
+  const say = german ? {
+    page: 'Einladung zu einem Ausflug · Wanderful', invited: 'Kommst du mit?', fallback: 'Einladung zu einem Ausflug',
+    fallbackLine: 'Öffne die Einladung in Wanderful und plane mit.', open: 'In Wanderful öffnen', day: 'Tag', openDate: 'Termin noch offen', to: ' bis ',
+    people: n => n === 1 ? '1 Person' : n + ' Leute', days: n => n + ' Tage',
+    note: 'Zum Mitplanen brauchst du Wanderful auf dem iPhone.', what: 'Was ist Wanderful?', privacy: 'Datenschutz',
+    ended: 'Dieser Link gilt nicht mehr', endedLine: 'Lass dir einfach einen neuen schicken.', sorry: 'Oh, wie schade.'
+  } : {
+    page: 'Invitation to a trip · Wanderful', invited: 'Coming along?', fallback: 'You’re invited to a trip',
+    fallbackLine: 'Open the invitation in Wanderful and plan along.', open: 'Open in Wanderful', day: 'Day', openDate: 'Date still open', to: ' to ',
+    people: n => n === 1 ? '1 person' : n + ' people', days: n => n + ' days',
+    note: 'To plan along you need Wanderful on your iPhone.', what: 'What is Wanderful?', privacy: 'Privacy',
+    ended: 'This link has ended', endedLine: 'Just ask for a new one.', sorry: 'Oh, that’s a pity.'
+  };
+  const $ = id => document.getElementById(id);
+  const locale = german ? 'de-DE' : 'en-US';
+  const write = (hello, title, line) => { $('hello').textContent = hello; $('title').textContent = title; $('when').textContent = line; };
+  document.documentElement.lang = german ? 'de' : 'en';
+  document.title = say.page;
+  $('open').textContent = say.open; $('note').textContent = say.note; $('home').textContent = say.what; $('privacy').textContent = say.privacy;
+  if (!german) { $('home').href = '/'; $('privacy').href = '/privacy'; }
+  write(say.invited, say.fallback, say.fallbackLine);
+
+  const token = location.hash.slice(1);
+  if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return write(say.sorry, say.ended, say.endedLine);
+  $('open').href = 'wanderful://ausflug#' + token;
+  $('open').hidden = false;
+
+  const date = (day, offset, options) => {
+    const [year, month, number] = day.split('-').map(Number);
+    return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, number + offset)));
+  };
+  try {
+    const answer = await fetch('https://api.getwanderful.app/api/account/outings/preview', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }), credentials: 'omit', referrerPolicy: 'no-referrer'
+    });
+    if (answer.status === 410) { $('open').hidden = true; return write(say.sorry, say.ended, say.endedLine); }
+    if (!answer.ok) return;
+    const { invitation } = await answer.json();
+    const long = { weekday: 'long', day: 'numeric', month: 'long' }, short = { day: 'numeric', month: 'long' };
+    const when = !invitation.firstDay ? (invitation.dayCount > 1 ? say.days(invitation.dayCount) + ', ' + say.openDate : say.openDate)
+      : invitation.dayCount === 1 ? date(invitation.firstDay, 0, long)
+      : date(invitation.firstDay, 0, short) + say.to + date(invitation.firstDay, invitation.dayCount - 1, short);
+    write(say.invited, invitation.title, when + ' · ' + say.people(invitation.people));
+    for (const tour of invitation.tours) {
+      const item = document.createElement('li'), name = document.createElement('b'), facts = document.createElement('span');
+      const day = invitation.dayCount === 1 ? [] : [invitation.firstDay ? date(invitation.firstDay, tour.day, { weekday: 'long' }) : `${say.day} ${tour.day + 1}`];
+      name.textContent = tour.title;
+      facts.textContent = [...day, (tour.distanceMeters / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }) + ' km', '↑ ' + tour.ascentMeters.toLocaleString(locale) + ' m'].join(' · ');
+      item.append(name, facts);
+      $('tours').append(item);
+    }
+    $('tours').hidden = !invitation.tours.length;
+  } catch { /* The app can still open the invitation. */ }
+})();
+</script>
+</body>
+</html>

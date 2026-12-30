@@ -60,17 +60,12 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(AppLanguageController(defaults: defaults).language, .english)
     }
 
-    func testHomeExampleTitlesFollowTheSelectedInterfaceLanguage() throws {
-        let examples = Dictionary(uniqueKeysWithValues: HomeView.routeExamples.map { ($0.id, $0) })
-        let loop = try XCTUnwrap(examples["loop"])
-        let pointToPoint = try XCTUnwrap(examples["pointToPoint"])
-        let trailRun = try XCTUnwrap(examples["trailRun"])
-        let bike = try XCTUnwrap(examples["bike"])
-
-        XCTAssertEqual(loop.displayTitle(for: .german), "15-km-Rundweg")
-        XCTAssertEqual(pointToPoint.displayTitle(for: .german), "Streckenwanderung")
-        XCTAssertEqual(trailRun.displayTitle(for: .german), "2-stündiger Trailrun")
-        XCTAssertEqual(bike.displayTitle(for: .german), "Radtour")
-        XCTAssertEqual(loop.displayTitle(for: .english), "15 km loop")
+    func testHomeIdeasFollowTheSelectedInterfaceLanguage() {
+        let german = Dictionary(uniqueKeysWithValues: PlanIdea.standard(language: .german).map { ($0.id, $0.title) })
+        XCTAssertEqual(german["loop"], "15-km-Rundweg")
+        XCTAssertEqual(german["pointToPoint"], "Streckenwanderung")
+        XCTAssertEqual(german["trailRun"], "2 Stunden Trailrun")
+        XCTAssertEqual(german["bike"], "Radtour")
+        XCTAssertEqual(PlanIdea.standard(language: .english).first?.title, "15 km loop")
     }
 }

@@ -6,7 +6,7 @@ Plane mir eine Rundwanderung ab dem Bahnhof Engelberg, etwa 12 km lang und mit h
 
 ## Answer
 
-**Rundwanderung ab Bahnhof Engelberg über Wasserfall und Eugenisee**  
+**Rundwanderung ab Bahnhof Engelberg über Wasserfall und Eugenisee**
 Ca. **12 km**, rund **150 Höhenmeter im Aufstieg**, etwa **3 Std. 15 Min. Gehzeit** ohne Pausen.
 
 **Wegpunkte in Gehrichtung**

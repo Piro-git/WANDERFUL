@@ -5,8 +5,9 @@ import Foundation
 /// Profile. Ask again when recipients or the permission terms change.
 /// Version 2 includes the existing 18+ policy without storing a date of birth.
 /// Version 3 names each possible recipient of routing coordinates.
+/// Version 4 adds adjusting a finished route: its path, stops and the wish in words.
 nonisolated enum OnlinePlanningConsent {
-    static let currentVersion = 3
+    static let currentVersion = 4
     static let storageKey = "wanderful.onlinePlanningConsentVersion"
 
     /// Only private development and staging use place names and source links
@@ -59,8 +60,8 @@ struct OnlinePlanningConsentCopy {
     /// What is sent, named once in full wherever permission is asked.
     var sharedData: String {
         text(
-            "Wanderful sends your request, places or coordinates and relevant Trail Profile preferences to its server. Google Gemini interprets the request, research services receive searches and the selected routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) receives coordinates and routing preferences. This includes follow-ups and retries. For photos, the app sends place IDs, filenames or rounded route points to Wikimedia, including on saved routes.",
-            "Wanderful sendet deine Anfrage, Orte oder Koordinaten und passende Profilangaben an seinen Server. Google Gemini deutet die Anfrage, Recherche-Dienste erhalten Suchanfragen und der gewählte Routendienst (GraphHopper, openrouteservice von HeiGIT oder Geoapify) erhält Koordinaten und Routenvorgaben. Das gilt auch bei Rückfragen und neuen Versuchen. Für Fotos sendet die App auch bei gespeicherten Routen Ortskennungen, Dateinamen oder gerundete Routenpunkte an Wikimedia."
+            "Wanderful sends your request, places or coordinates and relevant Trail Profile preferences to its server. Google Gemini interprets the request, research services receive searches and the selected routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) receives coordinates and routing preferences. This includes follow-ups and retries. When you adjust a finished route, its path, its stops and your words are sent the same way. For photos, the app sends place IDs, filenames or rounded route points to Wikimedia, including on saved routes.",
+            "Wanderful sendet deine Anfrage, Orte oder Koordinaten und passende Profilangaben an seinen Server. Google Gemini deutet die Anfrage, Recherche-Dienste erhalten Suchanfragen und der gewählte Routendienst (GraphHopper, openrouteservice von HeiGIT oder Geoapify) erhält Koordinaten und Routenvorgaben. Das gilt auch bei Rückfragen und neuen Versuchen. Wenn du eine fertige Route anpasst, werden ihr Verlauf, ihre Stopps und deine Worte genauso gesendet. Für Fotos sendet die App auch bei gespeicherten Routen Ortskennungen, Dateinamen oder gerundete Routenpunkte an Wikimedia."
         )
     }
 
@@ -108,11 +109,11 @@ struct OnlinePlanningConsentCopy {
     var turnOffHint: String {
         text("Wanderful will ask again before your next route request.", "Wanderful fragt vor deiner nächsten Routenanfrage erneut.")
     }
-    var build: String { text("Build route", "Route bauen") }
-    var allowAndBuild: String { text("Allow & build route", "Erlauben & Route bauen") }
+    var build: String { text("Plan route", "Route planen") }
+    var allowAndBuild: String { text("Allow & plan route", "Erlauben & Route planen") }
     var allowAndBuildHint: String {
-        text("Confirms you’re 18 or older, allows online planning for this and later requests, then builds the route.",
-             "Bestätigt, dass du mindestens 18 bist, erlaubt die Online-Planung für diese und spätere Anfragen und baut dann die Route.")
+        text("Confirms you’re 18 or older, allows online planning for this and later requests, then plans the route.",
+             "Bestätigt, dass du mindestens 18 bist, erlaubt die Online-Planung für diese und spätere Anfragen und plant dann die Route.")
     }
     // Profile
     var settingTitle: String { text("Online planning", "Online-Planung") }

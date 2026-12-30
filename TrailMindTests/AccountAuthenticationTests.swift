@@ -69,6 +69,53 @@ final class AccountAuthenticationTests: XCTestCase {
         XCTAssertEqual(currentSession, existing)
     }
 
+    func testEndedServerSessionCanSignOutAndAsksForSignInBeforeDeletion() async throws {
+        let storage = TestAccountSessionStorage(session: testSession)
+        let signedOut = AccountStore(service: TestAccountService(signOutError: .sessionEnded), storage: storage)
+        try await signedOut.signOut()
+        XCTAssertNil(storage.session)
+
+        storage.session = testSession
+        let store = AccountStore(service: TestAccountService(deletionError: .sessionEnded), storage: storage)
+        await assertDeletionFails(store, expected: .noActiveSession)
+        XCTAssertNil(storage.session)
+        let current = await store.session
+        XCTAssertNil(current)
+    }
+
+    func testFailedSignOutKeepsTheSession() async {
+        let storage = TestAccountSessionStorage(session: testSession)
+        let store = AccountStore(service: TestAccountService(signOutError: .rejected), storage: storage)
+        do {
+            try await store.signOut()
+            XCTFail("An unconfirmed sign-out must not look successful.")
+        } catch {
+            XCTAssertEqual(error as? AccountServiceError, .rejected)
+        }
+        XCTAssertEqual(storage.session, testSession)
+    }
+
+    @MainActor
+    func testOnlyAnUnauthorizedSessionRequestCountsAsEnded() async {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [URLProtocolStub.self]
+        let service = BackendAccountService(baseURL: URL(string: "https://account.example.com/")!, session: URLSession(configuration: configuration))
+        func failure(_ status: Int, _ action: () async throws -> Void) async -> AccountServiceError? {
+            URLProtocolStub.reset(responses: [.init(statusCode: status, data: Data("{}".utf8))])
+            do { try await action(); return nil } catch { return error as? AccountServiceError }
+        }
+        let session = testSession
+        let credential = testCredential
+        let expired = await failure(401) { try await service.signOut(session: session) }
+        XCTAssertEqual(expired, .sessionEnded)
+        for status in [400, 403, 503] {
+            let deletion = await failure(status) { try await service.deleteAccount(session: session, reauthentication: credential) }
+            XCTAssertEqual(deletion, .rejected)
+        }
+        let signIn = await failure(401) { _ = try await service.signIn(credential) }
+        XCTAssertEqual(signIn, .rejected)
+    }
+
     func testConfirmedServerDeletionClearsLocalSessionOnlyAfterSuccess() async throws {
         let existing = testSession
         let service = TestAccountService()

@@ -23,6 +23,46 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         }
     }
 
+    @MainActor func testWeatherStartControlsAndFinishAtLargestTextSize() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "weather-loaded", "-wanderful.interfaceLanguage", language,
+                                   "--trailmind-ui-accessibility-xxxl"]
+            app.launch()
+            let earlier = app.buttons["route.tripStart.earlier"]
+            let later = app.buttons["route.tripStart.later"]
+            let finish = app.descendants(matching: .any)["route.tripStart.finish"].firstMatch
+            XCTAssertTrue(finish.waitForExistence(timeout: 10))
+            // The accessibility-sized fixture header can push the finish time below the fold.
+            if finish.frame.maxY > app.frame.maxY - 40 {
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.77))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.46))
+                start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
+            XCTAssertTrue(earlier.isHittable)
+            XCTAssertTrue(later.isHittable)
+            XCTAssertEqual(earlier.label, language == "de" ? "Eine Stunde früher starten" : "Start one hour earlier")
+            XCTAssertEqual(later.label, language == "de" ? "Eine Stunde später starten" : "Start one hour later")
+            XCTAssertGreaterThanOrEqual(earlier.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(later.frame.height, 44)
+            XCTAssertTrue(finish.label.contains(language == "de" ? "Ziel ~" : "Finish ~"), finish.label)
+            XCTAssertGreaterThanOrEqual(finish.frame.minY, later.frame.maxY)
+            XCTAssertLessThanOrEqual(finish.frame.maxX, app.frame.maxX)
+            XCTAssertLessThanOrEqual(finish.frame.maxY, app.frame.maxY)
+            capture("weather-finish-xxxl-" + language)
+            let originalFinish = finish.label
+            let credit = app.descendants(matching: .any)["route.weather.attribution"].firstMatch
+            later.tap()
+            XCTAssertTrue(credit.waitForExistence(timeout: 8))
+            XCTAssertNotEqual(finish.label, originalFinish)
+            earlier.tap()
+            XCTAssertTrue(finish.wait(for: \.label, toEqual: originalFinish, timeout: 8))
+            XCTAssertTrue(credit.waitForExistence(timeout: 8))
+            app.terminate()
+        }
+    }
+
     @MainActor func testForecastAttributionAndOptionalPackingPermission() {
         for screen in ["weather-tile", "weather-loaded", "preparation-weather"] {
             let app = XCUIApplication()
@@ -48,8 +88,12 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
                 XCTAssertTrue(notice.waitForExistence(timeout: 5))
                 XCTAssertTrue(notice.label.contains("Google Gemini") && notice.label.contains("Tourart"), notice.label)
                 XCTAssertEqual(app.buttons["planning.permission.allow"].label, "Erlauben & Extras vorschlagen")
-                app.buttons["planning.permission.later"].tap()
-                XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+                let later = app.buttons["planning.permission.later"]
+                XCTAssertTrue(later.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                later.tap()
+                let dismissed = notice.waitForNonExistence(timeout: 8)
+                if !dismissed { capture("packing-after-not-now") }
+                XCTAssertTrue(dismissed)
                 XCTAssertTrue(suggest.isEnabled)
             }
             app.terminate()
@@ -112,6 +156,53 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         }
     }
 
+    @MainActor func testOptionalAppleSignInCanBeSkippedInBothLanguages() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "onboarding-account", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let apple = app.descendants(matching: .any)["onboarding.account.apple"].firstMatch
+            let later = app.buttons["onboarding.secondary"]
+            XCTAssertTrue(apple.waitForExistence(timeout: 10))
+            XCTAssertTrue(apple.isHittable)
+            XCTAssertTrue(later.isHittable)
+            XCTAssertGreaterThanOrEqual(later.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(later.frame.width, 44)
+            XCTAssertEqual(later.label, language == "de" ? "Später" : "Later")
+            capture("account-before-skip-" + language)
+            later.tap()
+            let firstRoute = app.buttons["onboarding.firstRoute.later"]
+            let advanced = firstRoute.waitForExistence(timeout: 8)
+            if !advanced { capture("account-after-skip-" + language) }
+            XCTAssertTrue(advanced, language)
+            XCTAssertEqual(firstRoute.label, language == "de" ? "Erst mal umsehen" : "Look around first")
+            XCTAssertGreaterThanOrEqual(firstRoute.frame.height, 44)
+            XCTAssertFalse(app.staticTexts["onboarding.account.error"].exists)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testSignedOutAccountDisablesDeletionAndExplainsSubscriptionInBothLanguages() {
+        for language in ["en", "de"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core",
+                                   "--trailbuddy-review-screen", "account", "-wanderful.interfaceLanguage", language]
+            app.launch()
+            let apple = app.descendants(matching: .any)["account.apple.signIn"].firstMatch
+            XCTAssertTrue(apple.waitForExistence(timeout: 10))
+            XCTAssertTrue(apple.isHittable)
+            let delete = app.buttons["account.delete"]
+            XCTAssertTrue(delete.exists)
+            XCTAssertFalse(delete.isEnabled)
+            XCTAssertEqual(delete.label, language == "de" ? "Konto löschen" : "Delete account")
+            let warning = language == "de" ? "Das Löschen deines Kontos kündigt kein App-Store-Abonnement."
+                                           : "Deleting your account does not cancel an App Store subscription."
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", warning)).firstMatch.exists)
+            app.terminate()
+        }
+    }
+
     @MainActor func testProfileHidesAccountSectionWhileAccountsAreDisabled() {
         let app = XCUIApplication()
         app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailbuddy-review-screen", "profile", "-wanderful.interfaceLanguage", "en"]
@@ -142,7 +233,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
     @MainActor func testPolishedLargestLayouts() {
         let screens = ["profile", "about", "privacy", "help", "copilot", "trail-profile", "research-fit", "research-highlights",
             "research-limitations", "research-summary", "research-clarification"]
-            + ["welcome", "experience", "distance", "companions", "interests", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
+            + ["welcome", "experience", "distance", "companions", "interests", "buddy", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
         captureScreens(variant: "xxxl", arguments: ["--trailmind-ui-dark-mode", "--trailmind-ui-accessibility-xxxl",
             "-UIAccessibilityDarkerSystemColorsEnabled", "YES", "-UIAccessibilityReduceMotionEnabled", "YES"], screens: screens)
     }
@@ -166,7 +257,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
         let screens = ["saved-empty", "saved", "profile", "about", "privacy", "help", "trail-profile", "account", "language", "preparation", "copilot",
             "weather", "stays", "conditions", "offline", "wishes", "research-fit", "research-highlights",
             "research-limitations", "research-summary", "research-clarification", "research-stops", "terrain-entry", "paywall", "onboarding-loading", "onboarding-recovery"]
-            + ["welcome", "experience", "distance", "companions", "interests", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
+            + ["welcome", "experience", "distance", "companions", "interests", "buddy", "trust", "online-planning", "location", "first-route"].map { "onboarding-" + $0 }
         for screen in requestedScreens ?? screens {
             let app = XCUIApplication()
             var extra: [String] = []
@@ -210,9 +301,11 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             }
             if screen == "preparation" {
                 let item = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "preparation.item.")).firstMatch
+                // The pinned button below must not catch the tap.
+                let start = app.buttons["ready.start"]
                 for _ in 0..<8 {
-                    if item.exists && item.isHittable { break }
-                    app.swipeUp()
+                    if item.exists && item.isHittable && item.frame.maxY < start.frame.minY { break }
+                    app.swipeUp(velocity: .slow)
                 }
                 XCTAssertTrue(item.isHittable)
                 let previous = item.value as? String
@@ -220,7 +313,7 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
                 XCTAssertNotEqual(item.value as? String, previous)
                 item.tap()
                 XCTAssertEqual(item.value as? String, previous)
-                for _ in 0..<8 { app.swipeDown() }
+                for _ in 0..<4 { app.swipeDown() }
             }
             if screen == "stays-details" {
                 let places = app.buttons["View places (1)"]

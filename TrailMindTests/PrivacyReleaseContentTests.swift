@@ -9,17 +9,30 @@ import XCTest
 final class PrivacyReleaseContentTests: XCTestCase {
     func testSubscriptionDisclosureFollowsConfigurationAndDisablesSDKEvents() throws {
         let id = TrailMindAboutContent.subscriptionDataFlowID
-        let disabled = TrailMindAboutContent.dataFlowItems(weather: true, subscriptions: false)
+        let disabled = TrailMindAboutContent.dataFlowItems(weather: true, subscriptions: false, account: false)
         XCTAssertFalse(disabled.contains { $0.id == id })
-        let enabled = TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: true)
+        let enabled = TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: true, account: false)
         let disclosure = try XCTUnwrap(enabled.first { $0.id == id })
-        for term in ["Superwall", "purchase information", "outline", "event analytics are off"] {
+        for term in ["Superwall", "IDFV", "IP address", "purchase information", "outline", "event analytics are off"] {
             XCTAssertTrue(disclosure.detail.contains(term))
         }
         XCTAssertFalse(TrailMindAboutContent.dataFlowFooter.contains("analytics"))
         #if canImport(SuperwallKit)
         XCTAssertEqual(SuperwallConfiguration.options().eventTrackingBehavior, .none)
         #endif
+    }
+
+    func testAccountDisclosureFollowsTheBuildAndNamesWhatIsStored() throws {
+        let id = TrailMindAboutContent.accountDataFlowID
+        XCTAssertFalse(TrailMindAboutContent.dataFlowItems(weather: true, subscriptions: true, account: false).contains { $0.id == id })
+        let enabled = TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: false, account: true)
+        let disclosure = try XCTUnwrap(enabled.first { $0.id == id })
+        for term in ["random account ID", "one-way hash", "encrypted Apple token", "delete the account", "stay on this iPhone"] {
+            XCTAssertTrue(disclosure.detail.contains(term))
+        }
+        XCTAssertTrue(TrailMindAboutContent.dataFlowFooter(account: false).contains("no user accounts"))
+        XCTAssertFalse(TrailMindAboutContent.dataFlowFooter(account: true).contains("no user accounts"))
+        XCTAssertEqual(TrailMindAboutContent.dataFlowFooter, TrailMindAboutContent.dataFlowFooter(account: WanderfulAccountAccess.isAvailable))
     }
 
     func testDisclosureCoversResearchPlanningBeyondLocalIntentParsing() throws {
@@ -124,7 +137,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
 
         XCTAssertEqual(
             try dataFlowDetail(id: "about.data.routing"),
-            "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which selects GraphHopper, openrouteservice by HeiGIT or Geoapify for routing."
+            "Apple geocoding resolves the place names you enter. Wanderful then sends route coordinates and routing constraints to its backend, which selects GraphHopper, openrouteservice by HeiGIT or Geoapify for routing. When you adjust a finished route, the app also sends its path, its stops and what you ask for."
         )
     }
 
@@ -137,7 +150,11 @@ final class PrivacyReleaseContentTests: XCTestCase {
         )
         XCTAssertEqual(
             try dataFlowDetail(id: "about.data.savedRoutes"),
-            "New saves accept only verified routed results and are stored as protected files on this device, excluded from device backups. Recovered legacy records remain labeled unverified. In Saved, use the trash button to delete all saved routes."
+            "New saves accept only verified routed results and are stored as protected files on this device, excluded from device backups. Recovered legacy records remain labeled unverified. Under Trips, open the menu with the three dots to delete all saved routes."
+        )
+        XCTAssertEqual(
+            try dataFlowDetail(id: "about.data.outings"),
+            "Names, dates, meeting points, votes and who brings what are stored as a protected file on this device, excluded from device backups. Wanderful does not send them anywhere. When you send a plan, the app or person you select in the share sheet receives its text."
         )
         XCTAssertEqual(
             SavedRoutesViewContent.unverifiedLabel,
@@ -189,6 +206,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
             )
             let expectedLinkage = [
                 "NSPrivacyCollectedDataTypeDeviceID": true,
+                "NSPrivacyCollectedDataTypeUserID": true,
                 "NSPrivacyCollectedDataTypePreciseLocation": false,
                 "NSPrivacyCollectedDataTypeOtherUserContent": false
             ]
@@ -393,18 +411,33 @@ final class PrivacyReleaseContentTests: XCTestCase {
         let german = try XCTUnwrap(Bundle(path: path))
         let items = TrailMindAboutContent.currentCapabilityItems
             + TrailMindAboutContent.allDataFlowItems
+            + TrailMindAboutContent.sharingDataFlowItems
             + TrailMindAboutContent.planningBoundaryItems
             + TrailMindAboutContent.privacyControlItems
             + TrailMindAboutContent.helpItems
             + [TrailMindAboutContent.mapDisplayItem]
         let keys = items.flatMap { [$0.title, $0.detail] }
             + TrailMindAboutContent.credits.flatMap { [$0.title, $0.detail] }
-            + [TrailMindAboutContent.dataFlowFooter]
+            + [TrailMindAboutContent.dataFlowFooter(account: false), TrailMindAboutContent.dataFlowFooter(account: true),
+               TrailMindAboutContent.dataFlowFooter(account: true, sharing: true)]
 
         for key in keys {
             let translated = german.localizedString(forKey: key, value: nil, table: nil)
             XCTAssertNotEqual(translated, key, "Missing German for About copy: \(key)")
         }
+    }
+
+    func testSharedOutingsAreOnlyDescribedInBuildsThatOfferThem() throws {
+        func detail(_ id: String, sharing: Bool) throws -> String {
+            try XCTUnwrap(TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: false, account: true, sharing: sharing).first { $0.id == id }).detail
+        }
+        XCTAssertTrue(try detail("about.data.outings", sharing: false).contains("does not send them anywhere"))
+        let shared = try detail("about.data.outings", sharing: true)
+        XCTAssertFalse(shared.contains("does not send them anywhere"))
+        for word in ["names", "starting points", "meeting points", "votes", "encrypted", "400 days"] { XCTAssertTrue(shared.contains(word), word) }
+        XCTAssertTrue(try detail(TrailMindAboutContent.accountDataFlowID, sharing: true).contains("except for the tours in trips you share"))
+        XCTAssertFalse(TrailMindAboutContent.dataFlowFooter(account: true, sharing: true).contains("no cloud sync"))
+        XCTAssertFalse(SharedOutingsModel.isAvailable, "Sharing ships switched off.")
     }
 
     private func dataFlowDetail(id: String) throws -> String {

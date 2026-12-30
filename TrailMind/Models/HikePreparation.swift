@@ -220,6 +220,29 @@ nonisolated enum PreparationCatalogue {
         defaults.set(try JSONEncoder().encode(state), forKey: key(state.routeID))
     }
 
+    /// What was packed for one tour counts for the whole outing it goes into. The
+    /// tour keeps its own list, in case it leaves the outing again.
+    func adopt(from route: UUID, into outing: UUID) {
+        guard let tour = stored(route) else { return }
+        var state = stored(outing) ?? PreparationState(routeID: outing)
+        // A list from a newer app stays untouched.
+        guard defaults.data(forKey: key(outing)) == nil || stored(outing) != nil else { return }
+        if state.stay == .day { state.stay = tour.stay }
+        for (id, status) in tour.statuses where status != .unpacked && state.status(id) == .unpacked { state.statuses[id] = status }
+        let known = Set(state.customItems.map { $0.label.lowercased() })
+        for item in tour.customItems where !known.contains(item.label.lowercased()) { state.customItems.append(item) }
+        state.waterLitres = state.waterLitres ?? tour.waterLitres
+        try? save(state)
+    }
+
+    func remove(_ id: UUID) { defaults.removeObject(forKey: key(id)) }
+
+    private func stored(_ id: UUID) -> PreparationState? {
+        guard let data = defaults.data(forKey: key(id)), let state = try? JSONDecoder().decode(PreparationState.self, from: data),
+              state.version == 1, state.routeID == id else { return nil }
+        return state
+    }
+
     // Own items stay on this device. Recent labels let a traveller re-add the
     // things they always bring with one tap on their next route.
     private static let recentKey = "trailmind.preparation.recentAdditions.v1"

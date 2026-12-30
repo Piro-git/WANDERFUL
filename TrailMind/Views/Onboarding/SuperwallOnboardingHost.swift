@@ -155,29 +155,21 @@ struct SuperwallOnboardingLoadingView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [theme.skyTop, theme.mint],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
-
-            ContourLines()
-                .stroke(.white.opacity(0.075), lineWidth: 1)
+            LinearGradient(colors: [theme.skyTop, theme.mint], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
 
             VStack(spacing: 20) {
-                WanderfulMascot().frame(width: 112, height: 136)
+                WanderfulMascot(pose: .walk, motion: .walking).frame(height: 150)
 
                 VStack(spacing: 8) {
                     Text("Preparing your route setup")
-                        .font(.title3.weight(.bold))
+                        .font(.wanderfulCardTitle)
                         .foregroundStyle(theme.ink)
                     Text("Opening local setup…")
                         .font(.subheadline)
                         .foregroundStyle(theme.inkSecondary)
-                        .multilineTextAlignment(.center)
                 }
+                .multilineTextAlignment(.center)
 
                 ProgressView()
                     .tint(theme.meadowText)

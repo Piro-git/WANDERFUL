@@ -36,7 +36,7 @@ struct AccountView: View {
                     .disabled(isWorking)
                     .accessibilityIdentifier("account.apple.signIn")
                 }
-                if !status.isEmpty { Text(status).accessibilityIdentifier("account.status") }
+                if !status.isEmpty { Text(LocalizedStringKey(status)).accessibilityIdentifier("account.status") }
             } header: { Text("Account") }
             Section {
                 Button("Delete account", role: .destructive) { confirmDeletion = true }
@@ -44,7 +44,9 @@ struct AccountView: View {
                     .accessibilityIdentifier("account.delete")
             } header: { Text("Data") }
             footer: {
-                Text("Deletes Wanderful server account data and signs you out. Saved routes and packing lists on this iPhone stay here unless you delete them separately. Deleting your account does not cancel an App Store subscription. Manage subscriptions in your Apple account settings.")
+                if SharedOutingsModel.isAvailable {
+                    Text("Deletes Wanderful server account data and signs you out. You leave trips you plan together; tours you added stay with the group without your name. Saved routes and packing lists on this iPhone stay here unless you delete them separately. Deleting your account does not cancel an App Store subscription. Manage subscriptions in your Apple account settings.")
+                } else { Text("Deletes Wanderful server account data and signs you out. Saved routes and packing lists on this iPhone stay here unless you delete them separately. Deleting your account does not cancel an App Store subscription. Manage subscriptions in your Apple account settings.") }
             }
         }
         .wanderfulForm()

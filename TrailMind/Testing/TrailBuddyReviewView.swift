@@ -10,13 +10,18 @@ struct TrailBuddyReviewView: View {
     let screen: String
     let route: TrailRoute
     @State private var onboardingComplete = false
+    @State private var reviewStart: Date? = TrailBuddyReviewView.weatherStart
     private let account = AccountStore(service: ReviewAccountService(), storage: ReviewAccountStorage())
 
     init(screen: String, route: TrailRoute) {
         self.screen = screen
         self.route = route
         URLProtocol.registerClass(ReviewOfflineProtocol.self)
+        Self.unpacked
     }
+
+    /// Every launch starts with unpacked lists.
+    private static let unpacked: Void = ReviewRoutes.routes.forEach { PreparationStore().remove($0.id) }
 
     var body: some View {
         Group {
@@ -28,7 +33,8 @@ struct TrailBuddyReviewView: View {
                 let step = OnboardingView.Step(rawValue: String(screen.dropFirst(11))) ?? .welcome
                 OnboardingView(isComplete: $onboardingComplete,
                     initialDraft: OnboardingUITestStart.draft(for: step),
-                    initialStep: step)
+                    initialStep: step,
+                    account: step == .account ? (account, AppleAccountAuthenticator()) : nil)
             } else {
                 destination
             }
@@ -43,6 +49,7 @@ struct TrailBuddyReviewView: View {
     @ViewBuilder private var destination: some View {
         switch screen {
         case "saved", "saved-empty": SavedRoutesView()
+        case _ where OutingReview.screens.contains(screen): OutingReview(screen: screen)
         case "profile", "about", "privacy", "help": ProfilePreferencesView()
         case "trail-profile":
             HikingProfileEditorView(profile: HikingPreferenceProfileV1()) { _ in true }
@@ -59,16 +66,27 @@ struct TrailBuddyReviewView: View {
         case "account":
             NavigationStack { AccountView(store: account, authenticator: AppleAccountAuthenticator()) }
         case "language": AppLanguageSelectionView()
-        case "preparation": HikePreparationView(route: route)
+        case "buddy": BuddyReviewSheet()
+        case "wardrobe": BuddyWardrobeSheet()
+        case "plan-sentence", "plan-words", "plan-place", "plan-date", "plan-shape": PlanSheetReview(screen: screen)
+        case "wait": WaitReview()
+        case "flow-question", "flow-loop": PlanFlowReview(prompt: screen == "flow-loop" ? "15 km Rundwanderung ab Ilsenburg" : "12 km loop")
+        case "compare", "compare-open": CompareReview(isOpen: screen == "compare-open")
+        case "editor", "editor-changed", "editor-refused", "editor-working": EditorReview(screen: screen)
+        case "editor-list":
+            if let route = ReviewRoutes.routes.first {
+                RouteStopListView(model: RouteEditorModel(route: route, client: RouteEditFixture(), language: languageController.language), photos: [:])
+            }
+        case "preparation": ReadyReview(route: route, start: nil, showsWeather: false)
         case "preparation-weather":
-            HikePreparationView(route: route,
-                                context: .make(forecast: Self.weatherFixture, dark: nil, timeZone: nil,
-                                               distanceKM: route.distanceKilometers),
-                                offersOnlineSuggestions: true)
+            ReadyReview(route: route, start: Self.weatherStart, client: ReviewWeatherProvider())
+        case _ where screen.hasPrefix("ready"): ReadyReview(screen: screen)
         case "copilot": NavigationStack { RouteEditAIView(route: route) }
         case "offline": RouteOfflinePreparationView(route: route, savedRoutes: appModel.savedRoutes)
         case "paywall": PremiumPaywallView()
         case "stays", "stays-details", "wishes", "research-stops", "research-web", "photo-source": DynamicEvidenceUITestView()
+        case "detail":
+            if let route = ReviewRoutes.routes.first { NavigationStack { RouteDetailView(route: route) } }
         case "terrain-entry": NavigationStack { RouteDetailView(route: route) }
         default:
             NavigationStack {
@@ -87,16 +105,16 @@ struct TrailBuddyReviewView: View {
     @ViewBuilder private var card: some View {
         let fixture = ResearchPresentationPreviewFixtures.complete
         switch screen {
-        case "weather": RouteWeatherCard(route: route, start: .constant(nil))
+        case "weather": RouteWeatherCard(route: route, start: .constant(nil), client: ReviewWeatherProvider())
         case "weather-tile":
             RouteBeforeYouGoSection(route: route, copy: RouteLocalizedCopy(route: route, language: .english),
-                                    showsWeather: true, forecast: Self.weatherFixture,
+                                    showsWeather: true, forecast: weatherFixture,
                                     conditions: nil, showsConditionsCheck: false, daylight: nil,
-                                    onWeather: {}, onConditions: {})
+                                    packing: route.preparationInput, onPack: {}, onWeather: {}, onConditions: {})
         case "weather-loaded":
             Text("Synthetic offline forecast fixture").font(.caption)
-            RouteWeatherCard(route: route, start: .constant(Self.weatherFixture.plannedStartAt),
-                             initialForecast: Self.weatherFixture)
+            RouteWeatherCard(route: route, start: $reviewStart, client: ReviewWeatherProvider(),
+                             initialForecast: weatherFixture)
         case "conditions": RouteLocalConditionsView(conditions: nil)
         case "conditions-unavailable":
             let now = Date.now
@@ -108,7 +126,7 @@ struct TrailBuddyReviewView: View {
                 notices: [], blockingNoticeIds: [], limitations: [])
             RouteBeforeYouGoSection(route: route, copy: RouteLocalizedCopy(route: route, language: languageController.language),
                                     showsWeather: false, forecast: nil, conditions: unavailable, showsConditionsCheck: true,
-                                    daylight: nil, onWeather: {}, onConditions: {})
+                                    daylight: nil, packing: route.preparationInput, onPack: {}, onWeather: {}, onConditions: {})
             RouteLocalConditionsView(conditions: unavailable)
         case "research-fit": WhyThisRouteFitsView(reasons: fixture.fitReasons)
         case "research-highlights": VerifiedResearchHighlightsView(highlights: fixture.highlights)
@@ -120,30 +138,185 @@ struct TrailBuddyReviewView: View {
         default: Text("Synthetic offline fixture")
         }
     }
-    /// Created once so the card's start binding and the forecast share the same start.
-    private static let weatherFixture: RouteWeather = {
+    private static let weatherStart = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 3600).rounded(.up) * 3600 + 3600)
+
+    private var weatherFixture: RouteWeather {
+        ReviewWeatherProvider.make(start: Self.weatherStart, durationHours: route.durationHours)
+    }
+}
+
+/// The waiting screen with a planner that never finishes.
+private struct WaitReview: View {
+    @State private var planner = UITestLaunchComposition.resolve()?.planner ?? PlannerViewModel()
+    var body: some View {
+        GeneratingRouteView(planner: planner)
+            .task { planner.startPlanning(prompt: "Rundwanderung ab Ilsenburg, 15 km, mit Wasser und Aussicht") }
+    }
+}
+
+/// The real flow with a request already on its way.
+private struct PlanFlowReview: View {
+    let prompt: String
+    @State private var planner = UITestLaunchComposition.resolve()?.planner ?? PlannerViewModel()
+    var body: some View {
+        PlanFlowView(planner: planner).task { planner.startPlanning(prompt: prompt) }
+    }
+}
+
+private struct CompareReview: View {
+    let isOpen: Bool
+    @State private var opened: OpenedRouteSuggestion?
+    var body: some View {
+        NavigationStack {
+            RouteSuggestionsView(prompt: "Rundwanderung ab Ilsenburg, 15 km, mit Wasser und Aussicht",
+                                 suggestions: Array(ReviewRoutes.suggestions.prefix(2)), notice: nil, onStartOver: {},
+                                 onOpenRoute: { opened = $0 }, onLeave: {}, onEditRequest: {}, onAdjust: { _ in }, startsOpen: isOpen)
+                .navigationDestination(item: $opened) { RouteDetailView(route: $0.suggestion.route) }
+        }
+    }
+}
+
+private struct PlanSheetReview: View {
+    let screen: String
+    @State private var session = PlanSession()
+    var body: some View {
+        PlanSheetView(session: session, onPlan: { _ in }, onClose: {})
+            .task {
+                session.draft.setDistance(15)
+                session.draft.toggleWish(.water)
+                session.draft.toggleWish(.viewpoint)
+                session.draft.plannedStart = Date.now.addingTimeInterval(86_400 * 3)
+                switch screen {
+                case "plan-words": session.describe()
+                case "plan-place": session.draft.shape = .pointToPoint; session.tapTogether(start: .place)
+                case "plan-date": session.tapTogether(start: .here); session.activeToken = .date
+                case "plan-shape": session.tapTogether(start: .here); session.activeToken = .shape
+                default: session.tapTogether(start: .here)
+                }
+            }
+    }
+}
+
+/// Every pose, look and drawing on one page.
+private struct BuddyReviewSheet: View {
+    @Environment(TrailTheme.self) private var theme
+    private let poses: [BuddyPose] = [.wave, .map, .walk, .jump, .oops]
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3)) {
+                    ForEach(poses, id: \.self) { BuddyView(pose: $0, motion: $0 == .walk ? .walking : .lively) }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4)) {
+                    ForEach(BuddyPreset.allCases, id: \.self) { preset in
+                        VStack { BuddyView(look: preset.look); BuddyAvatar(look: preset.look) }
+                    }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8)) {
+                    ForEach(WanderfulItemImage.Item.allCases, id: \.self) { WanderfulItemImage($0, size: 38) }
+                }
+                Button("Route planen") {}.buttonStyle(.sun)
+                Button("Anpassen") {}.buttonStyle(.quietLip)
+            }
+            .padding()
+        }
+        .background(theme.mint)
+    }
+}
+
+/// The screen before the start in different weather, always from the same made-up forecast.
+private struct ReadyReview: View {
+    @State private var start: Date?
+    private let route: TrailRoute
+    private let showsWeather: Bool
+    private let client: ReviewWeatherProvider
+
+    init(route: TrailRoute, start: Date?, showsWeather: Bool = true, client: ReviewWeatherProvider = ReviewWeatherProvider()) {
+        self.route = route
+        self.showsWeather = showsWeather
+        self.client = client
+        _start = State(initialValue: start)
+    }
+
+    init(screen: String) {
+        let days = screen == "ready-far" ? 20 : 3
+        let minutes: Int = switch screen {
+        case "ready-late": 14 * 60 + 30
+        case "ready-early": 8 * 60
+        default: 10 * 60
+        }
+        let day: ReviewWeatherProvider.Day = switch screen {
+        case "ready-dry": .dry
+        case "ready-snow": .snow
+        case "ready-hot": .hot
+        case "ready-failed": .failing
+        default: .afternoonRain
+        }
+        self.init(route: ReviewRoutes.routes[0], start: screen == "ready-open" ? nil : OutingDay(.now).adding(days).date(minutes: minutes),
+                  showsWeather: screen != "ready-plain" && screen != "ready-late", client: ReviewWeatherProvider(day: day))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Color.clear.navigationDestination(isPresented: .constant(true)) {
+                ReadyView(route: route, start: $start, showsWeather: showsWeather, offersExtras: true, client: client)
+            }
+        }
+    }
+}
+
+/// Keep time changes in the simulator review isolated from the real WeatherKit client.
+private struct ReviewWeatherProvider: RouteWeatherProviding {
+    enum Day { case afternoonRain, dry, snow, hot, failing }
+    var day = Day.afternoonRain
+
+    func day(route: TrailRoute, start: Date) async throws -> RouteDayForecast {
+        if day == .failing { throw URLError(.notConnectedToInternet) }
+        if let state = RouteWeatherPlan.precheck(start: start, durationHours: route.durationHours, now: .now) { return .unavailable(state) }
+        let window = RouteWeatherPlan.dayWindow(of: start, durationHours: route.durationHours, now: .now)
+        let midnight = Calendar.current.startOfDay(for: start)
+        let hours = stride(from: window.start, to: window.end, by: 3_600).map { hour -> RouteWeather.Conditions in
+            let time = hour.timeIntervalSince(midnight) / 3_600
+            let wet = (day == .afternoonRain && time >= 13 && time < 18) || (day == .snow && time >= 9 && time < 15)
+            let base: Double = switch day { case .snow: -3; case .hot: 20; default: 7 }
+            return .init(date: hour, temperatureC: base + max(0, 8 - abs(time - 14)), precipitationChance: wet ? 0.8 : 0.1, precipitationMm: wet ? 1.1 : 0,
+                         precipitation: wet ? (day == .snow ? .snow : .rain) : .none, windKmh: 14, gustKmh: 28, uvIndex: 4,
+                         symbolName: wet ? (day == .snow ? "cloud.snow" : "cloud.rain") : "cloud.sun")
+        }
+        let point = route.path[0], example = Self.make(start: start, durationHours: route.durationHours)
+        return .available(RouteDayWeather(samples: RouteWeatherPlan.sampleFractions.map { .init(fraction: $0, point: point) },
+                                          forecasts: Dictionary(uniqueKeysWithValues: RouteWeatherPlan.sampleFractions.map { ($0, hours) }),
+                                          source: example.source!, daylight: nil, checkedAt: .now, updatedAt: example.updatedAt, expiresAt: example.expiresAt))
+    }
+
+    func forecast(route: TrailRoute, start: Date) async throws -> RouteWeather {
+        Self.make(start: start, durationHours: route.durationHours)
+    }
+
+    static func make(start: Date, durationHours: Double) -> RouteWeather {
         let now = Date.now
-        let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 3600).rounded(.up) * 3600 + 3600)
         let points = RouteWeatherPlan.sampleFractions.map { fraction in
-            RouteWeather.Point(fraction: fraction, latitude: 50, longitude: 10,
-                               arrivalAt: start.addingTimeInterval(fraction * 4 * 3600),
-                               conditions: reviewConditions(start.addingTimeInterval(fraction * 4 * 3600), index: Int(fraction * 4)))
+            let arrival = RouteWeatherPlan.arrival(fraction: fraction, start: start, durationHours: durationHours)
+            return RouteWeather.Point(fraction: fraction, latitude: 50, longitude: 10, arrivalAt: arrival,
+                                      conditions: reviewConditions(arrival, index: Int(fraction * durationHours)))
         }
         return RouteWeather(
-            state: .available, plannedStartAt: start, durationHours: 4, checkedAt: now,
-            windowEnd: start.addingTimeInterval(4 * 3600),
+            state: .available, plannedStartAt: start, durationHours: durationHours, checkedAt: now,
+            windowEnd: start.addingTimeInterval(durationHours * 3600),
             source: .init(serviceName: "Apple Weather",
                           legalPageURL: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!,
                           markLightURL: URL(string: "https://weatherkit.apple.com/assets/branding/combined-mark-light.png")!,
                           markDarkURL: URL(string: "https://weatherkit.apple.com/assets/branding/combined-mark-dark.png")!),
-            hours: (0...4).map { index in
-                RouteWeather.TripHour(pointFraction: index < 2 ? 0 : index < 4 ? 0.5 : 1,
-                                      conditions: reviewConditions(start.addingTimeInterval(Double(index) * 3600), index: index))
+            hours: (0...Int(durationHours)).map { index in
+                let hour = start.addingTimeInterval(Double(index) * 3600)
+                let fraction = RouteWeatherPlan.pointFraction(forHourStarting: hour, start: start, durationHours: durationHours)
+                return RouteWeather.TripHour(pointFraction: fraction, conditions: reviewConditions(hour, index: index))
             },
             points: points,
             daylight: .init(sunrise: start.addingTimeInterval(-3 * 3600), sunset: start.addingTimeInterval(8 * 3600)),
             updatedAt: now.addingTimeInterval(-1800), expiresAt: now.addingTimeInterval(3600))
-    }()
+    }
 
     private static func reviewConditions(_ date: Date, index: Int) -> RouteWeather.Conditions {
         RouteWeather.Conditions(date: date, temperatureC: 8 + Double(index) * 1.5, precipitationChance: index == 3 ? 0.6 : 0.1,
@@ -165,7 +338,7 @@ private struct ReviewAccountStorage: AccountSessionStoring {
     nonisolated func save(_ session: WanderfulAccountSession) throws {}
     nonisolated func clear() throws {}
 }
-private struct ReviewAccountService: AccountServicing {
+struct ReviewAccountService: AccountServicing {
     func signIn(_ credential: AppleAccountCredential) async throws -> WanderfulAccountSession { throw AccountServiceError.rejected }
     func signOut(session: WanderfulAccountSession) async throws { throw AccountServiceError.rejected }
     func deleteAccount(session: WanderfulAccountSession, reauthentication: AppleAccountCredential) async throws { throw AccountServiceError.rejected }

@@ -2,6 +2,14 @@
 
 Simulator tests use injected fakes only and do not demonstrate real App Attest verification.
 
+The shared public V1 backend must admit TestFlight (2) and App Store (4)
+installations. Set `APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES=2,4` for that
+origin and verify it with `check-public-lane-config.js --submission` before
+release. Category 1 identifies an operating system executable. Keep category 3
+for development-signed tests on a separate development service. See
+[Apple’s validation categories](https://developer.apple.com/documentation/devicecheck/validating-apps-that-connect-to-your-server).
+Check the allowed build numbers separately for each release.
+
 Run these checks after the Apple App ID capability, App ID prefix, production backend URL, allowed validation categories, allowed build versions, and durable repository are configured:
 
 - Development-signed physical device: fresh install, registration, one session, and three concurrent loop variants.

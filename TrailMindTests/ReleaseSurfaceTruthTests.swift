@@ -86,14 +86,14 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         let launchSteps = OnboardingView.steps(includingAccount: false)
         XCTAssertEqual(launchSteps, [
             .welcome, .experience, .distance, .companions, .interests,
-            .trust, .onlinePlanning, .location, .firstRoute
+            .buddy, .trust, .onlinePlanning, .location, .firstRoute
         ])
         XCTAssertEqual(OnboardingView.steps(includingAccount: true).count, launchSteps.count + 1)
         XCTAssertEqual(OnboardingView.pages.map(\.step), OnboardingView.Step.allCases)
         XCTAssertEqual(OnboardingView.pages.first?.title, "Say what you feel like. We’ll find the way.")
 
         let copy = OnboardingView.pages
-            .flatMap { [$0.eyebrow, $0.title, $0.body] }
+            .flatMap { [$0.title, $0.body] }
             .joined(separator: " ")
         let trustPage = OnboardingView.pages.first { $0.step == .trust }
         XCTAssertTrue(trustPage?.body.contains("AI-assisted planning with routed geometry and estimated stats") == true)
@@ -174,6 +174,10 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         // The weather tile and its forecast sheet are both behind the validated release gate.
         XCTAssertTrue(view.contains("showsWeather: TrailMindBackendConfiguration.routeWeatherEnabled(),"))
         XCTAssertTrue(view.contains("if TrailMindBackendConfiguration.routeWeatherEnabled() {\n                    RouteWeatherCard(route: route, start: $tripStart"))
+        // The screen before the start asks for the forecast behind the same gate.
+        let ready = try String(contentsOf: repository.appendingPathComponent("TrailMind/Views/Preparation/ReadyView.swift"), encoding: .utf8)
+        XCTAssertTrue(ready.contains("showsWeather: Bool = TrailMindBackendConfiguration.routeWeatherEnabled(),"))
+        XCTAssertTrue(ready.contains("guard showsWeather, !isSpread, let start"))
         let security = try String(contentsOf: repository.appendingPathComponent("TrailMind/Services/AppAttestService.swift"), encoding: .utf8)
         // WeatherKit runs on the device: the gate is the signed flag alone.
         XCTAssertTrue(security.contains("configuration(bundle: bundle)?.routeWeatherAvailable == true"))
@@ -185,7 +189,8 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         let entitlements = try XCTUnwrap(
             PropertyListSerialization.propertyList(from: entitlementData, format: nil) as? [String: Any]
         )
-        XCTAssertNil(entitlements["com.apple.developer.weatherkit"])
+        XCTAssertEqual(entitlements["com.apple.developer.applesignin"] as? [String], ["Default"])
+        XCTAssertEqual(entitlements["com.apple.developer.weatherkit"] as? Bool, true)
         XCTAssertEqual(entitlements["com.apple.developer.devicecheck.appattest-environment"] as? String, "production")
         // While weather is off, About does not describe the WeatherKit request.
         XCTAssertFalse(TrailMindBackendConfiguration.routeWeatherEnabled())

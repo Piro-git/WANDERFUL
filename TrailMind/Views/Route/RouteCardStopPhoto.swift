@@ -461,6 +461,7 @@ struct RouteSuggestionCardRow: View {
     /// When set, the card asks the caller to open the route (through the paywall gate)
     /// instead of pushing the detail view itself.
     private let onOpen: ((RouteSuggestion) -> Void)?
+    private let identifierPrefix: String
     @State private var gallery: [RouteCardGalleryPhoto] = []
     @State private var galleryRoute: TrailRoute?
     @State private var galleryPage: Int?
@@ -468,12 +469,13 @@ struct RouteSuggestionCardRow: View {
 
     init(suggestion: RouteSuggestion, researchPresentation: ResearchRoutePresentation?,
          photoService: RouteCardStopPhotoService = .shared,
-         onOpen: ((RouteSuggestion) -> Void)? = nil, mediaHeight: CGFloat = 250) {
+         onOpen: ((RouteSuggestion) -> Void)? = nil, mediaHeight: CGFloat = 250, identifierPrefix: String = "route.open.") {
         self.suggestion = suggestion
         self.researchPresentation = researchPresentation
         self.photoService = photoService
         self.onOpen = onOpen
         self.mediaHeight = mediaHeight
+        self.identifierPrefix = identifierPrefix
     }
 
     var body: some View {
@@ -495,7 +497,7 @@ struct RouteSuggestionCardRow: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("route.open.\(suggestion.route.id.uuidString)")
+            .accessibilityIdentifier(identifierPrefix + suggestion.route.id.uuidString)
         }
         .background(theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))

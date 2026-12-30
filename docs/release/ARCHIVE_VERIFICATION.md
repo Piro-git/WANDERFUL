@@ -1,11 +1,14 @@
 # TrailMind archive verification record
 
 Status: **no signed distribution archive has been verified**
-Latest local checks on 2026-12-15
+Latest local checks on 2026-12-26
 
 ## Current evidence boundary
 
-The integration cycle has produced passing Simulator builds/tests and a successful Release Simulator build, install, and launch. Those results prove compilation and Simulator behavior only.
+Both Debug and Release compiled for the simulator. The Release app passed the
+language selection, relaunch and public link checks. Three StoreKit unit tests
+failed on iOS 26.5 on both `main` and the candidate. Confirm purchase, expiry,
+revocation and restoration before selecting a distribution build.
 
 An unsigned generic-iOS-device archive/composition pass also succeeded. It is useful evidence that the app and its resources can be composed for a device destination, including the current privacy manifest and iPhone-only portrait configuration. Because code signing was disabled, it is **not** distribution, entitlement, App Attest, Organizer validation, upload, or App Store proof.
 
@@ -53,15 +56,18 @@ scripts/verify-release-artifact.sh distribution-signed-archive /path/to/TrailMin
 
 `simulator-app` checks Release composition without claiming device signing or App Store readiness. `distribution-signed-archive` is intentionally stricter: it accepts only a device archive that is already signed with Apple Distribution and an App Store distribution profile. It is not a verifier for the standard raw automatic-signing archive that Xcode may re-sign during export/upload. That normal export/upload path still requires separate Apple-team evidence.
 
-### V1 submission configuration (2026-12-12)
+### V1 submission configuration (2026-12-24)
 
-Both modes reject the current prelaunch defaults. A successful build alone
-does not qualify for submission. For a candidate, verify these checks.
+Both modes reject the current prelaunch defaults. Check all of the following
+against the exact artifact intended for review.
 
-- `feature_flag_contract` requires only `REMOTE_INTENT_ENABLED`,
-  `RESEARCH_GUIDED_PLANNING_ENABLED` and `SUPERWALL_ENABLED` on.
-- `service_configuration_contract` requires `https://api.getwanderful.app/` and keeps
-  account services and the separate native StoreKit catalog empty.
+- `feature_flag_contract` requires `REMOTE_INTENT_ENABLED`,
+  `RESEARCH_GUIDED_PLANNING_ENABLED`, `SUPERWALL_ENABLED`, `ROUTE_WEATHER_ENABLED`,
+  `WANDERFUL_ACCOUNT_ENABLED` and `WANDERFUL_APPLE_SIGN_IN_ENABLED` on.
+  Keep native StoreKit, direct routing and development overrides off.
+- `service_configuration_contract` requires `https://api.getwanderful.app/`.
+  Apple sign-in uses that backend. Leave the separate Supabase client settings
+  and native StoreKit product identifiers empty.
 - `production_backend_identity` looks for the exact hostname in executable
   strings. A personal lane, a misleading suffix or a temporary URL cannot qualify.
   A matching string alone cannot prove the connection. Verify the generated configuration with
@@ -69,15 +75,20 @@ does not qualify for submission. For a candidate, verify these checks.
   using production App Attest on TestFlight.
 - `monetization_configuration_contract` checks the public Superwall key format.
   Confirm the actual app, products and campaign with a sandbox purchase and restore.
-- `entitlement_contract` rejects a WeatherKit entitlement while the feature is off.
-  Before enabling weather, update both the contract and the entitlement checks.
+- `entitlement_contract` requires WeatherKit and Sign in with Apple (Default)
+  in the signed app. The provisioning profile must allow both. The signed
+  app's App Attest environment must be `production`. Apple's profile can
+  authorize that environment individually or in an array of allowed values.
+- Check the privacy manifest includes User ID linked for App Functionality.
+  Reconcile the archive privacy report with the actual requests and disclosures.
 
-### Local verification on 2026-12-15
+### Local verification on 2026-12-26
 
-Xcode 26.5 built the app and the verifier rejected the checked-in defaults as
-expected. The isolated rehearsal used a sample SDK key and a generated test
-configuration for the required hostname. It had no provider verification.
-Neither rehearsal artifact was launched, signed for distribution or uploaded.
+Xcode 26.5 (17F42) built the app at `a322bde` and the verifier rejected the
+checked-in defaults as expected. A separate copy of `5d8d247` (the same code
+and a handoff update) used a sample SDK key and a generated test configuration
+for the required hostname. No provider was verified. Neither rehearsal
+artifact was launched, signed for distribution or uploaded.
 
 | Artifact | Checks passed | What blocked approval |
 | --- | --- | --- |
@@ -171,6 +182,8 @@ Apple documents privacy-report generation in [Describing data use in privacy man
 ### Device and TestFlight
 
 - [ ] Signed physical-device text point-to-point and loop journeys pass.
+- [ ] Skip account setup, then sign in with Apple, sign out and sign in again. From Profile, delete only the disposable Wanderful test account with fresh Apple confirmation. Leave the Apple Account intact. Confirm grant revocation and check local routes remain available.
+- [ ] Check the weather tile, forecast sheet and packing list on TestFlight. Verify the Apple Weather marks and source links, a changed start time, offline recovery and unavailable forecasts.
 - [ ] Voice grant/deny/revoke/interruption behavior passes on hardware.
 - [ ] Confirm one free route, Keychain persistence, an active subscription, an expired or revoked subscription, trial eligibility, price retry, cancellation, restore and subscription management. Verify both registered product IDs and both languages.
 - [ ] Test precise and reduced location, screen lock, background updates, pause, end and manual resume near a real start. Confirm updates stop after pause and end.

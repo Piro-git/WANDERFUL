@@ -9,6 +9,7 @@ struct TrailMindApp: App {
     @State private var premiumAccess: PremiumAccessStore
     @State private var routeAccess: RouteAccessGate
     @State private var languageController: AppLanguageController
+    @State private var buddyLook: BuddyLookStore
     @State private var sessionStartup = TrailMindSessionStartupState()
     #if DEBUG
     private let stagingProofComposition:
@@ -55,6 +56,28 @@ struct TrailMindApp: App {
         #else
         _languageController = State(initialValue: AppLanguageController())
         #endif
+        #if DEBUG && targetEnvironment(simulator)
+        if uiTestComposition != nil {
+            // UI tests start with an undressed Buddy and never touch the stored one.
+            let suite = "com.trailmind.ui-tests.buddy"
+            let defaults = UserDefaults(suiteName: suite)!
+            defaults.removePersistentDomain(forName: suite)
+            _buddyLook = State(initialValue: BuddyLookStore(defaults: defaults))
+        } else {
+            _buddyLook = State(initialValue: BuddyLookStore())
+        }
+        #else
+        _buddyLook = State(initialValue: BuddyLookStore())
+        #endif
+        let look = _buddyLook.wrappedValue
+        #if DEBUG && targetEnvironment(simulator)
+        let offersSharing = uiTestComposition == nil
+        #else
+        let offersSharing = true
+        #endif
+        if offersSharing {
+            resolvedAppModel.sharedOutings = SharedOutingsModel.make(outings: resolvedAppModel.outings, savedRoutes: resolvedAppModel.savedRoutes) { look.look }
+        }
         #if DEBUG && targetEnvironment(simulator)
         _premiumAccess = State(
             initialValue: uiTestComposition?.premiumAccess ??
@@ -110,6 +133,7 @@ struct TrailMindApp: App {
             .environment(premiumAccess)
             .environment(routeAccess)
             .environment(languageController)
+            .environment(buddyLook)
             .environment(\.locale, languageController.language.locale)
             #if canImport(SuperwallKit)
             .onChange(of: languageController.language) { _, language in
@@ -117,6 +141,8 @@ struct TrailMindApp: App {
             }
             #endif
             .tint(theme.forestBright)
+            // A friend's link waits until onboarding is done.
+            .onOpenURL { url in _ = appModel.sharedOutings?.open(url) }
             #if DEBUG && (WANDERFUL_PRIVATE_OWNER || WANDERFUL_PRIVATE_RESEARCH_OWNER)
             .task {
                 await exportOwnerPublicKeyIfRequested()
@@ -211,7 +237,9 @@ struct TrailMindApp: App {
                         )
                     }
                 }
+                .environment(\.routeEditClient, RouteEditFixture())
                 .environment(\.dynamicTypeSize, uiTestComposition.dynamicTypeSize)
+                .environment(\.buddyMovesFreely, ProcessInfo.processInfo.arguments.contains("--trailmind-ui-motion"))
                 .preferredColorScheme(uiTestComposition.colorScheme)
                 .environment(
                     \.routeGuidanceDependencies,
@@ -282,52 +310,56 @@ enum AppTab: Hashable, CaseIterable {
 }
 
 struct AppShellView: View {
-    @State private var selectedTab: AppTab = .plan
-    /// Tabs are built on first visit and then kept alive, so each keeps its
-    /// navigation and scroll state like a system tab view.
-    @State private var visitedTabs: Set<AppTab> = [.plan]
-    @State private var hidesTabBar = false
+    @Environment(\.buddyMovesFreely) private var movesFreely
+    @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var selectedTab: AppTab
     @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
     private let planner: PlannerViewModel
 
-    init(planner: PlannerViewModel = PlannerViewModel()) {
+    init(planner: PlannerViewModel = PlannerViewModel(), startsOn tab: AppTab = .plan) {
         self.planner = planner
+        _selectedTab = State(initialValue: tab)
     }
 
     var body: some View {
-        ZStack {
-            tabContent(.plan) { PlanFlowView(planner: planner) }
-            tabContent(.saved) { SavedRoutesView() }
-            tabContent(.profile) { ProfilePreferencesView() }
+        TabView(selection: $selectedTab) {
+            Tab(title("Plan", "Planen"), systemImage: "map.fill", value: AppTab.plan) {
+                PlanFlowView(planner: planner).modifier(QuietWhenHidden(isShown: selectedTab == .plan && movesFreely))
+            }
+            .accessibilityIdentifier("tab.plan")
+            Tab(title("Trips", "Ausflüge"), systemImage: "backpack.fill", value: AppTab.saved) {
+                SavedRoutesView().modifier(QuietWhenHidden(isShown: selectedTab == .saved && movesFreely))
+            }
+            .accessibilityIdentifier("tab.saved")
+            Tab(title("Profile", "Profil"), systemImage: "person.fill", value: AppTab.profile) {
+                ProfilePreferencesView().modifier(QuietWhenHidden(isShown: selectedTab == .profile && movesFreely))
+            }
+            .accessibilityIdentifier("tab.profile")
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !hidesTabBar { WanderfulTabBar(selection: tabSelection) }
+        .tint(theme.meadowText)
+        .onAppear { appModel.outings.loadIfNeeded() }
+        .task(id: scenePhase == .active) { if scenePhase == .active { await appModel.sharedOutings?.refresh() } }
+        .sheet(item: Binding(get: { appModel.sharedOutings?.followed }, set: { appModel.sharedOutings?.followed = $0 })) { followed in
+            if let shared = appModel.sharedOutings { JoinOutingSheet(link: followed.token, shared: shared) }
         }
-        .onPreferenceChange(WanderfulTabBarHiddenKey.self) { hidesTabBar = $0 }
+        // An outing asks for a tour on the Plan tab; the finished tour leads back to it.
+        .onChange(of: appModel.outings.target) { _, target in if target != nil { selectedTab = .plan } }
+        .onChange(of: appModel.outings.opening) { _, outing in if outing != nil { selectedTab = .saved } }
         .onChange(of: onlinePlanningConsentVersion) { _, _ in
             planner.onlinePlanningConsentDidChange()
         }
     }
 
-    private var tabSelection: Binding<AppTab> {
-        Binding(
-            get: { selectedTab },
-            set: { tab in
-                visitedTabs.insert(tab)
-                selectedTab = tab
-            }
-        )
+    private func title(_ english: String, _ german: String) -> String {
+        languageController.language == .german ? german : english
     }
+}
 
-    @ViewBuilder
-    private func tabContent(_ tab: AppTab, @ViewBuilder content: () -> some View) -> some View {
-        if visitedTabs.contains(tab) {
-            let isSelected = selectedTab == tab
-            content()
-                .opacity(isSelected ? 1 : 0)
-                .allowsHitTesting(isSelected)
-                .accessibilityHidden(!isSelected)
-                .transformPreference(WanderfulTabBarHiddenKey.self) { if !isSelected { $0 = false } }
-        }
-    }
+/// Tabs stay alive in the background. Buddy rests there.
+private struct QuietWhenHidden: ViewModifier {
+    let isShown: Bool
+    func body(content: Content) -> some View { content.environment(\.buddyMovesFreely, isShown) }
 }

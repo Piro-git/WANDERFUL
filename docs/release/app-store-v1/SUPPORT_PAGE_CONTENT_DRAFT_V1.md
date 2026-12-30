@@ -29,7 +29,7 @@ Suggested troubleshooting copy:
 - Enter a specific town, trailhead or landmark. If Wanderful asks for clarification, add a clearer start, destination, distance, duration or route type.
 - If planning fails or no route is returned, retry once, review the message, then edit the request. Do not imply that repeated retries guarantee service.
 - Microphone and Speech Recognition permission are optional; typed planning remains the fallback when voice permission is denied.
-- Saved routes are local. Use Saved to reopen a route or the trash control to remove saved routes.
+- Saved routes are local. Open Trips to reopen or remove a saved route.
 - GPX export opens Apple’s share sheet. The selected recipient receives route coordinates; Wanderful cleans temporary files after the handoff and on a later launch if needed.
 - Trail Profile answers are local and can be edited, reset or deleted from Profile.
 
