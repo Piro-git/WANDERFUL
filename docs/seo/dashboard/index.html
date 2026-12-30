@@ -352,7 +352,7 @@ async function undo(item) {
 }
 function dueText() {
   const next = status && status.desk && status.desk.next;
-  return next && new Date(next) > Date.now() ? (sameDay(next, Date.now()) ? 'gegen ' + clock(next) : when(next)) : 'innerhalb einer Stunde';
+  return next && new Date(next) > Date.now() ? (sameDay(next, Date.now()) ? 'gegen ' + clock(next) : when(next)) : 'beim nächsten Durchgang';
 }
 const waitLine = (item, text) => h('span', {class: 'wait'}, icon(item.status === 'running' ? 'run' : 'clock'), text || (item.status === 'running' ? 'Wird gerade erledigt' : cap(dueText())),
   item.status === 'open' && h('button', {class: 'btn plain', on: () => undo(item)}, 'Rückgängig'));
@@ -368,7 +368,7 @@ const topicFirst = topic => order('topic-first', topic.id, `„${topic.title}“
 const stopPr = pr => order('stop-pr', String(pr.number), `Artikel „${pr.title}“ gestoppt`, 'Gestoppt. Dieser Artikel geht nicht online.');
 const releasePr = pr => order('release-pr', String(pr.number), `Artikel „${pr.title}“ freigegeben`, 'Freigegeben. Der Prüfer schaut ihn wieder an.');
 
-/* ---------- mail composer: one button that always does the next step ---------- */
+/* ---------- mail composer: one button opens the finished mail, the next one records it as sent ---------- */
 async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch (error) { toast('Kopieren ging nicht. Markiere den Text und kopiere ihn von Hand.'); return false; } }
 function setStep(draft, n) { steps[draft.id] = Math.max(steps[draft.id] || 0, n); store.set('steps', steps); draw(); }
 const markSent = draft => order('sent', draft.id, `Mail an ${draft.name} gesendet`, 'Gemerkt. Eine Antwort trägst du später unter Kontakte ein.');
@@ -380,24 +380,28 @@ function stageOf(draft) {
 }
 function composer(draft) {
   const at = steps[draft.id] || 0, stage = stageOf(draft), safe = (draft.link || '').startsWith('https://'), full = whole.has(draft.id);
-  const doCopy = async (text, n) => { if (await copy(text)) setStep(draft, n); };
-  const copyBtn = (text, n, what) => h('button', {class: 'btn plain', 'aria-label': what + (at >= n ? ' kopiert, noch einmal kopieren' : ' kopieren'), on: () => doCopy(text, n)}, icon(at >= n ? 'check' : 'copy'), h('span', {class: 'lab'}, at >= n ? 'Kopiert' : 'Kopieren'));
-  const target = draft.mail ? h('div', {}, h('a', {href: `mailto:${draft.mail}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`, title: 'In der Mail-App öffnen'}, draft.mail)) : h('div', {}, 'Kontaktseite von ' + draft.name);
-  const now = n => stage === 'open' && at === n ? ' now' : '';
+  const copyBtn = (text, what) => h('button', {class: 'btn plain', 'aria-label': what + ' kopieren', on: async () => { if (await copy(text)) toast(what + ' kopiert.'); }}, icon('copy'), h('span', {class: 'lab'}, 'Kopieren'));
+  const mailto = draft.mail && `mailto:${draft.mail}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body.replace(/\r?\n/g, '\r\n'))}`;
+  // Redraw only after the browser has followed the link.
+  const opened = () => setTimeout(() => setStep(draft, 3), 400);
+  const openLink = (cls, text) => draft.mail ? h('a', {class: cls, href: mailto, target: '_blank', rel: 'noopener', on: opened}, icon('open'), text || 'Mail öffnen')
+    : safe ? h('a', {class: cls, href: draft.link, target: '_blank', rel: 'noopener', on: () => { copy(draft.body); opened(); }}, icon('open'), text || 'Text kopieren und Formular öffnen') : null;
+  const target = h('div', {}, draft.mail || 'Kontaktseite von ' + draft.name);
   const box = h('div', {class: 'mail'},
-    h('div', {class: 'field' + now(0)}, h('span', {}, 'An'), target, draft.mail ? copyBtn(draft.mail, 1, 'Adresse') : safe && h('a', {class: 'btn plain', 'aria-label': 'Kontaktseite öffnen', href: draft.link, target: '_blank', rel: 'noopener', on: () => setStep(draft, 1)}, icon(at >= 1 ? 'check' : 'open'), h('span', {class: 'lab'}, 'Öffnen'))),
-    h('div', {class: 'field' + now(1)}, h('span', {}, 'Betreff'), h('div', {}, draft.subject), copyBtn(draft.subject, 2, 'Betreff')),
-    h('div', {class: 'letter' + now(2) + (full ? '' : ' cut')}, draft.body),
-    h('button', {class: 'more', 'aria-expanded': String(full), on: () => { full ? whole.delete(draft.id) : whole.add(draft.id); draw(); }}, full ? 'Weniger zeigen' : 'Ganze Mail lesen'));
+    h('div', {class: 'field'}, h('span', {}, 'An'), target, draft.mail ? copyBtn(draft.mail, 'Adresse') : safe && h('a', {class: 'btn plain', 'aria-label': 'Kontaktseite öffnen', href: draft.link, target: '_blank', rel: 'noopener'}, icon('open'), h('span', {class: 'lab'}, 'Öffnen'))),
+    h('div', {class: 'field'}, h('span', {}, 'Betreff'), h('div', {}, draft.subject), copyBtn(draft.subject, 'Betreff')),
+    h('div', {class: 'letter' + (full ? '' : ' cut')}, draft.body),
+    h('button', {class: 'more', 'aria-expanded': String(full), on: () => { full ? whole.delete(draft.id) : whole.add(draft.id); draw(); }}, full ? 'Weniger zeigen' : 'Ganze Mail lesen'),
+    stage === 'open' && h('div', {class: 'field'}, h('span', {}, 'Text'), h('div', {}, 'Ganzer Text der Mail'), copyBtn(draft.body, 'Text')));
   const sent = pending(['sent'], draft.id), answered = pending(['replied'], draft.id);
   let foot;
   if (stage === 'open') {
-    const main = at === 0 ? (draft.mail ? h('button', {class: 'btn main big', on: () => doCopy(draft.mail, 1)}, icon('copy'), 'Adresse kopieren') : safe ? h('a', {class: 'btn main big', href: draft.link, target: '_blank', rel: 'noopener', on: () => setStep(draft, 1)}, icon('open'), 'Kontaktseite öffnen') : null)
-      : at === 1 ? h('button', {class: 'btn main big', on: () => doCopy(draft.subject, 2)}, icon('copy'), 'Betreff kopieren')
-      : at === 2 ? h('button', {class: 'btn main big', on: () => doCopy(draft.body, 3)}, icon('copy'), 'Text kopieren')
-      : h('button', {class: 'btn main big', on: () => markSent(draft)}, icon('check'), 'Habe ich gesendet');
-    foot = h('div', {class: 'go'}, main, at < 3 && h('button', {class: 'btn plain', on: () => markSent(draft)}, 'Schon gesendet'),
-      h('div', {class: 'steps'}, [0, 1, 2, 3].map(n => h('i', {class: n < at ? 'on' : null})), h('span', {}, `Schritt ${at + 1} von 4`)));
+    const ready = at >= 3;
+    foot = h('div', {class: 'go'}, ready ? h('button', {class: 'btn main big', on: () => markSent(draft)}, icon('check'), 'Habe ich gesendet') : openLink('btn main big'),
+      ready ? openLink('btn plain', 'Noch einmal öffnen') : h('button', {class: 'btn plain', on: () => markSent(draft)}, 'Schon gesendet'),
+      h('div', {class: 'steps'}, [0, 1].map(n => h('i', {class: n < (ready ? 1 : 0) ? 'on' : null})), h('span', {}, `Schritt ${ready ? 2 : 1} von 2`)),
+      h('span', {class: 'muted small', style: 'flex:1 1 100%'}, draft.mail ? (ready ? 'Ging nichts auf? Kopiere oben Adresse, Betreff und Text einzeln in dein Mailprogramm.' : 'Öffnet dein Mailprogramm, alles ist schon ausgefüllt. Sende am besten von piro@getwanderful.app.')
+        : (ready ? 'Füge den Text im Formular ein. Den Betreff kopierst du oben.' : 'Der Text ist danach kopiert. Du fügst ihn im Formular nur noch ein.')));
   } else if (stage === 'sent') {
     foot = h('div', {class: 'go'}, sent ? waitLine(sent, 'Als gesendet eingetragen') : [h('span', {class: 'muted small', style: 'flex:1 1 100%'}, 'Kam eine Antwort? Trag sie hier ein, dann plant das Team den nächsten Schritt.'),
       h('button', {class: 'btn', on: () => reply(draft, 'interested')}, 'Interesse'), h('button', {class: 'btn', on: () => reply(draft, 'linked')}, 'Hat uns verlinkt'), h('button', {class: 'btn', on: () => reply(draft, 'declined')}, 'Absage')]);
@@ -588,7 +592,7 @@ function drawTeam() {
           h('div', {class: 'dots', 'aria-hidden': 'true'}, week.filter(entry => slotOn(agent, entry.date)).map(entry => h('span', {}, icon(...SLOT[slotOn(agent, entry.date).state].slice(0, 2)), entry.name)))))),
         week.map(entry => { const slot = slotOn(agent, entry.date); return h('td', {class: 'd'}, slot && mark(slot), slot && h('small', {class: 'num'}, clock(slot.at))); }), h('td', {class: 'r'}, startButton(agent))))))),
     h('div', {class: 'live phone', 'data-live': true}),
-    h('p', {class: 'small muted'}, `Das Team arbeitet in der Cloud, auch wenn dein Mac aus ist. Deine Aufträge erledigt die Leitstelle jede Stunde von 7 bis 22 Uhr. Nächstes Mal ${dueText()}.`),
+    h('p', {class: 'small muted'}, `Das Team arbeitet in der Cloud, auch wenn dein Mac aus ist. Deine Aufträge erledigt die Leitstelle dreimal am Tag, gegen 7:37, 14:37 und 20:37 Uhr. Nächstes Mal ${dueText()}.`),
     h('p', {class: 'small muted', style: 'margin-top:6px'}, 'Nur Arbeiten in deinem Google-Konto laufen über deinen Mac. ' + (status.mac && status.mac.jobs ? `Gerade ${status.mac.jobs === 1 ? 'wartet eine' : 'warten ' + status.mac.jobs}, bis er an ist.` : 'Gerade wartet nichts.')));
 }
 
@@ -735,7 +739,7 @@ function drawFrame() {
 }
 function drawFresh() {
   if (!status) return;
-  const old = Date.now() - new Date(status.updated) > 11 * 36e5;  // no control desk between 22:37 and 07:37
+  const old = Date.now() - new Date(status.updated) > 13 * 36e5;  // no control desk between 20:37 and 07:37
   document.querySelectorAll('[data-fresh]').forEach(node => node.replaceChildren(h('i', {class: 'dot ' + (old ? 'warn' : 'good')}), old ? `${cap(ago(status.updated))}, veraltet` : 'Stand ' + ago(status.updated)));
 }
 function drawLive() {

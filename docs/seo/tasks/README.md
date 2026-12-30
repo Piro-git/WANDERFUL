@@ -10,8 +10,8 @@ Each file here holds the complete steps of one agent. The scheduled task itself 
 | `outreach.md` | Wed 10:00 | `trig_01GEMowYqXfghFYqwpBTQNgB` | `0 10 * * 3` |
 | `content.md` | Tue, Thu 10:00 | `trig_01C48kMCkf9uW1SLfYj8qzsM` | `0 10 * * 2,4` |
 | `lead.md` | Tue, Fri 13:00 | `trig_01TNodaRWy1KKFX8yKJrHrSv` | `0 13 * * 2,5` |
-| `desk.md` | daily, hourly 07:37 to 22:37 | `trig_01DR89DPEVyQ5HUhQ9CReBNs` | `37 7-22 * * *` |
-| `mac.md` | every 2 hours while the Mac is awake | none, T3 Code task on the Mac | interval |
+| `desk.md` | daily 07:37, 14:37, 20:37 | `trig_01DR89DPEVyQ5HUhQ9CReBNs` | `37 7,14,20 * * *` |
+| `mac.md` | every 12 hours; if the Mac sleeps then, as soon as it wakes | none, T3 Code task on the Mac | interval |
 
 The owner sees, pauses and deletes the cloud tasks at https://claude.ai/code/routines. A cloud session cannot change them. All use Claude Sonnet 5.6, the repository `Piro-git/WANDERFUL`, the environment "Default" and, of the connectors, only the two Vercel reading tools. If a schedule changes, change `../schedule.json` too, because the desk finds missed runs with it.
 

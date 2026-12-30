@@ -57,11 +57,9 @@ def agents(now):
 
 def desk(now):
     """When the control desk looks at the owner's orders next."""
-    hours = plan()['desk']
-    moment = now.astimezone(BERLIN).replace(minute=hours['minute'], second=0, microsecond=0)
-    while moment <= now or not hours['from'] <= moment.hour <= hours['to']:
-        moment += timedelta(hours=1)
-    return {'next': iso(moment), 'everyMinutes': 60, 'from': hours['from'], 'to': hours['to']}
+    times = plan()['desk']['times']
+    slots = [slot_on({'timeOfDay': time}, now + timedelta(days=ahead)) for ahead in (0, 1) for time in times]
+    return {'next': iso(next(slot for slot in slots if slot > now)), 'times': times}
 
 
 def pull_requests(direction, notes, now):

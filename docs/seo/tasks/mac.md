@@ -1,4 +1,4 @@
-# Google helper on the Mac · T3 Code task, every two hours while the Mac is awake
+# Google helper on the Mac · T3 Code task, twice a day (every 12 hours, or as soon as the Mac wakes)
 
 The cloud agents cannot use the owner's Google login, the browser of T3 Code or the Codex CLI. You do only this part. Most of the time there is nothing to do; then stop at once.
 

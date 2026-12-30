@@ -2,6 +2,16 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-30 · SEO lead: three improvements (owner said "Ja")
+
+- **Mails:** the dashboard opens a finished mail with one button (recipient, subject and text filled in); for contact forms it copies the text and opens the page. The owner still sends.
+- **Fewer empty runs:** control desk 07:37, 14:37 and 20:37 instead of hourly; Google helper on the Mac every 12 hours.
+- **AI search rules** from `ai-seo-roadmap.html` are in the playbook and the task sheets. No page changes before 6 January.
+- **For the analyst:** on Mon 4 Jan add the sub-questions to the briefs of the AI rows 4 and 10.
+- **For the guard and the Mac helper:** the AI-search sample on 6 Jan records the full URL of every source.
+- **For the lead:** `facts.md` is a draft; the owner was asked for approval on 30 Dec.
+- **Visitors, checked for the owner:** Vercel, 1 to 30 Dec: 34 visitors, 1 from google.com, the rest without a source; 19 from the US, 5 from Germany, 7 with Chrome on Linux. Part of it is probably automatic; do not read a ranking of pages into it.
+
 ## 2026-12-30 · Index guard (cloud, started 01:18; run record says planned Mon 28 Dec 09:00)
 
 - The Mon 28 Dec run was already caught up on the Mac on 29 Dec (entry below). This is the first cloud run of the guard.

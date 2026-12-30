@@ -33,7 +33,7 @@ On top of this, some runs have monthly and quarterly tasks: see "Monthly and qua
 
 **Where they run (owner decision, 22 December 2026).** The six agents and the control desk are cloud scheduled tasks of Claude Code (https://claude.ai/code/routines, model Sonnet 5.6), so the owner's Mac may be off. The plan is in `schedule.json`; it must match the cloud tasks, and only the owner has it changed. The Mac does only what needs the owner's Google login, the T3 browser or the Codex CLI: the T3 task "SEO: Google-Helfer auf dem Mac" (`tasks/mac.md`) takes the daily Search Console snapshot and works through the list `google-jobs.json`. Cloud agents put such work on that list and go on without waiting.
 
-**SEO-Leitstelle (control desk) and missed runs.** Every hour from 07:37 to 22:37 the desk carries out orders from the dashboard, does planned runs that never started (`runs.py due`), and refreshes the dashboard (`tasks/desk.md`).
+**SEO-Leitstelle (control desk) and missed runs.** Daily at 07:37, 14:37 and 20:37 (owner decision, 30 December 2026; before that hourly) the desk carries out orders from the dashboard, does planned runs that never started (`runs.py due`), and refreshes the dashboard (`tasks/desk.md`).
 
 - A caught-up run counts as the run of its planned day. If you start on a day that is not in your schedule, do the tasks of your last planned day, including monthly ones ("monthly Monday" and so on), and give both dates in the log.
 - Runs that started and then failed are not repeated automatically; the lead names them in the update.
@@ -97,6 +97,8 @@ Two MIT-licensed skills lie in `.agents/skills/` on this branch (source and limi
 | Review agent | `seo-audit`: `on-page-and-content.md`, `ai-writing-detection.md` (its word lists are English; judge German by ear) |
 | Content agent | both: `on-page-and-content.md`, `title-tags.md`; `content-patterns.md`, `fact-consistency.md` |
 | Keyword analyst | `ai-seo`: `prompt-portfolio.md`, `multilingual-and-commerce.md`; `seo-audit`: `rankings-push.md` |
+
+**Facts about Wanderful** (name, what the app does, availability) come word for word from `facts.md` once the owner has approved it. Until then it is a draft: do not use it on pages, in mails or in profiles.
 
 This playbook wins. Known conflicts: no FAQ blocks for their own sake and no FAQ markup; no refresh just to look fresh; no separate text for AI; no posts on Reddit, Quora or elsewhere; no paid tools. Percentages in the skills are mostly vendor research: never quote them on our pages or use them as a forecast. Their sample statistics and quotes are invented.
 
@@ -192,6 +194,7 @@ Owner decision, 21 December 2026: test three ways to get first traction, then pu
 ## Outreach
 
 - **AI sources first.** Independent pages that AI assistants cite for our fixed questions come before other targets. The index guard adds them to "Pages AI assistants cite" in `outreach.md` after each AI-search sample; the outreach agent opens each page and then makes it a target or parks it with a reason. Leave out our own pages, makers of hiking apps, Wikipedia, forums and social media.
+- **Best-of lists (from February 2027):** once a month collect independent lists such as "best AI hiking apps", with URL, author and date, in the table "Best-of lists" in `outreach.md`. No draft to them before people can download the app, and never pay for a place.
 - Goal: real mentions and links from places hikers read. Good targets: outdoor and hiking blogs, app reviewers, walking clubs, outdoor mapping people, tech media on AI and travel, app directories with real editing.
 - Offer something useful: our measured tests, calculated route data, a method others can repeat. A finished, live piece of evidence comes before the pitch. Say openly that we make Wanderful and that it is not released.
 - Never: bought or exchanged links, mass mail, link networks, fake accounts or reviews, hidden advertising in forums, invented numbers or quotes.
@@ -226,7 +229,7 @@ A monthly task that fails or is cut short is logged and repeated in the agent's 
 
 **Competitor watch.** For each query in `competitors.md`, search in German or English as listed, open the leading results and note new or changed pages, what they offer that we lack, and changes since last month. The web search tool does not show a Google ranking for Germany; say which tool was used. New ideas go into `keyword-plan.md` as normal rows, never as a copy of a competitor page.
 
-**AI-search sample** (Mac helper, job `ai-sample`). The fixed questions and the record format are in `ai-visibility.md` (taken from `docs/research/seo-geo-first-four-weeks.md`). Ask each question in a fresh session, in a new tab of the T3 preview browser, without signing in: Google AI Mode, Perplexity, and ChatGPT Search only if it answers without an account. On a cookie banner choose "reject all". At a login, captcha or quota message, record the surface as missing and go on with the next one. Record only short facts per answer (Wanderful named, page cited, availability correct, our page cited); never copy answer texts. Do not change the questions: months must stay comparable. Only the lead may replace one, with a dated note in that file.
+**AI-search sample** (Mac helper, job `ai-sample`). The fixed questions and the record format are in `ai-visibility.md` (taken from `docs/research/seo-geo-first-four-weeks.md`). Ask each question in a fresh session, in a new tab of the T3 preview browser, without signing in: Google AI Mode, Perplexity, and ChatGPT Search only if it answers without an account. On a cookie banner choose "reject all". At a login, captcha or quota message, record the surface as missing and go on with the next one. Record only short facts per answer (Wanderful named, page cited, availability correct, our page cited) and the full URL of every source shown; if only a name is shown, record the name and say that the URL is missing; never copy answer texts. Do not change the questions: months must stay comparable. Only the lead may replace one, with a dated note in that file.
 
 **Monthly report.** One row per month in `monthly.md`: indexed content pages, clicks and impressions in 28 days, sign-ups by source, linking sites, AI answers that name Wanderful out of the eligible ones. Leave a missing value empty and say why. Give counts, not rates, while numbers are this small. The Friday update shows this month next to last month in a few lines.
 
@@ -242,6 +245,8 @@ A monthly task that fails or is cut short is logged and repeated in the agent's 
 ## Page checklist
 
 - Answer the question in the first two or three sentences. Then show the evidence.
+- Each section answers its heading in the first sentence and can be understood on its own. Then details. Do not chop the text into snippets.
+- Pages on AI topics also answer the sub-questions listed in the brief, on this one page. Never a page per variant.
 - One H1. Title about 50–60 characters with the main term near the front; description about 150 characters that says what the reader gets. Both unique.
 - Section headings use the words people search for. No keyword stuffing, no filler, no length target.
 - German and English are both published and say the same thing, each written naturally. Keywords are researched per language, never translated word for word.

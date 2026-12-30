@@ -9,7 +9,7 @@ Read `PLAYBOOK.md` (above all "Review and automatic publishing", "Dashboard", "U
 3. **Review the exact head commit** in a detached worktree of your own (`git fetch origin pull/<PR>/head`, then `git worktree add --detach ../seo-review <sha>`). If `main` has moved on, test the merge result with current `origin/main` as AGENTS.md requires. Use the skill references the playbook names for you. Look for reasons against publishing:
    - open every external source and check that it supports the sentence;
    - recalculate our own numbers from the script or saved files; text, tables and both languages must agree;
-   - read both pages in full: is the question answered at the top, is it useful, true, natural and free of filler, does it overlap with an existing page;
+   - read both pages in full: is the question answered at the top and each heading in its first sentence, on AI topics also the sub-questions of the brief (pages opened as a PR before 30 December 2026: a hint, not a finding), is it useful, true, natural and free of filler, does it overlap with an existing page;
    - no unsupported claims about safety, access, scenery or water, no invented test, nothing suggesting the app is already released;
    - title, description, canonical, hreflang, internal links, sitemap; a fresh build with `make_site.py` identical to the committed `site/`, `tools/check_site.py` passes, and no change that weakens that check;
    - both pages at 390 px and desktop width, light and dark (playbook "Tools in the cloud").

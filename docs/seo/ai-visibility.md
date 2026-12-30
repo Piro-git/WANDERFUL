@@ -19,8 +19,10 @@ Surfaces: Google AI Mode, Perplexity, ChatGPT Search (only if it answers without
 
 One table per round. Short facts only, no copied answer text.
 
-| Surface | Lang | Q | Wanderful named | Our page cited (URL) | Availability correct (Q4) | Main sources cited (up to 3 full URLs) |
+| Surface | Lang | Q | Wanderful named | Our page cited (URL) | Availability correct (Q4) | All sources cited (full URLs) |
 |---|---|---|---|---|---|---|
+
+Since 30 December 2026 every source shown is recorded with its full URL, not only three. If a surface shows only a name or a redirect, open the link and record the page it leads to; if that fails, write the name and "URL missing". The questions are unchanged, so months stay comparable.
 
 Afterwards add independent cited pages to "Pages AI assistants cite" in `outreach.md` (playbook "Outreach").
 

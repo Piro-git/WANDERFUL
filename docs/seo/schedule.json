@@ -8,5 +8,5 @@
   "content": {"timeOfDay": "10:00", "weekdays": [2, 4]},
   "lead": {"timeOfDay": "13:00", "weekdays": [2, 5]}
  },
- "desk": {"from": 7, "to": 22, "minute": 37}
+ "desk": {"times": ["07:37", "14:37", "20:37"]}
 }

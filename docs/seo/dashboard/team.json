@@ -169,6 +169,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-30T00:50:00Z",
+   "agent": "lead",
+   "text": "Mails an Magazine öffnest du jetzt mit einem Knopf. Alles ist schon ausgefüllt."
+  },
+  {
    "at": "2026-12-30T00:30:00Z",
    "agent": "lead",
    "text": "Das Team läuft jetzt in der Cloud. Dein Mac darf aus sein, nur die Google-Arbeit wartet auf ihn."
@@ -202,11 +207,6 @@
    "at": "2026-12-25T18:47:26Z",
    "agent": "guard",
    "text": "Auch unsere 2 Seiten bei Google werden kaum noch gezeigt. Technische Fehler: keine gefunden."
-  },
-  {
-   "at": "2026-12-25T18:44:26Z",
-   "agent": "review",
-   "text": "Rundwanderungs-Artikel noch nicht live: Eine Beispielrunde führt unnötig in eine Sackgasse."
   }
  ]
 }

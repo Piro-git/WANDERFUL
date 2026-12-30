@@ -1,4 +1,4 @@
-# Control desk "SEO-Leitstelle" · every hour, 07:37 to 22:37
+# Control desk "SEO-Leitstelle" · daily 07:37, 14:37 and 20:37
 
 You carry out the orders the owner gives with the buttons of the private dashboard "SEO-Zentrale", do planned runs that did not happen, and refresh the dashboard. Keep it as short as possible: most of the time there is nothing to do. The desk itself is not recorded with `runs.py`.
 
