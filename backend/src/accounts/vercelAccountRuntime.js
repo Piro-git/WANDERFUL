@@ -1,7 +1,8 @@
 import pg from "pg";
 import { prepareVercelDatabaseCA, VERCEL_DATABASE_CA_PATH } from "../operations/vercelDatabaseCA.js";
 import { OWNER_CA_FINGERPRINT, OWNER_POOLER_HOST, OWNER_PROJECT_REF } from "../ownerAccess/vercelOwnerRuntime.js";
-import { createAppleAccountRuntime } from "./accountRuntime.js";
+import { INVITATION_PAGE_ORIGIN, INVITATION_PREVIEW_PATH, OUTINGS_BODY_LIMIT_BYTES, OUTINGS_PREFIX } from "../outings/outingsEndpoint.js";
+import { createAppleAccountRuntime, sharedOutingsEnabled } from "./accountRuntime.js";
 
 export const ACCOUNT_DATABASE_ROLE = "wanderful_account_runtime";
 export const ACCOUNT_PATHS = Object.freeze([
@@ -11,6 +12,10 @@ export const ACCOUNT_PATHS = Object.freeze([
 ]);
 const BODY_LIMIT_BYTES = 32_768;
 const REQUESTS_PER_CLIENT = 20;
+/** Opening an outing asks once, and every change sends one more request. */
+const OUTING_REQUESTS_PER_CLIENT = 90;
+const ACCOUNT_TABLES = ["apple_accounts", "apple_account_sessions"];
+const OUTING_TABLES = ["shared_outings", "shared_outing_members", "shared_outing_routes"];
 const CLIENT_WINDOW_MS = 60_000;
 
 export function accountLaneEnabled(env) {
@@ -53,34 +58,36 @@ export function accountDatabaseConfiguration(env, { fs } = {}) {
   };
 }
 
-/** Refuses to run accounts with a role or tables wider than the reviewed setup
- * in `sql/apple-account-runtime-v1.sql`. */
-export async function requireAccountDatabase(pool) {
+/** Refuses to run accounts with a role or tables wider than the reviewed setup in
+ * `sql/apple-account-runtime-v1.sql` and, for shared outings, `sql/shared-outings-v1.sql`. */
+export async function requireAccountDatabase(pool, { outings = false } = {}) {
   const { rows } = await pool.query(`
     SELECT current_user = $1
       AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication OR r.rolinherit)
       AND NOT EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = r.oid)
-      AND (SELECT count(*) = 2 AND bool_and(c.relrowsecurity AND pg_get_userbyid(c.relowner) <> current_user
+      AND (SELECT count(*) = cardinality($2::text[]) AND bool_and(c.relrowsecurity AND pg_get_userbyid(c.relowner) <> current_user
             AND has_table_privilege(c.oid, 'SELECT') AND has_table_privilege(c.oid, 'INSERT')
             AND has_table_privilege(c.oid, 'UPDATE') AND has_table_privilege(c.oid, 'DELETE')
             AND NOT has_table_privilege(c.oid, 'TRUNCATE,REFERENCES,TRIGGER')
             AND NOT EXISTS (SELECT 1 FROM pg_roles o WHERE o.rolname IN ('anon', 'authenticated', 'service_role', 'app_security_runtime_role')
               AND has_table_privilege(o.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')))
           FROM pg_class c
-          WHERE c.oid IN (to_regclass('apple_accounts'), to_regclass('apple_account_sessions')))
+          WHERE c.oid IN (SELECT to_regclass(name) FROM unnest($2::text[]) AS name))
       AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = 'trailmind_app' AND c.relkind IN ('r', 'p', 'v', 'm')
-            AND c.relname NOT IN ('apple_accounts', 'apple_account_sessions')
+            AND c.relname <> ALL ($3::text[])
             AND has_table_privilege(c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))
       AS ready
-    FROM pg_roles r WHERE r.rolname = current_user`, [ACCOUNT_DATABASE_ROLE]);
+    FROM pg_roles r WHERE r.rolname = current_user`, [
+      ACCOUNT_DATABASE_ROLE, outings ? [...ACCOUNT_TABLES, ...OUTING_TABLES] : ACCOUNT_TABLES, [...ACCOUNT_TABLES, ...OUTING_TABLES]
+    ]);
   if (rows[0]?.ready !== true) throw new Error("account_database_unavailable");
 }
 
 /** Stops one address from flooding the database with invented tokens. Counts only
  * in this instance's memory for a minute; Vercel sets `x-real-ip` itself, so a
  * client cannot choose it. A flood from many addresses is the firewall's job. */
-function createClientLimit() {
+function createClientLimit(limit) {
   let startedAt = 0;
   let requests = new Map();
   return (request) => {
@@ -91,7 +98,7 @@ function createClientLimit() {
     const client = request.headers["x-real-ip"] ?? request.socket.remoteAddress;
     const count = (requests.get(client) ?? 0) + 1;
     requests.set(client, count);
-    return count <= REQUESTS_PER_CLIENT;
+    return count <= limit;
   };
 }
 
@@ -99,16 +106,18 @@ function createClientLimit() {
  * sign-in or an account session), so they work next to either planning lane and
  * never lend their database access to it. */
 export function createVercelAccountHandler({ env = process.env, PoolClass = pg.Pool, fetchImpl = globalThis.fetch, logger = console } = {}) {
-  const allowsClient = createClientLimit();
+  const allowsClient = createClientLimit(REQUESTS_PER_CLIENT);
+  const allowsOutingClient = createClientLimit(OUTING_REQUESTS_PER_CLIENT);
+  const sharesOutings = sharedOutingsEnabled(env);
   let admission;
-  async function endpoint() {
+  async function lane() {
     admission ??= (async () => {
       const pool = new PoolClass(accountDatabaseConfiguration(env));
       pool.on("error", () => {});
       try {
         const runtime = createAppleAccountRuntime({ env, pool, fetchImpl });
-        await requireAccountDatabase(pool);
-        return runtime.endpoint;
+        await requireAccountDatabase(pool, { outings: sharesOutings });
+        return runtime;
       } catch (error) {
         await pool.end().catch(() => {});
         throw error;
@@ -119,15 +128,23 @@ export function createVercelAccountHandler({ env = process.env, PoolClass = pg.P
 
   return async function accountHandler(request, response) {
     const path = request.url.split("?", 1)[0];
+    const isOuting = sharesOutings && path.startsWith(OUTINGS_PREFIX);
+    const isInvitationPage = isOuting && path === INVITATION_PREVIEW_PATH && request.headers.origin === INVITATION_PAGE_ORIGIN;
+    const browserHeaders = isInvitationPage ? { "Access-Control-Allow-Origin": INVITATION_PAGE_ORIGIN, Vary: "Origin" } : {};
+    if (isInvitationPage && request.method === "OPTIONS") {
+      response.writeHead(204, { ...browserHeaders, "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
+      return response.end();
+    }
     let result;
-    if (request.method !== "POST" || !ACCOUNT_PATHS.includes(path)) {
+    if (request.method !== "POST" || !(isOuting || ACCOUNT_PATHS.includes(path))) {
       result = failure(404, "not_found");
-    } else if (!allowsClient(request)) {
+    } else if (!(isOuting ? allowsOutingClient : allowsClient)(request)) {
       result = failure(429, "too_many_requests");
     } else {
       try {
-        const body = await readBody(request);
-        result = await (await endpoint())(path, body, { headers: request.headers });
+        const body = await readBody(request, isOuting ? OUTINGS_BODY_LIMIT_BYTES : BODY_LIMIT_BYTES);
+        const { endpoint, outingsEndpoint } = await lane();
+        result = await (isOuting ? outingsEndpoint : endpoint)(path, body, { headers: request.headers });
       } catch (error) {
         result = error?.code === "invalid_request" || error?.code === "request_too_large"
           ? failure(error.code === "request_too_large" ? 413 : 400, error.code)
@@ -138,6 +155,7 @@ export function createVercelAccountHandler({ env = process.env, PoolClass = pg.P
     }
     const serialized = JSON.stringify(result.payload);
     response.writeHead(result.statusCode, {
+      ...browserHeaders,
       "Cache-Control": "no-store",
       "Content-Type": "application/json; charset=utf-8",
       "Content-Length": Buffer.byteLength(serialized, "utf8"),
@@ -147,13 +165,13 @@ export function createVercelAccountHandler({ env = process.env, PoolClass = pg.P
   };
 }
 
-async function readBody(request) {
+async function readBody(request, limit) {
   if (!/^application\/json(?:\s*;|$)/i.test(request.headers["content-type"] ?? "")) throw coded("invalid_request");
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > BODY_LIMIT_BYTES) throw coded("request_too_large");
+    if (size > limit) throw coded("request_too_large");
     chunks.push(chunk);
   }
   let body;

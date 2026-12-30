@@ -166,3 +166,30 @@ test("a wider database role or incomplete configuration closes only the account 
     assert.equal(state.queries.some((sql) => sql.startsWith("INSERT")), false);
   }
 });
+
+test("shared outings stay closed until they are switched on", async () => {
+  const { handler, state } = fixture();
+  await withServer(handler, async (base) => {
+    assert.equal((await post(`${base}/api/account/outings/list`)).status, 404);
+    assert.equal((await fetch(`${base}/api/account/outings/preview`, { method: "OPTIONS", headers: { Origin: "https://getwanderful.app" } })).status, 404);
+  });
+  assert.equal(state.pools.length, 0);
+});
+
+test("shared outings need a session, and only the invitation page may ask from a browser", async () => {
+  const { handler, state } = fixture({ overrides: { SHARED_OUTINGS_ENABLED: "true" } });
+  const page = { Origin: "https://getwanderful.app" };
+  await withServer(handler, async (base) => {
+    assert.equal((await post(`${base}/api/account/outings/list`)).status, 401);
+    const preflight = await fetch(`${base}/api/account/outings/preview`, { method: "OPTIONS", headers: page });
+    assert.deepEqual([preflight.status, preflight.headers.get("access-control-allow-origin")], [204, page.Origin]);
+    for (const [origin, allowed] of [[page.Origin, page.Origin], ["https://example.com", null]]) {
+      const answer = await post(`${base}/api/account/outings/preview`, { token: "x".repeat(32) }, { Origin: origin });
+      assert.deepEqual([answer.status, (await answer.json()).error.code, answer.headers.get("access-control-allow-origin")], [410, "invitation_ended", allowed]);
+    }
+    assert.equal((await fetch(`${base}/api/account/outings/list`, { method: "OPTIONS", headers: page })).status, 404);
+    // A route is larger than any account request.
+    assert.equal((await post(`${base}/api/account/outings/sync`, { routes: { x: "A".repeat(200_000) } })).status, 401);
+  });
+  assert.equal(state.logs.some((line) => line.includes("x".repeat(32))), false, "invitation tokens are never logged");
+});

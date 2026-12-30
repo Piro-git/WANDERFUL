@@ -46,8 +46,7 @@ export function createIntentRequestHandler(options = {}) {
   const appAttestEndpoint = options.appAttestEndpoint ?? appAttestRuntime.endpoint;
   const appleAccountRuntime = options.appleAccountRuntime ?? createAppleAccountRuntime({
     env: options.env ?? process.env,
-    pool: options.accountPostgresPool ?? options.postgresPool,
-    deleteOwnedCloudData: options.deleteOwnedAccountCloudData
+    pool: options.accountPostgresPool ?? options.postgresPool
   });
   const accountEndpoint = options.accountEndpoint ?? appleAccountRuntime?.endpoint;
   const weatherEndpoint = options.weatherEndpoint ?? createWeatherEndpoint({

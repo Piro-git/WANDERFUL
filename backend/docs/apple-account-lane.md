@@ -4,14 +4,14 @@ Serves `POST /api/account/apple/sign-in`, `/api/account/sign-out` and `/api/acco
 
 ## What it stores
 
-`trailmind_app.apple_accounts` holds a random account ID, a keyed hash of Apple's user ID, and Apple's refresh token (AES-256-GCM). The app requests neither name nor email. The service discards unsolicited contact claims and never writes the legacy email column. `apple_account_sessions` holds a keyed hash of each session token, valid for 30 days. **Trail profile, routes and packing lists are not stored in the account**; there is no sync.
+`trailmind_app.apple_accounts` holds a random account ID, a keyed hash of Apple's user ID, and Apple's refresh token (AES-256-GCM). The app requests neither name nor email. The service discards unsolicited contact claims and never writes the legacy email column. `apple_account_sessions` holds a keyed hash of each session token, valid for 30 days. **Trail profile, routes and packing lists are not stored in the account**; there is no sync. The one exception is an outing that somebody shares on purpose, see [shared-outings.md](shared-outings.md); it is off by default.
 
 ## Security properties
 
 - Sign-in and deletion both need an Apple-signed ID token with the app's nonce **and** a fresh one-time authorization code, exchanged server-side and bound to the same Apple user.
 - Deletion revokes Apple's tokens first and deletes afterwards. If revocation fails, nothing is deleted and the app can retry.
 - The client secret is signed at runtime from the developer key and lives ten minutes. There is no stored secret that expires after six months.
-- The lane has its own login `wanderful_account_runtime`, which can reach only the two account tables. The runtime checks this before the first request and refuses a wider role. App Attest's role deliberately gets no access; its admission probe rejects foreign grants.
+- The lane has its own login `wanderful_account_runtime`, which can reach only the two account tables and, once created, the three tables of shared outings. The runtime checks this before the first request and refuses a wider role. App Attest's role deliberately gets no access; its admission probe rejects foreign grants.
 - Each address gets 20 account requests a minute per instance, then `429 too_many_requests` before any database access. The address stays in memory for that minute and is never logged.
 
 ## Environment

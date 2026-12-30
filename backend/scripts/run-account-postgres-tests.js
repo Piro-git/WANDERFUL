@@ -19,13 +19,19 @@ try {
   await exec("initdb", ["-D", directory, "-A", "trust", "-U", "account_test_admin", "--no-locale", "-E", "UTF8"]);
   await exec("pg_ctl", ["-D", directory, "-l", join(directory, "postgres.log"), "-o", `-h 127.0.0.1 -p ${port} -k ${directory}`, "-w", "start"]);
   started = true;
-  await exec("createdb", ["-h", "127.0.0.1", "-p", String(port), "-U", "account_test_admin", "account_test"]);
-  const { stdout } = await exec(process.execPath, ["--test", "test/appleAccountPostgres.test.js"], {
-    cwd: fileURLToPath(new URL("../", import.meta.url)),
-    env: { ...process.env, ACCOUNT_TEST_POSTGRES_URL: `postgresql://account_test_admin@127.0.0.1:${port}/account_test` },
-    maxBuffer: 2_000_000
-  });
-  process.stdout.write(stdout);
+  const cwd = fileURLToPath(new URL("../", import.meta.url));
+  // Roles belong to the whole cluster, so the outing database follows the account database.
+  for (const [database, file, variable] of [
+    ["account_test", "test/appleAccountPostgres.test.js", "ACCOUNT_TEST_POSTGRES_URL"],
+    ["outings_test", "test/sharedOutingsPostgres.test.js", "OUTINGS_TEST_POSTGRES_URL"]
+  ]) {
+    if (database === "outings_test") await exec("dropdb", ["-h", "127.0.0.1", "-p", String(port), "-U", "account_test_admin", "account_test"]);
+    await exec("createdb", ["-h", "127.0.0.1", "-p", String(port), "-U", "account_test_admin", database]);
+    const { stdout } = await exec(process.execPath, ["--test", file], {
+      cwd, env: { ...process.env, [variable]: `postgresql://account_test_admin@127.0.0.1:${port}/${database}` }, maxBuffer: 2_000_000
+    });
+    process.stdout.write(stdout);
+  }
 } catch (error) {
   process.stderr.write(error.stdout ?? "Disposable account database test failed.\n");
   process.stderr.write(error.stderr ?? String(error));

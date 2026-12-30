@@ -82,4 +82,5 @@ test("the documented pilot values satisfy configuration syntax with synthetic op
   assert.equal(evaluateProductionConfiguration({ ...supplied, DYNAMIC_RESEARCH_MAX_GENERATIONS: "17" }).decision, "blocked");
   assert.equal(config.values.ROUTE_WEATHER_ENABLED, "false");
   assert.equal(config.values.APPLE_ACCOUNT_ENABLED, "false");
+  assert.equal(config.values.SHARED_OUTINGS_ENABLED, "false");
 });
