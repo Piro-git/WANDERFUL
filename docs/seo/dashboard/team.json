@@ -39,7 +39,7 @@
   "content": "Sackgasse im Rundwanderungs-Artikel behoben. Er wird noch einmal geprüft.",
   "review": "Rundwanderungs-Artikel geprüft: Eine Beispielrunde hat eine Sackgasse. Wird erst korrigiert.",
   "outreach": "Drei neue Kontakte gefunden. Keine neue Mail, solange vier auf dich warten.",
-  "lead": "Die Steuerung hing seit Samstag und läuft wieder. Verpasste Läufe stehen noch aus."
+  "lead": "Das Team arbeitet seit dem 30. Dezember in der Cloud. Der erste Lauf dort hat geklappt."
  },
  "prs": {
   "103": {
@@ -169,6 +169,11 @@
  ],
  "news": [
   {
+   "at": "2026-12-30T00:30:00Z",
+   "agent": "lead",
+   "text": "Das Team läuft jetzt in der Cloud. Dein Mac darf aus sein, nur die Google-Arbeit wartet auf ihn."
+  },
+  {
    "at": "2026-12-29T13:25:30Z",
    "agent": "content",
    "text": "Rundwanderungs-Artikel korrigiert: Sackgasse entfernt, alle Zeiten neu berechnet."
@@ -202,11 +207,6 @@
    "at": "2026-12-25T18:44:26Z",
    "agent": "review",
    "text": "Rundwanderungs-Artikel noch nicht live: Eine Beispielrunde führt unnötig in eine Sackgasse."
-  },
-  {
-   "at": "2026-12-24T11:50:41Z",
-   "agent": "content",
-   "text": "Rundwanderung repariert: neue Tabelle zeigt, wann man im Winter spätestens los muss."
   }
  ]
 }

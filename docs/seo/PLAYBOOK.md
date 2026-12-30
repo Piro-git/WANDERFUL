@@ -31,7 +31,7 @@ AI hiking topics come first, in both languages: KI-Wander-App, KI-Wanderplaner, 
 
 On top of this, some runs have monthly and quarterly tasks: see "Monthly and quarterly work". Each agent's own steps are in `docs/seo/tasks/<agent>.md` (guard, keywords, content, review, outreach, lead, desk, mac).
 
-**Where they run (owner decision, 22 December 2026).** The six agents and the control desk are cloud scheduled tasks of Claude Code (https://claude.ai/code/routines, model Sonnet 5.6), so the owner's Mac may be off. The plan is in `schedule.json`; it must match the cloud tasks, and only the owner has it changed. The Mac does only what needs the owner's Google login, the T3 browser or the Codex CLI: the T3 task "SEO-Google-Helfer" (`tasks/mac.md`) takes the daily Search Console snapshot and works through the list `google-jobs.json`. Cloud agents put such work on that list and go on without waiting.
+**Where they run (owner decision, 22 December 2026).** The six agents and the control desk are cloud scheduled tasks of Claude Code (https://claude.ai/code/routines, model Sonnet 5.6), so the owner's Mac may be off. The plan is in `schedule.json`; it must match the cloud tasks, and only the owner has it changed. The Mac does only what needs the owner's Google login, the T3 browser or the Codex CLI: the T3 task "SEO: Google-Helfer auf dem Mac" (`tasks/mac.md`) takes the daily Search Console snapshot and works through the list `google-jobs.json`. Cloud agents put such work on that list and go on without waiting.
 
 **SEO-Leitstelle (control desk) and missed runs.** Every hour from 07:37 to 22:37 the desk carries out orders from the dashboard, does planned runs that never started (`runs.py due`), and refreshes the dashboard (`tasks/desk.md`).
 
@@ -59,7 +59,7 @@ If a tool or host is refused, do not work around it: do the rest, log it, and en
 ### Tools in the cloud
 
 - **GitHub:** `gh pr` and `gh issue` are refused there. Use `python3 docs/seo/pr.py` (it lists its commands) or `gh api`.
-- **Dashboard database:** tool `ArtifactData` with the dashboard's `url`: `query`, `get` (large documents with `out_dir`), `set` and `update` (large ones with `file_path`), always with `if_version` for an existing document. On the Mac the same is done with the `claude-artifacts` tools `db_query`, `db_get`, `db_write` and `db_write_files` (`ifVersion`).
+- **Dashboard database:** tool `ArtifactData` with the dashboard's `url`: `query`, `get` (large documents with `out_dir`), `set` and `update` (large ones with `file_path`), always with `if_version` for an existing document. On the Mac the same is done with the `claude-artifacts` tools `db_query`, `db_get`, `db_write` and `db_write_files` (`ifVersion`). A cloud session may attach only files from the checkout it started in: copy `status.json` into a temporary folder there (for example `.seo-tmp/`), write it from there, then delete the folder. Never commit it.
 - **Screenshots:** `google-chrome` or Playwright (`NODE_PATH=/opt/node-tools/node_modules`); cloud sessions run as root, so Chrome needs `--no-sandbox`. Open pages from a local server on the built `site/`. Headless Chrome may not exit by itself: run it in the background and stop only what you started.
 - **Web pages:** WebSearch and WebFetch; `curl` for our own site.
 

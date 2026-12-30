@@ -16,6 +16,7 @@ Newest entry first. Facts with dates, then one recommendation.
 - The owner asked for the cloud move prepared on 22 Dec and opened both locks at night: Claude GitHub App for `WANDERFUL`, network access "Full" of the environment "Default". Tested at 01:13: all five test sites answer 200; push, draft PR and merge work (test branches only, deleted again).
 - `codex/seo-cloud` is merged into `codex/seo-ops`. The run record `runs.json` now holds the Mac runs up to 29 Dec, and `schedule.json` counts missed runs from 30 Dec 01:30 only, so nothing old is repeated.
 - Google snapshot taken on the Mac at 01:17 and stored in `google/latest`.
+- All seven cloud tasks are on. The first real cloud run (index guard, 01:18) succeeded, including push and dashboard. On the Mac the six agent tasks in T3 Code are off (not deleted), and the old control desk task is now the Google helper (`tasks/mac.md`, every 2 hours while the Mac is awake).
 - **For all agents:** from now on the steps in `docs/seo/tasks/` and the playbook section "Where they run" apply.
 
 ## 2026-12-29 · Content agent (planned Tue 29 Dec 10:00, caught up 14:20)

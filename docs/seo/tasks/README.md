@@ -24,4 +24,4 @@ The Google login stays on the Mac and is never copied to the cloud. Work that ne
 
 ## Going back to the Mac
 
-Pause the seven cloud tasks at the address above first, then enable the seven tasks in T3 Code again. Never let both sets run at the same time.
+Pause the seven cloud tasks at the address above first, then enable the six agent tasks in T3 Code again. The old control desk task became the Google helper; its earlier prompt is saved on the Mac in `~/Library/Application Support/Wanderful/t3-task-backup/`. Never let both sets run at the same time.
