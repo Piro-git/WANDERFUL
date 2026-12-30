@@ -2,7 +2,7 @@ import {legBoundaries} from './legRepair.js';
 import {distanceMeters} from './places.js';
 import {CORRIDOR,corridorGraph} from './trailways.js';
 import {MAX_LOOP_PINS} from '../routing/hikingProviders.js';
-import {ROAD,STREET,WALKWAY,pathTo,pinsAlong,reach,sacScale,walkGraph} from './walkingLoops.js';
+import {ROAD,STREET,WALKWAY,pathTo,pinsAlong,reach,roadside,sacScale,walkGraph} from './walkingLoops.js';
 
 // A router joins the stops of a loop by the cheapest way, so it often comes back
 // the way it went. Keep its measured line, take the leg that repeats most and
@@ -12,7 +12,7 @@ export const RETURN_LIMITS=Object.freeze({settled:8000000,turns:24,
   minimumRepeat:300,maximumRepeat:0.45,growth:1.5,extraMeters:2000,pinMeters:300,reachMeters:9000});
 // What one more metre on a way already walked may cost in other metres.
 const AGAIN=[1.5,2.5,4,10];
-const DETOUR={[WALKWAY]:1.15,[STREET]:1.4,[ROAD]:2.2};
+const detour=roadside({[WALKWAY]:1.15,[STREET]:1.4,[ROAD]:2.2},1);
 
 const point=([longitude,latitude])=>({longitude,latitude});
 const cell=p=>[Math.round((p.longitude+180)*1e5),Math.round((p.latitude+90)*1e5)];
@@ -30,7 +30,7 @@ export function layOver(graph,coordinates,bounds) {
     }
   };
   const link=(a,b,meters,like={})=>{
-    const id=graph.edges.push({kind:0,wood:0.5,...like,a,b,meters,out:Math.max(1,meters),back:Math.max(1,meters)})-1;
+    const id=graph.edges.push({kind:0,wood:0.5,traffic:0,...like,a,b,meters,out:Math.max(1,meters),back:Math.max(1,meters)})-1;
     graph.nodes[a].edges.push(id);graph.nodes[b].edges.push(id);
     return id;
   };
@@ -100,7 +100,7 @@ export function returnWay(graph,{coordinates,bounds,points,distance,target=null,
   const work={left:RETURN_LIMITS.settled};
   const longest=Math.min(maximum,target===null?Math.max(distance*RETURN_LIMITS.growth,distance+RETURN_LIMITS.extraMeters):target*1.2)-others;
   if(!(longest>0))return null;
-  const feel=({kind,wood},streets)=>(DETOUR[kind]??1)**streets*(1+0.1*(1-wood))*(sacScale(kind)>maximumSac||(gentle&&kind>ROAD)?20:1);
+  const feel=(e,streets)=>detour(e)**streets*(1+0.1*(1-e.wood))*(sacScale(e.kind)>maximumSac||(gentle&&e.kind>ROAD)?20:1);
   const search=(from,to,used,factor,{home=false,streets=1}={})=>{
     const edges=new Set([...used].map(id=>graph.edges[id]));
     // Climbs and unloved ways cost up to several times their length.
@@ -112,13 +112,13 @@ export function returnWay(graph,{coordinates,bounds,points,distance,target=null,
   let best=null;
   const consider=path=>{
     if(!path?.length)return;
-    const own=new Set(),sum={meters:0,again:0,street:0,road:0,open:0};
+    const own=new Set(),sum={meters:0,again:0,street:0,traffic:0,open:0};
     for(const id of path) {
       const e=graph.edges[id];
       sum.meters+=e.meters;
       if(taken.has(id)||own.has(id))sum.again+=e.meters;
       if(e.kind===STREET)sum.street+=e.meters;
-      if(e.kind===ROAD)sum.road+=e.meters;
+      sum.traffic+=e.meters*e.traffic;
       sum.open+=e.meters*(1-e.wood);
       own.add(id);
     }
@@ -128,7 +128,7 @@ export function returnWay(graph,{coordinates,bounds,points,distance,target=null,
     // up to a summit is normal, so the price grows with its share. The check rejects 45%.
     const repeat=2*sum.again/total;
     const cost=(target===null?0.6*Math.max(0,total-distance)/distance:Math.abs(total-target)/target)+
-      2.5*repeat**2+10*Math.max(0,repeat-0.35)+(0.5*sum.street+1.5*sum.road+0.15*sum.open)/total;
+      2.5*repeat**2+10*Math.max(0,repeat-0.35)+(0.5*sum.street+1.5*sum.traffic+0.15*sum.open)/total;
     if(!best||cost<best.cost)best={leg,path,cost,meters:total,again:sum.again};
   };
   for(const factor of AGAIN)for(const streets of [1,2])consider(search(from,to,taken,factor,{streets}));

@@ -15,23 +15,34 @@ export const sacScale=kind=>kind>STEPS?kind-3:null;
 // exact, so a loop also has to work when those extras count for less or more.
 const TRUST=[1,0.6,1.4];
 // How much longer a way may be before a plain one replaces it, for a town pavement
-// compared with a trail through the woods. The pins below hold the router to it.
+// compared with a trail through the woods. A street counts a little more and a way beside
+// traffic twice as much. The pins below hold the router to it.
 export const DETOUR=0.6;
 // Way costs a few percent apart are a coin toss for this estimate.
 const TIE=0.9,CLOSE_CHECKS=24,QUICK_TURNS=48,FEW_TURNS=16,SIGHT_METERS=50;
+// A loop that walks this part of its way twice gets a search for another way back, where
+// one metre walked again counts like three.
+const WALKED_TWICE=0.05,AGAIN=3,WAYS_BACK=16;
 // Extra points that hold a router to the planned loop, in metres.
 const PINS=Object.freeze({every:500,shortest:30,aside:20});
 export const WALK_LIMITS=Object.freeze({nodes:130000,edges:180000,turns:96,settled:6000000,startMeters:250,islandMeters:3000});
 
 // How much of a connection is a walk outdoors, from 0 for a town pavement to 1 for a
-// trail through the woods or beside the water. A wish moves the weight towards the
-// surroundings it names, a habit from the saved profile only a little.
+// trail through the woods or beside the water. A road with traffic beside it takes that
+// away. A wish moves the weight towards the surroundings it names, a habit from the
+// saved profile only a little.
 const natureOf=({forest=false,water=false,habit=false}={})=>{
   const pull=!forest&&!water?0:habit?0.3:0.8;
   return e=>{
     const named=forest&&water?(e.wood+e.water)/2:forest?e.wood:e.water;
-    return (e.kind===TRAIL||e.kind>STEPS?0.5:0)+0.5*((1-pull)*Math.max(e.wood,e.water)+pull*named);
+    return ((e.kind===TRAIL||e.kind>STEPS?0.5:0)+0.5*((1-pull)*Math.max(e.wood,e.water)+pull*named))*(1-e.traffic);
   };
+};
+// A path beside a road with traffic is hardly better than the road. Takes the weight
+// of a way by its kind most of the way to the weight of a road.
+export const roadside=(weights,plain)=>({kind,traffic})=>{
+  const own=weights[kind]??plain;
+  return own+Math.max(0,weights[ROAD]-own)*0.7*traffic;
 };
 
 export function walkGraph(tiles) {
@@ -44,16 +55,17 @@ export function walkGraph(tiles) {
       }
       return index.get(id);
     });
-    for(const [i,j,meters,kind,wood,out,back,water=0] of tile.edges) {
+    // Tiles without a roadside share still tell the roads themselves.
+    for(const [i,j,meters,kind,wood,out,back,water=0,traffic=kind===ROAD?9:0] of tile.edges) {
       const a=local[i],b=local[j];
-      if(a===undefined||b===undefined||!(meters>0)||!(out>0)||!(back>0)||!Number.isInteger(kind)||kind<0||kind>=KINDS||!(wood>=0&&wood<=9)||!(water>=0&&water<=9))return null;
+      if(a===undefined||b===undefined||!(meters>0)||!(out>0)||!(back>0)||!Number.isInteger(kind)||kind<0||kind>=KINDS||!(wood>=0&&wood<=9)||!(water>=0&&water<=9)||!(traffic>=0&&traffic<=9))return null;
       // Both tiles of a crossing edge repeat it.
       const key=Math.min(a,b)+'|'+Math.max(a,b)+'|'+meters+'|'+kind;
       if(seen.has(key))continue;
       seen.add(key);
       nodes[a].edges.push(edges.length);
       nodes[b].edges.push(edges.length);
-      edges.push({a,b,meters,kind,wood:wood/9,water:water/9,out,back});
+      edges.push({a,b,meters,kind,wood:wood/9,water:water/9,traffic:traffic/9,out,back});
       if(nodes.length>WALK_LIMITS.nodes||edges.length>WALK_LIMITS.edges)return null;
     }
   }
@@ -155,19 +167,20 @@ export function joinNetwork(graph,anchor,within=WALK_LIMITS.startMeters) {
 function measure(graph,start,legs,nature) {
   const walked=new Set(),rest=new Map(start),[first,last]=[legs[0].source,legs.at(-1).source];
   // The part of a way between the start and its junction, out and home.
-  let meters=rest.get(first)+rest.get(last),repeat=first===last?rest.get(first):0,wood=0,water=0,green=0,street=0,road=0,rated=0,roughest=0;
+  let meters=rest.get(first)+rest.get(last),repeat=first===last?rest.get(first):0,wood=0,water=0,green=0,street=0,road=0,traffic=0,rated=0,roughest=0;
   for(const id of legs.flat()) {
     const e=graph.edges[id];
     meters+=e.meters;wood+=e.meters*e.wood;water+=e.meters*e.water;green+=e.meters*nature(e);
     if(e.kind===STREET)street+=e.meters;
     if(e.kind===ROAD)road+=e.meters;
+    traffic+=e.meters*e.traffic;
     if(e.kind>STEPS)rated+=e.meters;
     roughest=Math.max(roughest,e.kind);
     if(walked.has(id))repeat+=e.meters;
     walked.add(id);
   }
   const effort=legs.reduce((sum,leg)=>sum+leg.effort,rest.get(first)+rest.get(last));
-  return {meters,walked,effort,repeat:repeat/meters,wood:wood/meters,water:water/meters,nature:green/meters,street:street/meters,road:road/meters,rated:rated/meters,roughest};
+  return {meters,walked,effort,repeat:repeat/meters,wood:wood/meters,water:water/meters,nature:green/meters,street:street/meters,road:road/meters,traffic:traffic/meters,rated:rated/meters,roughest};
 }
 
 // Mean nature of all ways around a point, from squares of about 500 m. It leads the
@@ -216,13 +229,23 @@ function passedSights(graph,ids) {
   return [...found.values()];
 }
 
+function summary(graph,cases) {
+  const mean=k=>cases.reduce((s,c)=>s+c[k],0)/cases.length;
+  // Where the way costs far more than its length, small errors in slope or
+  // stairs decide whether the router uses it at all.
+  return {cases,effort:cases[0].effort/cases[0].meters,meters:cases[0].meters,repeat:Math.max(...cases.map(c=>c.repeat)),
+    wood:mean('wood'),water:mean('water'),nature:mean('nature'),street:mean('street'),road:mean('road'),traffic:mean('traffic'),
+    rated:Math.max(...cases.map(c=>c.rated)),roughest:Math.max(...cases.map(c=>c.roughest)),
+    steps:cases.some(c=>[...c.walked].some(id=>graph.edges[id].kind===STEPS))};
+}
+
 // Every ordered pair of turns, with the three legs the router would connect.
 function proposals(graph,anchor,turns,target,{quick=false,wish={},detour=0}={}) {
   let trusted=quick?TRUST.slice(0,1):TRUST;
   const most=quick?QUICK_TURNS:WALK_LIMITS.turns;
   const key=[anchor.latitude,anchor.longitude,target,quick,detour,JSON.stringify(wish),...turns.map(p=>p.id)].join();
   if(graph.plans.has(key))return graph.plans.get(key);
-  const work={left:WALK_LIMITS.settled},nature=natureOf(wish),dislike=detour?e=>1+detour*(1-nature(e)):undefined;
+  const work={left:WALK_LIMITS.settled},nature=natureOf(wish),dislike=detour?e=>1+detour*(1-nature(e)+e.traffic+(e.kind===STREET?0.3:0)):undefined;
   const start=joinNetwork(graph,anchor);
   // Climbs can cost more than twice their length.
   const near=(_,walked)=>walked<=target*0.8;
@@ -263,15 +286,8 @@ function proposals(graph,anchor,turns,target,{quick=false,wish={},detour=0}={}) 
         const direct=legs[0].out.meters.get(a.node)+(trees[0].meters.get(b.node)??Infinity)+legs[0].home.meters.get(b.node);
         if(direct>target*1.4||direct<target*0.6||trees.some(t=>!t.meters.has(b.node)))continue;
         const cases=trusted.map((_,r)=>measure(graph,start,[out[r],pathTo(graph,trees[r],b.node),pathTo(graph,legs[r].home,b.node)],nature));
-        // Where the way costs far more than its length, small errors in slope or
-        // stairs decide whether the router uses it at all.
-        const effort=cases[0].effort/cases[0].meters;
-        const mean=k=>cases.reduce((s,c)=>s+c[k],0)/cases.length;
-        found.push({stops:[a.p,b.p],nodes:[a.node,b.node],start,dislike,first:out[0],cases,effort,meters:cases[0].meters,repeat:Math.max(...cases.map(c=>c.repeat)),
-          spread:Math.max(...cases.map(c=>Math.abs(cases[0].meters-c.meters)))/target,
-          wood:mean('wood'),water:mean('water'),nature:mean('nature'),street:mean('street'),road:mean('road'),
-          rated:Math.max(...cases.map(c=>c.rated)),roughest:Math.max(...cases.map(c=>c.roughest)),
-          steps:cases.some(c=>[...c.walked].some(id=>graph.edges[id].kind===STEPS))});
+        found.push({stops:[a.p,b.p],nodes:[a.node,b.node],start,natureOf:nature,dislike,first:out[0],
+          spread:Math.max(...cases.map(c=>Math.abs(cases[0].meters-c.meters)))/target,...summary(graph,cases)});
       }
     }
   }
@@ -295,6 +311,21 @@ function tieRisk(graph,loop,target,work) {
   return Math.max(0,repeat/loop.meters-loop.cases[0].repeat);
 }
 
+// The same turns, with a second and third leg that avoid the ways already walked. Only
+// the pins make a router go there, so this is no option for a loop without them.
+function otherWayBack(graph,loop,target,work) {
+  const [,b]=loop.nodes,used=new Set(loop.first.map(id=>graph.edges[id])),legs=[loop.first];
+  const dislike=e=>(loop.dislike?.(e)??1)*(used.has(e)?AGAIN:1);
+  for(const [from,home] of [[[[loop.nodes[0],0]],false],[loop.start,true]]) {
+    const tree=reach(graph,from,target*4,work,1,{home,until:b,dislike});
+    if(!tree?.cost.has(b))return null;
+    const leg=pathTo(graph,tree,b);
+    for(const id of leg)used.add(graph.edges[id]);
+    legs.push(leg);
+  }
+  return {...loop,legs,...summary(graph,[measure(graph,loop.start,legs,loop.natureOf)])};
+}
+
 const sharedPart=(graph,{cases:[a]},{cases:[b]})=>{
   let meters=0;
   for(const id of a.walked)if(b.walked.has(id))meters+=graph.edges[id].meters;
@@ -312,7 +343,8 @@ export function plausibleLoop({anchor,target,stops}) {
 }
 
 // The connections of the three legs in walking order.
-function loopLegs(graph,{nodes:[a,b],start,dislike},target) {
+function loopLegs(graph,{nodes:[a,b],start,dislike,legs},target) {
+  if(legs)return [legs[0].toReversed(),legs[1].toReversed(),legs[2]];
   const work={left:WALK_LIMITS.settled},limit=target*3;
   const trees=[reach(graph,start,limit,work,1,{dislike,until:a}),reach(graph,[[a,0]],limit,work,1,{dislike,until:b}),reach(graph,start,limit,work,1,{dislike,home:true,until:b})];
   return trees.includes(null)?[[],[],[]]:
@@ -360,20 +392,29 @@ export function walkingLoops({anchor,target,places,maximum=Infinity,gentle=false
   // Learn from the last measured length how far this estimate is off here.
   const last=history.findLastIndex((h,i)=>h.distance>0&&tried[i]);
   const scale=last<0?1:Math.max(0.8,Math.min(1.25,history[last].distance/tried[last].meters));
-  const ranked=[];
-  for(const loop of all) {
+  const price=(loop,repeat=loop.repeat)=>{
     const meters=loop.meters*scale,off=Math.abs(meters-target)/target;
-    if(off>0.2||meters>maximum||loop.repeat>0.3||tried.includes(loop))continue;
+    if(off>0.2||meters>maximum||repeat>0.3)return Infinity;
     // The router uses rated paths without saying so. Leave them out here.
-    if(sacScale(loop.roughest)>maximumSac||(gentle&&loop.steps))continue;
+    if(sacScale(loop.roughest)>maximumSac||(gentle&&loop.steps))return Infinity;
     const again=Math.max(0,...tried.map((t,i)=>t?sharedPart(graph,loop,t)*(history[i].retrace?0.6:0.25):0));
-    ranked.push({loop,cost:off+2*loop.repeat+loop.spread+0.5*loop.street+loop.road+2*loop.rated+Math.max(0,loop.effort-2)*0.3+((wish.forest||wish.water)&&!wish.habit?0.9:0.6)*(1-loop.nature)-sightValue(passedSights(graph,loop.cases[0].walked),wish)+again});
+    // A few percent of the length or of the same way do not matter. More of either does.
+    return off+3*Math.max(0,off-0.08)+2*repeat+4*Math.max(0,repeat-0.08)+loop.spread+0.8*loop.street+1.5*loop.traffic+2*loop.rated+
+      Math.max(0,loop.effort-2)*0.3+((wish.forest||wish.water)&&!wish.habit?0.9:0.6)*(1-loop.nature)-sightValue(passedSights(graph,loop.cases[0].walked),wish)+again;
+  };
+  const open=all.filter(loop=>!tried.includes(loop)),ranked=open.map(loop=>({loop,cost:price(loop)}));
+  // Good surroundings with one way in and out: see whether there is another way back.
+  const back={left:WALK_LIMITS.settled};
+  if(!quick)for(const {loop} of open.filter(loop=>loop.repeat>WALKED_TWICE).map(loop=>({loop,cost:price(loop,0)})).filter(entry=>entry.cost<Infinity)
+    .sort((a,b)=>a.cost-b.cost||a.loop.stops[0].id.localeCompare(b.loop.stops[0].id)||a.loop.stops[1].id.localeCompare(b.loop.stops[1].id)).slice(0,WAYS_BACK)) {
+    const other=otherWayBack(graph,loop,target,back);
+    if(other&&other.repeat<loop.repeat)ranked.push({loop:other,cost:price(other)});
   }
-  ranked.sort((a,b)=>a.cost-b.cost||a.loop.stops[0].id.localeCompare(b.loop.stops[0].id)||
-    a.loop.stops[1].id.localeCompare(b.loop.stops[1].id));
+  ranked.splice(0,Infinity,...ranked.filter(entry=>entry.cost<Infinity).sort((a,b)=>a.cost-b.cost||
+    a.loop.stops[0].id.localeCompare(b.loop.stops[0].id)||a.loop.stops[1].id.localeCompare(b.loop.stops[1].id)));
   // The best few get a closer look, as a second search per loop is slow.
   const work={left:WALK_LIMITS.settled};
-  if(!quick)for(const entry of ranked.slice(0,CLOSE_CHECKS))entry.cost+=tieRisk(graph,entry.loop,target,work);
+  if(!quick)for(const entry of ranked.slice(0,CLOSE_CHECKS))if(!entry.loop.legs)entry.cost+=tieRisk(graph,entry.loop,target,work);
   ranked.splice(0,CLOSE_CHECKS,...ranked.slice(0,CLOSE_CHECKS).sort((a,b)=>a.cost-b.cost));
   const result=[];
   for(const {loop} of ranked) {

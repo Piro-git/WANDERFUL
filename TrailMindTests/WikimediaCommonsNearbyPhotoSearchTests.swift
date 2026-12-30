@@ -97,7 +97,8 @@ final class WikimediaCommonsNearbyPhotoSearchTests: XCTestCase {
         for offTopic in ["File:Thyssenkrupp Dynamic Components Ilsenburg GmbH.jpg", "File:Lagerhalle am Bahnhof.jpg",
                          "File:Elektrizitätswerk Bibliothek ilsenburg 2020-08-01 1.jpg", "File:Industriegebiet Nord.jpg",
                          "File:Drübeck, Klosterkirche, Innenansicht.jpg", "File:Ilsenburg-Infotafel Untere Sägemühle.jpg",
-                         "File:Ilsenburg railway station platforms.jpg"] {
+                         "File:Ilsenburg railway station platforms.jpg",
+                         "File:KZ-Friedhof Tiergarten.jpg", "File:Old cemetery in the woods.jpg"] {
             XCTAssertTrue(Search.isOffTopic(title: offTopic), offTopic)
         }
         for outdoor in ["File:Ilsefälle im Ilsetal.jpg", "File:Kloster Ilsenburg von WNW.jpg", "File:Brocken summit.jpg",

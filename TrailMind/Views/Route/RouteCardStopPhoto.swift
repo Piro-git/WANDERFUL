@@ -68,7 +68,11 @@ enum RouteCardPhotoEligibility {
         // These are the accepted, sourced stops displayed in the detail list.
         // A place's centre/photo identity is independent of its routed entrance;
         // do not discard an exact Commons photo because of that offset.
-        route.dynamicResearchStops.filter { stop in
+        eligible(route.dynamicResearchStops)
+    }
+
+    static func eligible(_ stops: [DynamicResearchStop]) -> [DynamicResearchStop] {
+        stops.filter { stop in
             (try? BackendDynamicResearchPlanningClient.validateStoredEvidence([stop])) != nil &&
                 stop.access?.state != .excluded
         }
@@ -287,6 +291,23 @@ actor RouteCardStopPhotoService {
             defer { releaseSlot() }
             let candidates = await nearbySearch.photos(along: [], anchors: [stop.coordinate], limit: 4)
             guard let photo = candidates.first(where: { !taken.contains($0.imageURL) && !$0.isArchivePreview }) else { return nil }
+            let image = try await image(for: photo.imageURL, maximumPixelSize: Self.galleryPixelSize)
+            try Task.checkCancellation()
+            return RouteCardGalleryPhoto(placeName: nil, photo: photo, image: image)
+        } catch { return nil }
+    }
+
+    /// A photo taken beside this part of the route, never one of a street address or building.
+    func nearbyPhoto(along part: [GeoPoint], excluding taken: Set<URL>) async -> RouteCardGalleryPhoto? {
+        guard let nearbySearch, part.count >= 2 else { return nil }
+        do {
+            try await acquireSlot()
+            defer { releaseSlot() }
+            let candidates = await nearbySearch.photos(along: part, anchors: [], limit: 6)
+            guard let photo = candidates.first(where: {
+                !taken.contains($0.imageURL) && !$0.isArchivePreview &&
+                    WikimediaCommonsNearbyPhotoSearch.appeal(forTitle: $0.sourceURL.lastPathComponent.replacingOccurrences(of: "_", with: " ")) >= 0
+            }) else { return nil }
             let image = try await image(for: photo.imageURL, maximumPixelSize: Self.galleryPixelSize)
             try Task.checkCancellation()
             return RouteCardGalleryPhoto(placeName: nil, photo: photo, image: image)

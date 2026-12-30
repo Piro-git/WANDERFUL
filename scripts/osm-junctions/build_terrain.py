@@ -29,16 +29,21 @@ NO_OUTING = {'basin', 'wastewater', 'fountain', 'reflecting_pool', 'swimming_poo
 # The backend repeats these numbers in what it tells the user.
 SHORE, BROOK = 60, 35
 SMALLEST_WATER = 2000
+# A path this close to a road with traffic is a walk along that road, in metres.
+ROADSIDE, FAST_ROADSIDE = 25, 60
 TRAILS = {'path', 'track', 'bridleway'}
 WALKWAYS = {'footway', 'pedestrian', 'cycleway'}
 QUIET = {'living_street', 'residential', 'service', 'unclassified', 'road'}
 BUSY = {'tertiary', 'tertiary_link', 'secondary', 'secondary_link', 'primary', 'primary_link'}
+FAST = {'motorway', 'trunk'}
+# Who may drive on a road that is quiet although its class is not, like the one up a mountain.
+CLOSED = {'no', 'private', 'permit', 'forestry', 'agricultural', 'delivery'}
 PAVED = {'paved', 'asphalt', 'concrete', 'paving_stones', 'sett', 'cobblestone'}
 # Mirrored by the reader in backend/src/dynamicResearch/walkingLoops.js. Paths
 # rated SAC T2 to T6 follow as kinds 5 to 9.
 TRAIL, WALKWAY, STREET, ROAD, STEPS, RATED = range(6)
 LOCATED = 'opl,add_metadata=false,locations_on_ways=true'
-EDGE = struct.Struct('<qiiqiiHBBHHB')
+EDGE = struct.Struct('<qiiqiiHBBHHBB')
 
 
 def osmium(*args):
@@ -242,6 +247,28 @@ def shores(water):
     return add
 
 
+def runs(refs):
+    """Located points of a way. A missing point ends a run. Never bridge the gap."""
+    points = []
+    for ref in refs.split(','):
+        at, middle = ref.index('x'), ref.index('y')
+        if ref[middle + 1:]:
+            points.append((float(ref[at + 1:middle]), float(ref[middle + 1:])))
+            continue
+        yield points
+        points = []
+    yield points
+
+
+def roadside(tags):
+    """How far the traffic of a road reaches, or None for a quiet, closed or covered one."""
+    highway = tags.get('highway', '')
+    if highway not in BUSY | FAST or tags.get('tunnel', 'no') != 'no':
+        return None
+    drivers = tags.get('motor_vehicle', tags.get('vehicle', tags.get('access', 'yes')))
+    return None if set(drivers.split(';')) <= CLOSED else FAST_ROADSIDE if highway in FAST else ROADSIDE
+
+
 def waterways(source, water):
     """Marks both sides of rivers, streams, canals and the coast."""
     for line in lines('cat', source, '-t', 'way', '-f', LOCATED):
@@ -250,16 +277,8 @@ def waterways(source, water):
         kind = tags.get('waterway')
         if (kind not in WATERWAYS and tags.get('natural') != 'coastline') or not flows(tags):
             continue
-        points = []
-        for ref in item['N'].split(','):
-            at, middle = ref.index('x'), ref.index('y')
-            if ref[middle + 1:]:
-                points.append((float(ref[at + 1:middle]), float(ref[middle + 1:])))
-                continue
-            # A missing point ends the line. Never bridge the gap.
+        for points in runs(item['N']):
             water.near(points, BROOK if kind == 'stream' else SHORE)
-            points = []
-        water.near(points, BROOK if kind == 'stream' else SHORE)
 
 
 def areas(source, folder, wanted, add, edge=None):
@@ -354,7 +373,7 @@ def distance(a, b):
 
 def walking_graph(source, woods, water, heights):
     """Contract walkable ways to their shared nodes, per tile."""
-    refs, blocked, last = array('q'), set(), 0
+    refs, blocked, last, traffic = array('q'), set(), 0, Bits()
     for line in lines('cat', source, '-t', 'node', '-t', 'way', '-f', LOCATED):
         item = fields(line)
         tags = tags_of(item['T'])
@@ -366,6 +385,10 @@ def walking_graph(source, woods, water, heights):
             if key <= last:
                 raise ValueError('Use extracts from the same refresh')
             last = key
+            reach = roadside(tags)
+            if reach:
+                for points in runs(item['N']):
+                    traffic.near(points, reach)
             if way_kind(tags) is not None:
                 refs.extend(int(ref[1:ref.index('x')]) for ref in item['N'].split(','))
     ordered = sorted(refs)
@@ -384,7 +407,7 @@ def walking_graph(source, woods, water, heights):
             place = ref[middle + 1:]
             points.append((int(ref[1:at]), (float(ref[at + 1:middle]), float(place)) if place else None))
         start = previous = None
-        meters = wooded = wet = 0
+        meters = wooded = wet = loud = 0
         trace, steps = [], []
         for number, (key, place) in enumerate(points):
             # Never bridge a missing location or a closed gate.
@@ -401,15 +424,17 @@ def walking_graph(source, woods, water, heights):
                 steps.append(step)
                 wooded += step * sum(woods.at(*p) for p in between) / parts
                 wet += step * sum(water.at(*p) for p in between) / parts
+                loud += step * sum(traffic.at(*p) for p in between) / parts
             if start is None or key in shared or number == len(points) - 1:
                 if start is not None and start[0] != key and 0 < meters < 20000:
                     ends = [(k, round((p[0] + 180) * 1e5), round((p[1] + 90) * 1e5)) for k, p in (start, (key, place))]
                     record = EDGE.pack(*ends[0], *ends[1], max(1, round(meters)), kind, round(9 * wooded / meters),
-                                       *(min(65535, max(1, round(c))) for c in costs(trace, steps, tags, heights)), round(9 * wet / meters))
+                                       *(min(65535, max(1, round(c))) for c in costs(trace, steps, tags, heights)),
+                                       round(9 * wet / meters), round(9 * loud / meters))
                     for cell in {y // 5000 * COLUMNS + x // 5000 for _, x, y in ends}:
                         tiles[cell] += record
                 start = key, place
-                meters = wooded = wet = 0
+                meters = wooded = wet = loud = 0
                 trace, steps = [place], []
             previous = place
     if not tiles:
@@ -428,7 +453,7 @@ def graph_tiles(tiles):
         # Little-endian columns. Node ids stay exact as doubles. JSON would pass
         # the tile limit in a city as dense as Tokyo.
         data = struct.pack('<II', len(nodes), len(rows)) + b''.join(
-            struct.pack(f'<{len(table)}{code}', *column) for table, codes in ((nodes, 'dII'), (rows, 'IIHBHHB'))
+            struct.pack(f'<{len(table)}{code}', *column) for table, codes in ((nodes, 'dII'), (rows, 'IIHBHHBB'))
             for code, column in zip(codes, zip(*table)))
         if len(data) > TILE_BYTES:
             raise ValueError('Walking tile exceeds reader limits')
@@ -488,13 +513,13 @@ def build(output, inputs, heights=None):
         located = locate(select('rivers', 'w/waterway=' + ','.join(sorted(WATERWAYS)), 'w/natural=coastline'))
         waterways(located, water)
         located.unlink()
-        source = select('ways', 'w/highway=' + ','.join(sorted(TRAILS | WALKWAYS | QUIET | BUSY | {'steps'})))
+        source = select('ways', 'w/highway=' + ','.join(sorted(TRAILS | WALKWAYS | QUIET | BUSY | FAST | {'steps'})))
         located = locate(source)
         graph = walking_graph(located, woods, water, Heights(heights or folder / 'heights'))
         located.unlink()
         print(f'{built} woodland areas, {failed} incomplete and marked unknown')
         print(f'{lakes} water areas, {open_lakes} incomplete, their mapped banks are used')
-        write_archive(graph_tiles(graph), output, folder, snapshot, 'walks.json', 6)
+        write_archive(graph_tiles(graph), output, folder, snapshot, 'walks.json', 8)
         write_archive(area_tiles(woods, unknown, coverage, graph.keys()), output, folder, snapshot, 'woods.json', 3)
         write_archive(area_tiles(water, Bits(), coverage, graph.keys()), output, folder, snapshot, 'water.json', 7)
 

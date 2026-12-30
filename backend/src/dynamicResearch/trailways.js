@@ -1,7 +1,7 @@
 import {archivedForks} from './access.js';
 import {circuitShapingPlaces} from './circuitRouting.js';
 import {distanceMeters} from './places.js';
-import {ROAD,STREET,WALKWAY,joinNetwork,pathTo,reach,sacScale,walkGraph} from './walkingLoops.js';
+import {ROAD,STREET,WALKWAY,joinNetwork,pathTo,reach,roadside,sacScale,walkGraph} from './walkingLoops.js';
 
 // Between two highlights the router takes the cheapest way, which is often a
 // road. Hikers prefer a trail of similar length. Find that trail in the mapped
@@ -15,12 +15,13 @@ export const TRAILWAY_LIMITS=Object.freeze({forks:8,settled:8000000,joinMeters:4
 const DETOUR={[WALKWAY]:1.3,[STREET]:1.6,[ROAD]:2.5},OPEN_LAND=0.1;
 // Weight of one metre along such a way, and of one extra metre.
 const BURDEN={[WALKWAY]:0.3,[STREET]:0.6,[ROAD]:1},EXTRA_METER=0.35;
+const detour=roadside(DETOUR,1),burden=roadside(BURDEN,0);
 // A change has to be worth a routing call: 5% of the hike, 300 to 1,000 m.
 const worthwhile=meters=>Math.max(300,Math.min(1000,meters*0.05));
 
 const streets=(graph,path)=>path.reduce((sum,id)=>{
-  const {kind,meters}=graph.edges[id];
-  return sum+(BURDEN[kind]??0)*meters;
+  const edge=graph.edges[id];
+  return sum+burden(edge)*edge.meters;
 },0);
 const length=(graph,path)=>path.reduce((sum,id)=>sum+graph.edges[id].meters,0);
 
@@ -53,8 +54,8 @@ export function trailwayForks(graph,{points,usable,maximum=TRAILWAY_LIMITS.forks
   const work={left:TRAILWAY_LIMITS.settled};
   const joins=points.map(p=>joinNetwork(graph,p,TRAILWAY_LIMITS.joinMeters));
   if(points.length<2||joins.some(j=>!j))return null;
-  const dislike=({kind,wood})=>(DETOUR[kind]??1)*(1+OPEN_LAND*(1-wood))*
-    (sacScale(kind)>maximumSac||(gentle&&kind>ROAD)?20:1);
+  const dislike=e=>detour(e)*(1+OPEN_LAND*(1-e.wood))*
+    (sacScale(e.kind)>maximumSac||(gentle&&e.kind>ROAD)?20:1);
   const segments=[];
   for(let leg=0;leg<points.length-1;leg++) {
     const chord=distanceMeters(points[leg],points[leg+1]);

@@ -1285,6 +1285,28 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         let rows = RouteDetailInsights.trailHighlights(on: route)
         XCTAssertEqual(rows.count, 3)
         XCTAssertEqual(rows.map(\.kilometers), rows.map(\.kilometers).sorted())
+        // The winding path keeps the stops in their order and shows the highlights between them.
+        let stations = RouteDetailInsights.trailStations(on: route)
+        XCTAssertEqual(stations.count, 6)
+        XCTAssertEqual(stations.compactMap { if case let .stop(stop) = $0 { stop.number } else { nil } }, [1, 2, 3])
+        XCTAssertEqual(Set(stations.compactMap { if case let .highlight(row) = $0 { row.id } else { nil } }), Set(rows.map(\.id)))
+        XCTAssertGreaterThan(RouteDetailInsights.path(beside: rows[0], on: route.path).count, 1)
+    }
+
+    func testTheWindingPathShowsHighlightsWithoutStopsAndLeavesOutTheShortestParts() {
+        var route = TrailRoute(
+            id: UUID(), provenance: .demo(.testFixture), title: "Fixture", location: "Fixture",
+            activity: .hiking, distanceKilometers: 11, elevationGainMeters: 0, durationHours: 3,
+            difficulty: .easy, routeType: .loop, summary: "", whyItMatches: "", highlights: [],
+            waypoints: [], days: [], safetyNotes: [], elevationProfile: [],
+            path: (0...100).map { GeoPoint(latitude: 50 + Double($0) / 1_000, longitude: 10) })
+        XCTAssertTrue(RouteDetailInsights.trailStations(on: route).isEmpty)
+        route.stretches = (0..<10).map { RouteStretch(kind: $0.isMultiple(of: 2) ? .forest : .water, fromMeters: Double($0) * 1_000, toMeters: Double($0) * 1_000 + 400 + Double($0) * 10) }
+        let stations = RouteDetailInsights.trailStations(on: route)
+        XCTAssertEqual(stations.map(\.id), route.stretches.suffix(8).map { RouteDetailInsights.TrailHighlight.stretch($0).id })
+        let part = RouteDetailInsights.path(beside: .stretch(route.stretches[3]), on: route.path)
+        XCTAssertEqual(part.first?.latitude ?? 0, 50.026, accuracy: 0.002)
+        XCTAssertEqual(part.last?.latitude ?? 0, 50.031, accuracy: 0.002)
     }
 
     func testStopsInsideSparseSegmentsRemainAcceptedWithoutWeakeningOrderOrDistance() throws {

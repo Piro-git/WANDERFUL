@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from build_terrain import Bits, Coverage, FULL, ROW, SIDE, build, distance, is_water, outline, shores, tags_of, way_kind
+from build_terrain import Bits, Coverage, FULL, ROW, SIDE, build, distance, is_water, outline, roadside, shores, tags_of, way_kind
 from publish import publish_region, validate, with_region
 from refresh import due
 from router_cost import STEPS, Heights, costs
@@ -79,6 +79,12 @@ class GridTests(unittest.TestCase):
                         self.assertEqual(water.at(*point), away < 60, (point, away))
                         hits += away < 60
             self.assertGreater(hits, 100)
+
+    def test_only_roads_open_to_traffic_are_loud(self):
+        self.assertEqual([roadside(tags_of(t)) for t in ('highway=tertiary', 'highway=primary_link', 'highway=motorway', 'highway=residential',
+            'highway=path', 'highway=secondary,tunnel=yes', 'highway=tertiary,motor_vehicle=forestry;private', 'highway=tertiary,vehicle=no',
+            'highway=tertiary,access=no,motor_vehicle=yes', 'highway=tertiary,motor_vehicle=destination')],
+            [25, 25, 60, None, None, None, None, None, 25, 25])
 
     def test_only_lasting_water_of_some_size(self):
         self.assertEqual([is_water(tags_of(t)) for t in ('natural=water', 'natural=water,water=lake', 'waterway=riverbank',
@@ -163,11 +169,11 @@ class BuildTests(unittest.TestCase):
         stamp = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         nodes = {1: (10.01, 50.01), 2: (10.03, 50.01), 3: (10.03, 50.03), 4: (10.01, 50.03),
                  5: (10.005, 50.02), 6: (10.02, 50.02), 7: (10.04, 50.02), 8: (10.02, 50.04),
-                 9: (10.041, 50.041), 10: (10.044, 50.044), 14: (10.005, 50.0202), 15: (10.02, 50.0202), 16: (10.045, 50.02), 17: (10.045, 50.045), 11: (10.012, 50.012), 12: (10.014, 50.012), 13: (10.014, 50.014)}
+                 9: (10.041, 50.041), 10: (10.044, 50.044), 14: (10.005, 50.0202), 15: (10.02, 50.0202), 16: (10.045, 50.02), 17: (10.045, 50.045), 18: (10.022, 50.0201), 19: (10.04, 50.0201), 11: (10.012, 50.012), 12: (10.014, 50.012), 13: (10.014, 50.014)}
         ways = [(21, [1, 2, 3, 4, 1], ''), (22, [5, 6, 7], 'highway=path'),
                 (23, [6, 8], 'highway=residential'), (24, [9, 10], ''),
                 (26, [11, 12, 13, 11], 'landuse=meadow'), (27, [14, 15], 'waterway=stream'),
-                (28, [6, 8], 'waterway=drain'), (29, [16, 17], 'waterway=stream,intermittent=yes')]
+                (28, [6, 8], 'waterway=drain'), (29, [16, 17], 'waterway=stream,intermittent=yes'), (32, [18, 19], 'highway=secondary,foot=no')]
         xml = [f'<osm version="0.6">']
         meta = f'version="1" timestamp="{stamp}"'
         xml += [f'<node id="{i}" {meta} lon="{x}" lat="{y}"/>' for i, (x, y) in nodes.items()]
@@ -192,7 +198,7 @@ class BuildTests(unittest.TestCase):
             raw = gzip.decompress(binary.read_bytes())
             self.assertEqual(struct.unpack_from('<II', raw), (4, 3))
             self.assertEqual(struct.unpack_from('<4d', raw, 8), (5, 6, 7, 8))
-            table = list(zip(*(struct.unpack_from('<3' + code, raw, at) for code, at in zip('IIHBHHB', (72, 84, 96, 102, 105, 111, 117)))))
+            table = list(zip(*(struct.unpack_from('<3' + code, raw, at) for code, at in zip('IIHBHHBB', (72, 84, 96, 102, 105, 111, 117, 120)))))
             west, east, street = ([*row[:3], row[3] // 10, row[3] % 10, *row[4:]] for row in table)
             self.assertEqual([west[:2], east[:2], street[:2]], [[0, 1], [1, 2], [1, 3]])
             self.assertAlmostEqual(west[2], 1072, delta=3)
@@ -203,6 +209,8 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(street[5:7], [street[2]] * 2)
             # The western path follows a stream. A drain and a dry bed do not count.
             self.assertEqual([west[7], east[7], street[7]], [9, 0, 0])
+            # The eastern one runs beside a road with traffic, apart from its first metres.
+            self.assertEqual([west[8], east[8], street[8]], [0, 8, 0])
             manifest, binary = validate(folder / 'out', 'water.json')
             raw = gzip.decompress(binary.read_bytes())
             self.assertEqual([raw[y * ROW + (x >> 3)] >> (x & 7) & 1 for x, y in ((100, 200), (100, 204), (100, 206), (300, 200))], [1, 1, 0, 0])

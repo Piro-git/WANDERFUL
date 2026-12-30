@@ -280,6 +280,7 @@ actor WikimediaCommonsNearbyPhotoSearch {
 
     /// Photos that have nothing to do with being outdoors are left out entirely rather than ranked last:
     /// company and industrial sites, infrastructure, church interiors and object details, signboards.
+    /// Cemeteries and places of remembrance are left out as well: they are no decoration for a day out.
     /// Like `appeal`, this can only read the file title.
     nonisolated static func isOffTopic(title: String) -> Bool {
         let offTopic = "\\b(gmbh|ag|kg|ltd|inc)\\b|" +
@@ -288,6 +289,8 @@ actor WikimediaCommonsNearbyPhotoSearch {
             "tankstelle|supermarkt|baumarkt|baustelle|parkhaus|bahnsteig|" +
             "\\b(power station|substation|sewage|landfill|gas station|petrol station|supermarket|" +
             "construction site|platforms?|interior|crypt|nave)\\b|" +
+            "friedhof|friedhöfe|gräber|gedenkst|mahnmal|konzentrationslager|\\bkz\\b|" +
+            "\\b(cemetery|cemeteries|graveyard|graves|concentration camp)\\b|" +
             "innenansicht|innenraum|altar|kapitell|kruzifix|krypta|epitaph|grabplatte|kirchenschiff|" +
             "orgel\\b|kanzel\\b|taufstein|apotheke|tafel\\b"
         return title.range(of: offTopic, options: [.regularExpression, .caseInsensitive]) != nil
