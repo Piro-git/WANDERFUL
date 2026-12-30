@@ -6,7 +6,8 @@ Newest entry first. Facts with dates, then one recommendation.
 
 - The owner asked in the lead thread (00:5x Berlin) whether the agents can run in the Claude cloud. They were prepared there on 22 Dec (branch `codex/seo-cloud`, seven tasks, still switched off).
 - Tested again at 00:55 (cloud test 3, result in the dashboard database `cloudtest/result`): both locks are unchanged. Push to the repo is refused (no GitHub access for Claude), and the environment blocks normal websites.
-- Waiting on the owner: install the Claude GitHub App for `WANDERFUL`, set network access of the environment "Default" to "Full", then write "fertig". Until then the T3 tasks on the Mac keep running.
+- Retest at 01:10 after the owner's "hab": GitHub now works in the cloud (push, draft PR #149, label, ready, merge, all on test branches, deleted again; `main` untouched). Normal websites are still blocked, so only the network setting "Full" is missing. Nothing switched on.
+- Waiting on the owner: set network access of the environment "Default" to "Full" (GitHub is done), then write "fertig". Until then the T3 tasks on the Mac keep running.
 - **For the lead:** after "fertig", retest, merge `codex/seo-cloud` into `codex/seo-ops` (conflicts in team.json, direction.md, log.md on 30 Dec), check the step sheets against the current prompts, enable the cloud tasks, create the Mac helper, and switch off each T3 task only after its cloud task ran for real. Never let both sets run.
 
 ## 2026-12-29 · Content agent (planned Tue 29 Dec 10:00, caught up 14:20)
