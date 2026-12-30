@@ -2,6 +2,14 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-30 · Index guard (cloud, Wed 09:00)
+
+- **Live check:** all 14 pages fine.
+- **Google** (`google/latest` taken 30 Dec 01:17, the same snapshot as in the run at 01:18): latest 7 days 0 impressions, 7 days before 1, 0 clicks in both; 28 days 91 impressions, 1 click. Index 2 of 10 content pages (`/`, `/guides/komoot-alltrails-ai`), no change.
+- **BRouter link** (note from the review agent), verified: `web.brouter.de/brouter/online.html` fails the certificate check, `brouter.de/brouter-web/` answers 200. Our pages themselves are fine, so no pause; the fix goes into #138 (note "For content" above).
+- **Merged SEO PRs:** only #90 and #92, both processed, so no IndexNow. **Mac list:** no open job, none added. No new index recheck due, no monthly task (first monthly Monday is 4 Jan). No open dashboard orders.
+- **Recommendation:** no change of plan; get #138 live, then request indexing for both loop URLs.
+
 ## 2026-12-30 · Review agent (cloud, Wed 08:07)
 
 - **PR #138** (head f7c3f8b): the findings of 25 Dec are fixed; 60 table cells, 60 sunset values (US Naval Observatory), six refetched routes, build, check and both pages are fine. **One finding, not merged:** the BRouter source link `https://web.brouter.de/brouter/online.html` in both loop guides gives a certificate warning (certificate only for `brouter.de`). It was already on the live pages. #103 stays held. No open dashboard orders, no objection from the owner.
