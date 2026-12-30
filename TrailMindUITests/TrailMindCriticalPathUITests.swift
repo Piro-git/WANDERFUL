@@ -1040,11 +1040,11 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         // Turning it off asks again.
         let status = element("planning.onlineStatus", in: app)
-        XCTAssertTrue(waitUntilHittable(status, in: app))
+        XCTAssertTrue(waitUntilHittable(status, in: app, above: app.buttons["composer.submit"]))
         status.tap()
         let turnOff = app.buttons["planning.onlineTurnOff"]
         XCTAssertTrue(turnOff.waitForExistence(timeout: 5))
-        XCTAssertTrue(waitUntilHittable(turnOff, in: app))
+        XCTAssertTrue(waitUntilHittable(turnOff, in: app, above: app.buttons["composer.submit"]))
         turnOff.tap()
         XCTAssertTrue(element("planning.onlineConsent", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(waitForLabel("Allow & plan route", on: app.buttons["composer.submit"]))
@@ -1386,6 +1386,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         let remove = app.buttons["saved.remove.\(pointToPointRouteID)"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntilHittable(remove, in: app, above: app.tabBars.firstMatch))
         XCTAssertTrue(
             tap(remove, until: element("saved.emptyState", in: app), timeout: 8)
         )
@@ -2015,6 +2016,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
                 let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: startY / viewport.height))
                 let end = start.withOffset(CGVector(dx: 0, dy: -offset))
                 start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.15)
+            } else if element.exists, element.frame.maxY < app.frame.height * 0.25 {
+                // A swipe on a small phone can pass the element.
+                app.swipeDown(velocity: .slow)
             } else {
                 app.swipeUp()
             }

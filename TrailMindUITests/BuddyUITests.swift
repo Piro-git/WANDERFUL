@@ -26,7 +26,11 @@ final class BuddyUITests: XCTestCase {
         // The first look follows the answers, then the person takes over.
         XCTAssertTrue(app.staticTexts["Wähl deinen Buddy"].waitForExistence(timeout: 5))
         XCTAssertTrue(wait { self.look(in: app).contains("Hund") }, look(in: app))
-        app.buttons["buddy.option.winter"].tap()
+        let winter = app.buttons["buddy.option.winter"]
+        for _ in 0..<4 where winter.frame.maxY > next.frame.minY {
+            app.buttons["buddy.option.scout"].swipeUp(velocity: .slow)
+        }
+        winter.tap()
         XCTAssertTrue(wait { app.buttons["buddy.option.winter"].isSelected })
         app.buttons["Kopf"].firstMatch.tap()
         let hat = app.buttons["buddy.option.flower-crown"]

@@ -25,8 +25,8 @@ final class PlanningAccessibilityUITests: XCTestCase {
     }
 
     @MainActor private static func isExpected(_ issue: XCUIAccessibilityAuditIssue, on screen: String) -> Bool {
-        // The full stop after a tappable word of the plan sentence is not read aloud.
-        if issue.auditType == .elementDetection, screen == "plan-sentence" { return true }
+        // The full stop after a tappable word is not read aloud, and place names on a map are drawn by MapKit.
+        if issue.auditType == .elementDetection, ["plan-sentence", "compare", "detail", "editor", "editor-changed"].contains(screen) { return true }
         guard let element = issue.element else { return false }
         // Apple's own controls: the link on the map and the date in the calendar.
         return element.elementType == .link || element.elementType == .button && screen == "plan-date"

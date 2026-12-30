@@ -64,7 +64,8 @@ final class OutingUITests: XCTestCase {
         let app = open("outing")
         let vote = app.buttons["outing.vote"].firstMatch
         XCTAssertTrue(vote.waitForExistence(timeout: 12))
-        XCTAssertTrue(vote.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertTrue(app.buttons["outing.prepare"].firstMatch.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        reveal(vote, in: app)
         XCTAssertGreaterThanOrEqual(vote.frame.height, 43.5)
         let before = vote.label
         vote.tap()

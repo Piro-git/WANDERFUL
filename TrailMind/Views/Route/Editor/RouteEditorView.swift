@@ -109,6 +109,8 @@ struct RouteEditorView: View {
             Button { finish() } label: {
                 Text(text("Done", "Fertig"))
                     .font(.system(.body, design: .rounded, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundStyle(theme.onSun)
                     .padding(.horizontal, 20)
                     .frame(minHeight: 48)
@@ -163,6 +165,8 @@ struct RouteEditorView: View {
                 .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: .bottomTrailing).combined(with: .opacity))
                 .accessibilityIdentifier("editor.remark")
                 .onTapGesture { model.dismissRemark(); showsHint = false }
+                // The hint may cover a stop on a small screen. Touches still reach it.
+                .allowsHitTesting(model.remark != nil)
             }
             BuddyView(pose: pose, motion: model.isWorking ? .walking : .lively, cheer: cheer)
                 .frame(width: 118, height: 108)

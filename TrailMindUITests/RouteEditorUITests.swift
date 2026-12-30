@@ -16,11 +16,22 @@ final class RouteEditorUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
     }
 
+    /// The markers move until the map has found its place.
+    @MainActor private func settle(_ element: XCUIElement) {
+        var frame = CGRect.null, calm = 0
+        for _ in 0..<20 where calm < 3 {
+            calm = element.frame == frame ? calm + 1 : 0
+            frame = element.frame
+            _ = element.waitForNonExistence(timeout: 0.3)
+        }
+    }
+
     @MainActor func testPointsAreDraggedAddedTakenOutAndBroughtBack() {
         let app = open("editor")
         let stop = points(app, "editor.point.osm").firstMatch, undo = app.buttons["editor.undo"], redo = app.buttons["editor.redo"]
         XCTAssertTrue(stop.waitForExistence(timeout: 12))
         XCTAssertFalse(undo.isEnabled)
+        settle(stop)
         let stops = app.buttons["editor.stops"], before = stops.label
 
         // A stop dragged somewhere else.
@@ -35,7 +46,7 @@ final class RouteEditorUITests: XCTestCase {
         XCTAssertEqual(own.count, 0)
 
         // Holding the map adds a point of one's own.
-        app.descendants(matching: .any)["editor.map"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.25)).press(forDuration: 0.8)
+        app.descendants(matching: .any)["editor.map"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.42)).press(forDuration: 0.8)
         XCTAssertTrue(own.firstMatch.waitForExistence(timeout: 8))
         XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 8))
         XCTAssertNotEqual(stops.label, before)
@@ -47,6 +58,13 @@ final class RouteEditorUITests: XCTestCase {
         capture("editor-selected")
         remove.tap()
         XCTAssertTrue(stops.wait(for: \.label, toEqual: before, timeout: 8))
+        XCTAssertEqual(own.count, 0)
+
+        // Holding and pulling on sets the point where the finger lets go.
+        let hold = app.descendants(matching: .any)["editor.map"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.42))
+        hold.press(forDuration: 0.8, thenDragTo: hold.withOffset(CGVector(dx: 60, dy: 70)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        XCTAssertTrue(own.firstMatch.waitForExistence(timeout: 8))
+        capture("editor-pulled")
     }
 
     @MainActor func testCommandsWordsAndTheListReachTheSameRoute() {
@@ -105,7 +123,13 @@ final class RouteEditorUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 12))
         XCTAssertTrue(done.isHittable)
         let shorter = app.buttons["editor.command.shorter"]
-        for _ in 0..<6 where !shorter.isHittable { app.swipeUp(velocity: .slow) }
+        // The map stays on top. A command counts as reachable once it is fully below it.
+        let map = app.descendants(matching: .any)["editor.map"].firstMatch
+        for _ in 0..<12 where !shorter.isHittable || shorter.frame.minY < map.frame.maxY {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            let isAbove = shorter.exists && shorter.frame.minY < map.frame.maxY
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: isAbove ? 70 : -110)), withVelocity: .slow, thenHoldForDuration: 0.15)
+        }
         XCTAssertTrue(shorter.isHittable)
         XCTAssertLessThanOrEqual(shorter.frame.maxX, app.frame.maxX)
         capture("editor-xxxl")

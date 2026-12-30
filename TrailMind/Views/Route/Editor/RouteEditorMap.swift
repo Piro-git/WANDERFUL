@@ -89,27 +89,27 @@ struct RouteEditorMap: View {
     // MARK: A new point
 
     /// Hold, then let go or keep pulling: a new point between its neighbours.
-    private func pulling(_ proxy: MapProxy) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35, maximumDistance: 14)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
-            .onChanged { value in
-                guard case let .second(true, held?) = value, !model.isWorking else { return }
-                if touch.held == nil {
-                    selection = nil
-                    onTouch()
-                    touch.lift(MapTouch.newPoint, from: proxy.place(at: held.startLocation))
-                }
-                touch.location = held.location
-            }
-            .onEnded { value in
+    private func pulling(_ proxy: MapProxy) -> MapHold {
+        MapHold(space: Self.space) { phase, start, location in
+            switch phase {
+            case .began:
+                guard !model.isWorking else { return }
+                selection = nil
+                onTouch()
+                touch.location = location
+                touch.lift(MapTouch.newPoint, from: proxy.place(at: start))
+            case .moved:
+                touch.location = location
+            case .ended, .cancelled:
+                guard touch.held == MapTouch.newPoint else { return }
                 let origin = touch.origin
                 touch.drop()
-                guard case let .second(true, held?) = value, !model.isWorking else { return }
                 // Without pulling, the point goes where the finger was.
-                let stayed = hypot(held.translation.width, held.translation.height) < 10
-                guard let goal = proxy.place(at: stayed ? held.location : MapTouch.tip(of: held.location)) else { return }
+                let stayed = hypot(location.x - start.x, location.y - start.y) < 10
+                guard phase == .ended, let goal = proxy.place(at: stayed ? location : MapTouch.tip(of: location)) else { return }
                 model.add(at: goal, grabbed: stayed ? nil : origin)
             }
+        }
     }
 
     // MARK: Camera
@@ -123,6 +123,37 @@ struct RouteEditorMap: View {
         let parts = model.step.changed.flatMap(\.points)
         if let change = MKMapRect.around(parts.map(\.mapPoint), margin: 0), let visible = touch.visible, visible.contains(change) { return }
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.6)) { position = Self.camera(for: model.route.path) }
+    }
+}
+
+/// A finger resting on the map. SwiftUI's own long press does not say where it is,
+/// so the new point could only show up once the finger moved.
+private struct MapHold: UIGestureRecognizerRepresentable {
+    enum Phase { case began, moved, ended, cancelled }
+    let space: String
+    let onChange: (Phase, _ start: CGPoint, _ location: CGPoint) -> Void
+
+    final class Coordinator { var start: CGPoint = .zero }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let hold = UILongPressGestureRecognizer()
+        hold.minimumPressDuration = 0.35
+        hold.allowableMovement = 14
+        return hold
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        let location = context.converter.location(in: .named(space))
+        switch recognizer.state {
+        case .began:
+            context.coordinator.start = location
+            onChange(.began, location, location)
+        case .changed: onChange(.moved, context.coordinator.start, location)
+        case .ended: onChange(.ended, context.coordinator.start, location)
+        case .cancelled, .failed: onChange(.cancelled, context.coordinator.start, location)
+        default: break
+        }
     }
 }
 
