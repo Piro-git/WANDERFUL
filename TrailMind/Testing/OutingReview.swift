@@ -9,18 +9,29 @@ struct OutingReview: View {
     @State private var planner = UITestLaunchComposition.resolve()?.planner ?? PlannerViewModel()
 
     static let screens: Set<String> = ["home-outing", "trips", "trips-empty", "outing", "outing-alone", "outing-new", "outing-add",
-                                       "outing-people", "outing-times", "outing-saved", "outing-thing", "outing-form"]
+                                       "outing-people", "outing-times", "outing-saved", "outing-thing", "outing-form",
+                                       "outing-shared", "outing-shared-people", "outing-share", "outing-share-signin", "outing-share-link",
+                                       "outing-join", "outing-join-signin", "outing-join-ended", "outing-offline"]
+    private let server = SharedOutingFixture()
 
     var body: some View {
         Group {
-            if let id, let outing = appModel.outings.outing(id) {
+            if id != nil, screen.hasPrefix("outing-join") {
+                AppShellView(planner: planner, startsOn: .saved).onAppear {
+                    appModel.sharedOutings?.followed = .init(token: screen == "outing-join-ended" ? "gone" : SharedOutingFixture.link)
+                }
+            } else if let id, let outing = appModel.outings.outing(id) {
                 switch screen {
                 case "outing-add": Color.clear.sheet(isPresented: .constant(true)) { AddToOutingSheet(route: ReviewRoutes.routes[2]) }
-                case "outing-people": Color.clear.sheet(isPresented: .constant(true)) { OutingPeopleSheet(id: id) }
+                case "outing-people", "outing-shared-people": Color.clear.sheet(isPresented: .constant(true)) { OutingPeopleSheet(id: id) }
                 case "outing-times": Color.clear.sheet(isPresented: .constant(true)) { OutingTimesSheet(outing: outing, tourID: outing.tours[0].id) }
                 case "outing-saved": Color.clear.sheet(isPresented: .constant(true)) { SavedTourPicker(outing: outing, day: 1) }
                 case "outing-thing": Color.clear.sheet(isPresented: .constant(true)) { OutingThingSheet(id: id) }
                 case "outing-form": Color.clear.sheet(isPresented: .constant(true)) { OutingFormSheet(outing: outing) }
+                case "outing-share", "outing-share-signin", "outing-share-link":
+                    Color.clear.sheet(isPresented: .constant(true)) {
+                        if let shared = appModel.sharedOutings { NavigationStack { OutingInvitePage(id: id, shared: shared) } }
+                    }
                 default: AppShellView(planner: planner, startsOn: screen == "home-outing" ? .plan : .saved)
                 }
             } else if screen == "trips-empty" {
@@ -58,8 +69,37 @@ struct OutingReview: View {
             outing.things[0].bringer = anna.id
             outing.things[1].bringer = tim.id
         }
+        if screen.hasPrefix("outing-share") || screen.hasPrefix("outing-join") || screen == "outing-offline" { await share(outing.id) }
         id = outing.id
-        if screen == "outing" || screen == "outing-alone" { appModel.outings.opening = outing.id }
+        if ["outing", "outing-alone", "outing-shared", "outing-offline"].contains(screen) { appModel.outings.opening = outing.id }
+    }
+
+    /// Mia follows the link of an outing that starts on this phone, or this phone gets the link.
+    private func share(_ id: UUID) async {
+        let joins = screen.hasPrefix("outing-join"), signedOut = screen.hasSuffix("signin")
+        let owner = person("me", appModel.outings, appModel.savedRoutes)
+        if screen != "outing-share", screen != "outing-share-signin" {
+            _ = try? await owner.share(id, as: "Kim")
+        }
+        if screen == "outing-shared" || screen == "outing-shared-people" {
+            let friend = person("mia", OutingsModel(store: MemoryOutingStore()), SavedRoutesModel(store: InMemorySavedRouteStore()))
+            _ = try? await friend.join(SharedOutingFixture.link, name: "Mia", as: nil)
+            await owner.sync(id)
+        }
+        if joins {
+            // The outing is on somebody else's phone.
+            appModel.outings.delete(id)
+            for route in ReviewRoutes.routes { await appModel.savedRoutes.remove(routeID: route.id) }
+        }
+        if screen == "outing-offline" { await server.fail(with: .offline) }
+        appModel.sharedOutings = joins || signedOut ? person(signedOut ? "" : "guest", appModel.outings, appModel.savedRoutes) : owner
+    }
+
+    private func person(_ token: String, _ outings: OutingsModel, _ routes: SavedRoutesModel) -> SharedOutingsModel {
+        let defaults = UserDefaults(suiteName: "wanderful.review.\(token)")!
+        defaults.removePersistentDomain(forName: "wanderful.review.\(token)")
+        return SharedOutingsModel(service: server, account: AccountStore(service: ReviewAccountService(), storage: SignedInFixture(token: token)),
+                                  authenticator: AppleAccountAuthenticator(), outings: outings, savedRoutes: routes, ownLook: { token == "mia" ? BuddyPreset.scout.look : .classic }, defaults: defaults)
     }
 }
 #endif

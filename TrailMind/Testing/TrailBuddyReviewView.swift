@@ -338,7 +338,7 @@ private struct ReviewAccountStorage: AccountSessionStoring {
     nonisolated func save(_ session: WanderfulAccountSession) throws {}
     nonisolated func clear() throws {}
 }
-private struct ReviewAccountService: AccountServicing {
+struct ReviewAccountService: AccountServicing {
     func signIn(_ credential: AppleAccountCredential) async throws -> WanderfulAccountSession { throw AccountServiceError.rejected }
     func signOut(session: WanderfulAccountSession) async throws { throw AccountServiceError.rejected }
     func deleteAccount(session: WanderfulAccountSession, reauthentication: AppleAccountCredential) async throws { throw AccountServiceError.rejected }

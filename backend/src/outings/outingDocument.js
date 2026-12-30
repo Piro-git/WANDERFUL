@@ -45,7 +45,7 @@ export function applyChanges(original, changes, { memberID, accounts, isOwner })
       case "tour.put": {
         const next = tour(change.tour, document.dayCount);
         const index = document.tours.findIndex(item => item.id === next.id);
-        if (index >= 0) document.tours[index] = { ...next, summary: next.summary ?? document.tours[index].summary, votes: document.tours[index].votes };
+        if (index >= 0) document.tours[index] = { ...next, summary: next.summary ?? document.tours[index].summary, votes: document.tours[index].votes, routeVersion: document.tours[index].routeVersion };
         else if (document.tours.length < OUTING_LIMITS.tours) document.tours.push(next);
         break;
       }
@@ -77,6 +77,12 @@ export function applyChanges(original, changes, { memberID, accounts, isOwner })
     }
   }
   return { document, removedAccounts: [...removedAccounts] };
+}
+
+/** The path of a tour is new, so every app fetches it again. */
+export function countRoute(document, id) {
+  const target = find(document.tours, id);
+  if (target) target.routeVersion += 1;
 }
 
 /** Takes somebody out, with every trace of what they said. */
@@ -152,7 +158,7 @@ function tour(input, dayCount) {
     id: uuid(input?.id), day: Math.min(whole(input.day, 0, OUTING_LIMITS.days - 1), dayCount - 1), isFixed: flag(input.isFixed),
     startMinutes: minutes(input.startMinutes), meetingMinutes: minutes(input.meetingMinutes),
     meetingPlace: input.meetingPlace == null ? null : text(input.meetingPlace, OUTING_LIMITS.place),
-    summary: summary(input.summary), votes: []
+    summary: summary(input.summary), votes: [], routeVersion: 0
   };
 }
 

@@ -118,10 +118,13 @@ private struct OutingThingCard: View {
     private var identifier: String { thing.kind?.rawValue ?? "own" }
 
     @ViewBuilder private var choices: some View {
-        Section(text("Who brings it?", "Wer bringt es mit?")) {
-            Button(text("I do", "Ich")) { assign(outing.ownID) }
-            ForEach(outing.members) { member in Button(member.name) { assign(member.id) } }
-            if thing.bringer != nil { Button(text("Still open", "Noch offen")) { assign(nil) } }
+        // Somebody with their own app takes or returns a job themselves.
+        if thing.bringer.map(outing.answersAlone) != true {
+            Section(text("Who brings it?", "Wer bringt es mit?")) {
+                Button(text("I do", "Ich")) { assign(outing.ownID) }
+                ForEach(outing.members.filter { !outing.answersAlone($0.id) }) { member in Button(member.name) { assign(member.id) } }
+                if thing.bringer != nil { Button(text("Still open", "Noch offen")) { assign(nil) } }
+            }
         }
         Button(text("Remove from the list", "Von der Liste nehmen"), systemImage: "trash", role: .destructive) {
             appModel.outings.change(outing.id) { $0.things.removeAll { $0.id == thing.id } }

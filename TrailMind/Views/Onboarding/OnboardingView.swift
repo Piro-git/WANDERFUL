@@ -846,7 +846,7 @@ struct OnboardingView: View {
                 OnboardingBenefitRow(
                     sketchIcon: .profileKey,
                     title: "Your profile stays on this iPhone",
-                    subtitle: "The account stores no routes or answers"
+                    subtitle: SharedOutingsModel.isAvailable ? "Only outings you share go to our server" : "The account stores no routes or answers"
                 )
                 OnboardingBenefitRow(
                     sketchIcon: .faceIdPass,

@@ -27,7 +27,7 @@ struct OutingSheetPage<Header: View, Content: View, Footer: View>: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollDismissesKeyboard(.interactively)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { footer.padding(.horizontal, 20).padding(.bottom, 8) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { footer }
             .background(theme.panel.ignoresSafeArea())
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -55,9 +55,15 @@ extension OutingSheetPage where Header == EmptyView, Footer == EmptyView {
     }
 }
 
-extension OutingSheetPage where Footer == EmptyView {
-    init(title: String, doneLabel: String, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
-        self.init(title: title, doneLabel: doneLabel, header: header, content: content, footer: { EmptyView() })
+extension View {
+    /// The main button at the bottom of a sheet. Content disappears behind it, not below it.
+    func sheetFooter() -> some View { modifier(SheetFooter()) }
+}
+
+private struct SheetFooter: ViewModifier {
+    @Environment(TrailTheme.self) private var theme
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 8).background { theme.panel.ignoresSafeArea() }
     }
 }
 
@@ -168,6 +174,7 @@ struct OutingFormSheet: View {
                 .buttonStyle(.sun)
                 .disabled(draft.cleanTitle.isEmpty)
                 .accessibilityIdentifier("outing.save")
+                .sheetFooter()
         }
         .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(outing == nil ? 540 : 420), .large])
     }
@@ -250,12 +257,14 @@ struct OutingTimesSheet: View {
             .background(theme.inset, in: .rect(cornerRadius: 24, style: .continuous))
             .environment(\.locale, languageController.language.locale)
             if meets {
-                Text(text("The meeting point stays on this iPhone unless you send the plan.", "Der Treffpunkt bleibt auf diesem iPhone, solange du den Plan nicht verschickst."))
+                Text(outing.sharing == nil
+                     ? text("The meeting point stays on this iPhone unless you send the plan.", "Der Treffpunkt bleibt auf diesem iPhone, solange du den Plan nicht verschickst.")
+                     : text("Everybody in the group sees the meeting point.", "Alle in der Gruppe sehen den Treffpunkt."))
                     .font(.footnote)
                     .foregroundStyle(theme.inkSecondary)
             }
         } footer: {
-            Button(text("Save", "Sichern"), action: save).buttonStyle(.sun).accessibilityIdentifier("outing.times.save")
+            Button(text("Save", "Sichern"), action: save).buttonStyle(.sun).accessibilityIdentifier("outing.times.save").sheetFooter()
         }
         .presentationDetents([.height(560), .large])
     }
@@ -274,7 +283,7 @@ struct OutingTimesSheet: View {
     }
 }
 
-/// Who comes along. Names stay on the phone; the plan can be sent as a message.
+/// Who comes along. Names stay on the phone until the person shares the outing; the plan can be sent as a message.
 struct OutingPeopleSheet: View {
     let id: UUID
     @Environment(AppModel.self) private var appModel
@@ -295,18 +304,23 @@ struct OutingPeopleSheet: View {
                     row(look: nil, name: text("You", "Du")) { EmptyView() }
                     ForEach(outing.members) { member in
                         Divider().padding(.leading, 76)
-                        row(look: member.look, name: member.name, onChange: { change(member) }) {
-                            Button { appModel.outings.change(id) { $0.remove(member: member.id) } } label: {
+                        let answersAlone = outing.answersAlone(member.id)
+                        row(look: member.look, name: member.name, detail: answersAlone ? text("Has the app", "Plant selbst mit") : nil,
+                            onChange: answersAlone ? nil : { change(member) }) {
+                            if !answersAlone || outing.sharing?.isOwner == true { Button { appModel.outings.change(id) { $0.remove(member: member.id) } } label: {
                                 Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(theme.inkSecondary).frame(width: 44, height: 44)
                             }
                             .accessibilityLabel(text("Remove \(member.name)", "\(member.name) entfernen"))
+                            }
                         }
                     }
                 }
                 .padding(.vertical, 4)
                 .background(theme.inset, in: .rect(cornerRadius: 26, style: .continuous))
                 .animation(.smooth(duration: 0.25), value: outing.members)
-                Text(outing.isTogether
+                Text(outing.sharing != nil
+                     ? text("Everybody in the group sees these names. You can vote for people without the app.", "Alle in der Gruppe sehen diese Namen. Für Leute ohne App kannst du mit abstimmen.")
+                     : outing.isTogether
                      ? text("Tap a Buddy to give it another look. Names stay on this iPhone.", "Tippe auf einen Buddy, um ihn umzuziehen. Namen bleiben auf diesem iPhone.")
                      : text("Names stay on this iPhone. Your friends don’t need the app.", "Namen bleiben auf diesem iPhone. Deine Freunde brauchen die App nicht."))
                     .font(.footnote)
@@ -317,8 +331,17 @@ struct OutingPeopleSheet: View {
                 .buttonStyle(.quietLip)
                 .accessibilityIdentifier("outing.send")
             }
+        } footer: {
+            if let shared = appModel.sharedOutings, let outing = appModel.outings.outing(id), !isWriting {
+                NavigationLink { OutingInvitePage(id: id, shared: shared) } label: {
+                    Text(outing.sharing == nil ? text("Plan together", "Zusammen planen") : text("Invite friends", "Freunde einladen"))
+                }
+                .buttonStyle(.sun)
+                .accessibilityIdentifier("outing.share")
+                .sheetFooter()
+            }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([appModel.sharedOutings == nil ? .medium : .fraction(0.7), .large])
     }
 
     private var addRow: some View {
@@ -345,7 +368,7 @@ struct OutingPeopleSheet: View {
         }
     }
 
-    private func row<Trailing: View>(look: BuddyLook?, name: String, onChange: (() -> Void)? = nil, @ViewBuilder trailing: () -> Trailing) -> some View {
+    private func row<Trailing: View>(look: BuddyLook?, name: String, detail: String? = nil, onChange: (() -> Void)? = nil, @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack(spacing: 14) {
             if let onChange {
                 Button(action: onChange) { BuddyAvatar(look: look, size: 48) }
@@ -355,7 +378,11 @@ struct OutingPeopleSheet: View {
             } else {
                 BuddyAvatar(look: look, size: 48)
             }
-            Text(name).font(.wanderfulRowTitle).foregroundStyle(theme.ink)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).font(.wanderfulRowTitle).foregroundStyle(theme.ink)
+                if let detail { Text(detail).font(.footnote).foregroundStyle(theme.inkSecondary) }
+            }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             trailing()
         }

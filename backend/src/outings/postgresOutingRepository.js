@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { applyChanges, coded, createDocument, invitationView, join, memberView, removeMember, uuid } from "./outingDocument.js";
+import { applyChanges, coded, countRoute, createDocument, invitationView, join, memberView, removeMember, uuid } from "./outingDocument.js";
 
 export const ROUTE_LIMIT_CHARACTERS = 1_200_000;
 const OUTINGS_PER_ACCOUNT = 40;
@@ -65,6 +65,7 @@ export class PostgresOutingRepository {
       if (gone.length) await client.query("DELETE FROM shared_outing_routes WHERE outing_id = $1 AND route_id = ANY($2::uuid[])", [outing.id, gone]);
       for (const [routeID, payload] of payloads) {
         if (!tours.has(routeID)) continue;
+        countRoute(document, routeID);
         await client.query(
           `INSERT INTO shared_outing_routes (outing_id, route_id, payload_ciphertext) VALUES ($1, $2, $3)
            ON CONFLICT (outing_id, route_id) DO UPDATE SET payload_ciphertext = EXCLUDED.payload_ciphertext`, [outing.id, routeID, this.protector.encrypt(payload)]);

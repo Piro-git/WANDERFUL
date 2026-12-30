@@ -76,11 +76,12 @@ enum TrailMindAboutContent {
         dataFlowItems(
             weather: TrailMindBackendConfiguration.routeWeatherEnabled(),
             subscriptions: SuperwallConfiguration.publicAPIKey() != nil,
-            account: WanderfulAccountAccess.isAvailable
+            account: WanderfulAccountAccess.isAvailable,
+            sharing: SharedOutingsModel.isAvailable
         )
     }
 
-    static func dataFlowItems(weather: Bool, subscriptions: Bool, account: Bool) -> [TrailMindAboutItem] {
+    static func dataFlowItems(weather: Bool, subscriptions: Bool, account: Bool, sharing: Bool = false) -> [TrailMindAboutItem] {
         allDataFlowItems.filter { item in
             switch item.id {
             case routeWeatherDataFlowID: weather
@@ -88,8 +89,24 @@ enum TrailMindAboutContent {
             case accountDataFlowID: account
             default: true
             }
-        }
+        }.map { item in sharing ? sharingDataFlowItems.first { $0.id == item.id } ?? item : item }
     }
+
+    /// What changes as soon as outings can be planned together.
+    static let sharingDataFlowItems = [
+        TrailMindAboutItem(
+            id: "about.data.outings",
+            title: "Outings",
+            detail: "Names, dates, meeting points, votes and who brings what are stored as a protected file on this device. Only when you plan an outing together does Wanderful's backend also store it, encrypted: title, dates, names, Buddies, tours with their starting points, meeting points, votes and who brings what. Everybody with the link can join and see this. You can turn the link off, stop sharing or leave at any time. An outing nobody has changed for 400 days is deleted from the server. Packing lists are not shared.",
+            symbol: "backpack.fill"
+        ),
+        TrailMindAboutItem(
+            id: accountDataFlowID,
+            title: "Your optional account",
+            detail: "If you sign in with Apple, Wanderful's backend stores a random account ID, a one-way hash of your Apple user ID and an encrypted Apple token that is used to end the connection when you delete the account. The app does not ask for your email address. Your Trail Profile, packing lists and routes stay on this iPhone, except for the tours in outings you share. Deleting the account takes you out of them; tours you added stay with the group without your name.",
+            symbol: "person.crop.circle"
+        )
+    ]
 
     static let subscriptionDataFlowID = "about.data.subscriptions"
     static let accountDataFlowID = "about.data.account"
@@ -177,10 +194,11 @@ enum TrailMindAboutContent {
         )
     ]
 
-    static var dataFlowFooter: String { dataFlowFooter(account: WanderfulAccountAccess.isAvailable) }
+    static var dataFlowFooter: String { dataFlowFooter(account: WanderfulAccountAccess.isAvailable, sharing: SharedOutingsModel.isAvailable) }
 
-    static func dataFlowFooter(account: Bool) -> String {
-        account
+    static func dataFlowFooter(account: Bool, sharing: Bool = false) -> String {
+        if sharing { return "An account is optional. Wanderful has no advertising." }
+        return account
             ? "An account is optional. Wanderful has no cloud sync or advertising."
             : "Wanderful has no user accounts, cloud sync or advertising."
     }

@@ -154,7 +154,7 @@ contract_is_valid() {
     (.environment.name == "production") and
     (.environment.app_attest_info_key == "TRAILMIND_APP_ATTEST_ENVIRONMENT") and
     (.environment.app_attest_environment == "production") and
-    (.feature_flags | type == "object" and length == 13) and
+    (.feature_flags | type == "object" and length == 14) and
     (.feature_flags | keys | sort) == ([
       "DIRECT_GRAPHHOPPER_ENABLED",
       "INSECURE_LOCAL_BACKEND_AUTH_ENABLED",
@@ -168,7 +168,8 @@ contract_is_valid() {
       "MONETIZATION_ENABLED",
       "ROUTE_WEATHER_ENABLED",
       "WANDERFUL_ACCOUNT_ENABLED",
-      "WANDERFUL_APPLE_SIGN_IN_ENABLED"
+      "WANDERFUL_APPLE_SIGN_IN_ENABLED",
+      "WANDERFUL_SHARED_OUTINGS_ENABLED"
     ] | sort) and
     (.feature_flags | all(to_entries[];
       .value == (if (.key == "REMOTE_INTENT_ENABLED" or .key == "RESEARCH_GUIDED_PLANNING_ENABLED" or

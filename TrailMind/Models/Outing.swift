@@ -91,6 +91,8 @@ nonisolated struct Outing: Codable, Identifiable, Hashable, Sendable {
     var members: [OutingMember] = []
     var tours: [OutingTour] = []
     var things: [OutingThing] = []
+    /// Set while friends plan along with their own app.
+    var sharing: OutingSharing?
     let createdAt: Date
     var updatedAt: Date
 

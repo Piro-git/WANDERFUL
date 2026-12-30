@@ -21,20 +21,25 @@ extension AppModel {
     /// A route that is no longer saved leaves its outing as well.
     func removeSaved(_ id: UUID) async {
         await savedRoutes.remove(routeID: id)
-        if savedRoute(id) == nil { outings.remove(route: id) }
+        if savedRoute(id) == nil { takeOut(id) }
+    }
+
+    /// In a shared outing the tour belongs to everybody. It stays there, and the route comes back with the next look.
+    private func takeOut(_ route: UUID) {
+        if outings.outing(with: route)?.sharing == nil { outings.remove(route: route) }
     }
 
     func toggleSaved(_ route: TrailRoute) async {
         let wasSaved = savedRoutes.isSaved(route)
         await savedRoutes.toggle(route)
-        if wasSaved, !savedRoutes.isSaved(route) { outings.remove(route: route.id) }
+        if wasSaved, !savedRoutes.isSaved(route) { takeOut(route.id) }
     }
 
     func removeAllSaved() async {
         let ids = savedRoutes.snapshots.map(\.id)
         await savedRoutes.removeAll()
         guard savedRoutes.snapshots.isEmpty else { return }
-        ids.forEach(outings.remove)
+        ids.forEach(takeOut)
     }
 
     // MARK: Packing

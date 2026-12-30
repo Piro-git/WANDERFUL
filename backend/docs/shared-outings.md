@@ -18,7 +18,7 @@ All are `POST` with a JSON body. Everything except `preview` needs `Authorizatio
 | `join` | `token`, `name`, `look`, `guest` | the outing |
 | `leave`, `delete` | `id` | – |
 
-The app compares its outing with the last state it got from the service and sends the difference, so changes made without a connection arrive later. A change that comes too late or that a person may not make is skipped; the answer always carries the state that counts. Rules live in `src/outings/outingDocument.js`.
+The app compares its outing with the last state it got from the service and sends the difference, so changes made without a connection arrive later. A tour that is new travels with its packed route in `routes`; sending the route of a known tour again replaces it and raises its `routeVersion`, so the other apps fetch it. A change that comes too late or that a person may not make is skipped; the answer always carries the state that counts. Rules live in `src/outings/outingDocument.js`.
 
 ## Who may do what
 

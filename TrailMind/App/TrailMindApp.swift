@@ -69,6 +69,15 @@ struct TrailMindApp: App {
         #else
         _buddyLook = State(initialValue: BuddyLookStore())
         #endif
+        let look = _buddyLook.wrappedValue
+        #if DEBUG && targetEnvironment(simulator)
+        let offersSharing = uiTestComposition == nil
+        #else
+        let offersSharing = true
+        #endif
+        if offersSharing {
+            resolvedAppModel.sharedOutings = SharedOutingsModel.make(outings: resolvedAppModel.outings, savedRoutes: resolvedAppModel.savedRoutes) { look.look }
+        }
         #if DEBUG && targetEnvironment(simulator)
         _premiumAccess = State(
             initialValue: uiTestComposition?.premiumAccess ??
@@ -132,6 +141,8 @@ struct TrailMindApp: App {
             }
             #endif
             .tint(theme.forestBright)
+            // A friend's link waits until onboarding is done.
+            .onOpenURL { url in _ = appModel.sharedOutings?.open(url) }
             #if DEBUG && (WANDERFUL_PRIVATE_OWNER || WANDERFUL_PRIVATE_RESEARCH_OWNER)
             .task {
                 await exportOwnerPublicKeyIfRequested()
@@ -303,6 +314,7 @@ struct AppShellView: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
     @Environment(AppModel.self) private var appModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: AppTab
     @AppStorage(OnlinePlanningConsent.storageKey) private var onlinePlanningConsentVersion = 0
     private let planner: PlannerViewModel
@@ -329,6 +341,10 @@ struct AppShellView: View {
         }
         .tint(theme.meadowText)
         .onAppear { appModel.outings.loadIfNeeded() }
+        .task(id: scenePhase == .active) { if scenePhase == .active { await appModel.sharedOutings?.refresh() } }
+        .sheet(item: Binding(get: { appModel.sharedOutings?.followed }, set: { appModel.sharedOutings?.followed = $0 })) { followed in
+            if let shared = appModel.sharedOutings { JoinOutingSheet(link: followed.token, shared: shared) }
+        }
         // An outing asks for a tour on the Plan tab; the finished tour leads back to it.
         .onChange(of: appModel.outings.target) { _, target in if target != nil { selectedTab = .plan } }
         .onChange(of: appModel.outings.opening) { _, outing in if outing != nil { selectedTab = .saved } }

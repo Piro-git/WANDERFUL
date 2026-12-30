@@ -111,3 +111,23 @@ test("the endpoint needs a session for everything but the invitation preview", a
   assert.equal((await ask("leave", { id: "gone" })).statusCode, 404);
   for (const action of ["", "toString", "list/x"]) assert.equal((await ask(action)).statusCode, 404, action);
 });
+
+/** The same request is part of the app's tests (`TrailMindTests/SharedOutingTests.swift`). */
+test("what the app sends is what the rules understand", () => {
+  const [route, pot] = ["AAAAAAAA-1111-4111-8111-111111111111", "CCCCCCCC-3333-4333-8333-333333333333"];
+  const member = me.toUpperCase();
+  const document = as(me, group(), [
+    { type: "details", title: "Harz", firstDay: "2027-05-08", dayCount: 2 },
+    { type: "member.put", member: { id: "BBBBBBBB-2222-4222-8222-222222222222", name: "Ben", look: { color: "meadow", outfit: "neckerchief", companion: "bird" } } },
+    { type: "tour.put", tour: { id: route, day: 1, isFixed: false, startMinutes: 600, meetingPlace: "Marktplatz", summary } },
+    { type: "vote", tour: route, member, on: true },
+    { type: "thing.put", thing: { id: pot, kind: "pot" } },
+    { type: "bring", thing: pot, member },
+    { type: "bring", thing: pot }
+  ]);
+  assert.deepEqual(document.tours.map(({ summary, ...item }) => item), [{
+    id: route.toLowerCase(), day: 1, isFixed: false, startMinutes: 600, meetingMinutes: null, meetingPlace: "Marktplatz", votes: [me], routeVersion: 0
+  }]);
+  assert.deepEqual(document.things.at(-1), { id: pot.toLowerCase(), kind: "pot", label: null, bringer: null });
+  assert.deepEqual(document.members.at(-1).look, { color: "meadow", headwear: null, outfit: "neckerchief", companion: "bird" });
+});

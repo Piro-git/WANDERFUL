@@ -8,6 +8,8 @@ final class AppModel {
 
     let savedRoutes: SavedRoutesModel
     let outings: OutingsModel
+    /// Only in builds that offer accounts and shared outings.
+    var sharedOutings: SharedOutingsModel?
     private let preferencesStore: UserPreferencesStore?
     private let hikingProfileStore: (any HikingPreferenceProfileStoreV1)?
     private var hasStartedHikingProfileLoad = false

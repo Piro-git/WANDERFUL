@@ -38,6 +38,8 @@ final class AccountAccessCache {
         })
     }
 
+    static func baseURL(bundle: Bundle = .main) -> URL? { backend(bundle: bundle)?.configuredValue?.baseURL }
+
     private static func backend(bundle: Bundle) -> WanderfulServiceConfiguration<WanderfulBackendConfiguration>? {
         #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
         // The personal phone build is a local lane, whose ordinary backend is loopback only.

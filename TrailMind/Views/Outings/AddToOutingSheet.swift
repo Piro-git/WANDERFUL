@@ -59,6 +59,7 @@ struct AddToOutingSheet: View {
                     .accessibilityIdentifier("outing.takeOut")
                 }
             }
+            .sheetFooter()
         }
         .presentationDetents([.fraction(0.66), .large])
         .onAppear(perform: prepare)

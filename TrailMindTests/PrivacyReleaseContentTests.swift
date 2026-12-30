@@ -411,18 +411,33 @@ final class PrivacyReleaseContentTests: XCTestCase {
         let german = try XCTUnwrap(Bundle(path: path))
         let items = TrailMindAboutContent.currentCapabilityItems
             + TrailMindAboutContent.allDataFlowItems
+            + TrailMindAboutContent.sharingDataFlowItems
             + TrailMindAboutContent.planningBoundaryItems
             + TrailMindAboutContent.privacyControlItems
             + TrailMindAboutContent.helpItems
             + [TrailMindAboutContent.mapDisplayItem]
         let keys = items.flatMap { [$0.title, $0.detail] }
             + TrailMindAboutContent.credits.flatMap { [$0.title, $0.detail] }
-            + [TrailMindAboutContent.dataFlowFooter(account: false), TrailMindAboutContent.dataFlowFooter(account: true)]
+            + [TrailMindAboutContent.dataFlowFooter(account: false), TrailMindAboutContent.dataFlowFooter(account: true),
+               TrailMindAboutContent.dataFlowFooter(account: true, sharing: true)]
 
         for key in keys {
             let translated = german.localizedString(forKey: key, value: nil, table: nil)
             XCTAssertNotEqual(translated, key, "Missing German for About copy: \(key)")
         }
+    }
+
+    func testSharedOutingsAreOnlyDescribedInBuildsThatOfferThem() throws {
+        func detail(_ id: String, sharing: Bool) throws -> String {
+            try XCTUnwrap(TrailMindAboutContent.dataFlowItems(weather: false, subscriptions: false, account: true, sharing: sharing).first { $0.id == id }).detail
+        }
+        XCTAssertTrue(try detail("about.data.outings", sharing: false).contains("does not send them anywhere"))
+        let shared = try detail("about.data.outings", sharing: true)
+        XCTAssertFalse(shared.contains("does not send them anywhere"))
+        for word in ["names", "starting points", "meeting points", "votes", "encrypted", "400 days"] { XCTAssertTrue(shared.contains(word), word) }
+        XCTAssertTrue(try detail(TrailMindAboutContent.accountDataFlowID, sharing: true).contains("except for the tours in outings you share"))
+        XCTAssertFalse(TrailMindAboutContent.dataFlowFooter(account: true, sharing: true).contains("no cloud sync"))
+        XCTAssertFalse(SharedOutingsModel.isAvailable, "Sharing ships switched off.")
     }
 
     private func dataFlowDetail(id: String) throws -> String {

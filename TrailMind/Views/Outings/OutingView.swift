@@ -11,6 +11,9 @@ struct OutingView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sheet: Sheet?
     @State private var asksToDelete = false
+    @State private var asksToStop = false
+    @State private var problem: String?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var cheer = 0
     @State private var ready: TrailRoute?
 
@@ -45,7 +48,13 @@ struct OutingView: View {
             cheer += 1
         }
         .sensoryFeedback(.success, trigger: cheer)
+        // Friends may be changing it right now.
+        .task(id: [scenePhase == .active, isShared]) {
+            if scenePhase == .active, isShared { await appModel.sharedOutings?.follow(id) }
+        }
     }
+
+    private var isShared: Bool { appModel.outings.outing(id)?.sharing != nil }
 
     private func page(_ outing: Outing) -> some View {
         let words = OutingWords(language: language)
@@ -65,6 +74,7 @@ struct OutingView: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 6)
+                    if let shared = appModel.sharedOutings { OutingSharingNotice(id: id, shared: shared) }
                     OutingDays(outing: outing, words: words, onTimes: { sheet = .times($0) }, onPrepare: { ready = $0 },
                                onPlan: { plan(outing, day: $0) }, onSaved: { sheet = .saved(day: $0) })
                     let row = isLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
@@ -93,6 +103,7 @@ struct OutingView: View {
             }
         }
         .scrollIndicators(.hidden)
+        .refreshesOutings(isShared ? appModel.sharedOutings : nil, id)
         .clearsHeroEdge()
         .ignoresSafeArea(edges: .top)
         .background { theme.meadowPage.ignoresSafeArea() }
@@ -113,10 +124,40 @@ struct OutingView: View {
                 if let start { appModel.outings.setStart(start, of: route.id) }
             }), days: appModel.outings.days(of: route.id))
         }
-        .confirmationDialog(text("Delete “\(outing.title)”?", "„\(outing.title)“ löschen?"), isPresented: $asksToDelete, titleVisibility: .visible) {
-            Button(text("Delete outing", "Ausflug löschen"), role: .destructive) { appModel.outings.delete(id) }
+        .confirmationDialog(leaves(outing) ? text("Leave “\(outing.title)”?", "„\(outing.title)“ verlassen?") : text("Delete “\(outing.title)”?", "„\(outing.title)“ löschen?"),
+                            isPresented: $asksToDelete, titleVisibility: .visible) {
+            Button(leaves(outing) ? text("Leave outing", "Ausflug verlassen") : text("Delete outing", "Ausflug löschen"), role: .destructive) { remove(outing) }
         } message: {
-            Text(text("The tours stay saved.", "Die Touren bleiben gespeichert."))
+            Text(leaves(outing) ? text("Your votes go with you. The tours stay saved.", "Deine Stimmen gehen mit. Die Touren bleiben gespeichert.")
+                 : outing.sharing != nil ? text("Sharing ends and the others keep a copy. The tours stay saved.", "Das Teilen endet, die anderen behalten eine Kopie. Die Touren bleiben gespeichert.")
+                 : text("The tours stay saved.", "Die Touren bleiben gespeichert."))
+        }
+        .confirmationDialog(text("Stop sharing?", "Nicht mehr teilen?"), isPresented: $asksToStop, titleVisibility: .visible) {
+            Button(text("Stop sharing", "Teilen beenden"), role: .destructive) { together { try await $0.stop(id) } }
+        } message: {
+            Text(text("Everybody keeps their own copy. Changes are no longer passed on.", "Alle behalten eine eigene Kopie. Änderungen kommen nicht mehr bei den anderen an."))
+        }
+        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("OK") {} }
+    }
+
+    /// In somebody else's outing there is nothing to delete, only to leave.
+    private func leaves(_ outing: Outing) -> Bool { outing.sharing?.isOwner == false }
+
+    private func remove(_ outing: Outing) {
+        guard let sharing = outing.sharing, appModel.sharedOutings != nil else { appModel.outings.delete(id); return }
+        together { shared in
+            if sharing.isOwner {
+                try await shared.stop(id)
+                shared.dismissNotice(for: id)
+                appModel.outings.delete(id)
+            } else { try await shared.leave(id) }
+        }
+    }
+
+    private func together(_ action: @escaping (SharedOutingsModel) async throws -> Void) {
+        guard let shared = appModel.sharedOutings else { return }
+        Task {
+            do { try await action(shared) } catch { problem = OutingShareWords(language: language).message(for: error) }
         }
     }
 
@@ -137,7 +178,13 @@ struct OutingView: View {
             Menu {
                 Button(text("Name and date", "Name und Termin"), systemImage: "calendar") { sheet = .edit }
                 ShareLink(item: message(outing, words: words)) { Label(text("Send the plan", "Plan verschicken"), systemImage: "square.and.arrow.up") }
-                Button(text("Delete outing", "Ausflug löschen"), systemImage: "trash", role: .destructive) { asksToDelete = true }
+                if outing.sharing?.isOwner == true, appModel.sharedOutings != nil {
+                    Button(text("Stop sharing", "Teilen beenden"), systemImage: "person.2.slash") { asksToStop = true }
+                        .accessibilityIdentifier("outing.stopSharing")
+                }
+                Button(leaves(outing) ? text("Leave outing", "Ausflug verlassen") : text("Delete outing", "Ausflug löschen"),
+                       systemImage: leaves(outing) ? "rectangle.portrait.and.arrow.right" : "trash", role: .destructive) { asksToDelete = true }
+                    .accessibilityIdentifier("outing.delete")
             } label: {
                 Image(systemName: "ellipsis")
             }

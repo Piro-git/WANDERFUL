@@ -24,6 +24,9 @@ final class OutingsModel {
         let id = UUID()
     }
 
+    /// Tells the shared outings that something here still has to be sent.
+    @ObservationIgnored var onChange: ((UUID) -> Void)?
+
     private let store: any OutingStoring
     private let packing: PreparationStore
     private var hasLoaded = false
@@ -91,6 +94,19 @@ final class OutingsModel {
         guard outing != outings[index] else { return }
         outing.updatedAt = .now
         outings[index] = outing
+        persist()
+        if outing.sharing != nil { onChange?(id) }
+    }
+
+    /// Takes over what came from friends. Nothing is sent back because of it.
+    func take(_ outing: Outing) {
+        guard !isBlocked else { return }
+        if let index = outings.firstIndex(where: { $0.id == outing.id }) {
+            guard outings[index] != outing else { return }
+            outings[index] = outing
+        } else {
+            outings.append(outing)
+        }
         persist()
     }
 

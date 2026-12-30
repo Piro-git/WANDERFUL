@@ -178,12 +178,20 @@ private struct OutingTourCard: View {
                     .monospacedDigit()
                     .foregroundStyle(theme.inkSecondary)
             } else {
-                Text(text("This tour is no longer saved", "Diese Tour ist nicht mehr gespeichert"))
+                Text(missing)
                     .font(.wanderfulRowTitle)
                     .foregroundStyle(theme.ink)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Tours of friends arrive a moment after their card.
+    private var missing: String {
+        guard outing.sharing != nil else { return text("This tour is no longer saved", "Diese Tour ist nicht mehr gespeichert") }
+        return appModel.sharedOutings?.unreadableRoutes.contains(tour.id) == true
+            ? text("This tour can’t be opened here. Update the app.", "Diese Tour lässt sich hier nicht öffnen. Aktualisiere die App.")
+            : text("Tour is on its way …", "Tour wird geladen …")
     }
 
     @ViewBuilder private var surface: some View {
@@ -234,13 +242,15 @@ private struct OutingTourCard: View {
             if outing.isTogether {
                 Button(tour.isFixed ? text("Open again", "Wieder offen lassen") : text("Settle on this tour", "Tour festlegen"),
                        systemImage: tour.isFixed ? "questionmark.circle" : "checkmark.circle") { change { $0.isFixed.toggle() } }
-                Menu(text("Who’s in?", "Wer ist dabei?"), systemImage: "person.2") {
-                    ForEach(outing.members) { member in
+                // People with their own app vote for themselves.
+                let guests = outing.members.filter { !outing.answersAlone($0.id) }
+                if !guests.isEmpty { Menu(text("Who’s in?", "Wer ist dabei?"), systemImage: "person.2") {
+                    ForEach(guests) { member in
                         Toggle(member.name, isOn: Binding(
                             get: { tour.votes.contains(member.id) },
                             set: { _ in appModel.outings.change(outing.id) { $0.toggleVote(for: tour.id, by: member.id) } }))
                     }
-                }
+                } }
             }
             Button(text("Day, start and meeting point", "Tag, Start und Treffpunkt"), systemImage: "clock") { onTimes(tour.id) }
             Button(text("Take out of the outing", "Aus dem Ausflug nehmen"), systemImage: "minus.circle", role: .destructive) {

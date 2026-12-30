@@ -281,7 +281,12 @@ struct RouteDetailView: View {
                     version += 1
                     adjusting = nil
                     onChange?(route)
-                    if appModel.savedRoutes.isSaved(route) { Task { await appModel.savedRoutes.updateSaved(route) } }
+                    if appModel.savedRoutes.isSaved(route) {
+                        Task {
+                            await appModel.savedRoutes.updateSaved(route)
+                            appModel.sharedOutings?.routeAdjusted(route.id)
+                        }
+                    }
                 } onClose: { adjusting = nil }
             }
     }

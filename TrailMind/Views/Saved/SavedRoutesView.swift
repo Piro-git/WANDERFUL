@@ -76,6 +76,7 @@ struct SavedRoutesView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            .refreshesOutings(appModel.sharedOutings)
             .clearsHeroEdge()
             .ignoresSafeArea(edges: .top)
             .background { theme.meadowPage.ignoresSafeArea() }

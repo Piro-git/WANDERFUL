@@ -91,6 +91,14 @@ test("real PostgreSQL shared outings: people, changes, invitation, leaving and a
     state = await outings.sync(mia, { id });
     assert.deepEqual([...state.tours[0].votes].sort(), [me, joined.me].sort());
     assert.equal(await outings.route(mia, { id, routeID: route }), "Um91dGU=");
+    // Somebody adjusts the tour: the others see that there is a new path, and votes stay.
+    const version = state => state.tours[0].routeVersion;
+    const known = await outings.sync(mia, { id });
+    const adjusted = await outings.sync(mia, { id, changes: [put], routes: { [route]: "TmV1" } });
+    assert.equal(version(adjusted), version(known) + 1);
+    assert.deepEqual(adjusted.tours[0].votes, known.tours[0].votes);
+    assert.equal(await outings.route(kim, { id, routeID: route }), "TmV1");
+    assert.equal(version(await outings.sync(kim, { id, changes: [put] })), version(adjusted));
     assert.equal((await outings.list(mia))[0].isOwner, false);
 
     // Only the owner ends or renews the link.
