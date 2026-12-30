@@ -9,6 +9,7 @@ struct AddToOutingSheet: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Nil stands for a new outing.
     @State private var choice: UUID?
     @State private var day = 0
@@ -18,13 +19,14 @@ struct AddToOutingSheet: View {
     @State private var failed = false
 
     private var language: AppLanguage { languageController.language }
+    private var isLargeText: Bool { dynamicTypeSize.isAccessibilitySize }
     private func text(_ english: String, _ german: String) -> String { language == .german ? german : english }
     private var current: Outing? { appModel.outings.outing(with: route.id) }
 
     var body: some View {
         let words = OutingWords(language: language)
         let outings = appModel.outings.upcoming()
-        OutingSheetPage(title: text("Add to an outing", "In einen Ausflug"), doneLabel: "", closes: true) {
+        OutingSheetPage(title: text("Add to a trip", "In einen Ausflug"), doneLabel: "", closes: true) {
             if !outings.isEmpty {
                 VStack(spacing: 8) {
                     ForEach(outings) { outing in option(outing, words: words) }
@@ -61,7 +63,7 @@ struct AddToOutingSheet: View {
             }
             .sheetFooter()
         }
-        .presentationDetents([.fraction(0.66), .large])
+        .roomyDetents([.fraction(0.66), .large])
         .onAppear(perform: prepare)
     }
 
@@ -71,27 +73,29 @@ struct AddToOutingSheet: View {
     }
 
     private var actionTitle: String {
-        if isUnchanged { return text("Open outing", "Ausflug öffnen") }
+        if isUnchanged { return text("Open trip", "Ausflug öffnen") }
         return choice == nil ? text("Create and add", "Anlegen und hinzufügen") : text("Add tour", "Tour hinzufügen")
     }
 
     private func option(_ outing: Outing, words: OutingWords) -> some View {
         let isOn = choice == outing.id
+        let layout = isLargeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
         return Button {
             choice = outing.id
             day = suggestedDay(in: outing)
         } label: {
-            HStack(spacing: 12) {
+            layout {
                 BuddyHeads(heads: outing.heads, size: 38, ring: isOn ? theme.token : theme.panel)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(outing.title).font(.wanderfulRowTitle)
                     Text(words.dates(of: outing)).font(.subheadline).opacity(0.8)
                 }
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if isOn { Image(systemName: "checkmark").font(.body.weight(.bold)) }
             }
             .padding(.horizontal, 14)
+            .padding(.vertical, isLargeText ? 14 : 0)
             .frame(minHeight: 64)
         }
         .buttonStyle(LipTileStyle(isOn: isOn, cornerRadius: 24))
@@ -104,7 +108,7 @@ struct AddToOutingSheet: View {
         Button { choice = nil } label: {
             HStack(spacing: 12) {
                 Image(systemName: "plus").font(.body.weight(.bold)).foregroundStyle(theme.onToken).frame(width: 43, height: 43).background(theme.token, in: Circle())
-                Text(text("New outing", "Neuer Ausflug")).font(.wanderfulRowTitle)
+                Text(text("New trip", "Neuer Ausflug")).font(.wanderfulRowTitle)
                 Spacer(minLength: 0)
                 if choice == nil { Image(systemName: "checkmark").font(.body.weight(.bold)) }
             }
@@ -119,7 +123,7 @@ struct AddToOutingSheet: View {
     private func dayPicker(_ outing: Outing, words: OutingWords) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(text("Which day?", "An welchem Tag?")).font(.wanderfulCardTitle).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: isLargeText ? 220 : 104), spacing: 8)], spacing: 8) {
                 ForEach(0..<outing.dayCount, id: \.self) { index in
                     Button { day = index } label: {
                         Text(words.dayName(index, of: outing)).font(.system(.subheadline, design: .rounded, weight: .bold))

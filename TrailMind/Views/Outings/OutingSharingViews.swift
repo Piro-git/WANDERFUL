@@ -141,7 +141,7 @@ struct OutingInvitePage: View {
         VStack(alignment: .leading, spacing: 14) {
             fact("person.2.fill", text("Everybody with the link can join. They see names, tours with their starting points and meeting points.",
                                        "Wer den Link hat, kann beitreten und sieht Namen, Touren mit Startpunkt und Treffpunkte."))
-            fact("lock.fill", text("The outing is stored encrypted on Wanderful’s server so everybody sees the same plan.",
+            fact("lock.fill", text("The trip is stored encrypted on Wanderful’s server so everybody sees the same plan.",
                                    "Der Ausflug liegt dafür verschlüsselt auf dem Server von Wanderful, damit alle denselben Plan sehen."))
             fact("iphone", text("Your packing list and your other tours stay on this iPhone.", "Deine Packliste und deine anderen Touren bleiben auf diesem iPhone."))
         }
@@ -162,7 +162,7 @@ struct OutingInvitePage: View {
         Text(link != nil
              ? text("The link works for 30 days. Whoever opens it can join with the Wanderful app.", "Der Link gilt 30 Tage. Wer ihn öffnet, kann mit der Wanderful-App mitplanen.")
              : sharing.isOwner ? text("Friends who are already in stay in.", "Wer schon dabei ist, bleibt dabei.")
-             : text("Only the person who shared this outing can make a new link.", "Einen neuen Link kann nur die Person machen, die den Ausflug teilt."))
+             : text("Only the person who shared this trip can make a new link.", "Einen neuen Link kann nur die Person machen, die den Ausflug teilt."))
             .foregroundStyle(theme.inkSecondary)
         if sharing.isOwner, link != nil {
             VStack(spacing: 0) {
@@ -203,7 +203,7 @@ struct OutingInvitePage: View {
                 .buttonStyle(.sun)
                 .accessibilityIdentifier("outing.share.send")
             } else if needsAccount == true {
-                Text(text("Planning together needs a free account, so your friends find the same outing.",
+                Text(text("Planning together needs a free account, so your friends find the same trip.",
                           "Zusammen planen geht mit einem kostenlosen Konto, damit alle denselben Ausflug finden."))
                     .font(.footnote).foregroundStyle(theme.inkSecondary).multilineTextAlignment(.center)
                 OutingSignIn(shared: shared) {
@@ -287,7 +287,7 @@ struct OutingSharingNotice: View {
                 .padding(24)
                 .frame(maxHeight: .infinity)
                 .background(theme.panel.ignoresSafeArea())
-                .presentationDetents([.height(360), .large])
+                .roomyDetents([.height(360), .large])
             }
         }
     }
@@ -310,7 +310,7 @@ struct OutingSharingNotice: View {
         case .signedOut: text("Sign in to see what the others changed.", "Melde dich an, um zu sehen, was die anderen geändert haben.")
         case .offline: text("No connection. Your changes will be sent later.", "Keine Verbindung. Deine Änderungen kommen später an.")
         case .notSaved: text("The others don’t have your changes yet.", "Deine Änderungen sind noch nicht bei den anderen.")
-        case .ended: text("This outing is no longer shared. This is your own copy.", "Dieser Ausflug wird nicht mehr geteilt. Das hier ist deine eigene Kopie.")
+        case .ended: text("This trip is no longer shared. This is your own copy.", "Dieser Ausflug wird nicht mehr geteilt. Das hier ist deine eigene Kopie.")
         }
     }
 }

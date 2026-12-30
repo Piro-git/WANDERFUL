@@ -8,6 +8,7 @@ struct RouteComparisonMap: View {
     let photos: [String: UIImage]
 
     @Environment(TrailTheme.self) private var theme
+    @Environment(BuddyLookStore.self) private var buddyLook: BuddyLookStore?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.buddyMovesFreely) private var movesFreely
     @State private var position: MapCameraPosition = .automatic
@@ -27,19 +28,21 @@ struct RouteComparisonMap: View {
                 if let selected {
                     let points = line(selected)
                     RouteLine(points: points, color: theme.selection)
+                    // MapKit can measure a marker before the map has handed its environment down.
+                    // Every marker therefore brings its own, or the app stops there.
                     ForEach(RouteMapStop.stops(on: selected)) { stop in
                         Annotation(stop.name, coordinate: stop.coordinate.mapPoint, anchor: .center) {
-                            StopMapMarker(category: category(stop.id, in: selected), photo: photos[stop.id])
+                            StopMapMarker(category: category(stop.id, in: selected), photo: photos[stop.id]).environment(theme)
                         }
                     }
                     if selected.routeType != .loop, let end = points.last {
                         Annotation("", coordinate: end, anchor: .center) {
-                            StopMapMarker(category: WaypointKind.finish.rawValue, tint: theme.selection)
+                            StopMapMarker(category: WaypointKind.finish.rawValue, tint: theme.selection).environment(theme)
                         }
                     }
                     if let start = points.first {
                         Annotation("", coordinate: start, anchor: .center) {
-                            BuddyMapMarker().opacity(run == nil ? 1 : 0)
+                            BuddyMapMarker().opacity(run == nil ? 1 : 0).environment(theme).environment(buddyLook)
                         }
                     }
                 }

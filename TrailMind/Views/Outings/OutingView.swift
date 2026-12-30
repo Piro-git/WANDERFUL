@@ -126,7 +126,7 @@ struct OutingView: View {
         }
         .confirmationDialog(leaves(outing) ? text("Leave “\(outing.title)”?", "„\(outing.title)“ verlassen?") : text("Delete “\(outing.title)”?", "„\(outing.title)“ löschen?"),
                             isPresented: $asksToDelete, titleVisibility: .visible) {
-            Button(leaves(outing) ? text("Leave outing", "Ausflug verlassen") : text("Delete outing", "Ausflug löschen"), role: .destructive) { remove(outing) }
+            Button(leaves(outing) ? text("Leave trip", "Ausflug verlassen") : text("Delete trip", "Ausflug löschen"), role: .destructive) { remove(outing) }
         } message: {
             Text(leaves(outing) ? text("Your votes go with you. The tours stay saved.", "Deine Stimmen gehen mit. Die Touren bleiben gespeichert.")
                  : outing.sharing != nil ? text("Sharing ends and the others keep a copy. The tours stay saved.", "Das Teilen endet, die anderen behalten eine Kopie. Die Touren bleiben gespeichert.")
@@ -182,7 +182,7 @@ struct OutingView: View {
                     Button(text("Stop sharing", "Teilen beenden"), systemImage: "person.2.slash") { asksToStop = true }
                         .accessibilityIdentifier("outing.stopSharing")
                 }
-                Button(leaves(outing) ? text("Leave outing", "Ausflug verlassen") : text("Delete outing", "Ausflug löschen"),
+                Button(leaves(outing) ? text("Leave trip", "Ausflug verlassen") : text("Delete trip", "Ausflug löschen"),
                        systemImage: leaves(outing) ? "rectangle.portrait.and.arrow.right" : "trash", role: .destructive) { asksToDelete = true }
                     .accessibilityIdentifier("outing.delete")
             } label: {

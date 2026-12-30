@@ -1,0 +1,56 @@
+# Planen, Anpassen, Ausflüge und eigener Buddy: Umsetzung
+
+- Branch: `codex/planning-ux-build`
+- Status: fertig gebaut, als Entwurf zur Abnahme. Nicht in `main`, nichts veröffentlicht, keine Datenbank geändert.
+- Zuletzt bearbeitet: lokal
+- Ziel: Der freigegebene Entwurf aus [planning-ux.md](planning-ux.md) und der neue Buddy aus [mascot-refresh.md](mascot-refresh.md) sind die echten Bildschirme der App.
+
+Der Branch baut auf Ständen auf, die noch nicht in `main` liegen: `codex/app-store-v1-routing`, `codex/app-store-v1-readiness`, `codex/hiking-routing-phase47`, `codex/mascot-refresh` und `codex/planning-ux-plan`. Er enthält sie vollständig. Diese Branches bitte nicht einzeln danach zusammenführen, sondern vorher oder zusammen mit diesem.
+
+## Was gebaut ist
+
+| Schritt | Was neu ist | Wo |
+|---|---|---|
+| Start | Buddy fragt, ein Feld mit „Von hier“ und „Anderer Ort“, fertige Routen, nächster Ausflug, zuletzt gespeichert, Ideen | `TrailMind/Views/Home` |
+| Planen | Ein Blatt für alle Einstiege. Der Wunsch ist ein Satz, jedes Wort lässt sich antippen; Schreiben und Sprechen ändern denselben Entwurf | `PlanSheetView`, `PlanEditors`, `Models/PlanDraft`, `Models/PlanSentence` |
+| Warten | Buddy läuft los und nennt den echten Arbeitsschritt | `Views/Planning/PlanningWaitView` |
+| Vergleichen | Alle Routen auf einer Karte, Buddy läuft die gewählte einmal ab. Fotos, Highlights und Hinweise im hochgezogenen Blatt | `Views/Planning/Compare` |
+| Route | Aussehen unverändert: Fotos, Highlights, Steigung, Untergründe, Übernachtung, Hinweise. Neu sind „Anpassen“, „In Ausflug“ und „Bereit machen“ | `Views/Route/RouteDetail*` |
+| Anpassen | Punkt ziehen, Karte gedrückt halten, Stoppliste, feste Befehle oder ein Satz. Rückgängig und Wiederholen | `Views/Route/Editor`, `backend/src/routeEditing`, `POST /api/edit-route` |
+| Ausflug | Ersetzt „Gespeichert“: Tage, Touren, Vorschläge mit Stimmen, Personen, Treffpunkt, Mitbringliste. Alte gespeicherte Routen bleiben | `Views/Outings`, `Models/Outing*` |
+| Bereit machen | Die Tour ist ein Balken im Tag. Wetter, Tageslicht, Buddys Kleidung und Packliste folgen ihm | `Views/Preparation` |
+| Onboarding | Eigener Buddy zum Aussuchen, später im Profil änderbar | `Views/Onboarding`, `Views/Buddy` |
+| Gemeinsame Ausflüge | Einladungslink, freigehaltene Plätze, Abstimmen und Mitbringen mit der eigenen App. **Ausgeschaltet** | `SharedOutingsModel`, `backend/src/outings`, `wanderful-landing-trail-buddy/ausflug.html` |
+
+## Regeln, die beim Weiterbauen gelten
+
+- Eine geänderte Route kommt immer vollständig vom Routing-Dienst. Die App setzt keine Wege zusammen, die KI liefert nur Befehle aus einer festen Liste.
+- Marker auf einer SwiftUI-Karte bringen ihre Umgebung selbst mit (`.environment(theme)`). MapKit misst sie manchmal, bevor die Karte ihre Umgebung weitergegeben hat; ohne diese Zeile stürzt die App dort ab.
+- Die Einwilligung zur Online-Planung hat Version 4, weil das Anpassen Verlauf, Stopps und Worte sendet. Wer Version 3 erlaubt hat, wird einmal neu gefragt.
+- Gestaltung: Gelb nur für die eine Hauptaktion, Grün für Auswahl, Orange nur für das, was sich ändert. Glas nur für schwebende Knöpfe und die Tableiste. Bewegung entfällt bei „Bewegung reduzieren“.
+- Auf Englisch heißt ein Ausflug „trip“, im Code `Outing`.
+
+## Prüfungen
+
+CHECKS
+
+## Nicht geprüft
+
+- Nicht auf einem echten iPhone: Gesten auf der Karte, Haptik, VoiceOver mit Ton, WeatherKit und Sign in with Apple.
+- Gemeinsame Ausflüge nur gegen Testdaten und eine lokale Datenbank, nie zwischen zwei Geräten.
+- Anpassen mit echtem Routing-Dienst und echter KI wurde lokal ausprobiert, nicht über den öffentlichen Server.
+
+## Offen für den Owner
+
+1. Soll der Start auf diesen Stand warten? Er bringt die Wanderplanung bis Phase 47 mit.
+2. Gemeinsame Ausflüge einschalten: braucht die Anmeldung mit Apple in Produktion, `api.getwanderful.app` und eine Änderung an der Datenbank. Die Schritte stehen in [shared-outings.md](../../backend/docs/shared-outings.md).
+3. Die Datenschutzseite nennt GraphHopper als Wegdienst. Wandern läuft auf diesem Stand über openrouteservice, sobald es eingeschaltet wird. Der Text dazu gehört zur Entscheidung über den Anbieter und ist hier nicht geändert.
+4. App-Symbol, Website und Filme zeigen noch den bisherigen Buddy.
+
+## Nächster Schritt
+
+Auf dem iPhone abnehmen. Danach die Vorgänger-Branches und diesen Stand gemeinsam nach `main` bringen; eine Zusammenführung geht sofort live.
+
+## Weiterarbeiten
+
+Branch holen, letzten Commit ansehen, diese Datei und `AGENTS.md` lesen. Bildschirme einzeln öffnen: Debug-Build mit `--trailmind-ui-testing --trailmind-ui-scenario core --trailbuddy-review-screen <name>`, die Namen stehen in `TrailMind/Testing/TrailBuddyReviewView.swift`.

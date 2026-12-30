@@ -146,6 +146,7 @@ struct OutingThingSheet: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var own = ""
 
     private func text(_ english: String, _ german: String) -> String { languageController.language == .german ? german : english }
@@ -154,7 +155,7 @@ struct OutingThingSheet: View {
         let words = OutingWords(language: languageController.language)
         let used = Set(appModel.outings.outing(id)?.things.compactMap(\.kind) ?? [])
         OutingSheetPage(title: text("What else?", "Was noch?"), doneLabel: text("Done", "Fertig")) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 150 : 100), spacing: 10)], spacing: 10) {
                 ForEach(OutingThing.Kind.allCases.filter { !used.contains($0) }, id: \.self) { kind in
                     Button { add(OutingThing(kind: kind)) } label: {
                         VStack(spacing: 5) {
@@ -185,7 +186,7 @@ struct OutingThingSheet: View {
                 .accessibilityLabel(text("Add", "Hinzufügen"))
             }
         }
-        .presentationDetents([.medium, .large])
+        .roomyDetents([.medium, .large])
     }
 
     private var cleanOwn: String { Outing.clean(own, limit: OutingThing.labelLimit) }

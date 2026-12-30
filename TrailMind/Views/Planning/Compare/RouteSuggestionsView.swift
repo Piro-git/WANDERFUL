@@ -175,12 +175,6 @@ struct RouteSuggestionsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 RouteComparisonMap(routes: suggestions.map(\.route), selectedID: $selectedID, photos: stopPhotos)
                     .frame(height: 260)
-                    .overlay(alignment: .topLeading) {
-                        if let onLeave {
-                            FloatingIconButton(symbol: "chevron.left", label: "Back to start", identifier: "planning.leave", action: onLeave)
-                                .padding(12)
-                        }
-                    }
                 VStack(alignment: .leading, spacing: 20) {
                     requestPill
                     summary
@@ -191,6 +185,13 @@ struct RouteSuggestionsView: View {
             }
         }
         .accessibilityIdentifier("planning.panel")
+        // The way back stays in reach on this long page.
+        .overlay(alignment: .topLeading) {
+            if let onLeave {
+                FloatingIconButton(symbol: "chevron.left", label: "Back to start", identifier: "planning.leave", action: onLeave)
+                    .padding(12)
+            }
+        }
     }
 
     private var summary: some View {
@@ -294,7 +295,6 @@ struct RouteSuggestionsView: View {
             .contentShape(shape)
         }
         .buttonStyle(PressableStyle())
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(copy.headline), \(copy.distance), \(copy.duration), \(copy.climb), \(label)")
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier("route.choose.\(suggestion.route.id.uuidString)")
@@ -369,7 +369,7 @@ struct RouteSuggestionsView: View {
                                                           researchPresentation: presentation, language: languageController.language)
         Group {
             if let outing, let onTake, let routeAccess {
-                Button(text("Add to outing", "In den Ausflug")) { routeAccess.open(suggestion.route) { onTake(suggestion) } }
+                Button(text("Add to trip", "In den Ausflug")) { routeAccess.open(suggestion.route) { onTake(suggestion) } }
                     .accessibilityHint(text("Adds the route to \(outing.title).", "Legt die Route in „\(outing.title)“."))
             } else if let openThroughGate {
                 Button(text("Take it", "Nehmen")) { openThroughGate(suggestion) }
@@ -380,9 +380,9 @@ struct RouteSuggestionsView: View {
             }
         }
         .buttonStyle(.sun)
-        .accessibilityLabel((outing == nil ? text("Take it. ", "Nehmen. ") : text("Add to outing. ", "In den Ausflug. ")) + summary.label)
+        .accessibilityLabel((outing == nil ? text("Take it. ", "Nehmen. ") : text("Add to trip. ", "In den Ausflug. ")) + summary.label)
         .accessibilityHint(summary.hint)
-        .accessibilityInputLabels([outing == nil ? text("Take it", "Nehmen") : text("Add to outing", "In den Ausflug")])
+        .accessibilityInputLabels([outing == nil ? text("Take it", "Nehmen") : text("Add to trip", "In den Ausflug")])
         .accessibilityIdentifier("route.open.\(suggestion.route.id.uuidString)")
     }
 

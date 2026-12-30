@@ -89,7 +89,7 @@ A person can:
 - deny or revoke microphone and Speech permission in iOS Settings;
 - decide whether to save a route;
 - delete one saved route;
-- use **Delete All** in Saved to remove all local saved-route and unusable records;
+- use **Delete all saved routes** in the menu under Trips to remove all local saved-route and unusable records;
 - decide whether and where to share a GPX file;
 - remove the app to clear its local container, subject to normal platform behavior.
 

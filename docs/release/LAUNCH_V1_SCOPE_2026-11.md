@@ -65,8 +65,8 @@ defaults disabled until the public service is verified.
 Recheck place coverage, provider quotas and freshness of any self-hosted place
 data against the final deployment. Confirm the Gemini paid service for EEA,
 UK and Switzerland, retention, age restrictions, cost ceilings and alerting.
-Consent version 3 names Google Gemini, discloses the recipients and asks users to
-confirm they are at least 18. Verify revocation, retries and denial in TestFlight.
+Consent version 4 names Google Gemini, discloses the recipients, covers adjusting a
+finished route and asks users to confirm they are at least 18. Verify revocation, retries and denial in TestFlight.
 
 The routing candidate adds two hiking client features. Qualify its compatible
 backend before distributing that client. The earlier backend rejects the new

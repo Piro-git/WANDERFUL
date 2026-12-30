@@ -49,15 +49,16 @@ struct RouteEditorMap: View {
         ForEach(step.changed) { part in
             RouteLine(points: part.points.map(\.mapPoint), color: theme.change)
         }
+        // The handles above the markers speak for them.
         ForEach(offers) { place in
             Annotation(place.name, coordinate: place.coordinate.mapPoint, anchor: .center) {
-                OfferMarker(category: place.category, isSelected: selection == place.id).environment(theme)
+                OfferMarker(category: place.category, isSelected: selection == place.id).environment(theme).accessibilityHidden(true)
             }
             .annotationTitles(selection == place.id ? .automatic : .hidden)
         }
         ForEach(markers) { point in
             Annotation(point.kind == .stop ? point.name ?? "" : "", coordinate: point.coordinate.mapPoint, anchor: .center) {
-                marker(point).opacity(touch.held == point.id ? 0.3 : 1).environment(theme)
+                marker(point).opacity(touch.held == point.id ? 0.3 : 1).environment(theme).accessibilityHidden(true)
             }
         }
     }

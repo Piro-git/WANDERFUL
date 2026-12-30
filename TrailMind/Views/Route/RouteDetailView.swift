@@ -452,7 +452,7 @@ struct RouteDetailPage: View {
                             isPresented: $asksToLeaveOuting, titleVisibility: .visible) {
             Button(copy.text("Remove", "Entfernen"), role: .destructive) { Task { await appModel.toggleSaved(routeWithTripStart) } }
         } message: {
-            Text(copy.text("The tour also leaves its outing.", "Die Tour verlässt damit auch ihren Ausflug."))
+            Text(copy.text("The tour also leaves its trip.", "Die Tour verlässt damit auch ihren Ausflug."))
         }
         .sheet(item: presentedExportBinding) { export in
             GPXActivityView(

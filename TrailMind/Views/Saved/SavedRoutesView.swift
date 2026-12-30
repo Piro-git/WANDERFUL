@@ -86,7 +86,7 @@ struct SavedRoutesView: View {
                 ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { isCreating = true } label: { Image(systemName: "plus") }
-                        .accessibilityLabel(text("New outing", "Neuer Ausflug"))
+                        .accessibilityLabel(text("New trip", "Neuer Ausflug"))
                         .accessibilityIdentifier("trips.new")
                 }
                 if !appModel.savedRoutes.snapshots.isEmpty || appModel.savedRoutes.recoveryReport.hasNotice {
@@ -156,13 +156,13 @@ struct SavedRoutesView: View {
 
     @ViewBuilder private var outings: some View {
         let upcoming = appModel.outings.upcoming(), past = appModel.outings.past()
-        heading(text("Outings", "Ausflüge"))
+        heading(text("Trips", "Ausflüge"))
         if appModel.outings.failure != nil { outingsNotice }
         VStack(spacing: 10) {
             ForEach(upcoming) { row($0) }
             if upcoming.isEmpty { firstOuting } else {
                 Button { isCreating = true } label: {
-                    Label(text("New outing", "Neuer Ausflug"), systemImage: "plus")
+                    Label(text("New trip", "Neuer Ausflug"), systemImage: "plus")
                         .font(.system(.body, design: .rounded, weight: .semibold))
                         .foregroundStyle(theme.onToken)
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -175,7 +175,7 @@ struct SavedRoutesView: View {
                 DisclosureGroup(isExpanded: $showsPast) {
                     VStack(spacing: 10) { ForEach(past) { row($0) } }.padding(.top, 8)
                 } label: {
-                    Text(text("Past outings (\(past.count))", "Vergangene Ausflüge (\(past.count))"))
+                    Text(text("Past trips (\(past.count))", "Vergangene Ausflüge (\(past.count))"))
                         .font(.system(.body, design: .rounded, weight: .semibold))
                         .foregroundStyle(theme.ink)
                         .frame(minHeight: 44)
@@ -225,7 +225,7 @@ struct SavedRoutesView: View {
                       "Touren, Termin, wer mitkommt und wer was mitbringt, alles an einem Ort."))
                 .font(.subheadline)
                 .foregroundStyle(theme.inkSecondary)
-            Button(text("Create outing", "Ausflug anlegen")) { isCreating = true }
+            Button(text("Create trip", "Ausflug anlegen")) { isCreating = true }
                 .buttonStyle(.sun)
                 .accessibilityIdentifier("trips.first")
         }
@@ -235,7 +235,7 @@ struct SavedRoutesView: View {
 
     private var outingsNotice: some View {
         Label(appModel.outings.failure == .unreadable
-              ? text("Your outings could not be read. The file stays unchanged.", "Deine Ausflüge konnten nicht gelesen werden. Die Datei bleibt unverändert.")
+              ? text("Your trips could not be read. The file stays unchanged.", "Deine Ausflüge konnten nicht gelesen werden. Die Datei bleibt unverändert.")
               : text("The last change could not be saved.", "Die letzte Änderung konnte nicht gesichert werden."),
               systemImage: "exclamationmark.triangle.fill")
             .font(.footnote)

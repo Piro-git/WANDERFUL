@@ -204,10 +204,10 @@ struct RouteDetailNextSteps: View {
                 }
                 if let onOuting {
                     Button(action: onOuting) {
-                        Label(outing == nil ? copy.text("To outing", "In Ausflug") : copy.text("In outing", "Im Ausflug"),
+                        Label(outing == nil ? copy.text("To trip", "In Ausflug") : copy.text("In trip", "Im Ausflug"),
                               systemImage: outing == nil ? "calendar.badge.plus" : "calendar.badge.checkmark")
                     }
-                    .accessibilityHint(outing.map(\.title) ?? copy.text("Choose an outing and a day.", "Wähle einen Ausflug und einen Tag."))
+                    .accessibilityHint(outing.map(\.title) ?? copy.text("Choose a trip and a day.", "Wähle einen Ausflug und einen Tag."))
                     .accessibilityIdentifier("route.outing")
                 }
             }
@@ -274,7 +274,6 @@ struct RouteElevationLandscape: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(copy.text("Elevation profile", "Höhenprofil"))
         .accessibilityValue([copy.text("Climb \(copy.climb)", "Aufstieg \(copy.climb)"), caption].compactMap { $0 }.joined(separator: ". "))
         .accessibilityHint(copy.text("Opens the detailed profile", "Öffnet das genaue Profil"))

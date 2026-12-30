@@ -435,7 +435,7 @@ final class PrivacyReleaseContentTests: XCTestCase {
         let shared = try detail("about.data.outings", sharing: true)
         XCTAssertFalse(shared.contains("does not send them anywhere"))
         for word in ["names", "starting points", "meeting points", "votes", "encrypted", "400 days"] { XCTAssertTrue(shared.contains(word), word) }
-        XCTAssertTrue(try detail(TrailMindAboutContent.accountDataFlowID, sharing: true).contains("except for the tours in outings you share"))
+        XCTAssertTrue(try detail(TrailMindAboutContent.accountDataFlowID, sharing: true).contains("except for the tours in trips you share"))
         XCTAssertFalse(TrailMindAboutContent.dataFlowFooter(account: true, sharing: true).contains("no cloud sync"))
         XCTAssertFalse(SharedOutingsModel.isAvailable, "Sharing ships switched off.")
     }

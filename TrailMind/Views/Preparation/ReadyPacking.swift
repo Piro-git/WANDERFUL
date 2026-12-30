@@ -13,6 +13,7 @@ struct ReadyPacking: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isEditing = false
     @State private var showsStowed = false
 
@@ -54,18 +55,26 @@ struct ReadyPacking: View {
     private var header: some View {
         let progress = list.progress
         let count = text("\(progress.packed) of \(progress.total)", "\(progress.packed) von \(progress.total)")
-        return HStack(spacing: 4) {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
             Text(text("Into the pack", "In den Rucksack"))
                 .font(.system(.title3, design: .rounded, weight: .heavy))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+            progressRow(count)
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func progressRow(_ count: String) -> some View {
+        HStack(spacing: 4) {
             Text(count)
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(theme.inkSecondary)
                 .contentTransition(.numericText())
-                .animation(animation, value: progress.packed)
+                .animation(animation, value: count)
+                .frame(maxWidth: .infinity, alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
                 .accessibilityLabel(text("\(count) packed", "\(count) eingepackt"))
                 .accessibilityIdentifier("preparation.progress")
             if isEditing {
@@ -77,7 +86,6 @@ struct ReadyPacking: View {
                 more
             }
         }
-        .frame(minHeight: 44)
     }
 
     private var more: some View {
@@ -240,14 +248,17 @@ struct ReadyRow: View {
     let states: (on: String, off: String)
     let toggle: () -> Void
     @Environment(TrailTheme.self) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Button(action: toggle) {
             HStack(spacing: 12) {
-                WanderfulItemImage(picture, size: 34)
-                    .padding(4)
-                    .background(theme.inset, in: .rect(cornerRadius: 14, style: .continuous))
+                // The largest text needs the whole line.
+                if !dynamicTypeSize.isAccessibilitySize {
+                    WanderfulItemImage(picture, size: 34)
+                        .padding(4)
+                        .background(theme.inset, in: .rect(cornerRadius: 14, style: .continuous))
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.body.weight(.semibold)).foregroundStyle(theme.ink)
                     if let detail { Text(detail).font(.subheadline).foregroundStyle(theme.inkSecondary) }
@@ -263,8 +274,6 @@ struct ReadyRow: View {
         }
         .buttonStyle(PressableStyle(scale: 0.985))
         .sensoryFeedback(.impact(weight: .light), trigger: isOn)
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
         .accessibilityLabel([title, detail].compactMap(\.self).joined(separator: ", "))
         .accessibilityValue(isOn ? states.on : states.off)
     }
@@ -291,16 +300,18 @@ struct ReadyNote: View {
     var action: String?
     var onAction: () -> Void = {}
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 10) {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             Image(systemName: symbol).foregroundStyle(theme.changeText).accessibilityHidden(true)
             Text(text).font(.subheadline).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
             if let action { Button(action, action: onAction).buttonStyle(OutingPillStyle()) }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 14 : 8)
         .frame(minHeight: 52)
         .background(theme.inset, in: .rect(cornerRadius: 20, style: .continuous))
     }
@@ -315,6 +326,7 @@ private struct PackingEditorRow: View {
     let water: Double?
     let list: PackingList
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var draft = ""
     @FocusState private var isNaming: Bool
 
@@ -356,14 +368,18 @@ private struct PackingEditorRow: View {
     }
 
     private func stepper(_ litres: Double) -> some View {
-        Stepper(value: Binding(get: { litres }, set: { list.setWater($0) }), in: 0.5...10, step: 0.5) {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Text(title).font(.body.weight(.semibold)).monospacedDigit().foregroundStyle(theme.ink).contentTransition(.numericText())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
+            Stepper(words.text("Your amount of water", "Deine Wassermenge"), value: Binding(get: { litres }, set: { list.setWater($0) }), in: 0.5...10, step: 0.5)
+                .labelsHidden()
+                .accessibilityValue(words.litres(litres))
+                .accessibilityIdentifier("preparation.water")
         }
         .frame(minHeight: 44)
         .padding(.bottom, 6)
-        .accessibilityLabel(words.text("Your amount of water", "Deine Wassermenge"))
-        .accessibilityValue(words.litres(litres))
-        .accessibilityIdentifier("preparation.water")
     }
 
     private func rename() {

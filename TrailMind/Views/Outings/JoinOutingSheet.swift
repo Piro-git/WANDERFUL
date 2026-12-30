@@ -103,7 +103,7 @@ struct JoinOutingSheet: View {
                 .frame(minHeight: 56)
                 .background(theme.inset, in: Capsule())
                 .accessibilityIdentifier("join.name")
-            Text(text("Everybody in the group sees your name, your Buddy and your votes. The outing is stored on Wanderful’s server.",
+            Text(text("Everybody in the group sees your name, your Buddy and your votes. The trip is stored on Wanderful’s server.",
                       "Alle in der Gruppe sehen deinen Namen, deinen Buddy und deine Stimmen. Der Ausflug liegt auf dem Server von Wanderful."))
                 .font(.footnote)
                 .foregroundStyle(theme.inkSecondary)

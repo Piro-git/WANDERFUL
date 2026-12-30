@@ -53,7 +53,7 @@ struct RouteStopListView: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .roomyDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("editor.list")
     }

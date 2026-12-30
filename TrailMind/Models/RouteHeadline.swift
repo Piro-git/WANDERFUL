@@ -57,6 +57,10 @@ extension RouteLocalizedCopy {
             case .sunset: copy.text("sunset", "Sonnenuntergang")
             }
         }
+        // A length alone says too little.
+        if metadata.desiredFeatures.isEmpty, !parts.isEmpty {
+            parts.insert(PlanSentence.word(for: route.routeType, language: language).capitalizedFirst, at: 0)
+        }
         return parts.isEmpty ? prompt : parts.joined(separator: ", ")
     }
 

@@ -331,17 +331,19 @@ struct PlanTokenEditor: View {
             .scrollIndicators(.hidden)
             .padding(.horizontal, -14)
             if let start = session.draft.plannedStart {
-                DatePicker(text("Start", "Start"), selection: Binding(get: { start }, set: { session.draft.plannedStart = $0 }),
-                           in: Date.now..., displayedComponents: [.date, .hourAndMinute])
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(theme.ink)
-                    .accessibilityIdentifier("planning.schedule.date")
+                ControlRow(title: text("Start", "Start"), minHeight: 0) {
+                    DatePicker(text("Start", "Start"), selection: Binding(get: { start }, set: { session.draft.plannedStart = $0 }),
+                               in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+                        .accessibilityIdentifier("planning.schedule.date")
+                }
+                .font(.body.weight(.semibold))
+                .foregroundStyle(theme.ink)
                 Text(PlanCopy.dateNote(language: language))
                     .font(.footnote)
                     .foregroundStyle(theme.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(text("With a day, Wanderful can check weather and local reports for it.",
+                Text(text("With a day, Wanderful can check local reports for it.",
                           "Mit einem Tag kann Wanderful Hinweise vor Ort dafür prüfen."))
                     .font(.footnote)
                     .foregroundStyle(theme.inkSecondary)

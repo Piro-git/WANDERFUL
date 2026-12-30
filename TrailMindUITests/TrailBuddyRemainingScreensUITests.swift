@@ -301,9 +301,11 @@ final class TrailBuddyRemainingScreensUITests: XCTestCase {
             }
             if screen == "preparation" {
                 let item = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "preparation.item.")).firstMatch
+                // The pinned button below must not catch the tap.
+                let start = app.buttons["ready.start"]
                 for _ in 0..<8 {
-                    if item.exists && item.isHittable { break }
-                    app.swipeUp()
+                    if item.exists && item.isHittable && item.frame.maxY < start.frame.minY { break }
+                    app.swipeUp(velocity: .slow)
                 }
                 XCTAssertTrue(item.isHittable)
                 let previous = item.value as? String

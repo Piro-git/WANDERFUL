@@ -18,17 +18,20 @@ final class ResearchRouteVariantsUITests: XCTestCase {
             if language == "de" { app.launchArguments.append("--trailmind-ui-accessibility-xxxl") }
             app.launch()
 
-            let suggestions = app.scrollViews["planning.suggestions"]
-            XCTAssertTrue(suggestions.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.descendants(matching: .any)["planning.suggestions"].firstMatch.waitForExistence(timeout: 10))
+            // One line says so at first sight; the whole notice is in the panel.
+            XCTAssertTrue(app.buttons["planning.notesPeek"].waitForExistence(timeout: 5))
+            openPanel(app)
+            let suggestions = panel(in: app)
             let disclosure = suggestions.descendants(matching: .any).matching(identifier: "route.webResearchUnavailable").firstMatch
             XCTAssertTrue(disclosure.waitForExistence(timeout: 10))
-            for _ in 0..<6 where !disclosure.isHittable { suggestions.swipeUp() }
+            for _ in 0..<12 where !disclosure.isHittable { suggestions.swipeUp() }
             XCTAssertTrue(disclosure.isHittable)
             XCTAssertEqual(disclosure.label, notice)
             capture(app, "web-unavailable-suggestions-" + language)
 
             let route = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
-            for _ in 0..<10 where !route.isHittable { suggestions.swipeUp() }
+            for _ in 0..<10 where !route.isHittable { suggestions.swipeDown() }
             XCTAssertTrue(route.isHittable)
             route.tap()
 
@@ -57,11 +60,12 @@ final class ResearchRouteVariantsUITests: XCTestCase {
         app.launch()
         let disclosure = language == "de" ? "Geometrie geprüft, nicht eigens bewertet." : "Geometry checked, not separately quality reviewed."
         let variant = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@ AND label CONTAINS %@",
-            "route.open.", disclosure, multiDay ? "Kompakte Tour" : (language == "de" ? "Kürzer" : "Shorter"))).firstMatch
-        XCTAssertTrue(app.scrollViews.firstMatch.waitForExistence(timeout: 10))
+            "route.card.open.", disclosure, multiDay ? "Kompakte Tour" : (language == "de" ? "Kürzer" : "Shorter"))).firstMatch
+        XCTAssertTrue(app.descendants(matching: .any)["planning.suggestions"].firstMatch.waitForExistence(timeout: 10))
+        openPanel(app)
         if multiDay {
             let primary = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-                "route.open.", "1 zusätzlicher Stopp")).firstMatch
+                "route.card.open.", "1 zusätzlicher Stopp")).firstMatch
             XCTAssertTrue(primary.waitForExistence(timeout: 5))
             XCTAssertTrue(primary.label.contains("+1,1 km"))
             XCTAssertTrue(primary.label.contains("+60 m Aufstieg"))
@@ -122,6 +126,20 @@ final class ResearchRouteVariantsUITests: XCTestCase {
         capture(app, "variants-detail-" + language + (largest ? "-xxxl" : "-" + appearance))
         app.terminate()
     }
+
+    /// With the largest text the panel is the page itself and answers to its name.
+    @MainActor private func panel(in app: XCUIApplication) -> XCUIElement {
+        app.scrollViews.matching(NSPredicate(format: "identifier IN %@", ["planning.panel", "planning.suggestions"])).firstMatch
+    }
+
+    /// The cards are in the panel. With the largest text everything is one long page.
+    @MainActor private func openPanel(_ app: XCUIApplication) {
+        let toggle = app.buttons["planning.panel.toggle"]
+        guard toggle.waitForExistence(timeout: 5) else { return }
+        toggle.tap()
+        XCTAssertTrue(app.buttons["planning.startOver"].waitForExistence(timeout: 5))
+    }
+
     // A full swipe can pass a disclosure entirely on smaller phones. Use
     // short drags in either direction and remeasure after the scroll settles.
     @MainActor private func alignBottom(of item: XCUIElement, above limit: CGFloat, in app: XCUIApplication) {

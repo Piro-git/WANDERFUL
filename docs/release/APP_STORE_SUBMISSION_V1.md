@@ -46,12 +46,13 @@ Rules for using this pack:
 | Fact | Where it is in the code | Status |
 | --- | --- | --- |
 | Display name "Wanderful", bundle `app.getwanderful.ios`, version 1.0 (1), iPhone only, portrait, iOS 26.0+ | `Configuration/Production.xcconfig`, `scripts/release-contract.json` | Confirmed |
-| Hike, trail run and bike planning; loop, A→B and multi-day route types | `TrailMind/Views/Home/HomeView.swift` (`kinds: [.loop, .pointToPoint, .multiDay]`), "Day by day" in `TrailMind/Views/Route/RouteDetailView.swift` | Confirmed |
+| Hike, trail run and bike planning; loop, A→B and multi-day route types | `TrailMind/Models/PlanDraft.swift` (`shapes`), one plan sheet in `TrailMind/Views/Home/PlanSheetView.swift`, "Day by day" in `TrailMind/Views/Route/RouteDetailView.swift` | Confirmed |
 | Typed or spoken request goes to the Wanderful backend; Gemini reads it; GraphHopper calculates the path | `TrailMind/Services/OnlinePlanningConsent.swift` (consent copy names Google Gemini, research services, GraphHopper) | Confirmed in source; needs `PRODUCTION_RESEARCH_ENABLED` and a backend URL in Release (see Open questions) |
 | Opt-in before the first online request and again after revocation or a permission version change. Saved routes stay readable. | `OnlinePlanningConsent`, `OnlinePlanningConsentCard`, `RouteDetailView` and the photo services | Confirmed in source |
 | Voice input with Apple Speech (`SFSpeechRecognizer`, server recognition allowed; on-device is **not** forced) | `TrailMind/Services/VoicePlanningService.swift` (`AppleVoiceRecognitionManager`) | Confirmed |
 | Route Guidance with background location, When-In-Use only (no Always) | `UIBackgroundModes = location` and only `NSLocationWhenInUseUsageDescription` in `Configuration/TrailMind-Info.plist` | Confirmed in source; no physical acceptance yet |
-| "Near me / from here" planning uses the device location once | `HomeView.swift` (`.nearMe` → `CoreLocationCurrentLocationService`) | Confirmed |
+| "From here" planning uses the device location once | `PlanSheetView.swift` (`findStart` → `CoreLocationCurrentLocationService`) | Confirmed |
+| Finished routes can be changed by dragging, by command or in words; trips group routes by day on the device | `TrailMind/Views/Route/Editor`, `backend/src/routeEditing`, `TrailMind/Views/Outings` | Confirmed in source and with fixtures. Test the live edit service on the submitted build. |
 | Optional Sign in with Apple and account deletion under Profile → Account | `AccountAccess.swift`, `AccountView.swift`, `backend/src/accounts/appleSignIn.js` | Both account flags are off by default. Require the dedicated backend, signed capability and device acceptance. |
 | Route weather for a planned start | `RouteWeatherClient.swift` and `RouteWeatherCard.swift` | Signed device test passed. Confirm attribution and privacy in the release build. |
 | Paywall through Superwall placement `personal_route_preview`; first route free incl. Route Guidance, remembered in the Keychain | `TrailMind/Services/RouteAccessGate.swift`, `TrailMind/Services/FreeRouteClaimStore.swift` | Confirmed |
@@ -258,11 +259,12 @@ Attach [both first subscriptions to the app version](https://developer.apple.com
 | Flow | What leaves the device | Recipient | Source |
 | --- | --- | --- | --- |
 | Online route planning | Request text (typed or transcribed), start/destination place names or coordinates, activity, length, Trail Profile preferences | Wanderful backend (Vercel, Frankfurt) → Google Gemini, research services (Geoapify, Overpass/OSM, Wikidata/Wikimedia), GraphHopper | `OnlinePlanningConsent.swift`, `DynamicResearchPlanningClient.swift`, `BackendRouteGateway.swift`; privacy policy §6 |
-| "Near me / from here" | Device location once, as the start point | Wanderful backend; Apple reverse geocoding for the place name | `HomeView.swift` `.nearMe`, `CurrentLocationResolution.swift`; privacy policy §6 "Location" |
+| Adjusting a route | Route path, stop names and coordinates, the change and, if used, the sentence | Wanderful backend → routing provider. The sentence and stop names also go to Google Gemini, without coordinates. | `RouteEditClient.swift`, `backend/src/routeEditing/words.js`; privacy policy §6 "Route planning" |
+| "From here" | Device location once, as the start point | Wanderful backend; Apple reverse geocoding for the place name | `PlanSheetView.swift`, `CurrentLocationResolution.swift`; privacy policy §6 "Location" |
 | Optional packing suggestions | Trip style, calculated distance and duration. No route path, route ID, name or custom packing entries. | Wanderful backend → Google Gemini on the public profile | `PreparationPersonalizationClient.swift`, `backend/src/preparation/preparationEndpoint.js` |
 | User requests a local report check, including on a saved route | Route geometry and planned start time | Wanderful backend. The public service checks supported regional sources where available. Local and staging clients can also send place and stop names, stop coordinates and source links for additional research. | `RouteDetailView.swift`, `DynamicResearchPlanningClient.recheck`, `backend/src/dynamicResearch/recheck.js` and `conditionSources.js` |
 | Optional Sign in with Apple | Authorization code, identity token and nonce for verification. The server stores a random account ID, hashed Apple subject, encrypted revocation token, session hashes and timestamps. Sessions expire after 30 days. | Apple and Wanderful’s separate account service | `AccountSessionStore.swift`, `appleSignIn.js` and `postgresAccountRepository.js`. No name or email scope. Delete from Profile → Account. |
-| Route weather | Start, halfway and finish coordinates, forecast window and daylight lookup at the start | Apple Weather on request | `RouteWeatherClient.swift`. Check the actual release and Apple’s collection rules. |
+| Route weather | Start, halfway and finish coordinates, forecast window and daylight lookup at the start | Apple Weather when a route or the preparation for a trip with a day is opened | `RouteWeatherClient.swift`. Check the actual release and Apple’s collection rules. |
 | Route Guidance | Nothing. Positions stay on the device. | — | Privacy policy §6 "Location"; `RouteGuidanceView.swift` |
 | Voice input | Audio to Apple Speech (may be processed on Apple servers). Not sent to the Wanderful backend. | Apple | `VoicePlanningService.swift` (no `requiresOnDeviceRecognition`); `NSSpeechRecognitionUsageDescription` |
 | Abuse protection | App Attest key ID and attestation; the backend stores an installation record with hashed identifiers (deleted after 12 months unused) and a short-lived hash of the connection address | Wanderful backend, Apple App Attest | `AppAttestService.swift`, `SecureInstallationStore.swift`; `DATA_FLOW_RETENTION_AND_DELETION.md` |
@@ -400,12 +402,12 @@ Wanderful plans hikes, trail runs and bike rides for adults aged 18 and over. No
 
 HOW TO TEST
 1. Choose English. Tap Skip on the welcome screen, then Look around first to reach Home. If you complete setup instead, tap Later to skip Sign in with Apple.
-2. On Home, type “Easy 5 km walk in Central Park, New York”. No location or microphone access is needed for this example. To try Route Guidance on your free route, use a nearby park and city instead. Read the disclosure and tap Allow & build route if you agree and are 18 or older. If permission is already on, tap Build route. You can turn permission off in Profile > Online planning.
-3. Choose a start if asked. Open a route from the results. The first route you open is free, including Route Guidance. To try another request, use “8 mile trail run near Boulder, Colorado”. Available routes and exact distances vary.
+2. On Home, tap “Describe your tour” and type “Easy 5 km walk in Central Park, New York”. No location or microphone access is needed for this example. To try Route Guidance on your free route, use a nearby park and city instead. Read the disclosure and tap Allow & plan route if you agree and are 18 or older. If permission is already on, tap Plan route. You can turn permission off in Profile > Online planning.
+3. Choose a start if asked. All results share one map. Choose one and tap Take it. Adjust changes a route by dragging or in your own words. The first route you open is free, including Route Guidance. To try another request, use “8 mile trail run near Boulder, Colorado”. Available routes and exact distances vary.
 4. To test guidance, tap Start Route on a route you can try near your location. Grant precise location access when prompted. The location background mode keeps progress updated while the screen is locked or another app is open. Pause or end guidance to stop updates. Wanderful does not request Always access.
-5. Go back and open a DIFFERENT route to see Premium. You can use another card or make a new request. The free route’s ID is kept in the device Keychain. If a route was already claimed on this device, a new route may show the paywall immediately.
+5. Go back and open a DIFFERENT route to see Premium. You can choose another result or make a new request. The free route’s ID is kept in the device Keychain. If a route was already claimed on this device, a new route may show the paywall immediately.
 
-6. On the route detail screen, open Weather and choose a start time within the forecast window. The forecast uses route points and the planned time. Apple Weather attribution links to the data sources.
+6. On the route detail screen, tap Get ready. Move the start time within the forecast window; weather, daylight and the packing list follow. The forecast uses route points and the planned time. Apple Weather attribution links to the data sources.
 
 OPTIONAL ACCOUNT
 You can use the app and subscribe as a guest. To test Sign in with Apple, open Profile > Account. To delete a test account, choose Delete account and confirm again with Apple. This removes the server account and its sessions. Saved routes stay on the iPhone. Manage the subscription separately through Apple.
@@ -415,7 +417,7 @@ Premium unlocks additional routes. The yearly subscription (com.trailmind.app.pr
 
 DATA AND PERMISSIONS
 Online planning sends the request, relevant preferences and places or coordinates to our backend. Google Gemini interprets the request, research services look up places and GraphHopper calculates the route. With online planning on, Wikimedia can receive rounded route points for photos. To check local reports, Wanderful sends the route path and planned start time to our server. Regional coverage varies. Optional AI packing suggestions send only trip style, distance and duration to our server and Gemini. Turn off online planning in Profile. Routes are planning aids. Review conditions before starting.
-“Near me” uses location once to set a start. Voice input is optional. Tap the microphone to dictate and review the transcript before sending it. Apple Speech may process audio on Apple servers. Our backend receives the submitted transcript and no audio.
+“From here” uses location once to set a start. Voice input is optional. Tap the microphone to dictate and review the transcript before sending it. Apple Speech may process audio on Apple servers. Our backend receives the submitted transcript and no audio.
 ```
 
 German purpose strings (shown in the German interface; from `TrailMind/InfoPlist.xcstrings`):
@@ -481,7 +483,7 @@ without alpha channels. No iPad set or optional preview video is planned.
 | --- | --- | --- | --- | --- | --- |
 | 1 | Home with a typed request | Describe your next hike | 23 | Beschreib deine nächste Tour | 28 |
 | 2 | Voice transcript before submission | Plan by voice | 13 | Per Sprache planen | 18 |
-| 3 | Route options with thumbnails and stats | Compare real route options | 26 | Echte Routen im Vergleich | 25 |
+| 3 | Route options on one map with their numbers | Compare real route options | 26 | Echte Routen im Vergleich | 25 |
 | 4 | Route detail with the path and elevation | See the climb ahead | 19 | Höhenmeter im Blick | 19 |
 | 5 | Multi-day route with stages | Plan day by day | 15 | Tag für Tag planen | 18 |
 | 6 | Hourly route weather with Apple credit | Check the forecast | 18 | Wetter unterwegs | 16 |

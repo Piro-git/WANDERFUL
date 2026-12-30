@@ -253,7 +253,7 @@ private struct OutingTourCard: View {
                 } }
             }
             Button(text("Day, start and meeting point", "Tag, Start und Treffpunkt"), systemImage: "clock") { onTimes(tour.id) }
-            Button(text("Take out of the outing", "Aus dem Ausflug nehmen"), systemImage: "minus.circle", role: .destructive) {
+            Button(text("Take out of the trip", "Aus dem Ausflug nehmen"), systemImage: "minus.circle", role: .destructive) {
                 appModel.outings.remove(route: tour.id)
             }
         } label: {

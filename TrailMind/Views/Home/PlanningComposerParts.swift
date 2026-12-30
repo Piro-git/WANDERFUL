@@ -118,7 +118,7 @@ struct OnlinePlanningStatusRow: View {
 }
 
 /// Shown until permission is granted. The build button then reads
-/// "Allow & build route", so allowing costs no extra tap.
+/// "Allow & plan route", so allowing costs no extra tap.
 struct OnlinePlanningConsentCard: View {
     @Environment(AppLanguageController.self) private var languageController
     @Environment(TrailTheme.self) private var theme

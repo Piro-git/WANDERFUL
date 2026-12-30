@@ -7,6 +7,7 @@ struct ReadyChecks: View {
     let conditions: TourConditions?
     let forecastCheckedAt: Date?
     @Environment(TrailTheme.self) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private func text(_ english: String, _ german: String) -> String { words.text(english, german) }
 
@@ -14,12 +15,13 @@ struct ReadyChecks: View {
         let checks = list.checks
         let done = checks.filter { list.isPacked($0.id) }.count
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
                 Text(text("Before we go", "Vor dem Losgehen"))
                     .font(.system(.title3, design: .rounded, weight: .heavy))
                     .foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(text("\(done) of \(checks.count)", "\(done) von \(checks.count)"))
                     .font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(theme.inkSecondary)
             }

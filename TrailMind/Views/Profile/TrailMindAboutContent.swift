@@ -96,14 +96,14 @@ enum TrailMindAboutContent {
     static let sharingDataFlowItems = [
         TrailMindAboutItem(
             id: "about.data.outings",
-            title: "Outings",
-            detail: "Names, dates, meeting points, votes and who brings what are stored as a protected file on this device. Only when you plan an outing together does Wanderful's backend also store it, encrypted: title, dates, names, Buddies, tours with their starting points, meeting points, votes and who brings what. Everybody with the link can join and see this. You can turn the link off, stop sharing or leave at any time. An outing nobody has changed for 400 days is deleted from the server. Packing lists are not shared.",
+            title: "Trips",
+            detail: "Names, dates, meeting points, votes and who brings what are stored as a protected file on this device. Only when you plan a trip together does Wanderful's backend also store it, encrypted: title, dates, names, Buddies, tours with their starting points, meeting points, votes and who brings what. Everybody with the link can join and see this. You can turn the link off, stop sharing or leave at any time. A trip nobody has changed for 400 days is deleted from the server. Packing lists are not shared.",
             symbol: "backpack.fill"
         ),
         TrailMindAboutItem(
             id: accountDataFlowID,
             title: "Your optional account",
-            detail: "If you sign in with Apple, Wanderful's backend stores a random account ID, a one-way hash of your Apple user ID and an encrypted Apple token that is used to end the connection when you delete the account. The app does not ask for your email address. Your Trail Profile, packing lists and routes stay on this iPhone, except for the tours in outings you share. Deleting the account takes you out of them; tours you added stay with the group without your name.",
+            detail: "If you sign in with Apple, Wanderful's backend stores a random account ID, a one-way hash of your Apple user ID and an encrypted Apple token that is used to end the connection when you delete the account. The app does not ask for your email address. Your Trail Profile, packing lists and routes stay on this iPhone, except for the tours in trips you share. Deleting the account takes you out of them; tours you added stay with the group without your name.",
             symbol: "person.crop.circle"
         )
     ]
@@ -158,7 +158,7 @@ enum TrailMindAboutContent {
         ),
         TrailMindAboutItem(
             id: "about.data.outings",
-            title: "Outings",
+            title: "Trips",
             detail: "Names, dates, meeting points, votes and who brings what are stored as a protected file on this device, excluded from device backups. Wanderful does not send them anywhere. When you send a plan, the app or person you select in the share sheet receives its text.",
             symbol: "backpack.fill"
         ),
@@ -222,7 +222,7 @@ enum TrailMindAboutContent {
         TrailMindAboutItem(
             id: "about.privacyControl.routes",
             title: "Delete saved routes",
-            detail: "Open Trips and use the menu with the three dots to delete all routes stored by Wanderful on this iPhone. An outing is deleted from the menu on its own page.",
+            detail: "Open Trips and use the menu with the three dots to delete all routes stored by Wanderful on this iPhone. A trip is deleted from the menu on its own page.",
             symbol: "trash.fill"
         ),
         TrailMindAboutItem(

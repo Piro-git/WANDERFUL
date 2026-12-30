@@ -400,10 +400,11 @@ private struct ReadyDateSheet: View {
                     DatePicker(words.text("Day", "Tag"), selection: $date, in: range, displayedComponents: .date)
                         .datePickerStyle(.graphical)
                         .accessibilityIdentifier("ready.date.day")
-                    DatePicker(words.text("Start", "Start"), selection: $date, in: range, displayedComponents: .hourAndMinute)
-                        .font(.body.weight(.semibold))
-                        .frame(minHeight: 48)
-                        .accessibilityIdentifier("ready.date.time")
+                    ControlRow(title: words.text("Start", "Start"), minHeight: 48) {
+                        DatePicker(words.text("Start", "Start"), selection: $date, in: range, displayedComponents: .hourAndMinute)
+                            .accessibilityIdentifier("ready.date.time")
+                    }
+                    .font(.body.weight(.semibold))
                 }
                 .padding(.horizontal, 20)
             }
@@ -420,6 +421,6 @@ private struct ReadyDateSheet: View {
         }
         .tint(theme.meadowText)
         .environment(\.locale, words.language.locale)
-        .presentationDetents([.height(560), .large])
+        .roomyDetents([.height(560), .large])
     }
 }

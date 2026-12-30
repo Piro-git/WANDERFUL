@@ -33,9 +33,11 @@ struct PullUpPanel<Summary: View, More: View, Actions: View>: View {
                 Capsule().fill(theme.tileLine)
                     .frame(width: 38, height: 5)
                     .frame(maxWidth: .infinity, minHeight: Self.grabberHeight)
-                    .contentShape(.rect)
+                    // Reaches 44 points into the panel, so the grabber is easy to hit.
+                    .contentShape(Rectangle().offset(y: 10).inset(by: -10))
             }
             .buttonStyle(.plain)
+            .zIndex(1)
             .accessibilityLabel(toggleLabel(isOpen))
             .accessibilityIdentifier(toggleIdentifier)
             ScrollView {

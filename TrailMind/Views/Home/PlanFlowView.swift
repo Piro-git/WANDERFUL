@@ -135,7 +135,10 @@ struct PlanFlowView: View {
             get: { planner.needsOnlinePlanningConsent },
             set: { if !$0 { planner.dismissOnlinePlanningConsent() } }
         )) {
-            OnlinePlanningPermissionSheet(onAllow: planner.resumeAfterOnlinePlanningConsent)
+            OnlinePlanningPermissionSheet {
+                session.isOpen = false
+                planner.resumeAfterOnlinePlanningConsent()
+            }
         }
         .onChange(of: languageController.language, initial: true) { _, language in
             planner.interfaceLanguage = language
@@ -156,7 +159,7 @@ struct PlanFlowView: View {
         .alert(isGerman ? "Tour nicht gesichert" : "Tour not saved", isPresented: $couldNotTake) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text(isGerman ? "Öffne die Tour und leg sie von dort in den Ausflug." : "Open the tour and add it to the outing from there.")
+            Text(isGerman ? "Öffne die Tour und leg sie von dort in den Ausflug." : "Open the tour and add it to the trip from there.")
         }
         .task {
             if !hasPreparedSession {
@@ -268,6 +271,8 @@ struct PlanFlowView: View {
             planner.interfaceLanguage = languageController.language
             planner.plannedStartAt = request.plannedStart
             planner.startPlanning(prompt: request.prompt, pinnedStart: request.start, routeType: request.routeType)
+            // The sheet has done its part. It stays only while permission is still being asked.
+            session.isOpen = planner.needsOnlinePlanningConsent
         }
     }
 

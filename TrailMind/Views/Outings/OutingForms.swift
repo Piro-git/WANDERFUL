@@ -110,7 +110,7 @@ struct OutingFields: View {
                 .padding(.horizontal, 18)
                 .frame(minHeight: 60)
                 .background(theme.inset, in: .rect(cornerRadius: 24, style: .continuous))
-                .accessibilityLabel(text("Name of the outing", "Name des Ausflugs"))
+                .accessibilityLabel(text("Name of the trip", "Name des Ausflugs"))
                 .accessibilityIdentifier("outing.name")
             VStack(spacing: 0) {
                 Toggle(text("Date is set", "Termin steht fest"), isOn: $draft.hasDate.animation(.smooth))
@@ -119,9 +119,10 @@ struct OutingFields: View {
                     .accessibilityIdentifier("outing.hasDate")
                 if draft.hasDate {
                     Divider()
-                    DatePicker(draft.days > 1 ? text("First day", "Erster Tag") : text("Day", "Tag"), selection: $draft.date, displayedComponents: .date)
-                        .frame(minHeight: 54)
-                        .accessibilityIdentifier("outing.date")
+                    let title = draft.days > 1 ? text("First day", "Erster Tag") : text("Day", "Tag")
+                    ControlRow(title: title) {
+                        DatePicker(title, selection: $draft.date, displayedComponents: .date).accessibilityIdentifier("outing.date")
+                    }
                 }
                 Divider()
                 Stepper(value: $draft.days, in: 1...Outing.dayLimit) {
@@ -157,7 +158,7 @@ struct OutingFormSheet: View {
     private func text(_ english: String, _ german: String) -> String { languageController.language == .german ? german : english }
 
     var body: some View {
-        OutingSheetPage(title: outing == nil ? text("New outing", "Neuer Ausflug") : text("Name and date", "Name und Termin"), doneLabel: "", closes: true) {
+        OutingSheetPage(title: outing == nil ? text("New trip", "Neuer Ausflug") : text("Name and date", "Name und Termin"), doneLabel: "", closes: true) {
             if outing == nil, !dynamicTypeSize.isAccessibilitySize {
                 HStack(spacing: 4) {
                     BuddyView(pose: .map, motion: .lively).frame(width: 104, height: 112)
@@ -170,13 +171,13 @@ struct OutingFormSheet: View {
             }
             OutingFields(draft: $draft)
         } footer: {
-            Button(outing == nil ? text("Create outing", "Ausflug anlegen") : text("Save", "Sichern"), action: save)
+            Button(outing == nil ? text("Create trip", "Ausflug anlegen") : text("Save", "Sichern"), action: save)
                 .buttonStyle(.sun)
                 .disabled(draft.cleanTitle.isEmpty)
                 .accessibilityIdentifier("outing.save")
                 .sheetFooter()
         }
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(outing == nil ? 540 : 420), .large])
+        .roomyDetents([.height(outing == nil ? 540 : 420), .large])
     }
 
     private func save() {
@@ -228,16 +229,19 @@ struct OutingTimesSheet: View {
         OutingSheetPage(title: text("When and where", "Wann und wo"), doneLabel: "", closes: true) {
             VStack(spacing: 0) {
                 if outing.dayCount > 1 {
-                    LabeledContent(text("Day", "Tag")) {
-                        Picker(text("Day", "Tag"), selection: $day) {
-                            ForEach(0..<outing.dayCount, id: \.self) { Text(words.dayName($0, of: outing)).tag($0) }
+                    ControlRow(title: text("Day", "Tag")) {
+                        LabeledContent(text("Day", "Tag")) {
+                            Picker(text("Day", "Tag"), selection: $day) {
+                                ForEach(0..<outing.dayCount, id: \.self) { Text(words.dayName($0, of: outing)).tag($0) }
+                            }
+                            .accessibilityIdentifier("outing.times.day")
                         }
-                        .accessibilityIdentifier("outing.times.day")
                     }
-                    .frame(minHeight: 54)
                     Divider()
                 }
-                DatePicker(text("Start of the tour", "Start der Tour"), selection: $start, displayedComponents: .hourAndMinute).frame(minHeight: 54)
+                ControlRow(title: text("Start of the tour", "Start der Tour")) {
+                    DatePicker(text("Start of the tour", "Start der Tour"), selection: $start, displayedComponents: .hourAndMinute)
+                }
                 Divider()
                 Toggle(text("Meet beforehand", "Vorher treffen"), isOn: $meets.animation(.smooth))
                     .tint(theme.selection)
@@ -245,7 +249,9 @@ struct OutingTimesSheet: View {
                     .accessibilityIdentifier("outing.times.meets")
                 if meets {
                     Divider()
-                    DatePicker(text("Meet at", "Treffen um"), selection: $meeting, displayedComponents: .hourAndMinute).frame(minHeight: 54)
+                    ControlRow(title: text("Meet at", "Treffen um")) {
+                        DatePicker(text("Meet at", "Treffen um"), selection: $meeting, displayedComponents: .hourAndMinute)
+                    }
                     Divider()
                     TextField(text("Where? For example at the church", "Wo? Zum Beispiel am Marktplatz"), text: $place)
                         .submitLabel(.done)
@@ -266,7 +272,7 @@ struct OutingTimesSheet: View {
         } footer: {
             Button(text("Save", "Sichern"), action: save).buttonStyle(.sun).accessibilityIdentifier("outing.times.save").sheetFooter()
         }
-        .presentationDetents([.height(560), .large])
+        .roomyDetents([.height(560), .large])
     }
 
     private func save() {
@@ -341,7 +347,7 @@ struct OutingPeopleSheet: View {
                 .sheetFooter()
             }
         }
-        .presentationDetents([appModel.sharedOutings == nil ? .medium : .fraction(0.7), .large])
+        .roomyDetents([appModel.sharedOutings == nil ? .medium : .fraction(0.7), .large])
     }
 
     private var addRow: some View {
@@ -435,10 +441,12 @@ struct SavedTourPicker: View {
     @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private func text(_ english: String, _ german: String) -> String { languageController.language == .german ? german : english }
 
     var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
         let routes = appModel.savedRoutes.snapshots.map(\.route).filter { route in !outing.tours.contains { $0.id == route.id } }
         OutingSheetPage(title: text("Saved tours", "Gespeicherte Touren"), doneLabel: "", closes: true) {
             LazyVStack(spacing: 10) {
@@ -450,14 +458,14 @@ struct SavedTourPicker: View {
                             dismiss()
                         }
                     } label: {
-                        HStack(spacing: 14) {
+                        layout {
                             OutingMapThumb(route: route, size: 72)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(copy.headline).font(.wanderfulRowTitle).foregroundStyle(theme.ink)
                                 Text("\(copy.distance) · \(copy.duration) · ↑ \(copy.climb)").font(.subheadline).foregroundStyle(theme.inkSecondary)
                             }
                             .multilineTextAlignment(.leading)
-                            Spacer(minLength: 0)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .padding(8)
                         .background(theme.inset, in: .rect(cornerRadius: 26, style: .continuous))
@@ -469,6 +477,6 @@ struct SavedTourPicker: View {
                 }
             }
         } footer: { EmptyView() }
-        .presentationDetents([.medium, .large])
+        .roomyDetents([.medium, .large])
     }
 }

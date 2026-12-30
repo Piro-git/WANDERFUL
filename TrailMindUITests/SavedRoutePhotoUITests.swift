@@ -49,7 +49,7 @@ final class SavedRoutePhotoUITests: XCTestCase {
     @MainActor
     private func launchAndOpenSaved(_ app: XCUIApplication) {
         app.launch()
-        let saved = app.buttons["tab.saved"]
+        let saved = tabButton(.saved, in: app)
         XCTAssertTrue(saved.waitForExistence(timeout: 10))
         XCTAssertTrue(saved.wait(for: \.isHittable, toEqual: true, timeout: 5))
         saved.press(forDuration: 0.15)

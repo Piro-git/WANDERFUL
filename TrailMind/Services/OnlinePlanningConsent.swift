@@ -5,6 +5,7 @@ import Foundation
 /// Profile. Ask again when recipients or the permission terms change.
 /// Version 2 includes the existing 18+ policy without storing a date of birth.
 /// Version 3 names each possible recipient of routing coordinates.
+/// Version 4 adds adjusting a finished route: its path, stops and the wish in words.
 nonisolated enum OnlinePlanningConsent {
     static let currentVersion = 4
     static let storageKey = "wanderful.onlinePlanningConsentVersion"

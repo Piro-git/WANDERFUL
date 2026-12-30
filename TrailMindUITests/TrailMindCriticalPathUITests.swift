@@ -273,11 +273,8 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         app.swipeUp()
         XCTAssertFalse(app.buttons["premium.entry"].exists)
 
-        // Round 1 intentionally hides the tab bar inside route detail.
-        let backToResults = app.navigationBars.buttons["Your routes"]
-        XCTAssertTrue(backToResults.waitForExistence(timeout: 5))
-        XCTAssertTrue(tap(backToResults, until: app.buttons["tab.profile"]))
-        let profile = app.buttons["tab.profile"]
+        returnHome(in: app)
+        let profile = tabButton(.profile, in: app)
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
         XCTAssertFalse(element("premium.profile.status", in: app).exists)
@@ -288,12 +285,12 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     @MainActor
     func testGermanProfileRowsSpeakGermanToVoiceOver() {
         let app = launch(.core, language: "de")
-        let profile = app.buttons["tab.profile"]
+        let profile = tabButton(.profile, in: app)
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
 
         let privacy = element("about.destination.privacyAndData", in: app)
-        XCTAssertTrue(waitUntilHittable(privacy, in: app, maximumSwipes: 12))
+        XCTAssertTrue(waitUntilHittable(privacy, in: app, maximumSwipes: 12, above: profile))
         XCTAssertEqual(
             privacy.label,
             "Datenschutz. Prüfe die aktuelle Datennutzung und die lokalen Kontrollen."
@@ -437,25 +434,23 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             XCTAssertTrue(app.buttons["home.typeInstead"].waitForExistence(timeout: 5))
             captureScreen(named: "trailbuddy-" + name + "-home")
             tapHomeExample("home.example.loop", in: app, until: element("planning.suggestions", in: app))
-            let firstStats = element("route.measuredStats.22222222-2222-4222-8222-222222222221", in: app)
-            XCTAssertTrue(firstStats.waitForExistence(timeout: 5))
-            let planTop = app.buttons["tab.plan"].frame.minY
-            XCTAssertLessThanOrEqual(firstStats.frame.maxY, planTop - 8, "All first-card measurements must clear the raised Plan button without scrolling.")
-            XCTAssertGreaterThanOrEqual(firstStats.frame.minX, 0)
-            XCTAssertLessThanOrEqual(firstStats.frame.maxX, app.frame.width)
+            let numbers = element("route.measuredStats.22222222-2222-4222-8222-222222222221", in: app)
+            XCTAssertTrue(numbers.waitForExistence(timeout: 5))
+            let take = routeAction(titled: "Ilsenburg North Loop", in: app)
+            XCTAssertTrue(take.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertLessThanOrEqual(numbers.frame.maxY, take.frame.minY, "The numbers and the choice fit without pulling.")
+            XCTAssertLessThanOrEqual(take.frame.maxY, app.frame.maxY)
+            XCTAssertGreaterThanOrEqual(numbers.frame.minX, 0)
+            XCTAssertLessThanOrEqual(numbers.frame.maxX, app.frame.width)
             captureScreen(named: "trailbuddy-" + name + "-results")
-            XCTAssertTrue(waitUntilHittable(app.buttons["planning.startOver"], in: app, maximumSwipes: 8))
-            let lastStats = element("route.measuredStats.22222222-2222-4222-8222-222222222223", in: app)
-            XCTAssertTrue(lastStats.exists)
-            XCTAssertLessThanOrEqual(lastStats.frame.maxY, planTop - 8, "The last card must scroll completely above the tab bar.")
+            openPanel(in: app)
+            XCTAssertTrue(waitUntilHittable(app.buttons["planning.startOver"], in: app, maximumSwipes: 12, above: take))
             captureScreen(named: "trailbuddy-" + name + "-results-last")
-            for _ in 0..<8 {
-                if firstStats.exists && firstStats.frame.minY > 100 && firstStats.frame.maxY < planTop { break }
-                app.swipeDown()
-            }
+            app.buttons["planning.panel.toggle"].tap()
+            XCTAssertTrue(app.buttons["planning.startOver"].waitForNonExistence(timeout: 5))
             openRoute(titled: "Ilsenburg North Loop", in: app)
             XCTAssertTrue(app.buttons["route.exportGPX"].waitForExistence(timeout: 5))
-            XCTAssertFalse(app.buttons["tab.plan"].exists, "Detail uses its own bottom actions.")
+            XCTAssertFalse(tabButton(.plan, in: app).exists, "Detail uses its own bottom actions.")
             captureScreen(named: "trailbuddy-" + name + "-detail")
             app.buttons["route.map.open"].tap()
             XCTAssertTrue(app.navigationBars["Route map"].waitForExistence(timeout: 5))
@@ -478,10 +473,10 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
     @MainActor
     func testLargestTextKeepsAllTabsReachableInBothLanguages() {
-        for (language, labels) in [("en", ["Saved", "Plan", "Profile"]), ("de", ["Gespeichert", "Planen", "Profil"])] {
+        for (language, labels) in [("en", ["Trips", "Plan", "Profile"]), ("de", ["Ausflüge", "Planen", "Profil"])] {
             let app = launch(.core, language: language, extraArguments: ["--trailmind-ui-accessibility-xxxl"])
-            for (identifier, title) in zip(["saved", "plan", "profile"], labels) {
-                let tab = app.buttons["tab.\(identifier)"]
+            for (kind, title) in zip([AppTabButton.saved, .plan, .profile], labels) {
+                let tab = tabButton(kind, in: app)
                 XCTAssertTrue(tab.waitForExistence(timeout: 8))
                 XCTAssertTrue(tab.isHittable)
                 XCTAssertEqual(tab.label, title)
@@ -494,18 +489,25 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
-    func testHomeKeepsMainRouteShapeSelectionAcrossTabs() {
+    func testPlanSheetKeepsTheKindOfRouteAcrossTabs() {
         let app = launch(.core)
+        XCTAssertTrue(tap(app.buttons["home.otherPlace"], until: app.buttons["plan.token.shape"], timeout: 5))
+        dismissKeyboardIfPresent(in: app)
         let pointToPoint = app.buttons["home.routeShape.pointToPoint"]
-        XCTAssertTrue(pointToPoint.waitForExistence(timeout: 5))
-        pointToPoint.tap()
-        XCTAssertTrue(pointToPoint.isSelected)
-        app.buttons["tab.saved"].tap()
-        app.buttons["tab.plan"].tap()
-        XCTAssertTrue(pointToPoint.isSelected)
-        pointToPoint.tap()
-        XCTAssertFalse(pointToPoint.isSelected)
+        XCTAssertTrue(tap(app.buttons["plan.token.shape"], until: pointToPoint))
+        XCTAssertTrue(app.buttons["home.routeShape.loop"].isSelected)
         XCTAssertTrue(app.buttons["home.routeShape.multiDay"].exists)
+        pointToPoint.tap()
+        XCTAssertTrue(pointToPoint.isSelected)
+        XCTAssertTrue(app.buttons["plan.token.destination"].waitForExistence(timeout: 5), "A route from A to B asks for its destination.")
+
+        app.buttons["home.fromHere.close"].tap()
+        let saved = tabButton(.saved, in: app)
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        XCTAssertTrue(saved.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        saved.tap()
+        tabButton(.plan, in: app).tap()
+        XCTAssertTrue(tap(app.buttons["home.otherPlace"], until: app.buttons["plan.token.destination"], timeout: 5))
     }
 
     @MainActor
@@ -520,8 +522,8 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     @MainActor
     func testComposerUsesSelectedInterfaceLanguage() {
         for (language, heading, inputLabel, submitTitle) in [
-            ("de", "Wohin soll's gehen?", "Routenanfrage", "Erlauben & Route bauen"),
-            ("en", "Where to?", "Route request", "Allow & build route")
+            ("de", "Erzähl mal", "Routenanfrage", "Erlauben & Route planen"),
+            ("en", "Tell me about it", "Route request", "Allow & plan route")
         ] {
             let app = launch(.core, language: language)
             let prompt = openComposer(in: app)
@@ -552,22 +554,23 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let example = app.buttons["home.example.pointToPoint"]
         XCTAssertTrue(example.waitForExistence(timeout: 5))
         XCTAssertTrue(waitUntilHittable(example, in: app))
-        let start = app.textFields["home.example.start"]
+        let start = app.textFields["plan.start"]
         XCTAssertTrue(tap(example, until: start, timeout: 8))
-        start.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The missing place can be typed right away.")
         start.typeText("Ilsenburg")
-        let destination = app.textFields["home.example.destination"]
+
+        // Return moves on to the destination without another tap. It must never authorize the request.
+        start.typeText("\n")
+        let destination = app.textFields["plan.destination"]
+        XCTAssertTrue(destination.waitForExistence(timeout: 5))
         XCTAssertTrue(destination.wait(for: \.isHittable, toEqual: true, timeout: 5),
                       "The consent area must leave the destination reachable above the keyboard.")
-
-        // Next moves focus without another tap. Done must never authorize the request.
-        start.typeText("\n")
         destination.typeText("Thale")
         XCTAssertEqual(destination.value as? String, "Thale")
         captureScreen(named: "example-destination-keyboard-de")
         destination.typeText("\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 6))
-        XCTAssertTrue(app.buttons["home.example.submit"].isEnabled)
+        XCTAssertTrue(app.buttons["composer.submit"].isEnabled)
         XCTAssertTrue(element("home.example.disclosure", in: app).label.contains("mindestens 18"))
         XCTAssertFalse(element("planning.suggestions", in: app).exists)
     }
@@ -579,7 +582,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             "home.example.loop",
             in: app,
             until: element("planning.suggestions", in: app),
-            expectedConfirmation: "Erlauben & Route bauen"
+            expectedConfirmation: "Erlauben & Route planen"
         )
     }
 
@@ -618,12 +621,15 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             in: app,
             until: element("planning.suggestions", in: app)
         )
-        for title in [
-            "Ilsenburg North Loop",
-            "Ilsenburg South Loop",
-            "Ilsenburg Ridge Loop"
-        ] {
-            XCTAssertTrue(routeAction(titled: title, in: app).waitForExistence(timeout: 5))
+        // Every shape can be chosen, and the one yellow button then opens exactly that route.
+        for (index, title) in ["Ilsenburg North Loop", "Ilsenburg South Loop", "Ilsenburg Ridge Loop"].enumerated() {
+            let tile = app.buttons["route.choose.22222222-2222-4222-8222-22222222222\(index + 1)"]
+            XCTAssertTrue(tile.waitForExistence(timeout: 5))
+            // The third shape starts at the edge of the strip.
+            if tile.frame.midX > app.frame.maxX { app.buttons["route.choose.22222222-2222-4222-8222-222222222222"].swipeLeft() }
+            tile.tap()
+            XCTAssertTrue(tile.wait(for: \.isSelected, toEqual: true, timeout: 5), title)
+            XCTAssertTrue(routeAction(titled: title, in: app).waitForExistence(timeout: 5), title)
         }
     }
 
@@ -642,14 +648,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             until: element("planning.suggestions", in: app)
         )
 
-        let requestSummary = app.staticTexts[
-            "Built around “Plan a 15 km hiking loop around Ilsenburg”"
-        ]
+        let requestSummary = app.buttons["planning.requestSummary"]
         XCTAssertTrue(requestSummary.waitForExistence(timeout: 5))
-        XCTAssertEqual(
-            requestSummary.identifier,
-            "planning.requestSummary"
-        )
+        XCTAssertEqual(requestSummary.label, "Built around “Hiking loop from Ilsenburg, about 15 km”")
         let routeButton = routeAction(titled: "Ilsenburg North Loop", in: app)
         XCTAssertTrue(routeButton.waitForExistence(timeout: 5))
         for expectedPart in [
@@ -694,7 +695,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         // This test asserts English labels. Override the launch argument domain,
         // without changing the user's persisted interface-language preference.
         let app = launch(.core, extraArguments: ["-wanderful.interfaceLanguage", "en"])
-        let profile = app.buttons["tab.profile"]
+        let profile = tabButton(.profile, in: app)
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
 
@@ -729,7 +730,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
                 "-wanderful.interfaceLanguage", language
             ]
             app.launch()
-            let profile = app.buttons["tab.profile"]
+            let profile = tabButton(.profile, in: app)
             XCTAssertTrue(profile.waitForExistence(timeout: 10), language)
             XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 5), language)
             profile.press(forDuration: 0.15)
@@ -944,8 +945,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             in: app,
             until: element("planning.suggestions", in: app)
         )
+        openPanel(in: app)
         let planningNotes = app.buttons["Planning notes"]
-        XCTAssertTrue(planningNotes.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntilHittable(planningNotes, in: app, maximumSwipes: 12, above: routeAction(titled: "Ilsenburg North Loop", in: app)))
         planningNotes.tap()
         XCTAssertTrue(
             app.staticTexts[
@@ -997,7 +999,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         prompt.tap()
         prompt.typeText("Plan a 12 km loop")
         dismissKeyboardIfPresent(in: app)
-        XCTAssertTrue(waitForLabel("Allow & build route", on: app.buttons["composer.submit"]))
+        XCTAssertTrue(waitForLabel("Allow & plan route", on: app.buttons["composer.submit"]))
         closeComposer(prompt, in: app)
         XCTAssertFalse(element("planning.suggestions", in: app).exists)
         prompt = openComposer(in: app)
@@ -1005,7 +1007,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         closeComposer(prompt, in: app)
 
         // Allowing it once in Profile is remembered for the next request.
-        let profileTab = app.buttons["tab.profile"]
+        let profileTab = tabButton(.profile, in: app)
         XCTAssertTrue(profileTab.waitForExistence(timeout: 5))
         profileTab.tap()
         let setting = onlinePlanningSetting(in: app)
@@ -1034,7 +1036,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         prompt.tap()
         prompt.typeText("Plan a 10 km loop")
         dismissKeyboardIfPresent(in: app)
-        XCTAssertTrue(waitForLabel("Build route", on: app.buttons["composer.submit"]))
+        XCTAssertTrue(waitForLabel("Plan route", on: app.buttons["composer.submit"]))
 
         // Turning it off asks again.
         let status = element("planning.onlineStatus", in: app)
@@ -1045,7 +1047,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(waitUntilHittable(turnOff, in: app))
         turnOff.tap()
         XCTAssertTrue(element("planning.onlineConsent", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(waitForLabel("Allow & build route", on: app.buttons["composer.submit"]))
+        XCTAssertTrue(waitForLabel("Allow & plan route", on: app.buttons["composer.submit"]))
     }
 
     @MainActor
@@ -1227,12 +1229,12 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     func testRevokingOnlinePlanningBlocksRetryUntilAllowedAgain() {
         let app = launch(.failOnce)
         tapHomeExample("home.example.pointToPoint", in: app, until: element("planning.error", in: app))
-        app.buttons["tab.profile"].tap()
+        tabButton(.profile, in: app).tap()
         let setting = onlinePlanningSetting(in: app)
         XCTAssertEqual(setting.value as? String, "1")
         setting.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssertEqual(setting.value as? String, "0")
-        app.buttons["tab.plan"].tap()
+        tabButton(.plan, in: app).tap()
 
         let retry = app.buttons["planning.retry"]
         let allow = app.buttons["planning.permission.allow"]
@@ -1254,11 +1256,15 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         ])
         let start = app.buttons["home.fromHere"]
         XCTAssertTrue(waitUntilHittable(start, in: app))
-        let submit = app.buttons["home.fromHere.submit"]
+        let submit = app.buttons["composer.submit"]
         XCTAssertTrue(tap(start, until: submit))
+        // "Von hier" opens with the length, and needs no other answer.
+        XCTAssertTrue(element("plan.length", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(submit.isEnabled)
 
         let activities = ["Hiking", "Biking", "Trail running"]
         let choices = activities.map { app.buttons["home.fromHere.activity.\($0)"] }
+        XCTAssertTrue(tap(app.buttons["plan.token.activity"], until: choices[0]))
         for choice in choices {
             XCTAssertTrue(choice.wait(for: \.isHittable, toEqual: true, timeout: 5))
         }
@@ -1277,8 +1283,9 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let fromHere = app.buttons["home.fromHere"]
         XCTAssertTrue(waitUntilHittable(fromHere, in: app))
         fromHere.tap()
-        let submit = app.buttons["home.fromHere.submit"]
-        XCTAssertTrue(waitForLabel("Allow & build route", on: submit))
+        let submit = app.buttons["composer.submit"]
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForLabel("Allow & plan route", on: submit))
         XCTAssertTrue(tap(submit, until: element("planning.suggestions", in: app), timeout: 12))
     }
 
@@ -1289,15 +1296,17 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(waitUntilHittable(fromHere, in: app))
         fromHere.tap()
 
-        let submit = app.buttons["home.fromHere.submit"]
+        let submit = app.buttons["composer.submit"]
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
-        let woods = app.buttons["home.fromHere.wish.forest"]
+        let woods = app.buttons["composer.wish.forest"]
         XCTAssertTrue(waitUntilHittable(woods, in: app, above: submit))
         XCTAssertFalse(woods.isSelected)
         woods.tap()
         XCTAssertTrue(woods.isSelected)
+        XCTAssertTrue(app.buttons["plan.token.wish.forest"].waitForExistence(timeout: 5), "The wish joins the sentence.")
 
         let wish = element("home.fromHere.wishText", in: app)
+        XCTAssertTrue(tap(app.buttons["plan.token.more"], until: wish))
         XCTAssertTrue(waitUntilHittable(wish, in: app, above: submit))
         wish.tap()
         wish.typeText("along the river\n")
@@ -1317,7 +1326,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let fromHere = app.buttons["home.fromHere"]
         XCTAssertTrue(waitUntilHittable(fromHere, in: app))
         fromHere.tap()
-        let submit = app.buttons["home.fromHere.submit"]
+        let submit = app.buttons["composer.submit"]
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
         submit.tap()
         let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: submit)
@@ -1354,10 +1363,8 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(saveButton.waitForExistence(timeout: 5))
         XCTAssertTrue(tap(saveButton, untilLabel: "Remove from saved routes"))
 
-        let savedTab = app.buttons["tab.saved"]
-        let backToResults = app.navigationBars.buttons["Your routes"]
-        XCTAssertTrue(backToResults.waitForExistence(timeout: 5))
-        XCTAssertTrue(tap(backToResults, until: savedTab))
+        let savedTab = tabButton(.saved, in: app)
+        returnHome(in: app)
         XCTAssertTrue(savedTab.waitForExistence(timeout: 5))
         XCTAssertTrue(
             tap(savedTab, until: element("saved.populatedState", in: app), timeout: 8)
@@ -1365,12 +1372,13 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         let savedRoute = app.buttons["saved.route.\(pointToPointRouteID)"]
         XCTAssertTrue(savedRoute.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntilHittable(savedRoute, in: app, above: app.tabBars.firstMatch))
         XCTAssertTrue(
             tap(savedRoute, until: element("route.detail", in: app)),
             "The saved route row should reopen its route detail."
         )
 
-        let backButton = app.navigationBars.buttons["Saved"]
+        let backButton = app.navigationBars.buttons.element(boundBy: 0)
         XCTAssertTrue(backButton.waitForExistence(timeout: 5))
         XCTAssertTrue(
             tap(backButton, until: element("saved.populatedState", in: app))
@@ -1656,12 +1664,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         let suggestions = element("planning.suggestions", in: app)
         tapHomeExample("home.example.loop", in: app, until: suggestions)
-        // The pushed screen can already exist while most of it is still offscreen.
-        XCTAssertTrue(suggestions.wait(for: \.frame.minX, toEqual: app.frame.minX, timeout: 8))
-        XCTAssertTrue(
-            routeAction(titled: "Ilsenburg North Loop", in: app)
-                .waitForExistence(timeout: 5)
-        )
+        XCTAssertTrue(routeAction(titled: "Ilsenburg North Loop", in: app).waitForExistence(timeout: 5))
         captureScreen(named: "\(label)-route-suggestions")
 
         openRoute(titled: "Ilsenburg North Loop", in: app)
@@ -1672,11 +1675,8 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         captureScreen(named: "\(label)-route-detail")
 
-        // Route detail intentionally hides the tab bar; return to results first.
-        let backToResults = app.navigationBars.buttons["Your routes"]
-        XCTAssertTrue(backToResults.waitForExistence(timeout: 5))
-        XCTAssertTrue(tap(backToResults, until: app.buttons["tab.profile"]))
-        let profile = app.buttons["tab.profile"]
+        returnHome(in: app)
+        let profile = tabButton(.profile, in: app)
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
         captureScreen(named: "\(label)-profile")
@@ -1729,33 +1729,21 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             }
         }
         XCTAssertTrue(example.isHittable, "The selected route idea should be reachable on Home.")
-        let start = app.textFields["home.example.start"]
+        let start = app.textFields["plan.start"]
         XCTAssertTrue(tap(example, until: start, timeout: 8))
-        let submit = app.buttons["home.example.submit"]
-        // Form creates rows lazily. At an accessibility size the action moves
-        // below the disclosure, which may take more than one screen.
-        func checkIncompleteExample(before field: XCUIElement) {
-            if !submit.exists {
-                dismissKeyboardIfPresent(in: app)
-                for _ in 0..<8 {
-                    if submit.exists { break }
-                    app.swipeUp()
-                }
-            }
-            XCTAssertTrue(submit.exists)
-            XCTAssertFalse(submit.isEnabled, "A route needs all its places before the user can confirm")
-            for _ in 0..<8 {
-                if field.exists && field.isHittable { break }
-                app.swipeDown()
-            }
-            XCTAssertTrue(field.isHittable)
-        }
-        checkIncompleteExample(before: start)
+        let submit = app.buttons["composer.submit"]
+        // Without a place the button leads back to the field that is still empty.
+        XCTAssertTrue(waitUntilHittable(start, in: app))
         start.tap()
         start.typeText("Ilsenburg")
         if identifier == "home.example.pointToPoint" || identifier == "home.example.bike" {
-            let end = app.textFields["home.example.destination"]
-            checkIncompleteExample(before: end)
+            dismissKeyboardIfPresent(in: app)
+            let end = app.textFields["plan.destination"]
+            XCTAssertTrue(waitUntilHittable(submit, in: app))
+            submit.tap()
+            XCTAssertTrue(end.waitForExistence(timeout: 5), "A route needs all its places before it can be planned.")
+            XCTAssertFalse(destination.exists)
+            XCTAssertTrue(waitUntilHittable(end, in: app))
             end.tap()
             end.typeText("Schierke")
         }
@@ -1781,13 +1769,12 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(submit.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         XCTAssertTrue(submit.wait(for: \.isHittable, toEqual: true, timeout: 5))
         submit.press(forDuration: 0.15)
-        XCTAssertTrue(
-            destination.waitForExistence(timeout: 30),
-            "The selected places should enter the expected planning state."
-        )
+        let arrived = destination.waitForExistence(timeout: 30)
+        if !arrived { captureScreen(named: "example-did-not-arrive") }
+        XCTAssertTrue(arrived, "The selected places should enter the expected planning state.")
     }
 
-    /// Permission is given by the build button itself ("Allow & build route"),
+    /// Permission is given by the build button itself ("Allow & plan route"),
     /// so this only checks that the request is explicit before the tap.
     @MainActor
     private func allowOnlinePlanning(in app: XCUIApplication) {
@@ -1937,20 +1924,34 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         )
     }
 
+    /// The yellow button of the compare screen. It opens the chosen route and describes it.
     @MainActor
     private func routeAction(
         titled title: String,
         in app: XCUIApplication
     ) -> XCUIElement {
         app.buttons
-            .matching(
-                NSPredicate(
-                    format: "identifier BEGINSWITH %@",
-                    "route.open."
-                )
-            )
-            .matching(NSPredicate(format: "label BEGINSWITH %@", title))
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'route.open.' AND label CONTAINS %@", title))
             .firstMatch
+    }
+
+    /// Pulls the compare panel up to its cards, notes and "Plan something different".
+    @MainActor
+    private func openPanel(in app: XCUIApplication) {
+        let toggle = app.buttons["planning.panel.toggle"]
+        guard toggle.waitForExistence(timeout: 5) else { return } // One long page at the largest text sizes.
+        XCTAssertTrue(tap(toggle, until: app.buttons["planning.startOver"], timeout: 5))
+    }
+
+    /// Leaves the detail page and the finished routes; Home and the tab bar come back.
+    @MainActor
+    private func returnHome(in app: XCUIApplication) {
+        let leave = app.buttons["planning.leave"]
+        XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: leave, timeout: 6))
+        XCTAssertTrue(leave.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertTrue(tap(leave, until: app.buttons["home.typeInstead"], timeout: 6))
+        XCTAssertTrue(app.buttons["home.readyRoutes"].exists, "The finished routes stay within reach.")
+        XCTAssertTrue(tabButton(.profile, in: app).waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -2070,8 +2071,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             XCTAssertTrue(introduction.waitForNonExistence(timeout: 5))
         }
 
-        let exampleDone = app.buttons["home.example.keyboardDone"]
-        let semanticDone = exampleDone.exists ? exampleDone : app.buttons["composer.keyboardDone"]
+        let semanticDone = app.buttons["composer.keyboardDone"].firstMatch
         if semanticDone.waitForExistence(timeout: 5) {
             XCTAssertTrue(semanticDone.wait(for: \.isHittable, toEqual: true, timeout: 5))
             semanticDone.tap()
