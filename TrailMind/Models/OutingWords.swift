@@ -89,6 +89,15 @@ nonisolated struct OutingWords {
     }
 
     /// The area, unless the title already says it.
+    /// "Tag 1 bis 3" or "Sonntag bis Dienstag" for a tour over several days.
+    func dayNames(from index: Int, count: Int, of outing: Outing) -> String {
+        guard count > 1 else { return dayName(index, of: outing) }
+        guard let first = outing.day(index), let last = outing.day(index + count - 1) else {
+            return text("Days \(index + 1) to \(index + count)", "Tag \(index + 1) bis \(index + count)")
+        }
+        return format(first, "EEEE") + text(" to ", " bis ") + format(last, "EEEE")
+    }
+
     func area(of outing: Outing) -> String? {
         guard let area = outing.area else { return nil }
         return outing.title.localizedStandardContains(area) ? nil : area
@@ -97,8 +106,8 @@ nonisolated struct OutingWords {
     // MARK: A tour
 
     /// "Samstag, 9:45 am Marktplatz", "Samstag, Start 10:00" or "Sonntag, noch offen".
-    func line(for tour: OutingTour, of outing: Outing) -> String {
-        let day = dayName(tour.day, of: outing)
+    func line(for tour: OutingTour, of outing: Outing, days: Int = 1) -> String {
+        let day = dayNames(from: tour.day, count: days, of: outing)
         guard tour.isFixed || !outing.isTogether else { return day + ", " + text("still open", "noch offen") }
         let place = tour.meetingPlace.map { joinsPlace($0) ? " " + $0 : ", " + $0 } ?? ""
         if let meeting = tour.meetingMinutes { return "\(day), \(time(meeting))\(place)" }

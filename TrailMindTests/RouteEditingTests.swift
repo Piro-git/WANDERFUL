@@ -279,4 +279,23 @@ final class RouteEditingTests: XCTestCase {
         XCTAssertEqual(RouteLocalizedCopy(route: TestRouteFixtures.luneburgLoop, language: .german).switchLabel(among: [TestRouteFixtures.luneburgLoop]),
                        RouteLocalizedCopy(route: TestRouteFixtures.luneburgLoop, language: .german).routeType)
     }
+
+    /// Wanderful may have chosen both ends, so the result says where they are and where each day ends.
+    func testATourOverSeveralDaysNamesItsEndsAndItsDays() throws {
+        let trip = try XCTUnwrap(ReviewRoutes.oneWay(days: 3))
+        XCTAssertEqual(RouteLocalizedCopy(route: trip, language: .german).reason, "3 Tage", "The title already names both ends.")
+        var named = trip
+        named.dynamicRouteOutcome = DynamicRouteOutcome(isPartial: false, hasUnresolvedWishes: false)
+        named.dynamicResearchStops = [castle("osm:node:9", at: trip.path[50], name: "Bastei", category: "viewpoint")]
+        XCTAssertEqual(RouteLocalizedCopy(route: named, language: .german).headline, "Bastei")
+        XCTAssertEqual(RouteLocalizedCopy(route: named, language: .german).reason, "3 Tage von Wehlen bis Schmilka, 1 Stopp")
+        XCTAssertEqual(RouteLocalizedCopy(route: named, language: .english).reason, "3 days from Wehlen to Schmilka, 1 stop")
+        let stages = TripStageCopy.stages(of: trip)
+        let copy = TripStageCopy(route: trip, stages: stages, language: .german)
+        XCTAssertEqual(stages.map(copy.way), ["Wehlen bis Rathen", "Rathen bis Hohnstein", "Hohnstein bis Schmilka"])
+        XCTAssertEqual(copy.dayEnds, "Tagesziele: Rathen und Hohnstein")
+        XCTAssertTrue(TripStageCopy.stages(of: try loop()).isEmpty)
+        XCTAssertEqual(RouteLocalizedCopy.shortPlace("Königstein (Sächsische Schweiz)"), "Königstein")
+        XCTAssertNil(RouteLocalizedCopy.shortPlace(nil))
+    }
 }

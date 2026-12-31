@@ -256,7 +256,10 @@ final class OutingTests: XCTestCase {
         let way = try XCTUnwrap(ReviewRoutes.oneWay())
         var outing = trip()
         XCTAssertNil(OutingPlan.continues(0, of: outing) { _ in way })
-        XCTAssertEqual(OutingPlan.day(0, of: outing, profile: nil) { _ in way }.startPlace, "Sächsische Schweiz")
+        let first = OutingPlan.day(0, of: outing, profile: nil) { _ in way }
+        XCTAssertEqual(first.prompt(here: "", language: .german), "Streckenwanderung in der Region Sächsische Schweiz, ungefähr 10 km")
+        XCTAssertFalse(first.needsPlace)
+        XCTAssertEqual(OutingPlan.day(0, of: trip(days: 1), profile: nil) { _ in nil }.shape, .loop)
         outing.add(route: way.id, day: 0)
         for day in 1...2 {
             let next = try XCTUnwrap(OutingPlan.continues(day, of: outing) { $0 == way.id ? way : nil })
@@ -267,6 +270,7 @@ final class OutingTests: XCTestCase {
             XCTAssertEqual(draft.pinnedStart, next.start)
             XCTAssertTrue(draft.hasOpenDestination)
             XCTAssertFalse(draft.needsPlace)
+            XCTAssertEqual(draft.prompt(here: "", language: .german), "Streckenwanderung ab Schmilka mit offenem Ziel, ungefähr 10 km, nicht zurück nach Wehlen")
         }
     }
 

@@ -41,7 +41,7 @@ struct OutingDays: View {
                 let tours = outing.tours(on: day)
                 if tours.isEmpty {
                     if !covered.contains(day) { OutingEmptyDay(day: outing.dayCount > 1 ? words.numberedDay(day, of: outing) : words.dayName(day, of: outing),
-                                                               continuesFrom: isPlanned(day - 1) ? OutingPlan.continues(day, of: outing, route: appModel.savedRoute)?.start.name : nil,
+                                                               continuesFrom: isPlanned(day - 1) ? RouteLocalizedCopy.shortPlace(OutingPlan.continues(day, of: outing, route: appModel.savedRoute)?.start.name) : nil,
                                                                hasSaved: hasLooseTours, isGerman: words.language == .german, isQuiet: outing.tours.isEmpty && outing.dayCount > 1,
                                                                onPlan: { onPlan(day) }, onSaved: { onSaved(day) }) }
                 } else {
@@ -162,7 +162,7 @@ private struct OutingTourCard: View {
 
     private func text(_ english: String, _ german: String) -> String { words.language == .german ? german : english }
     private var isSettled: Bool { tour.isFixed || !outing.isTogether }
-    private var line: String { words.line(for: tour, of: outing) }
+    private var line: String { words.line(for: tour, of: outing, days: route?.hikingDayCount ?? 1) }
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 14))

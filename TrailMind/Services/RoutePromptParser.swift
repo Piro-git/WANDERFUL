@@ -154,6 +154,7 @@ struct RoutePromptParser: Sendable {
     ]
 
     func parse(_ prompt: String) throws -> ParsedRoutePrompt {
+        let prompt = Self.withoutRuledOutReturn(prompt)
         let candidates = promptCandidates(from: prompt)
         if candidates.count > 1 {
             for candidate in candidates {
@@ -164,6 +165,13 @@ struct RoutePromptParser: Sendable {
         }
 
         return try parseSingle(prompt)
+    }
+
+    /// "nicht zurück nach Wehlen" names the one place that is not the destination.
+    private static func withoutRuledOutReturn(_ prompt: String) -> String {
+        prompt.replacingOccurrences(
+            of: #"\s*,?\s*(?:(?:aber|but)\s+)?(?:nicht\s+(?:wieder\s+)?zurück\s+(?:nach|zum|zur|zu)|not\s+back\s+to)\s+[^,.;!?\n]+"#,
+            with: "", options: [.regularExpression, .caseInsensitive])
     }
 
     /// Evaluates the raw prompt itself. Callers must retain this alongside the

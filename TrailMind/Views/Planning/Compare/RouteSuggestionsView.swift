@@ -30,6 +30,8 @@ struct RouteSuggestionsView: View {
     @State private var showsPlanningNotes = false
     @State private var galleries: [UUID: [RouteCardGalleryPhoto]] = [:]
     @State private var panelHeight: CGFloat = 380
+    /// The days of the tours over several days, by route.
+    @State private var stages: [UUID: [HikingStage]] = [:]
     private let researchPresentations: [UUID: ResearchRoutePresentation]
 
     init(
@@ -98,7 +100,10 @@ struct RouteSuggestionsView: View {
         } message: {
             Text("Check your internet connection and try again. If the problem continues, reopen Wanderful.")
         }
-        .task(id: selected?.id) { await loadPhotos() }
+        .task(id: selected?.id) {
+            if let route = selected?.route, stages[route.id] == nil { stages[route.id] = TripStageCopy.stages(of: route) }
+            await loadPhotos()
+        }
         // A changed route comes back as a new proposal in the same place. It stays chosen.
         .onChange(of: suggestions) { old, new in
             guard old.count == new.count else { return }
@@ -216,7 +221,8 @@ struct RouteSuggestionsView: View {
                 }
                 RouteNumbers(route: route)
                 if suggestions.count > 1 { switcher }
-                if let peek { peekRow(peek) }
+                if let days = dayEnds(route) { peekRow(days, identifier: "planning.daysPeek") }
+                if let peek { peekRow(peek, identifier: "planning.notesPeek") }
             }
         }
         .animation(.smooth(duration: 0.25), value: selected?.id)
@@ -318,22 +324,33 @@ struct RouteSuggestionsView: View {
         return nil
     }
 
-    private func peekRow(_ peek: Peek) -> some View {
+    /// Where the days end. The whole list is one tap away.
+    private func dayEnds(_ route: TrailRoute) -> Peek? {
+        guard let stages = stages[route.id], !stages.isEmpty else { return nil }
+        let words = TripStageCopy(route: route, stages: stages, language: languageController.language).dayEnds
+        return Peek(words: words ?? text("See all \(stages.count) days", "Alle \(stages.count) Tage ansehen"), symbol: "moon.stars")
+    }
+
+    private func peekRow(_ peek: Peek, identifier: String) -> some View {
         Button { withAnimation(.snappy) { isOpen = true } } label: {
             HStack(spacing: 8) {
                 Image(systemName: peek.symbol).foregroundStyle(theme.meadowText)
-                Text(peek.words).foregroundStyle(theme.ink)
+                Text(peek.words)
+                    .foregroundStyle(theme.ink)
+                    .lineLimit(isLarge ? nil : 2)
+                    .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up").font(.caption.weight(.bold)).foregroundStyle(theme.inkSecondary)
             }
             .font(.subheadline.weight(.medium))
             .padding(.horizontal, 14)
+            .padding(.vertical, 6)
             .frame(minHeight: 44)
-            .background(theme.inset, in: Capsule())
-            .contentShape(.capsule)
+            .background(theme.inset, in: .rect(cornerRadius: 22, style: .continuous))
+            .contentShape(.rect(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(PressableStyle())
-        .accessibilityIdentifier("planning.notesPeek")
+        .accessibilityIdentifier(identifier)
     }
 
     // MARK: The two buttons
@@ -400,6 +417,7 @@ struct RouteSuggestionsView: View {
             if let route = suggestions.first?.route, route.dynamicWebResearchStatus == .unavailable {
                 RouteWebResearchUnavailableNotice(route: route)
             }
+            if let route = selected?.route, let stages = stages[route.id], !stages.isEmpty { days(route, stages) }
             Text(routeCountTitle)
                 .font(.wanderfulScreenTitle)
                 .foregroundStyle(theme.ink)
@@ -448,6 +466,18 @@ struct RouteSuggestionsView: View {
                 .foregroundStyle(theme.inkSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func days(_ route: TrailRoute, _ stages: [HikingStage]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(text("Your \(stages.count) days", "Deine \(stages.count) Tage"))
+                .font(.wanderfulScreenTitle)
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            TripStages(route: route, stages: stages, language: languageController.language, fill: theme.inset, identifier: "planning.stage") {
+                text("Day \($0 + 1)", "Tag \($0 + 1)")
+            }
         }
     }
 

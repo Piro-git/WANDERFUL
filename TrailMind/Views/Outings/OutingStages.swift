@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A tour over several days, day by day: each one starts where the last one ended.
+/// The days of a tour inside an outing, with their weekdays.
 struct OutingStages: View {
     let route: TrailRoute
     let day: Int
@@ -9,61 +9,11 @@ struct OutingStages: View {
     @Environment(TrailTheme.self) private var theme
     @State private var stages: [HikingStage] = []
 
-    private func text(_ english: String, _ german: String) -> String { words.language == .german ? german : english }
-
     var body: some View {
-        let copy = RouteLocalizedCopy(route: route, language: words.language)
-        VStack(spacing: 0) {
-            ForEach(stages) { stage in
-                HStack(spacing: 14) {
-                    Text("\(stage.id)")
-                        .font(.system(.headline, design: .rounded, weight: .heavy))
-                        .foregroundStyle(theme.onToken)
-                        .frame(minWidth: 36, minHeight: 36)
-                        .background(theme.token, in: Circle())
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(words.numberedDay(day + stage.id - 1, of: outing))
-                            .font(.system(.footnote, weight: .semibold))
-                            .foregroundStyle(theme.changeText)
-                        Text(way(stage)).font(.wanderfulRowTitle).foregroundStyle(theme.ink)
-                        Text(copy.distance(stage.kilometers) + (stage.ascent.map { " · ↑ \($0) m" } ?? ""))
-                            .font(.subheadline)
-                            .monospacedDigit()
-                            .foregroundStyle(theme.inkSecondary)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.vertical, 10)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("outing.stage.\(stage.id)")
-                if stage.id < stages.count { Divider().padding(.leading, 50) }
-            }
+        TripStages(route: route, stages: stages, language: words.language, fill: theme.panel, identifier: "outing.stage") {
+            words.numberedDay(day + $0, of: outing)
         }
-        .padding(.horizontal, 14)
-        .background(theme.panel, in: .rect(cornerRadius: 26, style: .continuous))
-        .task(id: route.id) {
-            guard let days = route.hikingDayCount else { return stages = [] }
-            stages = HikingStage.plan(path: route.path, days: days,
-                                      stays: route.routeStays?.isStale() == false ? (route.routeStays?.candidates ?? []) : [], towns: route.stageTowns)
-        }
-    }
-
-    private func way(_ stage: HikingStage) -> String {
-        let from = stage.id == 1 ? short(route.waypoints.first?.name) : stages[stage.id - 2].town?.name
-        let to = stage.id == stages.count ? short(route.waypoints.last?.name) : stage.town?.name
-        return switch (from, to) {
-        case let (from?, to?): text("\(from) to \(to)", "\(from) bis \(to)")
-        case let (nil, to?): text("To \(to)", "Bis \(to)")
-        case let (from?, nil): text("From \(from)", "Ab \(from)")
-        case (nil, nil): text("Along the route", "Weiter auf der Route")
-        }
-    }
-
-    private func short(_ name: String?) -> String? {
-        let first = name?.split(separator: ",").first?.trimmingCharacters(in: .whitespaces) ?? ""
-        return first.isEmpty ? nil : first
+        .task(id: route.id) { stages = TripStageCopy.stages(of: route) }
     }
 }
 

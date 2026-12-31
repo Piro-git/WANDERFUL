@@ -1418,7 +1418,8 @@ extension PlannerViewModel {
         var preferenceExplicitness = intent.preferenceExplicitness
         var startLocationQuery = pinnedStartName ?? intent.startLocationQuery
         var endLocationQuery = choice == .loop ? nil : intent.endLocationQuery
-        if choice != .loop, endLocationQuery?.isEmpty ?? true,
+        // With an end of its own to suggest, the intent step has read that the finish is open.
+        if choice != .loop, endLocationQuery?.isEmpty ?? true, intent.understanding?.startSuggestion?.end == nil,
            let local = try? RoutePromptParser().parse(intent.rawPrompt),
            local.routeType != .loop, let localEnd = local.endLocationQuery, !localEnd.isEmpty {
             endLocationQuery = localEnd
@@ -1648,9 +1649,12 @@ extension PlannerViewModel {
                 place.semanticKind.isUsableRouteAnchor && center.map { meters(place.coordinate, $0) <= reach } ?? true
             } + known
         }
-        let wanted = LocationLanguageContext.normalizedWords(name)
-        let best = known.first { LocationLanguageContext.normalizedWords($0.name) == wanted }
+        // "Kurort Rathen" is "Rathen" on the map.
+        func plain(_ name: String?) -> String { LocationLanguageContext.withoutPlaceTitle(LocationLanguageContext.normalizedWords(name ?? "")) }
+        let wanted = plain(name)
+        let best = known.first { plain($0.name) == wanted }
             ?? known.first { LocationLanguageContext.normalizedWords($0.displayName).contains(wanted) }
+            ?? known.first { plain($0.locality) == wanted }
         return best.map(LocationResolution.resolved) ?? resolution
     }
 

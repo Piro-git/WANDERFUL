@@ -71,7 +71,7 @@ struct TrailBuddyReviewView: View {
         case "plan-sentence", "plan-words", "plan-words-read", "plan-place", "plan-date", "plan-region", "plan-finish", "plan-here": PlanSheetReview(screen: screen)
         case "wait": WaitReview()
         case "flow-question", "flow-loop": PlanFlowReview(prompt: screen == "flow-loop" ? "15 km Rundwanderung ab Ilsenburg" : "12 km loop")
-        case "compare", "compare-open": CompareReview(isOpen: screen == "compare-open")
+        case "compare", "compare-open", "compare-trip", "compare-trip-open": CompareReview(isOpen: screen.hasSuffix("open"), isTrip: screen.contains("trip"))
         case "editor", "editor-changed", "editor-refused", "editor-working": EditorReview(screen: screen)
         case "editor-list":
             if let route = ReviewRoutes.routes.first {
@@ -165,14 +165,20 @@ private struct PlanFlowReview: View {
 
 private struct CompareReview: View {
     let isOpen: Bool
+    var isTrip = false
     @State private var opened: OpenedRouteSuggestion?
     var body: some View {
         NavigationStack {
             RouteSuggestionsView(prompt: "Rundwanderung ab Ilsenburg, 15 km, mit Wasser und Aussicht",
-                                 suggestions: Array(ReviewRoutes.suggestions.prefix(2)), notice: nil, onStartOver: {},
+                                 suggestions: isTrip ? trip : Array(ReviewRoutes.suggestions.prefix(2)), notice: nil,
+                                 startNote: isTrip ? "Startpunkt: Stadt Wehlen. Wanderful hat ihn vorgeschlagen." : nil, onStartOver: {},
                                  onOpenRoute: { opened = $0 }, onLeave: {}, onEditRequest: {}, onAdjust: { _ in }, startsOpen: isOpen)
                 .navigationDestination(item: $opened) { RouteDetailView(route: $0.suggestion.route) }
         }
+    }
+
+    private var trip: [RouteSuggestion] {
+        ReviewRoutes.oneWay(days: 3).map { [RouteSuggestion(id: $0.id, route: $0, explanation: "")] } ?? []
     }
 }
 

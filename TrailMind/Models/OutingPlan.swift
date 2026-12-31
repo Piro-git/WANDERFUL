@@ -11,10 +11,14 @@ enum OutingPlan {
         return draft
     }
 
-    /// One day. It continues where the last tour before it ended.
+    /// One day. It continues where the last tour before it ended. On a trip of several days the
+    /// first one leads on to somewhere else; Wanderful suggests both ends. "Runde" is one tap away.
     static func day(_ day: Int, of outing: Outing, profile: HikingPreferenceProfileV1?, now: Date = .now, route: (UUID) -> TrailRoute?) -> PlanDraft {
         var draft = begin(outing, day: day, profile: profile, now: now)
-        guard let place = continues(day, of: outing, route: route) else { return draft }
+        guard let place = continues(day, of: outing, route: route) else {
+            if outing.dayCount > 1 { draft.shape = .pointToPoint }
+            return draft
+        }
         draft.start = .place
         draft.startPlace = place.start.name
         draft.startsAtPlace = true

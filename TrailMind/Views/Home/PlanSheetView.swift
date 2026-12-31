@@ -205,6 +205,8 @@ struct PlanSheetView: View {
                 Label(outing, systemImage: "backpack.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(theme.changeText)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(outing)
                     .accessibilityIdentifier("plan.outing")
             }
             PlanKindPicker(session: session).disabled(voice.state.isCapturing)

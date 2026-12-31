@@ -46,6 +46,22 @@ final class RegionStartSuggestionTests: XCTestCase {
         XCTAssertNotNil(validation.validatedIntent)
     }
 
+    /// Day two of a trip: "nicht zurück nach Stadt Wehlen" was read as the way to Stadt Wehlen.
+    func testAReturnThatIsRuledOutIsNoDestination() throws {
+        for prompt in ["Streckenwanderung ab Kurort Rathen mit offenem Ziel, ungefähr 10 km, nicht zurück nach Stadt Wehlen",
+                       "One-way hike from Kurort Rathen with an open finish, about 10 km, not back to Stadt Wehlen"] {
+            XCTAssertNil(try? RoutePromptParser().parse(prompt).endLocationQuery, prompt)
+            let suggestion = IntentUnderstanding.StartSuggestion(start: "Kurort Rathen", end: "Bad Schandau", reason: nil)
+            let parsed = intent(prompt, start: "Kurort Rathen", suggestion: suggestion)
+            for shape in [TrailRouteType.pointToPoint, .multiDay] {
+                let planned = PlannerViewModel.applyingStartSuggestion(to: PlannerViewModel.applying(shape, to: parsed, pinnedStartName: "Kurort Rathen"))
+                XCTAssertEqual(planned.endLocationQuery, "Bad Schandau", prompt)
+                XCTAssertEqual(planned.understanding?.suggestedEndInUse, "Bad Schandau", prompt)
+            }
+        }
+        XCTAssertEqual(try RoutePromptParser().parse("Wanderung von Rathen nach Wehlen, nicht zurück nach Königstein").endLocationQuery, "Wehlen")
+    }
+
     func testWithoutASuggestionTheMultiDayTripStillAsksForTheStart() {
         let parsed = intent(saxonPrompt, requestedDays: 3, routeShapeUnstated: true, suggestion: nil)
         let planned = PlannerViewModel.applyingStartSuggestion(to: PlannerViewModel.applying(nil, to: parsed))

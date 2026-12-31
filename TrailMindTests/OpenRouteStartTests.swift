@@ -158,7 +158,7 @@ final class OpenRouteStartTests: XCTestCase {
         let far = Coordinate(latitude: 49.9, longitude: 7.0)
         let stops = ["Bad Schandau Elbkai", "Bad Schandau Elbkai 1", "Bad Schandau Nationalparkbahnhof"].map { candidate($0, at: river) }
         let name = "Bad Schandau, Sächsische Schweiz"
-        func settle(_ places: [String: [LocationCandidate]], region: String? = "Sächsische Schweiz") async throws -> LocationResolution {
+        func settle(_ places: [String: [LocationCandidate]], _ name: String = name, region: String? = "Sächsische Schweiz") async throws -> LocationResolution {
             let planner = planner(PromptReadingProvider { [self] in intent($0, start: nil) }, places, MovedStartResearchClient())
             let context = LocationQueryContext(originalQuery: name, originalPrompt: "3-tägige Wanderung in der Region Sächsische Schweiz",
                                                routeType: .multiDay, activityType: .hiking, requestedField: .startLocationQuery)
@@ -179,6 +179,10 @@ final class OpenRouteStartTests: XCTestCase {
         XCTAssertEqual(unique, .resolved(town), "One clear place of that name is enough.")
         let nowhere = try await settle(["Bad Schandau": [namesake, town]], region: nil)
         XCTAssertEqual(nowhere, .noResults(query: name), "Without a hint where, one of two is a guess.")
+        // The map knows "Kurort Rathen" as "Rathen"; the full name only found a holiday flat.
+        let resort = "Kurort Rathen, Sächsische Schweiz", flat = candidate("Ferienwohnung Sächsische Schweiz", at: river), village = candidate("Rathen", at: market)
+        let titled = try await settle([resort: [flat], "Kurort Rathen": [village]], resort)
+        XCTAssertEqual(titled, .resolved(village))
     }
 
     func testNearMePlansFromThePhoneUnderTheNameOfThePlace() async throws {

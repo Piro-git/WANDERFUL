@@ -15,6 +15,25 @@ extension RouteLocalizedCopy {
         }
     }
 
+    /// "Königstein" from "Königstein (Sächsische Schweiz)" or "Königstein, Sachsen"
+    static func shortPlace(_ name: String?) -> String? {
+        let first = name?.split(whereSeparator: { $0 == "," || $0 == "(" }).first?.trimmingCharacters(in: .whitespaces) ?? ""
+        return first.isEmpty ? nil : first
+    }
+
+    /// "3 Tage von Wehlen bis Schmilka". Wanderful may have chosen both ends, so they are named.
+    private var trip: String? {
+        let days = route.hikingDayCount ?? 1
+        guard days > 1 || route.routeType == .pointToPoint else { return nil }
+        let count = days > 1 ? text("\(days) days", "\(days) Tage") : nil
+        guard let start = Self.shortPlace(route.waypoints.first?.name), let finish = Self.shortPlace(route.waypoints.last?.name) else { return count }
+        // "Wehlen – Schmilka" above already says it.
+        if headline.contains(start), headline.contains(finish) { return count }
+        if start == finish { return count.map { $0 + text(" from \(start)", " ab \(start)") } }
+        let way = text("from \(start) to \(finish)", "von \(start) bis \(finish)")
+        return count.map { "\($0) \(way)" } ?? way.capitalizedFirst
+    }
+
     /// "3 stops, 60 % in the woods, 46 % by the water"
     var reason: String {
         var parts: [String] = []
@@ -34,6 +53,7 @@ extension RouteLocalizedCopy {
                 parts.append(text("\(share)% paths and tracks", "\(share)\u{00A0}% Pfade und Feldwege"))
             }
         }
+        if let trip { parts.insert(trip, at: 0) }
         if parts.isEmpty { parts = [routeType, activity] }
         return parts.joined(separator: ", ")
     }
