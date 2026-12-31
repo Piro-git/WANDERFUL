@@ -35,3 +35,10 @@ the through path on all six loops, Pitlochry start moved about 350 m to where th
 recalculated with BRouter on 29 December. No out-and-back left beyond one 39 m stub (Monschau); repeated
 distance 0 to 72 m per loop (before: up to 978 m). All tables, examples, turnaround and break figures
 updated in both languages. Edale is now 9.0 km and still passes Mam Tor and Hollins Cross.
+
+## 31 December: broken source link fixed
+
+Agent review of f7c3f8b: the BRouter source link in both loop guides gave a certificate warning.
+It now points to `https://brouter.de/brouter-web/` (answers 200). No other content change, dates unchanged.
+Build reproduces `site/`; `check_site.py` passes on the branch and on `origin/main` (95be9a6);
+both pages viewed at 390 px (light).
