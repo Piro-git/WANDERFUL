@@ -49,16 +49,26 @@ Alles lokal, am 30.12.2026, mit `origin/main` (95be9a6) im Branch. Aufnahmen: [a
 
 ## Nicht geprüft
 
-- Nicht auf einem echten iPhone: Gesten auf der Karte, Haptik, VoiceOver mit Ton, WeatherKit und Sign in with Apple.
+- Auf einem echten iPhone installiert (31.12.2026, signierter Debug-Build). Gesten auf der Karte, Haptik, VoiceOver mit Ton, WeatherKit und Sign in with Apple sind dort noch nicht abgenommen.
+- Nach dem neuen App-Symbol wurde nur der Geräte-Build wiederholt, nicht die Tests; geändert sind nur Bilddateien.
 - Gemeinsame Ausflüge nur gegen Testdaten und eine lokale Datenbank, nie zwischen zwei Geräten.
 - Anpassen mit echtem Routing-Dienst und echter KI wurde lokal ausprobiert, nicht über den öffentlichen Server.
 
 ## Offen für den Owner
 
-1. Soll der Start auf diesen Stand warten? Er bringt die Wanderplanung bis Phase 47 mit.
-2. Gemeinsame Ausflüge einschalten: braucht die Anmeldung mit Apple in Produktion, `api.getwanderful.app` und eine Änderung an der Datenbank. Die Schritte stehen in [shared-outings.md](../../backend/docs/shared-outings.md).
-3. Die Datenschutzseite nennt GraphHopper als Wegdienst. Wandern läuft auf diesem Stand über openrouteservice, sobald es eingeschaltet wird. Der Text dazu gehört zur Entscheidung über den Anbieter und ist hier nicht geändert.
-4. App-Symbol, Website und Filme zeigen noch den bisherigen Buddy.
+1. Gemeinsame Ausflüge einschalten: braucht die Anmeldung mit Apple in Produktion, `api.getwanderful.app` und eine Änderung an der Datenbank. Die Schritte stehen in [shared-outings.md](../../backend/docs/shared-outings.md).
+2. Die Datenschutzseite nennt GraphHopper als Wegdienst. Wandern läuft auf diesem Stand über openrouteservice, sobald es eingeschaltet wird. Der Text dazu gehört zur Entscheidung über den Anbieter und ist hier nicht geändert.
+3. Website mit neuem Buddy live schalten: PR #152 zusammenführen.
+
+Entschieden am 31.12.2026: Der Start wartet auf diesen Stand. Er bringt die Wanderplanung bis Phase 47 mit. App-Symbol, Website und Filme bekommen den neuen Buddy:
+
+| Wo | Stand |
+|---|---|
+| App-Symbol | in diesem Branch, hell, dunkel und getönt ([app-icon](../design/app-icon/README.md)) |
+| Website | `codex/site-new-buddy`, PR #152 |
+| Launch-Film | `codex/launch-video`, PR #136 |
+
+Der Launch-Film zeigt nachgezeichnete App-Bildschirme aus der Zeit vor diesem Umbau. Vor der Veröffentlichung an die neuen Bildschirme anpassen.
 
 ## Nächster Schritt
 
