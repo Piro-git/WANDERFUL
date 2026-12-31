@@ -34,7 +34,7 @@ struct AddToOutingSheet: View {
                 }
             }
             if choice == nil {
-                OutingFields(draft: $draft)
+                OutingFields(draft: $draft, asksForArea: false)
             } else if let outing = choice.flatMap({ appModel.outings.outing($0) }), outing.dayCount > 1 {
                 dayPicker(outing, words: words)
             }

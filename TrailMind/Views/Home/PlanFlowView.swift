@@ -187,7 +187,7 @@ struct PlanFlowView: View {
             PlanSheetView(
                 session: session,
                 locationService: makeStartFromHereLocationProvider?(),
-                outing: targetOuting,
+                outing: outingNote,
                 onPlan: startPlanning,
                 onClose: closePlanSheet
             )
@@ -211,7 +211,18 @@ struct PlanFlowView: View {
         planner.plannedStartAt = nil
         planner.reset()
         hasLeftResults = false
-        session.plan(for: outing.day(target.day)?.date(minutes: OutingTour.defaultStartMinutes), profile: appModel.hikingProfile)
+        session.clear(profile: appModel.hikingProfile)
+        let draft = target.isWholeTrip ? OutingPlan.wholeTrip(of: outing, profile: appModel.hikingProfile)
+            : OutingPlan.day(target.day, of: outing, profile: appModel.hikingProfile, route: appModel.savedRoute)
+        session.open(draft, suggestedPlace: OutingPlan.suggestedPlace(of: outing))
+    }
+
+    /// Says which outing and which of its days the tour is for.
+    private var outingNote: String? {
+        guard let target = appModel.outings.target, let outing = targetOuting else { return nil }
+        guard outing.dayCount > 1 else { return outing.title }
+        let words = OutingWords(language: languageController.language)
+        return "\(outing.title): " + (target.isWholeTrip ? words.allDays(of: outing) : words.numberedDay(target.day, of: outing))
     }
 
     /// The chosen tour goes straight to its day, and the outing opens.

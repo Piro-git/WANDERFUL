@@ -85,7 +85,7 @@ struct HomeView: View {
                 startChip(text("From here", "Von hier"), symbol: "location.fill", isMain: true) { session.tapTogether(start: .here) }
                     .accessibilityHint(text("Plan tours from your current location.", "Plane Touren ab deinem Standort."))
                     .accessibilityIdentifier("home.fromHere")
-                startChip(text("Another place", "Anderer Ort"), symbol: "mappin", isMain: false) { session.tapTogether(start: .place) }
+                startChip(text("Area or place", "Region oder Ort"), symbol: "mappin", isMain: false) { session.tapTogether(start: .place) }
                     .accessibilityIdentifier("home.otherPlace")
             }
         }

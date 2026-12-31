@@ -1786,7 +1786,7 @@ final class PlannerViewModelTests: XCTestCase {
             preferredRouteShape: .loop, requestedExperiences: [.forest, .lakes]
         ), language: .german))
         var draft = idea.draft
-        XCTAssertEqual(draft.missing, .start)
+        XCTAssertTrue(draft.needsPlace)
         draft.startPlace = "  Salzburg  "
         let parsed = try await LocalIntentParsingProvider().parseIntent(rawPrompt: draft.prompt(here: "", language: .german))
         XCTAssertEqual(parsed.startLocationQuery, "Salzburg")
@@ -1825,9 +1825,9 @@ final class PlannerViewModelTests: XCTestCase {
             )
 
             var draft = example.draft
-            XCTAssertEqual(draft.missing, .start)
+            XCTAssertTrue(draft.needsPlace)
             draft.startPlace = "Ilsenburg"
-            XCTAssertEqual(draft.missing, draft.shape == .loop ? nil : .destination)
+            XCTAssertFalse(draft.needsPlace)
             draft.destination = "Schierke"
             let prompt = draft.prompt(here: "", language: .english)
             viewModel.startPlanning(prompt: prompt, routeType: draft.shape)

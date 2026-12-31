@@ -1587,8 +1587,71 @@ extension PlannerViewModel {
     static func prompt(_ original: String, naming area: String) -> String? {
         let area = area.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = LocationLanguageContext.normalizedWords(String(area.split(separator: ",").first ?? ""))
-        guard !name.isEmpty, !LocationLanguageContext.normalizedWords(original).contains(name) else { return nil }
+        guard !name.isEmpty else { return nil }
+        guard !LocationLanguageContext.normalizedWords(original).contains(name) else { return lookingAround(original, area: area) }
         return original.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,"))) + ", " + area
+    }
+
+    /// "ab Sächsische Schweiz" asks for a start somewhere in the Sächsische Schweiz.
+    private static func lookingAround(_ original: String, area: String) -> String? {
+        let name = area.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? area
+        let pattern = "(?<![\\p{L}\\p{N}])(ab|von|vom|from)\\s+(?:(?:der|dem|the)\\s+)?" + NSRegularExpression.escapedPattern(for: name) + "(?![\\p{L}\\p{N}])"
+        guard let found = original.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let isEnglish = original[found].lowercased().hasPrefix("from")
+        return original.replacingCharacters(in: found, with: isEnglish ? "in the \(name) area" : "in der Region \(name)")
+    }
+
+    /// A place Wanderful came up with is never asked back ("Which Bad Schandau?"): nobody could
+    /// answer that. The map search often stumbles over the added area, so the name is looked up
+    /// once more on its own, close to where the first answers or the area lie.
+    func settleSuggestion(_ resolution: LocationResolution, for context: LocationQueryContext, in region: String?) async throws -> LocationResolution {
+        var known: [LocationCandidate]
+        switch resolution {
+        case .resolved, .unavailable: return resolution
+        case .noResults: known = []
+        case let .needsClarification(clarification): known = clarification.candidates.filter(\.semanticKind.isUsableRouteAnchor)
+        }
+        func lookUp(_ query: String, near: Coordinate?) async throws -> LocationResolution {
+            let again = LocationQueryContext(originalQuery: query, originalPrompt: context.originalPrompt, localeIdentifier: context.localeIdentifier,
+                                             routeType: context.routeType, activityType: context.activityType, requestedField: context.requestedField,
+                                             preferredCoordinate: near, requiresAccessibleStart: context.requiresAccessibleStart)
+            return try await withTimeout(seconds: operationTimeouts.geocodingSeconds) { try await self.locationResolver.resolve(again) }
+        }
+        func meters(_ a: Coordinate, _ b: Coordinate) -> Double {
+            CLLocation(latitude: a.latitude, longitude: a.longitude).distance(from: CLLocation(latitude: b.latitude, longitude: b.longitude))
+        }
+        if let start = context.preferredCoordinate {
+            known.removeAll { LocationResolutionPolicy.endpointsExceedRouteLimit(start: start, end: $0.coordinate) }
+        }
+        var center = known.first?.coordinate, reach = 40_000.0
+        if center == nil, let region {
+            center = switch try await lookUp(region, near: context.preferredCoordinate) {
+            case let .resolved(area): area.coordinate
+            case let .needsClarification(clarification): clarification.candidates.first?.coordinate
+            case .noResults, .unavailable: nil
+            }
+            reach = 80_000
+        }
+        if center == nil, let start = context.preferredCoordinate {
+            center = start
+            reach = LocationResolutionPolicy.maximumEndpointDistanceMeters
+        }
+        let name = context.originalQuery.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        if !name.isEmpty, !Self.sameText(name, context.originalQuery) {
+            let found: [LocationCandidate] = switch try await lookUp(name, near: center) {
+            case let .resolved(place): [place]
+            // Several places of that name: only a known area can tell them apart.
+            case let .needsClarification(clarification): center == nil ? [] : clarification.candidates
+            case .noResults, .unavailable: []
+            }
+            known = found.filter { place in
+                place.semanticKind.isUsableRouteAnchor && center.map { meters(place.coordinate, $0) <= reach } ?? true
+            } + known
+        }
+        let wanted = LocationLanguageContext.normalizedWords(name)
+        let best = known.first { LocationLanguageContext.normalizedWords($0.name) == wanted }
+            ?? known.first { LocationLanguageContext.normalizedWords($0.displayName).contains(wanted) }
+        return best.map(LocationResolution.resolved) ?? resolution
     }
 
     /// Whether a typed start turned out to be no place to set off from: a region, a park or
@@ -2966,12 +3029,17 @@ private extension PlannerViewModel {
         )
         // The first "from here" waits for the person to answer the location permission.
         let startsAtThePhone = field == .startLocationQuery && CurrentLocationAwareResolver.refersToCurrentLocation(query)
-        let resolution = try await withTimeout(
+        var resolution = try await withTimeout(
             seconds: startsAtThePhone ? operationTimeouts.currentLocationSeconds : operationTimeouts.geocodingSeconds
         ) {
             try await self.locationResolver.resolve(context)
         }
         try ensureActive(requestID)
+        let understanding = preparedAttempt.intent.understanding
+        if let own = field == .startLocationQuery ? understanding?.suggestedStartInUse : understanding?.suggestedEndInUse, Self.sameText(own, query) {
+            resolution = try await settleSuggestion(resolution, for: context, in: preparedAttempt.intent.regionQuery)
+            try ensureActive(requestID)
+        }
         if field == .startLocationQuery, !startsAtThePhone, Self.isOnlyAnArea(resolution, query: query),
            rereadRequest(preparedAttempt, naming: query) { return nil }
 
@@ -3016,8 +3084,9 @@ private extension PlannerViewModel {
 
     /// An area is no place to start from. When the user answered the start question with one
     /// ("Harz"), the request is read once more with that area added, so the intent step suggests
-    /// the start itself instead of the app asking a second time. Returns false when the request
-    /// already names the place, so this never repeats.
+    /// the start itself instead of the app asking a second time. A request that starts "ab" the
+    /// area is read as one inside it. Returns false when there is nothing left to reword, so
+    /// this never repeats.
     func rereadRequest(_ prepared: PreparedAttempt, naming area: String) -> Bool {
         guard prepared.intent.parserSource == .remoteAI, pinnedStart == nil,
               let prompt = Self.prompt(prepared.originalPrompt, naming: area) else { return false }

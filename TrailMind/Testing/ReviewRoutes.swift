@@ -23,6 +23,36 @@ enum ReviewRoutes {
 
     static var routes: [TrailRoute] { suggestions.map(\.route) }
 
+    /// An example from one place to another, over one or several days.
+    static func oneWay(days: Int = 1) -> TrailRoute? {
+        guard let loop = routes.first, let first = loop.path.first else { return nil }
+        let path = Array(loop.path.prefix(loop.path.count * 4 / 5))
+        guard let last = path.last else { return nil }
+        let distance = loop.distanceKilometers * 0.8
+        let provenance = RouteProvenance.routingEngineOutput(
+            provider: .openRouteService, strategy: .backend, activity: .hiking, routeType: .pointToPoint, distanceKilometers: distance,
+            elevationGainMeters: loop.elevationGainMeters, elevationLossMeters: loop.elevationLossMeters, durationHours: loop.durationHours,
+            difficulty: loop.difficulty, path: path, routeInstructions: [], verifiedCharacteristics: nil)
+        func place(_ name: String, _ kilometers: Double, _ kind: WaypointKind, _ point: GeoPoint) -> Waypoint {
+            Waypoint(name: name, detail: "", distanceKilometers: kilometers, kind: kind, coordinate: point)
+        }
+        var route = TrailRoute(
+            id: UUID(uuidString: "88888888-8888-4888-8888-88888888889\(days % 10)")!, provenance: provenance, title: "Wehlen – Schmilka", location: "Wehlen",
+            activity: .hiking, distanceKilometers: distance, elevationGainMeters: loop.elevationGainMeters, elevationLossMeters: loop.elevationLossMeters,
+            durationHours: loop.durationHours, difficulty: loop.difficulty, routeType: .pointToPoint, summary: "Example", whyItMatches: "Example",
+            highlights: [], waypoints: [place("Wehlen", 0, .start, first), place("Schmilka", distance, .finish, last)], days: [], safetyNotes: [],
+            elevationProfile: path.compactMap(\.elevationMeters), path: path)
+        guard days > 1 else { return route }
+        route.hikingDayCount = days
+        let names = ["Rathen", "Hohnstein", "Bad Schandau", "Königstein"]
+        route.stageTowns = (1..<days).map { day in
+            let point = path[path.count * day / days]
+            return StageTown(day: day, id: "osm:node:\(987_500 + day)", name: names[(day - 1) % names.count], kind: .place,
+                             coordinate: .init(latitude: point.latitude, longitude: point.longitude), lodgings: 4, offsetMeters: 60)
+        }
+        return route
+    }
+
     private static func route(_ item: File.Route, index: Int) -> TrailRoute {
         let path = item.points.map { GeoPoint(latitude: $0[1], longitude: $0[0], elevationMeters: $0[2]) }
         let meters = item.distance * 1_000

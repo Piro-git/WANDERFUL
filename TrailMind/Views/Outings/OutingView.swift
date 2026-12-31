@@ -70,13 +70,13 @@ struct OutingView: View {
                             .foregroundStyle(theme.ink)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("outing.title")
-                        Text(words.subtitle(of: outing)).foregroundStyle(theme.inkSecondary)
+                        Text([words.area(of: outing), words.subtitle(of: outing)].compactMap(\.self).joined(separator: " · ")).foregroundStyle(theme.inkSecondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 6)
                     if let shared = appModel.sharedOutings { OutingSharingNotice(id: id, shared: shared) }
                     OutingDays(outing: outing, words: words, onTimes: { sheet = .times($0) }, onPrepare: { ready = $0 },
-                               onPlan: { plan(outing, day: $0) }, onSaved: { sheet = .saved(day: $0) })
+                               onPlan: { plan(outing, day: $0) }, onPlanAll: { plan(outing, day: 0, isWholeTrip: true) }, onSaved: { sheet = .saved(day: $0) })
                     let row = isLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
                     row {
                         if !outing.tours.isEmpty {
@@ -176,7 +176,7 @@ struct OutingView: View {
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Button(text("Name and date", "Name und Termin"), systemImage: "calendar") { sheet = .edit }
+                Button(text("Name, area and date", "Name, Region und Termin"), systemImage: "calendar") { sheet = .edit }
                 ShareLink(item: message(outing, words: words)) { Label(text("Send the plan", "Plan verschicken"), systemImage: "square.and.arrow.up") }
                 if outing.sharing?.isOwner == true, appModel.sharedOutings != nil {
                     Button(text("Stop sharing", "Teilen beenden"), systemImage: "person.2.slash") { asksToStop = true }
@@ -203,8 +203,8 @@ struct OutingView: View {
     }
 
     /// Goes to the plan sheet; the finished tour comes back to this day.
-    private func plan(_ outing: Outing, day: Int) {
-        appModel.outings.target = .init(outing: outing.id, day: day)
+    private func plan(_ outing: Outing, day: Int, isWholeTrip: Bool = false) {
+        appModel.outings.target = .init(outing: outing.id, day: day, isWholeTrip: isWholeTrip)
     }
 }
 

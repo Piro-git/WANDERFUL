@@ -7,6 +7,7 @@ struct OutingDays: View {
     let onTimes: (UUID) -> Void
     let onPrepare: (TrailRoute) -> Void
     let onPlan: (Int) -> Void
+    let onPlanAll: () -> Void
     let onSaved: (Int) -> Void
 
     @Environment(AppModel.self) private var appModel
@@ -22,16 +23,32 @@ struct OutingDays: View {
         })
     }
 
+    private func isPlanned(_ day: Int) -> Bool { covered.contains(day) || outing.tours.contains { $0.day == day } }
+
     var body: some View {
         VStack(spacing: 10) {
+            if outing.tours.isEmpty, outing.dayCount > 1 {
+                OutingWholeTrip(outing: outing, words: words, onPlan: onPlanAll)
+                Text(text("Or day by day", "Oder Tag für Tag"))
+                    .font(.system(.subheadline, weight: .semibold))
+                    .foregroundStyle(theme.inkSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 8)
+                    .accessibilityAddTraits(.isHeader)
+            }
             ForEach(0..<outing.dayCount, id: \.self) { day in
                 let tours = outing.tours(on: day)
                 if tours.isEmpty {
-                    if !covered.contains(day) { OutingEmptyDay(day: words.dayName(day, of: outing), hasSaved: hasLooseTours, isGerman: words.language == .german,
+                    if !covered.contains(day) { OutingEmptyDay(day: outing.dayCount > 1 ? words.numberedDay(day, of: outing) : words.dayName(day, of: outing),
+                                                               continuesFrom: isPlanned(day - 1) ? OutingPlan.continues(day, of: outing, route: appModel.savedRoute)?.start.name : nil,
+                                                               hasSaved: hasLooseTours, isGerman: words.language == .german, isQuiet: outing.tours.isEmpty && outing.dayCount > 1,
                                                                onPlan: { onPlan(day) }, onSaved: { onSaved(day) }) }
                 } else {
                     ForEach(tours) { tour in
-                        OutingTourCard(outing: outing, tour: tour, route: appModel.savedRoute(tour.id), words: words, onTimes: onTimes, onPrepare: onPrepare)
+                        let route = appModel.savedRoute(tour.id)
+                        OutingTourCard(outing: outing, tour: tour, route: route, words: words, onTimes: onTimes, onPrepare: onPrepare)
+                        if let route, (route.hikingDayCount ?? 1) > 1 { OutingStages(route: route, day: tour.day, outing: outing, words: words) }
                     }
                 }
             }
@@ -84,8 +101,12 @@ struct OutingMoreTours: View {
 /// A day without a tour, ready to be filled.
 private struct OutingEmptyDay: View {
     let day: String
+    /// Where the tour of the day before ended.
+    let continuesFrom: String?
     let hasSaved: Bool
     let isGerman: Bool
+    /// The whole trip is still to be planned, which is the easier way.
+    let isQuiet: Bool
     let onPlan: () -> Void
     let onSaved: () -> Void
     @Environment(TrailTheme.self) private var theme
@@ -100,11 +121,13 @@ private struct OutingEmptyDay: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(day).font(.system(.subheadline, weight: .semibold)).foregroundStyle(theme.changeText)
-                Text(isGerman ? "Noch keine Tour" : "No tour yet").font(.wanderfulCardTitle).foregroundStyle(theme.ink)
+                Text(continuesFrom.map { isGerman ? "Weiter ab \($0)" : "Continue from \($0)" } ?? (isGerman ? "Noch keine Tour" : "No tour yet"))
+                    .font(.wanderfulCardTitle)
+                    .foregroundStyle(theme.ink)
                 let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
                 layout {
                     Button(isGerman ? "Tour planen" : "Plan a tour", action: onPlan)
-                        .buttonStyle(OutingPillStyle(isOn: true))
+                        .buttonStyle(OutingPillStyle(isOn: !isQuiet))
                         .accessibilityIdentifier("outing.planTour")
                     if hasSaved {
                         Button(isGerman ? "Gespeicherte" : "Saved", action: onSaved)

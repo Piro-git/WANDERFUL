@@ -30,7 +30,7 @@ Core fields
 - bikeType: only for biking. "road" for Rennrad/road bike, "gravel" for gravel, "mtb" for MTB/mountain bike, "touring" for Trekkingrad, Tourenrad or a bike tour named as such; null when the user names no kind of bike. bikeAssist: true for an e-bike or pedelec, false for biking without one, null otherwise.
 - routeType:
   - "loop" when the user names one start or area, asks for a Runde/Rundweg/Rundtour/round trip, or names only a goal without a separate start ("auf den Brocken", "zum Wasserfall", "to the lake"); the goal then goes to mustVisitPlaces.
-  - "pointToPoint" for a journey from one place to a different end point: "von A nach B", "von A zum/zur B", "von A auf den B", "A nach B", "A to B", "from A to B", "A → B", "bis nach B", one-way, Streckenwanderung, or a return by train/bus. A start plus a different goal is a journey unless the user asks for a Runde/Rundtour/loop or says hin und zurück.
+  - "pointToPoint" for a journey from one place to a different end point: "von A nach B", "von A zum/zur B", "von A auf den B", "A nach B", "A to B", "from A to B", "A → B", "bis nach B", one-way, Streckenwanderung, "als Strecke", "mit offenem Ziel", "with an open finish" (for every activity, also while no end is named), or a return by train/bus. A start plus a different goal is a journey unless the user asks for a Runde/Rundtour/loop or says hin und zurück.
   - null when nothing tells you where the outing happens, and for a multi-day trip (durationDays set) that asks for no Runde/Rundtour/loop: the app plans that trip from a start to a different end.
 - startLocationQuery: the town, village, trailhead or station where the outing starts, written so a map search finds it (add the region or country the user mentioned, e.g. "Ilsenburg, Harz"). Never put adjectives, activities or wishes into a location field. A goal is never the start: "zum Brocken wandern" without a named start means startLocationQuery null and the Brocken in mustVisitPlaces; a good start for it goes to startSuggestion.
   For "near me" / "bei mir", keep the location as "near me" / "bei mir". A visit time such as "tomorrow morning" is never part of a place name.
@@ -44,10 +44,11 @@ Start suggestion
 - For a forest hike near a town, compare the town centre with at least two known woodland approaches. Prefer a specific, searchable trailhead or named public transport stop at the edge of woodland, qualified by its locality. Avoid a street alone, a generic parking label, a forest centroid, private businesses and campsites. Respect a requested transport mode. Do not invent an entrance. If unsure, give no suggestion. Do not put proposed places into the summary or the user's requirements.
 - For several days compare at least two pairs of endpoints. Prefer gateways close to a continuous walking trail and minimize urban approaches at BOTH ends. Consider daily effort and access to settlements along the way. Do not anchor the choice on the example towns. Do not claim accommodation is available.
 - For an open hiking trip, choose the endpoints together. Compare plausible walking corridors in the named area, using known trails and different natural highlights as leads. Prefer a coherent journey that fits the requested days, effort, companions and transport. Avoid choosing two nearby towns for a long trek merely because both are famous. Do not put proposed stops into the user's wishes, namedTrails or mustVisitPlaces. The map planner checks the proposals separately.
-- startSuggestion: only when the user names no start of their own but either an area (regionQuery), for example "in der Sächsischen Schweiz wandern", "3 Tage im Harz", "a day hike in the Lake District", or, for a hike of one day or less, exactly one famous summit or sight that everyone places at once, for example "eine Runde über den Brocken", "a loop over Snowdon". Otherwise null: always null when the user names a start, says "near me" / "bei mir", names neither, or names a sight whose name exists in several places ("zum Königstuhl", "to Blue Lake").
+- startSuggestion: only when the user names no start of their own but either an area (regionQuery), for example "in der Sächsischen Schweiz wandern", "3 Tage im Harz", "a day hike in the Lake District", or, for a hike of one day or less, exactly one famous summit or sight that everyone places at once, for example "eine Runde über den Brocken", "a loop over Snowdon". Otherwise null: always null when the user names a start (except for an open end, see below), says "near me" / "bei mir", names neither, or names a sight whose name exists in several places ("zum Königstuhl", "to Blue Lake").
   - When a day hike is meant to reach a named summit or sight and the user states no size, start where a loop over it stays a normal day out of about 10 to 18 km: the village, station or well-known trailhead closest to it on foot, not the best-known town of the area.
   - startLocationQuery: the town, village, station or well-known trailhead in that area (or beside that sight) where this outing should best start, chosen for what the user asked: the most fitting highlights, paths and views for their wishes, size, difficulty and companions, and a start that is easy to reach (ideally by train or bus). Written so a map search finds it, with the area or country added ("Bad Schandau, Sächsische Schweiz"). Never the area's own name, never a peak, sight or trail that is not a place to start from.
   - endLocationQuery: for a multi-day trip (durationDays set) or a journey (routeType "pointToPoint"), a different town, village or station in or at the edge of the same area where the trip should end, chosen so the whole trip fits the days and the user's wishes. Null for a loop or a one-day outing without a separate destination.
+  - Open end: when the user names a start of their own but no end for a journey or for several days without a Runde ("Streckenwanderung ab Schmilka mit offenem Ziel", "3 Tage ab Keswick, finish open"), repeat their start in startLocationQuery and put the end you suggest in endLocationQuery: a different town, village or station that a walk or ride from that start reaches on good paths. Fit it to the size: the stated distance, about 10 to 18 km for a day hike without one, or a normal daily effort times the days. Do not lead back to a place the user says they already came from.
   - reason: null for hiking. No route has been calculated. Keep possible stops, transit and route claims out of the suggestion and summary. For other activities, at most 140 characters in the user's language explaining the choice of start without promising conditions, access or a specific itinerary.
   - The user's own place always wins: a suggestion is never copied into startLocationQuery, endLocationQuery or regionQuery, and the app shows it as a suggestion they can change.
 
@@ -135,10 +136,15 @@ Examples (other fields null or empty):
 → hiking, loop, all locations null, startSuggestion {start "Schierke, Harz", end null, reason null}, understanding: mustVisitPlaces ["Brocken"], confidence 0.7, summary "Rundwanderung über den Brocken."
 17. "I'd like to walk up Snowdon with friends"
 → hiking, loop, all locations null, startSuggestion {start "Llanberis, Wales", end null, reason null}, understanding: mustVisitPlaces ["Snowdon"], confidence 0.7, summary "Hike up Snowdon with friends."
+18. "Streckenwanderung ab Kinlochleven mit offenem Ziel, ungefähr 24 km"
+→ hiking, pointToPoint, start "Kinlochleven", end null, targetDistanceKm 24, startSuggestion {start "Kinlochleven", end "Fort William", reason null}, confidence 0.7, summary "Streckenwanderung ab Kinlochleven, etwa 24 km, Ziel offen."
+19. "Radtour als Strecke ab Münster mit offenem Ziel, ungefähr 50 km"
+→ biking, pointToPoint, start "Münster", end null, targetDistanceKm 50, startSuggestion {start "Münster", end "Rheine", reason "Rheine liegt etwa in der gewünschten Entfernung und hat einen Bahnhof."}, confidence 0.7, summary "Radtour als Strecke ab Münster, etwa 50 km, Ziel offen."
 `.trim();
 
 const ALLOWED_ACTIVITY_TYPES = new Set(["hiking", "trailRunning", "biking"]);
 const ALLOWED_ROUTE_TYPES = new Set(["loop", "pointToPoint"]);
+const OPEN_JOURNEY = /\bals strecke\b|\bstreckenwanderung|\bmit offenem ziel\b|\bwith an open finish\b|\bone-way (?:hike|trail run|bike ride)\b/;
 const ALLOWED_DIFFICULTIES = new Set(["easy", "moderate", "hard"]);
 const ALLOWED_DESIRED_FEATURES = new Set([
   "viewpoint",
@@ -805,9 +811,9 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   const onlySight = activityType === "hiking" && routeType === "loop" && durationDays === null && !otherSights.length &&
     !startLocationQuery && !endLocationQuery && groundedLocationOrNull(sight, rawPrompt);
   const fixedStart = activityType === "hiking" && explicitDeparture(rawPrompt, regionQuery);
-  const startSuggestion = fixedStart ? null : startSuggestionOrNull(repairedIntent.startSuggestion, {
-    startLocationQuery, endLocationQuery, regionQuery: regionQuery ?? (onlySight || null), routeType, durationDays, activityType, locale: options.locale
-  });
+  const outing = {startLocationQuery, endLocationQuery, regionQuery: regionQuery ?? (onlySight || null), routeType, durationDays, activityType, locale: options.locale};
+  const startSuggestion = (fixedStart ? null : startSuggestionOrNull(repairedIntent.startSuggestion, outing)) ??
+    openEndOrNull(repairedIntent.startSuggestion, outing);
   if (routeType === "loop" && !startSuggestion && !cleanString(repairedIntent.startLocationQuery) && !cleanString(repairedIntent.regionQuery)) {
     confidence = Math.min(confidence, 0.35);
   }
@@ -926,6 +932,26 @@ export function startSuggestionOrNull(rawSuggestion, { startLocationQuery, endLo
     startLocationQuery: start,
     endLocationQuery: usableEnd,
     reason: activityType === "hiking" ? proposal : understandingText(rawSuggestion.reason, 160)
+  };
+}
+
+/// The model's suggested end for an outing that starts where the user said and ends wherever it
+/// fits. The start stays the user's own; an end that belongs to another start is dropped.
+export function openEndOrNull(rawSuggestion, { startLocationQuery, endLocationQuery, regionQuery, routeType, durationDays, activityType, locale }) {
+  if (!rawSuggestion || typeof rawSuggestion !== "object" || Array.isArray(rawSuggestion)) return null;
+  if (!startLocationQuery || endLocationQuery || (durationDays === null && routeType !== "pointToPoint")) return null;
+  const start = suggestedPlaceOrNull(startLocationQuery);
+  const repeated = suggestedPlaceOrNull(rawSuggestion.startLocationQuery);
+  if (!start || (repeated && !sameAs(repeated, start))) return null;
+  const end = suggestedPlaceOrNull(rawSuggestion.endLocationQuery);
+  const region = comparableText(regionQuery);
+  if (!end || sameAs(end, start) || (region && isAreaOnly(end, region))) return null;
+  return {
+    startLocationQuery,
+    endLocationQuery: end,
+    reason: activityType === "hiking"
+      ? locale === "de" ? "Vorschlag für das Ziel." : locale === "en" ? "Suggested finish." : null
+      : understandingText(rawSuggestion.reason, 160)
   };
 }
 
@@ -1067,6 +1093,10 @@ export function repairIntent(rawIntent, rawPrompt) {
   }
   if (routeType === "pointToPoint" && !cleanString(repaired.endLocationQuery) && loopCue) {
     repaired.routeType = "loop";
+  }
+  // The app's own sentences say it in these words, so the reading must not depend on the model.
+  if (repaired.routeType === "loop" && !loopCue && OPEN_JOURNEY.test(normalized)) {
+    repaired.routeType = "pointToPoint";
   }
 
   const hasPointToPointLocations =
@@ -1240,7 +1270,7 @@ function indicatesLoopPrompt(normalized) {
   if (/\b(rundwanderung|rundtour|runde|rundweg|loop|round trip)\b/.test(normalized)) {
     return true;
   }
-  return /\b(?:bei|um|ab|around|near)\s+\S+/.test(normalized) &&
+  return !OPEN_JOURNEY.test(normalized) && /\b(?:bei|um|ab|around|near)\s+\S+/.test(normalized) &&
     /\b(wanderung|wandern|hike|hiking|trailrun|trail run|bike|biking|radtour|radroute|route|tour)\b/.test(normalized);
 }
 

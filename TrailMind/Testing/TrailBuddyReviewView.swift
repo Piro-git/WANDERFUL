@@ -68,7 +68,7 @@ struct TrailBuddyReviewView: View {
         case "language": AppLanguageSelectionView()
         case "buddy": BuddyReviewSheet()
         case "wardrobe": BuddyWardrobeSheet()
-        case "plan-sentence", "plan-words", "plan-place", "plan-date", "plan-shape": PlanSheetReview(screen: screen)
+        case "plan-sentence", "plan-words", "plan-words-read", "plan-place", "plan-date", "plan-region", "plan-finish", "plan-here": PlanSheetReview(screen: screen)
         case "wait": WaitReview()
         case "flow-question", "flow-loop": PlanFlowReview(prompt: screen == "flow-loop" ? "15 km Rundwanderung ab Ilsenburg" : "12 km loop")
         case "compare", "compare-open": CompareReview(isOpen: screen == "compare-open")
@@ -183,14 +183,18 @@ private struct PlanSheetReview: View {
         PlanSheetView(session: session, onPlan: { _ in }, onClose: {})
             .task {
                 session.draft.setDistance(15)
-                session.draft.toggleWish(.water)
-                session.draft.toggleWish(.viewpoint)
-                session.draft.plannedStart = Date.now.addingTimeInterval(86_400 * 3)
+                if screen != "plan-here", screen != "plan-region" {
+                    session.draft.toggleWish(.water)
+                    session.draft.toggleWish(.viewpoint)
+                    session.draft.plannedStart = Date.now.addingTimeInterval(86_400 * 3)
+                }
                 switch screen {
                 case "plan-words": session.describe()
                 case "plan-place": session.draft.shape = .pointToPoint; session.tapTogether(start: .place)
                 case "plan-date": session.tapTogether(start: .here); session.activeToken = .date
-                case "plan-shape": session.tapTogether(start: .here); session.activeToken = .shape
+                case "plan-region": session.draft.startPlace = "Sächsische Schweiz"; session.draft.shape = .multiDay; session.tapTogether(start: .place); session.activeToken = .start
+                case "plan-finish": session.draft.startPlace = "Schmilka"; session.draft.startsAtPlace = true; session.draft.shape = .pointToPoint; session.tapTogether(start: .place); session.activeToken = .destination
+                case "plan-words-read": session.words = "Ich möchte eine mehrtägige Wanderung mit Freunden in der Sächsischen Schweiz"; session.describe()
                 default: session.tapTogether(start: .here)
                 }
             }

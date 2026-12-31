@@ -5,8 +5,8 @@ import UIKit
 /// write and speak freely. Both end in the same request.
 struct PlanSheetView: View {
     @Bindable var session: PlanSession
-    /// Set while the tour is planned for one of its days.
-    var outing: Outing?
+    /// Set while the tour is planned for an outing: its name and the day or days.
+    var outing: String?
     let onPlan: (PlanSession.Request) -> Void
     let onClose: () -> Void
 
@@ -24,10 +24,12 @@ struct PlanSheetView: View {
     /// Set while the start at the phone's position is being looked up.
     @State private var lookup: UUID?
     @State private var hasArrived = false
+    /// Set when somebody would rather write than tap.
+    @State private var opensKeyboard = false
     @State private var cheer = 0
 
     init(session: PlanSession, locationService: (any CurrentLocationProviding)? = nil, voiceService: (any VoicePlanningService)? = nil,
-         outing: Outing? = nil,
+         outing: String? = nil,
          onPlan: @escaping (PlanSession.Request) -> Void, onClose: @escaping () -> Void) {
         self.session = session
         self.outing = outing
@@ -69,7 +71,11 @@ struct PlanSheetView: View {
         .onChange(of: voice.prompt) { _, words in session.words = words }
         .onChange(of: session.words) { _, words in if voice.prompt != words { voice.prompt = words } }
         .onChange(of: voice.language) { _, language in session.voiceLanguage = language }
-        .onChange(of: session.activeToken) { _, token in focusField(for: token) }
+        // The text field is only there after the change, so the keyboard follows it.
+        .onChange(of: session.mode) { _, mode in
+            if mode == .words, opensKeyboard, !dynamicTypeSize.isAccessibilitySize { focus = .words }
+            opensKeyboard = false
+        }
         .onChange(of: allowsOnlinePlanning) { _, allowed in if !allowed { lookup = nil } }
         .onChange(of: voice.state) { old, new in announceListening(from: old, to: new) }
         .onChange(of: scenePhase) {
@@ -102,6 +108,7 @@ struct PlanSheetView: View {
     private var topBar: some View {
         HStack(spacing: 8) {
             FloatingIconButton(symbol: "xmark", label: "Close", identifier: "home.fromHere.close", action: close)
+            modeSwitch
             Spacer()
         }
         .padding(.horizontal, 16)
@@ -116,12 +123,7 @@ struct PlanSheetView: View {
         return ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if let outing, !isTyping {
-                        Label(text("For “\(outing.title)”", "Für „\(outing.title)“"), systemImage: "backpack.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(theme.changeText)
-                            .accessibilityIdentifier("plan.outing")
-                    }
+                    if dynamicTypeSize.isAccessibilitySize { kind }
                     if session.mode == .sentence { sentence } else { ownWords }
                     if let token = session.activeToken {
                         PlanTokenEditor(session: session, token: token, locationError: locationError, isLocating: lookup != nil, focus: $focus)
@@ -132,7 +134,13 @@ struct PlanSheetView: View {
                         PlanWishTiles(isOn: isOn, toggle: toggle)
                             .disabled(voice.state.isCapturing)
                     }
-                    if !isTyping { modeSwitch }
+                    if session.mode == .sentence, !isTyping {
+                        Text(text("Tap a word to change it.", "Tipp auf ein Wort, um es zu ändern."))
+                            .font(.subheadline)
+                            .foregroundStyle(theme.inkSecondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                    }
                     if session.startsHere, !isTyping {
                         Label(PlanCopy.locationNote(language: language), systemImage: "location.fill")
                             .font(.footnote)
@@ -142,7 +150,7 @@ struct PlanSheetView: View {
                     if allowsOnlinePlanning { OnlinePlanningStatusRow() } else { OnlinePlanningConsentCard() }
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 26)
+                .padding(.top, dynamicTypeSize.isAccessibilitySize ? 26 : 6)
                 .padding(.bottom, 20)
             }
             .scrollIndicators(.hidden)
@@ -151,6 +159,18 @@ struct PlanSheetView: View {
             .onChange(of: session.activeToken) { _, token in
                 guard let token else { return }
                 withAnimation(reduceMotion ? nil : .smooth) { scroll.scrollTo(token) }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                kind
+                    .padding(.horizontal, 20)
+                    .padding(.top, 20)
+                    .padding(.bottom, 12)
+                    .background {
+                        LinearGradient(stops: [.init(color: theme.panel, location: 0.9), .init(color: theme.panel.opacity(0), location: 1)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -178,10 +198,24 @@ struct PlanSheetView: View {
         .disabled(lookup != nil)
     }
 
+    /// The most important choice stays in sight while everything else scrolls.
+    private var kind: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let outing, !isTyping {
+                Label(outing, systemImage: "backpack.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(theme.changeText)
+                    .accessibilityIdentifier("plan.outing")
+            }
+            PlanKindPicker(session: session).disabled(voice.state.isCapturing)
+        }
+    }
+
     private var sentence: some View {
         PlanSentenceView(sentence: PlanSentence(draft: session.draft, language: language), activeToken: session.activeToken) { token in
             focus = nil
             session.activeToken = token
+            focusField(for: token)
         }
     }
 
@@ -189,10 +223,12 @@ struct PlanSheetView: View {
 
     private var ownWords: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(voice.state == .completed ? text("Is that right?", "Passt das so?") : text("Tell me about it", "Erzähl mal"))
-                .font(.wanderfulScreenTitle)
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
+            if !isTyping {
+                Text(voice.state == .completed ? text("Is that right?", "Passt das so?") : text("Tell me about it", "Erzähl mal"))
+                    .font(.wanderfulScreenTitle)
+                    .foregroundStyle(theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
             ZStack(alignment: .topLeading) {
                 if voice.prompt.isEmpty {
                     Text(text("A loop from your town, about 10 km, with views…", "Eine Runde ab deinem Ort, ca. 10 km, mit Aussicht…"))
@@ -217,19 +253,23 @@ struct PlanSheetView: View {
             .frame(minHeight: isTyping ? 76 : 118)
             .padding(12)
             .background(theme.inset, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            // Below the text, so nothing moves away from under the words while they are written.
+            PlanKindNote(session: session).disabled(voice.state.isCapturing)
             VoiceStatusRow(voice: voice)
             wordsChoices
         }
     }
 
-    /// Start, kind and day stay with the words unless someone picks them here.
+    /// Shortcuts for what is easier to tap than to write.
     private var wordsChoices: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                choice(.start, session.wordsStartHere ? text("From here", "Ab hier") : text("Start from text", "Start aus Text"),
-                       symbol: "location.fill", isSet: session.wordsStartHere)
-                choice(.shape, session.wordsShape.map { PlanSentence.word(for: $0, language: language).capitalizedFirst } ?? text("Kind of route", "Art der Tour"),
-                       symbol: session.wordsShape.map(PlanTokenEditor.symbol) ?? "arrow.trianglehead.2.clockwise.rotate.90", isSet: session.wordsShape != nil)
+                Button { focus = nil; toggleHere() } label: {
+                    choiceLabel(text("From here", "Ab hier"), symbol: "location.fill", isActive: false, isSet: session.startsHere)
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityAddTraits(session.startsHere ? .isSelected : [])
+                .accessibilityIdentifier("plan.choice.start")
                 choice(.date, session.draft.plannedStart.map { PlanSentence.dayWord(for: $0, language: language, now: .now).text.capitalizedFirst } ?? text("Day", "Tag"),
                        symbol: "calendar", isSet: session.draft.plannedStart != nil)
             }
@@ -240,22 +280,34 @@ struct PlanSheetView: View {
         .disabled(voice.state.isCapturing)
     }
 
+    /// Like the wishes, the start here is written into the words and taken out of them again.
+    private func toggleHere() {
+        guard session.startsHere else { return togglePhrase(text("from here", "ab hier")) }
+        let words = voice.prompt.replacingOccurrences(of: #",?\s*\b(?:ab hier|von hier(?: aus)?|from here|starting here|(?:ab|von) meinem Standort|from my location)\b"#,
+                                                      with: "", options: [.regularExpression, .caseInsensitive])
+        voice.prompt = words.trimmingCharacters(in: CharacterSet(charactersIn: ", "))
+    }
+
     private func choice(_ token: PlanSentence.Token, _ title: String, symbol: String, isSet: Bool) -> some View {
         let isActive = session.activeToken == token
         return Button {
             focus = nil
             session.activeToken = isActive ? nil : token
         } label: {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isActive ? .white : isSet ? theme.onToken : theme.ink)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(isActive ? theme.selection : isSet ? theme.token : theme.inset, in: Capsule())
+            choiceLabel(title, symbol: symbol, isActive: isActive, isSet: isSet)
         }
         .buttonStyle(PressableStyle())
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .accessibilityIdentifier("plan.choice.\(token.identifier)")
+    }
+
+    private func choiceLabel(_ title: String, symbol: String, isActive: Bool, isSet: Bool) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isActive ? .white : isSet ? theme.onToken : theme.ink)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(isActive ? theme.selection : isSet ? theme.token : theme.inset, in: Capsule())
     }
 
     // MARK: Wishes
@@ -304,28 +356,27 @@ struct PlanSheetView: View {
 
     // MARK: Switching and planning
 
+    /// Always at the same place, so going back and forth is one tap each way.
     private var modeSwitch: some View {
-        VStack(spacing: 0) {
-            if session.mode == .sentence {
-                Text(text("Tap a word to change it.", "Tipp auf ein Wort, um es zu ändern."))
-                    .font(.subheadline)
-                    .foregroundStyle(theme.inkSecondary)
-                    .multilineTextAlignment(.center)
-            }
-            Button {
-                focus = nil
-                if session.mode == .sentence { session.showWords(language: language); focus = .words } else { voice.dismiss(); session.showSentence() }
-            } label: {
-                Text(session.mode == .sentence ? text("Write it yourself", "Lieber selbst schreiben") : text("Tap it together", "Lieber antippen"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(theme.meadowText)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("plan.switchMode")
+        let isSentence = session.mode == .sentence
+        return Button {
+            focus = nil
+            if isSentence { opensKeyboard = true; session.showWords(language: language) } else { voice.dismiss(); session.showSentence() }
+        } label: {
+            Label(isSentence ? text("Write instead", "Lieber schreiben") : text("Tap instead", "Lieber antippen"),
+                  systemImage: isSentence ? "pencil.line" : "hand.tap.fill")
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(theme.ink)
+                .lineLimit(1)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 48)
+                .contentShape(.capsule)
         }
-        .frame(maxWidth: .infinity)
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .disabled(lookup != nil)
+        .accessibilityIdentifier("plan.switchMode")
     }
 
     private var submitArea: some View {
@@ -355,9 +406,9 @@ struct PlanSheetView: View {
 
     private func submit() {
         focus = nil
-        if session.mode == .sentence, let missing = session.draft.missing {
-            let token: PlanSentence.Token = missing == .start ? .start : .destination
-            if session.activeToken == token { focusField(for: token) } else { session.activeToken = token }
+        if session.mode == .sentence, session.draft.needsPlace {
+            session.activeToken = .start
+            focusField(for: .start)
             return
         }
         guard session.canSubmit else { return }
@@ -382,6 +433,8 @@ struct PlanSheetView: View {
             guard !Task.isCancelled, lookup == id else { return }
             locationError = (error as? CurrentLocationError) ?? .unavailable
             lookup = nil
+            // The message stands next to the place, which only the sentence shows.
+            if session.mode == .words { session.showSentence() }
             session.activeToken = .start
         }
     }
@@ -409,8 +462,7 @@ struct PlanSheetView: View {
     private func focusField(for token: PlanSentence.Token?) {
         guard !dynamicTypeSize.isAccessibilitySize else { return }
         switch token {
-        case .start where session.mode == .sentence && session.draft.start == .place && session.draft.startPlace.isEmpty: focus = .start
-        case .destination where session.draft.destination.isEmpty: focus = .destination
+        case .start where session.draft.needsPlace: focus = .start
         default: break
         }
     }
@@ -448,7 +500,7 @@ struct PlanSentenceView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     if !unit.lead.isEmpty { Text(unit.lead) }
                     HStack(alignment: .firstTextBaseline, spacing: 1) {
-                        word(unit)
+                        if unit.isPlain { Text(unit.word).contentTransition(.numericText()) } else { word(unit) }
                         if !unit.trail.isEmpty { Text(unit.trail).accessibilityHidden(true) }
                     }
                 }

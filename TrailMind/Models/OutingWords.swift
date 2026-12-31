@@ -35,6 +35,16 @@ nonisolated struct OutingWords {
         return outing.dayCount == 1 ? text("Date open", "Termin offen") : text("Day \(index + 1)", "Tag \(index + 1)")
     }
 
+    /// "Tag 2", with the weekday once the date is set.
+    func numberedDay(_ index: Int, of outing: Outing) -> String {
+        let number = text("Day \(index + 1)", "Tag \(index + 1)")
+        return outing.day(index).map { "\(number), \(format($0, "EEEE"))" } ?? number
+    }
+
+    func allDays(of outing: Outing) -> String {
+        outing.dayCount == 2 ? text("both days", "beide Tage") : text("all \(outing.dayCount) days", "alle \(outing.dayCount) Tage")
+    }
+
     func date(_ day: OutingDay) -> String { format(day, german ? "EEEE, d. MMMM" : "EEEE, MMMM d") }
 
     /// "Heute", "Morgen", the weekday this week, or the date.
@@ -76,6 +86,12 @@ nonisolated struct OutingWords {
         let dates = dates(of: outing)
         guard let company = company(outing) else { return dates }
         return outing.firstDay == nil || outing.dayCount == 1 ? "\(dates), \(company)" : "\(dates) \(company)"
+    }
+
+    /// The area, unless the title already says it.
+    func area(of outing: Outing) -> String? {
+        guard let area = outing.area else { return nil }
+        return outing.title.localizedStandardContains(area) ? nil : area
     }
 
     // MARK: A tour

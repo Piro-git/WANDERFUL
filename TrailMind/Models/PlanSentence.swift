@@ -29,7 +29,9 @@ struct PlanSentence {
         var trail = ""
         /// Still to be filled in.
         var isOpen = false
-        var id: String { token.identifier }
+        /// Part of the sentence, chosen above it.
+        var isPlain = false
+        var id: String { isPlain ? token.identifier + ".text" : token.identifier }
     }
 
     let units: [Unit]
@@ -37,36 +39,43 @@ struct PlanSentence {
     init(draft: PlanDraft, language: AppLanguage, now: Date = .now) {
         let german = language == .german
         func text(_ english: String, _ german_: String) -> String { german ? german_ : english }
+        let hasOpenDestination = draft.hasOpenDestination, showsLength = draft.shape != .pointToPoint || hasOpenDestination
         var units = [
-            Unit(token: .shape, lead: text("A", "Eine"), word: Self.word(for: draft.shape, language: language)),
-            Unit(token: .activity, word: Self.phrase(for: draft.activity, language: language), trail: draft.shape == .pointToPoint ? "" : ",")
+            Unit(token: .shape, word: text("A ", "Eine ") + Self.word(for: draft.shape, language: language), isPlain: true),
+            Unit(token: .activity, word: Self.phrase(for: draft.activity, language: language), trail: showsLength ? "," : "")
         ]
-        if draft.shape != .pointToPoint {
-            units.append(Unit(token: .length, word: Self.length(of: draft, language: language)))
-        }
+        if showsLength { units.append(Unit(token: .length, word: Self.length(of: draft, language: language))) }
         let place = draft.startPlace.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isRegion = draft.start == .place && !draft.startsAtPlace && (draft.shape == .loop || hasOpenDestination)
+        // Too long to stay on one line with a long name.
+        if isRegion { units.append(Unit(token: .start, word: text("in the area of", "in der Region"), isPlain: true)) }
         units.append(Unit(
             token: .start,
-            lead: draft.shape == .loop ? text("from", "ab") : text("from", "von"),
-            word: draft.start == .here ? text("here", "hier") : (place.isEmpty ? text("a place", "einem Ort") : place),
-            isOpen: draft.start == .place && place.isEmpty
+            lead: isRegion ? "" : draft.shape == .loop || hasOpenDestination ? text("from", "ab") : text("from", "von"),
+            word: draft.start == .here ? text("here", "hier") : (place.isEmpty ? text("where?", "wo?") : place),
+            trail: hasOpenDestination ? "," : "",
+            isOpen: draft.needsPlace
         ))
-        if draft.shape != .loop {
-            let destination = draft.destination.trimmingCharacters(in: .whitespacesAndNewlines)
-            units.append(Unit(token: .destination, lead: text("to", "nach"),
-                              word: destination.isEmpty ? "…" : destination, isOpen: destination.isEmpty))
+        if hasOpenDestination {
+            units.append(Unit(token: .destination, lead: text("finish", "Ziel"), word: text("open", "offen"), trail: ","))
+        } else if draft.shape != .loop {
+            units.append(Unit(token: .destination, lead: text("to", "nach"), word: draft.destination.trimmingCharacters(in: .whitespacesAndNewlines)))
         }
         units.append(Self.dateUnit(draft.plannedStart, language: language, now: now))
         var wishes = PlanDraft.wishChoices.filter(draft.wishes.contains).map {
             Unit(token: .wish($0), word: Self.word(for: $0, language: language))
         }
         if draft.wantsFood { wishes.append(Unit(token: .food, word: text("a food stop", "Einkehr"))) }
-        let extra = draft.extraWish.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !extra.isEmpty { wishes.append(Unit(token: .extra, word: extra)) }
         for index in wishes.indices {
             if index == 0 { wishes[index].lead = text("with", "mit") }
             else if index == wishes.count - 1 { wishes[index].lead = text("and", "und") }
             if index < wishes.count - 2 { wishes[index].trail = "," }
+        }
+        // Own words stand as they were written, whatever their grammar.
+        let extra = draft.extraWish.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !extra.isEmpty {
+            if !wishes.isEmpty { wishes[wishes.count - 1].trail = "," }
+            wishes.append(Unit(token: .extra, word: text("“\(extra)”", "„\(extra)“")))
         }
         self.units = units + wishes
     }

@@ -491,15 +491,15 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     @MainActor
     func testPlanSheetKeepsTheKindOfRouteAcrossTabs() {
         let app = launch(.core)
-        XCTAssertTrue(tap(app.buttons["home.otherPlace"], until: app.buttons["plan.token.shape"], timeout: 5))
-        dismissKeyboardIfPresent(in: app)
         let pointToPoint = app.buttons["home.routeShape.pointToPoint"]
-        XCTAssertTrue(tap(app.buttons["plan.token.shape"], until: pointToPoint))
+        XCTAssertTrue(tap(app.buttons["home.otherPlace"], until: pointToPoint, timeout: 5))
+        dismissKeyboardIfPresent(in: app)
+        XCTAssertTrue(pointToPoint.isHittable, "The kind of tour is the first choice, not hidden behind a word.")
         XCTAssertTrue(app.buttons["home.routeShape.loop"].isSelected)
         XCTAssertTrue(app.buttons["home.routeShape.multiDay"].exists)
         pointToPoint.tap()
         XCTAssertTrue(pointToPoint.isSelected)
-        XCTAssertTrue(app.buttons["plan.token.destination"].waitForExistence(timeout: 5), "A route from A to B asks for its destination.")
+        XCTAssertTrue(app.buttons["plan.token.destination"].waitForExistence(timeout: 5), "A route from A to B may name its destination.")
 
         app.buttons["home.fromHere.close"].tap()
         let saved = tabButton(.saved, in: app)
@@ -508,6 +508,37 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         saved.tap()
         tabButton(.plan, in: app).tap()
         XCTAssertTrue(tap(app.buttons["home.otherPlace"], until: app.buttons["plan.token.destination"], timeout: 5))
+    }
+
+    @MainActor
+    func testOwnWordsLightUpTheKindOfTourAndSurviveTheSwitch() {
+        let app = launch(.core, language: "de")
+        let prompt = openComposer(in: app)
+        let loop = app.buttons["home.routeShape.loop"], days = app.buttons["home.routeShape.multiDay"]
+        XCTAssertFalse(loop.isSelected)
+        prompt.tap()
+        prompt.typeText("Ich möchte eine Runde laufen")
+        XCTAssertTrue(loop.wait(for: \.isSelected, toEqual: true, timeout: 5), "The words name the kind by themselves.")
+        prompt.typeText(", mehrtägige Wanderung mit Freunden im Harz")
+        XCTAssertTrue(days.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        captureScreen(named: "own-words-kind-typing")
+        dismissKeyboardIfPresent(in: app)
+        XCTAssertTrue(element("plan.words.days", in: app).waitForExistence(timeout: 5), "Several days need a number.")
+        captureScreen(named: "own-words-kind")
+
+        let switchMode = app.buttons["plan.switchMode"]
+        XCTAssertTrue(waitUntilHittable(switchMode, in: app))
+        switchMode.tap()
+        XCTAssertTrue(app.buttons["plan.token.start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["plan.token.start"].label.contains("Harz"))
+        XCTAssertTrue(app.buttons["plan.token.length"].label.contains("3 Tage"))
+        XCTAssertTrue(app.buttons["plan.token.wish.extra"].label.contains("Freunden"))
+        XCTAssertTrue(days.isSelected)
+        captureScreen(named: "own-words-as-sentence")
+        XCTAssertTrue(waitUntilHittable(switchMode, in: app))
+        switchMode.tap()
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertEqual(prompt.value as? String, "Ich möchte eine Runde laufen, mehrtägige Wanderung mit Freunden im Harz")
     }
 
     @MainActor
@@ -527,6 +558,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         ] {
             let app = launch(.core, language: language)
             let prompt = openComposer(in: app)
+            dismissKeyboardIfPresent(in: app)
             let greeting = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label BEGINSWITH %@", heading))
                 .firstMatch
@@ -541,7 +573,6 @@ final class TrailMindCriticalPathUITests: XCTestCase {
             XCTAssertLessThanOrEqual(prompt.frame.maxY, disclosure.frame.minY, "Consent must not cover the editor.")
             XCTAssertLessThanOrEqual(disclosure.frame.maxY, app.buttons["composer.submit"].frame.minY)
             captureScreen(named: "online-planning-\(language)-before-consent")
-            dismissKeyboardIfPresent(in: app)
             XCTAssertLessThanOrEqual(app.buttons["composer.submit"].frame.maxY, app.frame.maxY)
             captureScreen(named: "online-planning-\(language)-keyboard-closed")
             app.terminate()
@@ -549,7 +580,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
     }
 
     @MainActor
-    func testExampleKeyboardMovesToDestinationAndFinishesWithoutGivingConsent() {
+    func testExampleNeedsOnlyAPlaceAndTypingNeverGivesConsent() {
         let app = launch(.core, language: "de")
         let example = app.buttons["home.example.pointToPoint"]
         XCTAssertTrue(example.waitForExistence(timeout: 5))
@@ -559,10 +590,13 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The missing place can be typed right away.")
         start.typeText("Ilsenburg")
 
-        // Return moves on to the destination without another tap. It must never authorize the request.
+        // Return finishes the place. It must never authorize the request.
         start.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["plan.start.open"].isSelected, "Wanderful looks for the start unless told otherwise.")
         let destination = app.textFields["plan.destination"]
-        XCTAssertTrue(destination.waitForExistence(timeout: 5))
+        XCTAssertTrue(tap(app.buttons["plan.token.destination"], until: destination))
+        destination.tap()
         XCTAssertTrue(destination.wait(for: \.isHittable, toEqual: true, timeout: 5),
                       "The consent area must leave the destination reachable above the keyboard.")
         destination.typeText("Thale")
@@ -1733,17 +1767,14 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         let start = app.textFields["plan.start"]
         XCTAssertTrue(tap(example, until: start, timeout: 8))
         let submit = app.buttons["composer.submit"]
-        // Without a place the button leads back to the field that is still empty.
         XCTAssertTrue(waitUntilHittable(start, in: app))
         start.tap()
         start.typeText("Ilsenburg")
         if identifier == "home.example.pointToPoint" || identifier == "home.example.bike" {
             dismissKeyboardIfPresent(in: app)
-            let end = app.textFields["plan.destination"]
-            XCTAssertTrue(waitUntilHittable(submit, in: app))
-            submit.tap()
-            XCTAssertTrue(end.waitForExistence(timeout: 5), "A route needs all its places before it can be planned.")
-            XCTAssertFalse(destination.exists)
+            let end = app.textFields["plan.destination"], word = app.buttons["plan.token.destination"]
+            XCTAssertTrue(waitUntilHittable(word, in: app))
+            XCTAssertTrue(tap(word, until: end))
             XCTAssertTrue(waitUntilHittable(end, in: app))
             end.tap()
             end.typeText("Schierke")

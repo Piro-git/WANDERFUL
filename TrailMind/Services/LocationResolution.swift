@@ -307,9 +307,16 @@ enum LocationLanguageContext {
             .filter { name, _ in name.count > 2 }
             .sorted { $0.key.count > $1.key.count }
             .first { name, _ in
-                normalizedText == name || normalizedText.hasSuffix(" \(name)")
+                normalizedText == name || (normalizedText.hasSuffix(" \(name)") && !namesAnotherPlace(normalizedText.dropLast(name.count + 1)))
             }?
             .value
+    }
+
+    /// "Sächsische Schweiz", "New Mexico" and "Northern Ireland" only end like a country.
+    private static func namesAnotherPlace(_ before: Substring) -> Bool {
+        guard let word = before.split(separator: " ").last else { return false }
+        return word.hasSuffix("ische") || word.hasSuffix("ischen") || word.hasSuffix("ischer")
+            || ["new", "northern", "southern", "western", "eastern", "upper", "lower", "little", "saxon", "bohemian", "franconian", "kleine", "kleinen", "luxemburger"].contains(word)
     }
 
     static func broadRegion(in query: String) -> BroadRegionDescriptor? {

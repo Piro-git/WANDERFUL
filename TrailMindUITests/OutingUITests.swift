@@ -60,6 +60,45 @@ final class OutingUITests: XCTestCase {
         capture("outing-plan")
     }
 
+    @MainActor func testAThreeDayTripIsPlannedInOneGo() {
+        let app = open("outing-trip")
+        let whole = app.buttons["outing.planAll"]
+        XCTAssertTrue(whole.waitForExistence(timeout: 12))
+        XCTAssertTrue(whole.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertGreaterThanOrEqual(whole.frame.height, 43.5)
+        capture("outing-trip")
+        tap(whole, until: app.buttons["plan.token.start"])
+        XCTAssertTrue(app.buttons["plan.token.start"].label.contains("Sächsische Schweiz"))
+        XCTAssertTrue(app.buttons["plan.token.length"].label.contains("3 Tage"))
+        XCTAssertTrue(app.buttons["home.routeShape.multiDay"].isSelected)
+        XCTAssertTrue(element(app, "plan.outing").label.contains("alle 3 Tage"))
+        XCTAssertTrue(app.buttons["composer.submit"].isEnabled, "Neither a start nor a destination has to be known.")
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        capture("outing-trip-plan")
+    }
+
+    @MainActor func testTheNextDayGoesOnWhereTheLastOneEnded() {
+        let app = open("outing-trip-next")
+        XCTAssertTrue(app.staticTexts["Weiter ab Schmilka"].waitForExistence(timeout: 12))
+        let plan = app.buttons["outing.planTour"].firstMatch
+        reveal(plan, in: app)
+        tap(plan, until: app.buttons["plan.token.start"])
+        XCTAssertTrue(app.buttons["plan.token.start"].label.contains("Schmilka"))
+        XCTAssertTrue(app.buttons["home.routeShape.pointToPoint"].isSelected)
+        XCTAssertTrue(app.buttons["plan.token.destination"].label.contains("offen"))
+        XCTAssertTrue(app.buttons["composer.submit"].isEnabled)
+        capture("outing-next-day")
+    }
+
+    @MainActor func testATripShowsEveryDayWithItsVillages() {
+        let app = open("outing-trip-planned")
+        let last = element(app, "outing.stage.3")
+        XCTAssertTrue(last.waitForExistence(timeout: 12))
+        XCTAssertTrue(element(app, "outing.stage.1").label.contains("Wehlen bis Rathen"))
+        XCTAssertTrue(last.label.contains("Hohnstein bis Schmilka"))
+        XCTAssertFalse(app.buttons["outing.planTour"].exists, "Every day is covered.")
+    }
+
     @MainActor func testGroupSettlesOnTourAndSharesOutTheList() {
         let app = open("outing")
         let vote = app.buttons["outing.vote"].firstMatch
@@ -108,6 +147,15 @@ final class OutingUITests: XCTestCase {
         reveal(row, in: app)
         row.tap()
         XCTAssertTrue(element(app, "outing.title").waitForExistence(timeout: 6))
+    }
+
+    /// The page may still be arriving when its button already exists.
+    @MainActor private func tap(_ button: XCUIElement, until target: XCUIElement) {
+        for _ in 0..<3 where !target.exists {
+            button.tap()
+            if target.waitForExistence(timeout: 4) { return }
+        }
+        XCTAssertTrue(target.exists)
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {

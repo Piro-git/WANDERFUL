@@ -36,6 +36,15 @@ struct RoutePromptParser: Sendable {
     }
 
     private static let loopPatterns: [NSRegularExpression] = [
+        // "in der Region Harz", "in the Harz area": the plan sheet's words for a start that is still open
+        try! NSRegularExpression(
+            pattern: #"^.*?\bin\s+der\s+region\s+(.+?)\s*(?:[,.;!?]|\bmit\b|$)"#,
+            options: [.caseInsensitive]
+        ),
+        try! NSRegularExpression(
+            pattern: #"^.*?\bin\s+the\s+(.+?)\s+area\b"#,
+            options: [.caseInsensitive]
+        ),
         try! NSRegularExpression(
             pattern: #"^\s*.*?\b(?:rundwanderung|rundtour|wanderung|tour|hike|walk|trailrun|trail\s+run)\b.*?\b(?:in\s+den|in\s+der|in\s+the|im|in)\s+(.+?)(?:\s+(?:machen|planen|unternehmen|gehen|with|mit|for|für)\b|[.!?]|$)"#,
             options: [.caseInsensitive]
@@ -45,7 +54,7 @@ struct RoutePromptParser: Sendable {
             options: [.caseInsensitive]
         ),
         try! NSRegularExpression(
-            pattern: #"^\s*(?:.+?\s+)?(?:wanderung|tour|lauf|trailrun|trail\s+run|hike|walk|run)\s+(?:um|ab|bei|around|near)\s+(.+?)\s*$"#,
+            pattern: #"^\s*(?:.+?\s+)?(?:wanderung|streckenwanderung|tour|lauf|trailrun|trail\s+run|hike|walk|run)\s+(?:um|ab|bei|around|near)\s+(.+?)\s*$"#,
             options: [.caseInsensitive]
         ),
         try! NSRegularExpression(
@@ -377,7 +386,7 @@ struct RoutePromptParser: Sendable {
         )
     }
 
-    private func activityType(in prompt: String) -> ActivityType {
+    func activityType(in prompt: String) -> ActivityType {
         let normalized = prompt.folding(
             options: [.caseInsensitive, .diacriticInsensitive],
             locale: Locale(identifier: "de_DE")
@@ -399,7 +408,7 @@ struct RoutePromptParser: Sendable {
         return .hiking
     }
 
-    private func preferredDistanceKilometers(in prompt: String) -> Double? {
+    func preferredDistanceKilometers(in prompt: String) -> Double? {
         if let rangeValue = firstDistanceRange(in: prompt) {
             return rangeValue
         }
@@ -410,7 +419,7 @@ struct RoutePromptParser: Sendable {
         )
     }
 
-    private func preferredDurationHours(in prompt: String) -> Double? {
+    func preferredDurationHours(in prompt: String) -> Double? {
         if let minutes = firstDouble(
             in: prompt,
             pattern: #"(?:about|around|ca\.?|circa|ungefähr|ungefaehr)?\s*(\d+(?:[,.]\d+)?)\s*(?:minutes?|minuten?|mins?)\b"#
@@ -473,7 +482,7 @@ struct RoutePromptParser: Sendable {
         return features
     }
 
-    private func desiredFeatures(in prompt: String) -> [DesiredFeature] {
+    func desiredFeatures(in prompt: String) -> [DesiredFeature] {
         let normalized = normalized(prompt)
         var features: [DesiredFeature] = []
 

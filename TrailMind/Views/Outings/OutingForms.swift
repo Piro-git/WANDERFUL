@@ -70,6 +70,7 @@ private struct SheetFooter: ViewModifier {
 /// Name, date and length while they are being chosen.
 struct OutingDraft: Equatable {
     var title = ""
+    var area = ""
     var hasDate = false
     var date = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
     var days = 1
@@ -78,6 +79,7 @@ struct OutingDraft: Equatable {
 
     init(outing: Outing) {
         title = outing.title
+        area = outing.area ?? ""
         days = outing.dayCount
         if let day = outing.firstDay?.date(minutes: 720) { hasDate = true; date = day }
     }
@@ -85,6 +87,7 @@ struct OutingDraft: Equatable {
     /// A first idea for the outing around a tour.
     init(route: TrailRoute, start: Date?, language: AppLanguage) {
         let place = route.location.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        area = Outing.cleanArea(place) ?? ""
         if !place.isEmpty { title = Outing.clean(language == .german ? "Ausflug \(place)" : "Trip to \(place)", limit: Outing.titleLimit) }
         days = max(1, route.hikingDayCount ?? 1)
         if let start, start > .now { hasDate = true; date = start }
@@ -94,9 +97,11 @@ struct OutingDraft: Equatable {
     var firstDay: OutingDay? { hasDate ? OutingDay(date) : nil }
 }
 
-/// The three things an outing starts with.
+/// What an outing starts with.
 struct OutingFields: View {
     @Binding var draft: OutingDraft
+    /// A new outing around a tour already knows where it goes.
+    var asksForArea = true
     @Environment(TrailTheme.self) private var theme
     @Environment(AppLanguageController.self) private var languageController
 
@@ -112,6 +117,20 @@ struct OutingFields: View {
                 .background(theme.inset, in: .rect(cornerRadius: 24, style: .continuous))
                 .accessibilityLabel(text("Name of the trip", "Name des Ausflugs"))
                 .accessibilityIdentifier("outing.name")
+            if asksForArea {
+                HStack(spacing: 12) {
+                    Image(systemName: "mappin.and.ellipse").foregroundStyle(theme.selection).accessibilityHidden(true)
+                    TextField(text("Where to? Area or place", "Wohin? Region oder Ort"), text: $draft.area)
+                        .submitLabel(.done)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .accessibilityLabel(text("Area or place, optional", "Region oder Ort, freiwillig"))
+                        .accessibilityIdentifier("outing.area")
+                }
+                .padding(.horizontal, 18)
+                .frame(minHeight: 54)
+                .background(theme.inset, in: .rect(cornerRadius: 24, style: .continuous))
+            }
             VStack(spacing: 0) {
                 Toggle(text("Date is set", "Termin steht fest"), isOn: $draft.hasDate.animation(.smooth))
                     .tint(theme.selection)
@@ -158,7 +177,7 @@ struct OutingFormSheet: View {
     private func text(_ english: String, _ german: String) -> String { languageController.language == .german ? german : english }
 
     var body: some View {
-        OutingSheetPage(title: outing == nil ? text("New trip", "Neuer Ausflug") : text("Name and date", "Name und Termin"), doneLabel: "", closes: true) {
+        OutingSheetPage(title: outing == nil ? text("New trip", "Neuer Ausflug") : text("Name, area and date", "Name, Region und Termin"), doneLabel: "", closes: true) {
             if outing == nil, !dynamicTypeSize.isAccessibilitySize {
                 HStack(spacing: 4) {
                     BuddyView(pose: .map, motion: .lively).frame(width: 104, height: 112)
@@ -177,18 +196,19 @@ struct OutingFormSheet: View {
                 .accessibilityIdentifier("outing.save")
                 .sheetFooter()
         }
-        .roomyDetents([.height(outing == nil ? 540 : 420), .large])
+        .roomyDetents([.height(outing == nil ? 604 : 484), .large])
     }
 
     private func save() {
         if let outing {
             appModel.outings.change(outing.id) { outing in
                 outing.title = draft.cleanTitle
+                outing.area = Outing.cleanArea(draft.area)
                 outing.firstDay = draft.firstDay
                 outing.setDays(draft.days)
             }
             dismiss()
-        } else if let created = appModel.outings.create(title: draft.cleanTitle, firstDay: draft.firstDay, dayCount: draft.days) {
+        } else if let created = appModel.outings.create(title: draft.cleanTitle, area: draft.area, firstDay: draft.firstDay, dayCount: draft.days) {
             dismiss()
             onCreate(created)
         }

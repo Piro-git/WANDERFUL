@@ -8,7 +8,7 @@ struct OutingReview: View {
     @State private var id: UUID?
     @State private var planner = UITestLaunchComposition.resolve()?.planner ?? PlannerViewModel()
 
-    static let screens: Set<String> = ["home-outing", "trips", "trips-empty", "outing", "outing-alone", "outing-new", "outing-add",
+    static let screens: Set<String> = ["home-outing", "trips", "trips-empty", "outing", "outing-alone", "outing-new", "outing-add", "outing-trip", "outing-trip-planned", "outing-trip-next",
                                        "outing-people", "outing-times", "outing-saved", "outing-thing", "outing-form",
                                        "outing-shared", "outing-shared-people", "outing-share", "outing-share-signin", "outing-share-link",
                                        "outing-join", "outing-join-signin", "outing-join-ended", "outing-offline"]
@@ -51,6 +51,17 @@ struct OutingReview: View {
         await appModel.savedRoutes.loadIfNeeded()
         for route in routes.prefix(screen == "outing" ? 2 : 3) { await appModel.savedRoutes.save(route) }
         let saturday = OutingDay(.now).adding(3)
+        if screen.hasPrefix("outing-trip") {
+            guard let trip = appModel.outings.create(title: "Mit Anna und Tim", area: "Sächsische Schweiz", firstDay: saturday, dayCount: 3) else { return }
+            let tour = switch screen { case "outing-trip-planned": ReviewRoutes.oneWay(days: 3); case "outing-trip-next": ReviewRoutes.oneWay(); default: TrailRoute?.none }
+            if let tour {
+                await appModel.savedRoutes.save(tour)
+                appModel.outings.change(trip.id) { $0.add(route: tour.id, day: 0, spanning: tour.hikingDayCount ?? 1) }
+            }
+            id = trip.id
+            appModel.outings.opening = trip.id
+            return
+        }
         guard let outing = appModel.outings.create(title: screen == "outing-alone" ? "Feierabendrunde" : "Harz-Wochenende", firstDay: saturday,
                                                    dayCount: screen == "outing-alone" ? 1 : 2) else { return }
         let anna = OutingMember(id: UUID(), name: "Anna", look: BuddyPreset.bloom.look)

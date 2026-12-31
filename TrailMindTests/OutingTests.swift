@@ -235,4 +235,63 @@ final class OutingTests: XCTestCase {
         let message = words.message(for: outing) { _ in ("Ilsefälle", "14,3 km") }
         XCTAssertEqual(message, "Harz\nSamstag, 8. Mai\n\nSamstag, Start 10:00\nIlsefälle\n14,3 km\n\nWer bringt was mit\nErste Hilfe: Anna")
     }
+
+    // MARK: Planning a trip
+
+    private func trip(_ title: String = "Freunde", area: String? = "Sächsische Schweiz", days: Int = 3) -> Outing {
+        Outing(title: title, area: area, firstDay: OutingDay(.now).adding(5), dayCount: days)
+    }
+
+    func testAWholeTripNeedsOnlyItsArea() {
+        let draft = OutingPlan.wholeTrip(of: trip(), profile: nil)
+        XCTAssertFalse(draft.needsPlace)
+        XCTAssertEqual(draft.prompt(here: "", language: .german), "3-tägige Wanderung in der Region Sächsische Schweiz")
+        XCTAssertNotNil(draft.plannedStart)
+        XCTAssertTrue(OutingPlan.wholeTrip(of: trip(area: nil), profile: nil).needsPlace, "Three days somewhere needs a where.")
+        XCTAssertEqual(OutingPlan.suggestedPlace(of: trip("Elbsandsteingebirge mit Anna", area: nil)), "Elbsandsteingebirge")
+        XCTAssertEqual(OutingPlan.wholeTrip(of: trip("Harz-Wochenende", area: nil, days: 2), profile: nil).startPlace, "Harz")
+    }
+
+    func testTheNextDayStartsWhereTheLastOneEnded() throws {
+        let way = try XCTUnwrap(ReviewRoutes.oneWay())
+        var outing = trip()
+        XCTAssertNil(OutingPlan.continues(0, of: outing) { _ in way })
+        XCTAssertEqual(OutingPlan.day(0, of: outing, profile: nil) { _ in way }.startPlace, "Sächsische Schweiz")
+        outing.add(route: way.id, day: 0)
+        for day in 1...2 {
+            let next = try XCTUnwrap(OutingPlan.continues(day, of: outing) { $0 == way.id ? way : nil })
+            XCTAssertEqual(next.start.coordinate.latitude, try XCTUnwrap(way.path.last).latitude, accuracy: 0.000_001)
+            XCTAssertFalse(next.isBase)
+            let draft = OutingPlan.day(day, of: outing, profile: nil) { $0 == way.id ? way : nil }
+            XCTAssertEqual(draft.shape, .pointToPoint)
+            XCTAssertEqual(draft.pinnedStart, next.start)
+            XCTAssertTrue(draft.hasOpenDestination)
+            XCTAssertFalse(draft.needsPlace)
+        }
+    }
+
+    func testATripIsSplitIntoItsDaysWithTheirVillages() throws {
+        let trip = try XCTUnwrap(ReviewRoutes.oneWay(days: 3))
+        let stages = HikingStage.plan(path: trip.path, days: 3, towns: trip.stageTowns)
+        XCTAssertEqual(stages.map(\.town?.name), ["Rathen", "Hohnstein", nil])
+    }
+
+    func testARoundTourKeepsTheGroupAtItsBase() throws {
+        let loop = try XCTUnwrap(ReviewRoutes.routes.first { $0.routeType == .loop })
+        var outing = trip()
+        outing.add(route: loop.id, day: 0)
+        let draft = OutingPlan.day(1, of: outing, profile: nil) { _ in loop }
+        XCTAssertEqual(draft.shape, .loop)
+        XCTAssertTrue(draft.startsAtPlace)
+        XCTAssertTrue(draft.comesFrom.isEmpty)
+    }
+
+    func testTheAreaStaysOnThisPhoneAndOldOutingsStillOpen() throws {
+        let outing = trip()
+        XCTAssertEqual(try JSONDecoder().decode(Outing.self, from: JSONEncoder().encode(outing)).area, "Sächsische Schweiz")
+        var old = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(outing)) as? [String: Any])
+        old["area"] = nil
+        XCTAssertNil(try JSONDecoder().decode(Outing.self, from: JSONSerialization.data(withJSONObject: old)).area)
+        XCTAssertNil(Outing(title: "Harz", area: "  ").area)
+    }
 }

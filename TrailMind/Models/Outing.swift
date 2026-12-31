@@ -82,6 +82,8 @@ nonisolated struct OutingThing: Codable, Identifiable, Hashable, Sendable {
 nonisolated struct Outing: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
     var title: String
+    /// Where it goes, a region or a place. Stays on this phone and only helps with planning.
+    var area: String?
     /// Open until the group has found a date.
     var firstDay: OutingDay?
     var dayCount: Int
@@ -97,14 +99,16 @@ nonisolated struct Outing: Codable, Identifiable, Hashable, Sendable {
     var updatedAt: Date
 
     static let titleLimit = 60
+    static let areaLimit = 60
     static let dayLimit = 14
     static let memberLimit = 12
     static let tourLimit = 30
     static let thingLimit = 24
 
-    init(id: UUID = UUID(), title: String, firstDay: OutingDay? = nil, dayCount: Int = 1, ownID: UUID = UUID(), now: Date = .now) {
+    init(id: UUID = UUID(), title: String, area: String? = nil, firstDay: OutingDay? = nil, dayCount: Int = 1, ownID: UUID = UUID(), now: Date = .now) {
         self.id = id
         self.title = Self.clean(title, limit: Self.titleLimit)
+        self.area = Self.cleanArea(area)
         self.firstDay = firstDay
         self.dayCount = min(max(1, dayCount), Self.dayLimit)
         self.ownID = ownID
@@ -158,6 +162,11 @@ nonisolated struct Outing: Codable, Identifiable, Hashable, Sendable {
     mutating func toggleVote(for tour: UUID, by member: UUID) {
         guard let index = tours.firstIndex(where: { $0.id == tour }) else { return }
         if tours[index].votes.remove(member) == nil { tours[index].votes.insert(member) }
+    }
+
+    static func cleanArea(_ text: String?) -> String? {
+        let area = clean(text ?? "", limit: areaLimit)
+        return area.isEmpty ? nil : area
     }
 
     static func clean(_ text: String, limit: Int) -> String {

@@ -69,6 +69,48 @@ test('a start the user wrote always wins over a suggestion', () => {
   assert.equal(intent.startSuggestion, undefined);
 });
 
+test('an outing from the user\'s own start gets the suggested end when it is open', () => {
+  for (const [prompt, extra] of [
+    ['Streckenwanderung ab Schmilka mit offenem Ziel, ungefähr 15 km', {routeType: 'pointToPoint', targetDistanceKm: 15}],
+    ['3-tägige Wanderung ab Schmilka mit offenem Ziel', {durationDays: 3}]
+  ]) {
+    const intent = sanitizeIntent(raw(prompt, {
+      startLocationQuery: 'Schmilka', ...extra,
+      startSuggestion: {startLocationQuery: 'Schmilka, Sächsische Schweiz', endLocationQuery: 'Bad Schandau', reason: 'x'}
+    }), prompt, {locale: 'de'});
+    assert.equal(intent.startLocationQuery, 'Schmilka');
+    assert.equal(intent.endLocationQuery, null, 'the end is only a suggestion');
+    assert.deepEqual(intent.startSuggestion, {startLocationQuery: 'Schmilka', endLocationQuery: 'Bad Schandau', reason: 'Vorschlag für das Ziel.'});
+  }
+});
+
+test('the app\'s sentence for an open journey is never read as a loop', () => {
+  for (const [prompt, activityType] of [
+    ['Radtour als Strecke ab Lüneburg mit offenem Ziel, ungefähr 40 km', 'biking'],
+    ['One-way trail run from Lüneburg with an open finish, about 12 km', 'trailRunning'],
+    ['3-tägige Wanderung ab Lüneburg mit offenem Ziel', 'hiking']
+  ]) {
+    const intent = sanitizeIntent(raw(prompt, {
+      activityType, routeType: 'loop', startLocationQuery: 'Lüneburg',
+      startSuggestion: {startLocationQuery: 'Lüneburg', endLocationQuery: 'Bad Bevensen', reason: null}
+    }), prompt, {locale: 'de'});
+    assert.equal(intent.routeType, 'pointToPoint', prompt);
+    assert.equal(intent.startSuggestion?.endLocationQuery, 'Bad Bevensen', prompt);
+  }
+  const loop = 'Runde als Strecke ab Lüneburg';
+  assert.equal(sanitizeIntent(raw(loop, {routeType: 'loop', startLocationQuery: 'Lüneburg'}), loop).routeType, 'loop', 'a stated loop stays one');
+});
+
+test('an open end is dropped for a loop, a named end, the same place or near me', () => {
+  const suggestion = (prompt, extra, endLocationQuery = 'Thale') => sanitizeIntent(raw(prompt, {
+    ...extra, startSuggestion: {startLocationQuery: extra.startLocationQuery, endLocationQuery, reason: null}
+  }), prompt).startSuggestion;
+  assert.equal(suggestion('Rundwanderung ab Ilsenburg', {routeType: 'loop', startLocationQuery: 'Ilsenburg'}), undefined);
+  assert.equal(suggestion('Von Ilsenburg nach Schierke', {routeType: 'pointToPoint', startLocationQuery: 'Ilsenburg', endLocationQuery: 'Schierke'}), undefined);
+  assert.equal(suggestion('Streckenwanderung ab Ilsenburg', {routeType: 'pointToPoint', startLocationQuery: 'Ilsenburg'}, 'Ilsenburg, Harz'), undefined);
+  assert.equal(suggestion('Streckenwanderung bei mir', {routeType: 'pointToPoint', startLocationQuery: 'bei mir'}), undefined);
+});
+
 test('no area means no suggestion', () => {
   for (const prompt of ['3 Tage wandern', 'Wanderung bei mir in der Nähe']) {
     const intent = sanitizeIntent(raw(prompt, {

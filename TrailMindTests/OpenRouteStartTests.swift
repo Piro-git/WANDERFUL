@@ -133,6 +133,52 @@ final class OpenRouteStartTests: XCTestCase {
         XCTAssertEqual(parser.prompts, [prompt])
         XCTAssertNil(PlannerViewModel.prompt("Runde im Härz", naming: "Harz, Deutschland"))
         XCTAssertEqual(PlannerViewModel.prompt("Eine Runde über den Brocken.", naming: " Harz "), "Eine Runde über den Brocken, Harz")
+        let around = "3-tägige Wanderung in der Region Sächsische Schweiz mit offenem Ziel"
+        XCTAssertEqual(PlannerViewModel.prompt("3-tägige Wanderung ab Sächsische Schweiz mit offenem Ziel", naming: "Sächsische Schweiz"), around)
+        XCTAssertNil(PlannerViewModel.prompt(around, naming: "Sächsische Schweiz"), "Reworded once, never again.")
+        XCTAssertEqual(PlannerViewModel.prompt("Hiking loop from the Lake District, about 12 km", naming: "Lake District, England"),
+                       "Hiking loop in the Lake District area, about 12 km")
+        XCTAssertNil(PlannerViewModel.prompt("Runde ab Harzburg", naming: "Harz"), "Another place that only begins the same.")
+    }
+
+    func testAnAreaThatEndsLikeACountryIsNotThatCountry() {
+        for text in ["Sächsische Schweiz", "Wanderung in der Sächsischen Schweiz", "Schmilka, Sächsische Schweiz", "Fränkische Schweiz", "Holsteinische Schweiz",
+                     "Taos, New Mexico", "Newcastle, Northern Ireland", "Saxon Switzerland"] {
+            XCTAssertNil(LocationLanguageContext.explicitCountryCode(in: text), text)
+        }
+        for (text, code) in ["Zermatt, Schweiz": "CH", "Wandern in der Schweiz": "CH", "Sächsische Schweiz, Deutschland": "DE", "Hike in Ireland": "IE", "Oaxaca, Mexico": "MX"] {
+            XCTAssertEqual(LocationLanguageContext.explicitCountryCode(in: text), code, text)
+        }
+    }
+
+    /// The search for "Bad Schandau, Sächsische Schweiz" returned three landing stages and stops,
+    /// and the app asked which one was meant.
+    func testAPlaceWanderfulSuggestedIsNeverAskedBack() async throws {
+        let river = Coordinate(latitude: 50.9172, longitude: 14.1530), market = Coordinate(latitude: 50.9169, longitude: 14.1552)
+        let far = Coordinate(latitude: 49.9, longitude: 7.0)
+        let stops = ["Bad Schandau Elbkai", "Bad Schandau Elbkai 1", "Bad Schandau Nationalparkbahnhof"].map { candidate($0, at: river) }
+        let name = "Bad Schandau, Sächsische Schweiz"
+        func settle(_ places: [String: [LocationCandidate]], region: String? = "Sächsische Schweiz") async throws -> LocationResolution {
+            let planner = planner(PromptReadingProvider { [self] in intent($0, start: nil) }, places, MovedStartResearchClient())
+            let context = LocationQueryContext(originalQuery: name, originalPrompt: "3-tägige Wanderung in der Region Sächsische Schweiz",
+                                               routeType: .multiDay, activityType: .hiking, requestedField: .startLocationQuery)
+            let first = LocationResolutionPolicy.resolve(context: context, candidates: places[name] ?? [])
+            if case .resolved = first { XCTFail("The fixture has to be ambiguous.") }
+            return try await planner.settleSuggestion(first, for: context, in: region)
+        }
+        let town = candidate("Bad Schandau", at: market)
+        let own = try await settle([name: stops, "Bad Schandau": [town]])
+        XCTAssertEqual(own, .resolved(town), "The place itself wins over its stops.")
+        let onlyStops = try await settle([name: stops, "Bad Schandau": [candidate("Bad Schandau", at: far)]])
+        XCTAssertEqual(onlyStops, .resolved(stops[0]), "A namesake far away is not it.")
+        let namesake = LocationCandidate(id: "far", name: "Bad Schandau", displayName: "Bad Schandau", coordinate: far, semanticKind: .settlement, provider: .appleGeocoder)
+        let area = LocationCandidate(id: "area", name: "Elbtal", displayName: "Elbtal", coordinate: river, semanticKind: .broadRegion, provider: .appleGeocoder)
+        let fromArea = try await settle(["Bad Schandau": [namesake, town], "Elbtal": [area]], region: "Elbtal")
+        XCTAssertEqual(fromArea, .resolved(town), "Without any answer the area says where to look.")
+        let unique = try await settle(["Bad Schandau": [town]], region: nil)
+        XCTAssertEqual(unique, .resolved(town), "One clear place of that name is enough.")
+        let nowhere = try await settle(["Bad Schandau": [namesake, town]], region: nil)
+        XCTAssertEqual(nowhere, .noResults(query: name), "Without a hint where, one of two is a guess.")
     }
 
     func testNearMePlansFromThePhoneUnderTheNameOfThePlace() async throws {

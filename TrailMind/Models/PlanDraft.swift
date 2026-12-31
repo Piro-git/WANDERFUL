@@ -6,7 +6,7 @@ struct PlanDraft: Equatable, Sendable {
     enum Start: Equatable, Sendable { case here, place }
     enum Measure: Equatable, Sendable { case distance, duration }
 
-    static let wishChoices: [DesiredFeature] = [.forest, .water, .viewpoint, .quiet]
+    nonisolated static let wishChoices: [DesiredFeature] = [.forest, .water, .viewpoint, .quiet]
     static let shapes: [TrailRouteType] = [.loop, .pointToPoint, .multiDay]
     static let maximumWishLength = 160
     static let dayRange = 2...14
@@ -21,7 +21,15 @@ struct PlanDraft: Equatable, Sendable {
     private(set) var minutes: Int
     private(set) var days = 3
     var start: Start = .here
+    /// A region or a place. Wanderful looks for a good start there.
     var startPlace = ""
+    /// The tour starts at the typed place itself.
+    var startsAtPlace = false
+    /// Where the typed place lies, when that is known to the metre: the end of yesterday's tour.
+    var knownStart: LocationCandidate?
+    /// Where yesterday's tour came from. Today does not lead back there.
+    var comesFrom = ""
+    /// Left open, Wanderful suggests one.
     var destination = ""
     /// Date and time of the start; nil while it is open.
     var plannedStart: Date?
@@ -133,14 +141,12 @@ struct PlanDraft: Equatable, Sendable {
 
     // MARK: What is still open
 
-    enum Missing: Equatable, Sendable { case start, destination }
-
-    /// A loop needs a start, the other kinds a destination as well.
-    var missing: Missing? {
-        if start == .place, startPlace.trimmed.isEmpty { return .start }
-        if shape != .loop, destination.trimmed.isEmpty { return .destination }
-        return nil
-    }
+    /// A region is enough. Start and destination are Wanderful's to suggest.
+    var needsPlace: Bool { start == .place && startPlace.trimmed.isEmpty }
+    /// A route to somewhere, with the somewhere still to be suggested.
+    var hasOpenDestination: Bool { shape != .loop && destination.trimmed.isEmpty }
+    /// The start to the metre, as long as the place still has its name.
+    var pinnedStart: LocationCandidate? { start == .place && startsAtPlace && knownStart?.name == startPlace.trimmed ? knownStart : nil }
 
     // MARK: The sentence for the planner
 
@@ -149,12 +155,18 @@ struct PlanDraft: Equatable, Sendable {
     /// phone's position and is used only while the tour starts here.
     func prompt(here: String, language: AppLanguage) -> String {
         let german = language == .german
-        let from = start == .here ? here : startPlace.trimmed
+        let place = startPlace.trimmed, goal = destination.trimmed
         let own = extraWish.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(Self.maximumWishLength)
-        guard shape == .loop else {
-            let route = german
-                ? "\(journeyName(german: true)) von \(from) nach \(destination.trimmed)"
-                : "\(journeyName(german: false)) from \(from) to \(destination.trimmed)"
+        guard shape == .loop || goal.isEmpty else {
+            let from = start == .here ? here : place
+            // "von Harz" would name a start that nobody can walk from.
+            let isRegion = start == .place && !startsAtPlace && LocationLanguageContext.broadRegion(in: place) != nil
+            let route = switch (german, isRegion) {
+            case (true, false): "\(journeyName(german: true)) von \(from) nach \(goal)"
+            case (true, true): "\(journeyName(german: true)) in der Region \(place) nach \(goal)"
+            case (false, false): "\(journeyName(german: false)) from \(from) to \(goal)"
+            case (false, true): "\(journeyName(german: false)) in the \(place) area to \(goal)"
+            }
             // The parser reads a destination up to "mit" or "gern", so wishes start with these.
             let chosen = Self.wishChoices.filter(wishes.contains).map { Self.noun(for: $0, german: german) }
                 + (wantsFood ? [german ? "Einkehr" : "a place to eat"] : [])
@@ -162,16 +174,39 @@ struct PlanDraft: Equatable, Sendable {
             let gladly = own.isEmpty ? "" : (german ? ", gern " : ", where possible ") + own
             return route + with + gladly
         }
-        let loop = switch activity {
+        let isFixed = start == .here || startsAtPlace
+        let from = start == .here ? here : place
+        var base = switch shape {
+        case .loop: loopName(german: german)
+        case .pointToPoint: oneWayName(german: german)
+        case .multiDay: journeyName(german: german)
+        }
+        if isFixed { base += german ? " ab \(from)" : " from \(from)" }
+        else { base += german ? " in der Region \(from)" : " in the \(from) area" }
+        if shape != .loop, isFixed { base += german ? " mit offenem Ziel" : " with an open finish" }
+        if shape != .multiDay { base += german ? ", ungefähr \(length(german: true))" : ", about \(length(german: false))" }
+        let chosen = Self.wishChoices.filter(wishes.contains).map { Self.phrase(for: $0, german: german) }
+            + (wantsFood ? [german ? "mit Einkehr" : "with a place to eat"] : [])
+            + (shape != .loop && pinnedStart != nil && !comesFrom.trimmed.isEmpty
+                ? [german ? "nicht zurück nach \(comesFrom.trimmed)" : "not back to \(comesFrom.trimmed)"] : [])
+        let sentence = ([base] + chosen).joined(separator: ", ")
+        return own.isEmpty ? sentence : "\(sentence). \(own)"
+    }
+
+    private func loopName(german: Bool) -> String {
+        switch activity {
         case .hiking: german ? "Rundwanderung" : "Hiking loop"
         case .trailRunning: german ? "Trailrun als Runde" : "Trail run loop"
         case .biking: german ? "Radtour als Runde" : "Bike loop"
         }
-        let base = german ? "\(loop) ab \(from), ungefähr \(length(german: true))" : "\(loop) from \(from), about \(length(german: false))"
-        let chosen = Self.wishChoices.filter(wishes.contains).map { Self.phrase(for: $0, german: german) }
-            + (wantsFood ? [german ? "mit Einkehr" : "with a place to eat"] : [])
-        let sentence = ([base] + chosen).joined(separator: ", ")
-        return own.isEmpty ? sentence : "\(sentence). \(own)"
+    }
+
+    private func oneWayName(german: Bool) -> String {
+        switch activity {
+        case .hiking: german ? "Streckenwanderung" : "One-way hike"
+        case .trailRunning: german ? "Trailrun als Strecke" : "One-way trail run"
+        case .biking: german ? "Radtour als Strecke" : "One-way bike ride"
+        }
     }
 
     private func length(german: Bool) -> String {
@@ -218,31 +253,33 @@ struct PlanDraft: Equatable, Sendable {
 
     // MARK: Reading free text
 
-    /// Takes over what the local parser can read from someone's own words. Everything it
-    /// can't read stays as it was; the words themselves are never thrown away.
+    /// Takes over what can be read from someone's own words. What no tapped word can say goes
+    /// along as a wish of its own, and what the words leave open stays as it was.
     mutating func adopt(words: String) {
         let text = words.trimmed
         guard !text.isEmpty else { return }
-        let parser = RoutePromptParser()
-        let stated = parser.hikingPreferenceExplicitness(in: text)
-        if let days = MultiDayPromptReading.requestedDays(in: text) {
-            shape = .multiDay
-            setDays(days)
+        let parser = RoutePromptParser(), read = PlanWords(text)
+        if parser.hikingPreferenceExplicitness(in: text).activity == .specified { selectActivity(parser.activityType(in: text)) }
+        if let read = read.shape { shape = read }
+        if let read = read.days { setDays(read) }
+        if read.startsHere {
+            start = .here
+        } else if let place = read.place {
+            start = .place
+            startPlace = place
+            startsAtPlace = read.isExactStart
         }
-        guard let parsed = try? parser.parse(text) else { return }
-        if stated.activity == .specified { selectActivity(parsed.activityType) }
-        if shape != .multiDay { shape = parsed.routeType }
-        start = .place
-        startPlace = parsed.startLocationQuery
-        if let end = parsed.endLocationQuery { destination = end }
-        if let kilometers = parsed.preferredDistanceKilometers {
+        if let read = read.destination { destination = read }
+        if let kilometers = parser.preferredDistanceKilometers(in: text) {
             measure = .distance
-            setDistance(Int(kilometers.rounded()))
-        } else if let hours = parsed.preferredDurationHours {
+            setDistance(Int(min(kilometers, 1_000).rounded()))
+        } else if let hours = parser.preferredDurationHours(in: text) {
             measure = .duration
-            setMinutes(Int((hours * 60).rounded()))
+            setMinutes(Int((min(hours, 100) * 60).rounded()))
         }
-        wishes.formUnion(parsed.desiredFeatures.filter(Self.wishChoices.contains))
+        wishes = Set(parser.desiredFeatures(in: text).filter(Self.wishChoices.contains))
+        wantsFood = PlanWords.wantsFood(text)
+        extraWish = String(read.rest(of: text).prefix(Self.maximumWishLength))
     }
 }
 

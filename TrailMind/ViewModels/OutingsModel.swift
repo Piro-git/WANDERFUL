@@ -20,6 +20,8 @@ final class OutingsModel {
     struct Target: Hashable {
         let outing: UUID
         let day: Int
+        /// The whole trip at once instead of one day.
+        var isWholeTrip = false
         /// Asking again for the same day is a new request.
         let id = UUID()
     }
@@ -79,9 +81,9 @@ final class OutingsModel {
     // MARK: Changing
 
     @discardableResult
-    func create(title: String, firstDay: OutingDay?, dayCount: Int) -> Outing? {
+    func create(title: String, area: String? = nil, firstDay: OutingDay?, dayCount: Int) -> Outing? {
         guard !isBlocked else { return nil }
-        let outing = Outing(title: title, firstDay: firstDay, dayCount: dayCount)
+        let outing = Outing(title: title, area: area, firstDay: firstDay, dayCount: dayCount)
         outings.append(outing)
         persist()
         return outing
