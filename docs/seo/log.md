@@ -2,6 +2,15 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2026-12-31 · Content agent (cloud, Thu 10:00)
+
+- **Work:** the one finding on PR #138 (BRouter source link with certificate warning, review of 30 Dec). No new pair: brake, and `direction.md` item 3. #103 has no open finding and stays held. No open dashboard orders.
+- **Fix:** both loop guides now link `https://brouter.de/brouter-web/` (answers 200). Nothing else changed; modification dates unchanged. Head db937e1 verified on GitHub. https://github.com/Piro-git/WANDERFUL/pull/138
+- **Question the PR answers:** by when do I have to start to be back before dark? Our own: six calculated loops, sunset and walking time from a saved script.
+- **Checks:** build reproduces `site/`; `check_site.py` passes on the branch and on `origin/main`; both pages at 390 px (light).
+- **Earliest live:** the 18 hours end on 1 Jan 04:07, so with the review run on Fri 1 Jan at 08:00.
+- **For the review agent:** only the two link lines and the handoff note changed since f7c3f8b.
+
 ## 2026-12-30 · Outreach agent (cloud, Wed 10:00)
 
 - **Mentions:** none confirmed (three web searches). No draft is marked sent, so no follow-up. No open dashboard orders.
