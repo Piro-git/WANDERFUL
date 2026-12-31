@@ -1,7 +1,7 @@
-// Deterministic renderer: serves this folder, seeks the page frame by frame, pipes frames to ffmpeg.
+// Deterministic renderer: serves this folder, seeks the page frame by frame, writes a plain stream of JPEGs.
 //   node tools/render.mjs still <outDir> <t1,t2,...> [page]
 //   node tools/render.mjs video <out.mp4> [--from 0 --to 46.5 --fps 60 --workers 3 --scale 1 --query "film=f1&lang=de"]
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import os from 'node:os'
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'
 import puppeteer from 'puppeteer-core'
 const ROOT = path.resolve(import.meta.dirname, '..'); const [mode, out, ...rest] = process.argv.slice(2)
 const arg = (k, d) => { const i = rest.indexOf('--' + k); return i < 0 ? d : rest[i + 1] }
@@ -36,24 +36,18 @@ if (mode === 'bench') { // milliseconds for drawing and for the screenshot, per 
 } else {
   // The film is drawn in pieces of five seconds. Finished pieces stay, so a stopped run continues where it was.
   const from = +arg('from', 0), to = +arg('to', 46.5), N = Math.round((to - from) * fps), W = +arg('workers', 1), S = 300, base = out.replace(/\.mp4$/, ''); const t0 = Date.now(); let done = 0
-  const parts = Array.from({ length: Math.ceil(N / S) }, (_, i) => ({ a: i * S, z: Math.min(N, (i + 1) * S), f: `${base}.part${String(i).padStart(2, '0')}.mkv` })), todo = parts.filter(p => !fs.existsSync(p.f)), M = todo.reduce((n, p) => n + p.z - p.a, 0)
+  const parts = Array.from({ length: Math.ceil(N / S) }, (_, i) => ({ a: i * S, z: Math.min(N, (i + 1) * S), f: `${base}.part${String(i).padStart(2, '0')}.mjpeg` })), todo = parts.filter(p => !fs.existsSync(p.f)), M = todo.reduce((n, p) => n + p.z - p.a, 0)
   const tick = setInterval(() => console.log(`${done}/${M} frames, ${((Date.now() - t0) / 1000).toFixed(0)}s`), 30000)
   await Promise.all(Array.from({ length: Math.min(W, todo.length) }, async () => {
     const { pg, close } = await open(); const cdp = await pg.createCDPSession()
     for (let p; (p = todo.shift());) {
-      const tmp = p.f.replace(/mkv$/, 'tmp.mkv'), ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-threads', '3', '-qp', '8', '-pix_fmt', 'yuv444p', tmp], { stdio: ['pipe', 'inherit', 'inherit'] })
-      const end = new Promise((ok, no) => ff.on('close', c => c ? no(new Error('ffmpeg ' + c)) : ok()))
-      for (let f = p.a; f < p.z; f++) {
-        await pg.evaluate(t => window.seek(t), from + f / fps)
-        const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 97, optimizeForSpeed: true })
-        if (!ff.stdin.write(Buffer.from(data, 'base64'))) await new Promise(ok => ff.stdin.once('drain', ok)); done++
-      }
-      ff.stdin.end(); await end; fs.renameSync(tmp, p.f)
+      const tmp = p.f + '.tmp', fd = fs.openSync(tmp, 'w')
+      for (let f = p.a; f < p.z; f++) { await pg.evaluate(t => window.seek(t), from + f / fps); fs.writeSync(fd, Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 96, optimizeForSpeed: true })).data, 'base64')); done++ }
+      fs.closeSync(fd); fs.renameSync(tmp, p.f)
     }
     await close()
   }))
-  clearInterval(tick); const list = base + '.txt'; fs.writeFileSync(list, parts.map(p => `file '${path.resolve(p.f).replaceAll("'", "'\\''")}'`).join('\n'))
-  await new Promise((ok, no) => spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', base + '.mkv'], { stdio: 'inherit' }).on('close', c => c ? no(new Error('concat ' + c)) : ok()))
-  parts.forEach(p => fs.rmSync(p.f)); fs.rmSync(list); console.log(`done ${N} frames in ${((Date.now() - t0) / 1000).toFixed(0)}s`)
+  clearInterval(tick); const all = base + '.mjpeg'; fs.rmSync(all, { force: true }); for (const p of parts) { fs.appendFileSync(all, fs.readFileSync(p.f)); fs.rmSync(p.f) }
+  console.log(`done ${N} frames in ${((Date.now() - t0) / 1000).toFixed(0)}s`)
 }
 server.close(); process.exit(0)
