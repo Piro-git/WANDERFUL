@@ -106,6 +106,29 @@ final class RegionStartSuggestionTests: XCTestCase {
         XCTAssertEqual(PlannerViewModel.applyingStartSuggestion(to: ownEnd), ownEnd)
     }
 
+    func testNearMeWithoutAPlaceStartsAtThePhoneInsteadOfAsking() {
+        for prompt in ["Plane mir für morgen eine schöne Wanderung in meiner Nähe, drei bis vier Stunden",
+                       "Eine Runde von hier, 10 km", "Wanderung ab hier durch den Wald", "Was Schönes hier in der Gegend",
+                       "Ein See in der Nähe, 2 Stunden", "A loop near me with views", "Something nearby, 5 miles"] {
+            let planned = PlannerViewModel.startingNearby(intent(prompt, region: nil, suggestion: nil), language: .german)
+            XCTAssertEqual(planned.startLocationQuery, "Mein Standort", prompt)
+            XCTAssertTrue(CurrentLocationAwareResolver.refersToCurrentLocation(planned.startLocationQuery ?? ""), prompt)
+            XCTAssertTrue(IntentValidationService().validateResult(planned).missingFields.isEmpty, "No start question: \(prompt)")
+        }
+        XCTAssertTrue(CurrentLocationAwareResolver.refersToCurrentLocation(CurrentLocationAwareResolver.query(in: .english)))
+    }
+
+    func testAPlaceOrAnAreaInTheRequestWinsOverNearMe() {
+        let place = intent("Runde in der Nähe von Goslar", start: "Goslar", region: nil, suggestion: nil)
+        XCTAssertEqual(PlannerViewModel.startingNearby(place, language: .german), place)
+        let area = intent("Wanderung im Harz, nicht weit von mir, bei mir um die Ecke", region: "Harz", suggestion: nil)
+        XCTAssertEqual(PlannerViewModel.startingNearby(area, language: .german), area)
+        for prompt in ["Schöne Wanderung mit Aussicht, 15 km", "Irgendwo weit weg von hier wandern", "Ich hab hier nichts gefunden, 12 km bitte"] {
+            let none = intent(prompt, region: nil, suggestion: nil)
+            XCTAssertEqual(PlannerViewModel.startingNearby(none, language: .german), none, prompt)
+        }
+    }
+
     func testAnAnsweredStartReplacesTheSuggestionAndItsLabel() throws {
         let parsed = intent(saxonPrompt, requestedDays: 3, routeShapeUnstated: true, suggestion: saxonSuggestion)
         let planned = PlannerViewModel.applyingStartSuggestion(to: PlannerViewModel.applying(nil, to: parsed))

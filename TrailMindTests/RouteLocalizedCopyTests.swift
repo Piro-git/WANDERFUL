@@ -69,6 +69,16 @@ final class RouteLocalizedCopyTests: XCTestCase {
             PlanningLocalizedCopy.string("Wanderful needs a more specific town, valley or trailhead for “Alpen”.", locale: de),
             "Wanderful braucht für „Alpen“ einen genaueren Ort, ein Tal oder einen Startpunkt.")
         XCTAssertEqual(PlanningLocalizedCopy.string("Unbekannte Meldung", locale: de), "Unbekannte Meldung")
+        // A German screen never shows these in English.
+        let planning: [GraphHopperError.PlanningFailure] = [.distanceLimit, .invalidPlaces, .unsupportedRoute, .busy, .unavailable, .invalidRequest]
+        let rejected: [RouteQualityRejection] = [
+            .distanceOutsideEnvelope, .durationOutsideEnvelope, .extremeDetour, .knownTechnicalDifficultyAboveEasyRequest,
+            .excessiveKnownMajorRoadExposure, .openLoop, .routeTypeMismatch, .invalidGeometry, .nearDuplicateGeometry
+        ]
+        for message in planning.map(\.message) + rejected.compactMap({ RoutingError.qualityRejected($0).errorDescription })
+            + [RoutingError.loopRouteNotFound, .routeQualityRejected].compactMap(\.errorDescription) {
+            XCTAssertNotEqual(PlanningLocalizedCopy.string(message, locale: de), message, message)
+        }
         XCTAssertEqual(
             PlanningLocalizedCopy.string("Add a start location, then try again.", locale: Locale(identifier: "en")),
             "Add a start location, then try again.")

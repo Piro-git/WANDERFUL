@@ -56,6 +56,9 @@ final class CurrentLocationAwareResolver: LocationResolving {
         "meinem aktuellen standort", "meine position", "aktuelle position"
     ]
 
+    /// The start query for "the position of this phone".
+    static func query(in language: AppLanguage) -> String { language == .german ? "Mein Standort" : "My location" }
+
     static func refersToCurrentLocation(_ query: String) -> Bool {
         selfReferences.contains(LocationLanguageContext.normalizedWords(query).lowercased())
     }

@@ -7,6 +7,7 @@ enum PlanningAccessibilityID {
     static let clarificationQuestion = "planning.clarification.question"
     static let clarificationAnswer = "planning.clarification.answer"
     static let clarificationContinue = "planning.clarification.continue"
+    static let clarificationFromHere = "planning.clarification.fromHere"
     static let clarificationOneDayInstead = "planning.clarification.oneDayInstead"
     static let clarificationGivenStart = "planning.clarification.givenStart"
     static let clarificationMultiDayTour = "planning.clarification.tripLength.multiDay"
@@ -170,6 +171,15 @@ struct PlanningClarificationView: View {
                     }
                 }
 
+                if offersFromHere {
+                    AnswerRow(title: Text(isGerman ? "Von hier" : "From here"), symbol: "location.fill") {
+                        isTextAnswerFocused = false
+                        onSubmit(.text(CurrentLocationAwareResolver.query(in: isGerman ? .german : .english)))
+                    }
+                    .accessibilityHint(isGerman ? "Nutzt einmal deinen Standort als Start." : "Uses your location once as the start.")
+                    .accessibilityIdentifier(PlanningAccessibilityID.clarificationFromHere)
+                }
+
                 if clarification.allowsFreeText {
                     if !clarification.locationCandidates.isEmpty {
                         Text("Or enter a specific starting area")
@@ -224,6 +234,13 @@ struct PlanningClarificationView: View {
 
     private var isMultiDay: Bool {
         clarification.intent.routeType == .multiDay
+    }
+
+    /// The phone's position answers an open start question. It stays on offer after a failed
+    /// reading, so the person can try again.
+    private var offersFromHere: Bool {
+        guard case .location(.startLocationQuery) = clarification.kind else { return false }
+        return clarification.locationCandidates.isEmpty
     }
 
     /// The start already given, shown on the multi-day end question.

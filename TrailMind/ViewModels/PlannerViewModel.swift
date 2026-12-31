@@ -56,6 +56,9 @@ final class PlannerViewModel {
         let geocodingSeconds: TimeInterval
         let routingSeconds: TimeInterval
 
+        /// Reading the phone's position may first wait for the person to answer the permission question.
+        var currentLocationSeconds: TimeInterval { max(geocodingSeconds, 60) }
+
         init(
             parserSeconds: TimeInterval,
             geocodingSeconds: TimeInterval,
@@ -1509,6 +1512,30 @@ extension PlannerViewModel {
         )
     }
 
+    /// "In meiner Nähe" or "from here" without any place: the tour starts at the phone's
+    /// position instead of asking where. A start or an area the request names always wins.
+    static func startingNearby(_ intent: AdventureIntent, language: AppLanguage) -> AdventureIntent {
+        func blank(_ value: String?) -> Bool {
+            value?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+        }
+        guard blank(intent.startLocationQuery), blank(intent.regionQuery), startsNearby(intent.rawPrompt) else { return intent }
+        return intent.with(start: CurrentLocationAwareResolver.query(in: language), end: intent.endLocationQuery)
+    }
+
+    /// Whether the words ask for a tour around the person. Only used when they name no place:
+    /// "in der Nähe von Goslar" is read as Goslar.
+    static func startsNearby(_ prompt: String) -> Bool {
+        var words = " " + LocationLanguageContext.normalizedWords(prompt) + " "
+        for away in [" weit von hier ", " weg von hier ", " far from here ", " away from here "] {
+            words = words.replacingOccurrences(of: away, with: " ")
+        }
+        return [
+            " in meiner nahe ", " in meiner naheren umgebung ", " in meiner umgebung ", " in meiner gegend ", " in unserer nahe ",
+            " hier in der ", " von hier ", " ab hier ", " bei mir ", " bei uns ", " um mich herum ", " in der nahe ",
+            " near me ", " close to me ", " around me ", " nearby ", " near here ", " around here ", " from here ", " in my area "
+        ].contains(where: words.contains)
+    }
+
     /// Drops the "suggested" label from a start or end the user has since replaced with a place
     /// of their own, so their answer is never shown as Wanderful's suggestion.
     static func keepingSuggestionsInUse(
@@ -2564,6 +2591,8 @@ private extension PlannerViewModel {
                 )
             }
             preparedForRetry = workingPrepared
+            // Research and the tour's name need the place, not the words "Mein Standort".
+            if startCandidate.provider == .deviceLocation { planningRequest.startQuery = startCandidate.name }
             let start = startCandidate.coordinate
 
             let end: Coordinate?
@@ -2846,9 +2875,10 @@ private extension PlannerViewModel {
         try dynamicResearchClient?.validateConfiguration()
         // The first remote parse may include registration and session exchange.
         let parsingTimeout = dynamicResearchClient == nil ? operationTimeouts.parserSeconds : max(operationTimeouts.parserSeconds, 100)
-        let understoodIntent = try await withTimeout(seconds: parsingTimeout) {
+        let reading = try await withTimeout(seconds: parsingTimeout) {
             try await self.intentParsingProvider.parseIntent(rawPrompt: attempt.originalPrompt)
         }
+        let understoodIntent = pinnedStart == nil ? Self.startingNearby(reading, language: interfaceLanguage) : reading
         let pickedKind = attemptRouteType
         let tripLength = attemptTripLength
         let choice = pickedKind ?? (tripLength == .multiDay ? .multiDay : nil)
@@ -2934,11 +2964,15 @@ private extension PlannerViewModel {
                 $0 == .stroller || $0 == .wheelchair
             } == true
         )
-        let resolution = try await withTimeout(seconds: operationTimeouts.geocodingSeconds) {
+        // The first "from here" waits for the person to answer the location permission.
+        let startsAtThePhone = field == .startLocationQuery && CurrentLocationAwareResolver.refersToCurrentLocation(query)
+        let resolution = try await withTimeout(
+            seconds: startsAtThePhone ? operationTimeouts.currentLocationSeconds : operationTimeouts.geocodingSeconds
+        ) {
             try await self.locationResolver.resolve(context)
         }
         try ensureActive(requestID)
-        if field == .startLocationQuery, Self.isOnlyAnArea(resolution, query: query),
+        if field == .startLocationQuery, !startsAtThePhone, Self.isOnlyAnArea(resolution, query: query),
            rereadRequest(preparedAttempt, naming: query) { return nil }
 
         switch resolution {

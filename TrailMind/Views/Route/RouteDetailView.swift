@@ -1286,7 +1286,7 @@ struct RouteDetailPage: View {
                 SectionHeader(title: copy.text("Your request", "Deine Anfrage"), subtitle: copy.text("What the mapped route matches", "Was die kartierte Route erfüllt"))
                 requestRow(title: copy.text("Activity & route type", "Aktivität & Routenart"), result: "\(copy.activity) · \(copy.routeType)",
                     matched: route.isVerifiedRoutedResult && metadata.activityType == route.activity && metadata.routeType == route.routeType)
-                if let distance = metadata.targetDistanceKm {
+                if let distance = metadata.requestedDistanceKm {
                     Divider()
                     requestRow(title: copy.text("About ", "Ca. ") + copy.distance(distance), result: copy.distance, matched: route.isVerifiedRoutedResult && metadata.distanceFit(actualDistanceKm: route.distanceKilometers) == .withinTolerance)
                 }

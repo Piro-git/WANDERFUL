@@ -490,7 +490,7 @@ extension RouteLocalizedCopy {
         var badges: [RouteWishBadge] = []
         let verified = route.isVerifiedRoutedResult
         if let metadata = route.planningMetadata {
-            if let target = metadata.targetDistanceKm {
+            if let target = metadata.requestedDistanceKm {
                 badges.append(RouteWishBadge(id: "distance", title: text("About ", "Ca. ") + distance(target), detail: distance,
                     isVerified: verified && metadata.distanceFit(actualDistanceKm: route.distanceKilometers) == .withinTolerance,
                     symbol: "ruler"))

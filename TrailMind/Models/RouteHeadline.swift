@@ -43,7 +43,11 @@ extension RouteLocalizedCopy {
         let copy = RouteLocalizedCopy(route: route, language: language)
         guard let metadata = route.planningMetadata else { return prompt }
         var parts: [String] = []
-        if let distance = metadata.targetDistanceKm {
+        // Without any size in the words, a loop is planned around an assumed one. That is no wish.
+        let isAssumed = metadata.targetDurationMinutes == nil && route.routeType == .loop
+            && metadata.targetDistanceKm == RoutePlanningRequest.defaultLoopDistanceKm(for: metadata.activityType)
+            && prompt.range(of: #"km\b|kilomet|\bmi\b|mile|meile"#, options: [.regularExpression, .caseInsensitive]) == nil
+        if let distance = metadata.requestedDistanceKm, !isAssumed {
             parts.append(copy.distance(distance))
         } else if let minutes = metadata.targetDurationMinutes {
             parts.append(RouteDisplayFormat.duration(seconds: Double(minutes) * 60, language: language))

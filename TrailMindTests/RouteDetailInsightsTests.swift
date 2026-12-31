@@ -135,4 +135,33 @@ final class RouteDetailInsightsTests: XCTestCase {
             waypoints: [], days: [], safetyNotes: [], elevationProfile: [], path: [])
         XCTAssertTrue(RouteLocalizedCopy(route: route, language: .german).wishBadges().isEmpty)
     }
+
+    func testAWishedTimeIsShownAsTimeAndNeverAsAnAssumedDistance() {
+        func words(_ prompt: String, _ kilometers: Double?, _ minutes: Int?, _ features: [DesiredFeature] = [.forest]) -> (pill: String, badges: [String]) {
+            let request = RoutePlanningRequest(validatedIntent: ValidatedAdventureIntent(intent: AdventureIntent(
+                rawPrompt: prompt, parserSource: .remoteAI, confidence: 1, activityType: .hiking, routeType: .loop,
+                startLocationQuery: "Ilsenburg", endLocationQuery: nil, regionQuery: nil, targetDistanceKm: kilometers,
+                targetDurationMinutes: minutes, difficulty: nil, desiredFeatures: features, avoidFeatures: [])))
+            XCTAssertNotNil(request.targetDistanceKm, "The search still gets a length to aim for.")
+            let route = TrailRoute(
+                id: UUID(), provenance: .demo(.testFixture), title: "Fixture", location: "Fixture",
+                activity: .hiking, distanceKilometers: 11.6, elevationGainMeters: 200, durationHours: 3.9,
+                difficulty: .moderate, routeType: .loop, summary: "", whyItMatches: "", highlights: [],
+                waypoints: [], days: [], safetyNotes: [], elevationProfile: [], path: [], planningMetadata: request.metadata)
+            return (RouteLocalizedCopy.shortRequest(of: route, prompt: prompt, language: .german),
+                    RouteLocalizedCopy(route: route, language: .german).wishBadges().map(\.id))
+        }
+        let time = words("Drei bis vier Stunden durch den Wald", nil, 210)
+        XCTAssertEqual(time.pill, "3:30 h, Wald")
+        XCTAssertFalse(time.badges.contains("distance"))
+        XCTAssertTrue(time.badges.contains("duration"))
+
+        let both = words("15 km in höchstens drei Stunden", 15, 180)
+        XCTAssertEqual(both.pill, "15 km, Wald")
+        XCTAssertTrue(both.badges.contains("distance"))
+
+        XCTAssertEqual(words("Eine Runde durch den Wald", nil, nil).pill, "Wald")
+        XCTAssertEqual(words("10 km durch den Wald", 10, nil).pill, "10 km, Wald")
+        XCTAssertEqual(words("Eine schöne Runde", nil, nil, []).pill, "Eine schöne Runde")
+    }
 }

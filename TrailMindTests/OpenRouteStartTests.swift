@@ -135,6 +135,51 @@ final class OpenRouteStartTests: XCTestCase {
         XCTAssertEqual(PlannerViewModel.prompt("Eine Runde über den Brocken.", naming: " Harz "), "Eine Runde über den Brocken, Harz")
     }
 
+    func testNearMePlansFromThePhoneUnderTheNameOfThePlace() async throws {
+        let prompt = "Wanderung in meiner Nähe, drei Stunden durch den Wald"
+        let parser = PromptReadingProvider { [self] in intent($0, start: nil, features: [.forest]) }
+        let research = MovedStartResearchClient()
+        let phone = PhonePosition(candidate("Ilsenburg", at: town, provider: .deviceLocation))
+        let planner = planner(parser, phone, research)
+        planner.startPlanning(prompt: prompt)
+        await planner.generate()
+        XCTAssertNil(planner.currentClarification)
+        XCTAssertEqual(research.starts, [town])
+        XCTAssertEqual(research.names, ["Ilsenburg"], "Research needs the place, not the words \"Mein Standort\".")
+        XCTAssertEqual(research.openStarts, [false], "Where the person stands never moves.")
+    }
+
+    func testAFailedPositionAsksOnceMoreWithoutChangingTheRequestAndCanBeTriedAgain() async throws {
+        let prompt = "Eine Runde mit Aussicht, 12 km"
+        let parser = PromptReadingProvider { [self] in intent($0, start: nil) }
+        let research = MovedStartResearchClient()
+        let phone = PhonePosition(nil)
+        let planner = planner(parser, phone, research)
+        planner.interfaceLanguage = .german
+        planner.startPlanning(prompt: prompt)
+        await planner.generate()
+        XCTAssertNotNil(planner.currentClarification)
+
+        let fromHere = CurrentLocationAwareResolver.query(in: .german)
+        planner.submitClarification(.text(fromHere))
+        for _ in 0..<200 where planner.currentClarification == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let question = try XCTUnwrap(planner.currentClarification)
+        XCTAssertEqual(question.originalPrompt, prompt, "The wish must not gain the words \"Mein Standort\".")
+        XCTAssertEqual(parser.prompts, [prompt])
+        XCTAssertEqual(question.germanSupportingText?.hasPrefix("Wanderful kann deinen Standort gerade nicht verwenden."), true)
+
+        phone.start = candidate("Ilsenburg", at: town, provider: .deviceLocation)
+        planner.submitClarification(.text(fromHere))
+        for _ in 0..<200 where research.starts.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(research.names, ["Ilsenburg"])
+        XCTAssertEqual(parser.prompts, [prompt])
+    }
+
+    func testReadingThePositionLeavesTimeForThePermissionQuestion() {
+        XCTAssertGreaterThanOrEqual(PlannerViewModel.OperationTimeouts.production.currentLocationSeconds, 60)
+        XCTAssertEqual(PlannerViewModel.OperationTimeouts.production.geocodingSeconds, 15)
+    }
+
     func testTheResultSaysWhereItBeginsAndOffersACloserStart() async throws {
         let prompt = "Waldrunde bei Musterstadt"
         let parser = PromptReadingProvider { [self] in intent($0, start: "Musterstadt", region: "Musterstadt", features: [.forest]) }
@@ -179,8 +224,14 @@ final class OpenRouteStartTests: XCTestCase {
         XCTAssertEqual(label("Heritage Resort", "bus_stop", .english), "Bus stop Heritage Resort")
     }
 
-    private func candidate(_ name: String, at coordinate: Coordinate) -> LocationCandidate {
-        LocationCandidate(id: name, name: name, displayName: name, coordinate: coordinate, semanticKind: .settlement, provider: .appleGeocoder)
+    private func candidate(_ name: String, at coordinate: Coordinate, provider: LocationProviderSource = .appleGeocoder) -> LocationCandidate {
+        LocationCandidate(id: name, name: name, displayName: name, coordinate: coordinate, semanticKind: .settlement, provider: provider)
+    }
+
+    private func planner(_ parser: PromptReadingProvider, _ phone: PhonePosition, _ research: MovedStartResearchClient) -> PlannerViewModel {
+        PlannerViewModel(intentParsingProvider: parser,
+                         locationResolver: CurrentLocationAwareResolver(base: FixtureLocationResolver(places: [:]), makeCurrentLocation: { phone }),
+                         dynamicResearchClient: research)
     }
 
     private func planner(_ parser: PromptReadingProvider, _ places: [String: [LocationCandidate]],
@@ -214,16 +265,29 @@ private final class FixtureLocationResolver: LocationResolving {
     }
 }
 
+@MainActor
+private final class PhonePosition: CurrentLocationProviding {
+    var start: LocationCandidate?
+
+    init(_ start: LocationCandidate?) { self.start = start }
+
+    func currentStart() async throws -> LocationCandidate {
+        guard let start else { throw CurrentLocationError.unavailable }
+        return start
+    }
+}
+
 private final class MovedStartResearchClient: DynamicResearchPlanning, @unchecked Sendable {
     private let lock = NSLock()
-    private var asked: [(Coordinate, Bool)] = []
+    private var asked: [(Coordinate, Bool, String)] = []
     var result: DynamicResearchPlanningResult?
     var starts: [Coordinate] { lock.withLock { asked.map(\.0) } }
     var openStarts: [Bool] { lock.withLock { asked.map(\.1) } }
+    var names: [String] { lock.withLock { asked.map(\.2) } }
 
     func plan(prompt: String, request: RoutePlanningRequest, start: Coordinate, end: Coordinate?,
               context: ResearchLedPlanningContext, language: AppLanguage) async throws -> DynamicResearchPlanningResult {
-        lock.withLock { asked.append((start, BackendDynamicResearchPlanningClient.acceptsOpenStart(request, context: context))) }
+        lock.withLock { asked.append((start, BackendDynamicResearchPlanningClient.acceptsOpenStart(request, context: context), request.startQuery)) }
         guard let result else { throw OutdoorAdventurePlanningClientFailure.unavailable }
         return result
     }

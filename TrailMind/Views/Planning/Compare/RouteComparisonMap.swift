@@ -6,6 +6,8 @@ struct RouteComparisonMap: View {
     let routes: [TrailRoute]
     @Binding var selectedID: UUID?
     let photos: [String: UIImage]
+    /// Height the panel covers. When it changes, the routes are fitted into the free part again.
+    var covered: CGFloat = 0
 
     @Environment(TrailTheme.self) private var theme
     @Environment(BuddyLookStore.self) private var buddyLook: BuddyLookStore?
@@ -14,6 +16,7 @@ struct RouteComparisonMap: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var run: Run?
     @State private var hasSettled = false
+    @State private var fits = 0
 
     private struct Run: Equatable { let route: UUID; let points: [CGPoint] }
 
@@ -62,16 +65,25 @@ struct RouteComparisonMap: View {
                 }
             }
         }
-        .onAppear {
-            if let rect = MKMapRect.around(routes.flatMap(line)) { position = .rect(rect) }
-        }
-        .onChange(of: routes) { _, routes in
-            guard let rect = MKMapRect.around(routes.flatMap(line)) else { return }
-            withAnimation(reduceMotion ? nil : .smooth) { position = .rect(rect) }
+        .onAppear { fit(routes) }
+        .onChange(of: routes) { _, routes in withAnimation(reduceMotion ? nil : .smooth) { fit(routes) } }
+        .onChange(of: covered) {
+            // A map the person has moved stays where they put it.
+            guard !position.positionedByUser else { return }
+            run = nil
+            hasSettled = false
+            fit(routes)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Route map"))
         .accessibilityIdentifier("planning.map")
+    }
+
+    /// MapKit fits again only for a new position, so every fit differs by a hair from the last.
+    private func fit(_ routes: [TrailRoute]) {
+        fits += 1
+        guard let rect = MKMapRect.around(routes.flatMap(line), margin: 0.12 + Double(fits % 2) * 0.0005) else { return }
+        position = .rect(rect)
     }
 
     private static let quietLine = Color(red: 0.56, green: 0.66, blue: 0.61)

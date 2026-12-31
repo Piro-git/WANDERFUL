@@ -47,6 +47,19 @@ Alles lokal, am 30.12.2026, mit `origin/main` (95be9a6) im Branch. Aufnahmen: [a
 | Website | `make_site.py` erzeugt den eingecheckten Stand; `check_site.py` ok |
 | Bestand | Bilder, Highlights, Packliste, Wetter, Steigung, Untergründe, Übernachtung, GPX, 3D-Vorschau, Offline-Karten und Route Guidance vor und nach dem Umbau verglichen: nichts fehlt |
 
+### Nach dem ersten Handytest (31.12.2026)
+
+Lange Wünsche endeten in der Frage nach dem Start, obwohl „in meiner Nähe“ darin stand. Geändert:
+
+- „In meiner Nähe“, „von hier“ und Ähnliches ohne Ort startet am Standort des Telefons. Ein genannter Ort oder ein Gebiet geht immer vor (`PlannerViewModel.startingNearby`).
+- Die Frage nach dem Start hat einen Knopf „Von hier“. Scheitert der Standort, bleibt der Wunsch unverändert und der Knopf stehen. Beim ersten Mal wartet die App bis zu 60 Sekunden auf die Freigabe.
+- Die Planung bekommt den Ortsnamen statt „Mein Standort“.
+- Wer nur eine Zeit nennt, liest über der Karte und in „Deine Anfrage“ die Zeit und nicht mehr die daraus geschätzte Strecke.
+- 23 Fehlertexte, die bisher auf Deutsch englisch erschienen, sind übersetzt.
+- Die Karte im Vergleich passt die Route neu ein, wenn die untere Karte höher wird.
+
+Im Simulator mit echtem Planer: fünf lange Wünsche rund um Ilsenburg, vier ergaben eine Route. Einer endete mit `research_no_acceptable_route`, weil die Versuche des Planers aufgebraucht waren; derselbe Wunsch klappte davor. Der zweite Routendienst, der dann einspringt, hat im Testaufbau keinen Schlüssel.
+
 ## Nicht geprüft
 
 - Auf einem echten iPhone installiert (31.12.2026, signierter Debug-Build). Gesten auf der Karte, Haptik, VoiceOver mit Ton, WeatherKit und Sign in with Apple sind dort noch nicht abgenommen.

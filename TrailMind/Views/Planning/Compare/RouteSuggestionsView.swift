@@ -111,7 +111,7 @@ struct RouteSuggestionsView: View {
     // MARK: Map and bar
 
     private func map(bottom: CGFloat) -> some View {
-        RouteComparisonMap(routes: suggestions.map(\.route), selectedID: $selectedID, photos: stopPhotos)
+        RouteComparisonMap(routes: suggestions.map(\.route), selectedID: $selectedID, photos: stopPhotos, covered: bottom)
             .safeAreaPadding(.top, 62)
             .safeAreaPadding(.bottom, bottom)
             .ignoresSafeArea()

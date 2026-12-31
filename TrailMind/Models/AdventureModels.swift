@@ -830,6 +830,15 @@ struct RoutePlanningMetadata: Hashable, Sendable {
         difficulty.map { "Requested: \($0.rawValue)" }
     }
 
+    /// The distance the person asked for. A loop wished for by time alone is planned around a
+    /// distance worked out from that time; it guides the search but is never shown as their wish.
+    var requestedDistanceKm: Double? {
+        guard routeType == .loop, targetDurationMinutes != nil,
+              targetDistanceKm == RoutePlanningRequest.loopDistanceKm(for: activityType, durationMinutes: targetDurationMinutes)
+        else { return targetDistanceKm }
+        return nil
+    }
+
     init(
         routeType: TrailRouteType,
         activityType: ActivityType,
