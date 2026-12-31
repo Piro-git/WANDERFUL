@@ -139,7 +139,7 @@ else:
 
 # ---- master
 mix = filt((vo + mus + fx)[:, :N], 28, 'highpass'); g = -14.5 - meter.integrated_loudness(mix.T); mix *= db(g)
-c = db(-1.4); pk = np.abs(librosa.resample(mix, orig_sr=SR, target_sr=SR * 2)); pk = pk[:, :2 * mix.shape[1]].reshape(2, -1, 2).max((0, 2)); L = int(.004 * SR)
+c = db(-2); pk = np.abs(librosa.resample(mix, orig_sr=SR, target_sr=SR * 2)); pk = pk[:, :2 * mix.shape[1]].reshape(2, -1, 2).max((0, 2)); L = int(.004 * SR)
 gr = uniform_filter1d(minimum_filter1d(np.minimum(1, c / np.maximum(pk, 1e-9)), 2 * L + 1), 2 * L + 1); mix = mix * gr; mix[:, -int(.35 * SR):] *= np.linspace(1, 0, int(.35 * SR)) ** 1.5
 os.makedirs(os.path.join(ROOT, 'out'), exist_ok=True); sf.write(os.path.join(ROOT, f'out/{FILM}.{LANG}.wav'), mix.T, SR, subtype='PCM_24')
 print(FILM, LANG, 'gain %.1f dB  loudness %.1f LUFS  peak %.2f dBFS  max limiting %.1f dB' % (g, meter.integrated_loudness(mix.T), 20 * np.log10(np.abs(mix).max()), 20 * np.log10(gr.min())))

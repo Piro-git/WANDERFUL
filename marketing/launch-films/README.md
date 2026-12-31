@@ -1,6 +1,6 @@
 # Wanderful launch films
 
-Two short films for the launch, each in German and English, 1920×1080 at 60 fps. Every frame is code: `src/` is a web page whose `window.seek(t)` draws any moment, and `tools/render.mjs` captures it frame by frame.
+Two short films for the launch, each in German and English, 60 fps, as 4K master and 1080p file. Every frame is code: `src/` is a web page whose `window.seek(t)` draws any moment, and `tools/render.mjs` captures it frame by frame.
 
 | Film | Idea | Length |
 | --- | --- | --- |
@@ -18,10 +18,10 @@ npm install --ignore-scripts
 tools/make_frames.sh                                   # out/frames: the three AI clips as smooth single frames (slow)
 node tools/render.mjs still out/st 1.2,17.9,30.5 --query "film=f1&lang=de"   # look at single moments
 tools/sheet.sh out/st out/sheet.jpg                    # contact sheet
-tools/all.sh f1.de f2.de f1.en f2.en                   # sound, picture, mux, subtitles -> out/final
+tools/all.sh f1.de f2.de f1.en f2.en                   # sound, picture, 4K and 1080p files, subtitles -> out/final
 ```
 
-`WORKERS=2 PY=/path/to/python tools/all.sh …` uses two browsers and another Python. One browser draws about 5 frames a second on an 8 GB M2, so one film takes about ten minutes. The frames go to disk as JPEG pieces first (keep about 3 GB free); run the same command again after an interruption and it continues with the finished pieces.
+`WORKERS=2 PY=/path/to/python tools/all.sh …` uses two browsers and another Python. One browser draws about 5 frames a second on an 8 GB M2, so one film takes about ten minutes. The frames go to disk as JPEG pieces first (keep about 3 GB free). On the MacBook they come out at 3840×2160 even with `--scale 1`; `tools/finish.sh` keeps that as the 4K master and scales it down for 1080p. Run the same command again after an interruption and it continues with the finished pieces.
 
 - `src/f1.js`, `src/f2.js`: the films. `src/app.js`: phone, app screens, map world, clip player. `src/end.js`: last card. `x('English', 'Deutsch')` picks the text.
 - `src/timing/*.json`: written by `tools/make_timing.py`. Voice cuts, phrase and word times; picture, effects and subtitles follow them. In `f2` the waveform is the real loudness of the first sentence.
