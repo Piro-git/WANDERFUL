@@ -1,10 +1,10 @@
 {
- "taken": "2026-12-30T00:17:00Z",
+ "taken": "2026-12-31T01:36:00Z",
  "period": [
-  "2026-11-29",
-  "2026-12-26"
+  "2026-11-30",
+  "2026-12-27"
  ],
- "month": 91,
+ "month": 89,
  "clicks": 1,
  "week": 0,
  "previousWeek": 1,
@@ -14,7 +14,7 @@
    "path": "/",
    "indexed": true,
    "crawled": "2026-12-22",
-   "impressions": 34,
+   "impressions": 33,
    "problem": null
   },
   {
@@ -35,7 +35,7 @@
    "path": "/guides/plan-a-loop-hike",
    "indexed": false,
    "crawled": "2026-12-14",
-   "impressions": 11,
+   "impressions": 10,
    "problem": null
   },
   {
@@ -82,11 +82,6 @@
   }
  ],
  "days": [
-  [
-   "2026-11-29",
-   2,
-   0
-  ],
   [
    "2026-11-30",
    4,
@@ -219,6 +214,11 @@
   ],
   [
    "2026-12-26",
+   0,
+   0
+  ],
+  [
+   "2026-12-27",
    0,
    0
   ]
