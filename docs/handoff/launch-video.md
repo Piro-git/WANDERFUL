@@ -11,7 +11,8 @@
 - Story: Friday night, a free Saturday, a chatbot hike that is 3.4 km longer than promised, 24 checked answers, then Wanderful from spoken request to Route Guidance, ending on "Honest beats perfect".
 - Two end cards, because the app is not released yet: "Coming soon to iPhone" and "Now on iPhone".
 - German film for the owner's pitch: same length, music and beats, own voice take, German app wording, the Bad Schandau test case (12 km promised, 19.4 km real) and the end card "Bald im App Store". English output is unchanged.
-- App screens are vector redraws. Maps are OpenStreetMap-based, not Apple Maps.
+- The mascot is the second-generation Trail Buddy from `docs/design/mascot` (PR #151), owner decision of 2026-12-31. `buddy()` in `src/lib.js` is the poseable version of that drawing; the app icon on the end card is `docs/design/app-icon/app-icon.svg` from the same PR.
+- App screens are vector redraws of the app before the planning redesign (PR #151). Redraw them before the film is published with that app version. Maps are OpenStreetMap-based, not Apple Maps.
 - Not shown, because not in V1 or switched off: route weather, offline maps.
 - Rendered MP4s, captions and the audio mix are in the git-ignored `marketing/launch-video/out/`. The source rebuilds them.
 
