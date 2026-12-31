@@ -1,11 +1,8 @@
 # App icon
 
-`app-icon-trail-buddy.svg` is the source of `TrailMind/Assets.xcassets/AppIcon.appiconset/TrailMindAppIcon.png`
-(owner choice 2026-11-13, concept "E1 · close-up with arms").
+The new Buddy as a close-up, chosen by the owner on 2026-12-31. It replaces the first mascot (2026-11-13).
 
-- The mascot paths, colours and proportions are the unchanged `wf.mascot` artwork, scaled 5.6× and
-  cropped so the body runs off the bottom edge. Outline widths are slightly heavier than the
-  in-app mascot so the face stays readable at small icon sizes.
-- Background: home-scene sky, sun, two side peaks and a valley hill in the Wanderful palette.
-- Export: 1024 × 1024 PNG without alpha (the SVG renders with alpha; flatten before replacing the asset).
-- Dark and tinted iOS icon variants are not made yet.
+- `build.py` takes the portrait from `../mascot/svg/buddy-head.svg` unchanged, scales it 6.46× and lets the
+  body run off the bottom edge. Sky, sun and peaks have no outline, so the face reads first at small sizes.
+- `render.sh` writes the three opaque 1024 × 1024 files in `TrailMind/Assets.xcassets/AppIcon.appiconset`:
+  light, dark (night sky) and tinted (brightness only, the system adds the colour).
