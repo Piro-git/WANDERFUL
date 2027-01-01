@@ -114,7 +114,7 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
   // The private verification lanes retain their protocol and time allowances.
   return {
     ...(callBudget?{callBudget}:{}),
-    ...(interactivePlanning?{phaseMaximumMs:{web:20000,currentInformation:14000,quality:15000,evidence:3000,narration:3000}}:{}),
+    ...(interactivePlanning?{planHikingTrips:true,phaseMaximumMs:{web:20000,currentInformation:14000,quality:15000,evidence:3000,narration:3000}}:{}),
     ...(skipInitialWebResearch ? {skipInitialWebResearch:true} : {}),
     ...(webResearchEnabled&&!skipInitialWebResearch ? {researchWeb:selectedWebResearchFactory(env)({apiKey:config.apiKey,model:config.model,fetchImpl,observeResponse:observeResearchResponse,logger})} : {}),
     ...(webResearchEnabled&&!publicRelease ? {currentInformation:createCurrentInformationDependency({env,fetchImpl,observeResearchResponse,publicFetchImpl,directSourceReads:interactivePlanning,logger})} : {}),
