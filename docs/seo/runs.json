@@ -69,8 +69,8 @@
   },
   {
    "at": "2027-01-01T08:00:53Z",
-   "end": null,
-   "state": "running"
+   "end": "2027-01-01T08:02:04Z",
+   "state": "done"
   }
  ],
  "keywords": [
