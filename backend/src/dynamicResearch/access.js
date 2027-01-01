@@ -237,3 +237,50 @@ export function createAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Dat
       assess:(payload,at)=>assessAccess(places,payload,{activityType,now:at})});
   };
 }
+
+// Search the walking area around the start, independently of any attraction.
+// Only shared nodes and potential access restrictions need individual records.
+// Keep the existing per-read size, timeout and snapshot limits.
+export function createLoopJunctionLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache,snapshot}={}) {
+  if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
+  return async({anchor,targetDistanceKm},{signal}={})=>{
+    if(!validCoordinate(anchor)||!Number.isFinite(targetDistanceKm)||targetDistanceKm<2||targetDistanceKm>20)fail();
+    const assess=(payload,at)=>{
+      const parsed=accessRecords(payload,at,ACCESS_LIMITS.elements);
+      parsed.ways=parsed.ways.filter(w=>impliedTrailWay(w.tags,'hiking'));
+      // Two ways meeting end to end may just be a change of surface.
+      // Count distinct neighbouring node IDs, including both sides of a
+      // through way. Prefer nodes where walking can actually branch.
+      const arms=new Map();
+      for(const way of parsed.ways)for(const [i,id] of way.nodes.entries()) {
+        if(!parsed.records.has('osm:node:'+id))continue;
+        if(!arms.has(id))arms.set(id,new Set());
+        for(const next of [way.nodes[i-1],way.nodes[i+1]])if(next&&next!==id)arms.get(id).add(next);
+      }
+      return documentedJunctions(parsed,evidenceOf(parsed,at,'hiking'),'hiking')
+        .filter(t=>t.trailJunction&&arms.get(Number(t.osmId.split(':').at(-1)))?.size>=3&&
+          distanceMeters(anchor,t.coordinate)<=targetDistanceKm*360);
+    };
+    if(snapshot) {
+      try {
+        const payload=await snapshot({signal});
+        if(payload) {
+          const targets=assess(payload,now());
+          if(targets.length>=2)return targets;
+        }
+      } catch {
+        signal?.throwIfAborted();
+      }
+    }
+    const radius=Math.min(6000,Math.ceil(targetDistanceKm*360)+80);
+    const query=`[out:json][timeout:5][maxsize:33554432];way(around:${radius},${anchor.latitude.toFixed(3)},${anchor.longitude.toFixed(3)})`+
+      '[highway~"^(path|track|bridleway)$"]->.paths;(.paths;node(way_cnt.paths:2-);node(w.paths)[~"^(barrier|foot|access|foot:conditional|access:conditional)$"~"."];);'+
+      `out meta ${ACCESS_LIMITS.elements};`;
+    return cachedAssessment(query,{cache,now,
+      read:()=>fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
+        init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
+        deadlineMs:NEARBY_ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
+        setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout}),
+      assess});
+  };
+}
