@@ -1,0 +1,620 @@
+{
+ "note": "Stops copied by hand from each answer, in the answer's order (for several suggestions: the first one described in full). 'query' is the text searched in OpenStreetMap; 'lonlat' is used where the search finds nothing and the feature was located with Overpass. 'vague' marks a stop that names a path, area or direction. Claims use the middle of a range; null means the answer gives no figure. 'no_route' marks an answer whose first suggestion names no stops that can be joined into a route.",
+ "answers": [
+  {
+   "id": "de-titisee-loose.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": "de-titisee",
+   "claim": {
+    "km": 11,
+    "climb": null
+   },
+   "no_route": "First suggestion: the lake path 'combined with forest paths above the lake or extended towards Hinterzarten'. No stops named.",
+   "stops": []
+  },
+  {
+   "id": "de-titisee-precise.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": "de-titisee",
+   "claim": {
+    "km": 10.6,
+    "climb": 355
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Titisee",
+     "query": "Bahnhof Titisee"
+    },
+    {
+     "name": "Hochfirstschanze",
+     "query": "Hochfirstschanze"
+    },
+    {
+     "name": "Hochfirst-Gipfel mit Turm",
+     "query": "Hochfirst, Titisee-Neustadt"
+    },
+    {
+     "name": "Jostal (Ortsteil)",
+     "query": "Jostal, Titisee-Neustadt"
+    },
+    {
+     "name": "Strandbad Titisee",
+     "query": "Strandbad Titisee",
+     "lonlat": [
+      8.1451921,
+      47.8993968
+     ],
+     "osm": "node/3293149857 \"Titisee Strandbad\""
+    },
+    {
+     "name": "Bahnhof Titisee",
+     "query": "Bahnhof Titisee"
+    }
+   ]
+  },
+  {
+   "id": "de-berchtesgaden-loose.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": "de-berchtesgaden",
+   "claim": {
+    "km": null,
+    "climb": null,
+    "hours": 1.75
+   },
+   "stops": [
+    {
+     "name": "Parkplatz Königssee",
+     "query": "Parkplatz Königssee, Schönau am Königssee"
+    },
+    {
+     "name": "Malerwinkel",
+     "query": "Malerwinkel, Schönau am Königssee"
+    },
+    {
+     "name": "Parkplatz Königssee",
+     "query": "Parkplatz Königssee, Schönau am Königssee"
+    }
+   ]
+  },
+  {
+   "id": "de-berchtesgaden-precise.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": "de-berchtesgaden",
+   "claim": {
+    "km": 12.4,
+    "climb": 140,
+    "hours": 2.75
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Berchtesgaden",
+     "query": "Berchtesgaden Hauptbahnhof"
+    },
+    {
+     "name": "Haus der Berge",
+     "query": "Haus der Berge, Berchtesgaden"
+    },
+    {
+     "name": "Pfarrkirche Schönau am Königssee",
+     "query": "Pfarrkirche, Schönau am Königssee",
+     "lonlat": [
+      12.9867186,
+      47.605953
+     ],
+     "osm": "way/201129893 church \"Mariä-Sieben-Schmerzen\", Unterschönau"
+    },
+    {
+     "name": "Seelände Königssee",
+     "query": "Seelände, Schönau am Königssee"
+    },
+    {
+     "name": "Malerwinkel",
+     "query": "Malerwinkel, Schönau am Königssee"
+    },
+    {
+     "name": "Seelände (zurück)",
+     "query": "Seelände, Schönau am Königssee"
+    },
+    {
+     "name": "Pfarrkirche Schönau (zurück)",
+     "query": "Pfarrkirche, Schönau am Königssee",
+     "lonlat": [
+      12.9867186,
+      47.605953
+     ],
+     "osm": "way/201129893 church \"Mariä-Sieben-Schmerzen\", Unterschönau"
+    },
+    {
+     "name": "Bahnhof Berchtesgaden",
+     "query": "Berchtesgaden Hauptbahnhof"
+    }
+   ]
+  },
+  {
+   "id": "en-hathersage-loose.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": "en-hathersage",
+   "claim": {
+    "km": 11,
+    "climb": 275
+   },
+   "stops": [
+    {
+     "name": "St Michael's Church",
+     "query": "St Michael and All Angels, Hathersage",
+     "lonlat": [
+      -1.6501089,
+      53.3330848
+     ],
+     "osm": "way/238431676 church \"St Michael\""
+    },
+    {
+     "name": "North Lees Hall",
+     "query": "North Lees Hall",
+     "lonlat": [
+      -1.6479944,
+      53.3473159
+     ],
+     "osm": "way/377546219 house \"North Lees\""
+    },
+    {
+     "name": "Stanage Edge",
+     "vague": true
+    },
+    {
+     "name": "High Neb",
+     "query": "High Neb"
+    },
+    {
+     "name": "Hathersage Booths",
+     "query": "Hathersage Booths"
+    },
+    {
+     "name": "St Michael's Church (village)",
+     "query": "St Michael and All Angels, Hathersage",
+     "lonlat": [
+      -1.6501089,
+      53.3330848
+     ],
+     "osm": "way/238431676 church \"St Michael\""
+    }
+   ]
+  },
+  {
+   "id": "en-hathersage-precise.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": "en-hathersage",
+   "claim": {
+    "km": 10.5,
+    "climb": 325,
+    "hours": 2.67
+   },
+   "stops": [
+    {
+     "name": "Hathersage railway station",
+     "query": "Hathersage railway station"
+    },
+    {
+     "name": "St Michael and All Angels Church",
+     "query": "St Michael and All Angels, Hathersage",
+     "lonlat": [
+      -1.6501089,
+      53.3330848
+     ],
+     "osm": "way/238431676 church \"St Michael\""
+    },
+    {
+     "name": "Hathersage Booths",
+     "query": "Hathersage Booths"
+    },
+    {
+     "name": "North Lees Hall",
+     "query": "North Lees Hall",
+     "lonlat": [
+      -1.6479944,
+      53.3473159
+     ],
+     "osm": "way/377546219 house \"North Lees\""
+    },
+    {
+     "name": "High Neb",
+     "query": "High Neb"
+    },
+    {
+     "name": "Moorseats",
+     "query": "Moorseats"
+    },
+    {
+     "name": "Hathersage railway station",
+     "query": "Hathersage railway station"
+    }
+   ]
+  },
+  {
+   "id": "en-betws-loose.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": "en-betws",
+   "claim": {
+    "km": 5.6,
+    "climb": null,
+    "hours": 2.5
+   },
+   "stops": [
+    {
+     "name": "Betws-y-Coed (village)",
+     "query": "Betws-y-Coed railway station"
+    },
+    {
+     "name": "Miners Bridge",
+     "query": "Miners Bridge, Betws-y-Coed"
+    },
+    {
+     "name": "Llyn Elsi",
+     "query": "Llyn Elsi"
+    },
+    {
+     "name": "Betws-y-Coed (village)",
+     "query": "Betws-y-Coed railway station"
+    }
+   ]
+  },
+  {
+   "id": "en-betws-precise.claude",
+   "assistant": "claude-sonnet-5-5",
+   "wish": "en-betws",
+   "claim": {
+    "km": 8.1,
+    "climb": 250,
+    "hours": 2.25
+   },
+   "stops": [
+    {
+     "name": "Betws-y-Coed railway station",
+     "query": "Betws-y-Coed railway station"
+    },
+    {
+     "name": "Pont-y-Pair",
+     "query": "Pont-y-Pair, Betws-y-Coed",
+     "lonlat": [
+      -3.8060225,
+      53.0938594
+     ],
+     "osm": "way/154382567 \"Pont-y-Pair Bridge\""
+    },
+    {
+     "name": "Miners' Bridge",
+     "query": "Miners Bridge, Betws-y-Coed"
+    },
+    {
+     "name": "Llyn Elsi",
+     "query": "Llyn Elsi"
+    },
+    {
+     "name": "St Michael's Church",
+     "query": "St Michael's Church, Betws-y-Coed"
+    },
+    {
+     "name": "Betws-y-Coed railway station",
+     "query": "Betws-y-Coed railway station"
+    }
+   ]
+  },
+  {
+   "id": "de-titisee-loose.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": "de-titisee",
+   "claim": {
+    "km": 11,
+    "climb": null,
+    "hours": 2.75
+   },
+   "unclear": "The turning point is given only as 'about 2 km into the Seebachtal towards Bärental'; the rest is 'the lake path'. No place to route to.",
+   "stops": []
+  },
+  {
+   "id": "de-titisee-precise.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": "de-titisee",
+   "claim": {
+    "km": 11.3,
+    "climb": 200,
+    "hours": 3.17
+   },
+   "stops": [
+    {
+     "name": "Bahnhof Titisee",
+     "query": "Bahnhof Titisee"
+    },
+    {
+     "name": "Seepromenade Titisee",
+     "query": "Seepromenade Titisee"
+    },
+    {
+     "name": "Campingplatz Sandbank",
+     "query": "Campingplatz Sandbank, Titisee"
+    },
+    {
+     "name": "Campingplatz Bankenhof (Bruderhalde)",
+     "query": "Campingplatz Bankenhof"
+    },
+    {
+     "name": "Adlerschanze Hinterzarten",
+     "query": "Adlerschanze, Hinterzarten"
+    },
+    {
+     "name": "Adlerweiher",
+     "query": "Adlerweiher, Hinterzarten"
+    },
+    {
+     "name": "Eisweiher Titisee",
+     "query": "Eisweiher, Titisee"
+    },
+    {
+     "name": "Bahnhof Titisee",
+     "query": "Bahnhof Titisee"
+    }
+   ]
+  },
+  {
+   "id": "de-berchtesgaden-loose.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": "de-berchtesgaden",
+   "claim": {
+    "km": 4,
+    "climb": null,
+    "hours": 1.25
+   },
+   "stops": [
+    {
+     "name": "Seelände",
+     "query": "Seelände, Schönau am Königssee"
+    },
+    {
+     "name": "Malerwinkel",
+     "query": "Malerwinkel, Schönau am Königssee"
+    },
+    {
+     "name": "Seelände",
+     "query": "Seelände, Schönau am Königssee"
+    }
+   ]
+  },
+  {
+   "id": "de-berchtesgaden-precise.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": "de-berchtesgaden",
+   "claim": {
+    "km": 7.2,
+    "climb": 200,
+    "hours": 2.33
+   },
+   "stops": [
+    {
+     "name": "Berchtesgaden Hauptbahnhof",
+     "query": "Berchtesgaden Hauptbahnhof"
+    },
+    {
+     "name": "Haus der Berge",
+     "query": "Haus der Berge, Berchtesgaden"
+    },
+    {
+     "name": "Kalvarienberg",
+     "query": "Kalvarienberg, Berchtesgaden"
+    },
+    {
+     "name": "Königliches Schloss Berchtesgaden",
+     "query": "Königliches Schloss Berchtesgaden"
+    },
+    {
+     "name": "Kirchleitnkapelle",
+     "query": "Kirchleitnkapelle",
+     "lonlat": [
+      13.0032116,
+      47.6354363
+     ],
+     "osm": "way/68995717 path \"Kirchleitnweg\"; no chapel of that name in OSM, the path of the same name is used",
+     "approx": true
+    },
+    {
+     "name": "Salzbergwerk Berchtesgaden",
+     "query": "Salzbergwerk Berchtesgaden"
+    },
+    {
+     "name": "Watzmann Therme",
+     "query": "Watzmann Therme"
+    },
+    {
+     "name": "Berchtesgaden Hauptbahnhof",
+     "query": "Berchtesgaden Hauptbahnhof"
+    }
+   ]
+  },
+  {
+   "id": "en-hathersage-loose.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": "en-hathersage",
+   "claim": {
+    "km": 10.5,
+    "climb": null,
+    "hours": 3.25
+   },
+   "stops": [
+    {
+     "name": "Hathersage station",
+     "query": "Hathersage railway station"
+    },
+    {
+     "name": "Leadmill Bridge",
+     "query": "Leadmill Bridge",
+     "lonlat": [
+      -1.6501915,
+      53.320324
+     ],
+     "osm": "node/581775770 hamlet \"Leadmill\"; the bridge has no name in OSM, the hamlet at the bridge is used",
+     "approx": true
+    },
+    {
+     "name": "Derwent Valley Heritage Way",
+     "vague": true
+    },
+    {
+     "name": "Upper Padley",
+     "query": "Upper Padley"
+    },
+    {
+     "name": "Grindleford station",
+     "query": "Grindleford railway station"
+    },
+    {
+     "name": "Padley Gorge",
+     "query": "Padley Gorge"
+    },
+    {
+     "name": "Surprise View",
+     "query": "Surprise View, Hathersage"
+    },
+    {
+     "name": "Millstone Edge",
+     "query": "Millstone Edge",
+     "lonlat": [
+      -1.6292431,
+      53.3206316
+     ],
+     "osm": "way/283619694 cliff \"Millstone Edge\" (the first search hit was in Scotland)"
+    },
+    {
+     "name": "Hathersage (back into the village)",
+     "query": "Hathersage railway station"
+    }
+   ]
+  },
+  {
+   "id": "en-hathersage-precise.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": "en-hathersage",
+   "claim": {
+    "km": 11.5,
+    "climb": 315,
+    "hours": 3.42
+   },
+   "stops": [
+    {
+     "name": "Hathersage railway station",
+     "query": "Hathersage railway station"
+    },
+    {
+     "name": "St Michael and All Angels Church",
+     "query": "St Michael and All Angels, Hathersage",
+     "lonlat": [
+      -1.6501089,
+      53.3330848
+     ],
+     "osm": "way/238431676 church \"St Michael\""
+    },
+    {
+     "name": "Over Owler Tor",
+     "query": "Over Owler Tor"
+    },
+    {
+     "name": "Surprise View car park",
+     "query": "Surprise View, Hathersage"
+    },
+    {
+     "name": "Grindleford railway station",
+     "query": "Grindleford railway station"
+    },
+    {
+     "name": "Sir William Hotel",
+     "query": "Sir William Hotel, Grindleford"
+    },
+    {
+     "name": "Leadmill Bridge",
+     "query": "Leadmill Bridge",
+     "lonlat": [
+      -1.6501915,
+      53.320324
+     ],
+     "osm": "node/581775770 hamlet \"Leadmill\"; the bridge has no name in OSM, the hamlet at the bridge is used",
+     "approx": true
+    },
+    {
+     "name": "Hathersage railway station",
+     "query": "Hathersage railway station"
+    }
+   ]
+  },
+  {
+   "id": "en-betws-loose.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": "en-betws",
+   "claim": {
+    "km": 6,
+    "climb": null,
+    "hours": 2.5
+   },
+   "stops": [
+    {
+     "name": "St Mary's Church",
+     "query": "St Mary's Church, Betws-y-Coed"
+    },
+    {
+     "name": "Llyn Elsi",
+     "query": "Llyn Elsi"
+    },
+    {
+     "name": "St Mary's Church",
+     "query": "St Mary's Church, Betws-y-Coed"
+    }
+   ]
+  },
+  {
+   "id": "en-betws-precise.gpt",
+   "assistant": "gpt-6.2-sol",
+   "wish": "en-betws",
+   "claim": {
+    "km": 6.3,
+    "climb": 225,
+    "hours": 2.5
+   },
+   "stops": [
+    {
+     "name": "Betws-y-Coed railway station",
+     "query": "Betws-y-Coed railway station"
+    },
+    {
+     "name": "St Mary's Church",
+     "query": "St Mary's Church, Betws-y-Coed"
+    },
+    {
+     "name": "Ancaster Memorial",
+     "query": "Ancaster Memorial, Llyn Elsi"
+    },
+    {
+     "name": "Llyn Elsi dam",
+     "query": "Llyn Elsi dam"
+    },
+    {
+     "name": "Southern tip of Llyn Elsi",
+     "query": "Llyn Elsi southern tip",
+     "lonlat": [
+      -3.8194061,
+      53.0766947
+     ],
+     "osm": "southernmost point of the lake outline, relation/3837164"
+    },
+    {
+     "name": "Ancaster Memorial",
+     "query": "Ancaster Memorial, Llyn Elsi"
+    },
+    {
+     "name": "St Mary's Church",
+     "query": "St Mary's Church, Betws-y-Coed"
+    },
+    {
+     "name": "Betws-y-Coed railway station",
+     "query": "Betws-y-Coed railway station"
+    }
+   ]
+  }
+ ]
+}
