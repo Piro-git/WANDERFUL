@@ -40,6 +40,9 @@ nonisolated struct ReadyWords {
         return formatted(date, german ? "EEEE, d. MMMM" : "EEEE, MMMM d")
     }
 
+    /// "Mo, 4." or "Mon 4", for a narrow chip.
+    func shortDay(_ date: Date) -> String { formatted(date, german ? "EEEEEE, d." : "EEE d") }
+
     private func formatted(_ date: Date, _ pattern: String) -> String {
         let formatter = DateFormatter()
         formatter.locale = locale
@@ -109,7 +112,8 @@ nonisolated struct ReadyWords {
     }
 
     /// Buddy's advice. The most important thing comes first, and there is only one.
-    func line(isPacked: Bool, conditions: TourConditions?, forecast: Forecast) -> String {
+    /// One of several days ends somewhere new, so nobody is back from it.
+    func line(isPacked: Bool, conditions: TourConditions?, forecast: Forecast, isOneOfSeveral: Bool = false) -> String {
         if isPacked { return text("All packed. Off we go!", "Alles drin. Los geht’s!") }
         guard let conditions else { return text("When shall we go?", "Wann wollen wir los?") }
         if conditions.arrivesInTheDark { return text("We’ll arrive in the dark. Bring a headlamp!", "Wir kommen im Dunkeln an. Stirnlampe mit!") }
@@ -128,7 +132,8 @@ nonisolated struct ReadyWords {
         if case .showers = conditions.sky { return text("A shower is possible. Pack a jacket!", "Ein Schauer ist möglich. Jacke einpacken!") }
         if conditions.sky == .dry {
             return conditions.rainAfterwards
-                ? text("The forecast has us back before the rain!", "Laut Vorhersage sind wir vor dem Regen zurück!")
+                ? isOneOfSeveral ? text("The forecast has us there before the rain!", "Laut Vorhersage sind wir vor dem Regen da!")
+                    : text("The forecast has us back before the rain!", "Laut Vorhersage sind wir vor dem Regen zurück!")
                 : text("The forecast says it stays dry!", "Laut Vorhersage bleibt es trocken!")
         }
         switch forecast {
@@ -137,6 +142,7 @@ nonisolated struct ReadyWords {
         case .failed: return text("No weather right now. Let’s pack anyway!", "Das Wetter lädt gerade nicht. Packen geht trotzdem!")
         case .off, .ready:
             return conditions.dark == nil ? text("What shall we bring?", "Was nehmen wir mit?")
+                : isOneOfSeveral ? text("We’ll be there before dark!", "Wir sind vor der Dunkelheit da!")
                 : text("We’ll be back before dark!", "Wir sind vor der Dunkelheit zurück!")
         }
     }

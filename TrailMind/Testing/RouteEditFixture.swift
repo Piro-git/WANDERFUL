@@ -94,6 +94,13 @@ struct RouteEditFixture: RouteEditServing {
         changed.nearbyHighlights = route.nearbyHighlights
         changed.plannedStartAt = route.plannedStartAt
         changed.dynamicResearchStops = points.compactMap { $0.kind == .stop ? known[$0.id] : nil }
+        if let days = route.hikingDayCount {
+            let nights = points.filter { $0.kind == .night }
+            changed.hikingDayCount = days
+            changed.stageEnds = nights.map(\.lineIndex)
+            changed.stageTowns = route.stageTowns.filter { town in nights.contains { $0.town == town.id } }
+            changed.stageOptions = route.stageOptions
+        }
         return RouteEditResult(route: changed, points: points)
     }
 }
@@ -101,12 +108,13 @@ struct RouteEditFixture: RouteEditServing {
 /// The editor right after a change, without a tap.
 struct EditorReview: View {
     let screen: String
+    private var route: TrailRoute? { screen.contains("trip") ? ReviewRoutes.oneWay(days: 3) : ReviewRoutes.routes.first }
     @Environment(AppLanguageController.self) private var languageController
 
     var body: some View {
-        if let route = ReviewRoutes.routes.first {
+        if let route {
             RouteEditorView(route: route, client: RouteEditFixture(delay: screen == "editor-working" ? .seconds(600) : .milliseconds(50)),
-                            language: languageController.language, firstCommand: command) { _ in } onClose: {}
+                            language: languageController.language, firstCommand: command, firstSelection: screen == "editor-trip-night" ? "night-1" : nil) { _ in } onClose: {}
         }
     }
 

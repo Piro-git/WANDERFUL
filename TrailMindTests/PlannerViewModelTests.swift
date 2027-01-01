@@ -414,7 +414,16 @@ final class PlannerViewModelTests: XCTestCase {
         viewModel.startPlanning(prompt: "Ilsenburg nach Schierke")
         await viewModel.generate()
         guard case let .suggestionsReady(before) = viewModel.state, let first = before.suggestions.first else { return XCTFail("A route must be ready.") }
-        var adjusted = first.route
+        // Another date or another end for a day leaves the way, and the notes about it still hold.
+        var dated = first.route
+        dated.plannedStartAt = Date(timeIntervalSince1970: 1_800_000_000)
+        viewModel.replaceRoute(of: first.id, with: dated)
+        guard case let .suggestionsReady(same) = viewModel.state else { return XCTFail("The results must stay open.") }
+        XCTAssertEqual(same.suggestions.map(\.id), [first.id])
+        XCTAssertEqual(same.suggestions.map(\.route), [dated])
+        XCTAssertEqual(same.suggestions.first?.explanation, first.explanation)
+
+        var adjusted = verifiedRoute(basedOn: TestRouteFixtures.sunsetRidge, routeType: .pointToPoint).keepingID(first.route.id)
         adjusted.plannedStartAt = Date(timeIntervalSince1970: 1_800_000_000)
         for _ in 0..<2 {
             // Also a second change from the detail page, which still knows the first suggestion.

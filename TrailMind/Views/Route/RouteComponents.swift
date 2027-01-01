@@ -554,6 +554,8 @@ struct MapPreviewView: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var selectedStopID: String?
     @State private var mapSelectionID: String?
+    /// Every day of a longer hike but the last, shown where it ends.
+    @State private var nights: [HikingStage] = []
 
     private var stops: [RouteMapStop] { RouteMapStop.stops(on: route) }
     private var focusedHighlight: DynamicResearchStop? {
@@ -596,6 +598,14 @@ struct MapPreviewView: View {
                 }
                 if !geometry.isLoop, let end = coordinates.last {
                     Marker(isGerman ? "Ziel" : "Finish", systemImage: "flag.checkered", coordinate: end).tint(theme.warning)
+                }
+                if focusedStage == nil {
+                    ForEach(nights.filter { route.path.indices.contains($0.range.upperBound) }) { stage in
+                        let end = route.path[stage.range.upperBound]
+                        Annotation(RouteLocalizedCopy.shortPlace(stage.town?.name) ?? "", coordinate: .init(latitude: end.latitude, longitude: end.longitude), anchor: .center) {
+                            NightMapMarker(size: 30).environment(theme)
+                        }
+                    }
                 }
                 if let highlight = focusedHighlight {
                     Marker(highlight.name, systemImage: "mappin.and.ellipse",
@@ -669,6 +679,7 @@ struct MapPreviewView: View {
                     onStopInteraction?()
                 }
             }
+            .task(id: route.stagesID) { nights = HikingStage.of(route).dropLast() }
             .task(id: focusedStopID) {
                 selectedStopID = focusedStopID
                 mapSelectionID = focusedStopID

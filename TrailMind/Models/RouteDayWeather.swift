@@ -101,6 +101,14 @@ nonisolated struct TourConditions: Equatable, Sendable {
         }
     }
 
+    /// Orders the days of a tour by what they ask of the pack. Rain counts most.
+    var demands: Int {
+        var demands = switch sky { case .wet: 8; case .showers: 2; case .dry, nil: 0 }
+        if arrivesInTheDark { demands += 4 }
+        switch buddyWeather { case .cold: demands += 3; case .hot: demands += 1; case .rain, .fair: break }
+        return demands
+    }
+
     var arrivesInTheDark: Bool { dark.map { end > $0 } ?? false }
 
     /// How far along the tour the rain starts at an even pace. Zero when it rains from the beginning.

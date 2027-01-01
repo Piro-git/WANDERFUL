@@ -5,6 +5,7 @@ struct HikingStageList: View {
     let count: Int
     let copy: RouteLocalizedCopy
     let open: (HikingStage) -> Void
+    let onNight: (Int) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -22,9 +23,6 @@ struct HikingStageList: View {
                                     Text(copy.distance(stage.kilometers) + (stage.ascent.map { " · +\($0) m" } ?? ""))
                                         .font(.subheadline.weight(.semibold))
                                     Text(destination(stage)).font(.subheadline)
-                                    if let town = stage.town {
-                                        Text(lodgings(town)).font(.subheadline)
-                                    }
                                     if let stay = stage.nearbyStay {
                                         Text(copy.text("Nearby · \(stay)", "In der Nähe · \(stay)")).font(.subheadline)
                                     }
@@ -39,7 +37,10 @@ struct HikingStageList: View {
                         .buttonStyle(.plain)
                         .accessibilityHint(copy.text("Show stage on the map", "Etappe auf der Karte zeigen"))
                         .accessibilityIdentifier("route.stage.\(stage.id)")
-                        if stage.id < count { Divider().overlay(.white.opacity(0.16)) }
+                        if stage.id < stages.count {
+                            night(stage)
+                            Divider().overlay(.white.opacity(0.16))
+                        }
                     }
                 }
                 .valleyGroup()
@@ -69,13 +70,38 @@ struct HikingStageList: View {
         return copy.text("Break after \(km) total", "Etappenende nach insgesamt \(km)")
     }
 
-    private func lodgings(_ town: StageTown) -> String {
-        let count = town.lodgings
-        let beds = copy.text(count == 1 ? "1 mapped place to stay" : "\(count) mapped places to stay",
-                             count == 1 ? "1 Unterkunft kartiert" : "\(count) Unterkünfte kartiert")
-        // The centre of a village right on the route needs no extra note.
-        guard town.offsetMeters >= 150 else { return beds }
+    private func night(_ stage: HikingStage) -> some View {
+        let words = NightWords(language: copy.language)
+        return Button { onNight(stage.id) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "moon.stars.fill").font(.system(size: 15, weight: .semibold)).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(words.title(stage)).font(.system(.subheadline, design: .rounded, weight: .bold))
+                    Text(([words.detail(stage)] + [offset(stage.town)].compactMap(\.self)).joined(separator: ", ")).font(.subheadline)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).accessibilityHidden(true)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(minHeight: 50)
+            .background(.white.opacity(0.12), in: .rect(cornerRadius: 16, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressableStyle())
+        .padding(.horizontal, 8)
+        .padding(.bottom, 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(words.text("Change where the day ends and see places to stay.", "Ändere das Tagesziel und sieh dir Unterkünfte an."))
+        .accessibilityIdentifier("route.night.\(stage.id)")
+    }
+
+    /// The centre of a village right on the route needs no extra note.
+    private func offset(_ town: StageTown?) -> String? {
+        guard let town, town.offsetMeters >= 150 else { return nil }
         let meters = Int((Double(town.offsetMeters) / 50).rounded()) * 50
-        return beds + copy.text(" · about \(meters) m off the route", " · etwa \(meters) m neben der Route")
+        return copy.text("about \(meters) m off the route", "etwa \(meters) m neben der Route")
     }
 }

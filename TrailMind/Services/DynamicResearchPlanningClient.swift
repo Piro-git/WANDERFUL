@@ -777,11 +777,7 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
             if request.routeType == .multiDay {
                 let days = context.understanding?.requestedDays ?? 2
                 route.hikingDayCount = days
-                if let raw = result["stageTowns"] as? [String: Any], raw["days"] as? Int == days,
-                   let list = raw["towns"] as? [Any], list.count < days,
-                   let towns = try? JSONDecoder().decode([StageTown].self, from: JSONSerialization.data(withJSONObject: list)) {
-                    route.stageTowns = StageTown.checked(towns, days: days, path: route.path)
-                }
+                attachDayEnds(result["stageTowns"], to: &route)
             }
             if let raw = result["trailLines"] as? [Any], raw.count <= 48,
                let lines = try? JSONDecoder().decode([MappedTrailLine].self, from: JSONSerialization.data(withJSONObject: raw)) {
@@ -825,6 +821,20 @@ struct BackendDynamicResearchPlanningClient: DynamicResearchPlanning {
         // using the current interface language instead of persisting a translation.
         route.dynamicResearchExplanation = RouteLocalizedCopy(route: route, language: .english).outcomeExplanation
         return route
+    }
+
+    /// Where the days end, and where else they could. Optional: one place that cannot be read does not cost the others.
+    static func attachDayEnds(_ raw: Any?, to route: inout TrailRoute, chosen: Bool = false) {
+        guard let days = route.hikingDayCount, let raw = raw as? [String: Any], raw["days"] as? Int == days else { return }
+        func towns(_ key: String) -> [StageTown] {
+            guard let list = raw[key] as? [Any], list.count <= 60 else { return [] }
+            return list.compactMap { item in
+                guard JSONSerialization.isValidJSONObject(item), let data = try? JSONSerialization.data(withJSONObject: item) else { return nil }
+                return try? JSONDecoder().decode(StageTown.self, from: data)
+            }
+        }
+        route.stageTowns = StageTown.checked(towns("towns"), days: days, path: route.path, chosen: chosen)
+        route.stageOptions = StageTown.checkedOptions(towns("options"), days: days, path: route.path)
     }
 
     /// Stop visits the backend reached at a bike-network point instead of the stop itself.

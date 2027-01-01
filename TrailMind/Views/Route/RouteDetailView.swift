@@ -243,6 +243,7 @@ struct RouteDetailPresentation: Equatable {
 
 private struct ActiveRouteGuidance: Identifiable {
     let id = UUID()
+    /// The tour, or the day of it that is walked.
     let route: TrailRoute
 }
 
@@ -255,6 +256,7 @@ struct RouteDetailView: View {
     @State private var changed: (opened: TrailRoute, route: TrailRoute)?
     @State private var version = 0
     @State private var adjusting: TrailRoute?
+    @State private var dayEnd: DayEnd?
 
     let route: TrailRoute
     var researchPresentation: ResearchRoutePresentation?
@@ -273,22 +275,25 @@ struct RouteDetailView: View {
         RouteDetailPage(route: shown, researchPresentation: version == 0 ? researchPresentation : nil, plannedStartAt: plannedStartAt,
                         outingStart: appModel.outings.start(of: shown.id),
                         gpxService: gpxService, photoService: photoService,
-                        onAdjust: client != nil && RouteEditing.isOffered(for: shown) ? { adjusting = $0 } : nil)
+                        onAdjust: client != nil && RouteEditing.isOffered(for: shown) ? { adjusting = $0 } : nil,
+                        onNight: { dayEnd = DayEnd(day: $0) })
             .id(version)
+            .dayEndSheet($dayEnd, of: shown, onChange: apply, onMap: client != nil && RouteEditing.isOffered(for: shown) ? { adjusting = shown } : nil)
             .fullScreenCover(item: $adjusting) { present in
                 RouteEditorView(route: present, client: client, language: languageController.language, photoService: photoService) { route in
-                    changed = (self.route, route)
-                    version += 1
                     adjusting = nil
-                    onChange?(route)
-                    if appModel.savedRoutes.isSaved(route) {
-                        Task {
-                            await appModel.savedRoutes.updateSaved(route)
-                            appModel.sharedOutings?.routeAdjusted(route.id)
-                        }
-                    }
+                    apply(route)
                 } onClose: { adjusting = nil }
             }
+    }
+
+    private func apply(_ route: TrailRoute) {
+        // Another end for a day leaves the way as it is, and with it the page.
+        let isSameWay = route.path == shown.path
+        changed = (self.route, route)
+        if !isSameWay { version += 1 }
+        onChange?(route)
+        Task { await appModel.updateSavedTour(route) }
     }
 }
 
@@ -324,6 +329,7 @@ struct RouteDetailPage: View {
     @State private var choosesOuting = false
     @State private var asksToLeaveOuting = false
     @State private var getsReady = false
+    @State private var choosesDay = false
     @State private var weatherForecast: RouteWeather?
     @State private var routeTimeZone: (start: GeoPoint, zone: TimeZone)?
     #if DEBUG
@@ -341,6 +347,7 @@ struct RouteDetailPage: View {
     private let trailStations: [RouteDetailInsights.TrailStation]
     private let stages: [HikingStage]
     private let onAdjust: ((TrailRoute) -> Void)?
+    private let onNight: (Int) -> Void
 
     init(
         route: TrailRoute,
@@ -349,9 +356,11 @@ struct RouteDetailPage: View {
         outingStart: Date? = nil,
         gpxService: any GPXService = DefaultGPXService(),
         photoService: RouteCardStopPhotoService = .shared,
-        onAdjust: ((TrailRoute) -> Void)? = nil
+        onAdjust: ((TrailRoute) -> Void)? = nil,
+        onNight: @escaping (Int) -> Void = { _ in }
     ) {
         self.onAdjust = onAdjust
+        self.onNight = onNight
         self.route = route
         self.photoService = photoService
         // One start for the trip: the outing's, the saved route's, the planner's, or the reports' visit time.
@@ -365,13 +374,7 @@ struct RouteDetailPage: View {
         offersTerrainPreview = RouteFlyoverPlan(path: RouteThumbnailService.shared.geometry(for: route).mapPoints) != nil
         elevationLandmarks = RouteDetailInsights.elevationLandmarks(path: route.path)
         trailStations = RouteDetailInsights.trailStations(on: route)
-        if let days = route.hikingDayCount {
-            let stays = route.routeStays
-            stages = HikingStage.plan(path: route.path, days: days,
-                stays: stays?.isStale() == false ? (stays?.candidates ?? []) : [], towns: route.stageTowns)
-        } else {
-            stages = []
-        }
+        stages = HikingStage.of(route)
     }
 
     private var scrollableDetail: some View {
@@ -523,6 +526,7 @@ struct RouteDetailPage: View {
         .fullScreenCover(item: $activeGuidance) { selection in
             RouteGuidanceView(
                 route: selection.route,
+                of: route,
                 dependencies: guidanceDependencies
             )
         }
@@ -601,22 +605,26 @@ struct RouteDetailPage: View {
             let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
             let isBlocked = currentConditions?.blockingNoticeIds.isEmpty == false
             layout {
-                if guidanceEligibility.isEligible {
-                    Button { activeGuidance = ActiveRouteGuidance(route: route) } label: {
-                        Label("Start Route", systemImage: "location.north.fill")
-                            .font(.system(.headline, design: .rounded, weight: .heavy))
-                            .foregroundStyle(WanderfulSticker.ink)
-                            .frame(maxWidth: .infinity, minHeight: 56)
-                            .wanderfulSticker(WanderfulSticker.sun, cornerRadius: 20, lift: 4)
-                            .opacity(isBlocked ? 0.55 : 1)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isBlocked)
-                    .accessibilityLabel("Start Route Guidance")
-                    .accessibilityHint(Self.guidanceLocationNotice)
-                    .accessibilityIdentifier("route.startGuidance")
+                let isAhead = moment == .ahead
+                if isAhead {
+                    Button { getsReady = true } label: { mainLabel(copy.text("Get ready", "Bereit machen"), symbol: "backpack.fill") }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(copy.text("Time, weather and what to pack.", "Zeit, Wetter und was in den Rucksack gehört."))
+                        .accessibilityIdentifier("route.getReady")
+                } else if guidanceEligibility.isEligible {
+                    Button(action: startGuidance) { mainLabel(startTitle, symbol: "location.north.fill").opacity(isBlocked ? 0.55 : 1) }
+                        .buttonStyle(.plain)
+                        .disabled(isBlocked)
+                        .accessibilityLabel(Text("Start Route Guidance"))
+                        .accessibilityHint(Self.guidanceLocationNotice)
+                        .accessibilityIdentifier("route.startGuidance")
+                        .confirmationDialog(copy.text("Which day are you walking?", "Welchen Tag gehst du?"), isPresented: $choosesDay, titleVisibility: .visible) {
+                            ForEach(stages) { stage in
+                                Button(TripStageCopy(route: route, stages: stages, language: copy.language).numbered(stage)) { startGuidance(onDay: stage.id) }
+                            }
+                        }
                 }
-                export.frame(maxWidth: guidanceEligibility.isEligible && !dynamicTypeSize.isAccessibilitySize ? 58 : .infinity)
+                export.frame(maxWidth: (isAhead || guidanceEligibility.isEligible) && !dynamicTypeSize.isAccessibilitySize ? 58 : .infinity)
             }
             .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 8)
             .background {
@@ -624,6 +632,33 @@ struct RouteDetailPage: View {
                     .ignoresSafeArea()
             }
         }
+    }
+
+    private func mainLabel(_ title: String, symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.system(.headline, design: .rounded, weight: .heavy))
+            .foregroundStyle(WanderfulSticker.ink)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .wanderfulSticker(WanderfulSticker.sun, cornerRadius: 20, lift: 4)
+    }
+
+    /// Weeks before a tour there is nothing to start yet.
+    private var moment: TourMoment { TourMoment(start: tripStart, dayCount: max(1, stages.count)) }
+
+    private var startTitle: String {
+        if case let .today(day) = moment, !stages.isEmpty { return copy.text("Start day \(day)", "Tag \(day) starten") }
+        return copy.text("Start Route", "Route starten")
+    }
+
+    /// A tour over several days is walked day by day. Without a date the person says which one.
+    private func startGuidance() {
+        guard !stages.isEmpty else { activeGuidance = ActiveRouteGuidance(route: route); return }
+        if case let .today(day) = moment { startGuidance(onDay: day) } else { choosesDay = true }
+    }
+
+    private func startGuidance(onDay day: Int) {
+        let days = route.dayRoutes(language: copy.language)
+        activeGuidance = ActiveRouteGuidance(route: days.indices.contains(day - 1) ? days[day - 1] : route)
     }
 
     private var currentConditions: RouteLocalConditions? { checkedConditions ?? route.localConditions }
@@ -715,11 +750,19 @@ struct RouteDetailPage: View {
                 RouteGroundView(characteristics: characteristics, copy: copy)
             }
             if let count = route.hikingDayCount {
-                HikingStageList(stages: stages, count: count, copy: copy) { stage in
+                HikingStageList(stages: stages, count: count, copy: copy, open: { stage in
                     routeMapSelection = RouteMapSelection(stage: stage, focusedStopID: nil)
-                }
+                }, onNight: onNight)
             } else if route.days.count > 1 { dayByDay }
         }
+    }
+
+    /// The nights of a tour have their own places to sleep. What was found elsewhere along
+    /// the way still counts, but a search that failed says nothing next to them.
+    private var showsStaysAlongTheWay: Bool {
+        if route.routeStays?.candidates.isEmpty == false { return true }
+        guard route.routeStays != nil || route.days.count > 1 || route.hikingDayCount != nil else { return false }
+        return !stages.contains { $0.town?.stays?.isEmpty == false }
     }
 
     private var planningSections: some View {
@@ -736,11 +779,12 @@ struct RouteDetailPage: View {
                     daylight: daylightSummary,
                     packing: appModel.packingInput(for: route),
                     onPack: { getsReady = true },
-                    onWeather: { showsWeather = true },
+                    // Each day has its own weather, and the next page shows them all.
+                    onWeather: { if stages.isEmpty { showsWeather = true } else { getsReady = true } },
                     onConditions: { showsConditions = true })
                     .id(route.id)
             }
-            if route.routeStays != nil || route.days.count > 1 || route.hikingDayCount != nil {
+            if showsStaysAlongTheWay {
                 RouteStaysView(evidence: route.routeStays)
             }
             VStack(alignment: .leading, spacing: 14) {

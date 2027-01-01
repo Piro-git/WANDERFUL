@@ -12,6 +12,16 @@ final class RouteEditorModel {
         /// Where it runs somewhere else than the route the change began with, and what it replaced there.
         var changed: [Part] = []
         var replaced: [Part] = []
+        /// The days of a longer hike.
+        let stages: [HikingStage]
+
+        init(route: TrailRoute, points: [RouteEditPoint], changed: [Part] = [], replaced: [Part] = []) {
+            self.route = route
+            self.points = points
+            self.changed = changed
+            self.replaced = replaced
+            stages = HikingStage.of(route)
+        }
     }
 
     struct Part: Identifiable, Sendable {
@@ -65,8 +75,11 @@ final class RouteEditorModel {
     var hasChanges: Bool { index > 0 }
     var canUndo: Bool { index > 0 && !isWorking }
     var canRedo: Bool { index < steps.count - 1 && !isWorking }
-    var isLoop: Bool { original.routeType == .loop }
+    var isLoop: Bool { RouteEditing.isLoop(original) }
+    var stages: [HikingStage] { steps[index].stages }
     /// Everything between the two ends, in walking order.
+    var wayPoints: [RouteEditPoint] { Array(points.dropFirst().dropLast()) }
+    /// The same without the nights.
     var innerPoints: [RouteEditPoint] { points.filter { $0.kind == .stop || $0.kind == .via } }
 
     // MARK: Changes
@@ -80,13 +93,30 @@ final class RouteEditorModel {
     }
 
     func move(_ id: String, to coordinate: DynamicResearchCoordinate) {
-        guard let draft = RouteEditDraft.moving(id, to: coordinate, in: steps[index].points, isLoop: isLoop) else { return }
+        let points = steps[index].points
+        guard let draft = RouteEditDraft.moving(id, to: coordinate, in: points, isLoop: isLoop, path: route.path) else {
+            if points.contains(where: { $0.id == id && $0.kind == .night }) { refuse(.dayOrder) }
+            return
+        }
         run(.points(draft))
     }
 
+    /// One day ends at another place on the way. The line stays, so nothing has to be asked.
+    func endDay(_ day: Int, at choice: DayEndChoice) {
+        guard !isWorking, !choice.isCurrent else { return }
+        let present = steps[index], route = present.route.endingDay(day, at: choice)
+        steps = Array(steps.prefix(index + 1)) + [Step(route: route, points: RouteEditDraft.placingNights(of: route, among: present.points),
+                                                      changed: present.changed, replaced: present.replaced)]
+        index = steps.count - 1
+        remark = Remark(kind: .done(lost: [], gained: []))
+    }
+
+    /// Asks for the same way once more, this time with the villages and lodgings at its day ends.
+    func lookForPlacesToStay() { run(.points(RouteEditDraft(points: steps[index].points))) }
+
     /// A new point of one's own. `grabbed` is the place on the line it was pulled from.
     func add(at coordinate: DynamicResearchCoordinate, grabbed: DynamicResearchCoordinate? = nil) {
-        guard innerPoints.count(where: { $0.kind == .via }) < RouteEditing.maximumOwnPoints else { return refuse(.tooManyPoints) }
+        guard innerPoints.count(where: { $0.kind == .via }) < RouteEditing.maximumOwnPoints, points.count < RouteEditing.maximumPoints else { return refuse(.tooManyPoints) }
         let position = RouteEditDraft.index(of: grabbed ?? coordinate, on: route.path)
         guard let draft = RouteEditDraft.adding(.own(at: coordinate, lineIndex: position), to: steps[index].points) else { return }
         run(.points(draft))
@@ -94,7 +124,7 @@ final class RouteEditorModel {
 
     /// A place beside the way becomes a stop.
     func add(_ place: DynamicResearchStop) {
-        guard innerPoints.count(where: { $0.kind == .stop }) < RouteEditing.maximumStops else { return refuse(.tooManyPoints) }
+        guard innerPoints.count(where: { $0.kind == .stop }) < RouteEditing.maximumStops, points.count < RouteEditing.maximumPoints else { return refuse(.tooManyPoints) }
         let position = RouteEditDraft.index(of: place.routeCoordinate, on: route.path)
         let point = RouteEditPoint(id: place.id, kind: .stop, coordinate: place.coordinate, lineIndex: position, name: place.name, category: place.category)
         guard let draft = RouteEditDraft.adding(point, to: steps[index].points) else { return refuse(.alreadyThere) }

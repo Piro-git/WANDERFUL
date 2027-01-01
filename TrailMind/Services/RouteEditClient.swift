@@ -109,7 +109,7 @@ struct BackendRouteEditClient: RouteEditServing {
             "schemaVersion": 1,
             "locale": language == .german ? "de" : "en",
             "activityType": activity,
-            "routeType": route.routeType == .loop ? "loop" : "pointToPoint",
+            "routeType": RouteEditing.isLoop(route) ? "loop" : "pointToPoint",
             "line": route.path.map { point -> [Any] in
                 [rounded(point.longitude), rounded(point.latitude), point.elevationMeters.map { ($0 * 10).rounded() / 10 } ?? NSNull()]
             },
@@ -117,7 +117,8 @@ struct BackendRouteEditClient: RouteEditServing {
                 var row: [String: Any] = ["latitude": rounded(point.coordinate.latitude), "longitude": rounded(point.coordinate.longitude),
                                           "kind": point.kind.rawValue, "lineIndex": point.lineIndex]
                 if draft?.moved.contains(point.id) == true { row["moved"] = true }
-                if point.kind == .stop || point.kind == .via { row["id"] = point.id }
+                if point.kind != .start, point.kind != .end { row["id"] = point.id }
+                if point.kind == .night, let town = point.town { row["town"] = town }
                 if let name = point.name, !name.isEmpty { row["name"] = String(name.prefix(180)) }
                 if let category = point.category, category.range(of: "^[a-z_]{1,40}$", options: .regularExpression) != nil { row["category"] = category }
                 return row
@@ -170,7 +171,7 @@ struct BackendRouteEditClient: RouteEditServing {
               zip(points, points.dropFirst()).allSatisfy({ $0.lineIndex <= $1.lineIndex }) else {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
         }
-        if original.routeType == .loop { points[points.count - 1].coordinate = first.coordinate }
+        if RouteEditing.isLoop(original) { points[points.count - 1].coordinate = first.coordinate }
 
         route.dynamicResearchStops = points.compactMap { point in
             guard point.kind == .stop, var stop = known[point.id] else { return nil }
@@ -178,6 +179,7 @@ struct BackendRouteEditClient: RouteEditServing {
                RouteStopGeometry.firstPosition(of: approach.coordinate, on: route.path, maximumDistanceMeters: 100) == nil { stop.bikeApproach = nil }
             return stop
         }
+        try attachDays(result, of: original, to: &route, points: &points)
         attachStory(result, to: &route, provider: provider, now: now)
         route.dynamicRouteOutcome = original.dynamicRouteOutcome
         route.plannedStartAt = original.plannedStartAt
@@ -224,12 +226,46 @@ struct BackendRouteEditClient: RouteEditServing {
         switch kind {
         case .start, .end:
             return RouteEditPoint(id: kind.rawValue, kind: kind, coordinate: coordinate, lineIndex: index, name: before?.name)
+        case .night:
+            return RouteEditPoint(id: row["id"] as? String ?? "", kind: .night, coordinate: coordinate, lineIndex: index, name: label(row["name"]),
+                                  town: row["town"] as? String)
         case .via:
             return RouteEditPoint(id: before?.id ?? "via-" + UUID().uuidString, kind: .via, coordinate: coordinate, lineIndex: index)
         case .stop:
             // Only places the app already knows, or that came with the answer and were checked.
             guard let id = row["id"] as? String, let stop = known[id] else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
             return RouteEditPoint(id: id, kind: .stop, coordinate: stop.coordinate, lineIndex: index, name: stop.name, category: stop.category)
+        }
+    }
+
+    /// The days end where the nights lie on the new way.
+    private static func attachDays(_ result: [String: Any], of original: TrailRoute, to route: inout TrailRoute, points: inout [RouteEditPoint]) throws {
+        let nights = points.indices.filter { points[$0].kind == .night }
+        guard let days = original.hikingDayCount else {
+            guard nights.isEmpty else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+            return
+        }
+        guard nights.isEmpty || nights.count == days - 1 else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        route.hikingDayCount = days
+        route.stageEnds = nights.map { points[$0].lineIndex }
+        BackendDynamicResearchPlanningClient.attachDayEnds(result["stageTowns"], to: &route, chosen: true)
+        if result["stageTowns"] == nil {
+            // Nobody could look around the ends again. What was known about a place still holds.
+            let known = original.stageTowns + original.stageOptions, along = HikingStage.distances(on: route.path)
+            route.stageTowns = StageTown.checked(nights.enumerated().compactMap { index, night in
+                let point = points[night]
+                guard let id = point.town else { return nil }
+                var town = known.first { $0.id == id }?.moved(toDay: index + 1) ?? point.name.map {
+                    StageTown(day: index + 1, id: id, name: $0, kind: .place, coordinate: point.coordinate, lodgings: 0, offsetMeters: 0)
+                }
+                town?.alongMeters = Int(along[point.lineIndex].rounded())
+                return town
+            }, days: days, path: route.path, chosen: true)
+        }
+        for (index, night) in nights.enumerated() {
+            let point = points[night], town = route.stageTowns.first { $0.day == index + 1 }
+            points[night] = RouteEditPoint(id: RouteEditPoint.nightID(index + 1), kind: .night, coordinate: point.coordinate, lineIndex: point.lineIndex,
+                                           name: town?.name, town: town?.id)
         }
     }
 

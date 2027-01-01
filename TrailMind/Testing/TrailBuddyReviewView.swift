@@ -72,9 +72,9 @@ struct TrailBuddyReviewView: View {
         case "wait": WaitReview()
         case "flow-question", "flow-loop": PlanFlowReview(prompt: screen == "flow-loop" ? "15 km Rundwanderung ab Ilsenburg" : "12 km loop")
         case "compare", "compare-open", "compare-trip", "compare-trip-open": CompareReview(isOpen: screen.hasSuffix("open"), isTrip: screen.contains("trip"))
-        case "editor", "editor-changed", "editor-refused", "editor-working": EditorReview(screen: screen)
-        case "editor-list":
-            if let route = ReviewRoutes.routes.first {
+        case "editor", "editor-changed", "editor-refused", "editor-working", "editor-trip", "editor-trip-night": EditorReview(screen: screen)
+        case "editor-list", "editor-list-trip":
+            if let route = screen.hasSuffix("trip") ? ReviewRoutes.oneWay(days: 3) : ReviewRoutes.routes.first {
                 RouteStopListView(model: RouteEditorModel(route: route, client: RouteEditFixture(), language: languageController.language), photos: [:])
             }
         case "preparation": ReadyReview(route: route, start: nil, showsWeather: false)
@@ -85,6 +85,18 @@ struct TrailBuddyReviewView: View {
         case "offline": RouteOfflinePreparationView(route: route, savedRoutes: appModel.savedRoutes)
         case "paywall": PremiumPaywallView()
         case "stays", "stays-details", "wishes", "research-stops", "research-web", "photo-source": DynamicEvidenceUITestView()
+        case "day-end":
+            if let trip = ReviewRoutes.oneWay(days: 3) {
+                Color.clear.sheet(isPresented: .constant(true)) {
+                    DayEndSheet(route: trip, day: 1, client: RouteEditFixture(), language: languageController.language, onChange: { _ in }, onMap: {})
+                }
+            }
+        case "day-end-unknown":
+            if let trip = ReviewRoutes.unsearchedTrip {
+                Color.clear.sheet(isPresented: .constant(true)) { DayEndSheet(route: trip, day: 1, client: RouteEditFixture(), language: languageController.language, onChange: { _ in }) }
+            }
+        case "detail-trip":
+            if let trip = ReviewRoutes.oneWay(days: 3) { NavigationStack { RouteDetailView(route: trip) } }
         case "detail":
             if let route = ReviewRoutes.routes.first { NavigationStack { RouteDetailView(route: route) } }
         case "terrain-entry": NavigationStack { RouteDetailView(route: route) }
@@ -167,18 +179,19 @@ private struct CompareReview: View {
     let isOpen: Bool
     var isTrip = false
     @State private var opened: OpenedRouteSuggestion?
+    @State private var changed: TrailRoute?
     var body: some View {
         NavigationStack {
             RouteSuggestionsView(prompt: "Rundwanderung ab Ilsenburg, 15 km, mit Wasser und Aussicht",
                                  suggestions: isTrip ? trip : Array(ReviewRoutes.suggestions.prefix(2)), notice: nil,
                                  startNote: isTrip ? "Startpunkt: Stadt Wehlen. Wanderful hat ihn vorgeschlagen." : nil, onStartOver: {},
-                                 onOpenRoute: { opened = $0 }, onLeave: {}, onEditRequest: {}, onAdjust: { _ in }, startsOpen: isOpen)
+                                 onOpenRoute: { opened = $0 }, onLeave: {}, onEditRequest: {}, onAdjust: { _ in }, onDaysChange: { changed = $1 }, startsOpen: isOpen)
                 .navigationDestination(item: $opened) { RouteDetailView(route: $0.suggestion.route) }
         }
     }
 
     private var trip: [RouteSuggestion] {
-        ReviewRoutes.oneWay(days: 3).map { [RouteSuggestion(id: $0.id, route: $0, explanation: "")] } ?? []
+        (changed ?? ReviewRoutes.oneWay(days: 3)).map { [RouteSuggestion(id: $0.id, route: $0, explanation: "")] } ?? []
     }
 }
 
@@ -263,7 +276,7 @@ private struct ReadyReview: View {
         case "ready-failed": .failing
         default: .afternoonRain
         }
-        self.init(route: ReviewRoutes.routes[0], start: screen == "ready-open" ? nil : OutingDay(.now).adding(days).date(minutes: minutes),
+        self.init(route: screen.contains("trip") ? ReviewRoutes.oneWay(days: 3) ?? ReviewRoutes.routes[0] : ReviewRoutes.routes[0], start: screen == "ready-open" ? nil : OutingDay(.now).adding(screen == "ready-trip-today" ? -1 : days).date(minutes: minutes),
                   showsWeather: screen != "ready-plain" && screen != "ready-late", client: ReviewWeatherProvider(day: day))
     }
 

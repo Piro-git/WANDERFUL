@@ -28,17 +28,19 @@ struct RouteEditorView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     init(route: TrailRoute, client: (any RouteEditServing)?, language: AppLanguage, voiceService: (any VoicePlanningService)? = nil,
-         photoService: RouteCardStopPhotoService = .shared, firstCommand: RouteEditCommand? = nil, onFinish: @escaping (TrailRoute) -> Void, onClose: @escaping () -> Void) {
+         photoService: RouteCardStopPhotoService = .shared, firstCommand: RouteEditCommand? = nil, firstSelection: String? = nil, onFinish: @escaping (TrailRoute) -> Void, onClose: @escaping () -> Void) {
         _model = State(initialValue: RouteEditorModel(route: route, client: client, language: language))
         _voice = State(initialValue: VoicePlanningModel(service: voiceService ?? AppleSpeechVoicePlanningService(),
                                                         language: language == .german ? .german : .english))
         self.photoService = photoService
         self.firstCommand = firstCommand
+        _selection = State(initialValue: firstSelection)
         self.onFinish = onFinish
         self.onClose = onClose
     }
 
     private var isLarge: Bool { dynamicTypeSize.isAccessibilitySize }
+    private var overDays: Bool { !model.stages.isEmpty }
     private var words: RouteEditorWords { RouteEditorWords(language: languageController.language) }
     private func text(_ english: String, _ german: String) -> String { words.text(english, german) }
 
@@ -149,8 +151,8 @@ struct RouteEditorView: View {
 
     private var says: String? {
         if model.isWorking { return words.searching }
-        if let remark = model.remark { return words.remark(remark) }
-        return showsHint && !model.hasChanges ? words.hint : nil
+        if let remark = model.remark { return words.remark(remark, overDays: overDays) }
+        return showsHint && !model.hasChanges ? words.hint(overDays: overDays) : nil
     }
 
     private var buddy: some View {
@@ -214,7 +216,10 @@ struct RouteEditorView: View {
             stopsButton
         }
         RouteNumbers(route: model.route, baseline: model.hasChanges ? model.original : nil)
-        if !isWriting { commands }
+        if !isWriting {
+            if overDays { RouteEditorDays(stages: model.stages, words: words, onSelect: selectEnd) }
+            commands
+        }
     }
 
     private var stopsButton: some View {
@@ -328,6 +333,7 @@ struct RouteEditorView: View {
 
     @ViewBuilder private func selectedPlace(_ selected: Selected) -> some View {
         switch selected {
+        case let .point(point) where point.kind == .night: night(point)
         case let .point(point):
             place(words.pointName(point), detail: words.position(RouteGeometry.kilometers(to: point.lineIndex, on: model.route.path)),
                   photo: photos[point.id], category: point.kind == .start ? nil : point.category ?? "")
@@ -349,9 +355,28 @@ struct RouteEditorView: View {
         }
     }
 
+    /// Where a day ends, with the other places it could end at.
+    @ViewBuilder private func night(_ point: RouteEditPoint) -> some View {
+        let day = point.endsDay ?? 1
+        let choices = model.route.dayEndChoices(for: day)
+        let stage = model.stages.first { $0.id == day }
+        place(words.pointName(point), detail: [words.day(day), stage.map { words.length($0.kilometers) }].compactMap(\.self).joined(separator: " · "),
+              photo: nil, category: "night")
+        if choices.contains(where: { !$0.isCurrent }) {
+            RouteEditorDayEnds(choices: choices, words: words) { model.endDay(day, at: $0) }
+                .disabled(model.isWorking)
+        }
+        note(text("You can also drag the moon on the map.", "Du kannst den Mond auch auf der Karte ziehen."), isShown: true)
+    }
+
+    private func selectEnd(of day: Int) {
+        showsHint = false
+        selection = day < model.stages.count ? RouteEditPoint.nightID(day) : model.isLoop ? "start" : "end"
+    }
+
     private func place(_ name: String, detail: String, photo: UIImage?, category: String?) -> some View {
         HStack(spacing: 14) {
-            if let category { StopMapMarker(category: category, photo: photo, size: 44) } else { BuddyMapMarker(size: 48) }
+            if category == "night" { NightMapMarker(size: 44) } else if let category { StopMapMarker(category: category, photo: photo, size: 44) } else { BuddyMapMarker(size: 48) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                     .font(.wanderfulScreenTitle)
@@ -423,7 +448,7 @@ struct RouteEditorView: View {
             cheer += 1
             if remark.left == nil { voice.prompt = "" }
         }
-        if let says = words.remark(remark) { AccessibilityNotification.Announcement(says).post() }
+        if let says = words.remark(remark, overDays: overDays) { AccessibilityNotification.Announcement(says).post() }
         try? await Task.sleep(for: .seconds(remark.isGood ? 5 : 8))
         guard !Task.isCancelled, model.remark?.id == remark.id else { return }
         model.dismissRemark()

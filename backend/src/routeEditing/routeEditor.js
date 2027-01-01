@@ -17,7 +17,11 @@ const REQUEST_POINTS=25;
 const ON_ROUTE_METERS=100;
 // A point set by hand means "along here" and moves to the nearest way.
 const SNAP_METERS=350;
+// Two days never end at the same spot.
+const DAY_APART_METERS=1000;
 const latLon=c=>({longitude:c[0],latitude:c[1]});
+const isNight=p=>p.kind==='night';
+const nightsOf=request=>request.points.filter(isNight);
 // The change is not possible or would not help. The present route stays.
 export class EditKept extends Error {
   constructor(reason,detail){super(reason);this.name='EditKept';this.reason=reason;this.detail=detail;}
@@ -33,7 +37,7 @@ function graphHopperAlternatives(provider,activityType) {
 }
 const pathDetails=activityType=>['surface','road_class',...(activityType==='biking'?BIKE_ROUTE_PATH_DETAILS:['hike_rating'])];
 
-export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis.fetch,words,resolvePlace}) {
+export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis.fetch,words,resolvePlace,stageTowns,findDayEnds}) {
   const terrain={base:env.DYNAMIC_HIKING_TERRAIN_ARCHIVE,fetchImpl};
   const woods=woodlandTiles(terrain),surroundings=createSurroundingsLookup({woods,water:watersideTiles(terrain)});
 
@@ -43,11 +47,12 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
       intent:{activityType:request.activityType==='biking'?'biking':'hiking',routeType:request.routeType}}});
     const service={provider,id:provider.id??'graphhopper',
       alternatives:provider.alternatives??(provider.id?null:graphHopperAlternatives(provider,request.activityType))};
-    if(request.edit.kind!=='words')return run(service,request,request.edit,signal);
+    if(request.edit.kind!=='words')return withTowns(request,await run(service,request,request.edit,signal),signal);
     if(!words)throw new EditKept('words_unavailable');
     // The model names commands only. Every number and every metre of the line is measured afterwards.
     const wishes=await words({text:request.edit.text,locale:request.locale,
-      stops:request.points.filter(p=>p.kind==='stop').map(p=>p.name??'')},{signal});
+      stops:request.points.filter(p=>p.kind==='stop').map(p=>p.name??''),
+      ...(nightsOf(request).length?{nights:nightsOf(request).map(p=>p.name??'')}:{})},{signal});
     if(!wishes.length)throw new EditKept('not_understood');
     let current=request,result=null;
     const applied=[],kept=[];
@@ -63,8 +68,20 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
       }
     }
     if(!result)throw new EditKept(kept[0].reason,kept[0].detail);
-    return {...result,applied,...(kept.length?{kept}:{})};
+    return {...await withTowns(request,result,signal),applied,...(kept.length?{kept}:{})};
   };
+
+  // What is known about the ends of the days on the changed line. Optional: without
+  // it the days still end where the points say.
+  async function townsAt(request,coordinates,signal) {
+    const ends=nightsOf(request).map((p,i)=>({day:i+1,lineIndex:p.lineIndex,...(p.town?{id:p.town}:{})}));
+    return ends.length&&stageTowns?stageTowns({coordinates,days:ends.length+1,ends},{signal}).catch(()=>null):null;
+  }
+  async function withTowns(request,result,signal) {
+    const towns=nightsOf(request).length?await townsAt(result,result.path.points.coordinates,signal):null;
+    signal?.throwIfAborted();
+    return towns?{...result,stageTowns:towns}:result;
+  }
 
   async function run(service,request,wish,signal) {
     if(wish.kind==='reverse') {
@@ -78,16 +95,65 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
       return routed(service,withoutStop(request,index),{applied:['without_stop'],signal});
     }
     if(wish.kind==='via_place')return viaPlace(service,request,wish,signal);
+    if(wish.kind==='day_end')return dayEnd(service,request,wish,signal);
+    if(wish.kind==='day_shorter'||wish.kind==='day_longer')return dayLength(service,request,wish,signal);
     return command(service,request,wish.kind,signal);
   }
 
+  async function placeNamed(request,profile,name,signal) {
+    if(!resolvePlace)throw new EditKept('place_not_found',name);
+    const found=await resolvePlace({name,locale:request.locale,profile},{signal});
+    if(found.state==='ambiguous')throw new EditKept('place_unclear',name);
+    if(found.state!=='resolved')throw new EditKept('place_not_found',name);
+    return found.place;
+  }
+
+  // One day ends at a place that is named. The way goes there when it does not already.
+  async function dayEnd(service,request,wish,signal) {
+    const profile=lineProfile(request.line),[from,to]=daySpan(request,profile,wish.day,wish.name);
+    const reached=place=>{
+      let lineIndex=-1,nearest=Infinity,anywhere=Infinity;
+      profile.points.forEach((p,i)=>{
+        const d=distanceMeters(p,place.coordinate);
+        anywhere=Math.min(anywhere,d);
+        if(profile.along[i]>=from&&profile.along[i]<=to&&d<nearest){nearest=d;lineIndex=i;}
+      });
+      return {place,lineIndex,nearest,anywhere};
+    };
+    // A village or lodging with this name next to the day in question. Any other place after that.
+    const places=await findDayEnds?.({name:wish.name,points:profile.points,radiusMeters:EDIT_LIMITS.placeRadiusMeters},{signal}).catch(()=>[])??[];
+    signal?.throwIfAborted();
+    const {place,lineIndex,nearest,anywhere}=places.map(reached).filter(r=>r.nearest<=EDIT_LIMITS.placeRadiusMeters)
+      .sort((a,b)=>Number(b.place.kind==='place')-Number(a.place.kind==='place')||a.nearest-b.nearest)[0]
+      ??reached(await placeNamed(request,profile,wish.name,signal)),{coordinate}=place;
+    if(anywhere>EDIT_LIMITS.placeRadiusMeters)throw new EditKept('place_too_far',wish.name);
+    // The place lies on the way of another day.
+    if(lineIndex<0||nearest>3*anywhere+1000)throw new EditKept('day_order',wish.name);
+    const town=/^osm:(node|way|relation):/.test(place.id??'')?place.id:undefined;
+    return routed(service,withNight(request,wish.day,{...(nearest<=ON_ROUTE_METERS?profile.points[lineIndex]:{...coordinate,moved:true}),
+      lineIndex,name:place.name,...(town?{town}:{})}),{applied:[wish.kind],signal});
+  }
+
+  // One day gets shorter or longer: it ends or starts at another village on the way.
+  // The line itself stays as it is.
+  async function dayLength(service,request,wish,signal) {
+    const nights=nightsOf(request),{day}=wish,profile=lineProfile(request.line);
+    if(!nights.length||day>nights.length+1)throw new EditKept('not_understood');
+    const found=await townsAt(request,request.line,signal);
+    signal?.throwIfAborted();
+    const ends=[0,...nights.map(p=>profile.along[p.lineIndex]),profile.length],length=ends[day]-ends[day-1],sign=wish.kind==='day_shorter'?-1:1;
+    const best=(found?.options??[]).flatMap(option=>{
+      if(option.day!==day&&option.day!==day-1)return [];
+      const [from,to]=daySpan(request,profile,option.day),change=(option.day===day?option.alongMeters-ends[day]:ends[day-1]-option.alongMeters)*sign/length;
+      return option.alongMeters>=from&&option.alongMeters<=to&&change>=0.08?[{option,off:Math.abs(change-0.2)}]:[];
+    }).sort((a,b)=>a.off-b.off)[0]?.option;
+    if(!best)throw new EditKept('no_other_day_end');
+    const lineIndex=profile.along.reduce((near,meters,i)=>Math.abs(meters-best.alongMeters)<Math.abs(profile.along[near]-best.alongMeters)?i:near,0);
+    return routed(service,withNight(request,best.day,{...profile.points[lineIndex],lineIndex,name:best.name,town:best.id}),{applied:[wish.kind],signal});
+  }
+
   async function viaPlace(service,request,wish,signal) {
-    if(!resolvePlace)throw new EditKept('place_not_found',wish.name);
-    const profile=lineProfile(request.line);
-    const found=await resolvePlace({name:wish.name,locale:request.locale,profile},{signal});
-    if(found.state==='ambiguous')throw new EditKept('place_unclear',wish.name);
-    if(found.state!=='resolved')throw new EditKept('place_not_found',wish.name);
-    const place=found.place,coordinate=place.coordinate;
+    const profile=lineProfile(request.line),place=await placeNamed(request,profile,wish.name,signal),{coordinate}=place;
     if(request.points.some(p=>distanceMeters(p,coordinate)<60))throw new EditKept('already_there',wish.name);
     if(request.points.filter(p=>p.kind==='stop').length>=EDIT_LIMITS.stops)throw new EditKept('too_many_points');
     let lineIndex=0,nearest=Infinity;
@@ -183,7 +249,8 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
 
   async function routed(service,request,{applied,signal,cut,pins:own=[]}) {
     const {provider,id}=service,profile=lineProfile(request.line),{points}=request;
-    const fixed=points.filter(p=>p.kind!=='via').length;
+    // Points nobody has to be told about on the way.
+    const shaped=p=>p.kind==='via'||isNight(p),fixed=points.filter(p=>!shaped(p)).length;
     const vias=points.length-fixed,budget=id==='graphhopper'?GRAPHHOPPER_POINTS-points.length
       :Math.max(0,Math.min(REQUEST_POINTS-points.length,(id==='openrouteservice'?MAX_LOOP_PINS+2:MAX_HIKING_FORKS)-vias));
     if(id==='graphhopper'&&budget<0||fixed>8)throw new EditKept('too_many_points');
@@ -199,7 +266,7 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
     const all=[targets[0]],silent=[],indexes=[0];
     for(const [i,pins] of legs.entries()) {
       for(const pin of pins){silent.push(all.length-1);all.push(pin);}
-      if(points[i+1].kind==='via')silent.push(all.length-1);
+      if(shaped(points[i+1]))silent.push(all.length-1);
       indexes.push(all.push(targets[i+1])-1);
     }
     const loop=request.routeType==='loop'&&all.length>=3;
@@ -226,8 +293,8 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
     signal?.throwIfAborted();
     return {geometryProvider:id,path,applied,
       points:points.map((p,i)=>({latitude:p.latitude,longitude:p.longitude,kind:p.kind,lineIndex:positions[i],
-        ...(p.id===undefined?{}:{id:p.id}),...(p.name===undefined?{}:{name:p.name}),...(p.category===undefined?{}:{category:p.category}),
-        ...(p.kind==='via'||p.moved&&p.kind!=='stop'?latLon(snapped[indexes[i]]):{})})),
+        ...(p.id===undefined?{}:{id:p.id}),...(p.name===undefined?{}:{name:p.name}),...(p.category===undefined?{}:{category:p.category}),...(p.town===undefined?{}:{town:p.town}),
+        ...(shaped(p)||p.moved&&p.kind!=='stop'?latLon(snapped[indexes[i]]):{})})),
       ...(around?{surroundings:around}:{})};
   }
 
@@ -274,6 +341,21 @@ function atOwnPace(path,{distanceMeters:meters,ascentMeters,durationSeconds}) {
   const pace=Math.min(2,Math.max(0.2,durationSeconds/hikingSeconds(meters,ascentMeters,ascentMeters)));
   path.time=Math.round(path.time*pace);
   for(const step of path.instructions)step.time=Math.round(step.time*pace);
+}
+// The stretch of the line on which a day may end: between the days next to it.
+function daySpan(request,profile,day,name) {
+  const ends=[0,...nightsOf(request).map(p=>profile.along[p.lineIndex]),profile.length];
+  const span=[ends[day-1]+DAY_APART_METERS,ends[day+1]-DAY_APART_METERS];
+  if(!(span[1]>span[0]))throw new EditKept('day_order',name);
+  return span;
+}
+// The same route with another end for one day. The points stay in the order of the walk.
+function withNight(request,day,night) {
+  const old=request.points.indexOf(nightsOf(request)[day-1]),points=request.points.filter((_,i)=>i!==old);
+  const position=points.findIndex((p,i)=>i>0&&p.lineIndex>=night.lineIndex);
+  points.splice(position,0,{...night,kind:'night'});
+  // Which legs were free is only known to the app before a change by words.
+  return {...request,points,openLegs:[]};
 }
 const withoutPoint=(request,index)=>({...request,points:request.points.filter((_,i)=>i!==index)});
 // The way to a stop that is no longer wanted is free.

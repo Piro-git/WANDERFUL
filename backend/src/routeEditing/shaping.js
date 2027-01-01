@@ -138,10 +138,11 @@ export function openings({line,profile,points,goal,marks=null}) {
 // the walk stays, so a loop remains a loop instead of going out and back.
 export function shortcuts({line,profile,points,goal}) {
   const climb=climbs(line,profile),total=profile.length,step=Math.max(200,total/60),rows=[];
-  const inner=points.slice(1,-1).map((p,i)=>({index:i+1,along:profile.along[p.lineIndex],stop:p.kind==='stop'}));
+  const inner=points.slice(1,-1).map((p,i)=>({index:i+1,along:profile.along[p.lineIndex],stop:p.kind==='stop',night:p.kind==='night'}));
   for(let from=0;from<total;from+=step)for(let to=from+800;to<=total;to+=step) {
     const lost=inner.filter(p=>p.along>=from-1&&p.along<=to+1);
-    if(!lost.length)continue;
+    // The places to sleep stay. Only their owner moves them.
+    if(!lost.length||lost.some(p=>p.night))continue;
     const chord=distanceMeters(at(profile,from),at(profile,to));
     if(chord<300)continue;
     const length=(total-(to-from)+1.35*chord)/total,stops=lost.filter(p=>p.stop).length;

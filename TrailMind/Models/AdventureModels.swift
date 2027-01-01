@@ -1699,6 +1699,10 @@ enum IntentDebugFormatter {
 struct TrailRoute: Identifiable, Hashable {
     var hikingDayCount: Int? = nil
     var stageTowns: [StageTown] = []
+    /// Other places the days could end at, earlier or later on the way.
+    var stageOptions: [StageTown] = []
+    /// The last point of each day but the last, once somebody chose it.
+    var stageEnds: [Int] = []
     var hikingTripComparison: HikingTripComparison? = nil
     var mappedTrailLines: [MappedTrailLine] = []
     var routeStays: RouteStays? = nil
@@ -1846,6 +1850,8 @@ struct TrailRoute: Identifiable, Hashable {
         )
         result.hikingDayCount = hikingDayCount
         result.stageTowns = stageTowns
+        result.stageOptions = stageOptions
+        result.stageEnds = stageEnds
         result.hikingTripComparison = hikingTripComparison
         result.mappedTrailLines = mappedTrailLines
         result.routeStays = routeStays
@@ -1893,6 +1899,8 @@ struct TrailRoute: Identifiable, Hashable {
         )
         result.hikingDayCount = hikingDayCount
         result.stageTowns = stageTowns
+        result.stageOptions = stageOptions
+        result.stageEnds = stageEnds
         result.hikingTripComparison = hikingTripComparison
         result.mappedTrailLines = mappedTrailLines
         result.routeStays = routeStays
@@ -1946,6 +1954,8 @@ struct TrailRoute: Identifiable, Hashable {
         )
         result.hikingDayCount = hikingDayCount
         result.stageTowns = stageTowns
+        result.stageOptions = stageOptions
+        result.stageEnds = stageEnds
         result.hikingTripComparison = hikingTripComparison
         result.mappedTrailLines = mappedTrailLines
         result.routeStays = routeStays

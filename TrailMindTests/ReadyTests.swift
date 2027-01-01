@@ -96,6 +96,8 @@ final class ReadyTests: XCTestCase {
         XCTAssertEqual(words().day(date(10)), "Heute")
         XCTAssertEqual(words().day(date(10, day: 9)), "Morgen")
         XCTAssertEqual(words().day(date(10, day: 15)), "Samstag, 15. Mai")
+        XCTAssertEqual(words().shortDay(date(10, day: 15)), "Sa., 15.")
+        XCTAssertEqual(words(.english).shortDay(date(10, day: 15)), "Sat 15")
         XCTAssertEqual(words(.english).day(date(10, day: 15)), "Saturday, May 15")
     }
 
@@ -124,6 +126,10 @@ final class ReadyTests: XCTestCase {
         XCTAssertEqual(line(conditions(at: date(10), weather: nil, dark: date(21)), .off), "Wir sind vor der Dunkelheit zurück!")
         XCTAssertEqual(line(conditions(at: date(10), weather: nil), .off), "Was nehmen wir mit?")
         XCTAssertEqual(line(conditions(at: date(10), weather: day), packed: true), "Alles drin. Los geht’s!")
+        // One of several days ends somewhere new.
+        let early = conditions(at: date(8), weather: day), bright = conditions(at: date(10), weather: nil, dark: date(21))
+        XCTAssertEqual(words().line(isPacked: false, conditions: early, forecast: .ready, isOneOfSeveral: true), "Laut Vorhersage sind wir vor dem Regen da!")
+        XCTAssertEqual(words().line(isPacked: false, conditions: bright, forecast: .off, isOneOfSeveral: true), "Wir sind vor der Dunkelheit da!")
     }
 
     func testStatusNamesRainAndDaylight() {

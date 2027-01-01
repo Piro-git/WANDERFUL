@@ -23,8 +23,8 @@ final class RouteEditingTests: XCTestCase {
     }
 
     /// The same file is checked against the real service code in backend/test/routeEditing.test.js.
-    private func contract() throws -> Contract {
-        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/route-edit-contract.json")
+    private func contract(_ name: String = "route-edit-contract") throws -> Contract {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/\(name).json")
         let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let request = try XCTUnwrap(file["request"] as? NSDictionary)
         let line = try XCTUnwrap(request["line"] as? [[Double]]).map { GeoPoint(latitude: $0[1], longitude: $0[0], elevationMeters: $0[2]) }
@@ -182,12 +182,96 @@ final class RouteEditingTests: XCTestCase {
             XCTAssertEqual($0 as? RouteEditKept, RouteEditKept(refusal: .placeNotFound, detail: "Waldsee"))
         }
         for refusal in ["no_better_way", "woods_unknown", "words_unavailable", "not_understood", "stop_not_found", "place_not_found", "place_unclear",
-                        "place_too_far", "already_there", "too_many_points", "no_way_there", "no_connection", "point_off_paths"] {
+                        "place_too_far", "already_there", "too_many_points", "no_way_there", "no_connection", "point_off_paths", "day_order", "no_other_day_end"] {
             let value = try XCTUnwrap(RouteEditRefusal(rawValue: refusal))
             for language in AppLanguage.allCases {
                 XCTAssertFalse(RouteEditorWords(language: language).refusal(value, detail: nil, command: nil).isEmpty)
             }
         }
+    }
+
+    // MARK: Several days
+
+    /// 36 km in three days with one stop on the second one.
+    private func trek() throws -> TrailRoute {
+        let line = try contract("route-edit-days-contract").line, difficulty = RouteDifficulty.estimated(distanceKilometers: 36, elevationGainMeters: 0)
+        let provenance = RouteProvenance.routingEngineOutput(
+            provider: .openRouteService, strategy: .backend, activity: .hiking, routeType: .multiDay, distanceKilometers: 36, elevationGainMeters: 0,
+            elevationLossMeters: 0, durationHours: 9, difficulty: difficulty, path: line, routeInstructions: [], verifiedCharacteristics: nil)
+        var route = TrailRoute(
+            id: UUID(uuidString: "11111111-2222-4333-8444-666666666666")!, provenance: provenance, title: "Anfang – Ende", location: "Anfang", activity: .hiking,
+            distanceKilometers: 36, elevationGainMeters: 0, elevationLossMeters: 0, durationHours: 9, difficulty: difficulty, routeType: .multiDay,
+            summary: "", whyItMatches: "", highlights: [],
+            waypoints: [Waypoint(name: "Anfang", detail: "", distanceKilometers: 0, kind: .start, coordinate: line[0]),
+                        Waypoint(name: "Ende", detail: "", distanceKilometers: 36, kind: .finish, coordinate: line[120])],
+            days: [], safetyNotes: [], elevationProfile: line.compactMap(\.elevationMeters), path: line)
+        route.hikingDayCount = 3
+        route.stageEnds = [40, 80]
+        route.stageTowns = [(1, 11, "Talheim", 40), (2, 12, "Waldheim", 80)].map { day, id, name, index in
+            StageTown(day: day, id: "osm:node:\(id)", name: name, kind: .place,
+                      coordinate: .init(latitude: line[index].latitude, longitude: line[index].longitude), lodgings: 2, offsetMeters: 0, alongMeters: index * 300)
+        }
+        route.dynamicResearchStops = [castle(at: line[60])]
+        return route
+    }
+    /// The village the contract leads the first night to, 900 m beside the way.
+    private func village() throws -> DynamicResearchCoordinate {
+        let row = try XCTUnwrap((contract("route-edit-days-contract").request["points"] as? [[String: Any]])?[1])
+        return .init(latitude: try XCTUnwrap(row["latitude"] as? Double), longitude: try XCTUnwrap(row["longitude"] as? Double))
+    }
+
+    func testNightsArePointsThatStayBetweenTheOnesBesideThem() throws {
+        let route = try trek(), points = RouteEditDraft.points(of: route)
+        XCTAssertEqual(points.map(\.kind), [.start, .night, .stop, .night, .end])
+        XCTAssertEqual(points.map(\.name), ["Anfang", "Talheim", "Alte Burg", "Waldheim", "Ende"])
+        XCTAssertEqual(points.map(\.endsDay), [nil, 1, nil, 2, nil])
+
+        func moved(to index: Int) -> RouteEditDraft? {
+            let spot = route.path[index]
+            return RouteEditDraft.moving("night-1", to: .init(latitude: spot.latitude, longitude: spot.longitude), in: points, isLoop: false, path: route.path)
+        }
+        let later = try XCTUnwrap(moved(to: 70))
+        XCTAssertEqual(later.points.map(\.id), ["start", "osm:node:7", "night-1", "night-2", "end"], "It passes the stop, which now belongs to the first day.")
+        XCTAssertTrue(later.moved.isEmpty, "On the way itself nothing has to be led there.")
+        XCTAssertNil(later.points[2].name)
+        XCTAssertEqual(try XCTUnwrap(moved(to: 110)).points.first { $0.id == "night-1" }?.lineIndex, 76, "Never beyond the next night, and not closer than a kilometre.")
+
+        let beside = try XCTUnwrap(RouteEditDraft.moving("night-1", to: village(), in: points, isLoop: false, path: route.path))
+        XCTAssertEqual(beside.moved, ["night-1"])
+        XCTAssertEqual(beside.points[1].lineIndex, 37)
+    }
+
+    func testTheServiceGetsAndReturnsTheNights() throws {
+        let contract = try contract("route-edit-days-contract"), route = try trek()
+        let draft = try XCTUnwrap(RouteEditDraft.moving("night-1", to: village(), in: RouteEditDraft.points(of: route), isLoop: false, path: route.path))
+        let body = try BackendRouteEditClient.requestBody(route: route, points: draft.points, change: .points(draft), language: .german)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: body) as? NSDictionary, contract.request)
+
+        let result = try BackendRouteEditClient.read(contract.answer, original: route, sent: draft.points, now: .now), changed = result.route
+        XCTAssertTrue(changed.isVerifiedRoutedResult)
+        XCTAssertEqual(changed.routeType, .multiDay)
+        XCTAssertEqual(changed.hikingDayCount, 3)
+        XCTAssertEqual(result.points.map(\.name), ["Anfang", "Neudorf", "Alte Burg", "Waldheim", "Ende"])
+        XCTAssertEqual(changed.stageEnds, result.points.filter { $0.kind == .night }.map(\.lineIndex))
+        let stages = HikingStage.of(changed)
+        XCTAssertEqual(stages.map(\.town?.name), ["Neudorf", "Waldheim", nil])
+        XCTAssertEqual(stages[0].town?.stays?.map(\.name), ["Gasthof Linde"])
+        XCTAssertEqual(changed.stageOptions.map(\.name), ["Altdorf"])
+        XCTAssertTrue(RouteEditing.isOffered(for: changed))
+        XCTAssertTrue(changed.dayRoutes(language: .german).allSatisfy { RouteGuidanceEligibility(route: $0).isEligible })
+    }
+
+    func testWithoutNewsAboutVillagesTheKnownOnesStay() throws {
+        let contract = try contract("route-edit-days-contract"), route = try trek()
+        var answer = try XCTUnwrap(JSONSerialization.jsonObject(with: contract.answer) as? [String: Any])
+        answer["stageTowns"] = nil
+        func read() throws -> TrailRoute {
+            try BackendRouteEditClient.read(JSONSerialization.data(withJSONObject: answer), original: route, sent: RouteEditDraft.points(of: route), now: .now).route
+        }
+        XCTAssertEqual(HikingStage.of(try read()).map(\.town?.name), [nil, "Waldheim", nil])
+        // A tour must not lose a day on the way.
+        answer["points"] = (answer["points"] as? [[String: Any]])?.filter { $0["id"] as? String != "night-2" }
+        XCTAssertThrowsError(try read())
     }
 
     // MARK: The editor
@@ -262,8 +346,9 @@ final class RouteEditingTests: XCTestCase {
         XCTAssertEqual(model.remark?.kind, .failed(.unavailable), "Without a service the editor says so.")
     }
 
-    func testOnlyVerifiedOneDayRoutesAreOffered() throws {
+    func testOnlyVerifiedRoutesAreOfferedAlsoOverSeveralDays() throws {
         XCTAssertTrue(RouteEditing.isOffered(for: try loop()))
+        XCTAssertTrue(RouteEditing.isOffered(for: try trek()))
         XCTAssertFalse(RouteEditing.isOffered(for: TestRouteFixtures.legacyRoute))
     }
 
@@ -290,11 +375,11 @@ final class RouteEditingTests: XCTestCase {
         XCTAssertEqual(RouteLocalizedCopy(route: named, language: .german).headline, "Bastei")
         XCTAssertEqual(RouteLocalizedCopy(route: named, language: .german).reason, "3 Tage von Wehlen bis Schmilka, 1 Stopp")
         XCTAssertEqual(RouteLocalizedCopy(route: named, language: .english).reason, "3 days from Wehlen to Schmilka, 1 stop")
-        let stages = TripStageCopy.stages(of: trip)
+        let stages = HikingStage.of(trip)
         let copy = TripStageCopy(route: trip, stages: stages, language: .german)
         XCTAssertEqual(stages.map(copy.way), ["Wehlen bis Rathen", "Rathen bis Hohnstein", "Hohnstein bis Schmilka"])
         XCTAssertEqual(copy.dayEnds, "Tagesziele: Rathen und Hohnstein")
-        XCTAssertTrue(TripStageCopy.stages(of: try loop()).isEmpty)
+        XCTAssertTrue(HikingStage.of(try loop()).isEmpty)
         XCTAssertEqual(RouteLocalizedCopy.shortPlace("Königstein (Sächsische Schweiz)"), "Königstein")
         XCTAssertNil(RouteLocalizedCopy.shortPlace(nil))
     }

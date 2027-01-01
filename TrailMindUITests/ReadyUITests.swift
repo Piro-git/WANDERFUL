@@ -155,9 +155,10 @@ final class ReadyUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        let start = app.buttons["ready.start"]
+        // Before the day of the tour there are two buttons. The upper one covers the page.
+        let main = ["ready.done", "ready.start"].map { app.buttons[$0] }
         for _ in 0..<14 {
-            if element.exists, element.isHittable, element.frame.maxY < start.frame.minY { return true }
+            if element.exists, element.isHittable, main.allSatisfy({ !$0.exists || element.frame.maxY < $0.frame.minY }) { return true }
             let page = app.scrollViews.firstMatch
             page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 0.02, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
         }

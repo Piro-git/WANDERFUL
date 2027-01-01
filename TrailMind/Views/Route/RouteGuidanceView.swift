@@ -20,7 +20,11 @@ struct RouteGuidanceView: View {
     @State private var showOfflinePreparation = false
     @State private var connectivity = RouteGuidanceConnectivity()
 
-    init(route: TrailRoute, dependencies: RouteGuidanceDependencies) {
+    /// The tour this is one day of. Saving for offline use always keeps all of it.
+    private let tour: TrailRoute?
+
+    init(route: TrailRoute, of tour: TrailRoute? = nil, dependencies: RouteGuidanceDependencies) {
+        self.tour = tour
         _model = State(
             initialValue: RouteGuidanceModel(
                 route: route,
@@ -91,7 +95,7 @@ struct RouteGuidanceView: View {
             model.shutdown()
         }
         .sheet(isPresented: $showOfflinePreparation) {
-            RouteOfflinePreparationView(route: model.route, savedRoutes: appModel.savedRoutes)
+            RouteOfflinePreparationView(route: tour ?? model.route, savedRoutes: appModel.savedRoutes)
         }
         .alert("End Route Guidance?", isPresented: $showEndConfirmation) {
             Button("Keep Guiding", role: .cancel) {}

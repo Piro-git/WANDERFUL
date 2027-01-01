@@ -7,13 +7,16 @@ struct OutingStages: View {
     let outing: Outing
     let words: OutingWords
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppModel.self) private var appModel
     @State private var stages: [HikingStage] = []
+    @State private var dayEnd: DayEnd?
 
     var body: some View {
-        TripStages(route: route, stages: stages, language: words.language, fill: theme.panel, identifier: "outing.stage") {
+        TripStages(route: route, stages: stages, language: words.language, fill: theme.panel, nightFill: theme.inset, identifier: "outing.stage", onEnd: { dayEnd = DayEnd(day: $0) }) {
             words.numberedDay(day + $0, of: outing)
         }
-        .task(id: route.id) { stages = TripStageCopy.stages(of: route) }
+        .task(id: route.stagesID) { stages = HikingStage.of(route) }
+        .dayEndSheet($dayEnd, of: route) { route in Task { await appModel.updateSavedTour(route) } }
     }
 }
 

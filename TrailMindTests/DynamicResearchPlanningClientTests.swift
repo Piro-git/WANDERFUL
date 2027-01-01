@@ -105,6 +105,25 @@ final class DynamicResearchPlanningClientTests: XCTestCase {
         XCTAssertEqual(route.withPlanningMetadata(nil).stageTowns, route.stageTowns)
         XCTAssertEqual(HikingStage.plan(path: route.path, days: 2, towns: route.stageTowns).first?.town?.lodgings, 5)
 
+        // Places to sleep and other ends come along. What does not fit the way is left out.
+        func town(_ id: Int, _ name: String, lodgings: Int, along: Int, latitude: Double = 57.205) -> [String: Any] {
+            ["day": 1, "id": "osm:node:\(id)", "name": name, "kind": "place", "lodgings": lodgings, "offsetMeters": 0, "alongMeters": along,
+             "coordinate": ["latitude": latitude, "longitude": -4.69],
+             "stays": [["id": "osm:node:7\(id)", "name": "Fixture inn", "kind": "guest_house", "coordinate": ["latitude": 57.205, "longitude": -4.69],
+                        "website": "https://example.org", "phone": "+49 30 000000", "meters": 40] as [String: Any]]]
+        }
+        payload["stageTowns"] = ["days": 2, "snapshotAt": "2026-09-07T00:00:00Z", "towns": [town(42, "Fixture village", lodgings: 5, along: 820)],
+                                 "options": [town(43, "Fixture hamlet", lodgings: 0, along: 820), town(44, "Far away", lodgings: 1, along: 820, latitude: 58)]] as [String: Any]
+        envelope["route"] = payload
+        let served = try BackendDynamicResearchPlanningClient.validate(JSONSerialization.data(withJSONObject: envelope),
+            request: request, start: start, end: end, context: .unspecified,
+            now: WikidataPlanningFixture.now, requiresWebResearch: true).suggestion.route
+        XCTAssertEqual(served.stageTowns.first?.stays?.map(\.name), ["Fixture inn"])
+        XCTAssertEqual(served.stageTowns.first?.stays?.first?.website?.host(), "example.org")
+        XCTAssertEqual(served.stageOptions.map(\.name), ["Fixture hamlet"])
+        XCTAssertTrue(served.stageEnds.isEmpty)
+        XCTAssertEqual(served.withPlanningMetadata(nil).stageOptions, served.stageOptions)
+
         // Optional context: a malformed answer or another day count never costs the route.
         for broken in [["days": 3, "towns": [Any]()] as [String: Any], ["days": 2, "towns": [["day": 1]]]] {
             payload["stageTowns"] = broken

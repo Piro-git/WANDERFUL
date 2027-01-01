@@ -57,7 +57,7 @@ struct RouteEditorMap: View {
             .annotationTitles(selection == place.id ? .automatic : .hidden)
         }
         ForEach(markers) { point in
-            Annotation(point.kind == .stop ? point.name ?? "" : "", coordinate: point.coordinate.mapPoint, anchor: .center) {
+            Annotation(point.kind == .stop || point.kind == .night ? point.name ?? "" : "", coordinate: point.coordinate.mapPoint, anchor: .center) {
                 marker(point).opacity(touch.held == point.id ? 0.3 : 1).environment(theme).accessibilityHidden(true)
             }
         }
@@ -79,6 +79,7 @@ struct RouteEditorMap: View {
             case .start: BuddyMapMarker()
             case .stop: StopMapMarker(category: point.category ?? "", photo: photos[point.id], tint: isNew(point) ? theme.change : nil)
             case .via: OwnPointMarker(tint: isNew(point) ? theme.change : theme.selection)
+            case .night: NightMapMarker()
             case .end: StopMapMarker(category: WaypointKind.finish.rawValue, tint: theme.selection)
             }
         }
@@ -280,10 +281,10 @@ private struct RouteEditorTouchAreas: View {
         .stroke(theme.change, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [1, 9]))
         .allowsHitTesting(false)
         Group {
-            if model.points.first(where: { $0.id == held })?.kind == .start {
-                BuddyMapMarker(size: 54)
-            } else {
-                OwnPointMarker(tint: theme.change, size: 38)
+            switch model.points.first(where: { $0.id == held })?.kind {
+            case .start: BuddyMapMarker(size: 54)
+            case .night: NightMapMarker(size: 44)
+            default: OwnPointMarker(tint: theme.change, size: 38)
             }
         }
         .position(tip)

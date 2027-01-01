@@ -218,6 +218,88 @@ test('words become commands from a closed list and a place only from the sentenc
   await assert.rejects(unclear(validateRouteEdit(body({edit:{kind:'words',text:'über den Teich'}}))),{reason:'place_unclear',detail:'Teich'});
 });
 
+// Three days over 36 km with one stop. Nights at 12 and 24 km.
+const trek=trace([at(0,0),at(18000,0),at(36000,0)]);
+const trekBody=(overrides={})=>({...body(),routeType:'pointToPoint',line:trek.line,before:{distanceMeters:36000,ascentMeters:0},points:[
+  {...at(0,0),kind:'start',lineIndex:0,name:'Anfang'},{...at(12000,0),kind:'night',lineIndex:120,id:'night-1',name:'Talheim',town:'osm:node:11'},
+  {...at(18000,0),kind:'stop',lineIndex:180,id:'osm:node:7',name:'Alte Burg',category:'castle'},
+  {...at(24000,0),kind:'night',lineIndex:240,id:'night-2'},{...at(36000,0),kind:'end',lineIndex:360,name:'Ende'}],...overrides});
+const nights=result=>result.points.filter(p=>p.kind==='night').map(p=>[p.id??null,p.name??null,Math.round(lineProfile(result.path.points.coordinates).along[p.lineIndex]/1000)]);
+
+test('the nights of a longer hike are points of the route that only their owner moves',async()=>{
+  const request=validateRouteEdit(trekBody());
+  assert.deepEqual(request.points.map(p=>p.town),[undefined,'osm:node:11',undefined,undefined,undefined]);
+  const night=trekBody().points[1];
+  for(const points of [[...trekBody().points.slice(0,1),{...night,town:'x'},...trekBody().points.slice(2)],[trekBody().points[0],{...night,kind:'via'},trekBody().points[4]],
+    [trekBody().points[0],...Array.from({length:14},(_,i)=>({...at(i*100,0),kind:'night',lineIndex:i+1})),trekBody().points[4]]])
+    assert.throws(()=>validateRouteEdit(trekBody({points})),{code:'invalid_request'});
+  assert.throws(()=>validateRouteEdit(trekBody({activityType:'biking'})),{code:'invalid_request'});
+
+  const {fetchImpl,calls}=service(),asked=[];
+  const found={days:3,snapshotAt:'2026-12-24T11:00:00Z',towns:[],options:[]};
+  const edit=createRouteEditor({env,provider,fetchImpl,stageTowns:async input=>{asked.push(input);return found;}});
+  // A night dragged into a village beside the way: the way goes there, the other night and the stop stay.
+  request.points[1]={...request.points[1],...at(11000,900),moved:true,town:undefined};
+  const result=await edit(request);
+  assert.ok(near(calls[0].points,at(11000,900),1)&&near(calls[0].points,at(24000,0),1)&&calls[0].points.length<=25);
+  assert.deepEqual(nights(result).map(n=>n[2]),[11,24]);
+  assert.equal(result.path.instructions.filter(i=>i.sign===5).length,1);
+  assert.deepEqual(asked[0].ends,result.points.filter(p=>p.kind==='night').map((p,i)=>({day:i+1,lineIndex:p.lineIndex})));
+  assert.equal(asked[0].days,3);
+  assert.deepEqual(result.stageTowns,found);
+  // Without an answer about villages the nights stay where they are.
+  const alone=await createRouteEditor({env,provider,fetchImpl,stageTowns:async()=>{throw Error('offline');}})(validateRouteEdit(trekBody({edit:{kind:'reverse'}})));
+  assert.deepEqual(nights(alone),[['night-2',null,12],['night-1','Talheim',24]]);
+  assert.equal('stageTowns' in alone,false);
+});
+
+test('a way straight across never leaves out a night',async()=>{
+  const spots=[at(0,0),at(4000,0),at(2600,1300),at(0,2000),at(0,0)],line=trace(spots),length=lineProfile(line.line).length;
+  const points=spots.map((p,i)=>({...p,kind:i===0?'start':i===4?'end':i===1?'night':'stop',lineIndex:line.marks[i],...(i>0&&i<4?{id:'p'+i}:{})}));
+  const edit=createRouteEditor({env,provider,fetchImpl:service().fetchImpl});
+  const result=await edit(validateRouteEdit(body({line:line.line,points,edit:{kind:'shorter'},before:{distanceMeters:length,ascentMeters:200}})));
+  assert.deepEqual(result.points.map(p=>p.id),[undefined,'p1',undefined]);
+});
+
+test('a sentence moves the end of one day, and only between the days beside it',async()=>{
+  const input={text:'Tag 1 soll in Neudorf enden und Tag 2 kürzer',locale:'de',stops:['Alte Burg'],nights:['Talheim','']};
+  const said=[{kind:'day_end',stop:0,place:'Neudorf',day:1},{kind:'day_shorter',stop:0,place:'',day:2}];
+  assert.deepEqual(readWishes({wishes:said},input),[{kind:'day_end',day:1,name:'Neudorf'},{kind:'day_shorter',day:2}]);
+  assert.deepEqual(readWishes({wishes:[{...said[0],day:3},{...said[1],day:4}]},input),[]);
+  assert.deepEqual(readWishes({wishes:said},{...input,nights:[]}),[]);
+  const config={provider:'google',model:'gemini-3.8-flash',apiKey:'k'},sent=JSON.parse(buildWordsRequest(input,config).body);
+  assert.ok(sent.input.includes('"days":[{"number":1,"endsAt":"Talheim"},{"number":2},{"number":3}]'));
+  assert.ok(sent.response_format.schema.properties.wishes.items.properties.kind.enum.includes('day_end'));
+  const single=JSON.parse(buildWordsRequest({...input,nights:undefined},config).body);
+  assert.ok(!/day_end/.test(JSON.stringify(single)));
+
+  const places={Neudorf:at(9000,800),Hinterhof:at(30000,100),Talheim:at(13600,0)};
+  const resolvePlace=async({name})=>({state:'resolved',place:{id:'osm:node:5',name,category:'place',coordinate:places[name]}});
+  const options=[{day:1,id:'osm:node:21',name:'Früh',alongMeters:9600},{day:1,id:'osm:node:22',name:'Spät',alongMeters:14500},{day:2,id:'osm:node:23',name:'Davor',alongMeters:21600}];
+  const run=(wish,given={})=>createRouteEditor({env,provider,fetchImpl:service().fetchImpl,words:async()=>[wish],resolvePlace,
+    stageTowns:async({days})=>({days,snapshotAt:'2026-12-24T11:00:00Z',towns:[],options,...given})})(validateRouteEdit(trekBody({edit:{kind:'words',text:'x'}})));
+  const moved=await run({kind:'day_end',day:1,name:'Neudorf'});
+  assert.deepEqual(moved.applied,['day_end']);
+  assert.equal(nights(moved)[0][1],'Neudorf');
+  assert.ok(distanceMeters(moved.points[1],places.Neudorf)<1&&moved.points[1].town==='osm:node:5');
+  // A village with this name next to the day wins over one far away, and over a house with its name.
+  const search=async()=>[{id:'osm:node:31',name:'Neudorf',kind:'place',coordinate:at(10000,7000)},{id:'osm:node:32',name:'Bad Neudorf',kind:'place',coordinate:at(10000,300)},
+    {id:'osm:node:33',name:'Neudorf Inn',kind:'lodging',coordinate:at(10000,50)}];
+  const found=await createRouteEditor({env,provider,fetchImpl:service().fetchImpl,words:async()=>[{kind:'day_end',day:1,name:'Neudorf'}],findDayEnds:search})(
+    validateRouteEdit(trekBody({edit:{kind:'words',text:'x'}})));
+  assert.deepEqual([found.points[1].name,found.points[1].town],['Bad Neudorf','osm:node:32']);
+  // On the way already: the line stays.
+  const near2=await run({kind:'day_end',day:1,name:'Talheim'});
+  assert.ok(Math.abs(near2.path.distance-36000)<30&&nights(near2)[0][2]===14);
+  await assert.rejects(run({kind:'day_end',day:1,name:'Hinterhof'}),{reason:'day_order',detail:'Hinterhof'});
+  // Day 2 from 12 to 24 km: it starts at the later village or ends at the earlier one.
+  const shorter=await run({kind:'day_shorter',day:2});
+  assert.deepEqual(nights(shorter).map(n=>n.slice(1)),[['Talheim',12],['Davor',22]]);
+  assert.deepEqual(nights(await run({kind:'day_longer',day:2}))[0].slice(1),['Früh',10]);
+  await assert.rejects(run({kind:'day_shorter',day:3}),{reason:'no_other_day_end'});
+  await assert.rejects(run({kind:'day_shorter',day:1},{options:[]}),{reason:'no_other_day_end'});
+});
+
 test('the endpoint authorizes, limits, tells the story of the changed route and keeps quiet in the log',async()=>{
   const lines=[],{fetchImpl}=service(),authorizer=createDevelopmentRouteAuthorizer();
   const options={env,provider,fetchImpl,authorizer,logger:{info:line=>lines.push(line)},editLimiter:new InMemoryRouteRateLimiter({maxCost:5})};
@@ -246,4 +328,24 @@ test('the app and this service agree on one request and its answer',async()=>{
   if(process.env.UPDATE_ROUTE_EDIT_CONTRACT==='1')writeFileSync(file,JSON.stringify({request:contract.request,answer})+'\n');
   else assert.deepEqual(answer,contract.answer);
   assert.deepEqual(answer.points.map(p=>p.kind),['start','via','stop','end']);
+});
+
+test('the app and this service agree on a night that is moved to a village beside the way',async()=>{
+  const file=new URL('../../TrailMindTests/Fixtures/route-edit-days-contract.json',import.meta.url),update=process.env.UPDATE_ROUTE_EDIT_CONTRACT==='1';
+  const six=v=>Math.round(v*1e6)/1e6,spot=p=>({latitude:six(p.latitude),longitude:six(p.longitude)}),way=trace([at(0,0),at(18000,0),at(36000,0)],300);
+  const village=(day,id,name,x,y,rest={})=>({day,id:'osm:node:'+id,name,kind:'place',coordinate:spot(at(x,y)),lodgings:2,offsetMeters:0,alongMeters:x,...rest});
+  const stay={id:'osm:node:41',name:'Gasthof Linde',kind:'guest_house',coordinate:spot(at(11000,950)),website:'https://example.org/linde',phone:'+49 30 000000',meters:50};
+  const contract=update?{request:{schemaVersion:1,locale:'de',activityType:'hiking',routeType:'pointToPoint',
+    line:way.line.map(([x,y,z])=>[six(x),six(y),Math.round(z*10)/10]),points:[
+      {...spot(at(0,0)),kind:'start',lineIndex:0,name:'Anfang'},{...spot(at(11000,900)),kind:'night',lineIndex:37,id:'night-1',moved:true},
+      {...spot(at(18000,0)),kind:'stop',lineIndex:60,id:'osm:node:7',name:'Alte Burg',category:'castle'},
+      {...spot(at(24000,0)),kind:'night',lineIndex:80,id:'night-2',name:'Waldheim',town:'osm:node:12'},{...spot(at(36000,0)),kind:'end',lineIndex:120,name:'Ende'}],
+    edit:{kind:'points'},before:{distanceMeters:36000,ascentMeters:0,durationSeconds:32400}}}:JSON.parse(readFileSync(file,'utf8'));
+  const stageTowns=async({days})=>({days,snapshotAt:'2026-12-24T11:00:00Z',towns:[village(1,13,'Neudorf',11000,900,{stays:[stay]}),village(2,12,'Waldheim',24000,0)],
+    options:[village(1,14,'Altdorf',9000,0,{lodgings:0})]});
+  const {surroundings,...route}=await createRouteEditor({env,provider,fetchImpl:service().fetchImpl,stageTowns})(validateRouteEdit(contract.request));
+  const answer=JSON.parse(JSON.stringify({schemaVersion:1,state:'edited',...route}));
+  if(update)writeFileSync(file,JSON.stringify({request:contract.request,answer})+'\n');
+  else assert.deepEqual(answer,contract.answer);
+  assert.deepEqual(answer.points.map(p=>p.kind),['start','night','stop','night','end']);
 });

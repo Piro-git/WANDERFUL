@@ -82,6 +82,22 @@ struct StopMapMarker: View {
     }
 }
 
+/// Where one day of a tour ends and the next one starts.
+struct NightMapMarker: View {
+    var size: CGFloat = 34
+    @Environment(TrailTheme.self) private var theme
+
+    var body: some View {
+        Image(systemName: "moon.stars.fill")
+            .font(.system(size: size * 0.44, weight: .bold))
+            .foregroundStyle(theme.onToken)
+            .frame(width: size, height: size)
+            .background(theme.token, in: Circle())
+            .overlay { Circle().strokeBorder(.white, lineWidth: 2.5) }
+            .shadow(color: .black.opacity(0.22), radius: 4, y: 2)
+    }
+}
+
 /// Buddy runs once along the route that was just chosen, with a yellow trail behind.
 struct BuddyRun: View {
     let points: [CGPoint]

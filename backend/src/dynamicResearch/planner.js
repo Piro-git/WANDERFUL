@@ -952,7 +952,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
       now()+PLANNING_TIME.responseReserveMs+1500>=deadlineAt)return {};
     reserve('toolCalls');
     try {
-      const stageTowns=await perform(signal=>deps.stageTowns({coordinates,days:trip.days},{signal}),'evidence',4000);
+      const stageTowns=await perform(signal=>deps.stageTowns({coordinates,days:trip.days},{signal}),'evidence',6500);
       return stageTowns?{stageTowns}:{};
     } catch {return {};}
   };
@@ -988,7 +988,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     return {forestShare:forest,waterShare:water};
   };
   const stretchesOf=around=>showsTrailHighlights(request)&&around?.stretches?.length?{stretches:around.stretches}:{};
-  const publicVariants=(primary,items)=>{
+  const publicVariants=(primary,items,towns=[])=>{
     if(!items.length)return null;
     const labels=variantLabels(primary.statistics,items.map(i=>i.measured.statistics),request.intent.targetDistanceKm);
     return {labels:labels.primary,alternatives:items.map((item,i)=>{
@@ -998,7 +998,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         stopVisits:(m.stopVisits??[]).filter(v=>item.stops.some(p=>p.id===v.placeId)),
         places:item.stops.map(place=>{const {routingTargets,...access}=place.access??{};
           return {...structuredClone(place),...(place.access?{access}:{}),photo:completedMedia.get(place.id)?.photo??null};}),
-        localConditions:item.localConditions,wishCoverage:publicWishCoverage(item.coverage),
+        localConditions:item.localConditions,wishCoverage:publicWishCoverage(item.coverage),...towns[i],
         limitations:[...(m.limitations??[]),variantReviewLimitation(m.geometryProvider)],...(typeof m.explanation==='string'?{explanation:m.explanation}:{})};
     })};
   };
@@ -1746,12 +1746,13 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
                   ? (input,options)=>{reserve('searches');return deps.search(input,options);} : null
               }) : null;
               const townsRun=stageTownsFor(measured);
+              const variantTowns=multiDay?variantRun?.then(items=>Promise.all(items.map(i=>stageTownsFor(i.measured)))).catch(()=>[]):null;
               const mediaResult=await media.promise;
               if(mediaResult.error)throw mediaResult.error;
               const sourcedPlaces=mediaResult.value;
               const options=variantRun?await variantRun:null;
               await readHighlights(measured,selected);
-              const variants=options?publicVariants(measured,options):null;
+              const variants=options?publicVariants(measured,options,await variantTowns??[]):null;
               active();
               const refreshed=measured.path?.points?.coordinates?conditionsForRoute(measured.path.points.coordinates,selected):localConditions;
               if(refreshed.blockingNoticeIds.length)fail('active_official_restriction');

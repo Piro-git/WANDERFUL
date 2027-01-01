@@ -76,10 +76,11 @@ struct PlanFlowView: View {
                         closerStart: success.closerStart,
                         onPlanFrom: planFromCloserStart,
                         onStartOver: startOver,
-                        onOpenRoute: { openedRoute = $0 },
+                        onOpenRoute: take,
                         onLeave: leaveResults,
                         onEditRequest: { session.resume(prompt: planner.prompt) },
                         onAdjust: editClient == nil ? nil : { adjusting = $0 },
+                        onDaysChange: { planner.replaceRoute(of: $0.id, with: $1) },
                         outing: targetOuting,
                         onTake: takeIntoOuting
                     )
@@ -223,6 +224,13 @@ struct PlanFlowView: View {
         guard outing.dayCount > 1 else { return outing.title }
         let words = OutingWords(language: languageController.language)
         return "\(outing.title): " + (target.isWholeTrip ? words.allDays(of: outing) : words.numberedDay(target.day, of: outing))
+    }
+
+    /// Taking a tour keeps it: it is among the saved ones from now on, also after the app was closed.
+    private func take(_ opened: OpenedRouteSuggestion) {
+        openedRoute = opened
+        let route = opened.suggestion.route
+        Task { await appModel.keep(route, start: planner.plannedStartAt) }
     }
 
     /// The chosen tour goes straight to its day, and the outing opens.

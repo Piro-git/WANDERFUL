@@ -707,6 +707,9 @@ nonisolated private struct PersistedRoute: Codable {
     let dynamicResearchStops: [DynamicResearchStop]?
     let hikingDayCount: Int?
     let stageTowns: [StageTown]?
+    /// Optional additive fields: other day ends on offer, and the ones that were chosen.
+    let stageOptions: [StageTown]?
+    let stageEnds: [Int]?
     let mappedTrailLines: [MappedTrailLine]?
     let routeStays: RouteStays?
     let dynamicResearchExplanation: String?
@@ -750,6 +753,8 @@ nonisolated private struct PersistedRoute: Codable {
         verifiedCharacteristics = route.verifiedCharacteristics.map(PersistedVerifiedCharacteristics.init)
         hikingDayCount = route.hikingDayCount
         stageTowns = route.stageTowns.isEmpty ? nil : route.stageTowns
+        stageOptions = route.stageOptions.isEmpty ? nil : route.stageOptions
+        stageEnds = route.stageEnds.isEmpty ? nil : route.stageEnds
         mappedTrailLines = route.mappedTrailLines.isEmpty ? nil : route.mappedTrailLines
         routeStays = route.routeStays
         localConditions = route.localConditions
@@ -823,7 +828,9 @@ nonisolated private struct PersistedRoute: Codable {
             if route.activity == .hiking {
                 if route.routeType == .multiDay, let hikingDayCount, (2...30).contains(hikingDayCount) {
                     route.hikingDayCount = hikingDayCount
-                    route.stageTowns = StageTown.checked(stageTowns ?? [], days: hikingDayCount, path: route.path)
+                    route.stageEnds = stageEnds ?? []
+                    route.stageTowns = StageTown.checked(stageTowns ?? [], days: hikingDayCount, path: route.path, chosen: !route.stageEnds.isEmpty)
+                    route.stageOptions = StageTown.checkedOptions(stageOptions ?? [], days: hikingDayCount, path: route.path)
                 }
                 route.mappedTrailLines = MappedTrailLine.checked(mappedTrailLines ?? [], now: .now)
             }

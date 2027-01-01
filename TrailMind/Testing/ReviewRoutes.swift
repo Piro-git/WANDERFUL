@@ -28,9 +28,9 @@ enum ReviewRoutes {
         guard let loop = routes.first, let first = loop.path.first else { return nil }
         let path = Array(loop.path.prefix(loop.path.count * 4 / 5))
         guard let last = path.last else { return nil }
-        let distance = loop.distanceKilometers * 0.8
+        let distance = loop.distanceKilometers * 0.8, type: TrailRouteType = days > 1 ? .multiDay : .pointToPoint
         let provenance = RouteProvenance.routingEngineOutput(
-            provider: .openRouteService, strategy: .backend, activity: .hiking, routeType: .pointToPoint, distanceKilometers: distance,
+            provider: .openRouteService, strategy: .backend, activity: .hiking, routeType: type, distanceKilometers: distance,
             elevationGainMeters: loop.elevationGainMeters, elevationLossMeters: loop.elevationLossMeters, durationHours: loop.durationHours,
             difficulty: loop.difficulty, path: path, routeInstructions: [], verifiedCharacteristics: nil)
         func place(_ name: String, _ kilometers: Double, _ kind: WaypointKind, _ point: GeoPoint) -> Waypoint {
@@ -39,18 +39,39 @@ enum ReviewRoutes {
         var route = TrailRoute(
             id: UUID(uuidString: "88888888-8888-4888-8888-88888888889\(days % 10)")!, provenance: provenance, title: "Wehlen – Schmilka", location: "Wehlen",
             activity: .hiking, distanceKilometers: distance, elevationGainMeters: loop.elevationGainMeters, elevationLossMeters: loop.elevationLossMeters,
-            durationHours: loop.durationHours, difficulty: loop.difficulty, routeType: .pointToPoint, summary: "Example", whyItMatches: "Example",
+            durationHours: loop.durationHours, difficulty: loop.difficulty, routeType: type, summary: "Example", whyItMatches: "Example",
             highlights: [], waypoints: [place("Wehlen", 0, .start, first), place("Schmilka", distance, .finish, last)], days: [], safetyNotes: [],
             elevationProfile: path.compactMap(\.elevationMeters), path: path)
         guard days > 1 else { return route }
         route.hikingDayCount = days
         let names = ["Rathen", "Hohnstein", "Bad Schandau", "Königstein"]
-        route.stageTowns = (1..<days).map { day in
-            let point = path[path.count * day / days]
-            return StageTown(day: day, id: "osm:node:\(987_500 + day)", name: names[(day - 1) % names.count], kind: .place,
-                             coordinate: .init(latitude: point.latitude, longitude: point.longitude), lodgings: 4, offsetMeters: 60)
+        let along = HikingStage.distances(on: path), others = ["Altendorf", "Porschdorf"]
+        func town(_ day: Int, _ name: String, id: Int, at index: Int, lodgings: Int) -> StageTown {
+            let point = path[index]
+            let kinds: [(String, StageStay.Kind)] = [("Example guest house", .guestHouse), ("Example hostel", .hostel), ("Example campsite", .campsite)]
+            let stays = kinds.prefix(lodgings).enumerated().map { number, item in
+                StageStay(id: "osm:node:\(id * 10 + number)", name: item.0, kind: item.1,
+                          coordinate: .init(latitude: point.latitude + 0.001, longitude: point.longitude),
+                          website: number == 0 ? URL(string: "https://example.org") : nil, phone: number == 0 ? "+49 30 000000" : nil, meters: 110 + number * 260)
+            }
+            return StageTown(day: day, id: "osm:node:\(id)", name: name, kind: .place, coordinate: .init(latitude: point.latitude, longitude: point.longitude),
+                             lodgings: lodgings, offsetMeters: 60, alongMeters: Int(along[index]), stays: stays)
+        }
+        for day in 1..<days {
+            let even = path.count * day / days, step = path.count / (days * 4)
+            route.stageTowns.append(town(day, names[(day - 1) % names.count], id: 987_500 + day, at: even, lodgings: 3))
+            route.stageOptions.append(town(day, others[0], id: 987_600 + day * 10, at: even - step, lodgings: 0))
+            route.stageOptions.append(town(day, others[1], id: 987_601 + day * 10, at: even + step, lodgings: 1))
         }
         return route
+    }
+
+    /// Days nobody has looked up yet, as in plans from before.
+    static var unsearchedTrip: TrailRoute? {
+        var trip = oneWay(days: 3)
+        trip?.stageTowns = []
+        trip?.stageOptions = []
+        return trip
     }
 
     private static func route(_ item: File.Route, index: Int) -> TrailRoute {

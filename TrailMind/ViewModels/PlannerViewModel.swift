@@ -857,11 +857,15 @@ final class PlannerViewModel {
 
     /// A route changed by hand takes the place of the proposal it came from. What was
     /// said about the old way does not belong to it any more, so it gets its own card.
+    /// The same way with other days stays the proposal it was.
     func replaceRoute(of suggestionID: UUID, with route: TrailRoute) {
         guard case let .suggestionsReady(success) = state,
               let index = success.suggestions.firstIndex(where: { $0.id == suggestionID || $0.route.id == route.id }) else { return }
         var suggestions = success.suggestions
-        suggestions[index] = RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? "")
+        let old = suggestions[index]
+        suggestions[index] = old.route.path == route.path
+            ? RouteSuggestion(id: old.id, route: route, explanation: old.explanation, debugMetadata: old.debugMetadata)
+            : RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? "")
         state = .suggestionsReady(PlanningSuccess(
             originalPrompt: success.originalPrompt, suggestions: suggestions, notice: success.notice, researchContext: success.researchContext,
             understanding: success.understanding, startNote: success.startNote, closerStart: success.closerStart))

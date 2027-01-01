@@ -6,6 +6,8 @@ struct RouteComparisonMap: View {
     let routes: [TrailRoute]
     @Binding var selectedID: UUID?
     let photos: [String: UIImage]
+    /// The days of the chosen route. A moon stands where each one but the last ends.
+    var stages: [HikingStage] = []
     /// Height the panel covers. When it changes, the routes are fitted into the free part again.
     var covered: CGFloat = 0
 
@@ -36,6 +38,12 @@ struct RouteComparisonMap: View {
                     ForEach(RouteMapStop.stops(on: selected)) { stop in
                         Annotation(stop.name, coordinate: stop.coordinate.mapPoint, anchor: .center) {
                             StopMapMarker(category: category(stop.id, in: selected), photo: photos[stop.id]).environment(theme)
+                        }
+                    }
+                    ForEach(stages.dropLast().filter { selected.path.indices.contains($0.range.upperBound) }) { stage in
+                        let end = selected.path[stage.range.upperBound]
+                        Annotation(RouteLocalizedCopy.shortPlace(stage.town?.name) ?? "", coordinate: .init(latitude: end.latitude, longitude: end.longitude), anchor: .center) {
+                            NightMapMarker(size: 30).environment(theme)
                         }
                     }
                     if selected.routeType != .loop, let end = points.last {

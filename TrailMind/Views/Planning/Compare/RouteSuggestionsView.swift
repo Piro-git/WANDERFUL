@@ -21,6 +21,8 @@ struct RouteSuggestionsView: View {
     var onLeave: (() -> Void)?
     var onEditRequest: (() -> Void)?
     var onAdjust: ((RouteSuggestion) -> Void)?
+    /// Another end for one of its days. The way itself stays.
+    var onDaysChange: ((RouteSuggestion, TrailRoute) -> Void)?
     /// The outing these routes were planned for. Taking one puts it there.
     var outing: Outing?
     var onTake: ((RouteSuggestion) -> Void)?
@@ -32,6 +34,7 @@ struct RouteSuggestionsView: View {
     @State private var panelHeight: CGFloat = 380
     /// The days of the tours over several days, by route.
     @State private var stages: [UUID: [HikingStage]] = [:]
+    @State private var dayEnd: DayEnd?
     private let researchPresentations: [UUID: ResearchRoutePresentation]
 
     init(
@@ -48,6 +51,7 @@ struct RouteSuggestionsView: View {
         onLeave: (() -> Void)? = nil,
         onEditRequest: (() -> Void)? = nil,
         onAdjust: ((RouteSuggestion) -> Void)? = nil,
+        onDaysChange: ((RouteSuggestion, TrailRoute) -> Void)? = nil,
         outing: Outing? = nil,
         onTake: ((RouteSuggestion) -> Void)? = nil,
         startsOpen: Bool = false
@@ -65,6 +69,7 @@ struct RouteSuggestionsView: View {
         self.onLeave = onLeave
         self.onEditRequest = onEditRequest
         self.onAdjust = onAdjust
+        self.onDaysChange = onDaysChange
         self.outing = outing
         self.onTake = onTake
         researchPresentations = ResearchPresentationProjector.routePresentations(suggestions: suggestions, context: researchContext)
@@ -100,9 +105,9 @@ struct RouteSuggestionsView: View {
         } message: {
             Text("Check your internet connection and try again. If the problem continues, reopen Wanderful.")
         }
-        .task(id: selected?.id) {
-            if let route = selected?.route, stages[route.id] == nil { stages[route.id] = TripStageCopy.stages(of: route) }
-            await loadPhotos()
+        .task(id: selected?.id) { await loadPhotos() }
+        .task(id: selected?.route.stagesID) {
+            if let route = selected?.route { stages[route.id] = HikingStage.of(route) }
         }
         // A changed route comes back as a new proposal in the same place. It stays chosen.
         .onChange(of: suggestions) { old, new in
@@ -111,12 +116,15 @@ struct RouteSuggestionsView: View {
             if let index = old.firstIndex(where: { $0.id == selectedID }) { selectedID = new[index].id }
         }
         .sensoryFeedback(.selection, trigger: selectedID)
+        .dayEndSheet($dayEnd, of: selected?.route, onChange: { route in
+            if let selected { onDaysChange?(selected, route) }
+        }, onMap: onAdjust.map { adjust in { if let selected { adjust(selected) } } })
     }
 
     // MARK: Map and bar
 
     private func map(bottom: CGFloat) -> some View {
-        RouteComparisonMap(routes: suggestions.map(\.route), selectedID: $selectedID, photos: stopPhotos, covered: bottom)
+        RouteComparisonMap(routes: suggestions.map(\.route), selectedID: $selectedID, photos: stopPhotos, stages: selected.flatMap { stages[$0.route.id] } ?? [], covered: bottom)
             .safeAreaPadding(.top, 62)
             .safeAreaPadding(.bottom, bottom)
             .ignoresSafeArea()
@@ -178,7 +186,7 @@ struct RouteSuggestionsView: View {
     private var largeTextPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                RouteComparisonMap(routes: suggestions.map(\.route), selectedID: $selectedID, photos: stopPhotos)
+                RouteComparisonMap(routes: suggestions.map(\.route), selectedID: $selectedID, photos: stopPhotos, stages: selected.flatMap { stages[$0.route.id] } ?? [])
                     .frame(height: 260)
                 VStack(alignment: .leading, spacing: 20) {
                     requestPill
@@ -475,7 +483,7 @@ struct RouteSuggestionsView: View {
                 .font(.wanderfulScreenTitle)
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            TripStages(route: route, stages: stages, language: languageController.language, fill: theme.inset, identifier: "planning.stage") {
+            TripStages(route: route, stages: stages, language: languageController.language, fill: theme.inset, nightFill: theme.panel, identifier: "planning.stage", onEnd: { dayEnd = DayEnd(day: $0) }) {
                 text("Day \($0 + 1)", "Tag \($0 + 1)")
             }
         }

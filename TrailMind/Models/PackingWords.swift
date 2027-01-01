@@ -12,8 +12,20 @@ nonisolated struct PackingWords {
     let waterLitres: Double
     /// The traveller set the amount.
     var ownWater = false
+    /// On a tour of several days: which day the conditions belong to, and how long it is.
+    var day: Day?
+
+    struct Day: Equatable {
+        let number: Int
+        let distanceKM: Double
+    }
 
     private func text(_ english: String, _ german: String) -> String { words.text(english, german) }
+    /// "Tag 2: Regen ab Kilometer 9"
+    private func onDay(_ reason: String) -> String {
+        guard let day else { return reason }
+        return text("day \(day.number): ", "Tag \(day.number): ") + reason
+    }
 
     func name(_ item: PreparationItem, locale: Locale) -> String {
         switch item.id {
@@ -58,7 +70,7 @@ nonisolated struct PackingWords {
         case "footwear": return climbMeters >= 100 ? text("\(climbMeters) m of climbing", "\(climbMeters) m Anstieg") : text("\(words.number(distanceKM)) km to walk", "\(words.number(distanceKM)) km Weg")
         case "layers": return jacketReason
         case "sun":
-            if let high = conditions?.highC, conditions?.buddyWeather == .hot { return text("up to \(high) °C", "bis zu \(high) °C") }
+            if let high = conditions?.highC, conditions?.buddyWeather == .hot { return onDay(text("up to \(high) °C", "bis zu \(high) °C")) }
             return text("even when it is cloudy", "auch wenn es bewölkt ist")
         case "water": return ownWater ? text("your own amount", "deine Menge") : text("estimate for ", "Richtwert für ") + words.roughly(hours: durationHours)
         case "treatment": return text("if you refill on the way", "falls du unterwegs nachfüllst")
@@ -69,7 +81,8 @@ nonisolated struct PackingWords {
         case "light":
             guard let conditions, let dark = conditions.dark else { return text("in case it gets late", "falls es später wird") }
             return conditions.arrivesInTheDark
-                ? text("back at \(words.time(conditions.end)), dark from \(words.time(dark))", "zurück um \(words.time(conditions.end)), dunkel ab \(words.time(dark))")
+                ? day == nil ? text("back at \(words.time(conditions.end)), dark from \(words.time(dark))", "zurück um \(words.time(conditions.end)), dunkel ab \(words.time(dark))")
+                    : onDay(text("there at \(words.time(conditions.end)), dark from \(words.time(dark))", "da um \(words.time(conditions.end)), dunkel ab \(words.time(dark))"))
                 : text("in case it gets late, dark from \(words.time(dark))", "falls es später wird, dunkel ab \(words.time(dark))")
         case "aid": return text("with your own medication", "mit deinen Medikamenten")
         case "shelter": return text("keeps you warm in an emergency", "hält im Notfall warm")
@@ -88,12 +101,12 @@ nonisolated struct PackingWords {
 
     private var jacketReason: String {
         guard let conditions else { return text("for breaks and changing weather", "für Pausen und Wetterwechsel") }
-        if case let .wet(_, _, kind) = conditions.sky, let kilometer = conditions.rainFromKilometer(distanceKM: distanceKM) {
-            return rain(from: kilometer, kind: kind)
+        if case let .wet(_, _, kind) = conditions.sky, let kilometer = conditions.rainFromKilometer(distanceKM: day?.distanceKM ?? distanceKM) {
+            return onDay(rain(from: kilometer, kind: kind))
         }
-        if let low = conditions.lowC, conditions.buddyWeather == .cold { return text("only \(low) °C", "nur \(low) °C") }
-        if let gust = conditions.gustKmh, Double(gust) >= RouteWeatherOutlook.gustyKmh { return text("gusts up to \(gust) km/h", "Böen bis \(gust) km/h") }
-        if case .showers = conditions.sky { return text("a shower is possible", "ein Schauer ist möglich") }
+        if let low = conditions.lowC, conditions.buddyWeather == .cold { return onDay(text("only \(low) °C", "nur \(low) °C")) }
+        if let gust = conditions.gustKmh, Double(gust) >= RouteWeatherOutlook.gustyKmh { return onDay(text("gusts up to \(gust) km/h", "Böen bis \(gust) km/h")) }
+        if case .showers = conditions.sky { return onDay(text("a shower is possible", "ein Schauer ist möglich")) }
         return text("for breaks and changing weather", "für Pausen und Wetterwechsel")
     }
 

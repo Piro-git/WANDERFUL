@@ -252,7 +252,7 @@ struct PlanSheetView: View {
                     .accessibilityIdentifier(PlanningAccessibilityID.promptInput)
             }
             .font(.system(.title3, design: .rounded, weight: .semibold))
-            .frame(minHeight: isTyping ? 76 : 118)
+            .frame(minHeight: isTyping ? 76 : dynamicTypeSize.isAccessibilitySize ? 230 : 118)
             .padding(12)
             .background(theme.inset, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
             // Below the text, so nothing moves away from under the words while they are written.

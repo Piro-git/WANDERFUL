@@ -22,13 +22,17 @@ struct PlanKindPicker: View {
                 Button { session.choose(shape) } label: {
                     let inside = isLarge ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 3))
                     inside {
-                        Image(systemName: Self.symbol(for: shape)).font(.body.weight(.bold)).frame(height: 22).accessibilityHidden(true)
+                        Image(systemName: Self.symbol(for: shape))
+                            .font(.body.weight(.bold))
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                            .frame(height: isLarge ? nil : 22)
+                            .accessibilityHidden(true)
                         Text(name(shape))
                             .font(.system(.subheadline, design: .rounded, weight: .bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, isLarge ? 16 : 6)
                     .frame(maxWidth: .infinity, minHeight: 58)
                 }
                 .buttonStyle(LipTileStyle(isOn: isOn, cornerRadius: 20))

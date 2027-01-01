@@ -159,7 +159,9 @@ final class OutingUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        // The tab bar floats over the page and takes the taps on what lies below it.
+        let bar = app.tabBars.firstMatch, edge = bar.exists ? bar.frame.minY : app.frame.maxY
+        for _ in 0..<8 where !(element.exists && element.isHittable && element.frame.maxY < edge) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(element.exists && element.isHittable)
     }
 

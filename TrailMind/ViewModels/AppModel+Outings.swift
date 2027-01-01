@@ -18,6 +18,23 @@ extension AppModel {
         return outings.outing(with: route.id)?.id == outing
     }
 
+    /// Writes a changed tour where it is already saved, and passes it on to friends.
+    func updateSavedTour(_ route: TrailRoute) async {
+        guard savedRoutes.isSaved(route) else { return }
+        await savedRoutes.updateSaved(route)
+        sharedOutings?.routeAdjusted(route.id)
+    }
+
+    /// Saves a tour that was taken. Taken again after a change, it replaces the saved one, whose date stays.
+    func keep(_ route: TrailRoute, start: Date?) async {
+        await savedRoutes.loadIfNeeded()
+        let saved = savedRoute(route.id)
+        guard saved?.path != route.path || saved?.stagesID != route.stagesID else { return }
+        var route = route
+        route.plannedStartAt = saved?.plannedStartAt ?? route.plannedStartAt ?? start
+        if saved == nil { await savedRoutes.save(route) } else { await updateSavedTour(route) }
+    }
+
     /// A route that is no longer saved leaves its outing as well.
     func removeSaved(_ id: UUID) async {
         await savedRoutes.remove(routeID: id)

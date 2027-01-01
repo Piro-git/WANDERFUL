@@ -177,7 +177,7 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         // The screen before the start asks for the forecast behind the same gate.
         let ready = try String(contentsOf: repository.appendingPathComponent("TrailMind/Views/Preparation/ReadyView.swift"), encoding: .utf8)
         XCTAssertTrue(ready.contains("showsWeather: Bool = TrailMindBackendConfiguration.routeWeatherEnabled(),"))
-        XCTAssertTrue(ready.contains("guard showsWeather, !isSpread, let start"))
+        XCTAssertTrue(ready.contains("private var requests: [ReadyWeather.Request?] {\n        guard showsWeather, !isSpread else { return [nil] }"))
         let security = try String(contentsOf: repository.appendingPathComponent("TrailMind/Services/AppAttestService.swift"), encoding: .utf8)
         // WeatherKit runs on the device: the gate is the signed flag alone.
         XCTAssertTrue(security.contains("configuration(bundle: bundle)?.routeWeatherAvailable == true"))

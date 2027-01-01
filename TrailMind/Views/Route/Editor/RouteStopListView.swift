@@ -18,15 +18,15 @@ struct RouteStopListView: View {
             List {
                 Section {
                     if let start = points.first { row(start) }
-                    ForEach(model.innerPoints) { point in
+                    ForEach(model.wayPoints) { point in
                         row(point)
-                            .deleteDisabled(model.isWorking)
-                            .moveDisabled(model.isWorking)
+                            .deleteDisabled(model.isWorking || point.kind == .night)
+                            .moveDisabled(model.isWorking || point.kind == .night)
                             .accessibilityIdentifier("editor.list.\(point.id)")
                     }
                     .onDelete { offsets in
-                        guard let index = offsets.first, model.innerPoints.indices.contains(index) else { return }
-                        model.remove(model.innerPoints[index].id)
+                        guard let index = offsets.first, model.wayPoints.indices.contains(index) else { return }
+                        model.remove(model.wayPoints[index].id)
                     }
                     .onMove { from, to in
                         guard let index = from.first else { return }
@@ -66,8 +66,10 @@ struct RouteStopListView: View {
     @ViewBuilder private var footer: some View {
         if model.isWorking {
             HStack(spacing: 8) { ProgressView(); Text(words.searching) }.font(.subheadline)
-        } else if let remark = model.remark, let says = words.remark(remark) {
+        } else if let remark = model.remark, let says = words.remark(remark, overDays: !model.stages.isEmpty) {
             Text(says).font(.subheadline.weight(.medium)).foregroundStyle(remark.isGood ? theme.meadowText : theme.changeText)
+        } else if !model.stages.isEmpty {
+            Text(text("A moon stands where a day ends. Tap it on the map to choose another place.", "Ein Mond steht dort, wo ein Tag endet. Tipp ihn auf der Karte an, um einen anderen Ort zu wählen."))
         } else if model.innerPoints.isEmpty {
             Text(text("No stops yet. Hold the map to set a point.", "Noch keine Stopps. Halte die Karte gedrückt, um einen Punkt zu setzen."))
         }
@@ -81,6 +83,7 @@ struct RouteStopListView: View {
                 case .end: StopMapMarker(category: WaypointKind.finish.rawValue, size: 32)
                 case .stop: StopMapMarker(category: point.category ?? "", photo: photos[point.id], size: 32)
                 case .via: OwnPointMarker(tint: theme.selection)
+                case .night: NightMapMarker(size: 32)
                 }
             }
             .frame(width: 42, height: 42)
@@ -97,6 +100,8 @@ struct RouteStopListView: View {
         case .start: text("Start", "Start")
         case .end: text("Finish", "Ziel")
         case .stop, .via: words.position(RouteGeometry.kilometers(to: point.lineIndex, on: model.route.path))
+        case .night: text("End of day \(point.endsDay ?? 1)", "Ende von Tag \(point.endsDay ?? 1)") + ", "
+            + words.position(RouteGeometry.kilometers(to: point.lineIndex, on: model.route.path))
         }
     }
 

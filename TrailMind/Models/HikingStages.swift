@@ -12,7 +12,46 @@ struct HikingStage: Identifiable, Hashable {
     let nearbyStay: String?
     var town: StageTown? = nil
 
-    static func plan(path: [GeoPoint], days: Int, stays: [RouteStays.Candidate] = [], towns: [StageTown] = []) -> [Self] {
+    /// The days of a finished route. Empty for a tour of one day.
+    static func of(_ route: TrailRoute) -> [Self] {
+        guard let days = route.hikingDayCount, days > 1 else { return [] }
+        let stages = plan(path: route.path, days: days, stays: route.routeStays?.isStale() == false ? (route.routeStays?.candidates ?? []) : [],
+                          towns: route.stageTowns, ends: route.stageEnds)
+        // Every small bump of the line counts here. The days share the climb the route is shown with.
+        let bumps = stages.reduce(0) { $0 + ($1.ascent ?? 0) }
+        guard bumps > 0, route.elevationGainMeters > 0 else { return stages }
+        return stages.map { stage in
+            Self(id: stage.id, range: stage.range, kilometers: stage.kilometers, finishKilometers: stage.finishKilometers,
+                 ascent: stage.ascent.map { Int((Double($0) * Double(route.elevationGainMeters) / Double(bumps)).rounded()) },
+                 nearbyStay: stage.nearbyStay, town: stage.town)
+        }
+    }
+
+    /// Metres walked up to each point of a path.
+    static func distances(on path: [GeoPoint]) -> [Double] {
+        var total = 0.0, previous: CLLocation?
+        return path.map { point in
+            let location = CLLocation(latitude: point.latitude, longitude: point.longitude)
+            total += previous.map { location.distance(from: $0) } ?? 0
+            previous = location
+            return total
+        }
+    }
+
+    static func index(at meters: Double, in distances: [Double]) -> Int {
+        let next = distances.firstIndex { $0 >= meters } ?? distances.count - 1
+        return next > 0 && meters - distances[next - 1] < distances[next] - meters ? next - 1 : next
+    }
+
+    /// Ends that run along the path with a real day between them.
+    private static func areValid(_ ends: [Int], days: Int, distance: [Double]) -> Bool {
+        ends.count == days - 1 && zip([0] + ends, ends + [distance.count - 1]).allSatisfy { from, to in
+            from < to && to < distance.count && distance[to] - distance[from] >= 100
+        }
+    }
+
+    /// `ends` are the ends somebody chose. Without them every day takes an even share of the effort.
+    static func plan(path: [GeoPoint], days: Int, stays: [RouteStays.Candidate] = [], towns: [StageTown] = [], ends: [Int] = []) -> [Self] {
         guard MultiDayPromptReading.dayRange.contains(days), path.count > days,
               path.count <= 20_000, path.allSatisfy({ abs($0.latitude) <= 90 && abs($0.longitude) <= 180 }) else { return [] }
         let locations = path.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) }
@@ -29,6 +68,14 @@ struct HikingStage: Identifiable, Hashable {
         let last = path.count - 1
         let unit = effort[last] / Double(days)
         guard distance[last] >= Double(days) * 100, unit.isFinite else { return [] }
+        if areValid(ends, days: days, distance: distance) {
+            return zip([0] + ends, ends + [last]).enumerated().map { index, span in
+                Self(id: index + 1, range: span.0...span.1, kilometers: (distance[span.1] - distance[span.0]) / 1000,
+                     finishKilometers: distance[span.1] / 1000,
+                     ascent: hasElevation ? Int((climb[span.1] - climb[span.0]).rounded()) : nil,
+                     nearbyStay: nil, town: index < days - 1 ? towns.first { $0.day == index + 1 } : nil)
+            }
+        }
         let options = stays.filter { $0.nameKnown && ($0.category == .hut || $0.category == .campsite) }
             .map { ($0, CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude)) }
         var used = Set<String>(), result = [Self](), start = 0
@@ -46,6 +93,8 @@ struct HikingStage: Identifiable, Hashable {
                     for i in (start + 1)...(last - (days - day)) {
                         if effort[i] > target + unit * 0.4 { break }
                         guard abs(effort[i] - target) <= unit * 0.4, distance[i] - distance[start] >= 100 else { continue }
+                        // A way can pass a village twice. The plan says which time it means.
+                        if let along = mapped.alongMeters, abs(distance[i] - Double(along)) > 600 + distance[i] * 0.01 { continue }
                         let meters = locations[i].distance(from: place)
                         if meters <= Double(mapped.offsetMeters) + 300, meters < best { best = meters; end = i; town = mapped }
                     }
@@ -74,33 +123,6 @@ struct HikingStage: Identifiable, Hashable {
             start = end
         }
         return result
-    }
-}
-
-/// A mapped village, or a lodging where no village is mapped, at which a day can
-/// end. The lodgings are counted on the map, never checked for free beds.
-nonisolated struct StageTown: Codable, Hashable, Sendable {
-    enum Kind: String, Codable, Sendable { case place, lodging }
-    static let maximumOffsetMeters = 1500.0
-    let day: Int
-    let id: String
-    let name: String
-    let kind: Kind
-    let coordinate: DynamicResearchCoordinate
-    let lodgings: Int
-    let offsetMeters: Int
-
-    /// Optional context: anything unexpected falls back to the even split.
-    static func checked(_ towns: [Self], days: Int, path: [GeoPoint]) -> [Self] {
-        guard (2...14).contains(days), towns.count < days, Set(towns.map(\.day)).count == towns.count,
-              Set(towns.map(\.id)).count == towns.count, (2...20_000).contains(path.count) else { return [] }
-        return towns.filter { town in
-            (1..<days).contains(town.day) && town.coordinate.isValid && (1...1000).contains(town.lodgings)
-                && PlanningEvidenceDate.validLabel(town.name, maximum: 180)
-                && town.id.range(of: "^osm:(node|way|relation):[1-9][0-9]*$", options: .regularExpression) != nil
-                && (0...Int(maximumOffsetMeters)).contains(town.offsetMeters)
-                && RouteStays.distanceToPath(town.coordinate, path: path) <= maximumOffsetMeters + 20
-        }.sorted { $0.day < $1.day }
     }
 }
 

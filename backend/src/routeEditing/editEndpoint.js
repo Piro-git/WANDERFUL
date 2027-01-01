@@ -6,6 +6,7 @@ import {boundsFor} from '../dynamicResearch/localConditions.js';
 import {geoapifyPlaceSource} from '../dynamicResearch/geoapifyPlaces.js';
 import {distanceMeters,selfHostedPlaceSource} from '../dynamicResearch/places.js';
 import {createPlaceSources} from '../dynamicResearch/placeSources.js';
+import {createDayEndSearch,createStageTownLookup} from '../dynamicResearch/stageTowns.js';
 import {authorizeRouteRequest,createDefaultRouteAuthorizer} from '../routing/routeAuthorization.js';
 import {RouteError,routeError,routeErrorResult} from '../routing/routeErrors.js';
 import {InMemoryRouteRateLimiter} from '../routing/routeRateLimiter.js';
@@ -47,7 +48,9 @@ export function createRouteEditEndpoint(options={}) {
       if(!limiter.consume({key:authorization.rateLimitKey,cost}).allowed)
         throw routeError('routing_rate_limited',{statusCode:429,message:'Too many route changes. Please try again later.'});
       edit??=createRouteEditor({env,provider:options.provider,fetchImpl,
-        words:createWordReader({env,fetchImpl,logger}),resolvePlace:placeResolver({env,fetchImpl})});
+        words:createWordReader({env,fetchImpl,logger}),resolvePlace:placeResolver({env,fetchImpl}),
+        ...(env.DYNAMIC_RESEARCH_USER_AGENT?{stageTowns:createStageTownLookup({fetchImpl,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT}),
+          findDayEnds:createDayEndSearch({fetchImpl,userAgent:env.DYNAMIC_RESEARCH_USER_AGENT})}:{})});
       describe??=createEditDescription({env,fetchImpl});
       const timeout=AbortSignal.timeout(DEADLINE_MS),signal=context.signal?AbortSignal.any([context.signal,timeout]):timeout;
       let result;
