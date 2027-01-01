@@ -309,3 +309,17 @@ test('an oversized variant payload is dropped so the reviewed primary route is s
   assert.equal(result.statusCode,200);assert.equal(result.payload.route.alternatives,undefined);assert.equal(result.payload.route.labels,undefined);
   assert.deepEqual(result.payload.route.places.map(p=>p.id),ids([P1,P2]));assert.equal(completed.acceptedCount,1);
 });
+
+test('a hiking variant spends its extra stop on a missing wish before another viewpoint',()=>{
+  const falls=place(5,47.012,11.02,'waterfall');
+  const registry=[P1,P2,P3,P4,falls];
+  const extra=(understanding,primaryCoverage)=>variantCandidates({request:{...loopRequest,understanding},primaryCoverage,selected:[P1],registered:registry,
+    accessChecked:new Set(registry.map(p=>p.id))}).find(c=>c.kind==='more_stops').stops.find(p=>p.id!==P1.id).id;
+  const wishKinds=['viewpoint','waterfall','peak'];
+  assert.equal(extra({wishKinds,requiredWishKinds:['peak']}),P4.id);
+  assert.equal(extra({wishKinds:['viewpoint','waterfall']}),falls.id);
+  assert.equal(extra({wishKinds,requiredWishKinds:['peak']},{items:[{id:'kind:peak',status:'on_route'}]}),falls.id);
+  assert.equal(extra({wishKinds,mustVisitPlaces:[P2.name]}),P2.id);
+  falls.access={state:'excluded'};
+  assert.notEqual(extra({wishKinds:['viewpoint','waterfall']}),falls.id);
+});

@@ -202,3 +202,17 @@ test('category order does not turn an identical prefetched query into another lo
  const result=await planDynamicResearch(req,{search:async()=>{searches++;return places;},interact:async()=>++turn===1?{steps:[call('same','search_places',{radiusMeters:3000,kinds:['waterfall','viewpoint','lake']})]}:routing(),route:async()=>accepted},{limits:{...DYNAMIC_LIMITS,searches:1}});
  assert.equal(searches,1);assert.equal(result.counts.searches,1);
 });
+
+test('hiking reserves search and pair-table space for requirements and distinct requested highlights',()=>{
+ const understanding={wishKinds:['viewpoint','peak','hut','castle','cave','lake','waterfall'],requiredWishKinds:['waterfall'],mustVisitPlaces:['Named Ridge']};
+ const hike={...request,understanding};
+ assert.deepEqual(initialPlaceSearch(hike).kinds,['castle','cave','hut','peak','viewpoint','waterfall']);
+ const cluster=Array.from({length:15},(_,i)=>({...places[0],id:`osm:node:${i+1}`,name:`View ${i}`}));
+ const extra=(id,name,category,access)=>({...places[0],id,name,category,access});
+ const registry=[...cluster,extra('a','Closed','waterfall',{state:'excluded'}),extra('b','Falls','waterfall'),
+   extra('c','Named Ridge','peak'),extra('d','Lake','lake')];
+ const ids=req=>spatialSelectionHints(req,registry).candidates.map(p=>p.placeId);
+ assert.deepEqual(ids(hike).slice(0,4),['c','b',cluster[0].id,'d']);
+ assert.ok(!ids(hike).includes('a'));
+ assert.deepEqual(ids({...hike,intent:{...hike.intent,activityType:'biking'}}),cluster.slice(0,12).map(p=>p.id));
+});

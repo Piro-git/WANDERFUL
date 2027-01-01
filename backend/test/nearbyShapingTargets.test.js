@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assessNearbyTargets,buildNearbyAccessQuery,NEARBY_ACCESS_LIMITS} from '../src/dynamicResearch/access.js';
 import {circuitShapingPlaces} from '../src/dynamicResearch/circuitRouting.js';
-import {planDynamicResearch} from '../src/dynamicResearch/planner.js';
+import {DYNAMIC_LIMITS,planDynamicResearch} from '../src/dynamicResearch/planner.js';
 import {distanceMeters} from '../src/dynamicResearch/places.js';
 
 // Synthetic summit: a single OSM node that belongs to no path, with documented
@@ -167,4 +167,28 @@ test('bike rides ask Overpass for ways that permit bicycles', () => {
   const bike=buildNearbyAccessQuery([place],{activityType:'biking'});
   assert.match(bike,/\[~"\^\(bicycle\|access\)\$"/);
   assert.ok(!bike.includes('foot'));
+});
+
+test('only a weak one-way hike looks up nearby junctions, after the first measurement',async()=>{
+  const {createDynamicCircuitRouter}=await import('../src/dynamicResearch/circuitRouting.js');
+  const end={latitude:51.83,longitude:10.6};
+  const hike={...request,end,intent:{...request.intent,routeType:'pointToPoint'}};
+  for(const scenario of ['clean','repeat','lookup failure','no spare call']) {
+    const {seen,deps:d}=deps({nearby:({places})=>{
+      if(scenario==='lookup failure')throw new Error('unavailable');
+      return assessNearbyTargets(places,payload,{now});
+    }});
+    d.routeCandidates=createDynamicCircuitRouter({route:async input=>{
+      const measured=await d.route(input);
+      measured.path.points.coordinates.splice(-1,1,[end.longitude,end.latitude]);
+      measured.metrics={backtrackingRatio:seen.routed.length===1&&scenario!=='clean'?0.32:0.03};
+      return measured;
+    }});
+    const result=await planDynamicResearch(hike,d,scenario==='no spare call'?{limits:{...DYNAMIC_LIMITS,routes:3}}:{});
+    assert.equal(result.accepted,true,scenario);
+    assert.deepEqual(seen.routed[0],[summit.id]);
+    assert.equal(seen.nearby,['repeat','lookup failure'].includes(scenario)?1:0,scenario);
+    assert.equal(seen.routed.length,scenario==='repeat'?2:1,scenario);
+    assert.deepEqual(result.places.map(p=>p.id),[summit.id]);
+  }
 });
