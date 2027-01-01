@@ -1,5 +1,7 @@
 import {mappedAccessModelContext} from './modelAccessView.js';
-import {circuitShapingPlaces} from './circuitRouting.js';
+import {prefersTrailWays} from './routing.js';
+import {applyForestEstimate,detourStops,hikingProfile,improvesHike,withShapingEvidence} from './hikingQuality.js';
+import {CIRCUIT_LIMITS,circuitShapingPlaces} from './circuitRouting.js';
 import {PLANNING_TIME,reservedTimeForPhase} from './planningTime.js';
 import {safeInteractionMetrics} from '../llmPlanning/adapters/interactionMetrics.js';
 import {PlanningCallLimitError} from './callBudget.js';
@@ -167,13 +169,13 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
     diagnosticRoute={source,reasonCode,statistics:measured.statistics,
       targetDistanceMeters:request.intent.targetDistanceKm*1000,revisionBlockedBy};
   };
-  const perform=async(fn,phase=phaseFor[diagnosticStage])=>{
+  const perform=async(fn,phase=phaseFor[diagnosticStage],maximumMs=Infinity)=>{
     active();
     // The application fallback has no review or current-information step ahead of
     // it, so it may use the time those steps had reserved.
     const reserveMs=fallbackActive?reservedTimeForPhase('quality',limits.deadlineMs,{reviewPending:false,currentInformationPending:false})
       :reservedTimeForPhase(phase,limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
-    const capAt=now()+(deps.phaseMaximumMs?.[phase]??Infinity);
+    const capAt=now()+Math.min(maximumMs,deps.phaseMaximumMs?.[phase]??Infinity);
     const phaseDeadline=Math.min(deadlineAt-reserveMs,capAt);
     const phaseExpiry={privatePlannerReason:phase==='web'&&capAt<deadlineAt-reserveMs?'web_phase_cap':'finalization_reserve',
       ...(phase==='web'?{privatePlannerStage:'planner_web'}:{})};
@@ -459,6 +461,62 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
         limitations:[...evaluation.limitations,'Current-source research covered an earlier route option. Added areas or stops have not been checked.'].slice(0,6)};
     }
     return evaluation;
+  };
+  // Optional, once per plan, after repairing wishes and before review. Reserve
+  // room for the reviewer and a correction even when a provider stalls.
+  let hikingChecked=false;
+  const checkHike=async(original,selected,reserveCandidate,onCandidate)=>{
+    const keep={measured:original,forestShare:null};
+    if(hikingChecked||deps.callBudget||!deps.forestLookup||request.intent.activityType!=='hiking'||
+      !prefersTrailWays(request)||!original.path?.points?.coordinates||accessUnavailable||deps.accessSourceState?.()==='unavailable')return keep;
+    hikingChecked=true;
+    const forestRequested=[...(request.preferences?.desiredFeatures??[]),...(request.understanding?.wishes??[])]
+      .some(w=>/^(forest|wald)$/i.test(String(w).trim()));
+    const reserveMs=reservedTimeForPhase('route',limits.deadlineMs,{reviewPending:typeof deps.reviewPlan==='function',currentInformationPending});
+    const until=Math.min(now()+9000,deadlineAt-reserveMs-3000);
+    const spareLookup=(held=0)=>counts.toolCalls+2+held<limits.toolCalls&&counts.accessChecks+held<limits.accessChecks;
+    const run=fn=>perform(fn,'route',until-now());
+    const before=hikingProfile(original,request);
+    const tryDetour=async()=>{
+      if(!before?.weak||limits.routes-counts.routes<=CIRCUIT_LIMITS.reservedRouteCalls||
+        selected.length>=CIRCUIT_LIMITS.intermediatePoints||until-now()<3000||!deps.route||
+        (forestRequested&&!spareLookup()))return null;
+      const carried=carryApproaches(selected,original);
+      const propose=registered=>detourStops({registered,selected:selected.map(p=>carried.get(p.id)??p),
+        request,measured:original,weak:before.weak,attempted:candidateKeys,excluded:failedPlaces});
+      let candidate=propose([...places.values()].filter(p=>!failedPlaces.has(p.id)));
+      if(!candidate&&deps.nearbyAccess&&spareLookup(forestRequested?1:0)
+        &&reserveBackground('accessChecks')) {
+        const {latitude,longitude}=before.weak.coordinate;
+        const coordinate={latitude:Number(latitude.toFixed(4)),longitude:Number(longitude.toFixed(4))};
+        const found=await run(signal=>deps.nearbyAccess({places:[{id:'quality',coordinate}],activityType:'hiking'},{signal}));
+        candidate=propose([{access:found.find(p=>p.placeId==='quality')}]);
+      }
+      if(!candidate||until-now()<1500||!reserveCandidate(candidate.stops))return null;
+      candidateKeys.add(candidate.key);
+      let result;
+      try{result=await run(signal=>deps.route({request,places:candidate.stops},{signal}));}
+      finally{onCandidate(candidate.stops,result);}
+      const path=result?.path?.points?.coordinates;
+      if(!result?.accepted||!path||!Array.isArray(result.stopVisits)||
+        !candidate.stops.every(p=>result.stopVisits.some(v=>v.placeId===p.id&&v.targetReached))||
+        !containsBounds(conditionSnapshot.area,boundsFor(path.map(([longitude,latitude])=>({longitude,latitude})))))return null;
+      const localConditions=conditionsForRoute(path,selected);
+      if(localConditions.blockingNoticeIds.length)return null;
+      const trial=withShapingEvidence(original,{...result,localConditions},candidate.junction);
+      return preservesOnRouteWishes(wishCoverageFor(selected,original),wishCoverageFor(selected,trial))?trial:null;
+    };
+    let trial=null,forest=null;
+    try{trial=await tryDetour();}catch{active();}
+    if(forestRequested&&until-now()>=1000&&spareLookup()&&reserveBackground('accessChecks')) {
+      const paths=trial?[original.path,trial.path]:[original.path];
+      try {
+        const shares=await run(signal=>deps.forestLookup(paths,{signal}));
+        if(Array.isArray(shares)&&shares.length===paths.length&&shares.every(s=>Number.isFinite(s)&&s>=0&&s<=1))forest=shares;
+      } catch{active();}
+    }
+    const better=trial&&improvesHike(before,hikingProfile(trial,request),original,trial,forestRequested,forest);
+    return {measured:better?trial:original,forestShare:forest?.[better?1:0]||null};
   };
   // Up to two measured variants from the same researched registry, after the
   // primary route passed every check. Each uses a reserved route attempt, the same
@@ -1032,6 +1090,8 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
             }
             if(measured.accepted) {
               lastRouteFailure=null;
+              const hike=await checkHike(measured,selected,reserveCandidate,onCandidate);
+              measured=hike.measured;
               // Deterministic wish check on the final measured geometry.
               const coverage=wishCoverageFor(selected,measured);
               at('planner_route_evidence',call.name);
@@ -1128,6 +1188,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               // reword it; any failure, timeout or doubt keeps the application text.
               const guideFacts=buildGuideFacts({request,coverage,path:measured.path,statistics:measured.statistics,selectedPlaces:sourcedPlaces,
                 places:[...places.values()],localConditions:refreshed,placeEvidence});
+              applyForestEstimate(guideFacts,hike.forestShare);
               let narration=null;
               if(guideFacts&&typeof deps.narrateGuide==='function'&&!deps.callBudget&&deadlineAt-now()>GUIDE_LIMITS.narrationReserveMs) {
                 at('planner_guide_story',call.name);
@@ -1147,7 +1208,7 @@ export async function planDynamicResearch(request,deps,{signal,limits=DYNAMIC_LI
               }
               const told=guideFacts?routeGuide(guideFacts,narration):null;
               return {...measured,routeId,places:sourcedPlaces,localConditions:refreshed,...(routeStays?{routeStays}:{}),
-                ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,guide:told?.guide??null})}:{}),
+                ...(typeof deps.reviewPlan==='function'?{qualityReview:publicQualityReview(qualityReview,{statistics:measured.statistics,coverage,request,forestShare:hike.forestShare,guide:told?.guide??null})}:{}),
                 ...(told?{guide:told.guide}:{}),
                 wishCoverage:publicWishCoverage(coverage),
                 ...publicWeb(finalWeb),

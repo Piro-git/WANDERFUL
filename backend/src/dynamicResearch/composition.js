@@ -4,6 +4,7 @@ import {createSourceDocumentLookup} from './sourceDocuments.js';
 import {createGeminiQualityReview} from './quality.js';
 import {createGeminiGuideNarrator} from './guideStory.js';
 import {createAccessLookup,createNearbyAccessLookup,createOverpassCache} from './access.js';
+import {createForestLookup} from './forestAreas.js';
 import {createConditionLookup} from './conditionSources.js';
 import {createGeminiWebResearch} from './webResearch.js';
 import {createPlaceSources} from './placeSources.js';
@@ -137,6 +138,7 @@ export function createDynamicDependencies({callBudget,env,fetchImpl:requestFetch
     nearbyAccess:createNearbyAccessLookup({fetchImpl,userAgent,cache:overpassCache}),
     accessSourceState:()=>accessOutage?'unavailable':'available',
     conditions:createConditionLookup({fetchImpl,userAgent}),
+    ...(interactivePlanning?{forestLookup:createForestLookup({fetchImpl,userAgent})}:{}),
     reviewPlan:createGeminiQualityReview({apiKey:config.apiKey,model:config.model,fetchImpl,logger}),
     // Optional rewording of the guide story; off unless explicitly enabled. Every
     // narration is checked against the fact pack, and the application text stays the fallback.
