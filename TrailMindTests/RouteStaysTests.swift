@@ -29,6 +29,15 @@ final class RouteStaysTests: XCTestCase {
         XCTAssertLessThan(RouteStays.distanceToPath(fixture.evidence.candidates[0].coordinate, path: fixture.path), 112)
         XCTAssertThrowsError(try fixture.evidence.validate(path: [.init(latitude: 48, longitude: 10), .init(latitude: 48, longitude: 10.02)], now: now))
     }
+    func testNearbyMappedHutCanShiftAStageBreak() throws {
+        let stay = try XCTUnwrap(fixture().evidence.candidates.first)
+        let path = (0...16).map { GeoPoint(latitude: 47.001, longitude: 10 + Double($0) * 0.001) }
+        let stages = HikingStage.plan(path: path, days: 2, stays: [stay])
+        XCTAssertEqual(stages.first?.nearbyStay, stay.name)
+        XCTAssertGreaterThan(stages.first?.range.upperBound ?? 0, 8)
+        XCTAssertNil(stages.last?.nearbyStay)
+    }
+
     func testDateLineAndSparseSegmentEndpoints() {
         let offset = RouteStays.distanceToPath(.init(latitude: 0.001, longitude: 180), path: [
             .init(latitude: 0, longitude: 179.99), .init(latitude: 0, longitude: -179.99)])

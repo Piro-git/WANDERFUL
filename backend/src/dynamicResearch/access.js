@@ -64,6 +64,52 @@ export function impliedTrailWay(tags={},activityType) {
   const value=tags.foot??tags.access;
   return value===undefined||allowed.has(value);
 }
+// Optional display geometry from the same validated snapshot as the access check.
+// Missing nodes split a way. Never draw a straight connection across missing data.
+export function collectTrailLines(parsed,lines,activityType) {
+  if(!lines||activityType!=='hiking')return;
+  for(const way of parsed.ways) {
+    if(lines.size>=120)break;
+    if(!impliedTrailWay(way.tags,activityType)||way.tags?.['disused:highway'])continue;
+    let points=[],start=0;
+    const flush=()=>{
+      if(points.length>=2&&lines.size<120) {
+        const id=way.id+'.'+start;
+        lines.set(id,{id,version:way.version,snapshotAt:new Date(parsed.snapshot).toISOString(),points});
+      }
+      points=[];
+    };
+    for(const [index,id] of way.nodes.entries()) {
+      const node=parsed.records.get('osm:node:'+id);
+      if(!node||!validCoordinate({latitude:node.lat,longitude:node.lon})||node.tags?.barrier||
+         node.tags?.['foot:conditional']||node.tags?.['access:conditional']||permission(node.tags,'hiking')==='excluded') {
+        flush();continue;
+      }
+      if(!points.length)start=index;
+      points.push([node.lon,node.lat]);
+      if(points.length===100){flush();start=index;points=[[node.lon,node.lat]];}
+    }
+    flush();
+  }
+}
+
+// Send only lines near the selected route. This is a partial map layer,
+// independent of the router's path and access validation.
+export function nearbyTrailLines(lines,path) {
+  if(!Array.isArray(path)||path.length<2)return [];
+  const samples=path.filter((_,i)=>i%Math.ceil(path.length/100)===0);
+  samples.push(path.at(-1));
+  const result=[];
+  let remaining=800;
+  for(const line of lines.values()) {
+    if(line.points.length>remaining||!line.points.some(([lon,lat])=>samples.some(([x,y])=>
+      Math.abs(y-lat)<0.01&&distanceMeters({latitude:y,longitude:x},{latitude:lat,longitude:lon})<=800)))continue;
+    result.push(line);remaining-=line.points.length;
+    if(result.length>=48||remaining<2)break;
+  }
+  return result;
+}
+
 function documentedJunctions({records,ways},evidence,activityType) {
   const blockedNode=id=>{const n=records.get(`osm:node:${id}`);return n&&
     (permission(n.tags,activityType)==='excluded'||(n.tags?.barrier&&permission(n.tags,activityType)!=='documented'));};
@@ -90,9 +136,10 @@ function documentedJunctions({records,ways},evidence,activityType) {
       evidence:[{...evidence(n),coordinate},...trails.slice(0,2).map(w=>({...evidence(w),highway:w.tags.highway}))]}];
   });
 }
-export function assessAccess(places,payload,{activityType='hiking',now=Date.now()}={}) {
+export function assessAccess(places,payload,{activityType='hiking',now=Date.now(),trailLines}={}) {
   buildAccessQuery(places);
   const parsed=accessRecords(payload,now,ACCESS_LIMITS.elements),{records,ways}=parsed;
+  collectTrailLines(parsed,trailLines,activityType);
   const evidence=evidenceOf(parsed,now,activityType);
   // Reuse the already fetched topology for loop shaping targets.
   const junctions=documentedJunctions(parsed,evidence,activityType);
@@ -206,34 +253,35 @@ function spreadTargets(place,junctions) {
     for(const list of sectors)if(list[round]&&out.length<NEARBY_ACCESS_LIMITS.targets)out.push(list[round].j);
   return out;
 }
-export function assessNearbyTargets(places,payload,{activityType='hiking',now=Date.now()}={}) {
+export function assessNearbyTargets(places,payload,{activityType='hiking',now=Date.now(),trailLines}={}) {
   buildNearbyAccessQuery(places,{activityType});
   const parsed=accessRecords(payload,now,NEARBY_ACCESS_LIMITS.elements);
+  collectTrailLines(parsed,trailLines,activityType);
   const junctions=documentedJunctions(parsed,evidenceOf(parsed,now,activityType),activityType);
   // Marked so loop shaping can keep a plain attempt when only such hints exist.
   return places.map(place=>({placeId:place.id,routingTargets:spreadTargets(place,junctions).map(t=>({...t,origin:'nearby_paths'}))}));
 }
 export function createNearbyAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
-  return async({places,activityType},{signal}={})=>{
+  return async({places,activityType},{signal,trailLines}={})=>{
     const query=buildNearbyAccessQuery(places,{activityType});
     return cachedAssessment(query,{cache,now,
       read:()=>fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
         init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
         deadlineMs:NEARBY_ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:NEARBY_ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
         setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout}),
-      assess:(payload,at)=>assessNearbyTargets(places,payload,{activityType,now:at})});
+      assess:(payload,at)=>assessNearbyTargets(places,payload,{activityType,now:at,trailLines})});
   };
 }
 export function createAccessLookup({fetchImpl=globalThis.fetch,userAgent,now=Date.now,cache}={}) {
   if(!safeLabel(userAgent,200))throw new TypeError('research_configuration_missing');
-  return async({places,activityType},{signal}={})=>{
+  return async({places,activityType},{signal,trailLines}={})=>{
     const query=buildAccessQuery(places);
     return cachedAssessment(query,{cache,now,
       read:()=>fetchBoundedJson({url:new URL('https://overpass-api.de/api/interpreter'),fetchImpl,signal,
         init:{method:'POST',headers:{Accept:'application/json','Content-Type':'application/x-www-form-urlencoded','User-Agent':userAgent},body:new URLSearchParams({data:query}).toString()},
         deadlineMs:ACCESS_LIMITS.timeoutMs,maximumAttempts:1,maximumResponseBytes:ACCESS_LIMITS.responseBytes,maximumErrorResponseBytes:8192,
         setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout}),
-      assess:(payload,at)=>assessAccess(places,payload,{activityType,now:at})});
+      assess:(payload,at)=>assessAccess(places,payload,{activityType,now:at,trailLines})});
   };
 }

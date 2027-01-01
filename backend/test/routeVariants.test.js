@@ -287,12 +287,28 @@ const endpointRequest={schemaVersion:3,parserSource:'remoteAI',prompt:'Fixture e
 const endpointEnv={NODE_ENV:'test',LLM_FIRST_PLANNING_ENABLED:'true',INTENT_PROVIDER_ENABLED:'true',ROUTE_PROVIDER_ENABLED:'true',DYNAMIC_RESEARCH_ENABLED:'true',
   DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID:'offline-fixture-only',DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT:'2',ROUTE_GLOBAL_MAX_COST:'24',APP_ATTEST_INSTALLATION_MAX_COST:'24',
   ROUTE_GLOBAL_WINDOW_SECONDS:'86400',APP_ATTEST_INSTALLATION_WINDOW_SECONDS:'86400'};
-async function endpointRun(route) {
+async function endpointRun(route,trailLines) {
   const logs=[];const d=deps({turns:loopTurns(),route});
+  if(trailLines)d.trailLines=trailLines;
   const result=await createLLMFirstPlanningEndpoint({env:endpointEnv,logger:{info:e=>logs.push(e)},dynamicResearchDependencies:d,
     authorizer:{authorize:async()=>({authorized:true,limitsConsumed:true,rateLimitKey:'offline',release:async()=>{}})}})(endpointRequest);
   return {result,logs,completed:logs.find(e=>e.event==='llm_first_planning_completed')};
 }
+
+test('optional hiking cartography keeps route geometry, variant delivery and private logs separate',async()=>{
+  const trail={id:'123456789.0',version:1,snapshotAt:new Date().toISOString(),points:[[11,47],[11.001,47.001]]};
+  const {result,logs}=await endpointRun(undefined,new Map([[trail.id,trail]]));
+  assert.equal(result.statusCode,200);
+  assert.deepEqual(result.payload.route.trailLines,[trail]);
+  assert.equal(result.payload.route.alternatives.length,2);
+  assert.ok(result.payload.route.alternatives.every(alt=>!alt.trailLines));
+  assert.ok(!JSON.stringify(logs).includes(trail.id));
+  const oversized=await endpointRun(undefined,new Map([[trail.id,{...trail,id:'x'.repeat(5_000_000)}]]));
+  assert.equal(oversized.result.statusCode,200);
+  assert.ok(!('trailLines' in oversized.result.payload.route));
+  assert.equal(oversized.result.payload.route.alternatives.length,2);
+  assert.deepEqual(oversized.result.payload.route.path,result.payload.route.path);
+});
 
 test('endpoint logs the real delivered route count without place data',async()=>{
   const {result,completed,logs}=await endpointRun();
