@@ -95,3 +95,46 @@ Each run writes `results/<timestamp>/` (gitignored): `report.md`, `summary.json`
 `--baseline`), `results.json` (per case, without geometry or provider bodies) and
 `checkpoint.json` (case outcomes and benchmark settings for `--resume`). Older runs can
 serve as a baseline and a resumable run starts with the new checkpoint format.
+
+## Compare hiking providers with fixed waypoints
+
+Run from `backend/`. This separate comparison bypasses AI, access lookups, waypoint
+repair and candidate selection. Each provider sees the same public coordinates
+in the same order. No production service or private trip data is involved.
+
+```sh
+node scripts/compare-hiking-providers.js
+node scripts/compare-hiking-providers.js --live --provider geoapify --provider graphhopper
+node scripts/compare-hiking-providers.js --live --provider openrouteservice --case harz-ilsefaelle-brocken
+```
+
+The default is offline. Only `--live` reads the selected keys from the process
+environment and consumes provider quota. Supply them through a local secret manager.
+No credentials, raw responses or route lines belong in version control.
+
+| Provider | Environment variable | Profile |
+| --- | --- | --- |
+| graphhopper | GRAPHHOPPER_API_KEY | foot |
+| geoapify | GEOAPIFY_API_KEY | hike |
+| openrouteservice | OPENROUTESERVICE_API_KEY | foot-hiking |
+
+Repeat `--case` for selected hiking cases from either suite. Without a selection,
+the two probes are a short Tiergarten path junction and Ilsenburg to Schierke
+via Ilsefälle and Brocken. The CLI makes at most one call per provider and case,
+without retries. Multiple waypoint pairs, route details and elevation can consume
+multiple credits. A missing key, failed request or waypoint miss sets a nonzero exit code.
+
+Each JSON line reports a case ID, provider, requested stop IDs and outcome. Offsets
+cover start, ordered stops and end. The 100 m threshold applies to both the provider
+waypoint and the actual line before rounding. For intermediate points the line check
+uses the nearest approach, independent of visit order. Measured proximity alone
+does not confirm a visit. Surface fractions are length-weighted using the returned
+geometry. Missing or ambiguous classes remain unknown. Provider classifications
+and geometry precision vary. The reverse-arc metric counts both traversals, and
+may miss retracing on simplified lines. None of these metrics establishes forest
+cover, access, difficulty, safety, scenic quality or a viable multi-day itinerary.
+
+Data © OpenStreetMap contributors (ODbL). See [GraphHopper](https://www.graphhopper.com/),
+[Powered by Geoapify](https://www.geoapify.com/) and
+[openrouteservice by HeiGIT](https://openrouteservice.org/). Check applicable
+terms and attribution before sharing results or enabling any profile in the app.
