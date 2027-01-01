@@ -2,6 +2,17 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2027-01-01 · Index guard (cloud, Fri 09:00)
+
+- **Live check:** all 14 pages fine.
+- **Search Console** (snapshot taken 31 Dec, final data to 27 Dec): 28 days (30 Nov to 27 Dec) 89 impressions, 1 click, average position 32.1. Latest 7 days 0 impressions, 7 days before 1; 0 clicks in both.
+- **Index: 2 of 10 content pages** (`/`, `/guides/komoot-alltrails-ai`), no index change. The numbers are from before the merge of #138, so they say nothing about it yet.
+- **PR #138 processed:** the six changed pages (loop pair, both check guides, `/guides`, `/ratgeber`) answer 200 and are identical to the committed `site/` of `origin/main` 731276f. IndexNow accepted all 6 URLs (HTTP 200).
+- **Mac list:** added `index` jobs 1 to 6, loop pair first (1, 2), then check guides (3, 4) and hubs (5, 6). The limit is five per run, so one may wait for the next run. No job finished since the last run.
+- **Rechecks of the loop pair:** 8, 15 and 29 Jan. On 6 Jan count it as judged only if Google has crawled the new version.
+- No new check of pages out of the index (the older ones are unchanged and already checked). No monthly task due (first monthly Monday is 4 Jan). No open dashboard orders.
+- **Recommendation:** no change of plan; wait for the indexing requests and the recrawl.
+
 ## 2027-01-01 · Review agent (cloud, Fri 08:00)
 
 - **PR #138 merged** (head db937e1, merge 731276f): no open finding; the BRouter link is fixed. Routes, 60 sunset values, 60 table cells, sources, build and check (also on the merge with current `origin/main`, which had moved to 8c47ae2), both pages at 390 px and 1280 px light and dark: fine. No open or running dashboard orders, no objection from the owner. GATE OPEN for db937e1 right before the merge.

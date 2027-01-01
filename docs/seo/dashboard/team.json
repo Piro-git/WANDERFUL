@@ -34,7 +34,7 @@
   "date": "2026-12-21"
  },
  "agents": {
-  "guard": "Alle 14 Seiten sind erreichbar. Weiter 2 von 10 bei Google, keine neuen Zahlen seit heute Nacht.",
+  "guard": "Alle 14 Seiten sind erreichbar. Weiter 2 von 10 bei Google. Neue Rundwanderung an Suchmaschinen gemeldet.",
   "keywords": "Neues Thema: mehrtägige Touren mit KI. Zuerst danach: KI-Route als GPX aufs Handy.",
   "content": "Den kaputten Quellen-Link in der Rundwanderung getauscht. Der Artikel wird morgen noch einmal geprüft.",
   "review": "Rundwanderungs-Artikel mit spätesten Startzeiten geprüft und veröffentlicht. Die Seiten laufen.",
@@ -165,6 +165,11 @@
  ],
  "news": [
   {
+   "at": "2027-01-01T08:01:39Z",
+   "agent": "guard",
+   "text": "Neue Seiten an Bing gemeldet. Die Anfrage bei Google erledigt der Helfer auf deinem Mac."
+  },
+  {
    "at": "2027-01-01T07:12:29Z",
    "agent": "review",
    "text": "Die Rundwanderung mit spätesten Startzeiten ist seit heute live, auf Deutsch und Englisch."
@@ -198,11 +203,6 @@
    "at": "2026-12-29T13:25:30Z",
    "agent": "content",
    "text": "Rundwanderungs-Artikel korrigiert: Sackgasse entfernt, alle Zeiten neu berechnet."
-  },
-  {
-   "at": "2026-12-29T13:17:02Z",
-   "agent": "keywords",
-   "text": "Neues Thema gefunden: mehrtägige Wandertouren mit KI planen und jede Etappe nachprüfen."
   }
  ]
 }

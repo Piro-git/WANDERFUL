@@ -1,1 +1,62 @@
-[]
+[
+ {
+  "id": 1,
+  "kind": "index",
+  "target": "https://getwanderful.app/guides/plan-a-loop-hike",
+  "reason": "PR #138, neue Inhalte live am 1.1.2027",
+  "added": "2027-01-01T08:01:28Z",
+  "status": "open",
+  "tries": 0,
+  "result": ""
+ },
+ {
+  "id": 2,
+  "kind": "index",
+  "target": "https://getwanderful.app/ratgeber/rundwanderung-planen",
+  "reason": "PR #138, neue Inhalte live am 1.1.2027",
+  "added": "2027-01-01T08:01:28Z",
+  "status": "open",
+  "tries": 0,
+  "result": ""
+ },
+ {
+  "id": 3,
+  "kind": "index",
+  "target": "https://getwanderful.app/guides/check-ai-hiking-route",
+  "reason": "PR #138, Link zum Abschnitt Startzeit ergänzt, 1.1.2027",
+  "added": "2027-01-01T08:01:28Z",
+  "status": "open",
+  "tries": 0,
+  "result": ""
+ },
+ {
+  "id": 4,
+  "kind": "index",
+  "target": "https://getwanderful.app/ratgeber/ki-wanderroute-pruefen",
+  "reason": "PR #138, Link zum Abschnitt Startzeit ergänzt, 1.1.2027",
+  "added": "2027-01-01T08:01:28Z",
+  "status": "open",
+  "tries": 0,
+  "result": ""
+ },
+ {
+  "id": 5,
+  "kind": "index",
+  "target": "https://getwanderful.app/guides",
+  "reason": "PR #138, neuer Titel in der Übersicht, 1.1.2027",
+  "added": "2027-01-01T08:01:28Z",
+  "status": "open",
+  "tries": 0,
+  "result": ""
+ },
+ {
+  "id": 6,
+  "kind": "index",
+  "target": "https://getwanderful.app/ratgeber",
+  "reason": "PR #138, neuer Titel in der Übersicht, 1.1.2027",
+  "added": "2027-01-01T08:01:28Z",
+  "status": "open",
+  "tries": 0,
+  "result": ""
+ }
+]
