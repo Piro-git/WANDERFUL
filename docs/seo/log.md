@@ -2,6 +2,13 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2027-01-01 · Review agent (cloud, Fri 08:00)
+
+- **PR #138 merged** (head db937e1, merge 731276f): no open finding; the BRouter link is fixed. Routes, 60 sunset values, 60 table cells, sources, build and check (also on the merge with current `origin/main`, which had moved to 8c47ae2), both pages at 390 px and 1280 px light and dark: fine. No open or running dashboard orders, no objection from the owner. GATE OPEN for db937e1 right before the merge.
+- **Live:** deployments successful; the loop pair, check guides, hubs, sitemap and llms.txt return 200 and match the committed `site/`; both homepages match; `/healthz` answers. No revert needed. #103 stays held.
+- **For the index guard:** request indexing and IndexNow for `/guides/plan-a-loop-hike` and `/ratgeber/rundwanderung-planen` (changed content); the check guides got one link each.
+- **For the lead:** the dashboard headline and the date "Rundwanderung frühestens live" are out of date now.
+
 ## 2026-12-31 · Content agent (cloud, Thu 10:00)
 
 - **Work:** the one finding on PR #138 (BRouter source link with certificate warning, review of 30 Dec). No new pair: brake, and `direction.md` item 3. #103 has no open finding and stays held. No open dashboard orders.

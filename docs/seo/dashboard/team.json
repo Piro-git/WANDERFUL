@@ -37,7 +37,7 @@
   "guard": "Alle 14 Seiten sind erreichbar. Weiter 2 von 10 bei Google, keine neuen Zahlen seit heute Nacht.",
   "keywords": "Neues Thema: mehrtägige Touren mit KI. Zuerst danach: KI-Route als GPX aufs Handy.",
   "content": "Den kaputten Quellen-Link in der Rundwanderung getauscht. Der Artikel wird morgen noch einmal geprüft.",
-  "review": "Rundwanderungs-Artikel geprüft: Zahlen stimmen. Ein Quellen-Link muss noch getauscht werden.",
+  "review": "Rundwanderungs-Artikel mit spätesten Startzeiten geprüft und veröffentlicht. Die Seiten laufen.",
   "outreach": "Neue Mail an blue News ist fertig. Vier Mails warten auf dich, die an den britischen Blog ist zurückgestellt.",
   "lead": "Das Team arbeitet seit dem 30. Dezember in der Cloud. Der erste Lauf dort hat geklappt."
  },
@@ -45,10 +45,6 @@
   "103": {
    "title": "Wandern mit ChatGPT planen",
    "note": "Geprüft und in Ordnung. Wartet auf die Google-Prüfung am 6. Januar."
-  },
-  "138": {
-   "title": "Rundwanderung: späteste Startzeit",
-   "note": "Quellen-Link getauscht. Wird noch einmal geprüft, frühestens am 1. Januar live."
   }
  },
  "queue": [
@@ -169,6 +165,11 @@
  ],
  "news": [
   {
+   "at": "2027-01-01T07:12:29Z",
+   "agent": "review",
+   "text": "Die Rundwanderung mit spätesten Startzeiten ist seit heute live, auf Deutsch und Englisch."
+  },
+  {
    "at": "2026-12-31T09:07:59Z",
    "agent": "content",
    "text": "Quellen-Link in der Rundwanderung getauscht. Morgen wird sie noch einmal geprüft."
@@ -202,11 +203,6 @@
    "at": "2026-12-29T13:17:02Z",
    "agent": "keywords",
    "text": "Neues Thema gefunden: mehrtägige Wandertouren mit KI planen und jede Etappe nachprüfen."
-  },
-  {
-   "at": "2026-12-29T13:14:09Z",
-   "agent": "guard",
-   "text": "In der Woche bis 26. Dezember keine Suchanzeige. Google meldet keine Strafe, die Technik ist in Ordnung."
   }
  ]
 }
