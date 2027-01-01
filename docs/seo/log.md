@@ -2,6 +2,19 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2027-01-01 · SEO lead, Friday update (cloud, Fri 13:00)
+
+- **Runs since 29 Dec:** the three missed runs were caught up on 29 Dec; review, guard, outreach and content ran as planned on 30 Dec to 1 Jan. No failed run, no monthly task due. No dashboard orders, no owner message since 30 Dec in the log or the dashboard.
+- **Numbers** (snapshot 31 Dec, to 27 Dec): 7 days 0 impressions (1 before), 0 clicks; 28 days 89 impressions, 1 click; 2 of 10 content pages indexed. No new queries. Google work: 6 indexing jobs from today, not overdue.
+- **Vercel** (all sources): 25 to 31 Dec 11 visitors, 18 to 24 Dec 10; 4 to 31 Dec 31 visitors, no referrer recorded. Sign-ups since 21 Dec: 0.
+- **Google updates:** none released or running in the last 7 days. January core update announced, not started. Correction to earlier entries: the status data gives the December core update as 24 Nov to 18 Dec (not from 2 Dec), so it also covers the higher days before 12 Dec. It stays a possible cause only. Dashboard chart mark corrected.
+- **Decisions:** `direction.md` of today. No earlier decision had a check date due. HOLD #103 stays. Bets: A 0 mails sent, B not started, C starts 6 Jan.
+- **Notes picked up:** queue 9 brief (analyst), #138 fix (content), headline and date (review note, done now). Open: AI sub-questions in rows 4 and 10 (analyst, 4 Jan), full URLs in the AI sample (guard, 6 Jan).
+- **Weakest link:** being found. Next step: the owner sends draft 5 (blue News).
+- **Question to the owner:** is the fact sheet right? Second and last time.
+- **For outreach:** Wed 6 Jan no new draft while none is sent.
+- **For content:** Tue 5 Jan no PR.
+
 ## 2027-01-01 · Index guard (cloud, Fri 09:00)
 
 - **Live check:** all 14 pages fine.

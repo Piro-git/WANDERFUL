@@ -1,32 +1,35 @@
 {
  "headline": {
   "tone": "warn",
-  "title": "Google zeigt unsere Seiten fast gar nicht mehr",
-  "text": "2 von 10 Seiten sind bei Google. Die reparierte Rundwanderung geht frühestens am 1. Januar live."
+  "title": "Google zeigt unsere Seiten weiter fast nicht",
+  "text": "2 von 10 Seiten sind bei Google. Die reparierte Rundwanderung ist seit dem 1. Januar live, Google soll sie neu lesen."
  },
  "question": {
-  "id": "2026-12-25-repo-privat",
-  "text": "Soll ich das GitHub-Projekt wieder privat stellen?",
-  "why": "Es ist öffentlich: Code, Mail-Entwürfe und SEO-Zahlen kann jeder lesen. Privat werden die Test-Minuten bei GitHub wieder knapp. Schon Kopiertes bleibt kopiert.",
+  "id": "2027-01-01-steckbrief",
+  "text": "Stimmt der kurze Steckbrief über Wanderful?",
+  "why": "„Wanderful ist eine iPhone-App, die Wanderungen plant. Du beschreibst deine Tour in eigenen Worten, und Wanderful plant daraus eine Route auf kartierten Wegen. Wanderful ist noch nicht erschienen. Auf getwanderful.app kannst du dich für den Start vormerken.“ Englisch sinngleich. Bei Ja verwendet das Team diesen Wortlaut überall, auch weil KI uns mit anderen Apps verwechselt.",
   "recommendation": "Ja"
  },
- "update": null,
+ "update": {
+  "at": "2027-01-01T12:07:07Z",
+  "text": "Google zeigt uns weiter fast nicht (2 von 10 Seiten), aber die reparierte Rundwanderung ist seit heute live.\nSeit Dienstag ist alles Geplante gelaufen, auch die nachzuholenden Läufe.\nGoogle, Stand 27. Dezember: in 7 Tagen 0 Einblendungen (davor 1), in 28 Tagen 89 und 1 Klick.\nWebsite bis gestern: 11 Besucher in 7 Tagen (davor 10), 31 in 28 Tagen, 0 Anmeldungen seit dem 21. Dezember.\nDie Bitte an Google, die neuen Seiten zu lesen, liegt für deinen Mac bereit und geht raus, sobald er an ist.\nAm 6. Januar prüfen wir. Hat Google bis dahin nicht neu gelesen oder läuft das angekündigte Januar-Update, ist das Ergebnis vorläufig.\nAm 8. Januar kommen der erste Monatsbericht und ein Vorschlag für Quartalsziele. Neue Artikel frühestens nach dem 6.\nAm meisten fehlen Links von außen: Schick bitte zuerst die fertige Mail an blue News. Drei weitere warten.\nDeine Entscheidung: Stimmt dieser Steckbrief? „Wanderful ist eine iPhone-App, die Wanderungen plant. Du beschreibst deine Tour in eigenen Worten, und Wanderful plant daraus eine Route auf kartierten Wegen. Wanderful ist noch nicht erschienen. Auf getwanderful.app kannst du dich für den Start vormerken.“ (Englisch sinngleich.) Empfehlung: Ja. Antworte mit Ja oder Nein im Dashboard oder hier."
+ },
  "events": [
   {
-   "from": "2026-12-02",
+   "from": "2026-11-24",
    "to": "2026-12-18",
    "label": "Großes Google-Update"
   }
  ],
  "visitors": {
-  "count": 41,
-  "from": "2026-11-27",
-  "to": "2026-12-24"
+  "count": 31,
+  "from": "2026-12-04",
+  "to": "2026-12-31"
  },
  "signups": {
   "count": 0,
   "since": "2026-12-21",
-  "checked": "2026-12-25"
+  "checked": "2027-01-01"
  },
  "ai": {
   "named": 0,
@@ -39,7 +42,7 @@
   "content": "Den kaputten Quellen-Link in der Rundwanderung getauscht. Der Artikel wird morgen noch einmal geprüft.",
   "review": "Rundwanderungs-Artikel mit spätesten Startzeiten geprüft und veröffentlicht. Die Seiten laufen.",
   "outreach": "Neue Mail an blue News ist fertig. Vier Mails warten auf dich, die an den britischen Blog ist zurückgestellt.",
-  "lead": "Das Team arbeitet seit dem 30. Dezember in der Cloud. Der erste Lauf dort hat geklappt."
+  "lead": "Wochenbilanz geschrieben. Wichtigster Schritt: die Mail an blue News senden."
  },
  "prs": {
   "103": {
@@ -105,16 +108,16 @@
  ],
  "dates": [
   {
-   "date": "2027-01-01",
-   "text": "Rundwanderung frühestens live"
-  },
-  {
    "date": "2027-01-06",
    "text": "Prüfung: Nimmt Google die Artikel wieder auf?"
   },
   {
    "date": "2027-01-08",
-   "text": "Entscheidung über den Routen-Check"
+   "text": "Monatsbericht, Quartalsziele und Routen-Check"
+  },
+  {
+   "date": "2027-02-05",
+   "text": "Urteil über die KI-Artikel"
   }
  ],
  "drafts": [
@@ -130,11 +133,13 @@
   },
   {
    "id": "4",
-   "why": "Bekannter US-Blog. Warnte im Juni vor KI-Routen und nannte nur Einzelfälle."
+   "why": "Bekannter US-Blog. Warnte im Juni vor KI-Routen und nannte nur Einzelfälle.",
+   "now": false
   },
   {
    "id": "1",
-   "why": "Wandermagazin mit einem Beitrag über Gehzeiten. Unser Beispiel vom Eibsee passt dazu."
+   "why": "Wandermagazin mit einem Beitrag über Gehzeiten. Unser Beispiel vom Eibsee passt dazu.",
+   "now": false
   }
  ],
  "bets": [
@@ -164,6 +169,11 @@
   }
  ],
  "news": [
+  {
+   "at": "2027-01-01T12:07:07Z",
+   "agent": "lead",
+   "text": "Wochenbilanz: weiter 2 von 10 Seiten bei Google. Neue Mails entstehen erst, wenn eine verschickt ist."
+  },
   {
    "at": "2027-01-01T08:01:39Z",
    "agent": "guard",
@@ -198,11 +208,6 @@
    "at": "2026-12-30T00:30:00Z",
    "agent": "lead",
    "text": "Das Team läuft jetzt in der Cloud. Dein Mac darf aus sein, nur die Google-Arbeit wartet auf ihn."
-  },
-  {
-   "at": "2026-12-29T13:25:30Z",
-   "agent": "content",
-   "text": "Rundwanderungs-Artikel korrigiert: Sackgasse entfernt, alle Zeiten neu berechnet."
   }
  ]
 }

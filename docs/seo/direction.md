@@ -4,15 +4,13 @@ Set by the SEO lead every Friday, short update on Tuesday. The analyst, content 
 
 HOLD: #103 until the index check on 6 January 2027 has ended the brake
 
-## Current direction (25 December 2026, SEO lead)
+## Current direction (1 January 2027, SEO lead)
 
-Situation: 2 of 10 content pages indexed; 1 impression in 7 days (36 before), 101 in 28 days. The two indexed pages lost their impressions too, so the index is not the only cause. The fall starts on 12 Dec, inside Google's December core update (2 to 18 Dec; spam update 8 to 9 Dec): a possible cause, not proven. The brake stays on.
+Situation: 2 of 10 content pages indexed; 0 impressions in 7 days (1 before), 89 in 28 days, 87 of them before 12 Dec. The loop repair is live since today (PR #138); Google has not been asked to read it yet (Mac list, jobs 1 to 6). No known link from outside, four drafts unsent. Weakest link of the chain: being found. The brake stays on.
 
-1. **Get the loop repair live (PR #138).** Reason: it is the only change that gives Google something new before the check, and the review found a dead end in the Edale loop. Content fixes it on Tue 29 Dec, review Wed 30 Dec is the earliest merge, the guard then requests indexing for both loop URLs. Check: 6 Jan 2027.
-2. **Links from outside, without more work for the owner.** Reason: four drafts are unsent and no link is known. Outreach on Wed 30 Dec may write one draft for blue News (row 8, its article of 17 Dec loses news value) and **parks draft 2 (Bondringo) for it**, so the number waiting stays four. Its text goes into the dashboard. Check: 8 Jan 2027.
-3. **Leave the pages alone until the check.** Reason: changed pages need a recrawl before they can be judged, and two content PRs are open (the playbook allows no third). Thu 31 Dec: content only finishes #138 if still needed, otherwise no PR. PR #103 stays held. If the announced January core update is running on 6 Jan, the result is provisional. Check: 6 Jan 2027.
-
-**Update Tue 29 Dec (something broke):** the control desk did not run from 26 Dec 05:18 to 29 Dec 13:25, so the missed runs of the guard and analyst (Mon 28) and content (Tue 29) still wait; it should catch them up once no SEO run is active. PR #138 was unchanged at 13:00. Earliest merge is now Fri 1 Jan (18 hours after the fix). Google will then have only days until 6 Jan: judge the loop pair only after a recrawl or 21 days (playbook "Before adding a page"), not on 6 Jan if it has not been read again. The rest of items 1 to 3 stands.
+1. **Have Google read what is new, then judge on 6 January.** Reason: the loop pair is the only new content since 16 Dec. The Mac helper requests indexing (five per run, loop pair first). Count a page as judged only if Google crawled the new version; with the January core update running, the result is provisional. Check: 6 Jan 2027.
+2. **Links from outside; no new drafts.** Reason: four mails and one question wait for the owner, more than two. Outreach on Wed 6 Jan checks mentions and targets and writes no draft until at least one is sent. Draft 5 (blue News) matters most. Check: 8 Jan 2027.
+3. **First monthly week as planned, no page changes before the check.** Reason: changed pages need a recrawl before they can be judged, and the audit and analyst rounds of Mon 4 Jan give the material for the next choice. Content on Tue 5 Jan opens no PR; Thu 7 Jan follows the result of 6 Jan within the brake. PR #103 stays held. The queue order is unchanged. Check: 8 Jan 2027.
 
 ## Three bets
 
@@ -21,16 +19,16 @@ Limits: playbook "Three bets". The lead updates this table every Friday.
 | Bet | Start | Count so far | Next check |
 |---|---|---|---|
 | A · AI route test to media and blogs | not started, waits for the owner's first mail | 0 sent, 0 replies, 0 links | Fri after the first mail |
-| B · Route check on our site | not started, queue 9, after the index check | – | 8 Jan 2027 (decide on building it) |
-| C · AI guides | 6 Jan 2027 | 25 Dec: 2 of 10 indexed, 101 impressions in 28 days (99 of them before 12 Dec) | 5 Feb 2027 (on 8 Jan the 28-day comparison is skewed by early December) |
+| B · Route check on our site | not started, queue 9, after the index check (1 Jan: unchanged) | – | 8 Jan 2027 (decide on building it) |
+| C · AI guides | 6 Jan 2027 | 1 Jan: 2 of 10 indexed, 89 impressions in 28 days to 27 Dec (87 of them before 12 Dec) | 5 Feb 2027 (on 8 Jan the 28-day comparison is skewed by early December) |
 
 ## Notes and open questions
 
 - **Next for the analyst (Mon 21 Dec):** follow the playbook; replace the ich-geh-wandern source in the queue 6 row (note from 14 Dec); research queue 4 (ChatGPT route to GPX) as the next AI row. No new rows that would need a new page before 6 Jan.
 - **Waiting for the owner (one question per update, in this order):**
-  - **Asked in the lead thread on 30 Dec:** is the short fact sheet in `facts.md` right (four sentences, DE and EN)? "Ja" means: write "approved (date)" into the file; from then on the wording may be used. No page changes before 6 Jan.
+  - **Asked in the lead thread on 30 Dec and again in the update of 1 Jan (question id `2027-01-01-steckbrief`):** is the short fact sheet in `facts.md` right (four sentences, DE and EN)? Recommendation: yes. "Ja" means: write "approved (date)" into the file; from then on the wording may be used. No page changes before 6 Jan. Do not ask a third time.
   1. Outreach drafts 3 (Bergwelten) and 4 (Skurka Adventures) in `outreach.md`, both on the AI route test: sent, yes or no? The owner has the texts since 21 Dec and sends them personally. Asked on Tue 22 Dec. "Ja" means both were sent: mark them sent in `outreach.md` and start bet A with that date. Answered 23 Dec: not sent yet. Do not ask again; the drafts stay ready in the dashboard.
-  - **Asked on Fri 25 Dec (question id `2026-12-25-repo-privat`):** GitHub reports the repository as public (outreach and lead, 23 Dec), while `AGENTS.md` says private, so `codex/seo-ops` with drafts and search numbers is readable by anyone. Make it private again, yes or no? Recommendation: yes. Checked 25 Dec: public, 0 forks, 1 star, no branch protection or Pages. Going private limits Actions minutes again (tests run locally anyway) and breaks the repo link in two backend User-Agent strings for outsiders. "Ja" means: `gh repo edit Piro-git/WANDERFUL --visibility private --accept-visibility-change-consequences`, then confirm the visibility, that Vercel is still connected to the repo, and that `/healthz` answers. Whoever receives the answer does this. Asked again on Tue 29 Dec (still public); do not ask a third time, it stays in this list.
+  - **Asked on Fri 25 Dec (question id `2026-12-25-repo-privat`):** GitHub reports the repository as public (outreach and lead, 23 Dec), while `AGENTS.md` says private, so `codex/seo-ops` with drafts and search numbers is readable by anyone. Make it private again, yes or no? Recommendation: yes. Checked 25 Dec: public, 0 forks, 1 star, no branch protection or Pages. Going private limits Actions minutes again (tests run locally anyway) and breaks the repo link in two backend User-Agent strings for outsiders. "Ja" means: `gh repo edit Piro-git/WANDERFUL --visibility private --accept-visibility-change-consequences`, then confirm the visibility, that Vercel is still connected to the repo, and that `/healthz` answers. Whoever receives the answer does this. Asked again on Tue 29 Dec (still public); do not ask a third time, it stays in this list. Checked 1 Jan: still public, 0 forks, 1 star.
   2. Outreach draft 1 (Wandermagazin): send it, yes or no? Recommendation: yes, after 3 and 4. Draft 2 (Bondringo) is parked for blue News (25 Dec).
   3. Quarter goals for January to March 2027 (playbook "Monthly and quarterly work"): agree to the lead's proposal? Ask on Fri 8 Jan, after the index check of 6 Jan and the first monthly Monday.
   4. Homepage proposal (playbook "Monthly and quarterly work"): only once a month of sign-up data exists (measured since 21 Dec 2026), so not before 5 Feb 2027; the lead adds the concrete proposal here.
@@ -40,6 +38,8 @@ Limits: playbook "Three bets". The lead updates this table every Friday.
 
 Newest first: date, decision, reason, what would show that it was wrong, date of the check.
 
+- 2027-01-01 · No new outreach drafts until one is sent; queue unchanged; #103 stays held · five things wait for the owner · wrong if a fresh, clearly better target goes stale meanwhile · check 8 Jan 2027
+- 2026-12-29 · Judge the loop pair only after a recrawl or 21 days · the control desk stood still and #138 could go live on 1 Jan at the earliest · wrong if Google judges it before 6 Jan anyway · check 6 Jan 2027
 - 2026-12-30 · Owner: rules from the AI SEO roadmap built in (sub-questions per AI topic on one page, first sentence answers each heading, every cited URL recorded, fact sheet, best-of lists from February) · AI answers never name us · wrong if articles get longer without being more useful · check 5 Feb 2027
 - 2026-12-30 · Owner: control desk three times a day instead of hourly, Google helper on the Mac every 12 hours · no dashboard order had ever been given, cloud runs are rarely missed · wrong if orders or missed runs wait longer than a day · check 8 Jan 2027
 - 2026-12-30 · Owner: finished mails open with one button in the dashboard · four drafts unsent, copying took three steps · wrong if still no mail is sent by 8 Jan (then friction was not the reason) · check 8 Jan 2027
