@@ -370,7 +370,7 @@ private struct HomeRecentRouteRow: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(route.title)
+                Text(copy.headline)
                     .font(.wanderfulRowTitle)
                     .lineLimit(1)
                 Text("\(copy.distance) · \(copy.duration) · ↑ \(copy.climb)")

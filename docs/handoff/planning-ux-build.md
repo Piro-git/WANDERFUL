@@ -60,6 +60,52 @@ Lange Wünsche endeten in der Frage nach dem Start, obwohl „in meiner Nähe“
 
 Im Simulator mit echtem Planer: fünf lange Wünsche rund um Ilsenburg, vier ergaben eine Route. Einer endete mit `research_no_acceptable_route`, weil die Versuche des Planers aufgebraucht waren; derselbe Wunsch klappte davor. Der zweite Routendienst, der dann einspringt, hat im Testaufbau keinen Schlüssel.
 
+### Nach dem zweiten Handytest (31.12.2026): Die App plant, nicht der Mensch
+
+Rückmeldung: Die Art der Tour war versteckt, „Lieber antippen“ wirkte fehlerhaft, „Sächsische Schweiz“ wurde nicht erkannt, und für eine Tour über mehrere Tage musste man Start und Ziel selbst kennen.
+
+| Vorher | Jetzt |
+|---|---|
+| Runde, Strecke, Mehrtagestour hinter einem Wort | Drei Kacheln, immer oben im Planungsblatt (`PlanKindPicker`) |
+| Nichts gewählt: unklar, was gilt | Die eigenen Worte werden sofort gelesen, die passende Kachel leuchtet auf, Tage lassen sich gleich ändern (`Models/PlanWords`) |
+| „Lieber antippen“ unten, verlor Text | Schalter oben neben dem Schließen-Knopf. Was kein Wort im Satz sagen kann, bleibt als eigener Text erhalten |
+| „Anderer Ort“ | „Region oder Ort“. Ein Gebiet genügt, Wanderful schlägt den Start vor |
+| Ziel war Pflicht | „Ziel offen“: Wanderful schlägt es vor. Eigene Vorschläge fragt die App nie zurück (`settleSuggestion`) |
+| Jeder Tag eines Ausflugs begann bei null | Ein Ausflug hat ein Gebiet. „Ganze Tour planen“ legt Start, Tagesziele und Ziel fest. Tag für Tag geht es dort weiter, wo der letzte Tag endete, und nicht zurück (`Models/OutingPlan`) |
+| Ergebnis zeigte nur Summen | Start und Ziel stehen in der Zeile darunter, die Tage mit Länge und Anstieg im hochgezogenen Blatt und im Ausflug (`TripStages`) |
+
+Zwei Ursachen lagen tiefer. „Sächsische Schweiz“, „New Mexico“ und „Northern Ireland“ wurden als Land gelesen, deshalb suchte die App in der falschen Gegend. Und „nicht zurück nach Wehlen“ wurde als Ziel Wehlen gelesen.
+
+Im Server ist nur der Sprachschritt geändert (`backend/src/parseIntent.js`): Er schlägt auch dann ein Ziel vor, wenn der Start feststeht, und liest „als Strecke“ oder „mit offenem Ziel“ nie als Runde. Bis das live ist, fragt eine App von diesem Branch bei offenem Ziel nach dem Zielort.
+
+Mit echtem Planer im Simulator geprüft, je ohne eine einzige Rückfrage: drei Tage Sächsische Schweiz auf einmal (Stadt Wehlen bis Schmilka, 48,2 km) und Tag für Tag (Kurort Rathen bis Wehlen, weiter bis Königstein).
+
+### Der Weg durch eine Tour über mehrere Tage (1. und 2. Januar 2027)
+
+Auftrag des Owners: alles umsetzen, was am Ablauf noch fehlte.
+
+| Vorher | Jetzt |
+|---|---|
+| Mehrtagestouren ließen sich nicht anpassen | Dieselbe Karte wie bei Tagestouren, dazu Tage und Nächte. Ein Mond markiert jedes Tagesende: ziehen, antippen oder sagen („Tag 2 soll kürzer sein“, „Tag 1 soll in Altendorf enden“) |
+| Das Tagesziel war nicht änderbar | Andere Orte auf dem Weg mit den neuen Tageslängen stehen zur Wahl (`DayEndSheet`), im Ergebnis, im Ausflug, auf der Routenseite und im Anpassen. Liegt der Ort am Weg, bleibt die Route, wie sie ist (`TrailRoute.endingDay`) |
+| „Übernachten“ war nur eine Zahl | Unterkünfte am Tagesziel mit Namen, Art, Entfernung und, wo eingetragen, Website und Telefon. Ob Betten frei sind, prüft niemand, und das steht dort |
+| „Bereit machen“ kannte keine Tage | Jeder Tag hat Wetter, Tageslicht, Ankunft und Balken. Eine Packliste für alle Tage, nach dem längsten und dem schlechtesten Tag (`ReadyView`, `ReadyDays`) |
+| Navigation nur für die ganze Tour | „Tag 2 starten“. Jeder Tag ist eine eigene geprüfte Route mit eigenen Abbiegehinweisen (`Models/TourDays`). Ohne Datum fragt die App, welcher Tag dran ist. Offline gespeichert wird weiter die ganze Tour |
+| „Nehmen“ speicherte nichts | „Nehmen“ speichert. Noch einmal genommen ersetzt es die gespeicherte Fassung und behält ihr Datum (`AppModel.keep`) |
+| „Route starten“ auch Wochen vorher | Bis zum Tag der Tour heißt der Hauptknopf „Bereit machen“, am Tag selbst „Route starten“ oder „Tag 2 starten“ (`TourMoment`). Vorher losgehen bleibt möglich |
+| Die Routenseite hieß „Wandern · Mehrtägige Tour · Pirna · 37,8 km“ | Sie heißt wie im Vergleich: „Schloss Sonnenstein und Bastei“ |
+
+Regeln dazu:
+
+- Eine Nacht ist ein Punkt der Route (`kind: night`), den der Server nie auslässt und zwischen den Nachbarnächten hält. Tage unter 1 km gibt es nicht.
+- Länge und Anstieg eines Tages sind sein Anteil an den gemessenen Werten der Tour; die Gehzeit wird nach der üblichen Regel (4 km, 300 m hoch oder 500 m runter pro Stunde) auf die Tage verteilt. Zusammen ergeben sie wieder die Tour.
+- Der Server liefert Tagesziele mit `alongMeters`, `stays` und `options` in `stageTowns`. Alte Apps überlesen die neuen Felder, diese App kommt auch ohne sie aus.
+- App und Server prüfen dieselben zwei Dateien: `TrailMindTests/Fixtures/route-edit-contract.json` und `route-edit-days-contract.json`. Neu erzeugen mit `UPDATE_ROUTE_EDIT_CONTRACT=1 node --test test/routeEditing.test.js` in `backend/`.
+
+Im Simulator mit echtem Planer geprüft (2. Januar): drei Tage Sächsische Schweiz ohne Rückfrage, Tag 2 mit einem Satz von 12,2 auf 10,3 km gekürzt (3 Sekunden), 22 Unterkünfte in Kurort Rathen, Bereit machen für jeden Tag.
+
+Die Ergebnisse der Prüfungen zu diesem Stand werden nachgetragen; der Lauf der Oberflächentests ist noch nicht fertig.
+
 ## Nicht geprüft
 
 - Auf einem echten iPhone installiert (31.12.2026, signierter Debug-Build). Gesten auf der Karte, Haptik, VoiceOver mit Ton, WeatherKit und Sign in with Apple sind dort noch nicht abgenommen.
@@ -71,14 +117,13 @@ Im Simulator mit echtem Planer: fünf lange Wünsche rund um Ilsenburg, vier erg
 
 1. Gemeinsame Ausflüge einschalten: braucht die Anmeldung mit Apple in Produktion, `api.getwanderful.app` und eine Änderung an der Datenbank. Die Schritte stehen in [shared-outings.md](../../backend/docs/shared-outings.md).
 2. Die Datenschutzseite nennt GraphHopper als Wegdienst. Wandern läuft auf diesem Stand über openrouteservice, sobald es eingeschaltet wird. Der Text dazu gehört zur Entscheidung über den Anbieter und ist hier nicht geändert.
-3. Website mit neuem Buddy live schalten: PR #152 zusammenführen.
 
 Entschieden am 31.12.2026: Der Start wartet auf diesen Stand. Er bringt die Wanderplanung bis Phase 47 mit. App-Symbol, Website und Filme bekommen den neuen Buddy:
 
 | Wo | Stand |
 |---|---|
 | App-Symbol | in diesem Branch, hell, dunkel und getönt ([app-icon](../design/app-icon/README.md)) |
-| Website | `codex/site-new-buddy`, PR #152 |
+| Website | live seit 31.12.2026 (PR #152 zusammengeführt) |
 | Launch-Film | `codex/launch-video`, PR #136 |
 
 Der Launch-Film zeigt nachgezeichnete App-Bildschirme aus der Zeit vor diesem Umbau. Vor der Veröffentlichung an die neuen Bildschirme anpassen.

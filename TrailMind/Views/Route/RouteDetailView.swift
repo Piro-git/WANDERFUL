@@ -1225,7 +1225,7 @@ struct RouteDetailPage: View {
                     .wanderfulSticker(WanderfulSticker.sun, cornerRadius: 12, lift: 2)
                     .accessibilityLabel(copy.text("Route comparison: ", "Routenvergleich: ") + copy.comparison(label))
             }
-            Text(copy.title)
+            Text(copy.headline)
                 .font(.system(.largeTitle, design: .rounded, weight: .heavy))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
