@@ -8,7 +8,8 @@ import {execFileSync, spawnSync} from 'node:child_process';
 import {createHash, generateKeyPairSync, randomBytes} from 'node:crypto';
 import {ACCOUNT_DATABASE_ROLE} from '../src/accounts/vercelAccountRuntime.js';
 import {OWNER_CA_FINGERPRINT, OWNER_POOLER_HOST, OWNER_PROJECT_REF} from '../src/ownerAccess/vercelOwnerRuntime.js';
-import {DEFAULT_ENV_FILE, parseEnvFile, runPublicLaneChecks, formatReport, main} from '../scripts/check-public-lane-config.js';
+import {DEFAULT_ENV_FILE, LAUNCH_PLANS_PER_DAY, SUBMISSION_HIKING_KEYS, SUBMISSION_REQUIRED_KEYS,
+  parseEnvFile, runPublicLaneChecks, formatReport, main} from '../scripts/check-public-lane-config.js';
 
 const example = () => parseEnvFile(readFileSync(DEFAULT_ENV_FILE, 'utf8'));
 const failing = (env) => runPublicLaneChecks(env).filter((item) => item.status === 'fail').map((item) => item.id);
@@ -147,58 +148,119 @@ test('submission checks require an explicit file and reject the planning example
   assert.doesNotMatch(output, /FAKE|fakeprojectref|fake-pooler|example\.invalid/);
 });
 
-test('V1 checks tie App Attest, Apple account configuration and isolated database roles to the candidate', () => {
-  const product = JSON.parse(readFileSync(new URL('../../scripts/release-contract.json', import.meta.url))).product;
+// A complete launch configuration. Every secret is generated here and worthless.
+const product = JSON.parse(readFileSync(new URL('../../scripts/release-contract.json', import.meta.url))).product;
+const secret = () => randomBytes(32).toString('base64url');
+const disclosed = {privacyPages: ['GraphHopper and openrouteservice', 'GraphHopper und openrouteservice']};
+function launchConfiguration() {
   const sample = example();
-  const key = () => randomBytes(32).toString('base64url');
-  const accountURL = new URL(sample.APP_ATTEST_DATABASE_URL);
-  accountURL.hostname = OWNER_POOLER_HOST;
-  accountURL.username = ACCOUNT_DATABASE_ROLE + '.' + OWNER_PROJECT_REF;
-  accountURL.password = key();
-  const planningURL = new URL(accountURL);
-  planningURL.username = sample.APP_ATTEST_RUNTIME_ROLE + '.' + OWNER_PROJECT_REF;
-  planningURL.password = key();
-  const env = {
-    ...sample, APP_ATTEST_APP_ID_PREFIX: 'EXAMPLE123', APP_ATTEST_BUNDLE_ID: product.bundle_identifier,
-    APP_ATTEST_ALLOWED_BUNDLE_VERSIONS: '98,' + product.build_number,
-    APP_ATTEST_DATABASE_URL: planningURL.href,
+  const databaseURL = role => {
+    const url = new URL(sample.APP_ATTEST_DATABASE_URL);
+    Object.assign(url, {hostname: OWNER_POOLER_HOST, username: role + '.' + OWNER_PROJECT_REF, password: secret()});
+    return url.href;
+  };
+  const units = String(LAUNCH_PLANS_PER_DAY * 12);
+  return {
+    ...sample, APP_ATTEST_APP_ID_PREFIX: 'TESTTEAM12', APP_ATTEST_BUNDLE_ID: product.bundle_identifier,
+    APP_ATTEST_ALLOWED_BUNDLE_VERSIONS: [product.marketing_version, product.build_number, '98'].join(','),
+    APP_ATTEST_DATABASE_URL: databaseURL('app_security_runtime_role'), APP_ATTEST_DATABASE_POOL_MAX: '4',
     APP_ATTEST_DATABASE_CA_PEM: readFileSync(new URL('./fixtures/supabase-public-ca-20261005.pem', import.meta.url), 'utf8'),
     APP_ATTEST_DATABASE_CA_SHA256: OWNER_CA_FINGERPRINT,
-    GOOGLE_API_KEY: key(), GRAPHHOPPER_API_KEY: key(),
+    APP_ATTEST_CONTROL_ROLE: 'pruner_role', APP_ATTEST_OPERATOR_ROLE: 'migration_role',
+    GOOGLE_API_KEY: secret(), GOOGLE_MODEL: 'gemini-3.8-flash', GRAPHHOPPER_API_KEY: secret(), GEOAPIFY_API_KEY: secret(),
+    OPENROUTESERVICE_API_KEY: secret(), DYNAMIC_HIKING_PROVIDER: 'openrouteservice',
+    DYNAMIC_HIKING_TERRAIN_ARCHIVE: 'https://maps.test/terrain/regions.json',
+    DYNAMIC_HIKING_JUNCTIONS_ARCHIVE: 'https://maps.test/junctions/regions.json',
+    DYNAMIC_HIKING_PLACES_ARCHIVE: 'https://maps.test/places/regions.json',
     DYNAMIC_RESEARCH_USER_AGENT: 'Wanderful/1.0 (https://getwanderful.app/support)',
     DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID: 'offline-configuration-test',
+    DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT: String(LAUNCH_PLANS_PER_DAY), ROUTE_GLOBAL_MAX_COST: units, INTENT_GLOBAL_MAX_COST: units,
+    DYNAMIC_RESEARCH_CONCURRENCY_CEILING: '4', ROUTE_GLOBAL_MAX_CONCURRENCY: '4', INTENT_GLOBAL_MAX_CONCURRENCY: '4',
+    ROUTE_GLOBAL_LEASE_TTL_SECONDS: '180', SHARED_OUTINGS_ENABLED: 'false',
+    APP_ATTEST_CHALLENGE_EDGE_MAXIMUM: '1000', APP_ATTEST_REGISTRATION_EDGE_MAXIMUM: '1000',
+    APP_ATTEST_ROUTE_SESSION_EDGE_MAXIMUM: '1000', APP_ATTEST_ROUTE_SESSION_KEY_MAXIMUM: '60',
     APPLE_ACCOUNT_ENABLED: 'true', APPLE_ACCOUNT_CLIENT_ID: product.bundle_identifier,
-    APPLE_ACCOUNT_CLIENT_IDS: product.bundle_identifier, APPLE_ACCOUNT_DATABASE_URL: accountURL.href,
+    APPLE_ACCOUNT_CLIENT_IDS: product.bundle_identifier, APPLE_ACCOUNT_DATABASE_URL: databaseURL(ACCOUNT_DATABASE_ROLE),
     APPLE_ACCOUNT_TEAM_ID: 'TESTTEAM12', APPLE_ACCOUNT_KEY_ID: 'TESTKEY123',
     APPLE_ACCOUNT_PRIVATE_KEY: generateKeyPairSync('ec', {namedCurve: 'prime256v1'}).privateKey.export({type: 'pkcs8', format: 'pem'}),
-    APPLE_ACCOUNT_ENCRYPTION_KEY: key(), APPLE_ACCOUNT_SUBJECT_HASH_KEY: key(), APPLE_ACCOUNT_SESSION_HASH_KEY: key()
+    APPLE_ACCOUNT_ENCRYPTION_KEY: secret(), APPLE_ACCOUNT_SUBJECT_HASH_KEY: secret(), APPLE_ACCOUNT_SESSION_HASH_KEY: secret()
   };
-  const failed = overrides => runPublicLaneChecks({...env, ...overrides}, {submission: true})
-    .filter(item => item.status !== 'pass').map(item => item.id);
-  assert.deepEqual(failed({}), []);
-  assert.deepEqual(failed({DYNAMIC_HIKING_PROVIDER: 'graphhopper', DYNAMIC_HIKING_LOOP_PROVIDER: ''}), []);
-  for (const selection of [
-    {DYNAMIC_HIKING_PROVIDER: 'openrouteservice'},
-    {DYNAMIC_HIKING_LOOP_PROVIDER: 'geoapify'},
-    {DYNAMIC_HIKING_PROVIDER: 'geoapify', DYNAMIC_HIKING_LOOP_PROVIDER: 'graphhopper'},
-    {DYNAMIC_HIKING_PROVIDER: 'unknown'}
-  ]) assert.deepEqual(failed(selection), ['submission.disclosed_routing_provider']);
+}
+const submissionFailures = (env, options = disclosed) => runPublicLaneChecks(env, {submission: true, ...options})
+  .filter(item => item.status !== 'pass').map(item => item.id);
+
+test('a complete launch configuration passes and every missing or empty key fails by name', () => {
+  const env = launchConfiguration();
+  assert.deepEqual(submissionFailures(env), []);
+  const keys = [...SUBMISSION_REQUIRED_KEYS, ...SUBMISSION_HIKING_KEYS];
+  assert.equal(new Set(keys).size, keys.length);
+  // The launch sets exactly these keys, so nothing in the configuration is unchecked.
+  assert.deepEqual(Object.keys(env).sort(), [...keys].sort());
+  for (const key of keys) {
+    for (const value of [undefined, ' ']) {
+      const broken = {...env, [key]: value};
+      if (value === undefined) delete broken[key];
+      assert.ok(submissionFailures(broken).includes('submission.missing.' + key), key);
+    }
+  }
+  // GraphHopper needs neither the openrouteservice key nor the hosted maps.
+  const fallback = {...env, DYNAMIC_HIKING_PROVIDER: 'graphhopper'};
+  for (const key of SUBMISSION_HIKING_KEYS) delete fallback[key];
+  assert.deepEqual(submissionFailures(fallback), []);
+});
+
+test('the routing service of the launch must be named on both public privacy pages', () => {
+  const env = launchConfiguration();
+  const id = 'submission.disclosed_routing_provider';
+  assert.deepEqual(submissionFailures(env, {privacyPages: ['openrouteservice', 'GraphHopper']}), [id]);
+  assert.deepEqual(submissionFailures({...env, DYNAMIC_HIKING_PROVIDER: 'graphhopper'}, {privacyPages: ['GraphHopper', 'GraphHopper']}), []);
+  // Geoapify is disclosed for place search, not for paths.
+  for (const selection of [{DYNAMIC_HIKING_LOOP_PROVIDER: 'geoapify'}, {DYNAMIC_HIKING_PROVIDER: 'geoapify'}, {DYNAMIC_HIKING_PROVIDER: 'unknown'}]) {
+    assert.deepEqual(submissionFailures({...env, ...selection}, {privacyPages: ['GraphHopper openrouteservice Geoapify', 'GraphHopper openrouteservice Geoapify']}), [id]);
+  }
+});
+
+test('V1 checks tie App Attest, Apple account configuration and isolated database roles to the candidate', () => {
+  const env = launchConfiguration();
+  const failed = overrides => submissionFailures({...env, ...overrides});
   assert.deepEqual(failed({APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES: '4,2'}), []);
   for (const categories of ['1,2', '2', '4', '2,3,4', '2,4,5']) {
     assert.deepEqual(failed({APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES: categories}),
       ['submission.app_attest_distribution']);
   }
+  const database = env.APP_ATTEST_DATABASE_URL;
   for (const [overrides, id] of [
-    [{APP_ATTEST_ALLOWED_BUNDLE_VERSIONS: 'wrong'}, 'app_attest_identity'],
+    [{APP_ATTEST_ALLOWED_BUNDLE_VERSIONS: 'wrong'}, 'app_attest_bundle_versions'],
+    [{APP_ATTEST_ALLOWED_BUNDLE_VERSIONS: product.build_number}, 'app_attest_bundle_versions'],
+    [{APP_ATTEST_ALLOWED_BUNDLE_VERSIONS: product.marketing_version}, 'app_attest_bundle_versions'],
     [{APP_ATTEST_BUNDLE_ID: 'com.example.test'}, 'app_attest_identity'],
+    [{APP_ATTEST_APP_ID_PREFIX: 'OTHERTEAM1'}, 'app_attest_identity'],
+    [{APP_ATTEST_DATABASE_URL: database.replace(OWNER_PROJECT_REF, 'otherproject')}, 'app_attest_database'],
+    [{APP_ATTEST_DATABASE_URL: database.replace(OWNER_POOLER_HOST, 'pooler.test')}, 'app_attest_database'],
+    [{APP_ATTEST_CONTROL_ROLE: 'app_security_control_role'}, 'app_attest_database'],
+    [{APP_ATTEST_OPERATOR_ROLE: 'app_security_operator_role'}, 'app_attest_database'],
+    [{DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT: '300', ROUTE_GLOBAL_MAX_COST: '3600', INTENT_GLOBAL_MAX_COST: '3600'}, 'launch_budget'],
+    [{ROUTE_GLOBAL_MAX_COST: '30'}, 'launch_budget'],
+    [{APP_ATTEST_INSTALLATION_MAX_COST: '360'}, 'launch_budget'],
+    [{GOOGLE_MODEL: 'gemini-3-pro'}, 'supported_model'],
+    [{DYNAMIC_RESEARCH_MAX_GENERATIONS: '4'}, 'no_leftover_throttles'],
+    [{DYNAMIC_RESEARCH_MAX_CURRENT_INFORMATION_GENERATIONS: '1'}, 'no_leftover_throttles'],
+    [{APP_ATTEST_CHALLENGE_EDGE_MAXIMUM: '20'}, 'session_rate_limits'],
+    [{APP_ATTEST_ROUTE_SESSION_EDGE_MAXIMUM: '1001'}, 'session_rate_limits'],
+    [{APP_ATTEST_ROUTE_SESSION_KEY_MAXIMUM: '10'}, 'session_rate_limits'],
+    [{ROUTE_GLOBAL_LEASE_TTL_SECONDS: '90'}, 'session_rate_limits'],
+    [{SHARED_OUTINGS_ENABLED: 'true'}, 'features_outside_v1_disabled'],
+    [{DYNAMIC_HIKING_STARTS: 'enabled'}, 'features_outside_v1_disabled'],
+    [{NODE_TLS_REJECT_UNAUTHORIZED: '0'}, 'features_outside_v1_disabled'],
+    [{DYNAMIC_HIKING_PLACES_ARCHIVE: 'http://maps.test/places/regions.json'}, 'hiking_archives'],
     [{APPLE_ACCOUNT_CLIENT_IDS: product.bundle_identifier + ',other'}, 'apple_account_identity'],
     [{APPLE_ACCOUNT_ENABLED: 'false'}, 'apple_account_identity'],
-    [{APPLE_ACCOUNT_DATABASE_URL: planningURL.href}, 'apple_account_database'],
+    [{APPLE_ACCOUNT_DATABASE_URL: database}, 'apple_account_database'],
     [{APPLE_ACCOUNT_PRIVATE_KEY: 'invalid'}, 'apple_account_runtime'],
     [{APPLE_ACCOUNT_SESSION_HASH_KEY: env.APPLE_ACCOUNT_ENCRYPTION_KEY}, 'apple_account_runtime']
   ]) assert.ok(failed(overrides).includes('submission.' + id), id);
-  const report = formatReport(runPublicLaneChecks(env, {submission: true})).text;
-  for (const value of [env.APPLE_ACCOUNT_PRIVATE_KEY, env.GOOGLE_API_KEY, accountURL.password, accountURL.hostname]) {
+  const report = formatReport(runPublicLaneChecks(env, {submission: true, ...disclosed})).text;
+  for (const value of [env.APPLE_ACCOUNT_PRIVATE_KEY, env.GOOGLE_API_KEY, new URL(database).password, OWNER_POOLER_HOST]) {
     assert.ok(!report.includes(value));
   }
 });
