@@ -11,6 +11,8 @@ export const WISH_KINDS=Object.freeze([...EDIT_COMMANDS,'without_stop','via_plac
 // Only for a hike over several days.
 export const DAY_KINDS=Object.freeze(['day_end','day_shorter','day_longer']);
 export const MAXIMUM_WISHES=2;
+// Someone waits for one sentence. The planner's own limit of four seconds cut off slow but good answers.
+const READING_MS=12000;
 const schemaFor=days=>({type:'object',additionalProperties:false,required:['wishes'],properties:{wishes:{type:'array',maxItems:MAXIMUM_WISHES,
   items:{type:'object',additionalProperties:false,required:['kind','stop','place',...(days>1?['day']:[])],properties:{
     kind:{type:'string',enum:days>1?[...WISH_KINDS,...DAY_KINDS]:WISH_KINDS},
@@ -74,7 +76,7 @@ export function createWordReader({env,fetchImpl=globalThis.fetch,logger}) {
     let payload;
     try {
       payload=await fetchBoundedJson({providerUsage:{logger,phase:'selection',call:'turn'},fetchImpl,url:config.url,init:buildWordsRequest(input,config),signal,
-        deadlineMs:Math.min(config.deadlineMs,12000),maximumResponseBytes:16384,maximumErrorResponseBytes:4096,maximumAttempts:1,
+        deadlineMs:READING_MS,maximumResponseBytes:16384,maximumErrorResponseBytes:4096,maximumAttempts:1,
         setTimeoutImpl:setTimeout,clearTimeoutImpl:clearTimeout});
     } catch(error) {
       if(signal?.aborted)throw routeError('request_cancelled');

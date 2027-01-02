@@ -117,10 +117,14 @@ Prüfungen zu diesem Stand, lokal am 2. Januar 2027, mit `origin/main` (731276f)
 
 Der rote Backend-Test ist `ownerPhoneAcceptance.test.js`. `scripts/owner-phone-provider-budget.js` sperrt den Abnahmemodus des älteren Testservers (`start-owner-phone-test.js`) absichtlich ab dem 1. Januar 2027, bis jemand die Preise der Anbieter neu geprüft hat. App und Produktion benutzen das Skript nicht. Beide Dateien sind hier wie in `main`, dort ist der Test seit Neujahr genauso rot. Nicht geändert, weil es eine Entscheidung des Owners ist.
 
+### Dritter Handytest (2. Januar 2027)
+
+Drei Planungen und „Kürzer“ haben geklappt. Eine Änderung per Satz endete mit einem Fehler: Der Server wartete nur 4 Sekunden auf die KI, weil der allgemeine Grenzwert der Planung auch hier galt. Jetzt sind es 12 Sekunden (`READING_MS` in `backend/src/routeEditing/words.js`), die App wartet ohnehin bis zu 80. Backend danach: `npm test` 2945 Tests, 20 übersprungen, derselbe eine rot wie oben.
+
 ## Nicht geprüft
 
 - Auf einem echten iPhone installiert (31.12.2026, signierter Debug-Build). Gesten auf der Karte, Haptik, VoiceOver mit Ton, WeatherKit und Sign in with Apple sind dort noch nicht abgenommen.
-- Der Stand vom 2. Januar war noch nicht auf dem iPhone. Das kleine iPhone (SE 3) und der Release-Prüfer liefen zuletzt am 30.12.
+- Der Stand vom 2. Januar ist seit diesem Tag auf dem iPhone, das Urteil des Owners steht noch aus. Das kleine iPhone (SE 3) und der Release-Prüfer liefen zuletzt am 30.12.
 - Gemeinsame Ausflüge nur gegen Testdaten und eine lokale Datenbank, nie zwischen zwei Geräten.
 - Anpassen mit echtem Routing-Dienst und echter KI wurde lokal ausprobiert, nicht über den öffentlichen Server.
 

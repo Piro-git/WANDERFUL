@@ -9,7 +9,7 @@ import {editCost,validateRouteEdit} from '../src/routeEditing/contract.js';
 import {createRouteEditEndpoint} from '../src/routeEditing/editEndpoint.js';
 import {createRouteEditor} from '../src/routeEditing/routeEditor.js';
 import {heldRanges,lineProfile,openings,pinsFor,positionsOn,reversed} from '../src/routeEditing/shaping.js';
-import {buildWordsRequest,readWishes} from '../src/routeEditing/words.js';
+import {buildWordsRequest,createWordReader,readWishes} from '../src/routeEditing/words.js';
 import {handleIntentHttpRequest} from '../src/server.js';
 
 // A made-up network without a place: every straight line is a way. Heights rise to the north.
@@ -197,6 +197,19 @@ test('GraphHopper routes keep to the five points of its free plan',async()=>{
   assert.equal(asked[0].points.length,5);
   const many=[1,2,3,4].map(i=>({...at(i*900,0),kind:'stop',lineIndex:i*9,id:'s'+i}));
   await assert.rejects(createRouteEditor({env:{},provider:graphHopper})(validateRouteEdit(body({activityType:'biking',points:[body().points[0],...many,body().points[2]]}))),{reason:'too_many_points'});
+});
+
+test('a slow answer to a sentence still counts, a missing one ends after twelve seconds',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const input={text:'etwas kürzer',locale:'de',stops:[]},googleEnv={AI_PROVIDER:'google',GOOGLE_API_KEY:'synthetic-key'};
+  const answer=()=>new Response(JSON.stringify({output_text:'{"wishes":[{"kind":"shorter","stop":0,"place":""}]}'}),{headers:{'content-type':'application/json'}});
+  let arrive;
+  const slow=createWordReader({env:googleEnv,fetchImpl:()=>new Promise(resolve=>{arrive=()=>resolve(answer());})})(input);
+  t.mock.timers.tick(8000);arrive();
+  assert.deepEqual(await slow,[{kind:'shorter'}]);
+  const never=createWordReader({env:googleEnv,fetchImpl:()=>new Promise(()=>{})})(input);
+  t.mock.timers.tick(12000);
+  await assert.rejects(never,{code:'routing_unavailable'});
 });
 
 test('words become commands from a closed list and a place only from the sentence',async()=>{
