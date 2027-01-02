@@ -1,7 +1,128 @@
 # TrailMind archive verification record
 
-Status: **no signed distribution archive has been verified**
-Latest local checks on 2026-12-26
+Status: **no signed distribution archive has been made, and no build was ever uploaded** (App Store Connect, 2 January 2027)
+
+- [From commit to TestFlight](#from-commit-to-testflight): the two commands
+- [Für den Owner](#für-den-owner): was nur der Owner tun kann
+- [What can fail at upload](#what-can-fail-at-upload-checked-2-january-2027)
+- [Evidence so far](#current-evidence-boundary) and the [checklist](#verification-checklist)
+
+## From commit to TestFlight
+
+`scripts/release-archive.sh` has one command that builds and a separate one that
+uploads. Its logic is tested with a fake `xcodebuild`
+(`zsh scripts/test-release-archive.sh`). **The real archive, export and upload
+are still untested.**
+
+1. Decide the release: switches on, `ResearchDeployment.json` filled and
+   generated, build number raised in the project **and** in
+   `scripts/release-contract.json`. Commit and push.
+2. Add the build number to `APP_ATTEST_ALLOWED_BUNDLE_VERSIONS` in the backend.
+   Otherwise the backend rejects that build.
+3. Use a separate clean checkout of that commit. Ignored files such as
+   `Configuration/PersonalTest.xcconfig` stop the script on purpose.
+4. Look up the highest build number in App Store Connect > TestFlight. Use
+   `none` while there is no build.
+5. Check only. This builds nothing:
+
+   ```sh
+   scripts/release-archive.sh check --commit <sha> --last-uploaded-build none
+   ```
+
+6. Archive, export, verify. This uploads nothing, but Xcode may create Apple's
+   distribution certificate and an App Store profile in the paid team:
+
+   ```sh
+   scripts/release-archive.sh archive --commit <sha> --last-uploaded-build none
+   ```
+
+7. Create the privacy report by hand, because Apple documents only the Organizer
+   for it: `open <release folder>/TrailMind.xcarchive`, then Control-click the
+   archive and choose **Generate Privacy Report**. Save it in the release folder.
+8. Upload after the owner agreed to this exact build:
+
+   ```sh
+   scripts/release-archive.sh upload --release-dir <release folder> --confirm-upload "1.0 (1)"
+   ```
+
+Each release gets its own folder under `~/Wanderful-Releases`, outside Git:
+archive with dSYMs, IPA, verifier report, privacy manifests, logs, `receipt.json`
+and later `upload-receipt.json`. Keep the folder of every uploaded build. The
+dSYMs are needed to read crash reports. Logs can contain account details, so do
+not share them.
+
+**What is verified.** With automatic signing the raw archive carries a development
+signature, and Xcode signs for distribution while exporting. The script therefore
+runs the verifier on the app inside the exported IPA.
+
+**Sign-in.** Without options the script uses the account from Xcode. For an App
+Store Connect API key add `--api-key-path`, `--api-key-id` and `--api-issuer-id`
+to `archive` and `upload`. With a key, `altool` uploads exactly the verified IPA.
+With the Xcode account, Xcode exports the same archive again and uploads that
+result, so its signature is new.
+
+**Trying the signing early.** `archive … --rehearsal` turns missing release
+switches into notes. All other checks still apply. Such a build can never be
+uploaded with the script. The 10 GB disk limit is an estimate. A Debug device
+build took 1.3 GB, a Release archive has not been measured.
+
+## Für den Owner
+
+Nur diese Schritte brauchen dich. Den Rest erledigt ein Agent.
+
+**1. Xcode mit dem bezahlten Account verbinden (empfohlen)**
+
+1. Xcode öffnen, oben in der Menüleiste **Xcode > Settings**, dann **Apple Accounts**.
+2. Deinen Account anklicken und rechts das Team ansehen. Hinter deinem Namen darf
+   **nicht** „(Personal Team)“ stehen. Xcode hatte dein Team am 2. Januar noch
+   als kostenloses Team gespeichert.
+3. Steht es dort, den Account mit **–** entfernen und mit **+** neu anmelden.
+   Passwort und Bestätigungscode gibst du nur in Xcode ein.
+4. Fragt der Mac beim Bauen nach dem Schlüsselbund, dein Mac-Passwort eingeben
+   und **Immer erlauben** wählen.
+
+**2. Nur wenn Schritt 1 nicht klappt: einen API-Schlüssel anlegen**
+
+1. [App Store Connect](https://appstoreconnect.apple.com) öffnen, **Users and Access**, Reiter **Integrations**.
+2. Links **App Store Connect API**, dann **Team Keys**. Beim ersten Mal den Zugang anfordern.
+3. **Generate API Key** oder **+**, Name „Wanderful Upload“, bei **Access** die Rolle **Admin**, dann **Generate**.
+4. **Download API Key** anklicken. Das geht nur einmal.
+5. Die Datei außerhalb des Projekts ablegen und nie verschicken. Dem Agent nur
+   Dateipfad, Key ID und Issuer ID nennen.
+
+Ein Admin-Schlüssel darf fast alles im Account. Nach dem Start kannst du ihn an
+derselben Stelle widerrufen.
+
+**3. Freigeben**
+
+- Einmal erlauben, dass Xcode das Vertriebszertifikat und das App-Store-Profil anlegt.
+- Jeden Upload einzeln freigeben, mit Version und Build-Nummer.
+- Danach auf die E-Mail von Apple warten und den Build in TestFlight installieren.
+
+Grundlage, gelesen am 2. Januar 2027: Apples Seiten zu
+[Apple Accounts in Xcode](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices),
+[Team und „Personal Team“](https://help.apple.com/xcode/mac/current/en.lproj/devaf282080a.html) (ältere Hilfe, Beschriftungen können abweichen),
+[API-Schlüsseln](https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api)
+und [Rollen](https://developer.apple.com/help/account/access/roles/). Dass ein
+Schlüssel für diese Signierung die Rolle Admin braucht, steht in
+[Apples Entwicklerforum](https://developer.apple.com/forums/thread/698117), nicht in der Anleitung.
+
+## What can fail at upload (checked 2 January 2027)
+
+| Topic | Finding | State |
+|---|---|---|
+| Xcode 26.5, iOS SDK 26.5 | Accepted now: since 28 April 2026 Apple requires [Xcode 26 or later](https://developer.apple.com/news/upcoming-requirements/). From [April 2027](https://developer.apple.com/app-store/submitting/) it requires the iOS 27 SDK. The script enforces this from 1 April | OK until the end of March |
+| Camera and photo texts | SuperwallKit 4.16.1 uses `AVCaptureDevice` and `PHPhotoLibrary`, and the phone build of 2 January links both. `NSCameraUsageDescription` and `NSPhotoLibraryUsageDescription` are missing. Apple can reject such a build after upload (ITMS-90683). Add both texts in English and German to the Info.plist, `InfoPlist.xcstrings` and the release contract together, because the verifier demands an exact match | **Fix before the first upload** |
+| App ID | `app.getwanderful.ios` in team `8H37XAAK9S` has App Attest, WeatherKit, Sign in with Apple (primary), In-App Purchase and Maps. This covers all three Release entitlements | OK |
+| Distribution signing | No distribution certificate on this Mac. Xcode can use a [cloud-managed one](https://developer.apple.com/help/account/certificates/cloud-managed-certificates) for the Account Holder or an Admin | Untested |
+| Release switches | Six switches, the backend address and the Superwall key are still off or empty. The script and the verifier refuse such a build | Expected |
+| Build number | Project and contract both say 1, and no build exists, so 1 is free. The backend example allows only build 1 | Raise together |
+| Existing permission texts | Location, microphone and speech exist in English and German | OK |
+| Background mode | Only `location`, without Always access. App Review needs a way to see it work | Explain in the review notes |
+| Icon | 1024 × 1024, no transparency, light, dark and tinted | OK |
+| Privacy manifests | App, SuperwallKit and Swift Crypto are in the phone build. None of these packages is on [Apple's list](https://developer.apple.com/support/third-party-SDK-requirements/) by name. The Swift Crypto BoringSSL part, which would be, is not in the build | OK, confirm in the report |
+| Export compliance | `ITSAppUsesNonExemptEncryption` is `false`. The app uses HTTPS and Apple CryptoKit, which Apple [typically treats as exempt](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) | OK |
+| Test code | Every file in `TrailMind/Testing` and every launch argument sits behind `#if DEBUG`. Release does not set `DEBUG`. Four empty `WANDERFUL_PERSONAL_TEST_*` and `WANDERFUL_OWNER_ACCESS_*` keys remain in the Info.plist. The script refuses values in them | OK |
 
 ## Current evidence boundary
 
@@ -54,7 +175,7 @@ scripts/verify-release-artifact.sh simulator-app /path/to/TrailMind.app
 scripts/verify-release-artifact.sh distribution-signed-archive /path/to/TrailMind.xcarchive
 ```
 
-`simulator-app` checks Release composition without claiming device signing or App Store readiness. `distribution-signed-archive` is intentionally stricter: it accepts only a device archive that is already signed with Apple Distribution and an App Store distribution profile. It is not a verifier for the standard raw automatic-signing archive that Xcode may re-sign during export/upload. That normal export/upload path still requires separate Apple-team evidence.
+`simulator-app` checks Release composition without claiming device signing or App Store readiness. `distribution-signed-archive` is intentionally stricter: it accepts only an app that is already signed with Apple Distribution and an App Store distribution profile. It refuses the raw automatic-signing archive. `scripts/release-archive.sh` therefore hands it the exported app.
 
 ### V1 submission configuration (2026-12-24)
 
