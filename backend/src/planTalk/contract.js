@@ -7,6 +7,8 @@ import {routeError} from '../routing/routeErrors.js';
 export const PLAN_TALK_PATH='/api/plan-talk';
 export const PLAN_TALK_COST=3;
 export const TALK_LIMITS=Object.freeze({messages:60,remembered:18,personLength:600,buddyLength:900,places:8,wishes:5,answers:4,bodyBytes:65536});
+// Something happened that nobody typed: fresh routes lie there, or one was changed.
+export const EVENTS=Object.freeze(['built','changed']);
 export const SHAPES=Object.freeze(['open','loop','one_way','several_days']);
 export const ACTIVITIES=Object.freeze(['hiking','trailRunning','biking']);
 export const EFFORTS=Object.freeze(['open','easy','moderate','hard']);
@@ -38,12 +40,12 @@ const isRoute=route=>only(route,['name','kilometers','ascentMeters','hours','day
 
 export function validatePlanTalk(body) {
   const need=ok=>{if(!ok)throw routeError('invalid_request');};
-  need(only(body,['schemaVersion','locale','today','messages'],['plan','routes'])&&body.schemaVersion===1&&['de','en'].includes(body.locale)&&
+  need(only(body,['schemaVersion','locale','today','messages'],['plan','routes','chosen','event'])&&body.schemaVersion===1&&['de','en'].includes(body.locale)&&
     typeof body.today==='string'&&isDate(body.today));
-  const {messages}=body,plan=body.plan??EMPTY_PLAN,routes=body.routes??[];
-  need(Array.isArray(messages)&&messages.length>0&&messages.length<=TALK_LIMITS.messages&&messages.at(-1).from==='person'&&messages.every(m=>
+  const {messages,event=null}=body,plan={...EMPTY_PLAN,...plain(body.plan)?body.plan:{}},routes=body.routes??[],chosen=body.chosen??1;
+  need(Array.isArray(messages)&&Array.isArray(routes)&&messages.length>0&&messages.length<=TALK_LIMITS.messages&&(event?EVENTS.includes(event)&&routes.length>0:messages.at(-1)?.from==='person')&&messages.every(m=>
     only(m,['from','text'])&&['person','buddy'].includes(m.from)&&typeof m.text==='string'&&m.text.trim()!==''&&
     m.text.length<=(m.from==='person'?TALK_LIMITS.personLength:TALK_LIMITS.buddyLength)&&!/[\u0000-\u0009\u000b-\u001f\u007f<>]/.test(m.text)));
-  need(isPlan(plan)&&Array.isArray(routes)&&routes.length<=3&&routes.every(isRoute));
-  return {locale:body.locale,today:body.today,messages:messages.map(({from,text})=>({from,text:text.trim()})),plan,routes};
+  need((body.plan===undefined||plain(body.plan))&&isPlan(plan)&&routes.length<=3&&routes.every(isRoute)&&Number.isInteger(chosen)&&chosen>=1&&chosen<=Math.max(1,routes.length));
+  return {locale:body.locale,today:body.today,messages:messages.map(({from,text})=>({from,text:text.trim()})),plan,routes,chosen,event};
 }

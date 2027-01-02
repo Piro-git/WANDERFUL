@@ -6,8 +6,9 @@ import Foundation
 /// Version 2 includes the existing 18+ policy without storing a date of birth.
 /// Version 3 names each possible recipient of routing coordinates.
 /// Version 4 adds adjusting a finished route: its path, stops and the wish in words.
+/// Version 5 adds talking a tour over with Buddy: the whole conversation is sent with each sentence.
 nonisolated enum OnlinePlanningConsent {
-    static let currentVersion = 4
+    static let currentVersion = 5
     static let storageKey = "wanderful.onlinePlanningConsentVersion"
 
     /// Only private development and staging use place names and source links
@@ -49,7 +50,7 @@ struct OnlinePlanningConsentCopy {
     var steps: [Step] {
         [
             Step(id: "gemini", service: "Google Gemini",
-                 detail: text("understands your request and plans the route.", "versteht deinen Wunsch und plant die Route.")),
+                 detail: text("understands your request, talks it over with you and plans the route.", "versteht deinen Wunsch, bespricht ihn mit dir und plant die Route.")),
             Step(id: "research", service: text("Research services", "Recherche-Dienste"),
                  detail: text("look for matching places such as viewpoints or lakes.", "suchen passende Orte wie Aussichten oder Seen.")),
             Step(id: "routing", service: text("GraphHopper, openrouteservice (HeiGIT) or Geoapify", "GraphHopper, openrouteservice (HeiGIT) oder Geoapify"),
@@ -60,8 +61,8 @@ struct OnlinePlanningConsentCopy {
     /// What is sent, named once in full wherever permission is asked.
     var sharedData: String {
         text(
-            "Wanderful sends your request, places or coordinates and relevant Trail Profile preferences to its server. Google Gemini interprets the request, research services receive searches and the selected routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) receives coordinates and routing preferences. This includes follow-ups and retries. When you adjust a finished route, its path, its stops and your words are sent the same way. For photos, the app sends place IDs, filenames or rounded route points to Wikimedia, including on saved routes.",
-            "Wanderful sendet deine Anfrage, Orte oder Koordinaten und passende Profilangaben an seinen Server. Google Gemini deutet die Anfrage, Recherche-Dienste erhalten Suchanfragen und der gewählte Routendienst (GraphHopper, openrouteservice von HeiGIT oder Geoapify) erhält Koordinaten und Routenvorgaben. Das gilt auch bei Rückfragen und neuen Versuchen. Wenn du eine fertige Route anpasst, werden ihr Verlauf, ihre Stopps und deine Worte genauso gesendet. Für Fotos sendet die App auch bei gespeicherten Routen Ortskennungen, Dateinamen oder gerundete Routenpunkte an Wikimedia."
+            "Wanderful sends your request, places or coordinates and relevant Trail Profile preferences to its server. Google Gemini interprets the request, research services receive searches and the selected routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) receives coordinates and routing preferences. This includes follow-ups and retries. When you adjust a finished route, its path, its stops and your words are sent the same way. When you talk a tour over with Buddy, the conversation, the plan so far and the tours’ lengths and places go to Google Gemini with every message. For photos, the app sends place IDs, filenames or rounded route points to Wikimedia, including on saved routes.",
+            "Wanderful sendet deine Anfrage, Orte oder Koordinaten und passende Profilangaben an seinen Server. Google Gemini deutet die Anfrage, Recherche-Dienste erhalten Suchanfragen und der gewählte Routendienst (GraphHopper, openrouteservice von HeiGIT oder Geoapify) erhält Koordinaten und Routenvorgaben. Das gilt auch bei Rückfragen und neuen Versuchen. Wenn du eine fertige Route anpasst, werden ihr Verlauf, ihre Stopps und deine Worte genauso gesendet. Wenn du eine Tour mit Buddy besprichst, gehen das Gespräch, der bisherige Plan sowie Längen und Orte der Touren mit jeder Nachricht an Google Gemini. Für Fotos sendet die App auch bei gespeicherten Routen Ortskennungen, Dateinamen oder gerundete Routenpunkte an Wikimedia."
         )
     }
 

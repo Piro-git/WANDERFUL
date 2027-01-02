@@ -18,33 +18,20 @@ extension EnvironmentValues {
     @Entry var routeEditClient: (any RouteEditServing)?
 }
 
-struct BackendRouteEditClient: RouteEditServing {
+/// One request of an open planning session, with the same server and session rules as planning.
+struct PlanningPost {
     let baseURL: URL
     let session: URLSession
     let authorizer: any RouteSessionAuthorizing
 
-    /// The same server and session rules as planning. Nil where planning online is not set up.
-    static let standard: BackendRouteEditClient? = {
-        guard let planning = DynamicResearchPlanningClientFactory.makeDefault() as? BackendDynamicResearchPlanningClient else { return nil }
-        return BackendRouteEditClient(baseURL: planning.baseURL, session: planning.session, authorizer: planning.authorizer)
-    }()
-
-    func edit(_ route: TrailRoute, points: [RouteEditPoint], change: RouteEditChange, language: AppLanguage) async throws -> RouteEditResult {
-        guard OnlinePlanningConsent.isGranted() else { throw CancellationError() }
-        let sent = Self.sentPoints(points, change: change)
-        let body = try Self.requestBody(route: route, points: sent, change: change, language: language)
-        let cost = switch change {
-        case .points, .command(.reverse): 2
-        case .command: 4
-        case .words: 6
-        }
+    func send(_ body: Data, to path: String, cost: Int, timeout: TimeInterval) async throws -> Data {
         for attempt in 0...1 {
             let authorization = try await authorizer.authorization(cost: cost)
             try Task.checkCancellation()
-            var http = URLRequest(url: baseURL.appendingPathComponent("api/edit-route"))
+            var http = URLRequest(url: baseURL.appendingPathComponent(path))
             http.httpMethod = "POST"
             http.httpShouldHandleCookies = false
-            http.timeoutInterval = 80
+            http.timeoutInterval = timeout
             http.setValue("application/json", forHTTPHeaderField: "Content-Type")
             http.setValue("application/json", forHTTPHeaderField: "Accept")
             http.setValue("TrailMindRouteSession \(authorization.token)", forHTTPHeaderField: "Authorization")
@@ -70,7 +57,7 @@ struct BackendRouteEditClient: RouteEditServing {
                     }
                 }
                 try Task.checkCancellation()
-                return try Self.read(data, original: route, sent: sent, change: change, now: .now)
+                return data
             } catch let error as URLError where error.code == .cancelled {
                 throw CancellationError()
             } catch let error as URLError where error.code == .timedOut {
@@ -83,6 +70,31 @@ struct BackendRouteEditClient: RouteEditServing {
     private static func errorCode(_ data: Data) -> String? {
         struct Envelope: Decodable { struct Failure: Decodable { let code: String }; let error: Failure }
         return (try? JSONDecoder().decode(Envelope.self, from: data))?.error.code
+    }
+}
+
+struct BackendRouteEditClient: RouteEditServing {
+    let baseURL: URL
+    let session: URLSession
+    let authorizer: any RouteSessionAuthorizing
+
+    /// The same server and session rules as planning. Nil where planning online is not set up.
+    static let standard: BackendRouteEditClient? = {
+        guard let planning = DynamicResearchPlanningClientFactory.makeDefault() as? BackendDynamicResearchPlanningClient else { return nil }
+        return BackendRouteEditClient(baseURL: planning.baseURL, session: planning.session, authorizer: planning.authorizer)
+    }()
+
+    func edit(_ route: TrailRoute, points: [RouteEditPoint], change: RouteEditChange, language: AppLanguage) async throws -> RouteEditResult {
+        guard OnlinePlanningConsent.isGranted() else { throw CancellationError() }
+        let sent = Self.sentPoints(points, change: change)
+        let body = try Self.requestBody(route: route, points: sent, change: change, language: language)
+        let cost = switch change {
+        case .points, .command(.reverse): 2
+        case .command: 4
+        case .words: 6
+        }
+        let data = try await PlanningPost(baseURL: baseURL, session: session, authorizer: authorizer).send(body, to: "api/edit-route", cost: cost, timeout: 80)
+        return try Self.read(data, original: route, sent: sent, change: change, now: .now)
     }
 
     private static func sentPoints(_ points: [RouteEditPoint], change: RouteEditChange) -> [RouteEditPoint] {

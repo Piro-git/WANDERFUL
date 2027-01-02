@@ -26,6 +26,8 @@ struct RouteSuggestionsView: View {
     /// The outing these routes were planned for. Taking one puts it there.
     var outing: Outing?
     var onTake: ((RouteSuggestion) -> Void)?
+    /// Told which route is picked, where the choice goes on elsewhere.
+    var onChoose: ((UUID) -> Void)?
     var photoService: RouteCardStopPhotoService = .shared
     /// The id of the chosen route, which the map knows as well. A suggestion has an id of its own.
     @State private var selectedID: UUID?
@@ -55,8 +57,12 @@ struct RouteSuggestionsView: View {
         onDaysChange: ((RouteSuggestion, TrailRoute) -> Void)? = nil,
         outing: Outing? = nil,
         onTake: ((RouteSuggestion) -> Void)? = nil,
+        chosen: UUID? = nil,
+        onChoose: ((UUID) -> Void)? = nil,
         startsOpen: Bool = false
     ) {
+        _selectedID = State(initialValue: chosen)
+        self.onChoose = onChoose
         _level = State(initialValue: startsOpen ? .open : .middle)
         self.prompt = prompt
         self.suggestions = suggestions
@@ -100,12 +106,7 @@ struct RouteSuggestionsView: View {
         .accessibilityIdentifier(PlanningAccessibilityID.suggestions)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
-        .alert("Subscription options unavailable", isPresented: paywallFailureBinding) {
-            Button("Try again") { routeAccess?.retry() }
-            Button("Cancel", role: .cancel) { routeAccess?.cancelRetry() }
-        } message: {
-            Text("Check your internet connection and try again. If the problem continues, reopen Wanderful.")
-        }
+        .subscriptionFailureAlert(routeAccess)
         .task(id: selected?.id) { await loadPhotos() }
         .task(id: selected?.route.stagesID) {
             if let route = selected?.route { stages[route.id] = HikingStage.of(route) }
@@ -116,6 +117,7 @@ struct RouteSuggestionsView: View {
             for (before, after) in zip(old, new) where before.id != after.id { galleries[after.route.id] = nil }
             if let index = old.firstIndex(where: { $0.route.id == selectedID }) { selectedID = new[index].route.id }
         }
+        .onChange(of: selectedID) { _, id in if let id { onChoose?(id) } }
         .sensoryFeedback(.selection, trigger: selectedID)
         .dayEndSheet($dayEnd, of: selected?.route, onChange: { route in
             if let selected { onDaysChange?(selected, route) }
@@ -540,13 +542,6 @@ struct RouteSuggestionsView: View {
         }
     }
 
-    private var paywallFailureBinding: Binding<Bool> {
-        Binding(
-            get: { routeAccess?.failure != nil },
-            set: { if !$0 { routeAccess?.failure = nil } }
-        )
-    }
-
     private var localizedNotice: String? {
         if let route = suggestions.first?.route, route.dynamicRouteOutcome != nil {
             return RouteLocalizedCopy(route: route, language: languageController.language).outcomeExplanation
@@ -572,6 +567,18 @@ struct RouteSuggestionsView: View {
     private var localizedResearchPresentations: [UUID: ResearchRoutePresentation] {
         researchPresentations.mapValues {
             ResearchPresentationLocalizer.localized($0, language: languageController.language)
+        }
+    }
+}
+
+extension View {
+    /// Says so when the subscription offers cannot be loaded.
+    func subscriptionFailureAlert(_ routeAccess: RouteAccessGate?) -> some View {
+        alert("Subscription options unavailable", isPresented: Binding(get: { routeAccess?.failure != nil }, set: { if !$0 { routeAccess?.failure = nil } })) {
+            Button("Try again") { routeAccess?.retry() }
+            Button("Cancel", role: .cancel) { routeAccess?.cancelRetry() }
+        } message: {
+            Text("Check your internet connection and try again. If the problem continues, reopen Wanderful.")
         }
     }
 }

@@ -8,6 +8,7 @@ final class AppModel {
 
     let savedRoutes: SavedRoutesModel
     let outings: OutingsModel
+    let talks: BuddyTalkModel
     /// Only in builds that offer accounts and shared outings.
     var sharedOutings: SharedOutingsModel?
     private let preferencesStore: UserPreferencesStore?
@@ -25,6 +26,7 @@ final class AppModel {
     init(
         savedRoutes: SavedRoutesModel = SavedRoutesModel(),
         outings: OutingsModel = OutingsModel(),
+        talks: BuddyTalkModel = BuddyTalkModel(),
         preferences: UserPreferences = UserPreferences(),
         preferencesStore: UserPreferencesStore? = nil,
         hikingProfileStore: (any HikingPreferenceProfileStoreV1)? = nil,
@@ -33,6 +35,7 @@ final class AppModel {
     ) {
         self.savedRoutes = savedRoutes
         self.outings = outings
+        self.talks = talks
         self.preferences = preferences
         self.preferencesStore = preferencesStore
         self.hikingProfileStore = hikingProfileStore

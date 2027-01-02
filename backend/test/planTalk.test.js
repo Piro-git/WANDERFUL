@@ -23,10 +23,11 @@ const google=value=>Response.json({status:'completed',steps:[{type:'model_output
 test('a talk request is closed and checked before anyone is asked',()=>{
   assert.equal(input({plan:plan({area:'Testgebirge',center}),routes:[route]}).routes.length,1);
   assert.deepEqual(input().plan,EMPTY_PLAN);
+  assert.deepEqual(input({plan:{area:'Testgebirge'}}).plan,{...EMPTY_PLAN,area:'Testgebirge'});
   const wrong=[{schemaVersion:2},{extra:1},{locale:'fr'},{today:'2027-02-30'},{messages:[]},{messages:[buddy('Hallo')]},{messages:[person(' ')]},{messages:[person('<b>')]},
     {messages:[person('a'.repeat(TALK_LIMITS.personLength+1))]},{messages:[{from:'system',text:'x'}]},{messages:Array.from({length:61},()=>person('x'))},
-    {plan:{area:'x'}},{plan:plan({days:15})},{plan:plan({wishes:['lava']})},{plan:plan({center:{latitude:95,longitude:0,kilometers:20}})},{plan:plan({date:'bald'})},
-    {routes:[{...route,kilometers:-1}]},{routes:[route,route,route,route]}];
+    {plan:{area:7}},{plan:{colour:'x'}},{plan:[]},{plan:plan({days:15})},{plan:plan({wishes:['lava']})},{plan:plan({center:{latitude:95,longitude:0,kilometers:20}})},{plan:plan({date:'bald'})},
+    {routes:[{...route,kilometers:-1}]},{routes:[route,route,route,route]},{routes:[route],chosen:2}];
   for(const change of wrong)assert.throws(()=>input(change),{code:'invalid_request'},JSON.stringify(change).slice(0,80));
 });
 
@@ -60,8 +61,19 @@ test('nothing is built without a region and nothing is changed without a route',
   assert.equal(readTalk(answer({action:'change',change:'Kürzer'}),input(),[]).action,'talk');
   assert.equal(readTalk(answer({action:'take'}),input(),[]).action,'talk');
   const change=readTalk(answer({action:'change',change:'Den letzten Tag kürzer'}),input({routes:[route]}),[]);
-  assert.deepEqual([change.action,change.change],['change','Den letzten Tag kürzer']);
+  assert.deepEqual([change.action,change.change,change.route],['change','Den letzten Tag kürzer',1]);
+  const second=input({routes:[route,route]});
+  assert.equal(readTalk(answer({action:'take',route:2}),second,[]).route,2);
+  assert.equal(readTalk(answer({action:'take',route:0}),input({routes:[route,route],chosen:2}),[]).route,2);
   assert.equal(readTalk(answer({action:'change'}),input({routes:[route]}),[]).action,'talk');
+});
+
+test('fresh routes start an answer without a new sentence',()=>{
+  const messages=[person('Plan das'),buddy('Mach ich.')];
+  assert.equal(input({messages,routes:[route],event:'built'}).event,'built');
+  for(const change of [{messages,routes:[route]},{messages,event:'built'},{messages,routes:[route],event:'rain'}])assert.throws(()=>input(change),{code:'invalid_request'});
+  // An answer to fresh routes never sets off the next step by itself.
+  assert.equal(readTalk(answer({action:'build'}),input({messages,routes:[route],event:'built'}),[]).action,'talk');
 });
 
 test('nobody is questioned for ever, and days and shape fit together',()=>{

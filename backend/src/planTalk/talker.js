@@ -22,8 +22,8 @@ export const ACTIONS=Object.freeze(['talk','build','change','take']);
 const PLAN_FIELDS={title:words(60),area:words(80),start:words(80),finish:words(80),shape:one(SHAPES),activity:one(ACTIVITIES),days:whole(0,14),kilometers:whole(0,100),effort:one(EFFORTS),
   people:whole(0,20),lodging:one(LODGINGS),wishes:{type:'array',maxItems:TALK_LIMITS.wishes,items:one(WISHES)},
   places:{type:'array',maxItems:TALK_LIMITS.places,items:words(80)},note:words(160),date:words(10)};
-const TALK_SCHEMA=object(['say','ask','answers','ready','action','change','plan'],{say:words(600),ask:words(160),
-  answers:{type:'array',maxItems:TALK_LIMITS.answers,items:words(40)},ready:{type:'boolean'},action:one(ACTIONS),change:words(200),plan:object(Object.keys(PLAN_FIELDS),PLAN_FIELDS)});
+const TALK_SCHEMA=object(['say','ask','answers','ready','action','change','route','plan'],{say:words(600),ask:words(160),
+  answers:{type:'array',maxItems:TALK_LIMITS.answers,items:words(40)},ready:{type:'boolean'},action:one(ACTIONS),change:words(200),route:whole(0,3),plan:object(Object.keys(PLAN_FIELDS),PLAN_FIELDS)});
 
 const TALK=`You are Buddy, a small mountain who loves being outdoors. In the Wanderful app you talk with someone who plans a bigger tour, often with friends, until you both know what it should be like. Then the app builds the real route.
 
@@ -48,8 +48,8 @@ The plan
 - title: a short name for the trip such as "Harz zu viert". area: the region, as people call it. start and finish only if the person named them. shape: loop, one_way, several_days, or open. days: 1 for a day trip. kilometers: a wished length, per day on a tour of several days. effort: easy, moderate or hard for the least fit person. people counts everybody. lodging only if said; if it is left to you, hotel. Where the people live is not the start and does not belong in the plan. places: the sights and named places the tour should really pass, sights as [number], others by name, at most two a day. Once you sum up, the sights you suggested and nobody turned down belong there too. note: any other wish in a few words, without repeating. date: first day as YYYY-MM-DD if it can be told from the conversation and "today".
 
 What the app should do next, in action
-- talk: nothing. This is the normal case, also when you have just summed up or decided something. build: the person tells you to plan it now ("plan it", "go", "los", "mach das so"), or, when routes exist, wants something so different that it has to be planned anew (another region, other sights, more days). change: a route exists and the person wants it shorter, flatter, a day less, a day shorter, more woods, or without one stop; then change holds that wish as one short sentence in their language. take: the person is happy with the built route.
-- When "routes" are given and the person has just asked to build or change, they are fresh results. Say honestly what you think: how even the days are and whether the longest day fits what these people wished. A day much longer than wished does not fit: say so and offer to shorten it. Then say which route you would take. Use the measured numbers as they are. Then ask what they prefer. Never choose build again for that.
+- talk: nothing. This is the normal case, also when you have just summed up or decided something. build: the person tells you to plan it now ("plan it", "go", "los", "mach das so"), or, when routes exist, wants something so different that it has to be planned anew (another region, other sights, more days). change: a route exists and the person wants it shorter, flatter, a day less, a day shorter, more woods, or without one stop; then change holds that wish as one short sentence in their language. take: the person is happy with the built route. For change and take, route is the number of the route that is meant; chosen is the one picked at the moment.
+- "event" tells what just happened. built: the routes lie in front of the person for the first time. changed: the chosen route was changed as wished. Say honestly what you think: how even the days are and whether the longest day fits what these people wished. A day much longer than wished does not fit: say so and offer to shorten it. With several routes say which one you would take. Use the measured numbers as they are, two or three are enough. Then ask what they prefer, action stays talk.
 
 Output only JSON.`;
 
@@ -64,10 +64,10 @@ const request=(config,...parts)=>({method:'POST',headers:{Accept:'application/js
 export function buildAreaRequest({locale,messages,plan},config) {
   return request(config,AREA,{language:locale,...(plan.area?{area:plan.area}:{}),conversation:messages.slice(-TALK_LIMITS.remembered)},AREA_SCHEMA,'tour_area_v1',160);
 }
-export function buildTalkRequest({locale,today,messages,plan,routes},sights,config) {
+export function buildTalkRequest({locale,today,messages,plan,routes,chosen,event},sights,config) {
   const {center,...known}=plan;
   return request(config,TALK,{language:locale,today,plan:known,...(sights.length?{sights:sights.map((s,i)=>({number:i+1,...s}))}:{}),
-    ...(routes.length?{routes}:{}),conversation:messages.slice(-TALK_LIMITS.remembered)},TALK_SCHEMA,'tour_talk_v1',1200);
+    ...(routes.length?{routes:routes.map((route,i)=>({number:i+1,...route})),chosen}:{}),...(event?{event}:{}),conversation:messages.slice(-TALK_LIMITS.remembered)},TALK_SCHEMA,'tour_talk_v1',1200);
 }
 
 export function readArea(value) {
@@ -120,7 +120,7 @@ export function readTalk(value,input,sights) {
     return out&&numbersIn(out,input.locale).every(isKnown)?[point(out)]:[];
   }).slice(0,4).join(' ');
   let ask=named(clean(value.ask),sights)??'';
-  let action=pick(ACTIONS,value.action,'talk');
+  let action=input.event?'talk':pick(ACTIONS,value.action,'talk');
   const change=label(named(clean(value.change),sights)??'',200);
   // Only a built route can be changed or taken, and nothing is built without knowing where.
   if(!routes.length&&(action==='change'||action==='take')||action==='change'&&!change||action==='build'&&!plan.area)action='talk';
@@ -132,7 +132,8 @@ export function readTalk(value,input,sights) {
     const out=named(clean(a),sights);
     return out&&out.length<=60?[out]:[];
   }))].slice(0,TALK_LIMITS.answers):[];
-  return {say,ask,answers,ready,action,...(action==='change'?{change}:{}),plan};
+  return {say,ask,answers,ready,action,...(action==='change'?{change}:{}),
+    ...(action==='change'||action==='take'?{route:Number.isInteger(value.route)&&value.route>=1&&value.route<=routes.length?value.route:input.chosen}:{}),plan};
 }
 
 export function createTalker({env,fetchImpl=globalThis.fetch,logger,sights=sightsAround}) {
