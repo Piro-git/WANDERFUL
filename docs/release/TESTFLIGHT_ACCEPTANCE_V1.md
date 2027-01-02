@@ -12,39 +12,78 @@ in das Protokoll eintragen. Ein leeres Feld bedeutet „noch nicht geprüft“.
 | Storefront und Testfall für das Probeabo | |
 | Offene Fehler und Entscheidung | |
 
-## Vor der ersten Route
+So liest du die Liste: Erst steht, was du tust. Nach dem Pfeil steht, was
+passieren soll. Passiert etwas anderes, schreib es mit Schritt und Uhrzeit auf.
+Nimm für die Prüfung die App auf Deutsch.
 
-- [ ] Die App öffnet sich ohne Entwickler-Menü. Englisch und Deutsch sind auswählbar.
-- [ ] Die erste Frage nach der Sprachwahl öffnen und die App neu starten. Sprache und Frage bleiben erhalten. Den Zurück-Pfeil einmal antippen und prüfen, ob die Begrüßung erscheint.
-- [ ] Einrichtung überspringen, ohne Konto fortfahren und eine Route per Text anfragen.
-- [ ] Online-Planung zunächst ablehnen. Prüfen, dass noch keine Anfrage beim Planungsdienst ankommt. Danach bewusst zustimmen und den Ablauf wiederholen.
-- [ ] Auf einem kleinen iPhone die Streckenwanderung öffnen. Start und Ziel müssen bei offener Tastatur erreichbar sein. Mit der Eingabetaste zum Ziel wechseln und die Eingabe abschließen. Erst die bewusste Bestätigung darf eine Anfrage auslösen.
-- [ ] Standort verweigern und den Startort tippen. Anschließend „in meiner Nähe“ an einem öffentlichen Ort mit ungefährer und mit präziser Freigabe prüfen.
-- [ ] Mikrofon und Spracherkennung erst ablehnen, dann erlauben. Die Aufnahme unterbrechen, den Text bearbeiten und vor dem Senden abbrechen. Die Texteingabe bleibt nutzbar.
+## Erster Start
 
-## Route, Wetter und Orientierung
+- [ ] App neu installieren und öffnen. → Du wählst Englisch oder Deutsch und tippst „Weiter“. Kein Entwickler-Menü.
+- [ ] Bei der Begrüßung „Überspringen“, dann „Erst mal umsehen“ tippen. → Du siehst die Seite „Planen“, ohne Konto.
+- [ ] Noch einmal neu installieren und die Einrichtung ganz durchgehen, dabei einen Buddy wählen und die Anmeldung mit „Später“ überspringen. → Dein Buddy erscheint in der App.
 
-- [ ] Die erste eigene Route öffnen, speichern und nach einem Neustart ohne Kauf erneut öffnen. Die GPX-Datei in einem unabhängigen Programm prüfen.
-- [ ] Im Wanderprofil 10 bis 15 km als übliche Tour wählen. Eine mehrtägige Strecke mit Start und Ziel ohne Gesamtlänge planen. Die Tagesvorgabe darf die gesamte Strecke nicht auf 12,5 km begrenzen. Danach eine Gesamtlänge ausdrücklich vorgeben und prüfen, ob sie berücksichtigt wird. Keine bestimmte Route als Ergebnis voraussetzen.
-- [ ] Im Wetterblatt die Startzeit ändern. Die alte Vorhersage darf nicht als aktuell erscheinen. Die Quellenangaben von Apple im hellen und dunklen Modus auf Kachel, Wetterblatt und Packliste öffnen.
-- [ ] Flugmodus und einen Start außerhalb des Vorhersagezeitraums testen. Fehlende Daten bleiben erkennbar. Nach Wiederverbindung erneut laden.
-- [ ] An einem vertrauten öffentlichen Startpunkt die Routenführung starten, Bildschirm sperren und zu einer anderen App wechseln. Rückkehr, Fortschritt, Verbindungsverlust und Akkuverbrauch beobachten. Bei Pause und Ende müssen die Standortaktualisierungen aufhören.
-- [ ] Nach erzwungenem Beenden die Führung manuell fortsetzen. Keine Garantie für Offline-Karten, offene Wege oder Sicherheit aus dem Ergebnis ableiten.
-- [ ] Online-Planung im Profil abschalten. Gespeicherte Routen bleiben lesbar. Keine weitere Planungsanfrage oder Wiederholung ohne neue Zustimmung.
+## Planen
 
-## Abos und Apple-Konto
+- [ ] Auf „Beschreib deine Tour“ tippen, „Leichte 5 km im Englischen Garten“ schreiben. Bei der Frage zur Online-Planung zuerst nicht zustimmen. → Es wird nichts geplant.
+- [ ] Noch einmal anfragen und „Erlauben & Route planen“ tippen. → Du bekommst Vorschläge auf einer Karte. Notiere, wie lange es gedauert hat.
+- [ ] Auf „Von hier“ tippen, den Standort zuerst ablehnen, dann einen Ort eingeben. Danach Standort erlauben (ungefähr und genau). → Die App sagt verständlich, was fehlt, und plant trotzdem weiter.
+- [ ] Das Mikrofon antippen, erst ablehnen, dann erlauben und sprechen. → Du siehst den Text und kannst ihn vor dem Senden ändern. Schreiben geht immer.
+- [ ] Je eine Runde, eine Strecke und „Mehrere Tage“ planen. → Die Art der Tour passt zu deiner Wahl.
 
-- [ ] Eine zweite eigene Route öffnen. Jahres- und Wochenpreis, Laufzeit, automatische Verlängerung und rechtliche Links in beiden App-Sprachen prüfen. Maßgeblich ist der Preis auf Apples Kaufblatt.
-- [ ] Mit berechtigtem und nicht berechtigtem Testkonto vergleichen. Nur das berechtigte Jahresabo darf sieben kostenlose Tage anzeigen. Das Wochenabo hat keine Probezeit.
-- [ ] In der TestFlight-Sandbox abbrechen, kaufen, wiederherstellen und verwalten. Ablauf und Widerruf prüfen. Bei fehlendem Preis darf „Erneut versuchen“ keinen Kauf starten. Die erste Route bleibt zugänglich.
-- [ ] Mit einem eigens dafür vorgesehenen Testkonto über Apple anmelden, abmelden und erneut anmelden. Eine abgebrochene Löschung lässt das Konto bestehen.
-- [ ] Nur dieses Testkonto unter Profil → Konto löschen und mit Apple bestätigen. Widerruf der Apple-Freigabe und Löschung der Serversitzungen kontrollieren. Lokale Routen bleiben erhalten. Ein Abo wird getrennt bei Apple verwaltet.
-- [ ] In einem getrennten Durchlauf die Anmeldung für Wanderful in den Apple-Einstellungen eines Testkontos widerrufen. Profil → Konto erneut öffnen. Die App muss zur erneuten Anmeldung auffordern. Den Zustand der Serversitzungen getrennt prüfen.
+## Route ändern
+
+- [ ] Bei einem Vorschlag „Anpassen“ tippen und an der Linie ziehen. → Der Weg folgt echten Wegen, Länge und Höhenmeter ändern sich.
+- [ ] „Kürzer“, dann „Flacher“ tippen. → Die neuen Zahlen passen dazu, oder die App sagt, dass es nicht geht.
+- [ ] Einen eigenen Satz schreiben, zum Beispiel „mit mehr Wald“. → Eine Änderung oder eine ehrliche Absage.
+- [ ] Den Pfeil zurück tippen, dann „Fertig“. → Der vorige Weg ist wieder da und wird übernommen.
+
+## Route ansehen und losgehen
+
+- [ ] „Nehmen“ tippen. → Die erste Route öffnet sich ohne Kauf. Nach einem Neustart der App ist sie noch da.
+- [ ] Die Route als GPX exportieren und in einem anderen Programm öffnen. → Der Weg sieht gleich aus.
+- [ ] Draußen an einem bekannten, öffentlichen Ort „Route starten“ tippen, Standort genau erlauben. Bildschirm sperren, andere App öffnen, zurückkommen. → Position und Fortschritt stimmen.
+- [ ] Die Führung pausieren, fortsetzen und mit „Beenden“ abschließen. → Nach Pause und Ende zeigt das iPhone keine Standortnutzung mehr. Notiere den Akkuverbrauch.
+- [ ] Die App während der Führung ganz schließen und neu öffnen. → Nichts stürzt ab, du kannst die Führung neu starten.
+
+## Bereit machen
+
+- [ ] Auf der Route bei „Bevor du losgehst“ auf „Bereit machen“ tippen, oben „Tag wählen“ tippen und Tag und Startzeit wählen. → Wetter, Dunkelheit und Packliste passen dazu.
+- [ ] Die Startzeit ändern. → Die alte Vorhersage verschwindet, eine neue erscheint.
+- [ ] Die Quellenangabe von Apple beim Wetter antippen, hell und dunkel. → Sie ist lesbar und öffnet Apples Seite.
+- [ ] Flugmodus an, dann ein Tag weiter als zehn Tage voraus. → Fehlendes Wetter ist als fehlend erkennbar, nichts ist erfunden.
+- [ ] Packliste abhaken, etwas Eigenes dazupacken, App neu öffnen. → Alles bleibt erhalten.
+
+## Mehrere Tage, Ausflüge, Buddy
+
+Für eine zweite Route brauchst du das Abo: zuerst den Abschnitt „Abos“ prüfen.
+
+- [ ] Eine Wanderung über mehrere Tage planen und öffnen. → Unter „Tag für Tag“ steht jeder Tag mit Länge.
+- [ ] Auf die Nacht zwischen zwei Tagen tippen. → Du siehst das Tagesziel und Unterkünfte, oder ehrlich „keine“. Anruf, Website und „In Karten öffnen“ funktionieren.
+- [ ] Ein anderes Tagesziel wählen. → Die Längen beider Tage ändern sich.
+- [ ] Nur einen Tag starten. → Die Führung zeigt nur diesen Tag.
+- [ ] Unter „Ausflüge“ einen neuen Ausflug anlegen, eine Tour hinzufügen, Namen eintragen, „Wer bringt was mit?“ ausfüllen und den Plan verschicken (an dich selbst). → Die Nachricht enthält Titel, Tage und Touren. Nichts wird ohne dein Senden verschickt.
+- [ ] Unter „Profil“ den Buddy umziehen. → Er sieht überall so aus.
+
+## Abos
+
+- [ ] Eine zweite Route öffnen. → Das Angebot zeigt Jahr und Woche mit Preis, Laufzeit, Verlängerung, Nutzungsbedingungen und Datenschutz, auf Deutsch und Englisch.
+- [ ] Mit einem neuen Testkonto und einem, das die Probezeit schon hatte, vergleichen. → Nur das neue sieht „7 Tage kostenlos“, nur beim Jahresabo.
+- [ ] In der TestFlight-Sandbox abbrechen, kaufen, unter „Profil“ wiederherstellen und verwalten. → Nach dem Kauf öffnen sich weitere Routen. Bei fehlendem Preis startet „Erneut versuchen“ keinen Kauf.
+- [ ] Das Abo in der Sandbox auslaufen lassen. → Die erste Route bleibt offen, weitere zeigen wieder das Angebot.
+
+## Apple-Konto und Datenschutz
+
+- [ ] Mit einem eigens dafür angelegten Testkonto unter „Profil“ → „Konto“ anmelden, abmelden und erneut anmelden. → Klappt ohne Fehlermeldung.
+- [ ] Nur dieses Testkonto löschen. Einmal abbrechen, dann bestätigen. → Beim Abbrechen bleibt das Konto, danach ist es weg. Deine Routen bleiben.
+- [ ] In den iPhone-Einstellungen die Anmeldung für Wanderful widerrufen, dann „Konto“ öffnen. → Die App bittet um erneute Anmeldung.
+- [ ] Unter „Profil“ die Online-Planung ausschalten. → Gespeicherte Routen bleiben lesbar, vor der nächsten Anfrage fragt die App wieder.
+- [ ] Unter „Profil“ Datenschutz und Hilfe öffnen, in beiden Sprachen. → Die passende Sprache erscheint.
 
 ## Abschluss
 
-- [ ] Die 25 Beispiele aus `route-checks.csv` einzeln in der jeweiligen Sprache prüfen, sobald die Live-Kosten freigegeben sind. Das Blatt enthält keine vorweggenommenen Ergebnisse. Besonders die beiden Beispiele für Apple Review (10 und 11) wiederholen.
-- [ ] Beide Sprachen, große Schrift, VoiceOver und Farbschemata prüfen. Veraltete oder widersprüchliche Angaben im Store-Text berichtigen.
-- [ ] Für `screenshot-plan.csv` nur echte Ergebnisse aus der freigegebenen Version aufnehmen. Private Orte, Testkonten und Kaufdialoge ausschließen. Die Größen in App Store Connect erneut abgleichen.
-- [ ] Die Datenschutzangaben mit dem Bericht des signierten Archivs und den tatsächlich beobachteten Datenflüssen vergleichen. Im Profil die Datenschutz- und Supportlinks öffnen. Bei deutscher App-Sprache muss die Supportseite direkt „Hilfe auf Deutsch“ zeigen, nach dem Wechsel auf Englisch die englische Hilfe.
-- [ ] Erst nach Klärung offener Fehler die Version und beide ersten Abos gemeinsam zur Prüfung vorbereiten.
+- [ ] Die 25 Beispiele aus `route-checks.csv` prüfen, sobald die Live-Kosten freigegeben sind, vor allem 10 und 11. → Ergebnisse stehen in der Tabelle, nichts ist vorausgefüllt.
+- [ ] Die drei Beispiele aus den Prüfhinweisen (`review/app.txt`) wörtlich nachgehen. → Jeder Schritt funktioniert so, wie er beschrieben ist.
+- [ ] Beide Sprachen, große Schrift, VoiceOver, hell und dunkel prüfen. → Nichts ist abgeschnitten oder in der falschen Sprache.
+- [ ] Screenshots nach `screenshot-plan.csv` aufnehmen, nur echte Ergebnisse, keine privaten Orte, Testkonten oder Kaufdialoge.
+- [ ] Die Datenschutzangaben mit dem Bericht des signierten Archivs vergleichen.
+- [ ] Erst wenn nichts Wichtiges offen ist, Version und beide Abos zusammen zur Prüfung vorbereiten.

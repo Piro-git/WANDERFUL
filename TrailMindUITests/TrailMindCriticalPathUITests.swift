@@ -336,7 +336,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["6,99\u{00a0}€"].exists)
         XCTAssertTrue(waitUntilHittable(app.buttons["premium.subscribe.annual"], in: app))
         XCTAssertTrue(app.staticTexts["Wanderful Premium Annual"].exists)
-        XCTAssertTrue(app.staticTexts["44,99\u{00a0}€"].exists)
+        XCTAssertTrue(app.staticTexts["49,99\u{00a0}€"].exists)
 
         let close = app.buttons["premium.close"]
         XCTAssertTrue(close.exists)

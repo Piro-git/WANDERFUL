@@ -1,0 +1,161 @@
+{
+  "_generated": "From docs/release/APP_STORE_SUBMISSION_V1.md. Edit that file, then run python3 scripts/app-store-copy.py --write-asc-fields.",
+  "app": {
+    "appleId": "6848115006",
+    "bundleId": "app.getwanderful.ios",
+    "sku": "WANDERFUL-IOS-001",
+    "primaryLocale": "en-US",
+    "versionString": "1.0",
+    "price": "Free",
+    "contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"
+  },
+  "appInfo": {
+    "primaryCategory": "NAVIGATION",
+    "secondaryCategory": "TRAVEL",
+    "localizations": {
+      "en-US": {
+        "name": "Wanderful: AI Route Planner",
+        "subtitle": "Hikes, runs & rides by voice",
+        "privacyPolicyUrl": "https://getwanderful.app/privacy"
+      },
+      "de-DE": {
+        "name": "Wanderful: KI-Routenplaner",
+        "subtitle": "Wandern, Laufen, Radeln",
+        "privacyPolicyUrl": "https://getwanderful.app/datenschutz"
+      }
+    }
+  },
+  "appStoreVersion": {
+    "copyright": "2026 {{COPYRIGHT_HOLDER}}",
+    "releaseType": "MANUAL",
+    "localizations": {
+      "en-US": {
+        "description": "Say or type the day outside you have in mind. Wanderful reads your request with AI and builds real routes on mapped paths, with distance, estimated time and climb.\n\nPLAN YOUR WAY\n• Tap together what you want, or just say or write it\n• Hikes, trail runs and bike rides, as a loop or from A to B\n• Hikes over several days, laid out day by day\n• Start where you are or at a place you name\n• Add wishes like forest, water, views, quiet paths or a food stop\n\nCOMPARE AND CHANGE\n• See the options together on one map and switch with a tap\n• Drag the line to go another way\n• Tap Shorter or Flatter, or say what should be different\n• Undo a change you do not like\n• Wishes stay wishes unless map data confirms them\n• Photos from Wikimedia Commons where available\n\nGET READY\n• Pick a day and a start time\n• See the forecast along your route and when it gets dark, when available\n• Tick off a packing list made for your tour\n• Dress your own Buddy, your walking companion in the app\n\nHIKES OVER SEVERAL DAYS\n• See each day on its own and move where it ends\n• Find places to sleep near the end of a day, where the map lists them\n• Start one day at a time\n\nTRIPS\n• Collect the days and tours of a trip in one place\n• Note who comes along and who brings what\n• Send the plan to your friends as a message\n\nON THE WAY\n• Follow your position and progress with Route Guidance\n• Save routes on your iPhone or share them as GPX files\n\nNo account needed. Sign in with Apple is optional. Your saved routes and trips are kept on this iPhone.\n\nPLAN WITH CARE\nRoutes are planning aids. They do not guarantee safety, access, scenery, water or a free bed. AI and source information can be incomplete or wrong. Check signs, weather, trail conditions, closures and local rules before you start. Wanderful is for adults aged 18 and over. Online planning needs an internet connection and your permission to share your request with the planning services, including Google Gemini. Route availability depends on local map and place data.\n\nWANDERFUL PREMIUM\nYour first route is free, including Route Guidance. To open other routes, choose a yearly or weekly auto-renewing subscription. Eligible new subscribers can try the yearly plan free for 7 days. The weekly plan has no trial. You’ll see the local price before you subscribe. Apple charges your Apple Account when you confirm, or when your free trial ends. Your subscription renews automatically unless you cancel at least 24 hours before the end of the current period. To avoid a charge after the trial, cancel at least 24 hours before it ends. Manage or cancel in your Apple Account settings.\n\nTerms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/\nPrivacy Policy: https://getwanderful.app/privacy",
+        "keywords": "hiking,trail,loop,trailrun,bike,cycling,walk,gpx,outdoor,elevation,map,navigation,trek,multiday",
+        "promotionalText": "Say what you have in mind. Wanderful plans real hikes, trail runs and bike rides on mapped paths. Change them with a drag or a sentence, get ready and head out.",
+        "supportUrl": "https://getwanderful.app/support",
+        "marketingUrl": null,
+        "whatsNew": null
+      },
+      "de-DE": {
+        "description": "Sag oder schreib, welchen Tag draußen du vorhast. Wanderful versteht deinen Wunsch mit KI und baut echte Routen auf kartierten Wegen, mit Länge, geschätzter Zeit und Höhenmetern.\n\nPLAN AUF DEINE ART\n• Tipp dir zusammen, was du willst, oder sag und schreib es einfach\n• Wanderungen, Trailruns und Radtouren, als Runde oder von A nach B\n• Wanderungen über mehrere Tage, Tag für Tag aufgeteilt\n• Starte dort, wo du bist, oder an einem Ort deiner Wahl\n• Wünsch dir Wald, Wasser, Aussicht, ruhige Wege oder eine Einkehr\n\nVERGLEICHEN UND ÄNDERN\n• Alle Vorschläge auf einer Karte, mit einem Tipp wechseln\n• Zieh an der Linie, um anders zu gehen\n• Tipp auf Kürzer oder Flacher, oder sag, was anders sein soll\n• Mach eine Änderung rückgängig, wenn sie dir nicht gefällt\n• Wünsche bleiben Wünsche, bis Kartendaten sie bestätigen\n• Fotos von Wikimedia Commons, soweit verfügbar\n\nBEREIT MACHEN\n• Wähle Tag und Startzeit\n• Sieh die Wettervorhersage entlang deiner Route und wann es dunkel wird, sofern verfügbar\n• Hak eine Packliste ab, die zu deiner Tour passt\n• Zieh deinen eigenen Buddy an, deinen Begleiter in der App\n\nWANDERN ÜBER MEHRERE TAGE\n• Sieh jeden Tag einzeln und verschieb, wo er endet\n• Finde Unterkünfte nahe am Tagesziel, soweit die Karte sie kennt\n• Starte einen Tag nach dem anderen\n\nAUSFLÜGE\n• Sammle die Tage und Touren eines Ausflugs an einem Ort\n• Halte fest, wer mitkommt und wer was mitbringt\n• Schick den Plan als Nachricht an deine Freunde\n\nUNTERWEGS\n• Behalte mit der Routenführung deine Position und deinen Fortschritt im Blick\n• Speichere Routen auf dem iPhone oder teile sie als GPX-Datei\n\nEin Konto brauchst du nicht. Die Anmeldung mit Apple ist freiwillig. Deine gespeicherten Routen und Ausflüge bleiben auf diesem iPhone.\n\nMIT BEDACHT PLANEN\nRouten sind eine Planungshilfe. Sie garantieren keine Sicherheit, keinen Zugang, keine Aussicht, kein Wasser und kein freies Bett. KI und Quellen können unvollständig oder falsch sein. Prüfe vor dem Start Beschilderung, Wetter, Wegzustand, Sperrungen und lokale Regeln. Wanderful ist für Erwachsene ab 18 Jahren gedacht. Für die Online-Planung brauchst du eine Internetverbindung und musst der Weitergabe deiner Anfrage an die Planungsdienste einschließlich Google Gemini zustimmen. Welche Routen möglich sind, hängt von den verfügbaren Karten- und Ortsdaten ab.\n\nWANDERFUL PREMIUM\nDeine erste Route ist kostenlos, einschließlich Routenführung. Für weitere Routen wählst du ein Jahres- oder Wochenabo mit automatischer Verlängerung. Berechtigte Neukunden können das Jahresabo 7 Tage kostenlos testen. Das Wochenabo hat keine Testphase. Den Preis siehst du vor dem Kauf. Apple belastet deinen Apple Account bei der Bestätigung oder am Ende der kostenlosen Testphase. Dein Abo verlängert sich automatisch, wenn du es nicht mindestens 24 Stunden vor Ablauf des aktuellen Zeitraums kündigst. Kündige spätestens 24 Stunden vor Ende der Testphase, um eine Belastung zu vermeiden. Du kannst dein Abo in den Einstellungen deines Apple Accounts verwalten oder kündigen.\n\nNutzungsbedingungen: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/\nDatenschutz: https://getwanderful.app/datenschutz",
+        "keywords": "wanderung,rundwanderung,trailrunning,fahrrad,radtour,wanderweg,gpx,outdoor,höhenmeter,mehrtägig",
+        "promotionalText": "Sag, was du vorhast. Wanderful plant Wanderungen, Trailruns und Radtouren auf kartierten Wegen. Ändere sie mit dem Finger oder einem Satz, mach dich bereit, geh los.",
+        "supportUrl": "https://getwanderful.app/support",
+        "marketingUrl": null,
+        "whatsNew": null
+      }
+    }
+  },
+  "ageRatingDeclaration": {
+    "advertising": false,
+    "ageAssurance": false,
+    "parentalControls": false,
+    "unrestrictedWebAccess": false,
+    "userGeneratedContent": false,
+    "socialMedia": false,
+    "socialMediaAgeRestricted": false,
+    "messagingAndChat": false,
+    "sharedLocation": false,
+    "datingAndRelationships": false,
+    "gambling": false,
+    "lootBox": false,
+    "healthOrWellnessTopics": true,
+    "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+    "contests": "NONE",
+    "gamblingSimulated": "NONE",
+    "gunsOrOtherWeapons": "NONE",
+    "medicalOrTreatmentInformation": "NONE",
+    "profanityOrCrudeHumor": "NONE",
+    "sexualContentGraphicAndNudity": "NONE",
+    "sexualContentOrNudity": "NONE",
+    "horrorOrFearThemes": "NONE",
+    "matureOrSuggestiveThemes": "NONE",
+    "violenceCartoonOrFantasy": "NONE",
+    "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+    "violenceRealistic": "NONE",
+    "kidsAgeBand": null,
+    "ageRatingOverride": "NONE",
+    "ageRatingOverrideV2": "EIGHTEEN_PLUS",
+    "koreaAgeRatingOverride": "NONE",
+    "developerAgeRatingInfoUrl": null,
+    "gracRatingClassificationNumber": null
+  },
+  "appStoreReviewDetail": {
+    "demoAccountRequired": false,
+    "contactFirstName": "{{CONTACT_FIRST_NAME}}",
+    "contactLastName": "{{CONTACT_LAST_NAME}}",
+    "contactEmail": "{{CONTACT_EMAIL}}",
+    "contactPhone": "{{CONTACT_PHONE}}",
+    "notes": "Wanderful plans hikes, trail runs and bike rides for adults aged 18 and over. No account or sign-in is required. Planning requires an internet connection.\n\nHOW TO TEST\n1. Choose English and tap Continue. On the welcome screen tap Skip, then Look around first. (If you complete setup instead, tap Later to skip Sign in with Apple.)\n2. On the Plan tab, tap “Describe your tour” and type “Easy 5 km walk in Central Park, New York”. No location or microphone access is needed. To try Route Guidance, name a park near you instead. Read the disclosure and, if you agree and are 18 or older, tap Allow & plan route (Plan route if permission is already on). If the app asks a question, answer it.\n3. The results share one map. Tap another tile to switch. Tap Adjust to change the route: drag the line, tap Shorter or Flatter, or type what should be different, then Done. Tap Take it. The first route you open is free, including Route Guidance.\n4. To test guidance, tap Start Route on a route near you and allow precise location. The location background mode keeps progress updated while the screen is locked or another app is open. Pause or end guidance to stop updates. Wanderful does not request Always access.\n5. On the route page, scroll to Before you go and tap Get ready. Tap Choose a day at the top and pick a day and start time within ten days. Weather, daylight and the packing list follow. Apple Weather attribution links to the data sources. With a future day chosen, the route page shows Get ready instead of Start Route.\n6. Go back and open a DIFFERENT route to see Premium, for example “2 day hike from Keswick, England”, then Take it. The free route’s ID is kept in the device Keychain, so a device that already claimed it may show the offer at once. After a sandbox purchase, Day by day shows each day: tap a night for places to stay, or start a single day.\n7. The Trips tab collects days and tours on this iPhone. Tap New trip to add tours and note who comes along and who brings what. Invite only adds names to the list; no account or message is involved. Send the plan opens the iOS share sheet with a text.\n\nOPTIONAL ACCOUNT\nYou can use the app and subscribe as a guest. To test Sign in with Apple, open Profile > Account. To delete a test account, choose Delete account and confirm again with Apple. This removes the server account and its sessions. Saved routes stay on the iPhone. Manage the subscription separately through Apple.\n\nSUBSCRIPTIONS\nPremium unlocks additional routes. The yearly subscription (com.trailmind.app.premium.annual) offers a 7-day free trial to eligible new subscribers. The weekly subscription (com.trailmind.app.premium.weekly) has no trial. Use Profile > Premium subscription to restore purchases or manage a subscription. Terms and Privacy are linked on the offer and under Profile > Help & legal.\n\nDATA AND PERMISSIONS\nOnline planning sends the request, relevant preferences and places or coordinates to our backend. Google Gemini interprets the request, research services look up places and a routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) calculates the route. With online planning on, Wikimedia can receive rounded route points for photos. To check local reports, Wanderful sends the route path and planned start time to our server. Regional coverage varies. Optional AI packing suggestions send only trip style, distance and duration to our server and Gemini. Turn off online planning in Profile. Routes are planning aids. Review conditions before starting.\n“From here” uses location once to set a start. Voice input is optional; review the transcript before sending it. Apple Speech may process audio on Apple servers. Our backend receives the submitted text and no audio."
+  },
+  "subscriptionGroup": {
+    "referenceName": "Wanderful Premium",
+    "localizations": {
+      "en-US": {
+        "name": "Wanderful Premium"
+      },
+      "de-DE": {
+        "name": "Wanderful Premium"
+      }
+    }
+  },
+  "subscriptions": [
+    {
+      "productId": "com.trailmind.app.premium.annual",
+      "reviewNote": "This auto-renewing one-year plan unlocks additional routes with Route Guidance. Eligible new subscribers can try it free for 7 days. No sign-in is required. Follow the app review steps to open a first route for free, then open a different route and select the yearly plan. If this device already claimed the free route, a new route may show the offer immediately. Restore via Profile > Premium subscription.",
+      "localizations": {
+        "en-US": {
+          "name": "Wanderful Premium Yearly",
+          "description": "Open more routes with Route Guidance."
+        },
+        "de-DE": {
+          "name": "Wanderful Premium Jahresabo",
+          "description": "Weitere Routen mit Routenführung öffnen."
+        }
+      }
+    },
+    {
+      "productId": "com.trailmind.app.premium.weekly",
+      "reviewNote": "This auto-renewing one-week plan unlocks the same routes and Route Guidance as the yearly plan. It has no trial. No sign-in is required. Open one route for free, then open a different route and select the weekly plan. If this device already claimed the free route, a new route may show the offer immediately. Restore via Profile > Premium subscription.",
+      "localizations": {
+        "en-US": {
+          "name": "Wanderful Premium Weekly",
+          "description": "Open more routes with Route Guidance."
+        },
+        "de-DE": {
+          "name": "Wanderful Premium Wochenabo",
+          "description": "Weitere Routen mit Routenführung öffnen."
+        }
+      }
+    }
+  ],
+  "testFlight": {
+    "en-US": {
+      "betaAppDescription": "Wanderful helps adults aged 18 and over plan hikes, trail runs and bike rides by voice, text or taps. With your permission, online planning uses Google Gemini to interpret your request and routing services to calculate paths. Compare routes, change them, get ready for the day, collect tours in a trip and try Route Guidance. Routes are planning aids. Check access, weather and local conditions before going out.",
+      "whatsNew": "Try a loop from a public park, then a route from A to B. Start by typing without location access. Check that you can decline online planning, allow it later and turn it off in Profile. Try voice input and edit the text before sending it.\n\nBefore you take a route, tap Adjust: drag the line, try Shorter, Flatter and a sentence of your own, then Undo. Take the route and reopen it after restarting the app. Try another route, check the subscription price and period, then close the offer. Only test purchase and restore in the TestFlight sandbox.\n\nTap Get ready: choose a day and start time, check Weather and the Apple attribution, tick off the packing list and try again without a connection. Plan a hike over several days, look at the places to stay and start a single day. In Trips, create a trip, add tours and names, and send the plan. Dress your Buddy in Profile.\n\nTry the app without an account. If you create a disposable test account with Sign in with Apple, sign out and back in. Delete only that test account under Profile > Account. Confirm that local routes remain. With guidance active, lock the screen, switch apps, pause and end. Switch languages and check the privacy link.\n\nIn your feedback, include the steps, the expected result, what happened, your iPhone model and iOS version. Omit private locations and payment details. Crop identifying information from screenshots."
+    },
+    "de-DE": {
+      "betaAppDescription": "Mit Wanderful planst du ab 18 Jahren Wanderungen, Trailruns und Radtouren per Sprache, Text oder Antippen. Mit deiner Zustimmung nutzt die Online-Planung Google Gemini, um deine Anfrage zu verstehen. Routingdienste berechnen die Wege. Vergleiche und ändere Routen, mach dich für den Tag bereit, sammle Touren in einem Ausflug und probiere die Routenführung aus. Die Routen helfen dir bei der Planung. Prüfe vor dem Start, ob die Wege zugänglich sind und wie Wetter und Bedingungen vor Ort aussehen.",
+      "whatsNew": "Plane eine Runde ab einem öffentlichen Park und danach eine Strecke von A nach B. Tippe zuerst ohne Standortzugriff. Lehne die Online-Planung ab, erlaube sie später und schalte sie im Profil wieder aus. Probiere die Spracheingabe aus und bearbeite den Text vor dem Senden.\n\nTipp vor dem Nehmen auf „Anpassen“: Zieh an der Linie, probier „Kürzer“, „Flacher“ und einen eigenen Satz, dann den Pfeil zurück. Nimm die Route und öffne sie nach einem Neustart wieder. Öffne eine andere Route, prüfe Preis und Laufzeit des Abos und schließe das Angebot. Teste Kauf und Wiederherstellung nur in der TestFlight-Sandbox.\n\nTipp auf „Bereit machen“: Wähle Tag und Startzeit, prüfe das Routenwetter und die Apple-Quellenangabe, hak die Packliste ab und probier es auch ohne Netz. Plane eine Wanderung über mehrere Tage, sieh dir die Unterkünfte an und starte einen einzelnen Tag. Leg unter „Ausflüge“ einen Ausflug an, füg Touren und Namen hinzu und schick den Plan. Zieh im Profil deinen Buddy um.\n\nProbiere die App ohne Konto aus. Wenn du mit Apple ein eigenes Testkonto erstellst, melde dich ab und wieder an. Lösche nur dieses Testkonto unter Profil > Konto. Prüfe, ob deine lokalen Routen erhalten bleiben. Sperre während der Routenführung den Bildschirm, wechsle die App, pausiere und beende die Tour. Wechsle die Sprache und prüfe den Link zum Datenschutz.\n\nBeschreibe in deinem Feedback die Schritte, das erwartete Ergebnis und was tatsächlich passiert ist. Nenne dein iPhone-Modell und die iOS-Version. Lass private Orte und Zahlungsdaten weg und entferne persönliche Angaben aus Screenshots."
+    }
+  },
+  "exportCompliance": {
+    "usesNonExemptEncryption": false
+  },
+  "ownerFillsIn": [
+    "{{COPYRIGHT_HOLDER}}",
+    "{{CONTACT_FIRST_NAME}}",
+    "{{CONTACT_LAST_NAME}}",
+    "{{CONTACT_EMAIL}}",
+    "{{CONTACT_PHONE}}"
+  ],
+  "ownerConfirms": [
+    "app.contentRightsDeclaration (section 8, provider checks)"
+  ],
+  "notInThisFile": [
+    "screenshots (section 7)",
+    "App Privacy answers (section 3)",
+    "territories and prices (already set for the subscriptions)"
+  ]
+}

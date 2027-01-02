@@ -51,6 +51,8 @@ class SubmissionCopyTests(unittest.TestCase):
             self.assertIn("Boulder, Colorado", trials[9]["prompt"])
             self.assertIn("Central Park", trials[10]["prompt"])
             self.assertTrue((target / "testflight/TESTFLIGHT_ACCEPTANCE_V1.md").is_file())
+            self.assertEqual((target / "asc-fields.json").read_text(encoding="utf-8"),
+                             copy["ASC_FIELDS"].read_text(encoding="utf-8"))
             intro = (target / "LIESMICH.md").read_text(encoding="utf-8")
             self.assertIn(contract["product"]["bundle_identifier"], intro)
             for entry in re.findall(r"`([^`]+\.(?:txt|csv|md)|[^`]+/)`", intro):
@@ -99,6 +101,34 @@ class SubmissionCopyTests(unittest.TestCase):
                 self.assertIn(before, guide)
                 with self.assertRaises(ValueError):
                     copy["fields"](guide.replace(before, after), contract, paywall)
+
+    def test_app_store_connect_file_follows_the_guide(self):
+        fields = copy["fields"](guide, contract, paywall)
+        committed = copy["ASC_FIELDS"].read_text(encoding="utf-8")
+        self.assertEqual(committed, copy["asc_json"](guide, contract, fields))
+        entry = json.loads(committed)
+        for locale in ("en-US", "de-DE"):
+            self.assertEqual(entry["appStoreVersion"]["localizations"][locale]["description"],
+                             fields[f"{locale}/description.txt"])
+        self.assertEqual(entry["appInfo"]["primaryCategory"], "NAVIGATION")
+        self.assertEqual(entry["ageRatingDeclaration"]["ageRatingOverrideV2"], "EIGHTEEN_PLUS")
+        self.assertEqual(len(entry["ageRatingDeclaration"]), 32)
+        self.assertTrue(entry["appStoreReviewDetail"]["contactEmail"].startswith("{{"))
+        self.assertNotRegex(committed, r"[\w.+-]+@[\w-]+\.\w+")
+
+        # Same length, so only the comparison with the committed file can catch it.
+        changed = guide.replace("Dress your own Buddy", "Style your own Buddy")
+        self.assertNotEqual(changed, guide)
+        self.assertNotEqual(committed, copy["asc_json"](changed, contract, copy["fields"](changed, contract, paywall)))
+        for before, after in (
+            ("| `ageAssurance` | `false` |", "| `ageAssurance` | `maybe` |"),
+            ("| `messagingAndChat` |", "| `chat` |"),
+            ("| `ageRatingOverrideV2` | `EIGHTEEN_PLUS` |", "| `ageRatingOverrideV2` | `NONE` |"),
+        ):
+            with self.subTest(field=before):
+                self.assertIn(before, guide)
+                with self.assertRaises(ValueError):
+                    copy["age_rating"](guide.replace(before, after))
 
     def test_privacy_disagreements_require_review(self):
         for change in (
