@@ -28,7 +28,7 @@ Ausnahme: A4 ändert nur die Preiszahlen in den unten genannten Dateien.
 
 | Nr. | Auftrag | Branch | Eigene Dateien | Status |
 |---|---|---|---|---|
-| A1 | Öffentliches Backend: Ablauf der Umschaltung, fehlende Einstellungen, Migration 011 | `codex/launch-backend` | `docs/release/PUBLIC_LANE_CUTOVER_PLAN_V1.md`, `backend/scripts/check-public-lane-config.js` mit Test, `backend/config.example.env` | läuft |
+| A1 | Öffentliches Backend: Ablauf der Umschaltung, fehlende Einstellungen, Migration 011 | `codex/launch-backend` | `docs/release/PUBLIC_LANE_CUTOVER_PLAN_V1.md`, `backend/scripts/check-public-lane-config.js` mit Test, `backend/config.example.env` | zusammengeführt (e892b517), am echten Server noch kein Schritt ausgeführt |
 | A2 | Wanderplanung in Produktion: Kartendaten, Wegdienst, Kontingente, Kosten | `codex/launch-hiking-hosting` | `docs/release/HIKING_PRODUCTION_V1.md` | läuft |
 | A3 | Datenschutz, Einwilligung, Nennung der Quellen | `codex/launch-privacy` | Datenschutz- und Hilfeseiten der Website, `APP_STORE_SUBMISSION_V1.md` Abschnitt 3 | zusammengeführt (ac0a65d) |
 | A4 | Store-Eintrag: Texte, Altersfreigabe, Prüfhinweise, Preis 49,99 € | `codex/launch-store-pack` | übriges `APP_STORE_SUBMISSION_V1.md`, `APP_STORE_START_DE.md`, `LAUNCH_V1_SCOPE_2026-11.md` (Preise), `TESTFLIGHT_ACCEPTANCE_V1.md`, `scripts/app-store-copy.py` mit Test, `superwall/tests/pricing.test.mjs`, Preiszahlen in `UITestLaunchSupport.swift`, `Wanderful.storekit`, `StoreKitCatalogTests.swift`, `TrailMindCriticalPathUITests.swift` | zusammengeführt (e982221), Swift-Preise noch ohne Xcode-Test |
@@ -59,5 +59,8 @@ Von der Leitung im Code nachgeprüft, Stand fbc00ab. F1 bis F4 gehören dem Thre
 | F12 | A3 | Routen von GraphHopper nennen OpenStreetMap weder in der GPX-Datei (`GPXExporter.swift:234`) noch auf der Routenseite (`RouteDetailView.swift:794`) | vor dem Start |
 | F13 | A5, Leitung | SuperwallKit 4.16.1 verweist auf Kamera und Fotos, im Handy-Build nachgesehen. Ohne `NSCameraUsageDescription` und `NSPhotoLibraryUsageDescription` lehnt Apple den Upload wahrscheinlich ab (ITMS-90683). `TrailMind-Info.plist`, `InfoPlist.xcstrings` und `release-contract.json` müssen gemeinsam geändert werden | vor dem ersten Upload |
 | F14 | A5 | Jede neue Build-Nummer muss vorher in `APP_ATTEST_ALLOWED_BUNDLE_VERSIONS` stehen, sonst weist der Server die App ab (`appAttestVerifier.js:285`) | Ablauf |
+| F15 | A1, Leitung | Alle Nutzer teilen sich eine Adressgrenze: `backend/api/index.js` (Objekt für `createIntentRequestHandler`) gibt keinen `edgeIdentityResolver` mit, `server.js:200` nimmt dann die Adresse der Verbindung. Fertige Änderung im Umschaltplan, Abschnitt „Code finding“. Dass Vercel für alle dieselbe Adresse zeigt, ist nicht live gemessen | vor dem Start, bis dahin hohe Grenzen im Plan |
+| F16 | A1, Leitung | `backend/config/public-lane.example.env:54` nennt zwei Datenbankrollen, die es live nicht gibt. Richtig sind `pruner_role` und `migration_role` | klein |
+| F17 | A1 | Nach der Umschaltung endet die persönliche Testspur, direkt aus Xcode installierte Apps werden abgewiesen. Deshalb erst am Tag des ersten TestFlight-Uploads umschalten | Ablauf |
 
 Der neue Archiv-Test läuft bewusst nur lokal, weil GitHub-Minuten auf macOS zehnfach zählen.
