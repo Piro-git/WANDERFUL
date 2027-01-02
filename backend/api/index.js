@@ -49,6 +49,11 @@ export function createVercelHandler(options = {}) {
             }
             const handler = (options.createApplicationHandler ?? createIntentRequestHandler)({
               env, operationalState, appAttestRuntime, appAttestRepository, logger,
+              // The connection comes from Vercel's proxy. Vercel sets this header itself.
+              edgeIdentityResolver: (request) => {
+                const address = request.headers["x-real-ip"];
+                return typeof address === "string" && address !== "" ? address : undefined;
+              },
               // Accounts are served by their own lane and database role below. The
               // app-security role has no access to account tables.
               appleAccountRuntime: {},

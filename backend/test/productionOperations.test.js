@@ -93,6 +93,26 @@ describe("production operations", () => {
     assert.equal(aliased.decision, "blocked");
   });
 
+  it("is not ready for openrouteservice hikes without the key and every map address", () => {
+    const hiking = {
+      DYNAMIC_HIKING_PROVIDER: "openrouteservice", OPENROUTESERVICE_API_KEY: "ors-secret-sentinel",
+      DYNAMIC_HIKING_TERRAIN_ARCHIVE: "https://maps.test/junctions/regions.json",
+      DYNAMIC_HIKING_JUNCTIONS_ARCHIVE: "https://maps.test/junctions/regions.json",
+      DYNAMIC_HIKING_PLACES_ARCHIVE: "https://maps.test/junctions/"
+    };
+    const report = evaluateProductionConfiguration(productionEnv(hiking));
+    assert.equal(report.decision, "ready");
+    assert.equal(JSON.stringify(report).includes("ors-secret-sentinel"), false);
+    const failed = (overrides) => evaluateProductionConfiguration(productionEnv({ ...hiking, ...overrides }))
+      .checks.filter((check) => check.status === "fail").map((check) => check.id);
+    for (const key of Object.keys(hiking).slice(1)) assert.deepEqual(failed({ [key]: "" }), ["hiking_provider"], key);
+    assert.deepEqual(failed({ DYNAMIC_HIKING_PLACES_ARCHIVE: "http://maps.test/junctions/" }), ["hiking_provider"]);
+    assert.deepEqual(failed({ DYNAMIC_HIKING_PROVIDER: "other" }), ["hiking_provider"]);
+    // Loops alone may use it, and GraphHopper needs none of this.
+    assert.deepEqual(failed({ DYNAMIC_HIKING_PROVIDER: "", DYNAMIC_HIKING_LOOP_PROVIDER: "openrouteservice", OPENROUTESERVICE_API_KEY: "" }), ["hiking_provider"]);
+    assert.equal(evaluateProductionConfiguration(productionEnv({ DYNAMIC_HIKING_PROVIDER: "graphhopper" })).decision, "ready");
+  });
+
   it("keeps the remote intent and evidence providers outside the closed-beta surface", () => {
     const report = evaluateProductionConfiguration(productionEnv({
       INTENT_PROVIDER_ENABLED: "true",

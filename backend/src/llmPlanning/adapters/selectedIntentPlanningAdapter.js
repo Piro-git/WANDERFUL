@@ -154,6 +154,7 @@ export function buildSelectedPlanningRequest(request, configuration) {
   if (configuration.provider === "google") {
     body = JSON.stringify({
       model: configuration.model,
+      store: false,
       input: `${system}\n\nInput:\n${dynamicInput}`,
       response_format: {
         type: "text",

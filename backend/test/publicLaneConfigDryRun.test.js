@@ -176,7 +176,7 @@ function launchConfiguration() {
     DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID: 'offline-configuration-test',
     DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT: String(LAUNCH_PLANS_PER_DAY), ROUTE_GLOBAL_MAX_COST: units, INTENT_GLOBAL_MAX_COST: units,
     DYNAMIC_RESEARCH_CONCURRENCY_CEILING: '4', ROUTE_GLOBAL_MAX_CONCURRENCY: '4', INTENT_GLOBAL_MAX_CONCURRENCY: '4',
-    ROUTE_GLOBAL_LEASE_TTL_SECONDS: '180', SHARED_OUTINGS_ENABLED: 'false',
+    ROUTE_GLOBAL_LEASE_TTL_SECONDS: '180', PLAN_TALK_ANSWERS_PER_DAY: '300', SHARED_OUTINGS_ENABLED: 'false',
     APP_ATTEST_CHALLENGE_EDGE_MAXIMUM: '1000', APP_ATTEST_REGISTRATION_EDGE_MAXIMUM: '1000',
     APP_ATTEST_ROUTE_SESSION_EDGE_MAXIMUM: '1000', APP_ATTEST_ROUTE_SESSION_KEY_MAXIMUM: '60',
     APPLE_ACCOUNT_ENABLED: 'true', APPLE_ACCOUNT_CLIENT_ID: product.bundle_identifier,
@@ -215,9 +215,10 @@ test('the routing service of the launch must be named on both public privacy pag
   assert.deepEqual(submissionFailures(env, {privacyPages: ['openrouteservice', 'GraphHopper']}), [id]);
   assert.deepEqual(submissionFailures({...env, DYNAMIC_HIKING_PROVIDER: 'graphhopper'}, {privacyPages: ['GraphHopper', 'GraphHopper']}), []);
   // Geoapify is disclosed for place search, not for paths.
-  for (const selection of [{DYNAMIC_HIKING_LOOP_PROVIDER: 'geoapify'}, {DYNAMIC_HIKING_PROVIDER: 'geoapify'}, {DYNAMIC_HIKING_PROVIDER: 'unknown'}]) {
+  for (const selection of [{DYNAMIC_HIKING_LOOP_PROVIDER: 'geoapify'}, {DYNAMIC_HIKING_PROVIDER: 'geoapify'}]) {
     assert.deepEqual(submissionFailures({...env, ...selection}, {privacyPages: ['GraphHopper openrouteservice Geoapify', 'GraphHopper openrouteservice Geoapify']}), [id]);
   }
+  assert.deepEqual(submissionFailures({...env, DYNAMIC_HIKING_PROVIDER: 'unknown'}, disclosed), ['production_configuration.hiking_provider', id]);
 });
 
 test('V1 checks tie App Attest, Apple account configuration and isolated database roles to the candidate', () => {
@@ -242,6 +243,8 @@ test('V1 checks tie App Attest, Apple account configuration and isolated databas
     [{DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT: '300', ROUTE_GLOBAL_MAX_COST: '3600', INTENT_GLOBAL_MAX_COST: '3600'}, 'launch_budget'],
     [{ROUTE_GLOBAL_MAX_COST: '30'}, 'launch_budget'],
     [{APP_ATTEST_INSTALLATION_MAX_COST: '360'}, 'launch_budget'],
+    [{PLAN_TALK_ANSWERS_PER_DAY: '0'}, 'chat_budget'],
+    [{PLAN_TALK_ANSWERS_PER_DAY: '1001'}, 'chat_budget'],
     [{GOOGLE_MODEL: 'gemini-3-pro'}, 'supported_model'],
     [{DYNAMIC_RESEARCH_MAX_GENERATIONS: '4'}, 'no_leftover_throttles'],
     [{DYNAMIC_RESEARCH_MAX_CURRENT_INFORMATION_GENERATIONS: '1'}, 'no_leftover_throttles'],

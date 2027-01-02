@@ -41,6 +41,7 @@ test('success and invalid/unavailable provider always release authorization, ref
 test('both provider formats use strict controlled schema, no day camping IDs', () => {
   for (const provider of ['google', 'openrouter']) {
     const body = JSON.parse(buildPreparationRequest(request, { provider, model: 'fixture', apiKey: 'fixture' }).body);
+    assert.equal(body.store, provider === 'google' ? false : undefined);
     const schema = provider === 'google' ? body.response_format.schema : body.response_format.json_schema.schema;
     assert.equal(schema.additionalProperties, false);
     assert.ok(!schema.properties.additions.items.enum.includes('tentRepair'));

@@ -65,6 +65,7 @@ DYNAMIC_HIKING_PLACES_ARCHIVE=<PLACES_URL>
 DYNAMIC_RESEARCH_USER_AGENT=Wanderful/1.0 (https://getwanderful.app/support)
 DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID=owner-launch-45-plans-per-day
 DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT=45
+PLAN_TALK_ANSWERS_PER_DAY=300
 ROUTE_GLOBAL_MAX_COST=540
 INTENT_GLOBAL_MAX_COST=540
 APP_ATTEST_INSTALLATION_MAX_COST=120
@@ -118,7 +119,7 @@ Names were read from the live project on 2 January 2027. **Values were not read.
 | **Missing, secret** | `APP_ATTEST_DATABASE_URL` | step 2 creates a new password |
 | | `APPLE_ACCOUNT_PRIVATE_KEY`, `APPLE_ACCOUNT_KEY_ID` | owner, Apple Developer → Keys |
 | | `OPENROUTESERVICE_API_KEY` | owner, openrouteservice account |
-| **Missing, not secret** | `APP_ATTEST_APP_ID_PREFIX`, `DYNAMIC_HIKING_PROVIDER`, the three `DYNAMIC_HIKING_*_ARCHIVE`, `DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED`, `DYNAMIC_RESEARCH_CONCURRENCY_CEILING`, the three `APP_ATTEST_*_EDGE_MAXIMUM`, `APP_ATTEST_ROUTE_SESSION_KEY_MAXIMUM`, `OWNER_ACCESS_CAMPAIGN_ENABLED`, `SHARED_OUTINGS_ENABLED` | the block above, map addresses from `HIKING_PRODUCTION_V1.md` |
+| **Missing, not secret** | `PLAN_TALK_ANSWERS_PER_DAY`, `APP_ATTEST_APP_ID_PREFIX`, `DYNAMIC_HIKING_PROVIDER`, the three `DYNAMIC_HIKING_*_ARCHIVE`, `DYNAMIC_INTERACTIVE_WEB_RESEARCH_ENABLED`, `DYNAMIC_RESEARCH_CONCURRENCY_CEILING`, the three `APP_ATTEST_*_EDGE_MAXIMUM`, `APP_ATTEST_ROUTE_SESSION_KEY_MAXIMUM`, `OWNER_ACCESS_CAMPAIGN_ENABLED`, `SHARED_OUTINGS_ENABLED` | the block above, map addresses from `HIKING_PRODUCTION_V1.md` |
 | **Exists, write again** | every other name in the block | the block above |
 | **Remove before the switch** | `DYNAMIC_RESEARCH_MAX_GENERATIONS`, `DYNAMIC_RESEARCH_MAX_CURRENT_INFORMATION_GENERATIONS`. The personal lane ignores them, the public lane would be throttled by them | nobody |
 | **Keep for rollback, remove when stable** | `PERSONAL_TEST_TOKEN`, all `OWNER_ACCESS_*`, `TRAILMIND_STAGING_PROJECT_REF_SHA256`, `ROUTE_WEATHER_ENABLED` | nobody |
@@ -128,7 +129,7 @@ Why some values look odd:
 
 - **45 plans a day are 540 units for everybody together** (owner decision, 2 January 2027). A plan costs 12 units. Adjusting a route costs 2 to 6, a packing suggestion 1, checking conditions again 12, all from the same 540. So fewer than 45 plans are possible on a day with many changes. One phone may use 120 units. A window starts with its first request and lasts 24 hours, it does not reset at midnight.
 - **Map addresses** have the form given in `HIKING_PRODUCTION_V1.md`, step 5 of its setup: junctions and terrain end in `junctions/regions.json`, places in `junctions/`.
-- **The Buddy chat** (`codex/buddy-chat`, in V1 by owner decision) charges 3 units for each message. A talk of ten messages and its plan use 42 units, so 540 units are about 12 such tours a day. Recheck the number with measured costs before the public release.
+- **The Buddy chat has its own limit:** `PLAN_TALK_ANSWERS_PER_DAY` is the number of answers a day for everybody, 60 at most for one phone. Unset or 0 switches the chat off and leaves planning on. 300 is a proposal, not yet confirmed by the owner: at about 0.6 US cents each it costs 2 US dollars a day at most. A running answer still takes one of the 4 places in `ROUTE_GLOBAL_MAX_CONCURRENCY`.
 - **Concurrency 4**: the code default of 2 turns away a third person who plans at the same moment.
 - **Edge limits 1000 and device limit 60**: see "Code finding". The defaults would stop all users together after 15 sessions in ten minutes, and one phone after 5. Each plan from text opens two sessions.
 
@@ -342,7 +343,7 @@ Check, in this order:
 | --- | --- |
 | `curl -s https://api.getwanderful.app/healthz` | `{"status":"live"}` |
 | `curl -s https://api.getwanderful.app/readyz` | `{"status":"ready"}` |
-| `for p in parse-intent llm-plan-route edit-route preparation; do curl -s -o /dev/null -w "$p %{http_code}\n" -X POST -H 'content-type: application/json' -d '{}' https://api.getwanderful.app/api/$p; done` | `parse-intent 401`, the other three `400`. `404` means the route is missing, `503` that the lane is not ready |
+| `for p in parse-intent llm-plan-route edit-route plan-talk preparation; do curl -s -o /dev/null -w "$p %{http_code}\n" -X POST -H 'content-type: application/json' -d '{}' https://api.getwanderful.app/api/$p; done` | `parse-intent 401`, the other four `400`. `404` means the route is missing, `503` that the lane is not ready |
 | `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'content-type: application/json' -d '{"purpose":"registration"}' https://api.getwanderful.app/api/app-attest/challenge` | `200` |
 | `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'content-type: application/json' -d '{}' https://api.getwanderful.app/api/account/apple/sign-in` | `400`. `503` means the account settings are wrong, `404` that accounts are off |
 
@@ -395,6 +396,7 @@ Yes, with this branch's backend. Read in `backend/src/server.js`, `backend/api/i
 | `/api/parse-intent` | yes | session, scope intent, 3 units |
 | `/api/llm-plan-route`, including stays and day ends | yes | session, 12 units |
 | `/api/edit-route` | yes, **but missing on `main` today** | the same session, 2, 4 or 6 units |
+| `/api/plan-talk` | yes, **but missing on `main` today** | the same session, own daily limit |
 | `/api/preparation` | yes | the same session, 1 unit |
 | `/api/account/*` | yes, own lane and own database role | Apple token or account session |
 | `/api/account/outings/*` | off, as the app's release settings are | `SHARED_OUTINGS_ENABLED=false` |
@@ -403,18 +405,9 @@ Weather comes from Apple on the phone, not from this backend.
 
 ## Code finding: all users share one address limit
 
-`backend/api/index.js` (object passed to `createIntentRequestHandler`, lines 51 to 60) gives no `edgeIdentityResolver`. `backend/src/server.js:200` then uses the address of the network connection. Behind Vercel that should be Vercel's own proxy, not the user (taken from Vercel's documentation, not measured live). With the code defaults everybody together gets 20 challenges in 5 minutes, 10 registrations in 10 minutes and 15 sessions in 10 minutes. In the rehearsal the 21st challenge was refused although each came with another `x-real-ip`.
+`backend/api/index.js` (object passed to `createIntentRequestHandler`, lines 51 to 60) gave no `edgeIdentityResolver`. `backend/src/server.js` then used the address of the network connection. Behind Vercel that should be Vercel's own proxy, not the user (taken from Vercel's documentation, not measured live). With the code defaults everybody together gets 20 challenges in 5 minutes, 10 registrations in 10 minutes and 15 sessions in 10 minutes. In the rehearsal the 21st challenge was refused although each came with another `x-real-ip`.
 
-Proposed change, next to `env, operationalState, …`:
-
-```js
-edgeIdentityResolver: (request) => {
-  const address = request.headers["x-real-ip"];
-  return typeof address === "string" && address !== "" ? address : undefined;
-},
-```
-
-The account lane already limits by `x-real-ip` (`backend/src/accounts/vercelAccountRuntime.js`). Until this is merged, the limits of 1000 in the settings keep users from blocking each other. The price is that one attacker is slowed down less. After the merge lower the three values to 300.
+**Fixed on 2 January 2027** on `codex/app-store-launch`: the entrypoint now passes `x-real-ip`, which Vercel sets itself. The account lane already limits that way (`backend/src/accounts/vercelAccountRuntime.js`). Keep the three limits at 1000 until two phones in different networks have been seen to count separately in step 8, then lower them to 300.
 
 ## Decisions for the owner
 
@@ -428,9 +421,9 @@ The account lane already limits by `x-real-ip` (`backend/src/accounts/vercelAcco
 **Measured on 2 January 2027, on this Mac** (PostgreSQL 17 with Supabase-like roles, started for this and deleted afterwards; SQL and commands taken straight from this file):
 
 - Migration 011: applied, rolled back to today's live state, applied again. Function bodies, owners and rights stayed the same. The reviewed runner then found nothing left to do. Running it twice by mistake is refused and changes nothing.
-- Step 2 wrote 73 settings. The check passes except for the routing service, as long as the privacy pages do not name openrouteservice. With the GraphHopper fallback it passes completely. Removing any single setting is refused by name.
+- Step 2 wrote 73 settings (`PLAN_TALK_ANSWERS_PER_DAY` came later and makes 74). The check passes except for the routing service, as long as the privacy pages do not name openrouteservice. With the GraphHopper fallback it passes completely. Removing any single setting is refused by name.
 - Step 4: `503` without the password, `200` with it, `503` after its rollback. Here the local database stood in for Supabase, so the real address and its certificate were not tested.
-- Step 5 against a stand-in for the Vercel program: 66 settings, `PERSONAL_TEST_ENABLED` last, no empty value.
+- Step 5 against a stand-in for the Vercel program: 66 settings (now 67), `PERSONAL_TEST_ENABLED` last, no empty value.
 - Step 7: the answers in the table come from the real entrypoint with the settings above. With rollback B the personal lane answers again.
 
 **Read live, nothing changed:** names of the Vercel settings, DNS, deployments; database roles, rights and migration list.

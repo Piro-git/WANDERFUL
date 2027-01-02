@@ -23,6 +23,7 @@ import {
 const CONTRACT_VERSION = "backend-production-configuration-v1";
 const RELEASE_STAGES = new Set(["staging", "closed_beta", "public"]);
 const MAXIMUM_ROUTE_PROVIDER_INFLIGHT_RESPONSE_BYTES = 67_108_864;
+const HIKING_PROVIDERS = new Set(["graphhopper", "openrouteservice", "geoapify"]);
 const CONTROLLED_FLAGS = Object.freeze([
   "ROUTE_PROVIDER_ENABLED",
   "INTENT_PROVIDER_ENABLED",
@@ -93,6 +94,7 @@ export function evaluateProductionConfiguration(env = process.env) {
     if (flagEnabled(env.ROUTE_PROVIDER_ENABLED)) providerConfiguration(env);
     if (flagEnabled(env.INTENT_PROVIDER_ENABLED)) validateIntentProvider(env);
   });
+  check("hiking_provider", () => validateHikingProvider(env));
   check("research_composition", () => {
     validateResearchComposition(env);
     validateRuntimeDatabaseRoleSeparation(env);
@@ -284,6 +286,25 @@ function validateIntentProvider(env) {
     return;
   }
   invalid();
+}
+
+// Hikes fail one by one without the key, and lose forks, woods and place names
+// without the map files. Say so before the first plan, not after it.
+function validateHikingProvider(env) {
+  const services = [env.DYNAMIC_HIKING_PROVIDER, env.DYNAMIC_HIKING_LOOP_PROVIDER]
+    .filter((service) => service !== undefined && service !== "");
+  for (const service of services) requiredEnum(service, HIKING_PROVIDERS);
+  if (services.includes("geoapify")) requiredOpaque(env.GEOAPIFY_API_KEY, 8_192);
+  if (!services.includes("openrouteservice")) return;
+  requiredOpaque(env.OPENROUTESERVICE_API_KEY, 8_192);
+  for (const address of [
+    env.DYNAMIC_HIKING_TERRAIN_ARCHIVE,
+    env.DYNAMIC_HIKING_JUNCTIONS_ARCHIVE,
+    env.DYNAMIC_HIKING_PLACES_ARCHIVE
+  ]) {
+    const url = new URL(address);
+    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) invalid();
+  }
 }
 
 function requestResponseBounds(env) {

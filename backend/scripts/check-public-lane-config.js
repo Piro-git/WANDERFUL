@@ -30,10 +30,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ENV_FILE = resolve(here, "../config/public-lane.example.env");
 
 // Owner decision of 2027-01-02: 45 plans a day for everyone together, 12 units each.
-// Changes and the Buddy chat draw on the same units.
+// Route changes draw on the same units. The Buddy chat has a limit of its own.
 // Changing it means changing this number and the cut-over plan together.
 export const LAUNCH_PLANS_PER_DAY = 45;
 const PLAN_COST = 12;
+export const MAXIMUM_CHAT_ANSWERS_PER_DAY = 1000;
 
 // Roles that exist in the production database. Admission needs all three names.
 const LIVE_DATABASE_ROLES = {
@@ -55,7 +56,7 @@ export const SUBMISSION_REQUIRED_KEYS = Object.freeze([
   "OUTDOOR_RESEARCH_PLANNING_ALLOW_INSECURE_LOCAL", "APP_ATTEST_ALLOW_IN_MEMORY",
   "AI_PROVIDER", "GOOGLE_API_KEY", "GOOGLE_MODEL", "GRAPHHOPPER_API_KEY", "GEOAPIFY_API_KEY", "DYNAMIC_HIKING_PROVIDER",
   "DYNAMIC_RESEARCH_USER_AGENT", "DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID", "DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT",
-  "DYNAMIC_RESEARCH_CONCURRENCY_CEILING",
+  "DYNAMIC_RESEARCH_CONCURRENCY_CEILING", "PLAN_TALK_ANSWERS_PER_DAY",
   "APP_ATTEST_APP_ID_PREFIX", "APP_ATTEST_BUNDLE_ID", "APP_ATTEST_ENVIRONMENT",
   "APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES", "APP_ATTEST_ALLOWED_BUNDLE_VERSIONS",
   "APP_ATTEST_DATABASE_URL", "APP_ATTEST_DATABASE_CA_PEM", "APP_ATTEST_DATABASE_CA_SHA256", "APP_ATTEST_DATABASE_POOL_MAX",
@@ -246,6 +247,12 @@ export function runPublicLaneChecks(env, { submission = false, privacyPages } = 
           env.ROUTE_GLOBAL_MAX_COST !== String(units) || env.INTENT_GLOBAL_MAX_COST !== String(units) ||
           // One phone must not be able to use up the day for everyone.
           !(device >= PLAN_COST && device <= units / 2)) throw new Error("budget");
+    });
+    // Unset or 0 switches the chat off, and it belongs to version 1.0. An answer
+    // costs about 0.6 US cents, so a slip of the keyboard must not allow thousands.
+    check("submission.chat_budget", () => {
+      const answers = env.PLAN_TALK_ANSWERS_PER_DAY ?? "";
+      if (!/^[1-9]\d{0,3}$/.test(answers) || Number(answers) > MAXIMUM_CHAT_ANSWERS_PER_DAY) throw new Error("chat");
     });
     // The planner's own bounds are wider; these leftovers of an earlier test lane
     // would quietly weaken every plan of the public lane only.

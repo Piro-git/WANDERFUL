@@ -291,6 +291,37 @@ describe("PostgreSQL App Attest integration", { skip: !connectionString }, () =>
     await repository.releaseRouteLease(afterGlobalReset.leaseId);
   });
 
+  it("counts talking with Buddy in windows of its own", async () => {
+    await pool.query("DELETE FROM app_attest_rate_windows WHERE scope LIKE 'route-%' OR scope LIKE 'talk-%'");
+    const installationId = `talking-installation-${randomUUID()}`;
+    const tokenHash = await createSession({ installationId, maximumCost: 100 });
+    const use = async (overrides) => {
+      const access = await repository.consumeRouteAccess(routeAccess({
+        tokenHash, requestId: randomUUID(), cost: 3, installationMaximumCost: 12, globalMaximumCost: 12, ...overrides
+      }));
+      await repository.releaseRouteLease(access.leaseId);
+    };
+    const isLimited = (error) => error.code === "app_attest_rate_limited";
+    const talk = { allowance: "talk", installationMaximumCost: 6, globalMaximumCost: 9 };
+    await use(talk);
+    await use(talk);
+    await assert.rejects(use(talk), isLimited);
+    // The phone's talking is used up. Planning still has its full allowance.
+    await use({ cost: 12 });
+    await assert.rejects(use(), isLimited);
+    // A second phone reaches the limit for everybody.
+    const second = await createSession({ maximumCost: 100 });
+    await use({ ...talk, tokenHash: second });
+    await assert.rejects(use({ ...talk, tokenHash: second }), isLimited);
+    const windows = await pool.query(
+      "SELECT scope, sum(cost)::integer AS used FROM app_attest_rate_windows WHERE scope LIKE 'route-%' OR scope LIKE 'talk-%' GROUP BY scope ORDER BY scope"
+    );
+    assert.deepEqual(windows.rows, [
+      { scope: "route-installation", used: 12 }, { scope: "route-provider", used: 12 },
+      { scope: "talk-installation", used: 9 }, { scope: "talk-provider", used: 9 }
+    ]);
+  });
+
   it("enforces global concurrency and rolls rejected request state back for retry", async () => {
     const tokenHash = await createSession({ maximumCost: 10 });
     const first = await repository.consumeRouteAccess(routeAccess({
@@ -506,10 +537,12 @@ function routeAccess({
   cost,
   installationMaximumCost = 10_000,
   globalMaximumCost = 1_000_000,
-  globalMaximumConcurrency = 1_000
+  globalMaximumConcurrency = 1_000,
+  allowance
 }) {
   return {
     scope: "route",
+    allowance,
     tokenHash,
     requestId,
     cost,

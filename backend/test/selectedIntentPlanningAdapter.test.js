@@ -43,6 +43,7 @@ describe("selected Gemini/OpenRouter planning adapter", () => {
         assert.equal(init.headers["x-goog-api-key"], "test-google-key");
         const body = JSON.parse(init.body);
         assert.equal(body.model, "test-gemini-model");
+        assert.equal(body.store, false);
         assert.equal(body.response_format.schema.additionalProperties, false);
         return jsonResponse({ output_text: JSON.stringify(routePlanFixture()) });
       }

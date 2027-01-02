@@ -347,6 +347,7 @@ async function parseWithGoogle(request, env, options = {}) {
       },
       body: JSON.stringify({
         model,
+        store: false,
         ...(model===DEFAULT_GOOGLE_MODEL?{generation_config:{thinking_level:'low'}}:{}),
         input: `${SYSTEM_PROMPT}\n\nInput:\n${userPrompt(request)}`,
         response_format: googleResponseFormat

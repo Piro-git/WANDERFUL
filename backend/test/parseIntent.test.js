@@ -394,6 +394,7 @@ describe("parseIntentEndpoint", () => {
 
     const body = JSON.parse(fetchCalls[0].init.body);
     assert.equal(body.model, "gemini-3.5-flash");
+    assert.equal(body.store, false);
     assert.equal(body.response_format.mime_type, "application/json");
     assert.equal(fetchCalls[0].init.headers["x-goog-api-key"], "google-test-key");
     assert.equal(fetchCalls[0].init.headers.Authorization, undefined);

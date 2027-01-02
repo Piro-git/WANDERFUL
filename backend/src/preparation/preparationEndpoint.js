@@ -58,7 +58,7 @@ export function buildPreparationRequest(request, config) {
   const input = JSON.stringify({ stay: request.stay, distanceKM: request.distanceKM, durationHours: request.durationHours });
   const google = config.provider === 'google';
   const body = google ? {
-    model: config.model, input: `${system}\nInput: ${input}`,
+    model: config.model, store: false, input: `${system}\nInput: ${input}`,
     response_format: { type: 'text', mime_type: 'application/json', schema }
   } : {
     model: config.model, messages: [{ role: 'system', content: system }, { role: 'user', content: input }],

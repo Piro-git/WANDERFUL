@@ -160,3 +160,11 @@ test("partial initialization closes owned pools and can retry without leaking de
   assert.equal((await request(handler)).status, 200);
   assert.equal(state.pools.length, 2);
 });
+
+test("rate limits see the person's address, not the one of Vercel's proxy", async () => {
+  const { handler, state } = fixture();
+  await request(handler);
+  const resolve = state.runtime.edgeIdentityResolver;
+  assert.equal(resolve({ headers: { "x-real-ip": "203.0.113.9" } }), "203.0.113.9");
+  for (const headers of [{}, { "x-real-ip": "" }, { "x-real-ip": ["203.0.113.9"] }]) assert.equal(resolve({ headers }), undefined);
+});
