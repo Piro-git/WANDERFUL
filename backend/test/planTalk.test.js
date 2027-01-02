@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import test from 'node:test';
+import {EMPTY_PLAN,TALK_LIMITS,validatePlanTalk} from '../src/planTalk/contract.js';
+import {sightsAround} from '../src/planTalk/sights.js';
+import {createTalker,readArea,readTalk} from '../src/planTalk/talker.js';
+import {createPlanTalkEndpoint} from '../src/planTalk/talkEndpoint.js';
+import {createDevelopmentRouteAuthorizer} from '../src/routing/routeAuthorization.js';
+import {InMemoryRouteRateLimiter} from '../src/routing/routeRateLimiter.js';
+import {handleIntentHttpRequest} from '../src/server.js';
+
+const person=text=>({from:'person',text}),buddy=text=>({from:'buddy',text});
+const body=(overrides={})=>({schemaVersion:1,locale:'de',today:'2027-01-02',messages:[person('Drei Tage im Testgebirge, zu viert')],...overrides});
+const center={latitude:50,longitude:10,kilometers:20};
+const plan=(overrides={})=>({...structuredClone(EMPTY_PLAN),...overrides});
+const route={name:'Tour A',kilometers:45.6,ascentMeters:1135,hours:13.4,days:[{kilometers:12.8,end:'Talheim'},{kilometers:32.8,end:''}],stops:['Hoher Stein']};
+const sights=[{name:'Hoher Stein',kind:'rock',eastKilometers:2,northKilometers:-3},{name:'Blauer Fall',kind:'waterfall',eastKilometers:0,northKilometers:5}];
+const answer=(overrides={})=>({say:'Das klingt gut.',ask:'Wie fit seid ihr?',answers:['Gemütlich','Sportlich'],ready:false,action:'talk',change:'',plan:(({center:_,...rest})=>rest)(plan({area:'Testgebirge'})),...overrides});
+const input=(overrides={})=>validatePlanTalk(body(overrides));
+const env={GOOGLE_API_KEY:'synthetic',AI_PROVIDER:'google',GOOGLE_MODEL:'gemini-3.8-flash',ROUTE_PROVIDER_ENABLED:'true',NODE_ENV:'test'};
+const google=value=>Response.json({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:JSON.stringify(value)}]}]});
+
+test('a talk request is closed and checked before anyone is asked',()=>{
+  assert.equal(input({plan:plan({area:'Testgebirge',center}),routes:[route]}).routes.length,1);
+  assert.deepEqual(input().plan,EMPTY_PLAN);
+  const wrong=[{schemaVersion:2},{extra:1},{locale:'fr'},{today:'2027-02-30'},{messages:[]},{messages:[buddy('Hallo')]},{messages:[person(' ')]},{messages:[person('<b>')]},
+    {messages:[person('a'.repeat(TALK_LIMITS.personLength+1))]},{messages:[{from:'system',text:'x'}]},{messages:Array.from({length:61},()=>person('x'))},
+    {plan:{area:'x'}},{plan:plan({days:15})},{plan:plan({wishes:['lava']})},{plan:plan({center:{latitude:95,longitude:0,kilometers:20}})},{plan:plan({date:'bald'})},
+    {routes:[{...route,kilometers:-1}]},{routes:[route,route,route,route]}];
+  for(const change of wrong)assert.throws(()=>input(change),{code:'invalid_request'},JSON.stringify(change).slice(0,80));
+});
+
+test('a place is only named from the list of real places',()=>{
+  const read=value=>readTalk(answer(value),input(),sights);
+  const good=read({say:'Ich würde über den [1] gehen. Danach passt der [2].',plan:{...answer().plan,places:['[2]','Talheim','[2]']}});
+  assert.equal(good.say,'Ich würde über den Hoher Stein gehen. Danach passt der Blauer Fall.');
+  assert.deepEqual(good.plan.places,['Blauer Fall','Talheim']);
+  const unknown=read({say:'Nehmt den [7]. Sonst bleibt es ruhig.',ask:'Oder lieber [9]?',plan:{...answer().plan,places:['[7]']}});
+  assert.equal(unknown.say,'Sonst bleibt es ruhig.');
+  assert.equal(unknown.ask,'');
+  assert.deepEqual(unknown.plan.places,[]);
+});
+
+test('a number comes from the person or from a measured route',()=>{
+  const say='Die Tour hat 45.6 km und 1.135 Höhenmeter. Der zweite Tag ist mit fast 33 km lang. Der Berg ist 1340 Meter hoch. Zu viert passt das.';
+  const measured=readTalk(answer({say}),input({routes:[route]}),sights);
+  assert.equal(measured.say,'Die Tour hat 45,6 km und 1.135 Höhenmeter. Der zweite Tag ist mit fast 33 km lang. Zu viert passt das.');
+  assert.equal(readTalk(answer({say}),input(),sights).say,'Zu viert passt das.');
+  assert.equal(readTalk(answer({say:'Dann 15 km am Tag.'}),input({messages:[person('so 15 km')]}),sights).say,'Dann 15 km am Tag.');
+  // What Buddy said before is no proof.
+  assert.equal(readTalk(answer({say:'Wie gesagt, 90 km. Gut.'}),input({messages:[person('Hallo'),buddy('Das sind 90 km.'),person('Aha')]}),sights).say,'Gut.');
+});
+
+test('nothing is built without a region and nothing is changed without a route',()=>{
+  const nowhere={...answer().plan,area:''};
+  assert.equal(readTalk(answer({action:'build',plan:nowhere}),input(),[]).action,'talk');
+  assert.equal(readTalk(answer({action:'build',plan:nowhere}),input(),[]).ready,false);
+  const build=readTalk(answer({action:'build'}),input(),[]);
+  assert.deepEqual([build.action,build.ready,build.ask,build.answers],['build',true,'',[]]);
+  assert.equal(readTalk(answer({action:'change',change:'Kürzer'}),input(),[]).action,'talk');
+  assert.equal(readTalk(answer({action:'take'}),input(),[]).action,'talk');
+  const change=readTalk(answer({action:'change',change:'Den letzten Tag kürzer'}),input({routes:[route]}),[]);
+  assert.deepEqual([change.action,change.change],['change','Den letzten Tag kürzer']);
+  assert.equal(readTalk(answer({action:'change'}),input({routes:[route]}),[]).action,'talk');
+});
+
+test('nobody is questioned for ever, and days and shape fit together',()=>{
+  const messages=[1,2,3,4].flatMap(n=>[person('Hm'),buddy(`Frage ${n}?`)]).concat(person('Weiß nicht'));
+  const late=readTalk(answer(),input({messages}),[]);
+  assert.deepEqual([late.ready,late.ask],[true,'']);
+  const days=readTalk(answer({plan:{...answer().plan,days:3,shape:'loop',date:'2026-05-01',wishes:['water','water','lava'],title:'**Harz**'}}),input(),[]).plan;
+  assert.deepEqual([days.shape,days.days,days.date,days.wishes,days.title],['several_days',3,'',['water'],'Harz']);
+  assert.equal(readTalk(answer({plan:{...answer().plan,shape:'several_days'}}),input(),[]).plan.days,2);
+  assert.throws(()=>readTalk({say:'Hi'},input(),[]),{code:'routing_unavailable'});
+});
+
+test('the region is read first and its real places go along',async()=>{
+  const asked=[],seen=[];
+  const talk=createTalker({env,sights:async c=>{seen.push(c);return c?sights:[];},fetchImpl:async(url,init)=>{
+    const text=JSON.parse(init.body).input;asked.push(text);
+    return google(text.includes('Name the one region')?{area:'Testgebirge',latitude:50.004,longitude:10,kilometers:200}:answer({say:'Nehmt den [2].'}));
+  }});
+  const result=await talk(input());
+  assert.equal(result.say,'Nehmt den Blauer Fall.');
+  assert.deepEqual(result.plan.center,{latitude:50,longitude:10,kilometers:80});
+  assert.equal(asked.length,2);
+  assert.match(asked[1],/"number":2,"name":"Blauer Fall"/);
+  // The rough middle of a region is no fact for the talk.
+  assert.doesNotMatch(asked[1],/latitude/);
+  await talk(input({plan:result.plan}));
+  assert.equal(asked.length,3);
+});
+
+test('another region brings its own places',async()=>{
+  const calls=[],before=plan({area:'Testgebirge',center,places:['Hoher Stein']});
+  const talk=createTalker({env,sights:async c=>c.latitude===50?sights:[{name:'Neuer See',kind:'sight',eastKilometers:0,northKilometers:0}],fetchImpl:async(url,init)=>{
+    const text=JSON.parse(init.body).input;
+    calls.push(text.includes('Name the one region')?'area':'talk');
+    return google(calls.at(-1)==='area'?{area:'Anderswo',latitude:40,longitude:5,kilometers:20}:answer({say:'Zum [1].',plan:{...answer().plan,area:'Anderswo',places:['[1]']}}));
+  }});
+  const result=await talk(input({plan:before}));
+  assert.deepEqual(calls,['talk','area','talk']);
+  assert.deepEqual([result.say,result.plan.places,result.plan.center.latitude],['Zum Neuer See.',['Neuer See'],40]);
+});
+
+test('a region without coordinates is no region',()=>{
+  assert.equal(readArea({area:'',latitude:0,longitude:0,kilometers:0}),null);
+  assert.equal(readArea({area:'X',latitude:0,longitude:0,kilometers:5}),null);
+  assert.equal(readArea({area:'X',latitude:120,longitude:0,kilometers:5}),null);
+  assert.deepEqual(readArea({area:'X',latitude:50,longitude:10,kilometers:1}),{area:'X',center:{latitude:50,longitude:10,kilometers:5}});
+});
+
+test('the real places come from the bundled index',async()=>{
+  const list=await sightsAround({latitude:51.76,longitude:10.6,kilometers:40});
+  assert.ok(list.length>=10&&list.some(s=>s.name==='Brocken'&&s.kind==='summit'));
+  assert.ok(list.every(s=>Math.hypot(s.eastKilometers,s.northKilometers)<=41));
+  assert.deepEqual(await sightsAround(null),[]);
+});
+
+test('the endpoint answers, keeps its allowance and logs nothing that was said',async()=>{
+  const logs=[],endpoint=createPlanTalkEndpoint({env,authorizer:createDevelopmentRouteAuthorizer(),logger:{info:e=>logs.push(e)},
+    talkLimiter:new InMemoryRouteRateLimiter({maxCost:3,windowMs:60000}),talker:async request=>readTalk(answer(),request,[])});
+  const ask=()=>handleIntentHttpRequest({method:'POST',url:'/api/plan-talk',body:body(),headers:{'x-trailmind-request-id':randomUUID()}},{env,planTalkEndpoint:endpoint});
+  const first=await ask();
+  assert.equal(first.statusCode,200);
+  assert.deepEqual(Object.keys(first.payload).sort(),['action','answers','ask','plan','ready','say','schemaVersion']);
+  assert.equal((await ask()).statusCode,429);
+  assert.doesNotMatch(JSON.stringify(logs),/Testgebirge|viert|gut/);
+  const wrong=await endpoint({},{headers:{}});
+  assert.equal(wrong.statusCode,400);
+});

@@ -35,6 +35,8 @@ import { RouteError, routeError, routeErrorResult } from "./routing/routeErrors.
 import { createGraphHopperProvider } from "./routing/graphHopperProvider.js";
 import { EDIT_LIMITS, ROUTE_EDIT_PATH } from "./routeEditing/contract.js";
 import { createRouteEditEndpoint } from "./routeEditing/editEndpoint.js";
+import { PLAN_TALK_PATH, TALK_LIMITS } from "./planTalk/contract.js";
+import { createPlanTalkEndpoint } from "./planTalk/talkEndpoint.js";
 
 export function createIntentServer(options = {}) {
   return createServer(createIntentRequestHandler(options));
@@ -72,6 +74,11 @@ export function createIntentRequestHandler(options = {}) {
   const routeEditEndpoint = options.routeEditEndpoint ?? createRouteEditEndpoint({
     ...options,
     provider: routeProvider,
+    appAttestRepository: appAttestRuntime.repository,
+    authorizer: options.authorizer ?? (appAttestRuntime.repository ? appAttestRuntime.routeAuthorizer : undefined)
+  });
+  const planTalkEndpoint = options.planTalkEndpoint ?? createPlanTalkEndpoint({
+    ...options,
     appAttestRepository: appAttestRuntime.repository,
     authorizer: options.authorizer ?? (appAttestRuntime.repository ? appAttestRuntime.routeAuthorizer : undefined)
   });
@@ -204,6 +211,7 @@ export function createIntentRequestHandler(options = {}) {
           ...options,
           routeEndpoint,
           routeEditEndpoint,
+          planTalkEndpoint,
           outdoorEvidenceEndpoint,
           outdoorAdventurePlanningEndpoint,
           llmFirstPlanningEndpoint,
@@ -308,6 +316,11 @@ export async function handleIntentHttpRequest(request, options = {}) {
         signal: request.signal,
         requestId: request.requestId
       });
+    }
+
+    if (request.method === "POST" && request.url === PLAN_TALK_PATH) {
+      const endpoint = options.planTalkEndpoint ?? createPlanTalkEndpoint(options);
+      return await endpoint(request.body, { headers: request.headers, signal: request.signal });
     }
 
     if (request.method === "POST" && request.url?.startsWith("/api/account/")) {
@@ -502,7 +515,7 @@ function safeAdditionalHeaders(headers) {
 
 function isKnownPostPath(url) {
   return url === "/api/parse-intent" || url === "/api/route" || url === ROUTE_EDIT_PATH ||
-    url === "/api/outdoor-evidence/corridor" ||
+    url === PLAN_TALK_PATH || url === "/api/outdoor-evidence/corridor" ||
     url === LLM_FIRST_PLANNING_POLICY_V1.endpointPath ||
     url === OUTDOOR_ADVENTURE_ORCHESTRATION_POLICY_V1.endpointPath ||
     url === "/api/app-attest/challenge" || url === "/api/app-attest/register" ||
@@ -514,6 +527,7 @@ function isKnownPostPath(url) {
 function bodyLimit(url, env) {
   if (url === "/api/route") return routeBodyLimit(env);
   if (url === ROUTE_EDIT_PATH) return EDIT_LIMITS.bodyBytes;
+  if (url === PLAN_TALK_PATH) return TALK_LIMITS.bodyBytes;
   if (url === "/api/outdoor-evidence/corridor") return outdoorEvidenceBodyLimit(env);
   if (url === LLM_FIRST_PLANNING_POLICY_V1.endpointPath) {
     return 524_288; // Bounded full-geometry condition recheck; schema 3 retains its own 16 KiB limit.
