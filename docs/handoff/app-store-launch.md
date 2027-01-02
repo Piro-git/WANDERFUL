@@ -33,7 +33,20 @@ Ausnahme: A4 ändert nur die Preiszahlen in den unten genannten Dateien.
 | A3 | Datenschutz, Einwilligung, Nennung der Quellen | `codex/launch-privacy` | Datenschutz- und Hilfeseiten der Website, `APP_STORE_SUBMISSION_V1.md` Abschnitt 3 | läuft |
 | A4 | Store-Eintrag: Texte, Altersfreigabe, Prüfhinweise, Preis 49,99 € | `codex/launch-store-pack` | übriges `APP_STORE_SUBMISSION_V1.md`, `APP_STORE_START_DE.md`, `LAUNCH_V1_SCOPE_2026-11.md` (Preise), `TESTFLIGHT_ACCEPTANCE_V1.md`, `scripts/app-store-copy.py` mit Test, `superwall/tests/pricing.test.mjs`, Preiszahlen in `UITestLaunchSupport.swift`, `Wanderful.storekit`, `StoreKitCatalogTests.swift`, `TrailMindCriticalPathUITests.swift` | läuft |
 | A5 | Archiv, Signierung, Upload zu TestFlight | `codex/launch-archive` | `docs/release/ARCHIVE_VERIFICATION.md`, neues Skript unter `scripts/` | läuft |
-| A6 | Unabhängige Prüfung mit dem Blick von App Review (nur lesen) | keiner | keine | läuft |
+| A6 | Unabhängige Prüfung mit dem Blick von App Review (nur lesen) | keiner | keine | fertig, Funde unten |
 
 Danach: Screenshots vom abgenommenen Stand, vollständige Tests auf dem
 zusammengeführten Stand, Gegenprüfung durch ein anderes Modell.
+
+## Funde
+
+Von der Leitung im Code nachgeprüft, Stand fbc00ab. F1 bis F4 gehören dem Thread
+„Wanderful Wanderrouten“ und gehen gesammelt dorthin, sobald A1 bis A3 fertig sind.
+
+| Nr. | Quelle | Fund | Gewicht |
+|---|---|---|---|
+| F1 | A6 | `/api/edit-route` gibt es in `main` nicht. Ohne das neue Backend scheitert „Anpassen“ immer. Backend muss vor der App live sein | blockiert |
+| F2 | A6 | Anpassen prüft amtliche Sperrungen nicht, die Planung schon (`planner.js:1616`, kein Gegenstück in `routeEditing/`). Eine geänderte Route kann durch eine gemeldete Sperrung führen | vor dem Start |
+| F3 | A6, Leitung | Tageslimit: 30 Planungen gelten für alle zusammen, Anpassungen zählen mit. Die App sagt nur „kurz ausgelastet“. `server.js:498` verwirft `Retry-After` über 9999 Sekunden, die App liest es gar nicht. Trifft es einen Prüfer von Apple, ist die App für ihn unbenutzbar | vor dem Start |
+| F4 | A6 | Allgemeine Fehlertexte ohne Route erscheinen auf Deutsch englisch (`orchestrationErrors.js:60`, `DynamicResearchPlanningClient.swift:330`) | klein |
+| F5 | A6 | Zugang zur zweiten Route hängt an der Superwall-Einstellung „Gated“. Sie ist so gewollt, muss aber in TestFlight geprüft werden, auch ohne Netz mit aktivem Abo | Gerätetest |
