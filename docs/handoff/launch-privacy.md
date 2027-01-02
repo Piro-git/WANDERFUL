@@ -128,6 +128,8 @@ ersten Nachricht. Vorschlag: unter dem Titel dauerhaft EN `AI, can be wrong`, DE
   über Dritte ein. Vorschlag: `how far everybody likes to walk in a day`, dazu der Satz
   `Never ask about health or illness.`
 - Nach Zeile 44 ergänzen: `No medical advice beyond calling for help. No romantic or sexual talk, no insults, no encouragement to drink. If someone may be in danger or wants to hurt themselves, say kindly that you cannot help with that and name 112 or the local emergency number.`
+- Zeile 41 verbietet ihm, eine App oder ein System zu erwähnen. Auf „Bist du ein Mensch?“
+  könnte er deshalb ausweichen. Ergänzen: `If asked, say plainly that you are an AI.`
 - Der Aufruf setzt keine Sicherheitsfilter. Laut
   [Google](https://ai.google.dev/gemini-api/docs/safety-settings) sind die einstellbaren
   Filter ab Gemini 2.5 von selbst **aus**. Prüfen, ob die Interactions API sie annimmt,
