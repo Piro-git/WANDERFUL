@@ -29,9 +29,10 @@ import { stagingDatabaseIdentityConfiguration } from "../src/operations/stagingD
 const here = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ENV_FILE = resolve(here, "../config/public-lane.example.env");
 
-// Owner decision for V1: 30 plans a day for everyone together, 12 units each.
+// Owner decision of 2027-01-02: 45 plans a day for everyone together, 12 units each.
+// Changes and the Buddy chat draw on the same units.
 // Changing it means changing this number and the cut-over plan together.
-export const LAUNCH_PLANS_PER_DAY = 30;
+export const LAUNCH_PLANS_PER_DAY = 45;
 const PLAN_COST = 12;
 
 // Roles that exist in the production database. Admission needs all three names.

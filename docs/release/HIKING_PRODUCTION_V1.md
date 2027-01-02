@@ -42,9 +42,9 @@ Time and size fit Vercel's limits: a plan took up to 5.5 s without real network 
 
 **First regions:** the German states one by one, Austria and Switzerland. This is a starting capacity, not a product boundary; add regions once the daily run is stable. They need about 5 GB including the 14-day history [E]. Place names cover only the three states in `osm-places-refresh.yml` until that list grows too.
 
-**Load at 30 plans a day:** at most 135 MB and 2,200 map requests a day [E], far inside R2's free 10 million reads a month. openrouteservice's free plan gives [2,000 requests a day and 40 a minute](https://account.heigit.org/info/plans). A plan needs at most about 9, an edit by words at most about 16 [C]. The daily budget caps use at about 960 even if it all goes on word edits. Five heavy plans in the same minute can hit the minute limit.
+**Load at 30 plans a day:** at most 135 MB and 2,200 map requests a day [E], far inside R2's free 10 million reads a month. openrouteservice's free plan gives [2,000 requests a day and 40 a minute](https://account.heigit.org/info/plans). A plan needs at most about 9, an edit by words at most about 16 [C]. At the decided 540 units a day, the budget caps use at about 1,440 even if it all goes on word edits. Five heavy plans in the same minute can hit the minute limit.
 
-**Budget conflict:** plans and edits share `ROUTE_GLOBAL_MAX_COST`. At 360 units, 30 plans leave nothing for edits. For 30 plans plus 45 simple edits, set `DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT=45` and `ROUTE_GLOBAL_MAX_COST=540`. This also permits 45 plans with their AI cost.
+**Budget conflict:** plans and edits share `ROUTE_GLOBAL_MAX_COST`. At 360 units, 30 plans leave nothing for edits. For 30 plans plus 45 simple edits, set `DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT=45` and `ROUTE_GLOBAL_MAX_COST=540`. This also permits 45 plans with their AI cost. The owner decided on 45/540 on 2 January 2027. HeiGIT sells no larger plan: beyond 2,000 requests a day only self-hosting or another provider remains.
 
 ## Monthly cost
 

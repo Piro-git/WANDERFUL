@@ -34,9 +34,17 @@ Ausnahme: A4 ändert nur die Preiszahlen in den unten genannten Dateien.
 | A4 | Store-Eintrag: Texte, Altersfreigabe, Prüfhinweise, Preis 49,99 € | `codex/launch-store-pack` | übriges `APP_STORE_SUBMISSION_V1.md`, `APP_STORE_START_DE.md`, `LAUNCH_V1_SCOPE_2026-11.md` (Preise), `TESTFLIGHT_ACCEPTANCE_V1.md`, `scripts/app-store-copy.py` mit Test, `superwall/tests/pricing.test.mjs`, Preiszahlen in `UITestLaunchSupport.swift`, `Wanderful.storekit`, `StoreKitCatalogTests.swift`, `TrailMindCriticalPathUITests.swift` | zusammengeführt (e982221), Swift-Preise noch ohne Xcode-Test |
 | A5 | Archiv, Signierung, Upload zu TestFlight | `codex/launch-archive` | `docs/release/ARCHIVE_VERIFICATION.md`, neues Skript unter `scripts/` | zusammengeführt (c4a729e), echtes Archiv noch nie gebaut |
 | A6 | Unabhängige Prüfung mit dem Blick von App Review (nur lesen) | keiner | keine | fertig, Funde unten |
+| A7 | Buddy-Chat in Version 1.0: Store-Text, Altersangaben, Datenschutz, Prüfhinweise, Einwilligung als Text | `codex/launch-chat-pack` | `APP_STORE_SUBMISSION_V1.md`, `docs/release/app-store-v1/asc-fields.json`, `APP_STORE_START_DE.md`, `TESTFLIGHT_ACCEPTANCE_V1.md`, `DATA_FLOW_RETENTION_AND_DELETION.md`, Datenschutz- und Hilfeseiten der Website, `scripts/app-store-copy.py` mit Test, `docs/handoff/launch-privacy.md` | läuft |
 
 Danach: Screenshots vom abgenommenen Stand, vollständige Tests auf dem
 zusammengeführten Stand, Gegenprüfung durch ein anderes Modell.
+
+## Entscheidungen des Owners vom 2. Januar 2027
+
+1. Trailrun, Rad, Kinderwagen und Rollstuhl wechseln zu openrouteservice. Was nicht rechtzeitig fertig wird, ist zum Start ausgeblendet.
+2. Tageslimit 45 Planungen (540 Einheiten) für TestFlight und die Prüfung durch Apple.
+3. Der Buddy-Chat kommt in Version 1.0.
+4. Kartenspeicher: noch offen, der Owner hat nach dem Ablauf gefragt.
 
 ## Funde
 
@@ -68,5 +76,7 @@ Von der Leitung im Code nachgeprüft, Stand fbc00ab. F1 bis F4 gehören dem Thre
 | F21 | A2, Leitung | `/readyz` prüft weder den openrouteservice-Schlüssel noch die Kartenadressen (`productionConfiguration.js:92`) | vor dem Start |
 | F22 | A2 | Fehlen genaue Kartendaten für ein Gebiet, sagt die App das nicht | vor dem Start |
 | F23 | A2 | „Versuch es in einer Minute noch mal“ erscheint auch, wenn das Tageskontingent aufgebraucht ist (`RouteEditorWords.swift:126`) | klein, gehört zu F3 |
+| F24 | Leitung | Nicht den GPS-Punkt an openrouteservice senden, sondern den nächsten Punkt auf einem öffentlichen Weg, siehe [Prüfung der Bedingungen](../release/OPENROUTESERVICE_TERMS_REVIEW.md) | vor dem Start |
+| F25 | Leitung | Jede Nachricht im Buddy-Chat kostet 3 Einheiten aus dem gemeinsamen Tageslimit (`planTalk/contract.js:8`). Zehn Nachrichten plus Planung sind 42 von 540, also etwa 12 solche Touren am Tag für alle | vor dem öffentlichen Start |
 
 Der neue Archiv-Test läuft bewusst nur lokal, weil GitHub-Minuten auf macOS zehnfach zählen.

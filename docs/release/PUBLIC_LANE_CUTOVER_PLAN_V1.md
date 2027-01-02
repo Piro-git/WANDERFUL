@@ -63,10 +63,10 @@ DYNAMIC_HIKING_TERRAIN_ARCHIVE=<TERRAIN_URL>
 DYNAMIC_HIKING_JUNCTIONS_ARCHIVE=<JUNCTIONS_URL>
 DYNAMIC_HIKING_PLACES_ARCHIVE=<PLACES_URL>
 DYNAMIC_RESEARCH_USER_AGENT=Wanderful/1.0 (https://getwanderful.app/support)
-DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID=owner-launch-30-plans-per-day
-DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT=30
-ROUTE_GLOBAL_MAX_COST=360
-INTENT_GLOBAL_MAX_COST=360
+DYNAMIC_RESEARCH_BUDGET_APPROVAL_ID=owner-launch-45-plans-per-day
+DYNAMIC_RESEARCH_DAILY_REQUEST_LIMIT=45
+ROUTE_GLOBAL_MAX_COST=540
+INTENT_GLOBAL_MAX_COST=540
 APP_ATTEST_INSTALLATION_MAX_COST=120
 APP_ATTEST_INTENT_INSTALLATION_MAX_COST=120
 ROUTE_GLOBAL_WINDOW_SECONDS=86400
@@ -126,9 +126,9 @@ Names were read from the live project on 2 January 2027. **Values were not read.
 
 Why some values look odd:
 
-- **30 plans a day are 360 units for everybody together.** A plan costs 12 units. Adjusting a route costs 2 to 6, a packing suggestion 1, checking conditions again 12, all from the same 360. So fewer than 30 plans are possible on a day with many changes. One phone may use 120 units. A window starts with its first request and lasts 24 hours, it does not reset at midnight.
+- **45 plans a day are 540 units for everybody together** (owner decision, 2 January 2027). A plan costs 12 units. Adjusting a route costs 2 to 6, a packing suggestion 1, checking conditions again 12, all from the same 540. So fewer than 45 plans are possible on a day with many changes. One phone may use 120 units. A window starts with its first request and lasts 24 hours, it does not reset at midnight.
 - **Map addresses** have the form given in `HIKING_PRODUCTION_V1.md`, step 5 of its setup: junctions and terrain end in `junctions/regions.json`, places in `junctions/`.
-- **If the owner approves 45 plans** (30 plans plus about 45 simple changes, see `HIKING_PRODUCTION_V1.md`): set the daily limit to 45, both global maxima to 540 and `LAUNCH_PLANS_PER_DAY` in the checker to 45, in one change.
+- **The Buddy chat** (`codex/buddy-chat`, in V1 by owner decision) charges 3 units for each message. A talk of ten messages and its plan use 42 units, so 540 units are about 12 such tours a day. Recheck the number with measured costs before the public release.
 - **Concurrency 4**: the code default of 2 turns away a third person who plans at the same moment.
 - **Edge limits 1000 and device limit 60**: see "Code finding". The defaults would stop all users together after 15 sessions in ten minutes, and one phone after 5. Each plan from text opens two sessions.
 
@@ -418,7 +418,7 @@ The account lane already limits by `x-real-ip` (`backend/src/accounts/vercelAcco
 
 ## Decisions for the owner
 
-1. **Daily budget.** Three busy phones use up the day for everyone, and App Review could meet an empty budget. Recommendation: keep 30 for TestFlight and review, and raise it before the public release, once the cost per plan is known. The number is fixed in the checker on purpose (`LAUNCH_PLANS_PER_DAY`).
+1. **Daily budget.** Decided on 2 January 2027: 45 for TestFlight and review. Raise it before the public release, once the cost per plan and per chat is known. The number is fixed in the checker on purpose (`LAUNCH_PLANS_PER_DAY`).
 2. **Day of the switch.** Recommendation: the day the first TestFlight build is uploaded, not earlier.
 3. **Routing service.** openrouteservice needs the changed privacy pages and the hosted maps. Recommendation: wait for both instead of launching with the fallback.
 4. **Purchases** before the switch: Vercel Pro and Supabase Pro.
