@@ -10,6 +10,8 @@ nonisolated struct BuddyTalk: Codable, Identifiable, Equatable, Sendable {
         let text: String
         /// Buddy's question at the end, set apart from what comes before.
         var question: String?
+        /// The AI turned this down. It stays to be read but is never sent again.
+        private(set) var wasDeclined: Bool?
 
         init(id: UUID = UUID(), from: Speaker, text: String, question: String? = nil) {
             self.id = id
@@ -19,6 +21,8 @@ nonisolated struct BuddyTalk: Codable, Identifiable, Equatable, Sendable {
         }
 
         var all: String { [text, question ?? ""].filter { !$0.isEmpty }.joined(separator: " ") }
+        var isSent: Bool { wasDeclined != true }
+        mutating func leaveOut() { wasDeclined = true }
     }
 
     let id: UUID
@@ -53,6 +57,16 @@ nonisolated struct BuddyTalk: Codable, Identifiable, Equatable, Sendable {
     }
 
     var hasBegun: Bool { lines.contains { $0.from == .person } }
+
+    /// The last words were turned down, and `answer` says so. If the same had just happened
+    /// before, the reason lies further back and only the plan goes on.
+    mutating func leaveOutLastWords(_ answer: String) {
+        let isAgain = lines.dropLast().last?.isSent == false
+        for index in lines.indices where isAgain || index == lines.count - 1 { lines[index].leaveOut() }
+        var line = Line(from: .buddy, text: answer)
+        line.leaveOut()
+        add(line)
+    }
 
     mutating func add(_ line: Line, now: Date = .now) {
         lines.append(line)

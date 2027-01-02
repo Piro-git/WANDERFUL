@@ -37,7 +37,7 @@ struct BuddyTalkFixture: BuddyTalkServing {
             plan.shape = isOneDay ? .loop : .severalDays
             plan.people = 4
             return answer(text("The Harz suits you. I would go over the Brocken and sleep down in the valleys.", "Der Harz passt gut zu euch. Ich würde über den Brocken gehen und unten in den Orten schlafen."),
-                          text("How fit is everybody?", "Wie fit seid ihr alle?"), [text("Easy-going", "Lieber gemütlich"), text("Medium", "Mittel"), text("Very fit", "Richtig fit")])
+                          text("How long may a day be?", "Wie lang darf ein Tag sein?"), [text("Easy-going", "Lieber gemütlich"), text("Medium", "Mittel"), text("A long one is fine", "Ruhig lang")])
         case 2:
             plan.effort = .easy
             plan.places = ["Brocken"]

@@ -5,7 +5,7 @@ const DEVELOPMENT_ROUTE_AUTHORIZERS = new WeakSet();
 
 export function createDefaultRouteAuthorizer(env = process.env, options = {}) {
   if (options.appAttestRepository) {
-    return createRouteSessionAuthorizer({ repository: options.appAttestRepository, env });
+    return createRouteSessionAuthorizer({ repository: options.appAttestRepository, env, limits: options.limits });
   }
   const localEnvironment = env.NODE_ENV === "development" || env.NODE_ENV === "test";
   if (localEnvironment && env.ROUTE_ALLOW_INSECURE_LOCAL_ROUTING === "true") {

@@ -26,13 +26,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wanderful nutzt das Mikrofon, um deine gesprochene Routenanfrage in Text umzuwandeln."
+            "value": "Wanderful nutzt das Mikrofon, um deine Worte in Text umzuwandeln, für eine Routenanfrage oder eine Nachricht an Buddy."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wanderful uses the microphone to turn your spoken route request into text."
+            "value": "Wanderful uses the microphone to turn what you say into text, for a route request or a message to Buddy."
           }
         }
       }

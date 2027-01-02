@@ -98,7 +98,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.navigation</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Wanderful uses the microphone to turn your spoken route request into text.</string>
+	<string>Wanderful uses the microphone to turn what you say into text, for a route request or a message to Buddy.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Wanderful uses your location once when you plan a route near you or from where you are, to start the route there. During active Route Guidance it uses your precise location, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

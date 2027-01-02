@@ -46,6 +46,7 @@ final class BuddyTalkUITests: XCTestCase {
         app.buttons["talk.say"].tap()
         answer(app, "Lieber gemütlich")
         XCTAssertTrue(app.buttons["talk.decide"].waitForExistence(timeout: 8), "Any question can be left to Buddy.")
+        XCTAssertTrue(element(app, "talk.ai").isHittable, "That an AI answers is always in sight.")
         capture("talk-question")
         app.buttons["talk.decide"].tap()
 

@@ -77,10 +77,10 @@ export function createIntentRequestHandler(options = {}) {
     appAttestRepository: appAttestRuntime.repository,
     authorizer: options.authorizer ?? (appAttestRuntime.repository ? appAttestRuntime.routeAuthorizer : undefined)
   });
+  // Talking brings its own allowance and therefore its own authorizer.
   const planTalkEndpoint = options.planTalkEndpoint ?? createPlanTalkEndpoint({
     ...options,
-    appAttestRepository: appAttestRuntime.repository,
-    authorizer: options.authorizer ?? (appAttestRuntime.repository ? appAttestRuntime.routeAuthorizer : undefined)
+    appAttestRepository: appAttestRuntime.repository
   });
   const outdoorEvidenceRepository = options.outdoorEvidenceRepository ??
     postgresOutdoorEvidenceRepositoryFromRuntime({

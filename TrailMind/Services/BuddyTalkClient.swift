@@ -52,7 +52,12 @@ struct BuddyTalkAnswer: Decodable, Sendable, Equatable {
     /// Counted from 1, in the order the routes were sent.
     var route: Int?
     let plan: TalkPlan
+    /// A filter turned the last words down; `say` is the honest answer to that.
+    var declined: Bool?
 }
+
+/// Talking is used up for today or switched off on the server. Planning goes on.
+struct BuddyIsResting: Error {}
 
 extension BuddyTalkQuestion.Route {
     init(_ route: TrailRoute, number: Int, language: AppLanguage) {
@@ -98,7 +103,7 @@ struct BackendBuddyTalkClient: BuddyTalkServing {
             let event: String?
             let before: BuddyTalkQuestion.Route?
         }
-        let messages = question.lines.suffix(BuddyTalk.lineLimit).map {
+        let messages = question.lines.filter(\.isSent).suffix(BuddyTalk.lineLimit).map {
             Message(from: $0.from.rawValue, text: BuddyTalk.clean($0.all, limit: $0.from == .person ? BuddyTalk.personLimit : BuddyTalk.buddyLimit))
         }
         return try JSONEncoder().encode(Body(

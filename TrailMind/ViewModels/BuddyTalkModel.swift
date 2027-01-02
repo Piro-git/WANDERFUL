@@ -14,7 +14,7 @@ final class BuddyTalkModel {
         let kind: Kind
     }
 
-    enum Problem: Equatable { case offline, busy, failed, notAllowed }
+    enum Problem: Equatable { case offline, busy, resting, failed, notAllowed }
 
     private(set) var current: BuddyTalk?
     private(set) var isThinking = false
@@ -219,6 +219,7 @@ final class BuddyTalkModel {
 
     private func receive(_ answer: BuddyTalkAnswer) {
         waiting = nil
+        guard answer.declined != true else { return change { $0.leaveOutLastWords(answer.say) } }
         change { talk in
             talk.add(.init(from: .buddy, text: answer.say, question: answer.ask.isEmpty ? nil : answer.ask))
             talk.plan = answer.plan
@@ -245,6 +246,7 @@ final class BuddyTalkModel {
         switch error {
         case is CancellationError: break
         case is URLError: problem = .offline
+        case is BuddyIsResting: problem = .resting
         case OutdoorAdventurePlanningClientFailure.rateLimited: problem = .busy
         default: problem = .failed
         }

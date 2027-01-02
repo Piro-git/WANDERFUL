@@ -72,12 +72,20 @@ struct BuddyTalkView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 roundButton("xmark", label: text("Close", "Schließen"), identifier: "talk.close", action: onClose)
-                Text(title)
-                    .font(.wanderfulCardTitle)
-                    .foregroundStyle(theme.ink)
-                    .lineLimit(isLarge ? 3 : 1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.wanderfulCardTitle)
+                        .foregroundStyle(theme.ink)
+                        .lineLimit(isLarge ? 3 : 1)
+                        .accessibilityAddTraits(.isHeader)
+                    // Always in sight, not only before the first sentence.
+                    Text(text("Buddy is an AI and can be wrong", "Buddy ist eine KI und kann sich irren"))
+                        .font(.footnote)
+                        .foregroundStyle(theme.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("talk.ai")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if hasBegun {
                     Menu {
                         if plan.hasPlace, !talk.isBusy {
@@ -116,6 +124,8 @@ struct BuddyTalkView: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 10)
+        // The header never scrolls away. Grown without an end it would leave no room for the talk.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: plan)
     }
 
@@ -181,8 +191,7 @@ struct BuddyTalkView: View {
                     .accessibilityIdentifier("talk.greeting")
             }
             BuddyView(pose: .wave, motion: .lively).frame(height: isLarge ? 100 : 160)
-            Text(text("Buddy answers with AI and can be wrong. Length and paths are only certain once the tour is planned.",
-                      "Buddy antwortet mit KI und kann sich irren. Länge und Wege stehen erst fest, wenn die Tour geplant ist."))
+            Text(text("Length and paths are only certain once the tour is planned.", "Länge und Wege stehen erst fest, wenn die Tour geplant ist."))
                 .font(.footnote)
                 .foregroundStyle(theme.inkSecondary)
                 .multilineTextAlignment(.center)
@@ -256,24 +265,33 @@ struct BuddyTalkView: View {
     private func trouble(_ problem: BuddyTalkModel.Problem) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(words(for: problem))
-            Button(problem == .notAllowed ? text("Show permission", "Erlaubnis ansehen") : text("Try again", "Noch mal versuchen")) { talk.retry() }
-                .fontWeight(.bold)
-                .foregroundStyle(theme.meadowText)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("talk.retry")
+            if problem != .resting {
+                troubleButton(problem == .notAllowed ? text("Show permission", "Erlaubnis ansehen") : text("Try again", "Noch mal versuchen")) { talk.retry() }
+                    .accessibilityIdentifier("talk.retry")
+            } else if plan.hasPlace, talk.routes.isEmpty {
+                troubleButton(text("Plan it now", "Jetzt planen")) { talk.planNow() }
+            }
         }
         .foregroundStyle(theme.ink)
         .padding(.horizontal, 15)
         .padding(.top, 11)
-        .padding(.bottom, 2)
+        .padding(.bottom, problem == .resting && (!plan.hasPlace || !talk.routes.isEmpty) ? 11 : 2)
         .background(theme.panel, in: Self.shape(isBuddy: true))
         .padding(.leading, isLarge ? 0 : 42)
+    }
+
+    private func troubleButton(_ words: String, action: @escaping () -> Void) -> some View {
+        Button(words, action: action)
+            .fontWeight(.bold)
+            .foregroundStyle(theme.meadowText)
+            .frame(minHeight: 44)
     }
 
     private func words(for problem: BuddyTalkModel.Problem) -> String {
         switch problem {
         case .offline: text("I can’t get online right now.", "Ich komme gerade nicht ins Netz.")
         case .busy: text("A lot is going on right now. Try again in a minute.", "Gerade ist viel los. Versuch es in einer Minute noch mal.")
+        case .resting: text("I can’t talk any more today. Planning still works.", "Reden geht heute nicht mehr, planen schon.")
         case .failed: text("I didn’t catch that. Nothing is lost.", "Das kam bei mir nicht an. Es ist nichts verloren.")
         case .notAllowed: text("I need your permission for online planning to answer.", "Zum Antworten brauche ich deine Erlaubnis für die Online-Planung.")
         }

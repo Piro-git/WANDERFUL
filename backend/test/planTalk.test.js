@@ -4,7 +4,9 @@ import test from 'node:test';
 import {EMPTY_PLAN,TALK_LIMITS,validatePlanTalk} from '../src/planTalk/contract.js';
 import {sightsAround} from '../src/planTalk/sights.js';
 import {buildTalkRequest,createTalker,readArea,readTalk} from '../src/planTalk/talker.js';
-import {createPlanTalkEndpoint} from '../src/planTalk/talkEndpoint.js';
+import {createPlanTalkEndpoint,talkLimits} from '../src/planTalk/talkEndpoint.js';
+import {InMemoryAppAttestRepository} from '../src/appAttest/appAttestRepository.js';
+import {hashOpaqueValue} from '../src/appAttest/clientData.js';
 import {createDevelopmentRouteAuthorizer} from '../src/routing/routeAuthorization.js';
 import {InMemoryRouteRateLimiter} from '../src/routing/routeRateLimiter.js';
 import {handleIntentHttpRequest} from '../src/server.js';
@@ -140,6 +142,69 @@ test('the endpoint answers, keeps its allowance and logs nothing that was said',
   assert.doesNotMatch(JSON.stringify(logs),/Testgebirge|viert|gut/);
   const wrong=await endpoint({},{headers:{}});
   assert.equal(wrong.statusCode,400);
+});
+
+test('a message the filter turned down is answered, and the plan stays',async()=>{
+  const known=plan({area:'Testgebirge',center,days:3,shape:'several_days'});
+  const answered=response=>createTalker({env,sights:async()=>sights,fetchImpl:async()=>response.clone()})(input({plan:known}));
+  for(const code of ['safety','jailbreak','prohibited_content','blocklist']) {
+    const result=await answered(Response.json({error:{code,message:'Input blocked: text that must not come back'}},{status:400}));
+    assert.deepEqual([result.declined,result.action,result.ask,result.plan],[true,'talk','',known],code);
+    assert.match(result.say,/Dazu kann ich nichts sagen.*112/);
+    assert.doesNotMatch(JSON.stringify(result),/must not come back/);
+  }
+  assert.equal((await answered(Response.json({status:'failed',errors:[{code:'safety',message:'x'}]}))).declined,true);
+  // Any other refusal is our own mistake and must not be blamed on the person.
+  await assert.rejects(answered(Response.json({error:{code:'invalid_request',message:'x'}},{status:400})),{code:'routing_unavailable'});
+  await assert.rejects(answered(Response.json({status:'incomplete',steps:[]})),{code:'routing_unavailable'});
+  assert.equal('declined' in readTalk(answer(),input(),[]),false);
+});
+
+test('whoever needs help gets numbers that were checked, not remembered',()=>{
+  const known=plan({area:'Testgebirge'});
+  const help=locale=>readTalk(answer({action:'help',say:'Ruf die 0800 999 an.'}),input({locale,plan:known}),[]);
+  assert.match(help('de').say,/112.*0800 111 0 111/);
+  assert.match(help('en').say,/112.*988.*116 123/);
+  assert.deepEqual([help('de').action,help('de').ready,help('de').ask,help('de').plan],['talk',false,'',known]);
+  assert.doesNotMatch(help('de').say,/999/);
+});
+
+test('a broken answer is asked for once more, a refusal is not',async()=>{
+  const counted=responses=>{let calls=0;const talk=createTalker({env,sights:async()=>sights,fetchImpl:async()=>responses[calls++]()});return {run:()=>talk(input({plan:plan({area:'Testgebirge',center})})),calls:()=>calls};};
+  const broken=()=>Response.json({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'{"say":'}]}]}),down=()=>new Response('{}',{status:503}),good=()=>google(answer());
+  for(const first of [broken,down]){const c=counted([first,good]);assert.equal((await c.run()).say,'Das klingt gut.');assert.equal(c.calls(),2);}
+  const twice=counted([down,down,good]);
+  await assert.rejects(twice.run(),{code:'routing_unavailable'});assert.equal(twice.calls(),2);
+  const busy=counted([()=>new Response('{}',{status:429}),good]);
+  await assert.rejects(busy.run());assert.equal(busy.calls(),1);
+});
+
+test('an emergency number is never taken out',()=>{
+  const say=text=>readTalk(answer({say:text}),input(),[]).say;
+  assert.equal(say('Ruf im Notfall die 112 an, in der Schweiz die 144.'),'Ruf im Notfall die 112 an, in der Schweiz die 144.');
+  assert.equal(say('Der Berg ist 1444 Meter hoch. Gut.'),'Gut.');
+});
+
+test('talking has a day of its own, and planning keeps its plans',async()=>{
+  assert.equal(talkLimits({}),null);
+  for(const value of ['0','','-5','viele','1e9'])assert.equal(talkLimits({PLAN_TALK_ANSWERS_PER_DAY:value}),null,value);
+  assert.deepEqual([talkLimits({PLAN_TALK_ANSWERS_PER_DAY:'300'}).globalMaximumCost,talkLimits({PLAN_TALK_ANSWERS_PER_DAY:'300'}).installationMaximumCost],[900,180]);
+
+  const repository=new InMemoryAppAttestRepository();let sessions=0;
+  const own={...env,PLAN_TALK_ANSWERS_PER_DAY:'2'};
+  const ask=async(limited,installationId='phone')=>{
+    const token=Buffer.alloc(32,++sessions).toString('base64url');
+    await repository.createRouteSession({tokenHash:hashOpaqueValue(token),installationId,expiresAt:Date.now()+60000,maximumCost:12});
+    const endpoint=createPlanTalkEndpoint({env:limited,appAttestRepository:repository,talker:async request=>readTalk(answer(),request,[])}),requestId=randomUUID();
+    return endpoint(body(),{headers:{authorization:`TrailMindRouteSession ${token}`,'x-trailmind-request-id':requestId}});
+  };
+  assert.deepEqual([(await ask(own)).statusCode,(await ask(own)).statusCode],[200,200]);
+  const over=await ask(own);
+  assert.deepEqual([over.statusCode,over.payload.error.code],[503,'talk_resting']);
+  assert.equal((await ask(own,'other phone')).payload.error.code,'talk_resting','one limit for everybody');
+  const windows=[...repository.rateWindows.keys()];
+  assert.deepEqual(windows.filter(key=>key.startsWith('route')),[],'no plan was used up');
+  assert.equal((await ask(env)).payload.error.code,'talk_resting','nobody decided to pay for it');
 });
 
 test('small slips of the model are put right',()=>{

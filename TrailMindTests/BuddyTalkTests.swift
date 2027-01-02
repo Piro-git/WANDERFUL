@@ -121,6 +121,44 @@ final class BuddyTalkTests: XCTestCase {
         XCTAssertEqual(asked.map(\.lines.count), [1, 1, 1])
     }
 
+    /// A message the AI turned down must not stand in the way of everything that follows.
+    func testWordsThatWereTurnedDownAreNotSentAgain() async throws {
+        func declined() -> Result<BuddyTalkAnswer, Error> {
+            .success(BuddyTalkAnswer(say: "Dazu kann ich nichts sagen.", ask: "", answers: [], ready: false, action: .talk, plan: TalkPlan(), declined: true))
+        }
+        let store = MemoryBuddyTalkStore()
+        let (model, server) = model([answer("Der Harz passt.", ready: true), declined(), answer("Gern."), declined(), declined(), answer("Gut.")], store: store)
+        model.open(nil)
+        for words in ["Harz", "Unsinn", "Mit Wald", "Quatsch", "Zu viert", "Drei Tage"] {
+            model.say(words)
+            await settle(model)
+            XCTAssertNil(model.problem)
+        }
+        let sent = try await server.questions.map { question in
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: BackendBuddyTalkClient.requestBody(question)) as? [String: Any])
+            return try XCTUnwrap(body["messages"] as? [[String: String]]).map { $0["text"] ?? "" }
+        }
+        XCTAssertEqual(sent[2], ["Harz", "Der Harz passt.", "Mit Wald"])
+        XCTAssertEqual(sent[4], ["Harz", "Der Harz passt.", "Mit Wald", "Gern.", "Zu viert"])
+        XCTAssertEqual(sent[5], ["Drei Tage"], "Twice in a row: the reason lies further back.")
+        XCTAssertEqual(model.current?.lines.count, 12, "Everything can still be read.")
+        XCTAssertEqual(model.current?.plan.area, "Harz", "What was agreed stays.")
+        XCTAssertEqual(try store.load().first?.lines.filter(\.isSent).map(\.text), ["Drei Tage", "Gut."])
+    }
+
+    func testARestingBuddyStillLetsPlan() async {
+        let (model, _) = model([answer("Der Harz passt."), .failure(BuddyIsResting())])
+        model.open(nil)
+        model.say("Harz")
+        await settle(model)
+        model.say("Mit Wald")
+        await settle(model)
+        XCTAssertEqual(model.problem, .resting)
+        model.planNow()
+        XCTAssertNil(model.problem)
+        XCTAssertEqual(model.request?.kind, .build)
+    }
+
     func testNothingIsSentWithoutPermission() async {
         let (model, server) = model([], allowed: false)
         model.open(nil)

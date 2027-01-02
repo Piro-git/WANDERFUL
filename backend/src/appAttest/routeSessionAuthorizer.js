@@ -12,7 +12,8 @@ const LEASE_TIMEOUT_MARGIN_MS = 1_000;
 const ENABLED_PROVIDER_FLAG_VALUES = new Set(["true", "yes", "1"]);
 
 export function createRouteSessionAuthorizer(options) {
-  return createSessionAuthorizer(options, "route", routeAuthorizationConfiguration(options?.env ?? process.env));
+  // An endpoint with an allowance of its own names it in limits. Running routes are counted together.
+  return createSessionAuthorizer(options, "route", { ...routeAuthorizationConfiguration(options?.env ?? process.env), ...options?.limits });
 }
 
 export function createIntentSessionAuthorizer(options) {
@@ -47,6 +48,7 @@ function createSessionAuthorizer(options, scope, configuration) {
       }
       const access = await repository.consumeRouteAccess({
         scope,
+        allowance: configuration.allowance,
         tokenHash: hashOpaqueValue(token),
         requestId,
         cost: context.cost,

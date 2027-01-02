@@ -7,7 +7,15 @@ import {InMemoryRouteRateLimiter} from '../routing/routeRateLimiter.js';
 import {PLAN_TALK_COST,validatePlanTalk} from './contract.js';
 import {createTalker} from './talker.js';
 
-const DEADLINE_MS=45000;
+const DEADLINE_MS=45000,DAY_MS=86400000,PER_PHONE=60;
+// Talking has a day's allowance of its own, so it never uses up the plans. Nothing set means nobody
+// decided to pay for it, and 0 turns talking off.
+export function talkLimits(env) {
+  const set=env.PLAN_TALK_ANSWERS_PER_DAY??'',answers=/^\d{1,5}$/.test(set)?Number(set):0;
+  return answers?{allowance:'talk',installationMaximumCost:Math.min(answers,PER_PHONE)*PLAN_TALK_COST,installationWindowMs:DAY_MS,globalMaximumCost:answers*PLAN_TALK_COST,globalWindowMs:DAY_MS}:null;
+}
+// The app then says that talking is over for now and that planning still works.
+const RESTING={statusCode:503,payload:{error:{code:'talk_resting',message:'Buddy is not available for a talk right now.'}}};
 
 export function createPlanTalkEndpoint(options={}) {
   const env=options.env??process.env,fetchImpl=options.fetchImpl??globalThis.fetch,logger=options.logger??{info(){}},now=options.now??Date.now;
@@ -22,7 +30,11 @@ export function createPlanTalkEndpoint(options={}) {
       if(!providerFlagEnabled(env.ROUTE_PROVIDER_ENABLED))throw new AppAttestError('authorization_unavailable');
       const request=validatePlanTalk(body);
       turn=request.messages.length;
-      authorizer??=createDefaultRouteAuthorizer(env,options);
+      if(!authorizer) {
+        const limits=talkLimits(env);
+        if(options.appAttestRepository&&!limits){statusCode=503;outcome='talk_resting';return RESTING;}
+        authorizer=createDefaultRouteAuthorizer(env,{...options,limits});
+      }
       authorization=await authorizeRouteRequest(authorizer,{...context,requestId,cost:PLAN_TALK_COST});
       if(!limiter.consume({key:authorization.rateLimitKey,cost:PLAN_TALK_COST}).allowed)
         throw routeError('routing_rate_limited',{statusCode:429,message:'Too many messages. Please try again later.'});
@@ -38,8 +50,10 @@ export function createPlanTalkEndpoint(options={}) {
       return {statusCode,payload:{schemaVersion:1,...result}};
     } catch(error) {
       const result=error instanceof AppAttestError?appAttestErrorResult(error):routeErrorResult(error);
-      statusCode=result.statusCode;outcome=result.payload.error.code;
-      return result;
+      // A short wait is a busy minute, a long one means the day is used up.
+      const isOver=error instanceof AppAttestError&&error.code==='app_attest_rate_limited'&&error.retryAfterSeconds>600;
+      statusCode=isOver?503:result.statusCode;outcome=isOver?'talk_resting':result.payload.error.code;
+      return isOver?RESTING:result;
     } finally {
       try {await authorization?.release?.();} catch {}
       // Nothing of what was said is logged.

@@ -45,6 +45,7 @@ struct PlanningPost {
                     if attempt == 0, Self.errorCode(data) == "route_session_expired" { continue }
                     throw OutdoorAdventurePlanningClientFailure.authorizationFailed
                 }
+                if response.statusCode == 503, Self.errorCode(data) == "talk_resting" { throw BuddyIsResting() }
                 guard response.statusCode == 200 else {
                     throw switch response.statusCode {
                     case 429: OutdoorAdventurePlanningClientFailure.rateLimited
