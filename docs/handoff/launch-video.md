@@ -18,7 +18,7 @@
 
 ## Checks
 
-- German film, 4K and 1080p: H.264, 60 fps, 77.6 s, with sound. Loudness −14.5 LUFS, peak −1.2 dBFS. No black stretches; the picture holds still once, for 0.7 s, on the finished route figures.
+- German film, 4K and 1080p, rendered again on 2 January 2027 with the new Buddy and app icon: H.264, 60 fps, 77.6 s, with sound. Loudness −14.5 LUFS, peak −1.2 dBFS. No black stretches, three holds of about 0.9 s. Contact sheet and end card checked; sound and captions are unchanged.
 - German voice transcribed from the finished mix with Whisper: every line recognised, word starts within 0.15 s of the on-screen words. "Wanderful" and "Eibsee" were heard as similar-sounding words.
 - German film reviewed as contact sheets (36 frames per third) and as single stills for text fit.
 - Review findings fixed: English "Hike it." and "So we built" waited for the wrong word, the guidance panel's progress now follows the marker, trailing spaces removed.
