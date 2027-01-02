@@ -16,6 +16,8 @@
 | Signierung | Auf dem Mac liegt nur ein Entwicklungszertifikat, keines für den Vertrieb |
 | Preise | Euro-Jahrespreis seit 31.12. 49,99 €. Code und Unterlagen nennen noch 44,99 € |
 
+Der Buddy-Chat (`codex/buddy-chat`, a658b26, Entwurfs-PR #154) ist seit dem 2. Januar enthalten.
+
 ## Gesperrt für diesen Swarm
 
 Der Thread „Wanderful Wanderrouten“ arbeitet an Oberfläche, Routen und Buddy-Chat
@@ -62,29 +64,30 @@ Von der Leitung im Code nachgeprüft, Stand fbc00ab. F1 bis F4 gehören dem Thre
 | F7 | A4 | „Resume“ in der Routenführung sowie „Undo“ und „Redo“ für VoiceOver haben keine deutsche Übersetzung (`RouteGuidanceView.swift:495`) | klein |
 | F8 | A4 | „Mehrere Tage“ steht auch bei Rad und Trailrun zur Wahl, Tagesetappen gibt es nur beim Wandern (`PlanEditors.swift`) | klein |
 | F9 | Leitung | Kommt der Buddy-Chat in Version 1.0, ändern sich Store-Text, Altersangaben (`messagingAndChat`), Prüfhinweise, Einwilligung und Datenschutz | beim Entscheid |
-| F10 | A3 | Die Einwilligung sagt nicht deutlich, dass Gemini den genauen Start bekommt („Von hier“ = Standort, `planner.js:178`), und nennt OpenStreetMap und Wikidata nicht. Fertige Texte und Version 5 in [launch-privacy](launch-privacy.md) | vor dem Start |
-| F11 | A3 | `store: false` fehlt in drei Gemini-Aufrufen: `parseIntent.js:351`, `preparationEndpoint.js:61`, `selectedIntentPlanningAdapter.js:157`. Die übrigen setzen es | vor dem Start |
+| F10 | A3 | Die Einwilligung sagt nicht deutlich, dass Gemini den genauen Start bekommt („Von hier“ = Standort, `planner.js:178`), und nennt OpenStreetMap und Wikidata nicht. Fertige Texte und Version 5 in [launch-privacy](launch-privacy.md) | erledigt (a658b26) |
+| F11 | A3 | `store: false` fehlt in drei Gemini-Aufrufen: `parseIntent.js:351`, `preparationEndpoint.js:61`, `selectedIntentPlanningAdapter.js:157`. Die übrigen setzen es | erledigt auf `codex/app-store-launch` |
 | F12 | A3 | Routen von GraphHopper nennen OpenStreetMap weder in der GPX-Datei (`GPXExporter.swift:234`) noch auf der Routenseite (`RouteDetailView.swift:794`) | vor dem Start |
 | F13 | A5, Leitung | SuperwallKit 4.16.1 verweist auf Kamera und Fotos, im Handy-Build nachgesehen. Ohne `NSCameraUsageDescription` und `NSPhotoLibraryUsageDescription` lehnt Apple den Upload wahrscheinlich ab (ITMS-90683). `TrailMind-Info.plist`, `InfoPlist.xcstrings` und `release-contract.json` müssen gemeinsam geändert werden | vor dem ersten Upload |
 | F14 | A5 | Jede neue Build-Nummer muss vorher in `APP_ATTEST_ALLOWED_BUNDLE_VERSIONS` stehen, sonst weist der Server die App ab (`appAttestVerifier.js:285`) | Ablauf |
-| F15 | A1, Leitung | Alle Nutzer teilen sich eine Adressgrenze: `backend/api/index.js` (Objekt für `createIntentRequestHandler`) gibt keinen `edgeIdentityResolver` mit, `server.js:200` nimmt dann die Adresse der Verbindung. Fertige Änderung im Umschaltplan, Abschnitt „Code finding“. Dass Vercel für alle dieselbe Adresse zeigt, ist nicht live gemessen | vor dem Start, bis dahin hohe Grenzen im Plan |
-| F16 | A1, Leitung | `backend/config/public-lane.example.env:54` nennt zwei Datenbankrollen, die es live nicht gibt. Richtig sind `pruner_role` und `migration_role` | klein |
+| F15 | A1, Leitung | Alle Nutzer teilen sich eine Adressgrenze: `backend/api/index.js` (Objekt für `createIntentRequestHandler`) gibt keinen `edgeIdentityResolver` mit, `server.js:200` nimmt dann die Adresse der Verbindung. Fertige Änderung im Umschaltplan, Abschnitt „Code finding“. Dass Vercel für alle dieselbe Adresse zeigt, ist nicht live gemessen | erledigt auf `codex/app-store-launch` |
+| F16 | A1, Leitung | `backend/config/public-lane.example.env:54` nennt zwei Datenbankrollen, die es live nicht gibt. Richtig sind `pruner_role` und `migration_role` | erledigt auf `codex/app-store-launch` |
 | F17 | A1 | Nach der Umschaltung endet die persönliche Testspur, direkt aus Xcode installierte Apps werden abgewiesen. Deshalb erst am Tag des ersten TestFlight-Uploads umschalten | Ablauf |
 | F18 | A2, Leitung | Die Kartendaten für Gabelungen, Wald, Wegenetz und Ortsnamen liegen nur auf einem Mac und gelten 7 Tage. Online fehlen Speicher (Cloudflare R2), Adressen und der tägliche Lauf | blockiert |
 | F19 | A2, Leitung | `hiking-map-refresh.yml` und die Archivschritte in `osm-places-refresh.yml` fehlten seit 88831f8. Auf `codex/app-store-launch` wiederhergestellt, beide bleiben aus, bis die GitHub-Variablen gesetzt sind | erledigt hier |
-| F20 | A2, Leitung | Trailrun, Rad, Kinderwagen und Rollstuhl laufen immer über GraphHopper (`hikingProviders.js:23-26`). Der Gratis-Tarif erlaubt keinen kommerziellen Betrieb, der kleinste bezahlte kostet laut A2 69 € im Monat | blockiert, Entscheid |
-| F21 | A2, Leitung | `/readyz` prüft weder den openrouteservice-Schlüssel noch die Kartenadressen (`productionConfiguration.js:92`) | vor dem Start |
+| F20 | A2, Leitung | Trailrun, Rad, Kinderwagen und Rollstuhl laufen immer über GraphHopper (`hikingProviders.js:23-26`). Der Gratis-Tarif erlaubt keinen kommerziellen Betrieb, der kleinste bezahlte kostet laut A2 69 € im Monat | entschieden, beim Wanderrouten-Thread. Trailrun klein, Rad mittel, Rollstuhl und Kinderwagen groß, zum Start eher ausblenden |
+| F21 | A2, Leitung | `/readyz` prüft weder den openrouteservice-Schlüssel noch die Kartenadressen (`productionConfiguration.js:92`) | erledigt auf `codex/app-store-launch` |
 | F22 | A2 | Fehlen genaue Kartendaten für ein Gebiet, sagt die App das nicht | vor dem Start |
 | F23 | A2 | „Versuch es in einer Minute noch mal“ erscheint auch, wenn das Tageskontingent aufgebraucht ist (`RouteEditorWords.swift:126`) | klein, gehört zu F3 |
 | F24 | Leitung | Nicht den GPS-Punkt an openrouteservice senden, sondern den nächsten Punkt auf einem öffentlichen Weg, siehe [Prüfung der Bedingungen](../release/OPENROUTESERVICE_TERMS_REVIEW.md) | vor dem Start |
-| F25 | Leitung | Jede Nachricht im Buddy-Chat kostet 3 Einheiten aus dem gemeinsamen Tageslimit (`planTalk/contract.js:8`). Zehn Nachrichten plus Planung sind 42 von 540, also etwa 12 solche Touren am Tag für alle | vor dem öffentlichen Start |
-| F26 | A7, Leitung | Die Einwilligung gilt nur für „spätere Routen“, nicht für das Gespräch (`OnlinePlanningConsent.swift:76` auf `codex/buddy-chat`). Fertige Texte in [launch-privacy](launch-privacy.md), Abschnitt 1, 5 und 6 | vor dem Start |
-| F27 | A7, Leitung | Buddys Antworten lassen sich nicht melden (Menü `BuddyTalkView.swift:82`), und der Aufruf setzt keine eigenen Sicherheitsfilter für Gemini (`talker.js:57`). Ob Apple beides verlangt, ist unklar | vor dem Start, empfohlen |
-| F28 | A7, Leitung | Buddys Anweisungen (`talker.js:35`, `:41`): „how fit everybody is“ lädt zu Gesundheitsangaben über andere ein, nichts zu medizinischem Rat, Selbstgefährdung und Flirten, und auf „Bist du ein Mensch?“ soll er ehrlich antworten dürfen | vor dem Start |
-| F29 | A7, Leitung | Der KI-Hinweis im Chat steht nur vor der ersten Nachricht (`BuddyTalkView.swift:184`). Er soll sichtbar bleiben | vor dem Start |
-| F30 | A7 | Lehnt Gemini eine Nachricht ab, bleibt sie im Verlauf und wird wieder gesendet. Das Gespräch kann festhängen (`BuddyTalkModel.swift:240`) | vor dem Start |
-| F31 | A7 | Der Chat braucht ein eigenes Tageslimit und einen eigenen Ausschalter auf dem Server, damit er die Planung nicht aufbraucht | vor dem Start |
-| F32 | A7 | Datenschutzseite in der App ohne Chat (`TrailMindAboutContent.swift:116`, `:221`), Mikrofon-Begründung nennt nur Routenwünsche (`TrailMind-Info.plist:101`) | vor dem Start |
+| F25 | Leitung | Jede Nachricht im Buddy-Chat kostet 3 Einheiten aus dem gemeinsamen Tageslimit (`planTalk/contract.js:8`). Zehn Nachrichten plus Planung sind 42 von 540, also etwa 12 solche Touren am Tag für alle | überholt durch F31: eigenes Limit |
+| F26 | A7, Leitung | Die Einwilligung gilt nur für „spätere Routen“, nicht für das Gespräch (`OnlinePlanningConsent.swift:76` auf `codex/buddy-chat`). Fertige Texte in [launch-privacy](launch-privacy.md), Abschnitt 1, 5 und 6 | erledigt (a658b26) |
+| F27 | A7, Leitung | Buddys Antworten lassen sich nicht melden (Menü `BuddyTalkView.swift:82`), und der Aufruf setzt keine eigenen Sicherheitsfilter für Gemini (`talker.js:57`). Ob Apple beides verlangt, ist unklar | wartet auf den Owner |
+| F28 | A7, Leitung | Buddys Anweisungen (`talker.js:35`, `:41`): „how fit everybody is“ lädt zu Gesundheitsangaben über andere ein, nichts zu medizinischem Rat, Selbstgefährdung und Flirten, und auf „Bist du ein Mensch?“ soll er ehrlich antworten dürfen | erledigt (a658b26) |
+| F29 | A7, Leitung | Der KI-Hinweis im Chat steht nur vor der ersten Nachricht (`BuddyTalkView.swift:184`). Er soll sichtbar bleiben | erledigt (a658b26) |
+| F30 | A7 | Lehnt Gemini eine Nachricht ab, bleibt sie im Verlauf und wird wieder gesendet. Das Gespräch kann festhängen (`BuddyTalkModel.swift:240`) | erledigt (a658b26) |
+| F31 | A7 | Der Chat braucht ein eigenes Tageslimit und einen eigenen Ausschalter auf dem Server, damit er die Planung nicht aufbraucht | erledigt (a658b26), mit Postgres geprüft |
+| F32 | A7 | Datenschutzseite in der App ohne Chat (`TrailMindAboutContent.swift:116`, `:221`), Mikrofon-Begründung nennt nur Routenwünsche (`TrailMind-Info.plist:101`) | erledigt (a658b26) |
 | F33 | A7, Leitung | Die Prüfung der Datenschutzseiten las auch verborgene Sätze. Sie liest jetzt die gebauten Seiten in `site/` | erledigt hier |
+| F34 | Wanderrouten | Eine gemessene Planung kostete mit dem Gemini-Preis von 2027 knapp 13 US-Cent, im Dezember waren es hochgerechnet etwa 9. Ein Messwert. Vor dem öffentlichen Start mit mehreren Anfragen neu messen | vor dem öffentlichen Start |
 
 Der neue Archiv-Test läuft bewusst nur lokal, weil GitHub-Minuten auf macOS zehnfach zählen.

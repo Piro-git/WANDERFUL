@@ -10,7 +10,7 @@ As of 2 January 2027, code at fbc00ab. **[M]** = measured on the Mac with the re
 - **The refresh job is gone.** `.github/workflows/hiking-map-refresh.yml` and the archive steps of `osm-places-refresh.yml` were lost in merge 88831f8. Both still exist on `origin/codex/hiking-routing-phase47`.
 - **GraphHopper cannot carry the new app.** It is the default (`backend/src/routing/hikingProviders.js:22`). Its free plan allows 5 points per request and [no commercial production use unless agreed](https://www.graphhopper.com/terms/); the smallest paid plan costs [69 €/month](https://www.graphhopper.com/pricing/). The code also limits GraphHopper edits to 5 points on any plan (`routeEditing/routeEditor.js:15`).
 - **The release check forbids the alternative.** `backend/scripts/check-public-lane-config.js:130-134` and `LAUNCH_V1_SCOPE_2026-11.md:75-78` require GraphHopper for the submission.
-- **Missing settings go unnoticed.** `/readyz` checks neither the openrouteservice key nor the map addresses (`operations/productionConfiguration.js:92-95`).
+- **Missing settings go unnoticed** (fixed on 2 January 2027 on `codex/app-store-launch`, check `hiking_provider`). `/readyz` checks neither the openrouteservice key nor the map addresses (`operations/productionConfiguration.js:92-95`).
 
 | Setting [M] | Loop from here | 3-day tour | Edits of a 3-day tour (9 points) |
 |---|---|---|---|
