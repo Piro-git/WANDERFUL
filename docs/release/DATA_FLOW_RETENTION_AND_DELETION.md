@@ -1,6 +1,8 @@
 # Wanderful data flow, retention and deletion (V1)
 
-Status: 2 January 2027, for the App Store build on the launch branch.
+Status: 2 January 2027, for the App Store build on the launch branch, with the chat
+with Buddy read at `codex/buddy-chat` 521af70. That branch is not merged yet and still
+changes. Read the chat rows again once it is.
 This replaces the closed-beta version of 17 July 2026, which is in Git history.
 
 This document says what the code does, what the providers say they keep, and how
@@ -15,13 +17,15 @@ confirmed it. No network traffic of a release build has been recorded yet.
 
 ## Assumed V1 settings
 
-- On: online planning with Google Gemini, route weather, Superwall, optional
+- On: online planning and the chat with Buddy (both Google Gemini), route weather, Superwall, optional
   Sign in with Apple, route guidance, voice input.
-- Off: shared trips, Buddy chat, Supabase profile sync, Superwall event
+- Off: shared trips, Supabase profile sync, Superwall event
   tracking, Google Search grounding (`TRAILMIND_RELEASE_STAGE=public`).
-- Hiking paths come from GraphHopper unless `DYNAMIC_HIKING_PROVIDER` selects
-  openrouteservice. Bike, trail running, wheelchair and stroller routes always use
-  GraphHopper. If the setting changes, swap the marked sentence on both privacy pages.
+- Hiking paths come from openrouteservice by HeiGIT (Heidelberg). Runs, rides,
+  stroller and wheelchair routes move there too, or are hidden at launch (owner
+  decision, 2 January 2027). In the code today GraphHopper is still the default: it
+  calculates all paths other than hikes and looks up place names. It stays configured
+  until that is replaced. Both privacy pages hold a swap sentence for each step.
 - The paid Gemini tier is active. Google's terms require it for an app offered in
   the EEA, Switzerland or the UK.
 
@@ -40,6 +44,9 @@ under Profile → Online planning.
 | Overnight places on longer tours | Nothing extra from the phone | — | Overpass gets route sections rounded to about 100 m. Place services get the area around a point on the route. |
 | Drag a route, move a stop or a day end | Route path, stops with names and coordinates, the change | Backend | Routing service; place services near the route |
 | Change a route in words | The same plus the sentence (up to 300 characters) | Backend | Also Google Gemini: sentence, stop names, names of day ends. No coordinates. |
+| Talk a tour over with Buddy | The conversation (up to 60 lines), the agreed plan with a rough centre of the region, today's date, language. Once there are tours: length, climb, duration, day lengths, names of day ends and stops. In a trip: its title, area, days, date and number of people, not the names. No device location, no route path. | Backend | Google Gemini: the last 18 lines, the plan without the centre, the tour details, names of sights from the server's own list. No map, place or photo service is asked. |
+| Ask Buddy to change a tour | As "Change a route in words". The sentence is the one Gemini wrote from the conversation. | Backend | As above |
+| Plan from the conversation | As "Plan a route by text". The request text is made from the agreed plan. | Backend | As above |
 | Packing tips | Trip style, distance, duration | Backend | Google Gemini |
 | Check local reports | Route path, planned start time | Backend | DWD, Harz National Park, its ArcGIS map service, City of Innsbruck, only where they cover the area |
 | Route weather | Start, halfway point and finish, time window, daylight at the start | Apple Weather | — |
@@ -53,7 +60,7 @@ under Profile → Online planning.
 | GPX export | The route file | The person or app chosen in the share sheet | — |
 
 **Stays on the phone:** route guidance positions, saved routes, trips, packing
-lists, the Buddy's look, and the Trail Profile apart from the preferences sent
+lists, conversations with Buddy apart from what each message sends, the Buddy's look, and the Trail Profile apart from the preferences sent
 with a request.
 
 **What Gemini gets in detail** (code, `planner.js`): request text, planned time,
@@ -61,11 +68,20 @@ preferences, constraints, the interpreted request, place records with coordinate
 and `verifiedStart` and `verifiedEnd` with exact coordinates. The server adds no
 IP address, account or installation ID.
 
+**What the chat does in detail** (code, `backend/src/planTalk/`). One message makes one
+call to Gemini, up to four when the region is new or changes. Every call sets
+`store: false`. Limits: 600 characters per message, 40 answers in ten minutes per
+installation (counted on each server instance), 45 seconds per answer. Every message takes 3 units from the daily budget
+shared by all users (540). Voice works as everywhere in the app: Apple Speech makes
+text, and only the text that the person sends leaves the phone. The server log has one
+line per answer: request ID, number of lines, kind of result, status, duration. A second
+line counts tokens. Nothing that was said is logged.
+
 ## 2. What the server stores
 
 | Data | Where | Kept for | Linked to a person? |
 |---|---|---|---|
-| Requests, route paths, sentences | Not written to the database or logs (code) | The request only | — |
+| Requests, route paths, sentences, conversations with Buddy | Not written to the database or logs (code) | The request only | — |
 | Operational events: request ID, status, duration, counts, categories | Vercel logs | Vercel plan setting. **Open** | No |
 | Connection data at the host, including IP address | Vercel | Vercel contract. **Open** | IP address |
 | App Attest installation: hashed IDs, public key, receipt, counter, versions, timestamps | Supabase, Frankfurt | 12 months after the last use, deleted nightly | To an installation, not to a name |
@@ -96,13 +112,15 @@ Three Gemini calls still miss `store: false`: the first reading of the request
 (`backend/src/parseIntent.js`), packing tips
 (`backend/src/preparation/preparationEndpoint.js`) and
 `backend/src/llmPlanning/adapters/selectedIntentPlanningAdapter.js`. Until that is
-fixed, these requests are also readable in the project's AI Studio logs.
+fixed, these requests are also readable in the project's AI Studio logs. The chat with
+Buddy sets it. A route planned from the chat still passes through the first of the three.
 
 ## 4. How a person deletes data
 
 | Data | How | What happens |
 |---|---|---|
 | Saved route, trip, packing list | Delete it in the app, or remove the app | Gone from the phone. Saved routes and trips are excluded from device backups. |
+| Conversation with Buddy | In the conversation: More → Start over → Forget this talk. Or delete the trip, or remove the app. | Gone from the phone (`Talks/talks.json`, protected, excluded from backups). There is no time limit: a conversation without a trip stays until then. Lines beyond 60 drop out. Turning off online planning or deleting the account does not delete it. Copies at Google run out after 55 days. |
 | Trail Profile, settings | Change or delete it in Profile, or remove the app | May be part of a device backup until then |
 | Free-route marker | Cannot be deleted in the app | One random route ID stays in the Keychain, also after the app is removed. It never leaves the phone. |
 | Account | Profile → Account → Delete account, confirm with Apple | The server revokes the Apple tokens, then deletes the account and its sessions in one transaction. It also leaves shared trips, should any exist. |
@@ -139,6 +157,12 @@ Account are not received, so the account stays until it is deleted in the app.
 5. Decide whether Gemini needs the exact start. A start rounded to about 1 km may be
    enough, but that needs a planning test. The privacy policy would then change too.
 6. Write down how a deletion request by email is handled.
-7. Before the Buddy chat or shared trips go live: new permission text and version, a
-   section in the privacy policy, a retention period, and a new look at the App Store
-   answers. Chat messages are free text and may hold more than a route request.
+7. Before the chat with Buddy goes live: paste the permission text from
+   [the handoff](../handoff/launch-privacy.md), publish the hidden sections on both
+   privacy pages and the help page, and compare these rows with the merged code.
+8. Chat messages are free text. Buddy is told to ask how fit everybody is, which invites
+   health details about the person and about friends (Art. 9 GDPR). The handoff proposes
+   a narrower question. The policy asks people to leave health out. Ask a lawyer whether
+   that is enough.
+9. Before shared trips go live: new permission text and version, a section in the privacy
+   policy, a retention period, and a new look at the App Store answers.

@@ -96,6 +96,10 @@ class SubmissionCopyTests(unittest.TestCase):
             ("Delete account", "Remove local files"),
             ("Apple Weather", "Weather"),
             ("Profil > Konto", "Profil"),
+            ("To report an answer", "For questions"),
+            ("Google Gemini writes his answers", "He answers"),
+            ("Buddy answers with AI.", "Buddy answers."),
+            ("Buddy antwortet mit KI.", "Buddy antwortet."),
         ):
             with self.subTest(field=before):
                 self.assertIn(before, guide)
@@ -113,6 +117,8 @@ class SubmissionCopyTests(unittest.TestCase):
         self.assertEqual(entry["appInfo"]["primaryCategory"], "NAVIGATION")
         self.assertEqual(entry["ageRatingDeclaration"]["ageRatingOverrideV2"], "EIGHTEEN_PLUS")
         self.assertEqual(len(entry["ageRatingDeclaration"]), 32)
+        # The chat is with an AI; Apple means contact between users.
+        self.assertIs(entry["ageRatingDeclaration"]["messagingAndChat"], False)
         self.assertTrue(entry["appStoreReviewDetail"]["contactEmail"].startswith("{{"))
         self.assertNotRegex(committed, r"[\w.+-]+@[\w-]+\.\w+")
 

@@ -76,6 +76,9 @@ def fields(guide, contract, paywall):
         "No account or sign-in is required.", "Sign in with Apple", "Delete account",
         "Apple Weather", "Google Gemini", "restore purchases",
     )), "Check guest access, deletion, weather, planning and restore in the review notes")
+    require(all(text in review for text in (
+        "CHAT WITH BUDDY (AI)", "Google Gemini writes his answers", "To report an answer",
+    )), "Say in the review notes how to reach the chat, who answers and how to report an answer")
     products = dict(re.findall(r'^\s+(weekly|annual): "([^"]+)"', paywall, re.MULTILINE))
     require(products.keys() == {"annual", "weekly"} and len(set(products.values())) == 2,
             "Expected two distinct subscription IDs in the code paywall")
@@ -95,7 +98,7 @@ def fields(guide, contract, paywall):
             add(f"testflight/{locale}/{key}", beta, 4000)
             if key == "what-to-test":
                 checks = ("Profile > Account", "Weather") if index == 0 else ("Profil > Konto", "Routenwetter")
-                require(all(text in beta for text in (*checks, "TestFlight")),
+                require(all(text in beta for text in (*checks, "TestFlight", "Buddy")),
                         f"Check account, weather and sandbox instructions in {locale}")
         for label, key, limit in zip(labels, ["name", "subtitle", "promotional-text", "keywords"],
                                      [30, 30, 170, 100]):
@@ -113,6 +116,8 @@ def fields(guide, contract, paywall):
             r"^(?:Description|Beschreibung) — ([\d,.]+) / .*\n\n```text\n([\s\S]*?)\n```$",
             section, f"{locale} description")
         add(f"{locale}/description", description, 4000)
+        require(("Buddy answers with AI." if index == 0 else "Buddy antwortet mit KI.") in description,
+                f"Say in the {locale} description that Buddy is an AI")
         require(int(re.sub(r"\D", "", count)) == len(description), f"Stale {locale} description count")
         privacy = links[f"WANDERFUL_PRIVACY_POLICY_{privacy_key}URL"]
         require(privacy in description and links["WANDERFUL_TERMS_OF_USE_URL"] in description,
