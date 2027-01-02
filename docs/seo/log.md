@@ -2,6 +2,10 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2027-01-02 · Google helper (Mac), second run
+
+- Indexing requested for `/ratgeber` (job 6, PR #138, new title; confirmed with "Indexing requested"). Before the request: not indexed ("Crawled - currently not indexed"), last crawl 19 December; Search Console showed "Sitemaps: Temporary processing error" for this URL.
+
 ## 2027-01-02 · Google helper (Mac)
 
 - Snapshot taken (data to 29 December): 82 impressions in 28 days, 0 clicks; 2 of 10 content pages indexed; no live problems.

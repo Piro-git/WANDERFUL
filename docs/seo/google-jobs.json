@@ -60,8 +60,9 @@
   "target": "https://getwanderful.app/ratgeber",
   "reason": "PR #138, neuer Titel in der Übersicht, 1.1.2027",
   "added": "2027-01-01T08:01:28Z",
-  "status": "open",
-  "tries": 0,
-  "result": ""
+  "status": "done",
+  "tries": 1,
+  "result": "Indexing requested am 2.1.2027 (bestätigt); vorher: Crawled - currently not indexed, letzter Crawl 19.12.",
+  "changed": "2027-01-02T12:38:39Z"
  }
 ]
