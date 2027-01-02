@@ -29,7 +29,7 @@ Ausnahme: A4 ändert nur die Preiszahlen in den unten genannten Dateien.
 | Nr. | Auftrag | Branch | Eigene Dateien | Status |
 |---|---|---|---|---|
 | A1 | Öffentliches Backend: Ablauf der Umschaltung, fehlende Einstellungen, Migration 011 | `codex/launch-backend` | `docs/release/PUBLIC_LANE_CUTOVER_PLAN_V1.md`, `backend/scripts/check-public-lane-config.js` mit Test, `backend/config.example.env` | zusammengeführt (e892b517), am echten Server noch kein Schritt ausgeführt |
-| A2 | Wanderplanung in Produktion: Kartendaten, Wegdienst, Kontingente, Kosten | `codex/launch-hiking-hosting` | `docs/release/HIKING_PRODUCTION_V1.md` | läuft |
+| A2 | Wanderplanung in Produktion: Kartendaten, Wegdienst, Kontingente, Kosten | `codex/launch-hiking-hosting` | `docs/release/HIKING_PRODUCTION_V1.md` | zusammengeführt (f10387e). Die Wanderplanung braucht gehostete Kartendaten, sonst kein Start |
 | A3 | Datenschutz, Einwilligung, Nennung der Quellen | `codex/launch-privacy` | Datenschutz- und Hilfeseiten der Website, `APP_STORE_SUBMISSION_V1.md` Abschnitt 3 | zusammengeführt (ac0a65d) |
 | A4 | Store-Eintrag: Texte, Altersfreigabe, Prüfhinweise, Preis 49,99 € | `codex/launch-store-pack` | übriges `APP_STORE_SUBMISSION_V1.md`, `APP_STORE_START_DE.md`, `LAUNCH_V1_SCOPE_2026-11.md` (Preise), `TESTFLIGHT_ACCEPTANCE_V1.md`, `scripts/app-store-copy.py` mit Test, `superwall/tests/pricing.test.mjs`, Preiszahlen in `UITestLaunchSupport.swift`, `Wanderful.storekit`, `StoreKitCatalogTests.swift`, `TrailMindCriticalPathUITests.swift` | zusammengeführt (e982221), Swift-Preise noch ohne Xcode-Test |
 | A5 | Archiv, Signierung, Upload zu TestFlight | `codex/launch-archive` | `docs/release/ARCHIVE_VERIFICATION.md`, neues Skript unter `scripts/` | zusammengeführt (c4a729e), echtes Archiv noch nie gebaut |
@@ -62,5 +62,11 @@ Von der Leitung im Code nachgeprüft, Stand fbc00ab. F1 bis F4 gehören dem Thre
 | F15 | A1, Leitung | Alle Nutzer teilen sich eine Adressgrenze: `backend/api/index.js` (Objekt für `createIntentRequestHandler`) gibt keinen `edgeIdentityResolver` mit, `server.js:200` nimmt dann die Adresse der Verbindung. Fertige Änderung im Umschaltplan, Abschnitt „Code finding“. Dass Vercel für alle dieselbe Adresse zeigt, ist nicht live gemessen | vor dem Start, bis dahin hohe Grenzen im Plan |
 | F16 | A1, Leitung | `backend/config/public-lane.example.env:54` nennt zwei Datenbankrollen, die es live nicht gibt. Richtig sind `pruner_role` und `migration_role` | klein |
 | F17 | A1 | Nach der Umschaltung endet die persönliche Testspur, direkt aus Xcode installierte Apps werden abgewiesen. Deshalb erst am Tag des ersten TestFlight-Uploads umschalten | Ablauf |
+| F18 | A2, Leitung | Die Kartendaten für Gabelungen, Wald, Wegenetz und Ortsnamen liegen nur auf einem Mac und gelten 7 Tage. Online fehlen Speicher (Cloudflare R2), Adressen und der tägliche Lauf | blockiert |
+| F19 | A2, Leitung | `hiking-map-refresh.yml` und die Archivschritte in `osm-places-refresh.yml` fehlten seit 88831f8. Auf `codex/app-store-launch` wiederhergestellt, beide bleiben aus, bis die GitHub-Variablen gesetzt sind | erledigt hier |
+| F20 | A2, Leitung | Trailrun, Rad, Kinderwagen und Rollstuhl laufen immer über GraphHopper (`hikingProviders.js:23-26`). Der Gratis-Tarif erlaubt keinen kommerziellen Betrieb, der kleinste bezahlte kostet laut A2 69 € im Monat | blockiert, Entscheid |
+| F21 | A2, Leitung | `/readyz` prüft weder den openrouteservice-Schlüssel noch die Kartenadressen (`productionConfiguration.js:92`) | vor dem Start |
+| F22 | A2 | Fehlen genaue Kartendaten für ein Gebiet, sagt die App das nicht | vor dem Start |
+| F23 | A2 | „Versuch es in einer Minute noch mal“ erscheint auch, wenn das Tageskontingent aufgebraucht ist (`RouteEditorWords.swift:126`) | klein, gehört zu F3 |
 
 Der neue Archiv-Test läuft bewusst nur lokal, weil GitHub-Minuten auf macOS zehnfach zählen.

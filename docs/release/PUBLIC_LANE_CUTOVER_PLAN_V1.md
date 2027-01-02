@@ -127,6 +127,8 @@ Names were read from the live project on 2 January 2027. **Values were not read.
 Why some values look odd:
 
 - **30 plans a day are 360 units for everybody together.** A plan costs 12 units. Adjusting a route costs 2 to 6, a packing suggestion 1, checking conditions again 12, all from the same 360. So fewer than 30 plans are possible on a day with many changes. One phone may use 120 units. A window starts with its first request and lasts 24 hours, it does not reset at midnight.
+- **Map addresses** have the form given in `HIKING_PRODUCTION_V1.md`, step 5 of its setup: junctions and terrain end in `junctions/regions.json`, places in `junctions/`.
+- **If the owner approves 45 plans** (30 plans plus about 45 simple changes, see `HIKING_PRODUCTION_V1.md`): set the daily limit to 45, both global maxima to 540 and `LAUNCH_PLANS_PER_DAY` in the checker to 45, in one change.
 - **Concurrency 4**: the code default of 2 turns away a third person who plans at the same moment.
 - **Edge limits 1000 and device limit 60**: see "Code finding". The defaults would stop all users together after 15 sessions in ten minutes, and one phone after 5. Each plan from text opens two sessions.
 
