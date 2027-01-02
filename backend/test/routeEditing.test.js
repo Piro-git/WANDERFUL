@@ -313,6 +313,43 @@ test('a sentence moves the end of one day, and only between the days beside it',
   await assert.rejects(run({kind:'day_shorter',day:1},{options:[]}),{reason:'no_other_day_end'});
 });
 
+test('a day nobody named is the longest one, and a tour can take one day less',async()=>{
+  const input={text:'mach einen Tag kürzer',locale:'de',stops:[],nights:['Talheim','']};
+  const said=(kind,day)=>({kind,stop:0,place:'',day});
+  assert.deepEqual(readWishes({wishes:[said('day_shorter',0),said('fewer_days',0)]},input),[{kind:'day_shorter',day:0},{kind:'fewer_days'}]);
+  assert.deepEqual(readWishes({wishes:[{...said('day_end',0),place:'Tag'}]},input),[]);
+  assert.deepEqual(readWishes({wishes:[said('fewer_days',0)]},{...input,nights:[]}),[]);
+
+  // 9, 16 and 11 km.
+  const points=(...at2)=>{const all=trekBody().points;return [all[0],...at2.map((k,i)=>({...at(k*1000,0),kind:'night',lineIndex:k*10,id:'night-'+(i+1),name:'Nacht '+(i+1)})),
+    {...all[4],...at(36000,0)}];};
+  const options=[{day:1,id:'osm:node:21',name:'Früh',alongMeters:7600},{day:1,id:'osm:node:22',name:'Spät',alongMeters:13000},{day:2,id:'osm:node:23',name:'Davor',alongMeters:22000}];
+  const asked=[],run=(edit,request={},given={})=>createRouteEditor({env,provider,fetchImpl:service().fetchImpl,words:async()=>[edit],
+    stageTowns:async q=>{asked.push(q);return {days:q.days,snapshotAt:'2026-12-24T11:00:00Z',towns:[],options,...given};}})(
+    validateRouteEdit(trekBody({points:points(9,25),edit:edit.kind==='fewer_days'?edit:{kind:'words',text:'x'},...request})));
+  assert.deepEqual(nights(await run({kind:'day_shorter',day:0})).map(n=>n[2]),[9,22]);
+  assert.deepEqual(nights(await run({kind:'day_longer',day:0})).map(n=>n[2]),[13,25]);
+
+  // 36 km in two days are 18 km a day: the whole way stays and the night moves to a village near the middle.
+  const two=await run({kind:'fewer_days'},{},{towns:[{day:1,id:'osm:node:24',name:'Mitte',alongMeters:17200}]});
+  assert.deepEqual(nights(two),[['night-1','Mitte',17]]);
+  assert.ok(Math.abs(two.path.distance-36000)<30&&two.points.at(-1).name==='Ende');
+  assert.equal(asked.find(q=>!q.ends).days,2);
+  assert.deepEqual(nights(await run({kind:'fewer_days'}))[0],['night-1',null,18]);
+  // Nothing useful is left of a tour of two days.
+  await assert.rejects(run({kind:'fewer_days'},{points:points(18)}),{reason:'no_fewer_days'});
+  assert.throws(()=>validateRouteEdit(trekBody({points:[trekBody().points[0],trekBody().points[4]],edit:{kind:'fewer_days'}})),{code:'invalid_request'});
+
+  // 45 km in two days would be too much. The tour ends where the last night was.
+  const long=trace([at(0,0),at(45000,0)]),far=[{...at(0,0),kind:'start',lineIndex:0,name:'Anfang'},{...at(13000,0),kind:'night',lineIndex:130,id:'night-1',name:'Talheim'},
+    {...at(31000,0),kind:'night',lineIndex:310,id:'night-2',name:'Waldheim',town:'osm:node:12'},{...at(38000,0),kind:'stop',lineIndex:380,id:'osm:node:7',name:'Alte Burg'},
+    {...at(45000,0),kind:'end',lineIndex:450,name:'Ende'}];
+  const cut=await run({kind:'fewer_days'},{line:long.line,points:far,before:{distanceMeters:45000,ascentMeters:0}});
+  assert.ok(Math.abs(cut.path.distance-31000)<30);
+  assert.deepEqual(cut.points.map(p=>[p.kind,p.name]),[['start','Anfang'],['night','Talheim'],['end','Waldheim']]);
+  assert.deepEqual(cut.applied,['fewer_days']);
+});
+
 test('the endpoint authorizes, limits, tells the story of the changed route and keeps quiet in the log',async()=>{
   const lines=[],{fetchImpl}=service(),authorizer=createDevelopmentRouteAuthorizer();
   const options={env,provider,fetchImpl,authorizer,logger:{info:line=>lines.push(line)},editLimiter:new InMemoryRouteRateLimiter({maxCost:5})};

@@ -8,7 +8,9 @@ export const ROUTE_EDIT_PATH='/api/edit-route';
 export const EDIT_LIMITS=Object.freeze({linePoints:20000,points:14,stops:6,vias:6,nights:13,pointsWithNights:22,wordLength:300,
   bodyBytes:786432,maximumMeters:200000,placeRadiusMeters:10000});
 export const EDIT_COMMANDS=Object.freeze(['shorter','longer','flatter','woods','reverse']);
-const KINDS=['points','words',...EDIT_COMMANDS];
+// Only for a hike over several days.
+export const FEWER_DAYS='fewer_days';
+const KINDS=['points','words',...EDIT_COMMANDS,FEWER_DAYS];
 const FIELDS=['schemaVersion','locale','activityType','routeType','line','points','openLegs','edit','before'];
 // A night is where one day of a longer hike ends and the next one starts.
 const POINT_KINDS=['start','stop','via','night','end'];
@@ -42,6 +44,7 @@ export function validateRouteEdit(body) {
   need(Array.isArray(openLegs)&&openLegs.length<points.length&&new Set(openLegs).size===openLegs.length&&
     openLegs.every(i=>Number.isInteger(i)&&i>=0&&i<points.length-1));
   need(only(edit,['kind'],['text'])&&KINDS.includes(edit.kind)&&(edit.kind==='words')===(edit.text!==undefined));
+  need(edit.kind!==FEWER_DAYS||count('night')>0);
   if(edit.kind==='words')need(typeof edit.text==='string'&&safeLabel(edit.text.trim(),EDIT_LIMITS.wordLength));
   need(only(before,['distanceMeters','ascentMeters'],['hikeRating','durationSeconds'])&&
     (before.durationSeconds===undefined||Number.isFinite(before.durationSeconds)&&before.durationSeconds>=10&&before.durationSeconds<=864000)&&

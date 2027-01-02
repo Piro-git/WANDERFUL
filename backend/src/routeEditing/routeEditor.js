@@ -7,7 +7,7 @@ import {validateResearchGuidedRoutePathV1} from '../routeResearch/routedAlternat
 import {hikingProviderFor,hikingSeconds,MAX_HIKING_FORKS,MAX_LOOP_PINS} from '../routing/hikingProviders.js';
 import {routeError,RouteError} from '../routing/routeErrors.js';
 import {BIKE_ROUTE_PATH_DETAILS,validateRouteRequest} from '../routing/routeValidation.js';
-import {EDIT_LIMITS} from './contract.js';
+import {EDIT_LIMITS,FEWER_DAYS} from './contract.js';
 import {beside,bulges,lineProfile,openings,pinsFor,positionsOn,reversed,shortcuts} from './shaping.js';
 
 // A GraphHopper free plan takes five points for a route. Their own way between the
@@ -19,6 +19,9 @@ const ON_ROUTE_METERS=100;
 const SNAP_METERS=350;
 // Two days never end at the same spot.
 const DAY_APART_METERS=1000;
+// One day less on the same way, as long as the days stay this short. A loop may ask a little more.
+const SAME_WAY_DAY_METERS=20000;
+const LOOP_DAY_METERS=28000;
 const latLon=c=>({longitude:c[0],latitude:c[1]});
 const isNight=p=>p.kind==='night';
 const nightsOf=request=>request.points.filter(isNight);
@@ -97,6 +100,7 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
     if(wish.kind==='via_place')return viaPlace(service,request,wish,signal);
     if(wish.kind==='day_end')return dayEnd(service,request,wish,signal);
     if(wish.kind==='day_shorter'||wish.kind==='day_longer')return dayLength(service,request,wish,signal);
+    if(wish.kind===FEWER_DAYS)return fewerDays(service,request,signal);
     return command(service,request,wish.kind,signal);
   }
 
@@ -137,19 +141,46 @@ export function createRouteEditor({env,provider:graphHopper,fetchImpl=globalThis
   // One day gets shorter or longer: it ends or starts at another village on the way.
   // The line itself stays as it is.
   async function dayLength(service,request,wish,signal) {
-    const nights=nightsOf(request),{day}=wish,profile=lineProfile(request.line);
-    if(!nights.length||day>nights.length+1)throw new EditKept('not_understood');
+    const nights=nightsOf(request),profile=lineProfile(request.line);
+    if(!nights.length||wish.day>nights.length+1)throw new EditKept('not_understood');
     const found=await townsAt(request,request.line,signal);
     signal?.throwIfAborted();
-    const ends=[0,...nights.map(p=>profile.along[p.lineIndex]),profile.length],length=ends[day]-ends[day-1],sign=wish.kind==='day_shorter'?-1:1;
-    const best=(found?.options??[]).flatMap(option=>{
+    const ends=[0,...nights.map(p=>profile.along[p.lineIndex]),profile.length],lengthOf=day=>ends[day]-ends[day-1],sign=wish.kind==='day_shorter'?-1:1;
+    const bestFor=day=>(found?.options??[]).flatMap(option=>{
       if(option.day!==day&&option.day!==day-1)return [];
-      const [from,to]=daySpan(request,profile,option.day),change=(option.day===day?option.alongMeters-ends[day]:ends[day-1]-option.alongMeters)*sign/length;
+      const [from,to]=daySpan(request,profile,option.day),change=(option.day===day?option.alongMeters-ends[day]:ends[day-1]-option.alongMeters)*sign/lengthOf(day);
       return option.alongMeters>=from&&option.alongMeters<=to&&change>=0.08?[{option,off:Math.abs(change-0.2)}]:[];
     }).sort((a,b)=>a.off-b.off)[0]?.option;
+    // Nobody said which day: the longest one gets shorter, the shortest one longer.
+    const asked=wish.day?[wish.day]:nights.map((_,i)=>i+1).concat(nights.length+1).sort((a,b)=>(lengthOf(a)-lengthOf(b))*sign);
+    const best=asked.map(bestFor).find(Boolean);
     if(!best)throw new EditKept('no_other_day_end');
-    const lineIndex=profile.along.reduce((near,meters,i)=>Math.abs(meters-best.alongMeters)<Math.abs(profile.along[near]-best.alongMeters)?i:near,0);
+    const lineIndex=indexAt(profile,best.alongMeters);
     return routed(service,withNight(request,best.day,{...profile.points[lineIndex],lineIndex,name:best.name,town:best.id}),{applied:[wish.kind],signal});
+  }
+
+  // The tour takes one day less. A short one keeps its way and is split anew. On a longer
+  // one the days stay as long as they are, and it ends where the last night was.
+  async function fewerDays(service,request,signal) {
+    const nights=nightsOf(request),days=nights.length,profile=lineProfile(request.line),loop=request.routeType==='loop';
+    if(days<2||loop&&profile.length/days>LOOP_DAY_METERS)throw new EditKept('no_fewer_days');
+    if(!loop&&profile.length/days>SAME_WAY_DAY_METERS) {
+      const last=request.points.indexOf(nights.at(-1)),{latitude,longitude,lineIndex,name}=nights.at(-1);
+      return routed(service,{...request,line:request.line.slice(0,lineIndex+1),openLegs:[],
+        points:[...request.points.slice(0,last),{latitude,longitude,kind:'end',lineIndex,...(name?{name}:{})}]},{applied:[FEWER_DAYS],signal});
+    }
+    const found=stageTowns?await stageTowns({coordinates:request.line,days},{signal}).catch(()=>null):null;
+    signal?.throwIfAborted();
+    const even=Array.from({length:days-1},(_,i)=>({alongMeters:profile.length*(i+1)/days}));
+    const towns=even.map((share,i)=>found?.towns.find(t=>t.day===i+1)??share);
+    const apart=[0,...towns.map(t=>t.alongMeters),profile.length].every((at,i,all)=>!i||at-all[i-1]>=DAY_APART_METERS);
+    const points=request.points.filter(p=>!isNight(p));
+    for(const [i,{alongMeters,id,name}] of (apart?towns:even).entries()) {
+      const lineIndex=indexAt(profile,alongMeters);
+      points.splice(points.findIndex((p,n)=>n>0&&p.lineIndex>=lineIndex),0,
+        {...profile.points[lineIndex],kind:'night',id:`night-${i+1}`,lineIndex,...(name?{name}:{}),...(id?{town:id}:{})});
+    }
+    return routed(service,{...request,points,openLegs:[]},{applied:[FEWER_DAYS],signal});
   }
 
   async function viaPlace(service,request,wish,signal) {
@@ -319,6 +350,7 @@ const pointOn=(profile,meters)=>{
   const a=profile.points[i-1],b=profile.points[i],span=profile.along[i]-profile.along[i-1],share=span?(target-profile.along[i-1])/span:0;
   return {latitude:a.latitude+(b.latitude-a.latitude)*share,longitude:a.longitude+(b.longitude-a.longitude)*share};
 };
+const indexAt=(profile,meters)=>profile.along.reduce((near,along,i)=>Math.abs(along-meters)<Math.abs(profile.along[near]-meters)?i:near,0);
 const notReached=error=>{if(error instanceof EditKept)return null;throw error;};
 const middlePin=(cut,coordinate)=>({leg:cut.leg,order:0,along:(cut.from+cut.to)/2,coordinate});
 function throughPins(path,cut,count=8) {
