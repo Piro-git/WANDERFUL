@@ -30,7 +30,7 @@ Ausnahme: A4 ändert nur die Preiszahlen in den unten genannten Dateien.
 |---|---|---|---|---|
 | A1 | Öffentliches Backend: Ablauf der Umschaltung, fehlende Einstellungen, Migration 011 | `codex/launch-backend` | `docs/release/PUBLIC_LANE_CUTOVER_PLAN_V1.md`, `backend/scripts/check-public-lane-config.js` mit Test, `backend/config.example.env` | läuft |
 | A2 | Wanderplanung in Produktion: Kartendaten, Wegdienst, Kontingente, Kosten | `codex/launch-hiking-hosting` | `docs/release/HIKING_PRODUCTION_V1.md` | läuft |
-| A3 | Datenschutz, Einwilligung, Nennung der Quellen | `codex/launch-privacy` | Datenschutz- und Hilfeseiten der Website, `APP_STORE_SUBMISSION_V1.md` Abschnitt 3 | läuft |
+| A3 | Datenschutz, Einwilligung, Nennung der Quellen | `codex/launch-privacy` | Datenschutz- und Hilfeseiten der Website, `APP_STORE_SUBMISSION_V1.md` Abschnitt 3 | zusammengeführt (ac0a65d) |
 | A4 | Store-Eintrag: Texte, Altersfreigabe, Prüfhinweise, Preis 49,99 € | `codex/launch-store-pack` | übriges `APP_STORE_SUBMISSION_V1.md`, `APP_STORE_START_DE.md`, `LAUNCH_V1_SCOPE_2026-11.md` (Preise), `TESTFLIGHT_ACCEPTANCE_V1.md`, `scripts/app-store-copy.py` mit Test, `superwall/tests/pricing.test.mjs`, Preiszahlen in `UITestLaunchSupport.swift`, `Wanderful.storekit`, `StoreKitCatalogTests.swift`, `TrailMindCriticalPathUITests.swift` | zusammengeführt (e982221), Swift-Preise noch ohne Xcode-Test |
 | A5 | Archiv, Signierung, Upload zu TestFlight | `codex/launch-archive` | `docs/release/ARCHIVE_VERIFICATION.md`, neues Skript unter `scripts/` | läuft |
 | A6 | Unabhängige Prüfung mit dem Blick von App Review (nur lesen) | keiner | keine | fertig, Funde unten |
@@ -54,3 +54,6 @@ Von der Leitung im Code nachgeprüft, Stand fbc00ab. F1 bis F4 gehören dem Thre
 | F7 | A4 | „Resume“ in der Routenführung sowie „Undo“ und „Redo“ für VoiceOver haben keine deutsche Übersetzung (`RouteGuidanceView.swift:495`) | klein |
 | F8 | A4 | „Mehrere Tage“ steht auch bei Rad und Trailrun zur Wahl, Tagesetappen gibt es nur beim Wandern (`PlanEditors.swift`) | klein |
 | F9 | Leitung | Kommt der Buddy-Chat in Version 1.0, ändern sich Store-Text, Altersangaben (`messagingAndChat`), Prüfhinweise, Einwilligung und Datenschutz | beim Entscheid |
+| F10 | A3 | Die Einwilligung sagt nicht deutlich, dass Gemini den genauen Start bekommt („Von hier“ = Standort, `planner.js:178`), und nennt OpenStreetMap und Wikidata nicht. Fertige Texte und Version 5 in [launch-privacy](launch-privacy.md) | vor dem Start |
+| F11 | A3 | `store: false` fehlt in drei Gemini-Aufrufen: `parseIntent.js:351`, `preparationEndpoint.js:61`, `selectedIntentPlanningAdapter.js:157`. Die übrigen setzen es | vor dem Start |
+| F12 | A3 | Routen von GraphHopper nennen OpenStreetMap weder in der GPX-Datei (`GPXExporter.swift:234`) noch auf der Routenseite (`RouteDetailView.swift:794`) | vor dem Start |

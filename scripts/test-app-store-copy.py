@@ -31,8 +31,8 @@ class SubmissionCopyTests(unittest.TestCase):
                              {"User ID", "Device ID", "Precise Location", "Other User Content", "Purchase History"})
             self.assertEqual(privacy["User ID"]["expected_manifest"], "Wanderful (linked, AppFunctionality)")
             self.assertIn("SuperwallKit", privacy["Purchase History"]["expected_manifest"])
-            self.assertIn("Analytics (verify)", privacy["Purchase History"]["draft_purposes"])
-            self.assertEqual(privacy["Search History"]["draft_collected"], "Verify")
+            self.assertEqual(privacy["Purchase History"]["draft_purposes"], "App Functionality, Analytics")
+            self.assertEqual(privacy["Search History"]["draft_collected"], "No")
             self.assertTrue(all(not cell for row in privacy.values() for k, cell in row.items()
                                 if k.startswith("final_") or k == "evidence"))
             with (target / "screenshot-plan.csv").open(encoding="utf-8-sig", newline="") as file:

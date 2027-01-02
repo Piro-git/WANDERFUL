@@ -399,10 +399,10 @@ Both privacy manifests say `NSPrivacyTracking = false`.
 | User Content — Customer Support | No | — | — | — | No in-app support channel. |
 | **User Content — Other User Content** | **Yes** | No | No | App Functionality | Request text, change requests and Trail Profile preferences go to the backend and Google Gemini, which keeps them for 55 days. No identity is attached. They plan the requested route. Nobody builds a profile from them, so Product Personalization does not apply. |
 | Browsing History | No | — | — | — | |
-| Search History | Verify | No | No | App Functionality if retained | **Enter No.** A place in a request is part of the request text, declared as Other User Content. Place search in the app runs through Apple. The cell says "Verify" only because `scripts/test-app-store-copy.py` expects it. |
+| Search History | No | No | No | — | A place in a request is part of the request text, declared as Other User Content. Place search in the app runs through Apple. |
 | **Identifiers — User ID** | **Yes** | **Yes** | No | App Functionality | Optional account ID and hashed Apple subject; random Superwall user ID and alias. |
 | **Identifiers — Device ID** | **Yes** | Yes | No | App Functionality | App Attest installation record. SuperwallKit sends the IDFV in the `X-Vendor-ID` header. |
-| **Purchases — Purchase History** | **Yes** | Yes | No | App Functionality, Analytics (verify) | **Tick both purposes.** Superwall checks access and shows sales figures, and its guide asks for both. Subscription data travels with the random user ID and IDFV, so it is linked, although the SDK manifest says unlinked. "(verify)" stays only for `scripts/test-app-store-copy.py`. |
+| **Purchases — Purchase History** | **Yes** | Yes | No | App Functionality, Analytics | **Tick both purposes.** Superwall checks access and shows sales figures, and its guide asks for both. Subscription data travels with the random user ID and IDFV, so it is linked, although the SDK manifest says unlinked. |
 | **Usage Data — Product Interaction** | Yes | Yes | No | App Functionality | The Superwall launch request carries the number of paywall views, the days since the last one and the install date, even with event tracking off. Cautious answer, as above. |
 | Usage Data — Advertising Data | No | — | — | — | |
 | Usage Data — Other Usage Data | No | — | — | — | |
