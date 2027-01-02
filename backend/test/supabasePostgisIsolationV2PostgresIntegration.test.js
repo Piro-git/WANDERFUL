@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import pg from "pg";
+import { ACCOUNT_DATABASE_ROLE, requireAccountDatabase } from "../src/accounts/vercelAccountRuntime.js";
 import { stagingDatabaseAdmissionProbe } from "../src/operations/stagingDatabaseAdmission.js";
 
 const disposable = disposableConfiguration(process.env);
@@ -47,6 +48,38 @@ describe("Supabase PostGIS isolation V2 disposable PostgreSQL contract", {
     await Promise.all([...pools.values()].map((pool) => pool.end()));
     await admin?.end();
   });
+
+  if (process.env.TRAILMIND_DISPOSABLE_PUBLIC_ACCOUNTS === "true") {
+    it("admits a dedicated Apple account login alongside App Attest", async () => {
+      const accounts = poolFor(ACCOUNT_DATABASE_ROLE);
+      try {
+        await requireAccountDatabase(accounts);
+        await assertAppAttestAdmission("app_security_runtime_role", "runtime");
+        await assertAppAttestAdmission("pruner_role", "control");
+        assert.equal((await admin.query(
+          "SELECT to_regclass('trailmind_app.outdoor_capacity_profile_contracts') AS profile"
+        )).rows[0].profile, null);
+      } finally {
+        await accounts.end();
+      }
+    });
+
+    it("retains migration 011 on all eight invoker functions after account setup", async () => {
+      const functions = [
+        "reject_audit_mutation", "validate_assertion_write", "validate_relationship_source_class",
+        "validate_derived_feature_write", "validate_policy_timestamps", "deterministic_uuid_v3",
+        "validate_projection_assertion", "validate_projection_relationship"
+      ].map((name) => `outdoor_research_${name}`);
+      const { rows } = await admin.query(`
+        SELECT p.proname
+        FROM pg_catalog.pg_proc AS p
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'trailmind_app' AND p.proname = ANY($1::text[])
+          AND NOT p.prosecdef AND 'search_path=pg_catalog, trailmind_app' = ANY(p.proconfig)
+      `, [functions]);
+      assert.deepEqual(rows.map(({ proname }) => proname).sort(), functions.sort());
+    });
+  }
 
   it("has the exact V2 ledger, direct isolated extension install, and no public PostGIS routines", async () => {
     const ledger = await admin.query(

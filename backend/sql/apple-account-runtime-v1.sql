@@ -9,8 +9,14 @@ BEGIN;
 SET LOCAL statement_timeout = '30s';
 DO $gate$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'wanderful_account_runtime')
-    OR pg_catalog.to_regclass('trailmind_app.apple_accounts') IS NOT NULL
-    OR pg_catalog.to_regclass('trailmind_app.apple_account_sessions') IS NOT NULL
+    -- The V2 operator can SET ROLE to the owner without inheriting schema
+    -- USAGE. Check for existing relations before that switch using the catalog.
+    OR EXISTS (
+      SELECT 1 FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'trailmind_app'
+        AND c.relname IN ('apple_accounts', 'apple_account_sessions')
+    )
     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = 'trailmind_app'
       AND nspowner = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'trailmind_app_owner'))
   THEN RAISE EXCEPTION 'apple_account_schema_gate_failed' USING ERRCODE = '42501'; END IF;
