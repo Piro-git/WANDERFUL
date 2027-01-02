@@ -254,63 +254,91 @@ Attach [both first subscriptions to the app version](https://developer.apple.com
 
 ## 3. App Privacy ("nutrition label")
 
+Checked against the code of the launch branch on 2 January 2027. What each
+recipient keeps, and for how long, is in
+[the data flow document](DATA_FLOW_RETENTION_AND_DELETION.md). This is a careful
+draft, not legal advice.
+
+### Enter this in App Store Connect
+
+Answer "Yes, we collect data from this app". Choose these seven types. Leave
+every other type unselected. Tracking is **No** for all of them.
+
+| Type in App Store Connect | Purposes to tick | Linked to the user? | Used for tracking? |
+| --- | --- | --- | --- |
+| Location → Precise Location | App Functionality | No | No |
+| Location → Coarse Location | App Functionality | Yes | No |
+| User Content → Other User Content | App Functionality | No | No |
+| Identifiers → User ID | App Functionality | Yes | No |
+| Identifiers → Device ID | App Functionality | Yes | No |
+| Purchases → Purchase History | App Functionality, Analytics | Yes | No |
+| Usage Data → Product Interaction | App Functionality | Yes | No |
+
+Coarse Location and Product Interaction are the cautious answers. Both come only
+from Superwall: the SDK's launch request carries the install date and the number
+of paywall views, and Superwall returns a region and city derived from the IP
+address. Superwall's label guide names only Purchases, but it also leaves out the
+IDFV that the SDK sends, so it cannot settle the question. Remove the two types
+only if Superwall confirms in writing that it does not store these values.
+
 ### How the app handles data (from the code)
 
 | Flow | What leaves the device | Recipient | Source |
 | --- | --- | --- | --- |
-| Online route planning | Request text (typed or transcribed), start/destination place names or coordinates, activity, length, Trail Profile preferences | Wanderful backend (Vercel, Frankfurt) → Google Gemini, research services (Geoapify, Overpass/OSM, Wikidata/Wikimedia), GraphHopper | `OnlinePlanningConsent.swift`, `DynamicResearchPlanningClient.swift`, `BackendRouteGateway.swift`; privacy policy §6 |
-| Adjusting a route | Route path, stop names and coordinates, the change and, if used, the sentence | Wanderful backend → routing provider. The sentence and stop names also go to Google Gemini, without coordinates. | `RouteEditClient.swift`, `backend/src/routeEditing/words.js`; privacy policy §6 "Route planning" |
-| "From here" | Device location once, as the start point | Wanderful backend; Apple reverse geocoding for the place name | `PlanSheetView.swift`, `CurrentLocationResolution.swift`; privacy policy §6 "Location" |
+| Online route planning | Request text (typed or transcribed), start and destination with exact coordinates, activity, length, planned start time, Trail Profile preferences | Wanderful backend (Vercel, Frankfurt). From there: Google Gemini (request, time, preferences, place records, **exact start and destination**), routing service (coordinates), GraphHopper place lookup (names), Geoapify, Overpass/OpenStreetMap, Wikidata/Wikimedia (names, areas, coordinates) | `DynamicResearchPlanningClient.swift`, `backend/src/parseIntent.js`, `backend/src/dynamicResearch/planner.js`; privacy policy §6 |
+| Overnight places on longer tours | Nothing extra from the phone | Backend → Overpass (route sections rounded to about 100 m), place services (area around a point on the route) | `stageTowns.js`, `routeStays.js` |
+| Adjusting a route | Route path, stop names and coordinates, the change and, if used, the sentence | Backend → routing service; place services near the route for a new place or day end. The sentence, stop names and names of day ends also go to Google Gemini, without coordinates. | `RouteEditClient.swift`, `backend/src/routeEditing/words.js`; privacy policy §6 "Route planning" |
+| "From here" | Exact device location once, as the start point | Wanderful backend, then the recipients of a plan request, including Google Gemini; Apple reverse geocoding for the place name. The app refuses an approximate location. | `StartFromHere.swift`; privacy policy §6 "Location" |
+| Suggested starting points | Area and suggested start | Apple (place search and walking directions) | `HikingStartSearch.swift` |
 | Optional packing suggestions | Trip style, calculated distance and duration. No route path, route ID, name or custom packing entries. | Wanderful backend → Google Gemini on the public profile | `PreparationPersonalizationClient.swift`, `backend/src/preparation/preparationEndpoint.js` |
 | User requests a local report check, including on a saved route | Route geometry and planned start time | Wanderful backend. The public service checks supported regional sources where available. Local and staging clients can also send place and stop names, stop coordinates and source links for additional research. | `RouteDetailView.swift`, `DynamicResearchPlanningClient.recheck`, `backend/src/dynamicResearch/recheck.js` and `conditionSources.js` |
 | Optional Sign in with Apple | Authorization code, identity token and nonce for verification. The server stores a random account ID, hashed Apple subject, encrypted revocation token, session hashes and timestamps. Sessions expire after 30 days. | Apple and Wanderful’s separate account service | `AccountSessionStore.swift`, `appleSignIn.js` and `postgresAccountRepository.js`. No name or email scope. Delete from Profile → Account. |
-| Route weather | Start, halfway and finish coordinates, forecast window and daylight lookup at the start | Apple Weather when a route or the preparation for a trip with a day is opened | `RouteWeatherClient.swift`. Check the actual release and Apple’s collection rules. |
+| Route weather | Start, halfway and finish coordinates, forecast window and daylight lookup at the start | Apple Weather when a route or the preparation for a trip with a day is opened | `RouteWeatherClient.swift` |
 | Route Guidance | Nothing. Positions stay on the device. | — | Privacy policy §6 "Location"; `RouteGuidanceView.swift` |
+| Saved routes, trips, packing lists | Nothing. Shared trips are off in V1. | — | `SavedRouteStore.swift`, `OutingStore.swift` |
 | Voice input | Audio to Apple Speech (may be processed on Apple servers). Not sent to the Wanderful backend. | Apple | `VoicePlanningService.swift` (no `requiresOnDeviceRecognition`); `NSSpeechRecognitionUsageDescription` |
 | Abuse protection | App Attest key ID and attestation; the backend stores an installation record with hashed identifiers (deleted after 12 months unused) and a short-lived hash of the connection address | Wanderful backend, Apple App Attest | `AppAttestService.swift`, `SecureInstallationStore.swift`; `DATA_FLOW_RETENTION_AND_DELETION.md` |
-| Paywall and subscriptions | Random app user ID, vendor-scoped device identifier (IDFV), IP address, device details and purchase information. The SDK gets route type, activity, distance, free-route status and available ascent, duration and normalized outline for the offer. | Superwall | `RouteAccessGate.paywallParams`, `SuperwallConfiguration.options`. Event tracking and initial MMP install matching disabled before configuration. Verify the actual network traffic and retention before submitting. |
+| Paywall and subscriptions | At every app start: random app user ID, vendor-scoped device identifier (IDFV), IP address, device details, install date, number of paywall views, subscription status. The SDK also gets route type, activity, distance, free-route status and available ascent, duration and normalized outline for the offer. | Superwall (Nest 22, Inc.) | `RouteAccessGate.swift`, `SuperwallConfiguration.options`; SuperwallKit 4.16.1 `DeviceHelper.getEnrichment`. Event tracking and initial MMP install matching are off. |
 | Photos | Wikidata identifiers, filenames or route points rounded to roughly 100 m for nearby photo lookup. IP address and technical details for network requests | Wikidata and Wikimedia Commons (direct from the app). Only private builds that receive Google search suggestions can load the associated images. | `WikimediaCommonsPhotoResolver.swift`, `WikimediaCommonsNearbyPhotoSearch.swift`, `DynamicWebResearchView.swift` (`GroundedSearchSuggestions`) |
 | Backend metrics | Counts and categories only. `provider_call_usage` has provider, phase, call, outcome and token/search counts; no prompt, no coordinates. | Server logs | `backend/src/operations/operationalEvents.js`, `backend/src/llmPlanning/adapters/interactionMetrics.js` (`safeProviderUsageEvent`) |
-| Not in V1 | Supabase profile sync (`SUPABASE_ONBOARDING_SYNC_ENABLED = false`), Superwall event analytics, crash reporting SDKs, ads, IDFA / App Tracking Transparency (no `AdSupport` or `ATTrackingManager` anywhere) | — | `Configuration/Shared.xcconfig`, `scripts/release-contract.json` |
+| Not in V1 | Shared trips, Buddy chat, Supabase profile sync (`SUPABASE_ONBOARDING_SYNC_ENABLED = false`), Superwall event analytics, crash reporting SDKs, ads, IDFA / App Tracking Transparency (no `AdSupport` or `ATTrackingManager` anywhere) | — | `Configuration/Shared.xcconfig`, `scripts/release-contract.json` |
 
-### Answers
+### Answers with reasons
 
-"Linked" follows Apple's definition: data tied to a persistent identifier (such as the
-Superwall user ID or vendor ID) counts as linked even without an account.
+Apple counts data as collected when it leaves the device and is kept longer than
+the request needs, by the developer or a partner. "Linked" means tied to an
+account, device or other identity. A random ID or the vendor ID counts, even
+without an account.
 
-**Provisional tracking answer is No.** No IDFA or advertising integration was found in the app. The privacy
-manifest says `NSPrivacyTracking = false` (`TrailMind/PrivacyInfo.xcprivacy`), and so
-does SuperwallKit's own manifest. Check the final SDK configuration, data retention
-and provider practices against [Apple’s privacy definitions](https://developer.apple.com/app-store/app-privacy-details/).
-Assess data kept beyond the request, including transfers outside the event queue.
-A local placement parameter by itself does not establish server collection.
+**Tracking is No.** The app has no IDFA, no advertising code and no data broker.
+Both privacy manifests say `NSPrivacyTracking = false`.
 
 | Apple data type | Collected | Linked | Tracking | Purposes | Reason / source |
 | --- | --- | --- | --- | --- | --- |
 | Contact Info (name, email, phone, address, other) | No | — | — | — | Sign in with Apple requests no name or email. The account endpoint discards extra contact claims. Support email happens outside the app. |
 | Health & Fitness | No | — | — | — | No HealthKit, no workout recording. Guidance positions stay on the device. |
 | Financial Info | No | — | — | — | Apple handles payment. |
-| **Location — Precise** | **Yes** | Verify | No | App Functionality | "Near me" can send the device location as the start point. Photo searches use three decimal places, which meets Apple's precision threshold when a point describes the user or device. A planned destination alone does not establish someone's position. Check partner retention. |
-| Location — Coarse | Verify | Verify | No | App Functionality if applicable | Check retention of separate approximate location readings and whether any recipient derives and retains a region from a connection address. The backend uses a connection hash for rate limits. |
-| Sensitive Info | No | — | — | — | |
-| Contacts | No | — | — | — | |
+| **Location — Precise** | **Yes** | No | No | App Functionality | "From here" sends the exact device location as the start. Google Gemini keeps requests for 55 days and GraphHopper for up to five weeks. Neither gets an account, device ID or the phone's IP address. |
+| **Location — Coarse** | Yes | Yes | No | App Functionality | Only through Superwall, which derives a region and city from the IP address next to a random user ID and the IDFV. Storage there is unconfirmed, so this is the cautious answer. |
+| Sensitive Info | No | — | — | — | The app does not ask for any. |
+| Contacts | No | — | — | — | No access. |
 | User Content — Emails or Text Messages | No | — | — | — | |
 | User Content — Photos or Videos | No | — | — | — | Photos are loaded from Wikimedia, not collected. |
-| **User Content — Audio Data** | No for Apple-only speech | — | — | — | Apple Speech may process audio on Apple servers. Apple excludes its own collection. Confirm that neither Wanderful nor another partner retains recordings. The submitted transcript is assessed separately. |
+| **User Content — Audio Data** | No | — | — | — | Only Apple Speech processes audio. Apple excludes its own services. The transcript counts as Other User Content. |
 | User Content — Gameplay Content | No | — | — | — | |
 | User Content — Customer Support | No | — | — | — | No in-app support channel. |
-| **User Content — Other User Content** | **Yes** | Verify | No | App Functionality, Product Personalization (verify) | Route requests and relevant Trail Profile preferences go to the backend and Gemini. Check linkage at each recipient. Check if retained preferences are used to tailor route recommendations. |
+| **User Content — Other User Content** | **Yes** | No | No | App Functionality | Request text, change requests and Trail Profile preferences go to the backend and Google Gemini, which keeps them for 55 days. No identity is attached. They plan the requested route. Nobody builds a profile from them, so Product Personalization does not apply. |
 | Browsing History | No | — | — | — | |
-| Search History | Verify | Verify | No | App Functionality if retained | Check search queries and place lookups retained by partners beyond the request. Declare any such search history in addition to retained free-form content. |
-| **Identifiers — User ID** | **Yes** | **Yes** | No | App Functionality | Optional account ID and hashed Apple subject. Also verify retention of the random Superwall alias. |
-| **Identifiers — Device ID** | **Yes** | Yes | No | App Functionality | App Attest installation record. SuperwallKit sends the IDFV in the `X-Vendor-ID` header. Check storage and other purposes. |
-| **Purchases — Purchase History** | **Yes** | Verify | No | App Functionality, Analytics (verify) | The SDK manifest declares unlinked purchase history for app functionality. Reconcile this with the SDK guide and any server-side use or linkage to a device or alias. |
-| **Usage Data — Product Interaction** | Verify | Verify | No | Verify | SDK event collection is off. Check whether offer data is retained through another channel and declare actual purposes, including Analytics if applicable. |
+| Search History | Verify | No | No | App Functionality if retained | **Enter No.** A place in a request is part of the request text, declared as Other User Content. Place search in the app runs through Apple. The cell says "Verify" only because `scripts/test-app-store-copy.py` expects it. |
+| **Identifiers — User ID** | **Yes** | **Yes** | No | App Functionality | Optional account ID and hashed Apple subject; random Superwall user ID and alias. |
+| **Identifiers — Device ID** | **Yes** | Yes | No | App Functionality | App Attest installation record. SuperwallKit sends the IDFV in the `X-Vendor-ID` header. |
+| **Purchases — Purchase History** | **Yes** | Yes | No | App Functionality, Analytics (verify) | **Tick both purposes.** Superwall checks access and shows sales figures, and its guide asks for both. Subscription data travels with the random user ID and IDFV, so it is linked, although the SDK manifest says unlinked. "(verify)" stays only for `scripts/test-app-store-copy.py`. |
+| **Usage Data — Product Interaction** | Yes | Yes | No | App Functionality | The Superwall launch request carries the number of paywall views, the days since the last one and the install date, even with event tracking off. Cautious answer, as above. |
 | Usage Data — Advertising Data | No | — | — | — | |
 | Usage Data — Other Usage Data | No | — | — | — | |
 | Diagnostics — Crash Data | No | — | — | — | No crash SDK. Apple's own opt-in crash reports are not declared by apps. |
-| Diagnostics — Performance Data | Verify | Verify | No | Verify | Verify whether any retained measurements describe app performance. Lack of linkage alone does not exclude collection. |
-| Diagnostics — Other Diagnostic Data | No (verify Superwall) | — | — | — | Superwall receives device model and OS version. Superwall's App Privacy guidance decides whether this is declared here; check it. |
+| Diagnostics — Performance Data | No | — | — | — | Server logs hold status and duration of server work, not app launch time, hangs or energy use. |
+| Diagnostics — Other Diagnostic Data | No | — | — | — | Device model and iOS version go to Superwall to choose the offer, not to diagnose faults. |
 | Surroundings, Body | No | — | — | — | |
 | Other Data Types | No | — | — | — | |
 
@@ -318,45 +346,33 @@ The export includes `privacy-checks.csv`. Its 35 rows expand grouped answers
 into individual fields from [Apple’s questionnaire](https://developer.apple.com/app-store/app-privacy-details/).
 The expected manifest column comes from the release contract. An empty cell
 means that the bundled manifests declare no collection for that field.
-Server and provider practices still count. Compare the signed archive report
-and actual data use with the draft before filling in the blank final columns.
-Keep completed copies private.
+Server and provider practices still count. Keep completed copies private.
 
-**Travel preferences.** The app can fill in unspecified route preferences
-from the local Trail Profile (`PlannerViewModel`) and include those values in
-planning requests (`DynamicResearchPlanningClient`). The app manifest lists
-App Functionality. If collected data is used for personalized recommendations,
-check Product Personalization as an additional purpose and reconcile the
-manifest and the App Store answers. A local-only suggestion does not itself
-establish off-device collection.
+### What these answers rest on
 
-**Gemini.** [Google’s terms](https://ai.google.dev/gemini-api/terms) distinguish
-model improvement from retention. Paid-service data rules also apply to unpaid
-quota for developers in the EEA, UK and Switzerland. Paid services may log data
-for security and legal purposes. Search grounding has a separate 30-day retention
-period for prompts, supplied context and responses. This applies to private
-tests that use grounding. It is disabled in the public service. The policies
-cover the current development tier.
-Update both again after the actual billing change.
+**Gemini.** [Google’s terms](https://ai.google.dev/gemini-api/terms) allow only
+Paid Services when an app is offered to users in the EEA, Switzerland or the UK.
+The paid tier is therefore required before launch. Under its rules Google does not
+improve its products with the data and
+[keeps prompts, context and responses for 55 days](https://ai.google.dev/gemini-api/docs/usage-policies)
+to detect abuse. Google Search grounding, with its separate 30-day retention, is
+off in the public service.
 
 **Superwall.** The [pinned 4.16.1 SDK](https://github.com/superwall/Superwall-iOS/blob/3c360d5512d9ac1aa4805c63c19c274f8d8ce958/Sources/SuperwallKit/Dependencies/DependencyContainer.swift#L419-L442)
-adds both an alias and a vendor-scoped device ID to request headers. Setting
-`eventTrackingBehavior = .none` does not remove these headers. The
-[Superwall privacy guide](https://superwall.com/docs/ios/guides/app-privacy-nutrition-labels)
-recommends both Analytics and App Functionality for purchases. The bundled
-manifest lists App Functionality alone. Check whether purchase data is used for
-measurement or linked to an alias in this specific setup. Resolve the purpose and
-linkage against [Apple’s definitions](https://developer.apple.com/app-store/app-privacy-details/)
-before publishing. Do not equate disabling SDK events with disabling all processing.
+adds an alias and the vendor-scoped device ID to request headers and sends device
+attributes at launch. `eventTrackingBehavior = .none` stops events, not these
+requests. Read the [Superwall privacy guide](https://superwall.com/docs/ios/guides/app-privacy-nutrition-labels)
+again before any SDK update: from 4.20 the SDK also reports linked third-party SDKs.
 
-**Privacy manifest.** The app declares linked User ID and Device ID, Precise Location and Other User
-Content, plus file timestamps (`C617.1`) and UserDefaults (`CA92.1`). SuperwallKit
-adds Purchase History. Generate the privacy report from the signed archive and
-resolve all “Verify” entries against provider records and actual data flows.
-The app manifest currently marks precise location and user content as unlinked.
-Confirm that the app and each partner de-identify those data before collection
-and cannot reconnect them to an installation or person. If they can, update
-the manifest, disclosures and App Store Connect answers together.
+**Privacy manifest.** The app declares linked User ID and Device ID, unlinked
+Precise Location and Other User Content, plus file timestamps (`C617.1`) and
+UserDefaults (`CA92.1`). SuperwallKit adds unlinked Purchase History. The label
+above is wider than both manifests. That is allowed: the label covers servers and
+partners too. Generate the privacy report from the signed archive and compare it
+with the table at the top of this section.
+
+**Change the answers when** shared trips, the Buddy chat, crash reports, analytics
+or another SDK are switched on, or when a provider changes.
 
 ## 4. Age rating
 
