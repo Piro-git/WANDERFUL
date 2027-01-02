@@ -110,6 +110,7 @@ Prüfungen zu diesem Stand, lokal am 2. Januar 2027, mit `origin/main` (731276f)
 |---|---|
 | App, Debug und Release für den Simulator | gebaut |
 | Alle UI-Tests, iPhone 17 Pro, iOS 26.5 | 134 von 134 bestanden. Beim ersten Durchgang waren 3 rot, weil sie das alte Verhalten erwarteten (Unterkünfte in der Tageszeile, „ab Ilsenburg“ statt „in der Region Ilsenburg“, nach „Nehmen“ noch nicht gespeichert); die Erwartung ist angepasst, die Wiederholung grün. Die 18 `TrailMindStagingProofUITests` laufen hier nicht |
+| UI-Test nur im Release-Bau (`testReleaseProfileShowsPublicLinks`) | bestanden. Die Unit-Tests lassen sich im Release nicht bauen, deshalb mit `ENABLE_TESTABILITY=YES "EXCLUDED_SOURCE_FILE_NAMES=*/TrailMindTests/*"` |
 | Unit-Tests | 1462, davon 4 übersprungen und 4 rot: dieselben wie am 30.12. (3 StoreKit, 1 Schlüsselbund) |
 | Backend, Node 22 | `npm run build` ok; `npm test` 2944 Tests, 20 übersprungen, 1 rot (siehe unten) |
 | Routen-Abnahme, Konfiguration, Website | `routeAcceptance` 10 von 10; `configure-research-app --check` ok; `check_site.py` ok |
