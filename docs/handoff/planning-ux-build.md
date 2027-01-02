@@ -102,14 +102,24 @@ Regeln dazu:
 - Der Server liefert Tagesziele mit `alongMeters`, `stays` und `options` in `stageTowns`. Alte Apps überlesen die neuen Felder, diese App kommt auch ohne sie aus.
 - App und Server prüfen dieselben zwei Dateien: `TrailMindTests/Fixtures/route-edit-contract.json` und `route-edit-days-contract.json`. Neu erzeugen mit `UPDATE_ROUTE_EDIT_CONTRACT=1 node --test test/routeEditing.test.js` in `backend/`.
 
-Im Simulator mit echtem Planer geprüft (2. Januar): drei Tage Sächsische Schweiz ohne Rückfrage, Tag 2 mit einem Satz von 12,2 auf 10,3 km gekürzt (3 Sekunden), 22 Unterkünfte in Kurort Rathen, Bereit machen für jeden Tag.
+Aufnahmen mit echtem Planer: [app-3.jpg](../design/planning-ux/app-3.jpg). Im Simulator geprüft (2. Januar): drei Tage Sächsische Schweiz ohne Rückfrage, Tag 2 mit einem Satz von 12,2 auf 10,3 km gekürzt (3 Sekunden), 22 Unterkünfte in Kurort Rathen, Bereit machen für jeden Tag.
 
-Die Ergebnisse der Prüfungen zu diesem Stand werden nachgetragen; der Lauf der Oberflächentests ist noch nicht fertig.
+Prüfungen zu diesem Stand, lokal am 2. Januar 2027, mit `origin/main` (731276f) im Branch:
+
+| Prüfung | Ergebnis |
+|---|---|
+| App, Debug und Release für den Simulator | gebaut |
+| Alle UI-Tests, iPhone 17 Pro, iOS 26.5 | 134 von 134 bestanden. Beim ersten Durchgang waren 3 rot, weil sie das alte Verhalten erwarteten (Unterkünfte in der Tageszeile, „ab Ilsenburg“ statt „in der Region Ilsenburg“, nach „Nehmen“ noch nicht gespeichert); die Erwartung ist angepasst, die Wiederholung grün. Die 18 `TrailMindStagingProofUITests` laufen hier nicht |
+| Unit-Tests | 1462, davon 4 übersprungen und 4 rot: dieselben wie am 30.12. (3 StoreKit, 1 Schlüsselbund) |
+| Backend, Node 22 | `npm run build` ok; `npm test` 2944 Tests, 20 übersprungen, 1 rot (siehe unten) |
+| Routen-Abnahme, Konfiguration, Website | `routeAcceptance` 10 von 10; `configure-research-app --check` ok; `check_site.py` ok |
+
+Der rote Backend-Test ist `ownerPhoneAcceptance.test.js`. `scripts/owner-phone-provider-budget.js` sperrt den Abnahmemodus des älteren Testservers (`start-owner-phone-test.js`) absichtlich ab dem 1. Januar 2027, bis jemand die Preise der Anbieter neu geprüft hat. App und Produktion benutzen das Skript nicht. Beide Dateien sind hier wie in `main`, dort ist der Test seit Neujahr genauso rot. Nicht geändert, weil es eine Entscheidung des Owners ist.
 
 ## Nicht geprüft
 
 - Auf einem echten iPhone installiert (31.12.2026, signierter Debug-Build). Gesten auf der Karte, Haptik, VoiceOver mit Ton, WeatherKit und Sign in with Apple sind dort noch nicht abgenommen.
-- Nach dem neuen App-Symbol wurde nur der Geräte-Build wiederholt, nicht die Tests; geändert sind nur Bilddateien.
+- Der Stand vom 2. Januar war noch nicht auf dem iPhone. Das kleine iPhone (SE 3) und der Release-Prüfer liefen zuletzt am 30.12.
 - Gemeinsame Ausflüge nur gegen Testdaten und eine lokale Datenbank, nie zwischen zwei Geräten.
 - Anpassen mit echtem Routing-Dienst und echter KI wurde lokal ausprobiert, nicht über den öffentlichen Server.
 
@@ -117,6 +127,7 @@ Die Ergebnisse der Prüfungen zu diesem Stand werden nachgetragen; der Lauf der 
 
 1. Gemeinsame Ausflüge einschalten: braucht die Anmeldung mit Apple in Produktion, `api.getwanderful.app` und eine Änderung an der Datenbank. Die Schritte stehen in [shared-outings.md](../../backend/docs/shared-outings.md).
 2. Die Datenschutzseite nennt GraphHopper als Wegdienst. Wandern läuft auf diesem Stand über openrouteservice, sobald es eingeschaltet wird. Der Text dazu gehört zur Entscheidung über den Anbieter und ist hier nicht geändert.
+3. Preise der Anbieter für 2027 prüfen und die Sperre in `backend/scripts/owner-phone-provider-budget.js` erneuern. Bis dahin ist ein Backend-Test rot.
 
 Entschieden am 31.12.2026: Der Start wartet auf diesen Stand. Er bringt die Wanderplanung bis Phase 47 mit. App-Symbol, Website und Filme bekommen den neuen Buddy:
 

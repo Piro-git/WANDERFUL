@@ -152,7 +152,10 @@ final class RouteCardPhotoUITests: XCTestCase {
         for _ in 0..<15 where !stage.exists || !stage.isHittable { app.swipeUp() }
         XCTAssertTrue(stage.isHittable)
         XCTAssertTrue(stage.label.contains("Bis Testdorf"))
-        XCTAssertTrue(stage.label.contains("21 Unterkünfte kartiert"))
+        let night = app.buttons["route.night.1"]
+        XCTAssertTrue(night.waitForExistence(timeout: 5))
+        XCTAssertTrue(night.label.contains("Testdorf"))
+        XCTAssertTrue(night.label.contains("21 Unterkünfte"), "The places to stay belong to the night, not to the day's walk.")
         capture(app, "Stage list · de")
         stage.tap()
         let toggle = app.switches["route.map.trails"].firstMatch

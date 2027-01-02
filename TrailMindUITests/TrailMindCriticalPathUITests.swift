@@ -684,7 +684,8 @@ final class TrailMindCriticalPathUITests: XCTestCase {
 
         let requestSummary = app.buttons["planning.requestSummary"]
         XCTAssertTrue(requestSummary.waitForExistence(timeout: 5))
-        XCTAssertEqual(requestSummary.label, "Built around “Hiking loop from Ilsenburg, about 15 km”")
+        XCTAssertEqual(requestSummary.label, "Built around “Hiking loop in the Ilsenburg area, about 15 km”",
+                       "A place alone is an area: Wanderful looks for the start there.")
         let routeButton = routeAction(titled: "Ilsenburg North Loop", in: app)
         XCTAssertTrue(routeButton.waitForExistence(timeout: 5))
         for expectedPart in [
@@ -938,7 +939,7 @@ final class TrailMindCriticalPathUITests: XCTestCase {
         XCTAssertTrue(details.waitForNonExistence(timeout: 5))
         let save = app.buttons["route.saveToggle"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
-        XCTAssertEqual(save.label, "Route speichern")
+        XCTAssertEqual(save.label, "Aus gespeicherten Routen entfernen", "Taking a route keeps it.")
     }
 
     @MainActor
