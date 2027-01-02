@@ -2,6 +2,12 @@
 
 Newest entry first. Facts with dates, then one recommendation.
 
+## 2027-01-02 · Google helper (Mac)
+
+- Snapshot taken (data to 29 December): 82 impressions in 28 days, 0 clicks; 2 of 10 content pages indexed; no live problems.
+- Indexing requested (PR #138, pages live, each confirmed with "Indexing requested"): `/guides/plan-a-loop-hike`, `/ratgeber/rundwanderung-planen`, `/guides/check-ai-hiking-route`, `/ratgeber/ki-wanderroute-pruefen`, `/guides`.
+- `/ratgeber` (job 6) waits for the next run: at most five requests per run.
+
 ## 2027-01-01 · SEO lead, Friday update (cloud, Fri 13:00)
 
 - **Runs since 29 Dec:** the three missed runs were caught up on 29 Dec; review, guard, outreach and content ran as planned on 30 Dec to 1 Jan. No failed run, no monthly task due. No dashboard orders, no owner message since 30 Dec in the log or the dashboard.

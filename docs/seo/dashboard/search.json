@@ -1,11 +1,11 @@
 {
- "taken": "2026-12-31T01:36:00Z",
+ "taken": "2027-01-02T00:38:00Z",
  "period": [
-  "2026-11-30",
-  "2026-12-27"
+  "2026-12-02",
+  "2026-12-29"
  ],
- "month": 89,
- "clicks": 1,
+ "month": 82,
+ "clicks": 0,
  "week": 0,
  "previousWeek": 1,
  "indexed": 2,
@@ -14,7 +14,7 @@
    "path": "/",
    "indexed": true,
    "crawled": "2026-12-22",
-   "impressions": 33,
+   "impressions": 29,
    "problem": null
   },
   {
@@ -34,22 +34,22 @@
   {
    "path": "/guides/plan-a-loop-hike",
    "indexed": false,
-   "crawled": "2026-12-14",
-   "impressions": 10,
+   "crawled": "2027-01-01",
+   "impressions": 9,
    "problem": null
   },
   {
    "path": "/guides/check-ai-hiking-route",
    "indexed": false,
    "crawled": "2026-12-19",
-   "impressions": 4,
+   "impressions": 3,
    "problem": null
   },
   {
    "path": "/guides/komoot-alltrails-ai",
    "indexed": true,
    "crawled": "2026-11-28",
-   "impressions": 8,
+   "impressions": 7,
    "problem": null
   },
   {
@@ -82,16 +82,6 @@
   }
  ],
  "days": [
-  [
-   "2026-11-30",
-   4,
-   1
-  ],
-  [
-   "2026-12-01",
-   3,
-   0
-  ],
   [
    "2026-12-02",
    7,
@@ -219,6 +209,16 @@
   ],
   [
    "2026-12-27",
+   0,
+   0
+  ],
+  [
+   "2026-12-28",
+   0,
+   0
+  ],
+  [
+   "2026-12-29",
    0,
    0
   ]
