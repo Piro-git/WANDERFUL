@@ -31,7 +31,7 @@ Ausnahme: A4 ändert nur die Preiszahlen in den unten genannten Dateien.
 | A1 | Öffentliches Backend: Ablauf der Umschaltung, fehlende Einstellungen, Migration 011 | `codex/launch-backend` | `docs/release/PUBLIC_LANE_CUTOVER_PLAN_V1.md`, `backend/scripts/check-public-lane-config.js` mit Test, `backend/config.example.env` | läuft |
 | A2 | Wanderplanung in Produktion: Kartendaten, Wegdienst, Kontingente, Kosten | `codex/launch-hiking-hosting` | `docs/release/HIKING_PRODUCTION_V1.md` | läuft |
 | A3 | Datenschutz, Einwilligung, Nennung der Quellen | `codex/launch-privacy` | Datenschutz- und Hilfeseiten der Website, `APP_STORE_SUBMISSION_V1.md` Abschnitt 3 | läuft |
-| A4 | Store-Eintrag: Texte, Altersfreigabe, Prüfhinweise, Preis 49,99 € | `codex/launch-store-pack` | übriges `APP_STORE_SUBMISSION_V1.md`, `APP_STORE_START_DE.md`, `LAUNCH_V1_SCOPE_2026-11.md` (Preise), `TESTFLIGHT_ACCEPTANCE_V1.md`, `scripts/app-store-copy.py` mit Test, `superwall/tests/pricing.test.mjs`, Preiszahlen in `UITestLaunchSupport.swift`, `Wanderful.storekit`, `StoreKitCatalogTests.swift`, `TrailMindCriticalPathUITests.swift` | läuft |
+| A4 | Store-Eintrag: Texte, Altersfreigabe, Prüfhinweise, Preis 49,99 € | `codex/launch-store-pack` | übriges `APP_STORE_SUBMISSION_V1.md`, `APP_STORE_START_DE.md`, `LAUNCH_V1_SCOPE_2026-11.md` (Preise), `TESTFLIGHT_ACCEPTANCE_V1.md`, `scripts/app-store-copy.py` mit Test, `superwall/tests/pricing.test.mjs`, Preiszahlen in `UITestLaunchSupport.swift`, `Wanderful.storekit`, `StoreKitCatalogTests.swift`, `TrailMindCriticalPathUITests.swift` | zusammengeführt (e982221), Swift-Preise noch ohne Xcode-Test |
 | A5 | Archiv, Signierung, Upload zu TestFlight | `codex/launch-archive` | `docs/release/ARCHIVE_VERIFICATION.md`, neues Skript unter `scripts/` | läuft |
 | A6 | Unabhängige Prüfung mit dem Blick von App Review (nur lesen) | keiner | keine | fertig, Funde unten |
 
@@ -50,3 +50,7 @@ Von der Leitung im Code nachgeprüft, Stand fbc00ab. F1 bis F4 gehören dem Thre
 | F3 | A6, Leitung | Tageslimit: 30 Planungen gelten für alle zusammen, Anpassungen zählen mit. Die App sagt nur „kurz ausgelastet“. `server.js:498` verwirft `Retry-After` über 9999 Sekunden, die App liest es gar nicht. Trifft es einen Prüfer von Apple, ist die App für ihn unbenutzbar | vor dem Start |
 | F4 | A6 | Allgemeine Fehlertexte ohne Route erscheinen auf Deutsch englisch (`orchestrationErrors.js:60`, `DynamicResearchPlanningClient.swift:330`) | klein |
 | F5 | A6 | Zugang zur zweiten Route hängt an der Superwall-Einstellung „Gated“. Sie ist so gewollt, muss aber in TestFlight geprüft werden, auch ohne Netz mit aktivem Abo | Gerätetest |
+| F6 | A4 | Ohne gemeinsame Ausflüge trägt „Einladen“ nur Namen ein (`OutingView.swift`). Vorschlag: „Personen“, solange das Teilen aus ist | vor dem Start |
+| F7 | A4 | „Resume“ in der Routenführung sowie „Undo“ und „Redo“ für VoiceOver haben keine deutsche Übersetzung (`RouteGuidanceView.swift:495`) | klein |
+| F8 | A4 | „Mehrere Tage“ steht auch bei Rad und Trailrun zur Wahl, Tagesetappen gibt es nur beim Wandern (`PlanEditors.swift`) | klein |
+| F9 | Leitung | Kommt der Buddy-Chat in Version 1.0, ändern sich Store-Text, Altersangaben (`messagingAndChat`), Prüfhinweise, Einwilligung und Datenschutz | beim Entscheid |
