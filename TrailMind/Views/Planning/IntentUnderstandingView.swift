@@ -201,13 +201,19 @@ struct WrappingChipLayout: Layout {
         for row in rows(for: subviews, width: bounds.width) {
             var x = alignment == .center ? bounds.minX + (bounds.width - row.width) / 2 : bounds.minX
             for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = size(of: subviews[index], within: bounds.width)
                 let width = min(size.width, bounds.width)
                 subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: width, height: size.height))
                 x += width + spacing
             }
             y += row.height + spacing
         }
+    }
+
+    /// A chip wider than the whole row gets a second line, if its text allows one.
+    private func size(of subview: LayoutSubview, within width: CGFloat) -> CGSize {
+        let size = subview.sizeThatFits(.unspecified)
+        return size.width > width ? subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
     }
 
     private struct Row {
@@ -220,7 +226,7 @@ struct WrappingChipLayout: Layout {
         var rows: [Row] = []
         var current = Row()
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = size(of: subviews[index], within: maximumWidth)
             let width = min(size.width, maximumWidth)
             let proposedWidth = current.indices.isEmpty ? width : current.width + spacing + width
             if !current.indices.isEmpty, proposedWidth > maximumWidth {

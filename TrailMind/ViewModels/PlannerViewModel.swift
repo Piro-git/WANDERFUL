@@ -1776,7 +1776,8 @@ extension PlannerViewModel {
         guard OwnerPhoneTestConfiguration.load() != nil else { return false }
         if let failure = error as? DynamicResearchServiceFailure { return failure.allowsStandardRoutingFallback }
         guard let failure = error as? OutdoorAdventurePlanningClientFailure else { return false }
-        return [.unavailable, .noAcceptableRoute, .timedOut, .rejected, .invalidResponse].contains(failure)
+        // "No fitting route" is an answer, not an outage. The other engine has no key in these builds and would only hide it.
+        return [.unavailable, .timedOut, .rejected, .invalidResponse].contains(failure)
         #else
         return false
         #endif

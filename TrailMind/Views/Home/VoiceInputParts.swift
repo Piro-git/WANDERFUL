@@ -29,6 +29,64 @@ struct VoiceButton: View {
     }
 }
 
+/// One line to write or speak in. The microphone turns into an arrow as soon as there are words.
+struct SpokenField: View {
+    @Bindable var voice: VoicePlanningModel
+    let placeholder: String
+    let sendLabel: String
+    /// "editor" gives "editor.words" and "editor.say".
+    let identifier: String
+    var isBusy = false
+    @FocusState.Binding var isWriting: Bool
+    let onSend: () -> Void
+    @Environment(TrailTheme.self) private var theme
+
+    private var canSend: Bool { !voice.state.isCapturing && !voice.trimmedPrompt.isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                TextField(placeholder, text: $voice.prompt, axis: .vertical)
+                    .lineLimit(1...3)
+                    .font(.body)
+                    .foregroundStyle(theme.ink)
+                    .focused($isWriting)
+                    .submitLabel(.send)
+                    .onSubmit(onSend)
+                    .disabled(isBusy || voice.state.isCapturing)
+                    .padding(.leading, 18)
+                    .padding(.vertical, 12)
+                    .accessibilityIdentifier(identifier + ".words")
+                if canSend {
+                    Button(action: onSend) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 46, height: 46)
+                            .background(theme.selection, in: Circle())
+                    }
+                    .buttonStyle(PressableStyle(scale: 0.92))
+                    .disabled(isBusy)
+                    .accessibilityLabel(sendLabel)
+                    .accessibilityIdentifier(identifier + ".say")
+                } else {
+                    VoiceButton(voice: voice, size: 46) { isWriting = false; Task { await voice.start() } }
+                        .disabled(isBusy)
+                }
+            }
+            .padding(5)
+            .background(theme.inset, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            // A second press or a line break sends, like in Messages.
+            .onChange(of: voice.prompt) { _, words in
+                guard words.contains("\n") else { return }
+                voice.prompt = words.replacingOccurrences(of: "\n", with: "")
+                onSend()
+            }
+            if voice.state != .idle, voice.state != .completed { VoiceStatusRow(voice: voice) }
+        }
+    }
+}
+
 /// What the microphone is doing, and what to do when it can't.
 struct VoiceStatusRow: View {
     @Bindable var voice: VoicePlanningModel

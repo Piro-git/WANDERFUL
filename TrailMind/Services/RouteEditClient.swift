@@ -18,6 +18,62 @@ extension EnvironmentValues {
     @Entry var routeEditClient: (any RouteEditServing)?
 }
 
+/// One request of an open planning session, with the same server and session rules as planning.
+struct PlanningPost {
+    let baseURL: URL
+    let session: URLSession
+    let authorizer: any RouteSessionAuthorizing
+
+    func send(_ body: Data, to path: String, cost: Int, timeout: TimeInterval) async throws -> Data {
+        for attempt in 0...1 {
+            let authorization = try await authorizer.authorization(cost: cost)
+            try Task.checkCancellation()
+            var http = URLRequest(url: baseURL.appendingPathComponent(path))
+            http.httpMethod = "POST"
+            http.httpShouldHandleCookies = false
+            http.timeoutInterval = timeout
+            http.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            http.setValue("application/json", forHTTPHeaderField: "Accept")
+            http.setValue("TrailMindRouteSession \(authorization.token)", forHTTPHeaderField: "Authorization")
+            http.setValue(authorization.requestID.uuidString, forHTTPHeaderField: "X-TrailMind-Request-ID")
+            http.httpBody = body
+            do {
+                let (data, response) = try await BoundedRouteHTTPTransport(session: session, limits: .standard, rejectsRedirects: true).data(for: http)
+                guard let response = response as? HTTPURLResponse else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+                if response.statusCode == 401 {
+                    await authorizer.invalidate(token: authorization.token)
+                    if attempt == 0, Self.errorCode(data) == "route_session_expired" { continue }
+                    throw OutdoorAdventurePlanningClientFailure.authorizationFailed
+                }
+                if response.statusCode == 503, Self.errorCode(data) == "talk_resting" { throw BuddyIsResting() }
+                guard response.statusCode == 200 else {
+                    throw switch response.statusCode {
+                    case 429: OutdoorAdventurePlanningClientFailure.rateLimited
+                    case 504: OutdoorAdventurePlanningClientFailure.timedOut
+                    case 400, 409, 413, 422: OutdoorAdventurePlanningClientFailure.rejected
+                    case 403: OutdoorAdventurePlanningClientFailure.authorizationFailed
+                    // The routing service answers only so many requests a minute.
+                    case 503 where Self.errorCode(data) == "routing_rate_limited": OutdoorAdventurePlanningClientFailure.rateLimited
+                    default: OutdoorAdventurePlanningClientFailure.unavailable
+                    }
+                }
+                try Task.checkCancellation()
+                return data
+            } catch let error as URLError where error.code == .cancelled {
+                throw CancellationError()
+            } catch let error as URLError where error.code == .timedOut {
+                throw OutdoorAdventurePlanningClientFailure.timedOut
+            }
+        }
+        throw OutdoorAdventurePlanningClientFailure.authorizationFailed
+    }
+
+    private static func errorCode(_ data: Data) -> String? {
+        struct Envelope: Decodable { struct Failure: Decodable { let code: String }; let error: Failure }
+        return (try? JSONDecoder().decode(Envelope.self, from: data))?.error.code
+    }
+}
+
 struct BackendRouteEditClient: RouteEditServing {
     let baseURL: URL
     let session: URLSession
@@ -38,51 +94,8 @@ struct BackendRouteEditClient: RouteEditServing {
         case .command: 4
         case .words: 6
         }
-        for attempt in 0...1 {
-            let authorization = try await authorizer.authorization(cost: cost)
-            try Task.checkCancellation()
-            var http = URLRequest(url: baseURL.appendingPathComponent("api/edit-route"))
-            http.httpMethod = "POST"
-            http.httpShouldHandleCookies = false
-            http.timeoutInterval = 80
-            http.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            http.setValue("application/json", forHTTPHeaderField: "Accept")
-            http.setValue("TrailMindRouteSession \(authorization.token)", forHTTPHeaderField: "Authorization")
-            http.setValue(authorization.requestID.uuidString, forHTTPHeaderField: "X-TrailMind-Request-ID")
-            http.httpBody = body
-            do {
-                let (data, response) = try await BoundedRouteHTTPTransport(session: session, limits: .standard, rejectsRedirects: true).data(for: http)
-                guard let response = response as? HTTPURLResponse else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
-                if response.statusCode == 401 {
-                    await authorizer.invalidate(token: authorization.token)
-                    if attempt == 0, Self.errorCode(data) == "route_session_expired" { continue }
-                    throw OutdoorAdventurePlanningClientFailure.authorizationFailed
-                }
-                guard response.statusCode == 200 else {
-                    throw switch response.statusCode {
-                    case 429: OutdoorAdventurePlanningClientFailure.rateLimited
-                    case 504: OutdoorAdventurePlanningClientFailure.timedOut
-                    case 400, 409, 413, 422: OutdoorAdventurePlanningClientFailure.rejected
-                    case 403: OutdoorAdventurePlanningClientFailure.authorizationFailed
-                    // The routing service answers only so many requests a minute.
-                    case 503 where Self.errorCode(data) == "routing_rate_limited": OutdoorAdventurePlanningClientFailure.rateLimited
-                    default: OutdoorAdventurePlanningClientFailure.unavailable
-                    }
-                }
-                try Task.checkCancellation()
-                return try Self.read(data, original: route, sent: sent, change: change, now: .now)
-            } catch let error as URLError where error.code == .cancelled {
-                throw CancellationError()
-            } catch let error as URLError where error.code == .timedOut {
-                throw OutdoorAdventurePlanningClientFailure.timedOut
-            }
-        }
-        throw OutdoorAdventurePlanningClientFailure.authorizationFailed
-    }
-
-    private static func errorCode(_ data: Data) -> String? {
-        struct Envelope: Decodable { struct Failure: Decodable { let code: String }; let error: Failure }
-        return (try? JSONDecoder().decode(Envelope.self, from: data))?.error.code
+        let data = try await PlanningPost(baseURL: baseURL, session: session, authorizer: authorizer).send(body, to: "api/edit-route", cost: cost, timeout: 80)
+        return try Self.read(data, original: route, sent: sent, change: change, now: .now)
     }
 
     private static func sentPoints(_ points: [RouteEditPoint], change: RouteEditChange) -> [RouteEditPoint] {

@@ -6,6 +6,7 @@ struct HomeView: View {
     /// Finished routes that are still waiting for a choice.
     var readyRoutes: [TrailRoute] = []
     var onReturnToRoutes: () -> Void = {}
+    var onTalk: () -> Void = {}
 
     @Environment(TrailTheme.self) private var theme
     @Environment(AppModel.self) private var appModel
@@ -26,6 +27,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         askPanel
                         if !readyRoutes.isEmpty { readyRow.padding(.top, 12) }
+                        BuddyTalkRow(talk: appModel.talks.talk(of: nil), onOpen: onTalk).padding(.top, 12)
                         if let outing = appModel.outings.next() {
                             HomeOutingRow(outing: outing) { appModel.outings.opening = outing.id }.padding(.top, 12)
                         }

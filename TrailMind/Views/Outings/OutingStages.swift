@@ -25,6 +25,7 @@ struct OutingWholeTrip: View {
     let outing: Outing
     let words: OutingWords
     let onPlan: () -> Void
+    let onTalk: () -> Void
     @Environment(TrailTheme.self) private var theme
 
     private func text(_ english: String, _ german: String) -> String { words.language == .german ? german : english }
@@ -45,6 +46,9 @@ struct OutingWholeTrip: View {
             Button(text("Plan the whole trip", "Ganze Tour planen"), action: onPlan)
                 .buttonStyle(.sun)
                 .accessibilityIdentifier("outing.planAll")
+            Button(text("Talk it over with Buddy", "Mit Buddy besprechen"), action: onTalk)
+                .buttonStyle(.quietLip)
+                .accessibilityIdentifier("outing.talk")
         }
         .padding(18)
         .background(theme.panel, in: .rect(cornerRadius: 30, style: .continuous))

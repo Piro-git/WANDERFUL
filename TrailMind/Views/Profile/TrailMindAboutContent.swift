@@ -19,7 +19,7 @@ enum TrailMindPermissionCopy {
     static let locationWhenInUse =
         "Wanderful uses your location once when you plan a route near you or from where you are, to start the route there. During active Route Guidance it uses your precise location, including when the screen is locked or you use another app, to show your position and progress. Pause or end guidance to stop location updates."
     static let microphone =
-        "Wanderful uses the microphone to turn your spoken route request into text."
+        "Wanderful uses the microphone to turn what you say into text, for a route request or a message to Buddy."
     static let appleSpeechServerDisclosure =
         "Apple Speech can send captured audio to Apple's servers for processing."
     static let speechRecognition =
@@ -119,6 +119,12 @@ enum TrailMindAboutContent {
             title: "Your route request",
             detail: currentPromptParsingDetail,
             symbol: "text.bubble.fill"
+        ),
+        TrailMindAboutItem(
+            id: "about.data.talks",
+            title: "Talks with Buddy",
+            detail: "Buddy’s answers are written by the AI Google Gemini. With every message the app sends the conversation, the plan so far and the lengths and place names of your tours to Wanderful's backend, which passes them on to Gemini. Your location is not added. The backend does not store the conversation. Google keeps it for 55 days to detect abuse. On this iPhone it is a protected file, excluded from backups, until you choose Start over, delete the trip or remove the app.",
+            symbol: "bubble.left.and.bubble.right.fill"
         ),
         TrailMindAboutItem(
             id: "about.data.deviceLocation",
@@ -224,6 +230,12 @@ enum TrailMindAboutContent {
             title: "Delete saved routes",
             detail: "Open Trips and use the menu with the three dots to delete all routes stored by Wanderful on this iPhone. A trip is deleted from the menu on its own page.",
             symbol: "trash.fill"
+        ),
+        TrailMindAboutItem(
+            id: "about.privacyControl.talks",
+            title: "Delete a conversation",
+            detail: "Open the talk with Buddy and choose Start over in the menu with the three dots. A talk about a trip is also deleted with the trip.",
+            symbol: "bubble.left.and.bubble.right.fill"
         ),
         TrailMindAboutItem(
             id: "about.privacyControl.profile",

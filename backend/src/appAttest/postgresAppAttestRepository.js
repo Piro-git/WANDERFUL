@@ -197,6 +197,7 @@ export class PostgresAppAttestRepository extends AppAttestRepository {
   async consumeRouteAccess(input) {
     if (!input.providerEnabled) unavailable();
     const scope = input.scope === "intent" ? "intent" : "route";
+    const allowance = input.allowance === "talk" ? "talk" : scope;
     const outcome = await this.transaction(async (client) => {
       await client.query(
         "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
@@ -244,14 +245,14 @@ export class PostgresAppAttestRepository extends AppAttestRepository {
       }
 
       await consumeRateWindow(client, {
-        scope: `${scope}-installation`,
+        scope: `${allowance}-installation`,
         identityHash: session.installation_id,
         cost: input.cost,
         maximumCost: input.installationMaximumCost,
         windowMs: input.installationWindowMs
       });
       await consumeRateWindow(client, {
-        scope: `${scope}-provider`,
+        scope: `${allowance}-provider`,
         identityHash: "global",
         cost: input.cost,
         maximumCost: input.globalMaximumCost,

@@ -10,6 +10,7 @@ export const PERSONAL_TEST_PATHS = Object.freeze([
   "/api/parse-intent",
   "/api/route",
   "/api/edit-route",
+  "/api/plan-talk",
   "/api/llm-plan-route"
 ]);
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;

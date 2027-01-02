@@ -132,7 +132,7 @@ struct UITestLaunchComposition {
             savedSnapshots = [SavedRouteSnapshot(route: route, savedAt: .now, createdAt: .now)]
         } else { savedSnapshots = [] }
         let savedRoutes = SavedRoutesModel(store: InMemorySavedRouteStore(snapshots: savedSnapshots))
-        let appModel = AppModel(savedRoutes: savedRoutes, outings: OutingsModel(store: MemoryOutingStore()))
+        let appModel = AppModel(savedRoutes: savedRoutes, outings: OutingsModel(store: MemoryOutingStore()), talks: BuddyTalkModel(store: MemoryBuddyTalkStore()))
         let planner = PlannerViewModel(
             intentParsingProvider: UITestIntentParsingProvider(
                 parserSource: researchEnabled ? .remoteAI : .localRuleBased

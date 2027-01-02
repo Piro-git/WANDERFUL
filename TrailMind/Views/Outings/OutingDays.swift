@@ -8,6 +8,7 @@ struct OutingDays: View {
     let onPrepare: (TrailRoute) -> Void
     let onPlan: (Int) -> Void
     let onPlanAll: () -> Void
+    let onTalk: () -> Void
     let onSaved: (Int) -> Void
 
     @Environment(AppModel.self) private var appModel
@@ -28,7 +29,7 @@ struct OutingDays: View {
     var body: some View {
         VStack(spacing: 10) {
             if outing.tours.isEmpty, outing.dayCount > 1 {
-                OutingWholeTrip(outing: outing, words: words, onPlan: onPlanAll)
+                OutingWholeTrip(outing: outing, words: words, onPlan: onPlanAll, onTalk: onTalk)
                 Text(text("Or day by day", "Oder Tag für Tag"))
                     .font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(theme.inkSecondary)

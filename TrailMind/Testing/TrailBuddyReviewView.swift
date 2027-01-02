@@ -50,6 +50,7 @@ struct TrailBuddyReviewView: View {
         switch screen {
         case "saved", "saved-empty": SavedRoutesView()
         case _ where OutingReview.screens.contains(screen): OutingReview(screen: screen)
+        case _ where BuddyTalkReview.screens.contains(screen): BuddyTalkReview(screen: screen)
         case "profile", "about", "privacy", "help": ProfilePreferencesView()
         case "trail-profile":
             HikingProfileEditorView(profile: HikingPreferenceProfileV1()) { _ in true }
