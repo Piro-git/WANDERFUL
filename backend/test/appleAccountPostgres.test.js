@@ -24,7 +24,7 @@ test("real PostgreSQL account role, tables, sessions and deletion", { skip: !url
       CREATE ROLE trailmind_app_owner NOLOGIN;
       CREATE ROLE app_security_runtime_role LOGIN NOINHERIT;
       CREATE ROLE hosted_operator LOGIN CREATEROLE;
-      GRANT trailmind_app_owner TO hosted_operator;
+      GRANT trailmind_app_owner TO hosted_operator WITH INHERIT FALSE, SET TRUE;
       CREATE SCHEMA trailmind_app AUTHORIZATION trailmind_app_owner;
       REVOKE ALL ON SCHEMA trailmind_app FROM PUBLIC;
       GRANT USAGE ON SCHEMA trailmind_app TO app_security_runtime_role;
@@ -33,10 +33,25 @@ test("real PostgreSQL account role, tables, sessions and deletion", { skip: !url
       RESET ROLE;`);
     operator = as("hosted_operator");
     const setup = await sql("../sql/apple-account-runtime-v1.sql");
+    const privileges = await operator.query(`
+      SELECT has_schema_privilege('trailmind_app', 'USAGE') AS direct,
+             pg_has_role('trailmind_app_owner', 'SET') AS can_switch
+    `);
+    assert.deepEqual(privileges.rows, [{ direct: false, can_switch: true }]);
+    async function expectRefusal() {
+      const client = await operator.connect();
+      try { await assert.rejects(() => client.query(setup), /apple_account_schema_gate_failed/); }
+      finally { await client.query("ROLLBACK"); client.release(); }
+    }
+
+    // A partially provisioned schema must be refused even before the login exists.
+    for (const table of ["apple_accounts", "apple_account_sessions"]) {
+      await admin.query(`CREATE TABLE trailmind_app.${table} (id uuid)`);
+      await expectRefusal();
+      await admin.query(`DROP TABLE trailmind_app.${table}`);
+    }
     await operator.query(setup);
-    const again = await operator.connect();
-    try { await assert.rejects(() => again.query(setup), /apple_account_schema_gate_failed/); }
-    finally { await again.query("ROLLBACK"); again.release(); }
+    await expectRefusal();
 
     const role = await admin.query("SELECT rolpassword IS NULL AS unset, rolconnlimit FROM pg_authid WHERE rolname = 'wanderful_account_runtime'");
     assert.deepEqual(role.rows, [{ unset: true, rolconnlimit: 8 }]);

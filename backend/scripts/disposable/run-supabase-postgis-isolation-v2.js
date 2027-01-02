@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url";
 
 const backendRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const repositoryRoot = dirname(backendRoot);
+const publicAccounts = process.argv[2] === "--public-accounts";
+if (process.argv.length !== (publicAccounts ? 3 : 2)) {
+  throw new Error("expected no arguments or --public-accounts");
+}
 const preMigration = join(
   repositoryRoot,
   "docs/operations/staging-v1/database/PHASE_1_PRE_MIGRATION_V2.sql"
@@ -99,20 +103,33 @@ await withCluster("foundation", async (cluster) => {
   run("node", [
     "scripts/disposable/run-authorized-supabase-postgis-v2-migrations.js"
   ], { env: migrationEnvironment });
-  const noOp = run("node", [
-    "scripts/disposable/run-authorized-supabase-postgis-v2-migrations.js"
-  ], {
-    env: {
-      ...migrationEnvironment,
-      TRAILMIND_DISPOSABLE_MIGRATION_PURPOSE: "verify-noop"
-    },
-    capture: true
-  });
-  if (noOp.stdout !== "" || noOp.stderr !== "") {
-    throw new Error("V2 second migration run was not a zero-output no-op");
+  function verifyMigrationReplay() {
+    const noOp = run("node", [
+      "scripts/disposable/run-authorized-supabase-postgis-v2-migrations.js"
+    ], {
+      env: {
+        ...migrationEnvironment,
+        TRAILMIND_DISPOSABLE_MIGRATION_PURPOSE: "verify-noop"
+      },
+      capture: true
+    });
+    if (noOp.stdout !== "" || noOp.stderr !== "") {
+      throw new Error("V2 migration replay was not a zero-output no-op");
+    }
   }
+  verifyMigrationReplay();
 
   executePsqlFile(cluster, postMigration, "postgres");
+  if (publicAccounts) {
+    // The public deployment uses the account role alongside App Attest. The
+    // optional staging importer has a separate, fixed migration identity.
+    executePsqlFile(cluster, join(backendRoot, "sql/apple-account-runtime-v1.sql"), "postgres");
+    verifyMigrationReplay();
+    runNodeTests(cluster, [
+      "test/supabasePostgisIsolationV2PostgresIntegration.test.js"
+    ], { TRAILMIND_DISPOSABLE_PUBLIC_ACCOUNTS: "true" });
+    return;
+  }
   executePsqlFile(cluster, capacityTemporaryWorkspace, "postgres");
   executePsqlFile(cluster, capacityGenerationLifecycle, "postgres");
 
@@ -135,7 +152,9 @@ await withCluster("foundation", async (cluster) => {
   });
 });
 
-process.stdout.write("Supabase PostGIS isolation V2 disposable proof completed.\n");
+process.stdout.write(publicAccounts
+  ? "Disposable public App Attest and Apple account checks completed. Staging imports excluded.\n"
+  : "Supabase PostGIS isolation V2 disposable proof completed.\n");
 
 async function withCluster(label, operation) {
   const root = await mkdtemp(`/private/tmp/trailmind-postgis-isolation-v2.${label}.`);
