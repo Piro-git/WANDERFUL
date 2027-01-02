@@ -76,7 +76,8 @@ feature names. Existing clients keep the original provider.
 hosted map files, see [HIKING_PRODUCTION_V1.md](HIKING_PRODUCTION_V1.md). Runs,
 rides, stroller and wheelchair hikes still use GraphHopper in code
 (`hikingProviders.js`), whose free plan excludes commercial production use. They
-move to openrouteservice or are hidden before the launch (open decision). The
+move to openrouteservice, or are hidden at launch if that is not ready (owner
+decision, 2027-01-02). The
 published privacy pages still name GraphHopper only. They, the consent and the
 review notes must name every service that is switched on before the public backend
 goes live. The offline `--submission` check refuses a hiking service the pages do not
