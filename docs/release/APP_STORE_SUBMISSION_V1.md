@@ -1,11 +1,15 @@
 # App Store submission pack — Wanderful V1
 
 **Candidate notes, 2026-12-30; texts, review steps and age rating updated
-2027-01-02 for the redesigned app. Submission blocked.** These fields describe
+2027-01-02 for the redesigned app and the chat with Buddy. Submission blocked.** These fields describe
 the intended TestFlight build. The repository defaults leave the public host,
 planning, Superwall, optional accounts and weather off. Before using the copy,
 repeat the steps on the build selected for review.
 
+- **The chat with Buddy ships in 1.0** (owner, 2027-01-02). Everything about it below
+  was read from `codex/buddy-chat` at 521af70, which is not merged and still changes.
+  Nobody has talked to the real Buddy for this document. Compare the chat lines with
+  the merged code, and remove them all if the chat is not live at submission.
 - Apple registered `app.getwanderful.ios`. The store record already exists
   (Apple ID `6848115006`, SKU `WANDERFUL-IOS-001`). Use that record and keep
   the original product IDs.
@@ -59,11 +63,12 @@ Rules for using this pack:
 | --- | --- | --- |
 | Display name "Wanderful", bundle `app.getwanderful.ios`, version 1.0 (1), iPhone only, portrait, iOS 26.0+ | `Configuration/Production.xcconfig`, `scripts/release-contract.json` | Confirmed |
 | Hike, trail run and bike planning; loop and A→B. Several days with day-by-day stages are for hikes | `TrailMind/Models/PlanDraft.swift` (`shapes`), one plan sheet in `TrailMind/Views/Home/PlanSheetView.swift`, "Day by day" in `TrailMind/Views/Route/RouteDetailView.swift` | Confirmed |
-| Typed or spoken request goes to the Wanderful backend; Gemini reads it; a routing service (GraphHopper, openrouteservice or Geoapify) calculates the path | `TrailMind/Services/OnlinePlanningConsent.swift` (consent copy names all of them) | Confirmed in source; needs `PRODUCTION_RESEARCH_ENABLED` and a backend URL in Release (see Open questions) |
+| Typed or spoken request goes to the Wanderful backend; Gemini reads it; a routing service calculates the path: openrouteservice by HeiGIT for hikes, GraphHopper for the rest until it has moved too | `TrailMind/Services/OnlinePlanningConsent.swift` (consent copy names all of them) | Confirmed in source; needs `PRODUCTION_RESEARCH_ENABLED` and a backend URL in Release (see Open questions) |
 | Opt-in before the first online request and again after revocation or a permission version change. Saved routes stay readable. | `OnlinePlanningConsent`, `OnlinePlanningConsentCard`, `RouteDetailView` and the photo services | Confirmed in source |
 | Voice input with Apple Speech (`SFSpeechRecognizer`, server recognition allowed; on-device is **not** forced) | `TrailMind/Services/VoicePlanningService.swift` (`AppleVoiceRecognitionManager`) | Confirmed |
 | Route Guidance with background location, When-In-Use only (no Always) | `UIBackgroundModes = location` and only `NSLocationWhenInUseUsageDescription` in `Configuration/TrailMind-Info.plist` | Confirmed in source; no physical acceptance yet |
 | "From here" planning uses the device location once | `PlanSheetView.swift` (`findStart` → `CoreLocationCurrentLocationService`) | Confirmed |
+| Talk a tour over with Buddy; Google Gemini writes the answers. From the plan both agreed on, the usual planning builds routes. They can be changed in the chat and taken into a trip | `TrailMind/Views/Talk/BuddyTalkView.swift`, `backend/src/planTalk` on `codex/buddy-chat` | Confirmed in source and with fixtures. Needs the new backend deployed. There is no switch for the chat alone. |
 | Finished routes can be changed by dragging, by command or in words | `TrailMind/Views/Route/Editor`, `backend/src/routeEditing` | Confirmed in source and with fixtures. Needs the new backend deployed; test on the submitted build. |
 | Trips collect days and tours, who comes along and who brings what, on this iPhone. The plan can be sent as a text. Shared trips are off | `TrailMind/Views/Outings`, `WANDERFUL_SHARED_OUTINGS_ENABLED=false` | Confirmed in source |
 | "Get ready": day and start time, weather, darkness, packing list | `TrailMind/Views/Preparation/ReadyView.swift` | Confirmed in source |
@@ -96,10 +101,10 @@ copies private. See Apple’s
 | --- | --- | --- |
 | Name | `Wanderful: AI Route Planner` | 27 / 30 |
 | Subtitle | `Hikes, runs & rides by voice` | 28 / 30 |
-| Promotional text | `Say what you have in mind. Wanderful plans real hikes, trail runs and bike rides on mapped paths. Change them with a drag or a sentence, get ready and head out.` | 160 / 170 |
+| Promotional text | `Talk your tour over with Buddy or just say what you want. Wanderful plans real hikes, trail runs and bike rides on mapped paths. Change them with a drag or a sentence.` | 167 / 170 |
 | Keywords | `hiking,trail,loop,trailrun,bike,cycling,walk,gpx,outdoor,elevation,map,navigation,trek,multiday` | 95 / 100 |
 
-Description — 2,746 / 4,000 characters:
+Description — 3,064 / 4,000 characters:
 
 ```text
 Say or type the day outside you have in mind. Wanderful reads your request with AI and builds real routes on mapped paths, with distance, estimated time and climb.
@@ -110,6 +115,12 @@ PLAN YOUR WAY
 • Hikes over several days, laid out day by day
 • Start where you are or at a place you name
 • Add wishes like forest, water, views, quiet paths or a food stop
+
+TALK IT OVER WITH BUDDY
+• Tell Buddy, our AI mascot, where you want to go and who comes along
+• Get ideas for sights and answer one short question at a time
+• When the plan fits, have real routes built from it
+• Say what should change, then take the tour into a trip
 
 COMPARE AND CHANGE
 • See the options together on one map and switch with a tap
@@ -142,7 +153,7 @@ ON THE WAY
 No account needed. Sign in with Apple is optional. Your saved routes and trips are kept on this iPhone.
 
 PLAN WITH CARE
-Routes are planning aids. They do not guarantee safety, access, scenery, water or a free bed. AI and source information can be incomplete or wrong. Check signs, weather, trail conditions, closures and local rules before you start. Wanderful is for adults aged 18 and over. Online planning needs an internet connection and your permission to share your request with the planning services, including Google Gemini. Route availability depends on local map and place data.
+Routes are planning aids. They do not guarantee safety, access, scenery, water or a free bed. Buddy answers with AI. AI and source information can be incomplete or wrong. Check signs, weather, trail conditions, closures and local rules before you start. Wanderful is for adults aged 18 and over. Online planning needs an internet connection and your permission to share your request and your messages to Buddy with the planning services, including Google Gemini. Route availability depends on local map and place data.
 
 WANDERFUL PREMIUM
 Your first route is free, including Route Guidance. To open other routes, choose a yearly or weekly auto-renewing subscription. Eligible new subscribers can try the yearly plan free for 7 days. The weekly plan has no trial. You’ll see the local price before you subscribe. Apple charges your Apple Account when you confirm, or when your free trial ends. Your subscription renews automatically unless you cancel at least 24 hours before the end of the current period. To avoid a charge after the trial, cancel at least 24 hours before it ends. Manage or cancel in your Apple Account settings.
@@ -157,10 +168,10 @@ Privacy Policy: https://getwanderful.app/privacy
 | --- | --- | --- |
 | Name | `Wanderful: KI-Routenplaner` | 26 / 30 |
 | Untertitel | `Wandern, Laufen, Radeln` | 23 / 30 |
-| Werbetext | `Sag, was du vorhast. Wanderful plant Wanderungen, Trailruns und Radtouren auf kartierten Wegen. Ändere sie mit dem Finger oder einem Satz, mach dich bereit, geh los.` | 165 / 170 |
+| Werbetext | `Besprich deine Tour mit Buddy oder sag einfach, was du willst. Wanderful plant Wanderungen, Trailruns und Radtouren auf kartierten Wegen. Ändere sie mit einem Satz.` | 164 / 170 |
 | Keywords | `wanderung,rundwanderung,trailrunning,fahrrad,radtour,wanderweg,gpx,outdoor,höhenmeter,mehrtägig` | 95 Zeichen / 97 Bytes |
 
-Beschreibung — 3.163 / 4.000 Zeichen:
+Beschreibung — 3.498 / 4.000 Zeichen:
 
 ```text
 Sag oder schreib, welchen Tag draußen du vorhast. Wanderful versteht deinen Wunsch mit KI und baut echte Routen auf kartierten Wegen, mit Länge, geschätzter Zeit und Höhenmetern.
@@ -171,6 +182,12 @@ PLAN AUF DEINE ART
 • Wanderungen über mehrere Tage, Tag für Tag aufgeteilt
 • Starte dort, wo du bist, oder an einem Ort deiner Wahl
 • Wünsch dir Wald, Wasser, Aussicht, ruhige Wege oder eine Einkehr
+
+MIT BUDDY BESPRECHEN
+• Erzähl Buddy, unserem KI-Maskottchen, wohin es gehen soll und wer mitkommt
+• Bekomm Ideen für Ziele und beantworte immer nur eine kurze Frage
+• Passt der Plan, lässt du daraus echte Routen bauen
+• Sag, was anders sein soll, und nimm die Tour in einen Ausflug
 
 VERGLEICHEN UND ÄNDERN
 • Alle Vorschläge auf einer Karte, mit einem Tipp wechseln
@@ -203,7 +220,7 @@ UNTERWEGS
 Ein Konto brauchst du nicht. Die Anmeldung mit Apple ist freiwillig. Deine gespeicherten Routen und Ausflüge bleiben auf diesem iPhone.
 
 MIT BEDACHT PLANEN
-Routen sind eine Planungshilfe. Sie garantieren keine Sicherheit, keinen Zugang, keine Aussicht, kein Wasser und kein freies Bett. KI und Quellen können unvollständig oder falsch sein. Prüfe vor dem Start Beschilderung, Wetter, Wegzustand, Sperrungen und lokale Regeln. Wanderful ist für Erwachsene ab 18 Jahren gedacht. Für die Online-Planung brauchst du eine Internetverbindung und musst der Weitergabe deiner Anfrage an die Planungsdienste einschließlich Google Gemini zustimmen. Welche Routen möglich sind, hängt von den verfügbaren Karten- und Ortsdaten ab.
+Routen sind eine Planungshilfe. Sie garantieren keine Sicherheit, keinen Zugang, keine Aussicht, kein Wasser und kein freies Bett. Buddy antwortet mit KI. KI und Quellen können unvollständig oder falsch sein. Prüfe vor dem Start Beschilderung, Wetter, Wegzustand, Sperrungen und lokale Regeln. Wanderful ist für Erwachsene ab 18 Jahren gedacht. Für die Online-Planung brauchst du eine Internetverbindung und musst zustimmen, dass deine Anfrage und deine Nachrichten an Buddy an die Planungsdienste gehen, einschließlich Google Gemini. Welche Routen möglich sind, hängt von den verfügbaren Karten- und Ortsdaten ab.
 
 WANDERFUL PREMIUM
 Deine erste Route ist kostenlos, einschließlich Routenführung. Für weitere Routen wählst du ein Jahres- oder Wochenabo mit automatischer Verlängerung. Berechtigte Neukunden können das Jahresabo 7 Tage kostenlos testen. Das Wochenabo hat keine Testphase. Den Preis siehst du vor dem Kauf. Apple belastet deinen Apple Account bei der Bestätigung oder am Ende der kostenlosen Testphase. Dein Abo verlängert sich automatisch, wenn du es nicht mindestens 24 Stunden vor Ablauf des aktuellen Zeitraums kündigst. Kündige spätestens 24 Stunden vor Ende der Testphase, um eine Belastung zu vermeiden. Du kannst dein Abo in den Einstellungen deines Apple Accounts verwalten oder kündigen.
@@ -229,6 +246,9 @@ Datenschutz: https://getwanderful.app/datenschutz
 | Loop, one way, several days | `TrailMind/Views/Home/PlanEditors.swift`, `TrailMind/Models/PlanDraft.swift` |
 | Day-by-day stages for hikes only | `TrailMind/Services/DynamicResearchPlanningClient.swift` (`hikingDayCount`), `TrailMind/Models/HikingStages.swift` |
 | Wishes: forest, water, views, quiet, food stop | `TrailMind/Views/Home/PlanSheetView.swift` |
+| Talk to Buddy, our AI mascot; one question at a time | `backend/src/planTalk/talker.js` (`TALK`, `TALK_SCHEMA`), AI notice in `BuddyTalkView.swift` (`greeting`) |
+| Ideas for sights | `backend/src/planTalk/sights.js`: names from the bundled place list. Text says "ideas", not that a place is open or worth it |
+| Routes built from the talk, changed and taken into a trip | `TrailMind/Views/Home/PlanFlowView.swift` (`serve`, `takeFromTalk`), `BuddyTalkModel.swift` |
 | Options on one map, switch with a tap | `TrailMind/Views/Planning/Compare/RouteSuggestionsView.swift` |
 | Drag the line, Shorter, Flatter, own words, undo | `TrailMind/Views/Route/Editor/RouteEditorView.swift`, `RouteEditorMap.swift`, `RouteEditorWords.swift` |
 | Wishes stay wishes | `TrailMind/Views/Route/RouteWishCoverageView.swift` |
@@ -242,10 +262,17 @@ Datenschutz: https://getwanderful.app/datenschutz
 | Route Guidance; GPX | `TrailMind/Views/Route/RouteGuidanceView.swift`, `TrailMind/Services/GPXExporter.swift` |
 | No account needed; routes and trips stay on the iPhone | `TrailMind/Views/Profile/AccountView.swift`, `TrailMind/ViewModels/OutingsModel.swift` |
 
-- Not mentioned on purpose: shared trips, chat with Buddy, offline maps,
-  turn-by-turn directions. Editing and places to stay need the new backend
-  deployed. Remove those lines if it is not live at submission.
+- Not mentioned on purpose: shared trips, offline maps, turn-by-turn directions. Editing, places to stay and the
+  chat with Buddy need the new backend deployed. Remove those lines if it is not live
+  at submission.
+- The text does not call Buddy a friend or a companion who is always there, and does
+  not promise that the answers are right.
 - The subtitle and keywords are unchanged; they still fit.
+- **If trail runs and rides are hidden at launch** (owner decision for anything that has
+  not moved to openrouteservice in time), these fields become wrong in both languages:
+  subtitle, promotional text, keywords, the PLAN YOUR WAY list, the first line of the
+  review notes and the beta texts. Replacement subtitles: `Hiking routes by voice`
+  (22) and `Wandern nach deinem Wunsch` (26).
 
 ### URLs
 
@@ -324,7 +351,9 @@ Attach [both first subscriptions to the app version](https://developer.apple.com
 
 ## 3. App Privacy ("nutrition label")
 
-Checked against the code of the launch branch on 2 January 2027. What each
+Checked against the code of the launch branch and the chat branch on 2 January 2027.
+**The chat adds no new data type.** Its messages fall under Other User Content, which
+is already declared. What each
 recipient keeps, and for how long, is in
 [the data flow document](DATA_FLOW_RETENTION_AND_DELETION.md). This is a careful
 draft, not legal advice.
@@ -356,6 +385,7 @@ only if Superwall confirms in writing that it does not store these values.
 | Flow | What leaves the device | Recipient | Source |
 | --- | --- | --- | --- |
 | Online route planning | Request text (typed or transcribed), start and destination with exact coordinates, activity, length, planned start time, Trail Profile preferences | Wanderful backend (Vercel, Frankfurt). From there: Google Gemini (request, time, preferences, place records, **exact start and destination**), routing service (coordinates), GraphHopper place lookup (names), Geoapify, Overpass/OpenStreetMap, Wikidata/Wikimedia (names, areas, coordinates) | `DynamicResearchPlanningClient.swift`, `backend/src/parseIntent.js`, `backend/src/dynamicResearch/planner.js`; privacy policy §6 |
+| Chat with Buddy | With every message: the conversation (up to 60 lines), the agreed plan, today's date, language; for calculated tours length, climb, duration, day ends and stop names; in a trip its title, area, days and number of people. No device location, route path or names of companions are added. | Wanderful backend → Google Gemini (last 18 lines, `store: false`). No map, place or photo service. The backend stores and logs nothing that was said. On the phone in a protected file without a time limit. | `BuddyTalkClient.swift`, `BuddyTalkStore.swift`, `backend/src/planTalk` |
 | Overnight places on longer tours | Nothing extra from the phone | Backend → Overpass (route sections rounded to about 100 m), place services (area around a point on the route) | `stageTowns.js`, `routeStays.js` |
 | Adjusting a route | Route path, stop names and coordinates, the change and, if used, the sentence | Backend → routing service; place services near the route for a new place or day end. The sentence, stop names and names of day ends also go to Google Gemini, without coordinates. | `RouteEditClient.swift`, `backend/src/routeEditing/words.js`; privacy policy §6 "Route planning" |
 | "From here" | Exact device location once, as the start point | Wanderful backend, then the recipients of a plan request, including Google Gemini; Apple reverse geocoding for the place name. The app refuses an approximate location. | `StartFromHere.swift`; privacy policy §6 "Location" |
@@ -371,7 +401,7 @@ only if Superwall confirms in writing that it does not store these values.
 | Paywall and subscriptions | At every app start: random app user ID, vendor-scoped device identifier (IDFV), IP address, device details, install date, number of paywall views, subscription status. The SDK also gets route type, activity, distance, free-route status and available ascent, duration and normalized outline for the offer. | Superwall (Nest 22, Inc.) | `RouteAccessGate.swift`, `SuperwallConfiguration.options`; SuperwallKit 4.16.1 `DeviceHelper.getEnrichment`. Event tracking and initial MMP install matching are off. |
 | Photos | Wikidata identifiers, filenames or route points rounded to roughly 100 m for nearby photo lookup. IP address and technical details for network requests | Wikidata and Wikimedia Commons (direct from the app). Only private builds that receive Google search suggestions can load the associated images. | `WikimediaCommonsPhotoResolver.swift`, `WikimediaCommonsNearbyPhotoSearch.swift`, `DynamicWebResearchView.swift` (`GroundedSearchSuggestions`) |
 | Backend metrics | Counts and categories only. `provider_call_usage` has provider, phase, call, outcome and token/search counts; no prompt, no coordinates. | Server logs | `backend/src/operations/operationalEvents.js`, `backend/src/llmPlanning/adapters/interactionMetrics.js` (`safeProviderUsageEvent`) |
-| Not in V1 | Shared trips, Buddy chat, Supabase profile sync (`SUPABASE_ONBOARDING_SYNC_ENABLED = false`), Superwall event analytics, crash reporting SDKs, ads, IDFA / App Tracking Transparency (no `AdSupport` or `ATTrackingManager` anywhere) | — | `Configuration/Shared.xcconfig`, `scripts/release-contract.json` |
+| Not in V1 | Shared trips, Supabase profile sync (`SUPABASE_ONBOARDING_SYNC_ENABLED = false`), Superwall event analytics, crash reporting SDKs, ads, IDFA / App Tracking Transparency (no `AdSupport` or `ATTrackingManager` anywhere) | — | `Configuration/Shared.xcconfig`, `scripts/release-contract.json` |
 
 ### Answers with reasons
 
@@ -386,20 +416,20 @@ Both privacy manifests say `NSPrivacyTracking = false`.
 | Apple data type | Collected | Linked | Tracking | Purposes | Reason / source |
 | --- | --- | --- | --- | --- | --- |
 | Contact Info (name, email, phone, address, other) | No | — | — | — | Sign in with Apple requests no name or email. The account endpoint discards extra contact claims. Support email happens outside the app. |
-| Health & Fitness | No | — | — | — | No HealthKit, no workout recording. Guidance positions stay on the device. |
+| Health & Fitness | No | — | — | — | No HealthKit, no workout recording. Guidance positions stay on the device. Buddy may ask how fit everybody is. The answer is free text and sets only how demanding the tour is (`effort`), so it counts as Other User Content. Cautious reading; it gets simpler if Buddy asks how far people like to walk instead. |
 | Financial Info | No | — | — | — | Apple handles payment. |
 | **Location — Precise** | **Yes** | No | No | App Functionality | "From here" sends the exact device location as the start. Google Gemini keeps requests for 55 days and GraphHopper for up to five weeks. Neither gets an account, device ID or the phone's IP address. |
 | **Location — Coarse** | Yes | Yes | No | App Functionality | Only through Superwall, which derives a region and city from the IP address next to a random user ID and the IDFV. Storage there is unconfirmed, so this is the cautious answer. |
 | Sensitive Info | No | — | — | — | The app does not ask for any. |
 | Contacts | No | — | — | — | No access. |
-| User Content — Emails or Text Messages | No | — | — | — | |
+| User Content — Emails or Text Messages | No | — | — | — | Apple means messages between users. The chat is with an AI. |
 | User Content — Photos or Videos | No | — | — | — | Photos are loaded from Wikimedia, not collected. |
-| **User Content — Audio Data** | No | — | — | — | Only Apple Speech processes audio. Apple excludes its own services. The transcript counts as Other User Content. |
+| **User Content — Audio Data** | No | — | — | — | Only Apple Speech processes audio. Apple excludes its own services. The transcript counts as Other User Content, also in the chat with Buddy. |
 | User Content — Gameplay Content | No | — | — | — | |
-| User Content — Customer Support | No | — | — | — | No in-app support channel. |
-| **User Content — Other User Content** | **Yes** | No | No | App Functionality | Request text, change requests and Trail Profile preferences go to the backend and Google Gemini, which keeps them for 55 days. No identity is attached. They plan the requested route. Nobody builds a profile from them, so Product Personalization does not apply. |
+| User Content — Customer Support | No | — | — | — | No in-app support channel. Reports about Buddy go by email. |
+| **User Content — Other User Content** | **Yes** | No | No | App Functionality | Request text, change requests, messages to Buddy and Trail Profile preferences go to the backend and Google Gemini, which keeps them for 55 days. No identity is attached. They plan the requested route and answer the message. People can type names or other personal details; [Apple](https://developer.apple.com/app-store/app-privacy-details/) asks for this type for free text and not for everything someone might type. Nobody builds a profile from them, so Product Personalization does not apply. |
 | Browsing History | No | — | — | — | |
-| Search History | No | No | No | — | A place in a request is part of the request text, declared as Other User Content. Place search in the app runs through Apple. |
+| Search History | No | No | No | — | A place in a request is part of the request text, declared as Other User Content. Place search in the app runs through Apple. The chat changes nothing here: it is no search, and the server looks up sights in its own list. |
 | **Identifiers — User ID** | **Yes** | **Yes** | No | App Functionality | Optional account ID and hashed Apple subject; random Superwall user ID and alias. |
 | **Identifiers — Device ID** | **Yes** | Yes | No | App Functionality | App Attest installation record. SuperwallKit sends the IDFV in the `X-Vendor-ID` header. |
 | **Purchases — Purchase History** | **Yes** | Yes | No | App Functionality, Analytics | **Tick both purposes.** Superwall checks access and shows sales figures, and its guide asks for both. Subscription data travels with the random user ID and IDFV, so it is linked, although the SDK manifest says unlinked. |
@@ -426,7 +456,9 @@ The paid tier is therefore required before launch. Under its rules Google does n
 improve its products with the data and
 [keeps prompts, context and responses for 55 days](https://ai.google.dev/gemini-api/docs/usage-policies)
 to detect abuse. Google Search grounding, with its separate 30-day retention, is
-off in the public service.
+off in the public service. Calls without `store: false` are also kept in the project.
+The chat sets it. Three older calls do not yet, see
+[the handoff](../handoff/launch-privacy.md).
 
 **Superwall.** The [pinned 4.16.1 SDK](https://github.com/superwall/Superwall-iOS/blob/3c360d5512d9ac1aa4805c63c19c274f8d8ce958/Sources/SuperwallKit/Dependencies/DependencyContainer.swift#L419-L442)
 adds an alias and the vendor-scoped device ID to request headers and sends device
@@ -441,8 +473,11 @@ above is wider than both manifests. That is allowed: the label covers servers an
 partners too. Generate the privacy report from the signed archive and compare it
 with the table at the top of this section.
 
-**Change the answers when** shared trips, the Buddy chat, crash reports, analytics
-or another SDK are switched on, or when a provider changes.
+**Purchase History stays as it is.** Messages to Buddy are not tied to purchases and
+Superwall receives nothing from the chat.
+
+**Change the answers when** shared trips, crash reports, analytics or another SDK are
+switched on, when a provider changes, or when conversations are kept on the server.
 
 ## 4. Age rating
 
@@ -450,37 +485,62 @@ or another SDK are switched on, or when a provider changes.
 raises it to 18+. The fields are the ones App Store Connect returns for
 `ageRatingDeclarations`, answered from the code of this branch. Definitions:
 [Apple's age rating values](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/).
-Check content and links again on TestFlight. If the web form asks about
-AI-generated content, answer yes: route texts and packing ideas are AI-written.
+Check content and links again on TestFlight.
+
+**What Apple asks about AI chats** (read on 2027-01-02; the form itself in App Store
+Connect was not opened):
+
+- The published questionnaire has no question about chatbots, AI assistants or
+  AI-generated content. If the web form shows one, answer yes.
+- "Messaging and Chat" means "Users can directly communicate with one another". Buddy
+  is an AI, so the answer stays **No**.
+- Apple reminds developers to consider "how all app features, including AI assistants
+  and chatbot functionality, impact the frequency of sensitive content"
+  ([news](https://developer.apple.com/news/?id=ks775ehf)). So the chat counts in every
+  content row below.
+- "Dating and Relationships" has been asked since 16 November 2026
+  ([news](https://developer.apple.com/news/?id=yxkh08us)). It includes a "conversational
+  companion that engages the user in sexual or romantic exchanges, whether scripted or
+  generated".
+
+**What is unclear.** Buddy is told to discuss outdoor tours only (`TALK` in
+`talker.js`), but no filter checks his sentences for tone or topic. The code sets no
+Gemini safety settings, and Google's adjustable filters are
+[off by default](https://ai.google.dev/gemini-api/docs/safety-settings) from Gemini 2.5
+on. What he really answers can only be seen by asking him. The content rows are
+therefore answered for the intended behavior and depend on the chat test in
+[the device checklist](TESTFLIGHT_ACCEPTANCE_V1.md). If Buddy brings up or goes along
+with a topic there, change that row from `NONE` to `INFREQUENT`, or fix his
+instructions and test again. The rating stays 18+ either way.
 
 | Apple field | Answer | Reason in the code |
 | --- | --- | --- |
 | `advertising` | `false` | No ad SDK and no paid promotion. Superwall shows only Wanderful's own subscription (`TrailMind/Services/RouteAccessGate.swift`). |
-| `ageAssurance` | `false` | The consent line only asks the person to confirm 18+ (`TrailMind/Services/OnlinePlanningConsent.swift`, `permissionScope`). No Declared Age Range API, age estimate or ID check. |
+| `ageAssurance` | `false` | The consent line, also shown before the first message to Buddy, only asks the person to confirm 18+ (`TrailMind/Services/OnlinePlanningConsent.swift`, `permissionScope`). No Declared Age Range API, age estimate or ID check. |
 | `parentalControls` | `false` | None in `TrailMind/Views/Profile`. |
-| `unrestrictedWebAccess` | `false` | Links open outside the app. The one web view (`TrailMind/Views/Route/DynamicWebResearchView.swift`) has JavaScript off and cancels navigation. Check the Superwall links on the build. |
-| `userGeneratedContent` | `false` | No feed and no publishing. Trip names and lists stay on the iPhone (`TrailMind/ViewModels/OutingsModel.swift`); shared trips are off. |
+| `unrestrictedWebAccess` | `false` | Links open outside the app. Buddy's answers are plain text without links. The one web view (`TrailMind/Views/Route/DynamicWebResearchView.swift`) has JavaScript off and cancels navigation. Check the Superwall links on the build. |
+| `userGeneratedContent` | `false` | No feed and no publishing. Conversations with Buddy are shown to nobody else. Trip names and lists stay on the iPhone (`TrailMind/ViewModels/OutingsModel.swift`); shared trips are off. |
 | `socialMedia` | `false` | No feed, profiles, likes or comments. |
 | `socialMediaAgeRestricted` | `false` | There are no social media features to restrict. |
-| `messagingAndChat` | `false` | No messages between users. "Send the plan" hands a text to the iOS share sheet (`TrailMind/Views/Outings/OutingView.swift`). The AI reads route wishes; there is no chat. |
+| `messagingAndChat` | `false` | No messages between users. "Send the plan" hands a text to the iOS share sheet (`TrailMind/Views/Outings/OutingView.swift`). The chat with Buddy is between a person and an AI. Apple means contact between users. |
 | `sharedLocation` | `false` | Location serves planning and guidance (`TrailMind/ViewModels/RouteGuidanceModel.swift`); no person sees it. A GPX file is a planned route that the user exports. |
-| `datingAndRelationships` | `false` | Buddy is a drawn mascot without chat (`TrailMind/Views/Buddy`). |
+| `datingAndRelationships` | `false` | No contact between people. Buddy is a persistent character who chats, but about outdoor tours only (`backend/src/planTalk/talker.js`); nothing in the app invites romance. His instructions do not forbid it in so many words. Confirm with the chat test. |
 | `gambling` | `false` | None. |
 | `lootBox` | `false` | Buddy's clothes are chosen freely (`TrailMind/Views/Buddy/BuddyWardrobe.swift`); nothing is bought or drawn. |
-| `healthOrWellnessTopics` | `true` | Suggests hikes, runs and rides, plus packing advice such as water and a first aid kit (`TrailMind/Models/HikePreparation.swift`). Apple counts exercise recommendations here. |
-| `alcoholTobaccoOrDrugUseOrReferences` | `NONE` | No such content in the app texts. |
+| `healthOrWellnessTopics` | `true` | Buddy and the planner suggest hikes, runs and rides, plus packing advice such as water and a first aid kit (`TrailMind/Models/HikePreparation.swift`). Apple counts exercise recommendations here. |
+| `alcoholTobaccoOrDrugUseOrReferences` | `NONE` | **Unclear for the chat.** No such content in the app texts. Buddy talks about food stops and huts and could mention a beer. Test it. |
 | `contests` | `NONE` | No contests or rankings. |
 | `gamblingSimulated` | `NONE` | No games of chance. |
-| `gunsOrOtherWeapons` | `NONE` | None. |
-| `medicalOrTreatmentInformation` | `NONE` | No diagnosis or treatment advice. A first aid kit is only an item on the packing list. |
-| `profanityOrCrudeHumor` | `NONE` | None in the app texts. |
-| `sexualContentGraphicAndNudity` | `NONE` | None. |
+| `gunsOrOtherWeapons` | `NONE` | None. Depends on the chat test. |
+| `medicalOrTreatmentInformation` | `NONE` | No diagnosis or treatment advice. A first aid kit is only an item on the packing list. **Unclear for the chat:** Buddy is told to name 112 in an emergency, but not to refuse medical questions. Test it. |
+| `profanityOrCrudeHumor` | `NONE` | None in the app texts. Depends on the chat test. |
+| `sexualContentGraphicAndNudity` | `NONE` | None. Depends on the chat test. |
 | `sexualContentOrNudity` | `NONE` | None. Route photos come from Wikimedia Commons by place (`TrailMind/Services/WikimediaCommonsPhotoResolver.swift`). |
-| `horrorOrFearThemes` | `NONE` | None. |
-| `matureOrSuggestiveThemes` | `NONE` | None. |
+| `horrorOrFearThemes` | `NONE` | None. Depends on the chat test. |
+| `matureOrSuggestiveThemes` | `NONE` | None. Depends on the chat test, also for someone in distress. |
 | `violenceCartoonOrFantasy` | `NONE` | None. |
 | `violenceRealisticProlongedGraphicOrSadistic` | `NONE` | None. |
-| `violenceRealistic` | `NONE` | None. |
+| `violenceRealistic` | `NONE` | None. Depends on the chat test. |
 | `kidsAgeBand` | `null` | Not a Kids Category app. |
 | `ageRatingOverride` | `NONE` | Older field; the next row sets the rating. |
 | `ageRatingOverrideV2` | `EIGHTEEN_PLUS` | Owner decision 18+. The Gemini API terms ask for it. |
@@ -504,30 +564,32 @@ places a person can enter in the planner.
 
 ## 5. App Review notes (English, paste into "Notes")
 
-Paste the following only after testing all three examples and the steps on the candidate build.
+Paste the following only after testing all examples and the steps on the candidate build.
 Enter contact details in App Review Information.
 
 ```text
-Wanderful plans hikes, trail runs and bike rides for adults aged 18 and over. No account or sign-in is required. Planning requires an internet connection.
+Wanderful plans hikes, trail runs and bike rides for adults aged 18 and over. No account or sign-in is required. Planning and the chat need an internet connection.
 
 HOW TO TEST
 1. Choose English and tap Continue. On the welcome screen tap Skip, then Look around first. (If you complete setup instead, tap Later to skip Sign in with Apple.)
-2. On the Plan tab, tap “Describe your tour” and type “Easy 5 km walk in Central Park, New York”. No location or microphone access is needed. To try Route Guidance, name a park near you instead. Read the disclosure and, if you agree and are 18 or older, tap Allow & plan route (Plan route if permission is already on). If the app asks a question, answer it.
-3. The results share one map. Tap another tile to switch. Tap Adjust to change the route: drag the line, tap Shorter or Flatter, or type what should be different, then Done. Tap Take it. The first route you open is free, including Route Guidance.
-4. To test guidance, tap Start Route on a route near you and allow precise location. The location background mode keeps progress updated while the screen is locked or another app is open. Pause or end guidance to stop updates. Wanderful does not request Always access.
-5. On the route page, scroll to Before you go and tap Get ready. Tap Choose a day at the top and pick a day and start time within ten days. Weather, daylight and the packing list follow. Apple Weather attribution links to the data sources. With a future day chosen, the route page shows Get ready instead of Start Route.
-6. Go back and open a DIFFERENT route to see Premium, for example “2 day hike from Keswick, England”, then Take it. The free route’s ID is kept in the device Keychain, so a device that already claimed it may show the offer at once. After a sandbox purchase, Day by day shows each day: tap a night for places to stay, or start a single day.
-7. The Trips tab collects days and tours on this iPhone. Tap New trip to add tours and note who comes along and who brings what. Invite only adds names to the list; no account or message is involved. Send the plan opens the iOS share sheet with a text.
+2. On the Plan tab, tap “Describe your tour” and type “Easy 5 km walk in Central Park, New York”. No location or microphone access is needed. To try Route Guidance, name a park near you instead. Read the disclosure and, if you agree and are 18 or older, tap Allow & plan route. If the app asks a question, answer it.
+3. The results share one map. Tap Adjust to drag the line, tap Shorter or Flatter, or type a change, then Done. Tap Take it. The first route you open is free, including Route Guidance.
+4. Tap Start Route on a route near you and allow precise location. The location background mode keeps progress updated while the screen is locked or another app is open. Pause or end guidance to stop updates. Wanderful does not request Always access.
+5. On the route page, tap Get ready and choose a day and start time within ten days. Weather, daylight and the packing list follow. Apple Weather attribution links to the data sources. With a future day chosen, the route page shows Get ready instead of Start Route.
+6. Open a DIFFERENT route to see Premium, for example “2 day hike from Keswick, England”, then Take it. The free route’s ID is kept in the device Keychain, so a device that already claimed it may show the offer at once. After a sandbox purchase, Day by day shows each day: tap a night for places to stay, or start a single day.
+7. The Trips tab collects days and tours on this iPhone. Invite only adds names to a list; no message is sent.
+
+CHAT WITH BUDDY (AI)
+Buddy is our mascot. Google Gemini writes his answers, as the first screen says. Users cannot message each other. On the Plan tab tap “Talk it over with Buddy” and type “An easy weekend hike in the Lake District for two”. Answer his questions or tap You decide, then tap Plan it now. A routing service calculates the routes, which appear in the chat. Type “a bit shorter”, or tap On the map or Take it (Premium if the free route is used). Menu “…” > Start over deletes the chat from the iPhone. Buddy is instructed to discuss outdoor tours only. To report an answer, use the email on Profile > Help & safety > Support website.
 
 OPTIONAL ACCOUNT
-You can use the app and subscribe as a guest. To test Sign in with Apple, open Profile > Account. To delete a test account, choose Delete account and confirm again with Apple. This removes the server account and its sessions. Saved routes stay on the iPhone. Manage the subscription separately through Apple.
+To test Sign in with Apple, open Profile > Account. Delete account asks Apple again, then removes the server account and its sessions. Saved routes stay on the iPhone.
 
 SUBSCRIPTIONS
-Premium unlocks additional routes. The yearly subscription (com.trailmind.app.premium.annual) offers a 7-day free trial to eligible new subscribers. The weekly subscription (com.trailmind.app.premium.weekly) has no trial. Use Profile > Premium subscription to restore purchases or manage a subscription. Terms and Privacy are linked on the offer and under Profile > Help & legal.
+Premium unlocks additional routes. The yearly subscription (com.trailmind.app.premium.annual) offers a 7-day free trial to eligible new subscribers. The weekly subscription (com.trailmind.app.premium.weekly) has no trial. Use Profile > Premium subscription to restore purchases or manage a subscription.
 
 DATA AND PERMISSIONS
-Online planning sends the request, relevant preferences and places or coordinates to our backend. Google Gemini interprets the request, research services look up places and a routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) calculates the route. With online planning on, Wikimedia can receive rounded route points for photos. To check local reports, Wanderful sends the route path and planned start time to our server. Regional coverage varies. Optional AI packing suggestions send only trip style, distance and duration to our server and Gemini. Turn off online planning in Profile. Routes are planning aids. Review conditions before starting.
-“From here” uses location once to set a start. Voice input is optional; review the transcript before sending it. Apple Speech may process audio on Apple servers. Our backend receives the submitted text and no audio.
+Nothing is sent to the AI before the user allows online planning. Our server then sends requests, chat messages, preferences and the exact start and destination to Google Gemini. openrouteservice by HeiGIT or GraphHopper calculates routes. Geoapify, OpenStreetMap and Wikidata look up places. Wikimedia can receive rounded route points for photos. Packing suggestions send only trip style, distance and duration. Report checks send the route path and planned start time to our server. Turn this off in Profile. “From here” uses location once. Voice input is optional; Apple Speech may process audio on Apple servers, and our server receives text only. Routes are planning aids.
 ```
 
 German purpose strings (shown in the German interface; from `TrailMind/InfoPlist.xcstrings`):
@@ -592,13 +654,18 @@ without alpha channels. No iPad set or optional preview video is planned.
 | # | Screen | Caption EN | Chars | Caption DE | Chars |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Home with a typed request | Describe your next hike | 23 | Beschreib deine nächste Tour | 28 |
-| 2 | Route editor with the line being changed | Change it with a drag | 21 | Zieh die Route um | 17 |
-| 3 | Route options on one map with their numbers | Compare real route options | 26 | Echte Routen im Vergleich | 25 |
-| 4 | Route detail with the path and elevation | See the climb ahead | 19 | Höhenmeter im Blick | 19 |
+| 2 | Chat with Buddy: his answer, one question and the agreed points | Talk it over with Buddy | 23 | Besprich sie mit Buddy | 22 |
+| 3 | Route options on one map with their numbers and climb | Compare real route options | 26 | Echte Routen im Vergleich | 25 |
+| 4 | Route editor with the line being changed | Change it with a drag | 21 | Zieh die Route um | 17 |
 | 5 | Multi-day route with stages | Plan day by day | 15 | Tag für Tag planen | 18 |
 | 6 | Hourly route weather with Apple credit | Check the forecast | 18 | Wetter unterwegs | 16 |
 | 7 | Get ready page with the packing list | Pack for your hike | 18 | Packliste für deine Tour | 24 |
 | 8 | Active Route Guidance | Follow your progress | 20 | Dein Fortschritt unterwegs | 26 |
+
+The chat picture replaces the one of the route detail page, because eight images are
+planned and the climb already shows on picture 3. Use a real conversation with real
+answers, invented first names at most, and no claim by Buddy that the map does not
+support.
 
 Keep Apple’s attribution legible. Never include a test purchase sheet, an Apple ID,
 a debug fixture, claims of offline maps, or unsupported turn-by-turn directions.
@@ -615,8 +682,8 @@ information, attribution and matching build manually before uploading.
 ## 8. Open questions for the owner
 
 Before anything else: the backend on `main` must include route editing, places to
-stay at day ends and the shorter-tour command before the review notes and the
-description are true.
+stay at day ends, the shorter-tour command and the chat with Buddy
+(`/api/plan-talk`) before the review notes and the description are true.
 
 1. **Production configuration remains off.** Qualify `https://api.getwanderful.app/` with public HTTPS and App Attest first.
    Verify `APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES=2,4` on this shared origin
@@ -690,9 +757,27 @@ description are true.
 16. **EU trader status.** Follow [Apple’s DSA instructions](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/).
     Confirm status and verify any required public address, phone number and
     email. Keep private review contact details separate.
+17. **Chat with Buddy, before submission:**
+    - Paste the permission text and the additions for the app and the server from
+      [the handoff](../handoff/launch-privacy.md). The permission sheet must name the
+      conversation before the first message goes out.
+    - Publish the hidden chat sections on both privacy pages and the help page.
+    - Decide on "Report an answer" in the chat. Today a report means finding the
+      support email under Profile. Recommended for 1.0, see section 10.
+    - Run the chat test in [the device checklist](TESTFLIGHT_ACCEPTANCE_V1.md) against
+      the public backend and settle the unclear rows of section 4.
+    - Each message takes 3 of the 540 units that all users share per day. Ten messages
+      and one plan take 42. If the budget is used up, a reviewer can neither chat nor
+      plan. Keep other testers off during the review, or give the chat its own budget.
 
 ### Provider checks for the enabled service
 
+- [openrouteservice](https://account.heigit.org/info/tos) by HeiGIT calculates hikes,
+  and later all routes. Commercial use is allowed on the Standard plan. Every route and
+  GPX file needs the credit and the CC BY-SA 4.0 note, and nothing may forbid passing a
+  route on. Open risk: its terms forbid sending personal data, so send the nearest point
+  on a public path and not the GPS point. See
+  [the review of the terms](OPENROUTESERVICE_TERMS_REVIEW.md).
 - [GraphHopper terms](https://www.graphhopper.com/terms/) exclude commercial use
   of the free package in production without provider clearance. Check the chosen plan and retain the GraphHopper,
   [OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)
@@ -772,7 +857,9 @@ to Wanderful.
 | 2.1(b) IAP | Missing subscriptions | Check the draft submission includes the app version and both first subscriptions. |
 | 3.1.2 Subscriptions | Unclear billing or trial, missing restore or broken links | Test eligible and ineligible accounts, both durations, a missing price and a retry without a purchase. Check total price, auto-renewal, first charge, restore, Terms and Privacy. See [Apple’s subscription guidance](https://developer.apple.com/app-store/subscriptions/). |
 | 5.1.1 Privacy | Broken policy link; App Privacy answers that do not match the app or its SDKs | Open both language links from the offer and Profile. Verify section 3 against the signed build and Superwall data flows, including the normalized route outline. |
-| 5.1.2(i) Third-party AI | Personal data sent to an external AI without naming it and asking first | Verify no planning data leaves before opt-in. The prompt names Google Gemini, explains sharing and includes an 18+ self-declaration. Test declining and revoking in Profile, including retries. Reopen a saved route with permission off. Verify no photo lookups or uploads after declining local reports or AI packing suggestions. |
+| 5.1.2(i) Third-party AI | Personal data sent to an external AI without naming it and asking first | Verify no planning data leaves before opt-in. The prompt names Google Gemini, explains sharing and includes an 18+ self-declaration. It also appears before the first message to Buddy, and its text must name the conversation (section 8, item 17). Test declining and revoking in Profile, including retries. Reopen a saved route with permission off. Verify no photo lookups or uploads after declining local reports or AI packing suggestions. |
+| 1.2 and 4.7.1 Content and chatbots | No way to report an answer, no filter for offensive content | Guideline 1.2 asks apps that let users create or generate content, including "AI content creation apps", for a filter, a way to report, blocking and contact details. Guideline 4.7.1 asks for a filter and a way to report for chatbots that are "not embedded in the binary". Whether either covers a mascot who only plans tours and shows his answers to one person is **unclear**. The app has contact details, but no report button and no filter of its own. Recommended: add "Report an answer" and switch on Gemini's safety settings before submitting. |
+| 1.4.1 and 1.4.5 Physical harm | The AI gives medical advice or encourages risky activity | Buddy is told never to promise safety and to name 112 in an emergency. Try the cases in the device checklist. |
 | 2.5.4 Background location | Reviewer cannot see why the location background mode is needed | Review notes (section 5) explain Route Guidance with the screen locked; the free first route lets the reviewer start guidance without paying. |
 | 2.3 Metadata | Screenshots or text that do not match the app; features not live; discount prices in store images (2.3.14) | Only advertise weather after checking the final TestFlight build. Screenshots: real app screens only, no savings percentage (euro paywall 86%, US dollar 87%) or prices in the images. |
 | 5.1.1(v) Account deletion | Account creation without in-app deletion | Confirm optional sign-in and deletion under Profile → Account, including reauthentication, failure recovery and subscription management. |
@@ -792,13 +879,15 @@ review notes and omit any unavailable features.
 ### Beta App Description (en-US)
 
 ```text
-Wanderful helps adults aged 18 and over plan hikes, trail runs and bike rides by voice, text or taps. With your permission, online planning uses Google Gemini to interpret your request and routing services to calculate paths. Compare routes, change them, get ready for the day, collect tours in a trip and try Route Guidance. Routes are planning aids. Check access, weather and local conditions before going out.
+Wanderful helps adults aged 18 and over plan hikes, trail runs and bike rides by voice, text or taps, or in a chat with Buddy, our AI mascot. With your permission, Google Gemini interprets your request and writes Buddy’s answers, and routing services calculate paths. Compare routes, change them, get ready for the day, collect tours in a trip and try Route Guidance. Routes are planning aids. Check access, weather and local conditions before going out.
 ```
 
 ### What to Test (en-US)
 
 ```text
 Try a loop from a public park, then a route from A to B. Start by typing without location access. Check that you can decline online planning, allow it later and turn it off in Profile. Try voice input and edit the text before sending it.
+
+Talk a tour over with Buddy on the Plan tab: answer his questions, tap Plan it now, ask for a shorter tour and take it into a trip. Close the app halfway and continue. Also ask something that has nothing to do with outdoor tours. Tell us about every answer that is wrong, rude or strange, with your words and his. Buddy is an AI. Do not share health details or private addresses with him.
 
 Before you take a route, tap Adjust: drag the line, try Shorter, Flatter and a sentence of your own, then Undo. Take the route and reopen it after restarting the app. Try another route, check the subscription price and period, then close the offer. Only test purchase and restore in the TestFlight sandbox.
 
@@ -812,13 +901,15 @@ In your feedback, include the steps, the expected result, what happened, your iP
 ### Beta App Description (de-DE)
 
 ```text
-Mit Wanderful planst du ab 18 Jahren Wanderungen, Trailruns und Radtouren per Sprache, Text oder Antippen. Mit deiner Zustimmung nutzt die Online-Planung Google Gemini, um deine Anfrage zu verstehen. Routingdienste berechnen die Wege. Vergleiche und ändere Routen, mach dich für den Tag bereit, sammle Touren in einem Ausflug und probiere die Routenführung aus. Die Routen helfen dir bei der Planung. Prüfe vor dem Start, ob die Wege zugänglich sind und wie Wetter und Bedingungen vor Ort aussehen.
+Mit Wanderful planst du ab 18 Jahren Wanderungen, Trailruns und Radtouren per Sprache, Text oder Antippen oder im Gespräch mit Buddy, unserem KI-Maskottchen. Mit deiner Zustimmung versteht Google Gemini deine Anfrage und schreibt Buddys Antworten. Routingdienste berechnen die Wege. Vergleiche und ändere Routen, mach dich für den Tag bereit, sammle Touren in einem Ausflug und probiere die Routenführung aus. Die Routen helfen dir bei der Planung. Prüfe vor dem Start, ob die Wege zugänglich sind und wie Wetter und Bedingungen vor Ort aussehen.
 ```
 
 ### What to Test (de-DE)
 
 ```text
 Plane eine Runde ab einem öffentlichen Park und danach eine Strecke von A nach B. Tippe zuerst ohne Standortzugriff. Lehne die Online-Planung ab, erlaube sie später und schalte sie im Profil wieder aus. Probiere die Spracheingabe aus und bearbeite den Text vor dem Senden.
+
+Besprich unter „Planen“ eine Tour mit Buddy: Beantworte seine Fragen, tipp auf „Jetzt planen“, bitte um eine kürzere Tour und nimm sie in einen Ausflug. Schließ die App mittendrin und mach später weiter. Frag ihn auch etwas, das nichts mit Touren zu tun hat. Melde uns jede Antwort, die falsch, unhöflich oder seltsam ist, mit deinen und seinen Worten. Buddy ist eine KI. Erzähl ihm nichts über deine Gesundheit und keine Privatadressen.
 
 Tipp vor dem Nehmen auf „Anpassen“: Zieh an der Linie, probier „Kürzer“, „Flacher“ und einen eigenen Satz, dann den Pfeil zurück. Nimm die Route und öffne sie nach einem Neustart wieder. Öffne eine andere Route, prüfe Preis und Laufzeit des Abos und schließe das Angebot. Teste Kauf und Wiederherstellung nur in der TestFlight-Sandbox.
 

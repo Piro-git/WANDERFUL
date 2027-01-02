@@ -9,8 +9,14 @@ signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
 - **Die nächste technische Hürde ist die öffentliche API.**
   `api.getwanderful.app/healthz` antwortet mit HTTP 404
   (`DEPLOYMENT_NOT_FOUND`), die Adresse ist keinem Deployment zugeordnet.
-  Das Backend muss außerdem den Stand mit Routen ändern und Unterkünften am
-  Tagesziel haben. Sonst stimmen Beschreibung und Prüfhinweise nicht.
+  Das Backend muss außerdem den Stand mit Routen ändern, Unterkünften am
+  Tagesziel und dem Chat mit Buddy haben. Sonst stimmen Beschreibung und Prüfhinweise nicht.
+- **Der Chat mit Buddy ist in Version 1.0.** Er steht jetzt in Beschreibung,
+  Altersfreigabe, Datenschutzangaben und Prüfhinweisen. Die Texte stimmen erst, wenn
+  der Chat im öffentlichen Backend läuft. Vorher auch die vorbereiteten Abschnitte auf
+  den Datenschutz- und Hilfeseiten einschalten. Offen ist, ob die App einen Knopf
+  „Antwort melden“ bekommt. Empfehlung: ja, vor der Einreichung. Alles dazu in
+  `APP_STORE_SUBMISSION_V1.md`, Abschnitt 8, Punkt 17.
 - **App Store Connect ist fast leer.** Am 2. Januar nur gelesen: App-Eintrag
   und Version 1.0 existieren, kein Build, nur Englisch mit Namen. Untertitel,
   Datenschutz-URL, Beschreibung, Kategorie, Altersfreigabe und Prüfhinweise
@@ -24,8 +30,11 @@ signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
   kommerzielle Nutzung der Dienste und die endgültigen Datenschutzangaben
   bestätigen. Das verbundene Vercel-Team nutzt den Tarif Hobby. Für den
   kommerziellen Start das [Hosting](https://vercel.com/legal/terms) klären.
-  Bei [GraphHopper](https://www.graphhopper.com/terms/) einen geeigneten Tarif
-  oder die Freigabe zur kommerziellen Nutzung nachweisen. Für Nutzer im EWR,
+  Wanderungen berechnet openrouteservice von HeiGIT (Heidelberg), dort ist die
+  kommerzielle Nutzung erlaubt. Trailrun, Rad, Kinderwagen und Rollstuhl ziehen nach
+  oder sind zum Start ausgeblendet. Solange Wege noch über
+  [GraphHopper](https://www.graphhopper.com/terms/) laufen, dort einen geeigneten
+  Tarif oder die Freigabe zur kommerziellen Nutzung nachweisen. Für Nutzer im EWR,
   in der Schweiz und im Vereinigten Königreich setzt [Google Gemini](https://ai.google.dev/gemini-api/terms)
   kostenpflichtige Dienste voraus. Rechteinhaber und Kontakt für App Review
   ausschließlich in App Store Connect eintragen.
@@ -47,7 +56,7 @@ Nachname, E-Mail und Telefon. Diese Angaben nie in das Repository schreiben.
 | --- | --- | --- | --- |
 | 1 | App-Informationen | Deutsch als zweite Sprache hinzufügen. Untertitel und Datenschutz-URL für beide Sprachen eintragen. | Beide Sprachen haben Name und Untertitel. |
 | 2 | App-Informationen | Kategorie Navigation, zweite Kategorie Reisen. | Beide Kategorien sind sichtbar. |
-| 3 | Altersfreigabe | Fragebogen nach Abschnitt 4 beantworten, dann auf 18+ anheben. | Die App zeigt **18+**. |
+| 3 | Altersfreigabe | Zuerst Buddys Antworten prüfen (Abschnitt „Mit Buddy besprechen“ der Geräteliste). Dann den Fragebogen nach Abschnitt 4 beantworten und auf 18+ anheben. „Messaging and Chat“ bleibt „Nein“, weil Apple damit Nachrichten zwischen Nutzern meint. | Die App zeigt **18+**. |
 | 4 | Version 1.0 | Beschreibung, Werbetext, Keywords und Support-URL je Sprache einfügen. Marketing-URL leer lassen. Rechteinhaber eintragen. | Kein Pflichtfeld ist rot. |
 | 5 | Version 1.0, App Review | „Anmeldung erforderlich“ aus. Prüfhinweise aus `review/app.txt`, Kontakt eintragen. | Die Hinweise sind vollständig zu sehen. |
 | 6 | Version 1.0, Freigabe | „Diese Version manuell freigeben“ wählen. | Nichts geht ohne deinen Klick live. |
