@@ -182,7 +182,7 @@ final class RouteEditingTests: XCTestCase {
             XCTAssertEqual($0 as? RouteEditKept, RouteEditKept(refusal: .placeNotFound, detail: "Waldsee"))
         }
         for refusal in ["no_better_way", "woods_unknown", "words_unavailable", "not_understood", "stop_not_found", "place_not_found", "place_unclear",
-                        "place_too_far", "already_there", "too_many_points", "no_way_there", "no_connection", "point_off_paths", "day_order", "no_other_day_end"] {
+                        "place_too_far", "already_there", "too_many_points", "no_way_there", "no_connection", "point_off_paths", "day_order", "no_other_day_end", "no_fewer_days"] {
             let value = try XCTUnwrap(RouteEditRefusal(rawValue: refusal))
             for language in AppLanguage.allCases {
                 XCTAssertFalse(RouteEditorWords(language: language).refusal(value, detail: nil, command: nil).isEmpty)
@@ -265,13 +265,66 @@ final class RouteEditingTests: XCTestCase {
         let contract = try contract("route-edit-days-contract"), route = try trek()
         var answer = try XCTUnwrap(JSONSerialization.jsonObject(with: contract.answer) as? [String: Any])
         answer["stageTowns"] = nil
-        func read() throws -> TrailRoute {
-            try BackendRouteEditClient.read(JSONSerialization.data(withJSONObject: answer), original: route, sent: RouteEditDraft.points(of: route), now: .now).route
+        func read(_ change: RouteEditChange? = nil) throws -> TrailRoute {
+            try BackendRouteEditClient.read(JSONSerialization.data(withJSONObject: answer), original: route, sent: RouteEditDraft.points(of: route), change: change, now: .now).route
         }
         XCTAssertEqual(HikingStage.of(try read()).map(\.town?.name), [nil, "Waldheim", nil])
-        // A tour must not lose a day on the way.
+        // A tour must not lose a day on the way, only when somebody asked for that.
         answer["points"] = (answer["points"] as? [[String: Any]])?.filter { $0["id"] as? String != "night-2" }
         XCTAssertThrowsError(try read())
+        XCTAssertThrowsError(try read(.command(.shorter)))
+        for change in [RouteEditChange.command(.fewerDays), .words("ein Tag weniger")] {
+            let shorter = try read(change)
+            XCTAssertEqual(shorter.hikingDayCount, 2)
+            XCTAssertEqual(HikingStage.of(shorter).count, 2)
+        }
+        answer["points"] = (answer["points"] as? [[String: Any]])?.filter { $0["kind"] as? String != "night" }
+        XCTAssertEqual(try read(.command(.fewerDays)).hikingDayCount, 3, "Without any night the planned days stay and are split evenly.")
+    }
+
+    /// A tour that takes one day less ends somewhere else, and the answer says where.
+    func testATourWithOneDayLessSaysWhereItEnds() async throws {
+        let route = try XCTUnwrap(ReviewRoutes.oneWay(days: 3))
+        let model = RouteEditorModel(route: route, client: RouteEditFixture(delay: .zero), language: .german, isAllowed: { true })
+        model.command(.fewerDays)
+        await finished(model)
+        XCTAssertEqual(model.stages.count, 2)
+        XCTAssertEqual(model.points.last?.name, "Hohnstein")
+        let remark = try XCTUnwrap(model.remark), copy = RouteLocalizedCopy(route: model.route, language: .german)
+        XCTAssertEqual(RouteEditorWords(language: .german).speech(remark, before: model.previous, after: model.step).title,
+                       "Jetzt 2 Tage und \(copy.distance), Ende in Hohnstein.")
+        model.undo()
+        XCTAssertEqual(model.stages.count, 3)
+        XCTAssertEqual(model.points.last?.name, "Schmilka")
+    }
+
+    func testMinusAndPlusMoveTheEndOfADayAndSaySo() throws {
+        let route = try XCTUnwrap(ReviewRoutes.oneWay(days: 3))
+        let model = RouteEditorModel(route: route, client: nil, language: .german, isAllowed: { true })
+        let words = RouteEditorWords(language: .german), before = model.stages
+        model.makeDay(1, longer: true)
+        XCTAssertEqual(model.stages.map(\.town?.name), ["Porschdorf", "Hohnstein", nil])
+        XCTAssertEqual(words.speech(try XCTUnwrap(model.remark), before: model.previous, after: model.step).title,
+                       "Tag 1 endet jetzt in Porschdorf, nach \(words.length(model.stages[0].kilometers)).")
+        model.makeDay(1, longer: false)
+        XCTAssertEqual(model.stages.map(\.range), before.map(\.range), "One step back is the way it was.")
+        XCTAssertTrue(model.canUndo)
+        let count = model.steps.count
+        model.makeDay(7, longer: true)
+        XCTAssertEqual(model.steps.count, count, "A day that does not exist changes nothing.")
+    }
+
+    func testTheAnswerNamesTheNumberThatChanged() async throws {
+        let route = try loop(), words = RouteEditorWords(language: .german)
+        let model = RouteEditorModel(route: route, client: RouteEditFixture(delay: .zero), language: .german, isAllowed: { true })
+        model.command(.shorter)
+        await finished(model)
+        let speech = words.speech(try XCTUnwrap(model.remark), before: model.previous, after: model.step)
+        XCTAssertEqual(speech.title, "Jetzt \(RouteLocalizedCopy(route: model.route, language: .german).distance) statt 14 km.")
+        XCTAssertEqual(speech.detail, "Dafür ohne Alte Burg.")
+        model.command(.reverse)
+        await finished(model)
+        XCTAssertEqual(words.speech(try XCTUnwrap(model.remark), before: model.previous, after: model.step).title, "Jetzt andersherum.")
     }
 
     // MARK: The editor
@@ -290,7 +343,7 @@ final class RouteEditingTests: XCTestCase {
         model.command(.shorter)
         XCTAssertTrue(model.isWorking)
         await finished(model)
-        XCTAssertEqual(model.remark?.kind, .done(lost: ["Alte Burg"], gained: []))
+        XCTAssertEqual(model.remark?.kind, .done(.shorter, lost: ["Alte Burg"], gained: []))
         XCTAssertTrue(model.hasChanges && model.canUndo && !model.canRedo)
         model.undo()
         XCTAssertEqual(model.route, route)

@@ -71,7 +71,8 @@ struct TrailBuddyReviewView: View {
         case "plan-sentence", "plan-words", "plan-words-read", "plan-place", "plan-date", "plan-region", "plan-finish", "plan-here": PlanSheetReview(screen: screen)
         case "wait": WaitReview()
         case "flow-question", "flow-loop": PlanFlowReview(prompt: screen == "flow-loop" ? "15 km Rundwanderung ab Ilsenburg" : "12 km loop")
-        case "compare", "compare-open", "compare-trip", "compare-trip-open": CompareReview(isOpen: screen.hasSuffix("open"), isTrip: screen.contains("trip"))
+        case "compare", "compare-open", "compare-trip", "compare-trip-open", "compare-trips":
+            CompareReview(isOpen: screen.hasSuffix("open"), isTrip: screen.contains("trip"), hasDetour: screen == "compare-trips")
         case "editor", "editor-changed", "editor-refused", "editor-working", "editor-trip", "editor-trip-night": EditorReview(screen: screen)
         case "editor-list", "editor-list-trip":
             if let route = screen.hasSuffix("trip") ? ReviewRoutes.oneWay(days: 3) : ReviewRoutes.routes.first {
@@ -178,6 +179,7 @@ private struct PlanFlowReview: View {
 private struct CompareReview: View {
     let isOpen: Bool
     var isTrip = false
+    var hasDetour = false
     @State private var opened: OpenedRouteSuggestion?
     @State private var changed: TrailRoute?
     var body: some View {
@@ -191,7 +193,8 @@ private struct CompareReview: View {
     }
 
     private var trip: [RouteSuggestion] {
-        (changed ?? ReviewRoutes.oneWay(days: 3)).map { [RouteSuggestion(id: $0.id, route: $0, explanation: "")] } ?? []
+        [changed ?? ReviewRoutes.oneWay(days: 3), hasDetour ? ReviewRoutes.oneWay(days: 3, detour: true) : nil].compactMap(\.self)
+            .enumerated().map { RouteSuggestion(id: UUID(uuidString: "77777777-7777-4777-8777-77777777771\($0.offset)")!, route: $0.element, explanation: "") }
     }
 }
 

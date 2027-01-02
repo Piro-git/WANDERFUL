@@ -450,110 +450,27 @@ actor RouteCardStopPhotoService {
     }
 }
 
-struct RouteSuggestionCardRow: View {
-    @Environment(TrailTheme.self) private var theme
-    @Environment(AppLanguageController.self) private var languageController
+/// The photos along one route, with the source of each and the map as the last page.
+struct RoutePhotos: View {
+    let route: TrailRoute
+    let photos: [RouteCardGalleryPhoto]
+    var height: CGFloat = 250
+    @State private var page: Int?
+    @State private var source: RouteCardGalleryPhoto?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let suggestion: RouteSuggestion
-    let researchPresentation: ResearchRoutePresentation?
-    private let photoService: RouteCardStopPhotoService
-    private let mediaHeight: CGFloat
-    /// When set, the card asks the caller to open the route (through the paywall gate)
-    /// instead of pushing the detail view itself.
-    private let onOpen: ((RouteSuggestion) -> Void)?
-    private let identifierPrefix: String
-    @State private var gallery: [RouteCardGalleryPhoto] = []
-    @State private var galleryRoute: TrailRoute?
-    @State private var galleryPage: Int?
-    @State private var selectedSource: RouteCardGalleryPhoto?
-
-    init(suggestion: RouteSuggestion, researchPresentation: ResearchRoutePresentation?,
-         photoService: RouteCardStopPhotoService = .shared,
-         onOpen: ((RouteSuggestion) -> Void)? = nil, mediaHeight: CGFloat = 250, identifierPrefix: String = "route.open.") {
-        self.suggestion = suggestion
-        self.researchPresentation = researchPresentation
-        self.photoService = photoService
-        self.onOpen = onOpen
-        self.mediaHeight = mediaHeight
-        self.identifierPrefix = identifierPrefix
-    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            RouteCardPhotoPager(
-                route: suggestion.route, gallery: gallery, page: $galleryPage,
-                comparisonLabel: suggestion.explanation,
-                sourceIdentifier: "route.card.photoSource.\(suggestion.route.id.uuidString)",
-                onSource: { selectedSource = $0 }, height: mediaHeight
-            )
-            Group {
-                if let onOpen {
-                    Button { onOpen(suggestion) } label: { card }
-                } else {
-                    NavigationLink {
-                        RouteDetailView(route: suggestion.route, researchPresentation: researchPresentation,
-                                        photoService: photoService)
-                    } label: { card }
-                }
+        RouteCardPhotoPager(route: route, gallery: photos, page: $page, sourceIdentifier: "route.card.photoSource.\(route.id.uuidString)",
+                            onSource: { source = $0 }, height: height, showsComparison: false)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            // Photos arrive one after the other. The one in view stays.
+            .onChange(of: photos.map(\.id)) { old, new in
+                if let index = page, old.indices.contains(index) { page = new.firstIndex(of: old[index]) ?? index }
+                else if page == old.count { page = new.count }
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier(identifierPrefix + suggestion.route.id.uuidString)
-        }
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: theme.cardShadow, radius: 16, y: 6)
-        .task(id: suggestion.route) {
-            let route = suggestion.route
-            if galleryRoute != route {
-                gallery = []
-                galleryPage = nil
-                galleryRoute = route
+            .sheet(item: $source) { item in
+                CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
+                    .environment(\.dynamicTypeSize, dynamicTypeSize)
             }
-            await photoService.loadGalleryUpdates(stops: RouteCardPhotoEligibility.stops(on: route), path: route.path) { loaded in
-                guard !Task.isCancelled else { return }
-                let selectedID = galleryPage.flatMap { gallery.indices.contains($0) ? gallery[$0].id : nil }
-                let merged = RouteCardGalleryPhoto.mergingVisible(gallery, with: loaded, selectedID: selectedID)
-                galleryPage = RouteCardGalleryPhoto.remappedPage(galleryPage, from: gallery, to: merged)
-                gallery = merged
-            }
-        }
-        .sheet(item: $selectedSource) { item in
-            CommonsPhotoSourceView(photo: item.photo, placeName: item.placeName, isNearRoute: item.placeName == nil)
-                .environment(\.dynamicTypeSize, dynamicTypeSize)
-        }
     }
-
-    private var card: some View {
-        RouteCardSummary(route: suggestion.route)
-            .padding(18)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilitySummary)
-        .accessibilityHint(isGerman ? "Öffnet die Routendetails." : "Opens this route’s details.")
-    }
-
-    /// Includes the first named stop photo in the route-opening accessibility summary.
-    private var firstStopPhoto: RouteCardStopPhoto? {
-        gallery.lazy.compactMap { item in
-            item.placeName.map { RouteCardStopPhoto(stopName: $0, photo: item.photo, image: item.image) }
-        }.first
-    }
-
-    private var accessibilitySummary: String {
-        let base = RouteComparisonAccessibilitySummary(
-            route: suggestion.route,
-            comparisonLabel: suggestion.explanation,
-            researchPresentation: researchPresentation,
-            language: languageController.language
-        ).label
-        var parts = [base]
-        if let stop = firstStopPhoto {
-            parts.append((isGerman ? "Foto eines Routenstopps: " : "Photo of a route stop: ") + stop.stopName)
-        }
-        if !dynamicTypeSize.isAccessibilitySize, gallery.count > 1 {
-            parts.append(isGerman ? "\(gallery.count) Fotos zum Durchblättern" : "\(gallery.count) photos to browse")
-        }
-        return parts.joined(separator: ". ")
-    }
-
-    private var isGerman: Bool { languageController.language == .german }
 }

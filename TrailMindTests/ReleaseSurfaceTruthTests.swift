@@ -374,21 +374,22 @@ final class ReleaseSurfaceTruthTests: XCTestCase {
         XCTAssertTrue(store.products.isEmpty)
     }
 
+    /// One button opens the chosen route, and it says everything that sets the route apart.
     func testRouteSuggestionsExposeOneCompleteOuterAccessibilityAction() throws {
         let repositoryURL = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
         let source = try String(
             contentsOf: repositoryURL.appendingPathComponent(
-                "TrailMind/Views/Route/RouteCardStopPhoto.swift"
+                "TrailMind/Views/Planning/Compare/RouteSuggestionsView.swift"
             ),
             encoding: .utf8
         )
 
         XCTAssertTrue(source.contains("RouteComparisonAccessibilitySummary("))
-        XCTAssertTrue(source.contains(".accessibilityElement(children: .ignore)"))
-        XCTAssertTrue(source.contains(".accessibilityLabel(accessibilitySummary)"))
-        XCTAssertTrue(source.contains(".accessibilityHint(isGerman ?"))
+        XCTAssertTrue(source.contains("+ summary.label)"))
+        XCTAssertTrue(source.contains(".accessibilityHint(summary.hint)"))
+        XCTAssertEqual(source.components(separatedBy: "\"route.open.").count, 2)
         XCTAssertFalse(source.contains(".accessibilityLabel(\"Open "))
     }
 

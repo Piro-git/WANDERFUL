@@ -7,10 +7,10 @@ final class ResearchRouteVariantsUITests: XCTestCase {
     @MainActor func testGermanDarkVariantOpensOwnDetail() { check(language: "de", appearance: "dark") }
     @MainActor func testLargestGermanTextVariantDisclosureReflows() { check(language: "de", appearance: "dark", largest: true) }
 
-    @MainActor func testWebOutageShowsRoutedSuggestionsAndDetailInBothLanguages() {
+    @MainActor func testARouteWithoutAWebCheckSaysQuietlyWhereItComesFrom() {
         for (language, notice, appearance) in [
-            ("en", "Web sources could not be verified. This route is based on map data and GraphHopper routing.", "light"),
-            ("de", "Webquellen konnten nicht bestätigt werden. Diese Route basiert auf Kartendaten und der Routenberechnung von GraphHopper.", "dark")
+            ("en", "The way and its places come from OpenStreetMap, measured by GraphHopper. We have not looked up opening hours and closures online.", "light"),
+            ("de", "Weg und Orte kommen aus der Karte von OpenStreetMap, gemessen hat GraphHopper. Öffnungszeiten und Sperrungen haben wir nicht im Internet nachgesehen.", "dark")
         ] {
             let app = XCUIApplication()
             app.launchArguments = ["--trailmind-ui-testing", "--trailmind-ui-scenario", "core", "--trailmind-ui-variants",
@@ -19,11 +19,11 @@ final class ResearchRouteVariantsUITests: XCTestCase {
             app.launch()
 
             XCTAssertTrue(app.descendants(matching: .any)["planning.suggestions"].firstMatch.waitForExistence(timeout: 10))
-            // One line says so at first sight; the whole notice is in the panel.
-            XCTAssertTrue(app.buttons["planning.notesPeek"].waitForExistence(timeout: 5))
+            // Nothing failed, so nothing warns at first sight. The source stands at the end of the panel.
+            XCTAssertFalse(app.buttons["planning.notesPeek"].exists)
             openPanel(app)
             let suggestions = panel(in: app)
-            let disclosure = suggestions.descendants(matching: .any).matching(identifier: "route.webResearchUnavailable").firstMatch
+            let disclosure = suggestions.descendants(matching: .any).matching(identifier: "route.origin").firstMatch
             XCTAssertTrue(disclosure.waitForExistence(timeout: 10))
             for _ in 0..<12 where !disclosure.isHittable { suggestions.swipeUp() }
             XCTAssertTrue(disclosure.isHittable)
@@ -37,7 +37,7 @@ final class ResearchRouteVariantsUITests: XCTestCase {
 
             let detail = app.scrollViews["route.detail"]
             XCTAssertTrue(detail.waitForExistence(timeout: 5))
-            let detailDisclosure = detail.descendants(matching: .any).matching(identifier: "route.webResearchUnavailable").firstMatch
+            let detailDisclosure = detail.descendants(matching: .any).matching(identifier: "route.origin").firstMatch
             for _ in 0..<10 where !detailDisclosure.isHittable { detail.swipeUp() }
             XCTAssertTrue(detailDisclosure.isHittable)
             XCTAssertEqual(detailDisclosure.label, notice)
@@ -59,41 +59,30 @@ final class ResearchRouteVariantsUITests: XCTestCase {
         if largest { app.launchArguments.append("--trailmind-ui-accessibility-xxxl") }
         app.launch()
         let disclosure = language == "de" ? "Geometrie geprüft, nicht eigens bewertet." : "Geometry checked, not separately quality reviewed."
-        let variant = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@ AND label CONTAINS %@",
-            "route.card.open.", disclosure, multiDay ? "Kompakte Tour" : (language == "de" ? "Kürzer" : "Shorter"))).firstMatch
         XCTAssertTrue(app.descendants(matching: .any)["planning.suggestions"].firstMatch.waitForExistence(timeout: 10))
-        openPanel(app)
+        let take = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).firstMatch
+        XCTAssertTrue(take.waitForExistence(timeout: 5))
         if multiDay {
-            let primary = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
-                "route.card.open.", "1 zusätzlicher Stopp")).firstMatch
-            XCTAssertTrue(primary.waitForExistence(timeout: 5))
-            XCTAssertTrue(primary.label.contains("+1,1 km"))
-            XCTAssertTrue(primary.label.contains("+60 m Aufstieg"))
+            for words in ["1 zusätzlicher Stopp", "+1,1 km", "+60 m Aufstieg"] { XCTAssertTrue(take.label.contains(words), take.label) }
         }
-        for _ in 0..<20 {
-            if variant.exists && variant.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(variant.isHittable)
-        XCTAssertGreaterThanOrEqual(variant.frame.height, 44)
-        XCTAssertTrue(variant.label.contains(language == "de" ? "5,5 km" : "5.5 km"))
-        if largest {
-            alignBottom(of: variant, above: app.frame.maxY - 80, in: app)
-        }
+        // Each proposal is one tile. Everything else on the page belongs to the chosen one.
+        let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "route.choose.",
+            language == "de" ? "5,5 km" : "5.5 km")).firstMatch
+        reach(tile, in: app)
+        XCTAssertGreaterThanOrEqual(tile.frame.height, 44)
+        if multiDay { XCTAssertTrue(tile.label.contains("Kompakt"), tile.label) }
+        tile.tap()
+        XCTAssertTrue(tile.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        XCTAssertTrue(take.label.contains(disclosure), take.label)
         capture(app, "variants-card-" + language + (largest ? "-xxxl" : "-" + appearance))
-        if largest {
-            // The accessibility-sized card can be taller than the screen.
-            // Tap its visible content below navigation, even when its center is offscreen.
-            let visible = variant.frame.intersection(app.frame.insetBy(dx: 0, dy: 100))
-            guard visible.height >= 44, visible.width >= 44 else {
-                XCTFail("The route card must leave a reachable target below navigation.")
-                return
-            }
-            app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: visible.midX, dy: visible.midY)).tap()
-        } else {
-            variant.tap()
-        }
+        openPanel(app)
+        let note = app.descendants(matching: .any).matching(identifier: "route.variant.disclosure").firstMatch
+        for _ in 0..<14 where !note.isHittable { panel(in: app).swipeUp(velocity: .slow) }
+        XCTAssertTrue(note.label.contains(disclosure), note.label)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "route.open.")).count, 1, "One route, one button to take it.")
+        capture(app, "variants-details-" + language + (largest ? "-xxxl" : "-" + appearance))
+        reach(take, in: app)
+        take.tap()
         let detail = app.scrollViews["route.detail"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
         let notice = app.descendants(matching: .any).matching(identifier: "route.variant.disclosure").firstMatch
@@ -125,6 +114,15 @@ final class ResearchRouteVariantsUITests: XCTestCase {
         }
         capture(app, "variants-detail-" + language + (largest ? "-xxxl" : "-" + appearance))
         app.terminate()
+    }
+
+    /// At the largest text everything is one page, so a button can be above or below.
+    @MainActor private func reach(_ button: XCUIElement, in app: XCUIApplication) {
+        let page = panel(in: app)
+        for _ in 0..<16 where !button.isHittable {
+            if button.exists, button.frame.maxY < app.frame.midY { page.swipeDown(velocity: .slow) } else { page.swipeUp(velocity: .slow) }
+        }
+        XCTAssertTrue(button.isHittable)
     }
 
     /// With the largest text the panel is the page itself and answers to its name.

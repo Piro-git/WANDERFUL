@@ -65,9 +65,9 @@ struct RouteStopListView: View {
 
     @ViewBuilder private var footer: some View {
         if model.isWorking {
-            HStack(spacing: 8) { ProgressView(); Text(words.searching) }.font(.subheadline)
-        } else if let remark = model.remark, let says = words.remark(remark, overDays: !model.stages.isEmpty) {
-            Text(says).font(.subheadline.weight(.medium)).foregroundStyle(remark.isGood ? theme.meadowText : theme.changeText)
+            HStack(spacing: 8) { ProgressView(); Text(words.searching.title) }.font(.subheadline)
+        } else if let remark = model.remark {
+            Text(words.speech(remark, before: model.previous, after: model.step).all).font(.subheadline.weight(.medium)).foregroundStyle(remark.isGood ? theme.meadowText : theme.changeText)
         } else if !model.stages.isEmpty {
             Text(text("A moon stands where a day ends. Tap it on the map to choose another place.", "Ein Mond steht dort, wo ein Tag endet. Tipp ihn auf der Karte an, um einen anderen Ort zu wählen."))
         } else if model.innerPoints.isEmpty {

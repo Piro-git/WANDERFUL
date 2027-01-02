@@ -70,7 +70,7 @@ struct BackendRouteEditClient: RouteEditServing {
                     }
                 }
                 try Task.checkCancellation()
-                return try Self.read(data, original: route, sent: sent, now: .now)
+                return try Self.read(data, original: route, sent: sent, change: change, now: .now)
             } catch let error as URLError where error.code == .cancelled {
                 throw CancellationError()
             } catch let error as URLError where error.code == .timedOut {
@@ -134,7 +134,7 @@ struct BackendRouteEditClient: RouteEditServing {
 
     // MARK: Answer
 
-    static func read(_ data: Data, original: TrailRoute, sent: [RouteEditPoint], now: Date) throws -> RouteEditResult {
+    static func read(_ data: Data, original: TrailRoute, sent: [RouteEditPoint], change: RouteEditChange? = nil, now: Date) throws -> RouteEditResult {
         guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any], result["schemaVersion"] as? Int == 1 else {
             throw OutdoorAdventurePlanningClientFailure.invalidResponse
         }
@@ -179,7 +179,7 @@ struct BackendRouteEditClient: RouteEditServing {
                RouteStopGeometry.firstPosition(of: approach.coordinate, on: route.path, maximumDistanceMeters: 100) == nil { stop.bikeApproach = nil }
             return stop
         }
-        try attachDays(result, of: original, to: &route, points: &points)
+        try attachDays(result, of: original, to: &route, points: &points, mayTakeOneLess: change?.canTakeADayAway == true)
         attachStory(result, to: &route, provider: provider, now: now)
         route.dynamicRouteOutcome = original.dynamicRouteOutcome
         route.plannedStartAt = original.plannedStartAt
@@ -225,7 +225,8 @@ struct BackendRouteEditClient: RouteEditServing {
         let before = sent.first { $0.kind == kind && (kind == .start || kind == .end || $0.id == row["id"] as? String) }
         switch kind {
         case .start, .end:
-            return RouteEditPoint(id: kind.rawValue, kind: kind, coordinate: coordinate, lineIndex: index, name: before?.name)
+            // A tour that got shorter ends at another place.
+            return RouteEditPoint(id: kind.rawValue, kind: kind, coordinate: coordinate, lineIndex: index, name: label(row["name"]) ?? before?.name)
         case .night:
             return RouteEditPoint(id: row["id"] as? String ?? "", kind: .night, coordinate: coordinate, lineIndex: index, name: label(row["name"]),
                                   town: row["town"] as? String)
@@ -239,13 +240,14 @@ struct BackendRouteEditClient: RouteEditServing {
     }
 
     /// The days end where the nights lie on the new way.
-    private static func attachDays(_ result: [String: Any], of original: TrailRoute, to route: inout TrailRoute, points: inout [RouteEditPoint]) throws {
+    private static func attachDays(_ result: [String: Any], of original: TrailRoute, to route: inout TrailRoute, points: inout [RouteEditPoint], mayTakeOneLess: Bool) throws {
         let nights = points.indices.filter { points[$0].kind == .night }
-        guard let days = original.hikingDayCount else {
+        guard let planned = original.hikingDayCount else {
             guard nights.isEmpty else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
             return
         }
-        guard nights.isEmpty || nights.count == days - 1 else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
+        let days = nights.isEmpty ? planned : nights.count + 1
+        guard days == planned || mayTakeOneLess && days == planned - 1 else { throw OutdoorAdventurePlanningClientFailure.invalidResponse }
         route.hikingDayCount = days
         route.stageEnds = nights.map { points[$0].lineIndex }
         BackendDynamicResearchPlanningClient.attachDayEnds(result["stageTowns"], to: &route, chosen: true)

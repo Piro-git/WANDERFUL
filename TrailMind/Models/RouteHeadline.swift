@@ -63,6 +63,7 @@ extension RouteLocalizedCopy {
         let copy = RouteLocalizedCopy(route: route, language: language)
         guard let metadata = route.planningMetadata else { return prompt }
         var parts: [String] = []
+        if let days = route.hikingDayCount, days > 1 { parts.append(copy.text("\(days) days", "\(days) Tage")) }
         // Without any size in the words, a loop is planned around an assumed one. That is no wish.
         let isAssumed = metadata.targetDurationMinutes == nil && route.routeType == .loop
             && metadata.targetDistanceKm == RoutePlanningRequest.defaultLoopDistanceKm(for: metadata.activityType)
@@ -82,10 +83,17 @@ extension RouteLocalizedCopy {
             }
         }
         // A length alone says too little.
-        if metadata.desiredFeatures.isEmpty, !parts.isEmpty {
+        if metadata.desiredFeatures.isEmpty, !parts.isEmpty, route.hikingDayCount == nil {
             parts.insert(PlanSentence.word(for: route.routeType, language: language).capitalizedFirst, at: 0)
         }
         return parts.isEmpty ? prompt : parts.joined(separator: ", ")
+    }
+
+    /// A stop only this one of the proposed routes has.
+    func ownStop(among routes: [TrailRoute]) -> String? {
+        let others = Set(routes.filter { $0.id != route.id }.flatMap(\.dynamicResearchStops).map(\.id))
+        let own = route.dynamicResearchStops.first { !others.contains($0.id) }
+        return Self.shortPlace(own?.name).map { text("with \($0)", "mit \($0)") }
     }
 
     /// What sets this route apart from the first one.

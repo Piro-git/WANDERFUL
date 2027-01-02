@@ -16,8 +16,8 @@ struct RouteEditorView: View {
     @State private var selection: String?
     @State private var showsStops = false
     @State private var asksToDiscard = false
-    @State private var showsHint = true
-    @State private var panelHeight: CGFloat = 360
+    @State private var level = PanelLevel.middle
+    @State private var panelHeight: CGFloat = 400
     @State private var cheer = 0
     @FocusState private var isWriting: Bool
 
@@ -51,15 +51,12 @@ struct RouteEditorView: View {
             } else {
                 ZStack(alignment: .bottom) {
                     map
-                        .safeAreaPadding(.top, 100)
-                        .safeAreaPadding(.bottom, panelHeight + 26)
+                        .safeAreaPadding(.top, proxy.safeAreaInsets.top + 54)
+                        .safeAreaPadding(.bottom, panelHeight + 14)
                         .ignoresSafeArea()
-                    VStack(spacing: 0) {
-                        if !isWriting { buddy }
-                        panel
-                            .padding(.horizontal, 8)
-                            .padding(.bottom, proxy.safeAreaInsets.bottom > 0 && !isWriting ? -proxy.safeAreaInsets.bottom + 10 : 8)
-                    }
+                    panel(openHeight: proxy.size.height - 62)
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, proxy.safeAreaInsets.bottom > 0 && !isWriting ? -proxy.safeAreaInsets.bottom + 10 : 8)
                 }
                 .overlay(alignment: .top) { bar.padding(.horizontal, 16).padding(.top, 6) }
             }
@@ -78,11 +75,9 @@ struct RouteEditorView: View {
             hasArrived = true
             await loadPhotos()
         }
-        .task {
-            try? await Task.sleep(for: .seconds(7))
-            showsHint = false
-        }
-        .task(id: model.remark?.id) { await reactToRemark() }
+        .onChange(of: selection) { _, selection in if selection != nil { level = .middle } }
+        .onChange(of: level) { _, level in if level == .small { isWriting = false } }
+        .onChange(of: model.remark?.id) { reactToRemark() }
         .onChange(of: scenePhase) { _, phase in if phase != .active, voice.state == .listening { voice.stop() } }
         .onDisappear { voice.dismiss(); model.cancel() }
         .interactiveDismissDisabled(model.hasChanges)
@@ -93,7 +88,7 @@ struct RouteEditorView: View {
     }
 
     private var map: some View {
-        RouteEditorMap(model: model, photos: photos, selection: $selection) { showsHint = false; isWriting = false }
+        RouteEditorMap(model: model, photos: photos, selection: $selection, covered: isLarge ? 0 : panelHeight) { isWriting = false }
     }
 
     // MARK: Bar
@@ -101,6 +96,7 @@ struct RouteEditorView: View {
     private var bar: some View {
         HStack {
             FloatingIconButton(symbol: "xmark", label: "Close", identifier: "editor.close") { model.hasChanges ? asksToDiscard = true : close() }
+            stopsButton
             Spacer(minLength: 8)
             HStack(spacing: 0) {
                 historyButton("arrow.uturn.backward", label: "Undo", identifier: "editor.undo", isOn: model.canUndo) { selection = nil; model.undo() }
@@ -141,83 +137,78 @@ struct RouteEditorView: View {
         .accessibilityIdentifier(identifier)
     }
 
-    // MARK: Buddy
+    // MARK: Panel
+
+    private var speech: RouteEditorWords.Speech {
+        if model.isWorking { return words.searching }
+        if let remark = model.remark { return words.speech(remark, before: model.previous, after: model.step) }
+        return words.question(overDays: overDays)
+    }
 
     private var pose: BuddyPose {
         if model.isWorking { return .walk }
-        guard let remark = model.remark else { return showsHint ? .wave : .map }
+        guard let remark = model.remark else { return model.hasChanges ? .map : .wave }
         return remark.isGood ? .jump : .oops
     }
 
-    private var says: String? {
-        if model.isWorking { return words.searching }
-        if let remark = model.remark { return words.remark(remark, overDays: overDays) }
-        return showsHint && !model.hasChanges ? words.hint(overDays: overDays) : nil
+    private func panel(openHeight: CGFloat) -> some View {
+        PullUpPanel(level: $level, openHeight: openHeight, hasMore: false,
+                    toggleLabel: { $0 == .small ? text("Show the controls again", "Bedienung wieder zeigen") : text("Show more of the map", "Mehr von der Karte zeigen") },
+                    toggleIdentifier: "editor.panel.toggle", scrollIdentifier: "editor.panel", onRest: { if !isWriting { panelHeight = $0 } }) {
+            let copy = RouteLocalizedCopy(route: model.route, language: languageController.language)
+            PanelLine(title: model.isWorking || model.remark != nil ? speech.title : copy.headline,
+                      detail: [copy.distance, copy.duration, copy.climb + " ↑"].joined(separator: "  ·  "), identifier: "editor.panel.line") { level = .middle }
+        } summary: {
+            VStack(alignment: .leading, spacing: 14) {
+                if let selected { selectedPlace(selected) } else { overview }
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: selection)
+        } more: {
+            EmptyView()
+        } actions: {
+            if selection == nil {
+                sayField.padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 20)
+            } else {
+                Color.clear.frame(height: 22)
+            }
+        }
     }
 
+    /// Buddy asks, looks for a way and says what came out, always in the same place.
     private var buddy: some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            if let says {
-                SpeechBubble(tail: 0.84) {
-                    Text(says)
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: 290, alignment: .trailing)
-                .transition(reduceMotion ? .opacity : .scale(scale: 0.85, anchor: .bottomTrailing).combined(with: .opacity))
-                .accessibilityIdentifier("editor.remark")
-                .onTapGesture { model.dismissRemark(); showsHint = false }
-                // The hint may cover a stop on a small screen. Touches still reach it.
-                .allowsHitTesting(model.remark != nil)
-            }
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             BuddyView(pose: pose, motion: model.isWorking ? .walking : .lively, cheer: cheer)
-                .frame(width: 118, height: 108)
+                .frame(height: 64)
                 .contentShape(.rect)
                 .onTapGesture { cheer += 1 }
                 .accessibilityHidden(true)
-        }
-        .padding(.trailing, 14)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .animation(reduceMotion ? nil : .bouncy(duration: 0.35), value: says)
-    }
-
-    // MARK: Panel
-
-    private var panel: some View {
-        VStack(alignment: .leading, spacing: 16) { controls }
-            .padding(.horizontal, 20)
-            .padding(.top, 22)
-            .padding(.bottom, 20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 44, style: .continuous)
-                    .fill(theme.panel)
-                    .shadow(color: .black.opacity(0.16), radius: 20, y: 4)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(speech.title)
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .foregroundStyle(theme.ink)
+                if let detail = speech.detail { Text(detail).font(.subheadline).foregroundStyle(theme.inkSecondary) }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in if !isWriting { panelHeight = height } }
-            .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: selection)
-    }
-
-    @ViewBuilder private var controls: some View {
-        if let selected { selectedPlace(selected) } else { overview }
-        if selection == nil || isLarge { sayField }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("editor.remark")
+        }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: speech)
     }
 
     @ViewBuilder private var overview: some View {
-        let copy = RouteLocalizedCopy(route: model.route, language: languageController.language)
-        HStack(alignment: .top, spacing: 12) {
-            Text(copy.headline)
-                .font(.wanderfulScreenTitle)
-                .foregroundStyle(theme.ink)
-                .lineLimit(isLarge ? nil : 2)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-            stopsButton
-        }
+        buddy
         RouteNumbers(route: model.route, baseline: model.hasChanges ? model.original : nil)
         if !isWriting {
-            if overDays { RouteEditorDays(stages: model.stages, words: words, onSelect: selectEnd) }
+            if overDays {
+                RouteEditorDays(stages: model.stages, moves: model.step.dayMoves, finish: model.points.last?.name, words: words,
+                                onSelect: selectEnd, onMove: model.makeDay)
+                    .disabled(model.isWorking)
+            }
             commands
         }
     }
@@ -225,18 +216,18 @@ struct RouteEditorView: View {
     private var stopsButton: some View {
         let count = model.innerPoints.count
         return Button { showsStops = true } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Image(systemName: "list.bullet")
                 Text(verbatim: "\(count)").contentTransition(.numericText())
             }
-            .font(.system(.subheadline, design: .rounded, weight: .bold))
-            .foregroundStyle(theme.onToken)
+            .font(.system(size: 17, weight: .semibold, design: .rounded))
+            .foregroundStyle(theme.ink)
             .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-            .background(theme.token, in: Capsule())
+            .frame(height: 48)
             .contentShape(.capsule)
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityLabel(text("Stops as a list, \(count)", "Stopps als Liste, \(count)"))
         .accessibilityIdentifier("editor.stops")
     }
@@ -244,8 +235,8 @@ struct RouteEditorView: View {
     private var commands: some View {
         let layout = isLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            ForEach([RouteEditCommand.shorter, .flatter, .woods, .reverse]) { command in
-                Button { selection = nil; showsHint = false; model.command(command) } label: {
+            ForEach([RouteEditCommand.shorter, .flatter, .woods, model.stages.count > 2 ? .fewerDays : .reverse]) { command in
+                Button { selection = nil; model.command(command) } label: {
                     VStack(spacing: 7) {
                         icon(command)
                             .foregroundStyle(theme.meadowText)
@@ -299,7 +290,7 @@ struct RouteEditorView: View {
                     .accessibilityLabel(text("Change the route", "Route ändern"))
                     .accessibilityIdentifier("editor.say")
                 } else {
-                    VoiceButton(voice: voice, size: 46) { isWriting = false; showsHint = false; Task { await voice.start() } }
+                    VoiceButton(voice: voice, size: 46) { isWriting = false; Task { await voice.start() } }
                         .disabled(model.isWorking)
                 }
             }
@@ -370,7 +361,6 @@ struct RouteEditorView: View {
     }
 
     private func selectEnd(of day: Int) {
-        showsHint = false
         selection = day < model.stages.count ? RouteEditPoint.nightID(day) : model.isLoop ? "start" : "end"
     }
 
@@ -408,11 +398,8 @@ struct RouteEditorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     bar
-                    if let says {
-                        Text(says).font(.system(.body, design: .rounded, weight: .semibold)).foregroundStyle(theme.ink)
-                            .accessibilityIdentifier("editor.remark")
-                    }
-                    controls
+                    if let selected { selectedPlace(selected) } else { overview }
+                    sayField
                 }
                 .padding(20)
             }
@@ -426,7 +413,6 @@ struct RouteEditorView: View {
         guard canSay, !model.isWorking else { return }
         isWriting = false
         selection = nil
-        showsHint = false
         model.say(voice.trimmedPrompt)
     }
 
@@ -441,17 +427,14 @@ struct RouteEditorView: View {
         onClose()
     }
 
-    /// Buddy cheers, then steps back. A sentence that worked leaves the field empty.
-    private func reactToRemark() async {
+    /// Buddy cheers. A sentence that worked leaves the field empty.
+    private func reactToRemark() {
         guard let remark = model.remark else { return }
         if remark.isGood {
             cheer += 1
             if remark.left == nil { voice.prompt = "" }
         }
-        if let says = words.remark(remark, overDays: overDays) { AccessibilityNotification.Announcement(says).post() }
-        try? await Task.sleep(for: .seconds(remark.isGood ? 5 : 8))
-        guard !Task.isCancelled, model.remark?.id == remark.id else { return }
-        model.dismissRemark()
+        AccessibilityNotification.Announcement(speech.all).post()
     }
 
     private func loadPhotos() async {

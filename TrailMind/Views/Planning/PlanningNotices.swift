@@ -65,25 +65,28 @@ struct CloserStartHint: View {
     }
 }
 
-struct RouteWebResearchUnavailableNotice: View {
+/// How the route was made when nobody could read about it online. Nothing went wrong, so it stays quiet.
+struct RouteOriginNote: View {
     let route: TrailRoute
-
-    private var providerName: String {
-        guard case let .routed(evidence) = route.provenance else { return "OpenStreetMap" }
-        return evidence.provider.displayName
-    }
-
-    @Environment(\.locale) private var locale
+    @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
 
     var body: some View {
-        PlanningNoticeView(
-            message: PlanningLocalizedCopy.string(
-                "Web sources could not be verified. This route is based on map data and GraphHopper routing.",
-                locale: locale
-            ).replacingOccurrences(of: "GraphHopper", with: providerName),
-            symbol: "info.circle"
-        )
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier("route.webResearchUnavailable")
+        Text(Self.words(for: route, language: languageController.language))
+            .font(.footnote)
+            .foregroundStyle(theme.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("route.origin")
+    }
+
+    static func words(for route: TrailRoute, language: AppLanguage) -> String {
+        let service: String? = if case let .routed(evidence) = route.provenance { evidence.provider.displayName } else { nil }
+        if language == .german {
+            return "Weg und Orte kommen aus der Karte von OpenStreetMap" + (service.map { ", gemessen hat \($0)" } ?? "")
+                + ". Öffnungszeiten und Sperrungen haben wir nicht im Internet nachgesehen."
+        }
+        return "The way and its places come from OpenStreetMap" + (service.map { ", measured by \($0)" } ?? "")
+            + ". We have not looked up opening hours and closures online."
     }
 }

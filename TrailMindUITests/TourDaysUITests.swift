@@ -71,6 +71,75 @@ final class TourDaysUITests: XCTestCase {
         capture("editor-night-pulled")
     }
 
+    @MainActor func testOneTapMakesADayShorterAndOneTakesAWholeDayAway() {
+        let app = open("editor-trip")
+        let day = app.buttons["editor.day.1"], shorter = app.buttons["editor.day.1.shorter"], undo = app.buttons["editor.undo"]
+        XCTAssertTrue(day.waitForExistence(timeout: 15))
+        XCTAssertTrue(day.label.contains("bis Rathen"), day.label)
+        XCTAssertGreaterThanOrEqual(shorter.frame.height, 44)
+        shorter.tap()
+        XCTAssertTrue(wait { day.label.contains("bis Altendorf") }, day.label)
+        XCTAssertTrue(element(app, "editor.remark").label.hasPrefix("Tag 1 endet jetzt in Altendorf"), element(app, "editor.remark").label)
+        XCTAssertFalse(shorter.isEnabled, "There is no earlier place.")
+        capture("editor-day-shorter")
+        app.buttons["editor.day.1.longer"].tap()
+        XCTAssertTrue(wait { day.label.contains("bis Rathen") }, day.label)
+
+        app.buttons["editor.command.fewer_days"].tap()
+        XCTAssertTrue(app.buttons["editor.day.3"].waitForNonExistence(timeout: 8))
+        XCTAssertTrue(wait { element(app, "editor.remark").label.hasPrefix("Jetzt 2 Tage und ") }, element(app, "editor.remark").label)
+        XCTAssertTrue(app.buttons["editor.day.2"].label.contains("bis Hohnstein"), app.buttons["editor.day.2"].label)
+        capture("editor-two-days")
+        undo.tap()
+        XCTAssertTrue(app.buttons["editor.day.3"].waitForExistence(timeout: 4))
+    }
+
+    /// The whole map for a look at the way, and only one route at a time.
+    @MainActor func testTheComparisonGivesTheMapTheScreen() {
+        let app = open("compare-trips")
+        let toggle = app.buttons["planning.panel.toggle"], line = app.buttons["planning.panel.line"]
+        let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'route.choose.'"))
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15))
+        XCTAssertEqual(tiles.count, 2)
+        XCTAssertTrue(tiles.element(boundBy: 0).isSelected)
+        capture("compare-middle")
+
+        let high = toggle.frame.minY, grab = toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grab.press(forDuration: 0.05, thenDragTo: grab.withOffset(CGVector(dx: 0, dy: 320)))
+        XCTAssertTrue(line.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertGreaterThan(toggle.frame.minY, high + 150)
+        XCTAssertFalse(tiles.element(boundBy: 0).isHittable)
+        _ = line.waitForNonExistence(timeout: 1.5)
+        capture("compare-small")
+
+        // Pulling on the line itself brings the panel back as well.
+        let pull = line.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        pull.press(forDuration: 0.05, thenDragTo: pull.withOffset(CGVector(dx: 0, dy: -260)))
+        XCTAssertTrue(tiles.element(boundBy: 1).wait(for: \.isHittable, toEqual: true, timeout: 4))
+        tiles.element(boundBy: 1).tap()
+        XCTAssertTrue(tiles.element(boundBy: 1).wait(for: \.isSelected, toEqual: true, timeout: 4))
+        XCTAssertFalse(tiles.element(boundBy: 0).isSelected)
+        XCTAssertTrue(wait { (element(app, "planning.map").value as? String)?.hasSuffix("15,1 km") == true }, "The map shows the route of the tile.")
+        _ = line.waitForNonExistence(timeout: 1.5)
+        capture("compare-second")
+
+        // A pull that begins on a button moves the panel and does not press the button.
+        let days = app.buttons["planning.daysPeek"].coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        days.press(forDuration: 0.05, thenDragTo: days.withOffset(CGVector(dx: 0, dy: 140)))
+        XCTAssertTrue(line.waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["planning.startOver"].exists)
+        line.tap()
+        XCTAssertTrue(line.waitForNonExistence(timeout: 4))
+
+        toggle.tap()
+        XCTAssertTrue(app.buttons["planning.startOver"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'route.open.'")).count, 1)
+        // At the top of the open panel a pull down closes it again.
+        let page = app.scrollViews["planning.panel"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+        page.press(forDuration: 0.05, thenDragTo: page.withOffset(CGVector(dx: 0, dy: 300)))
+        XCTAssertTrue(app.buttons["planning.startOver"].waitForNonExistence(timeout: 5))
+    }
+
     @MainActor func testEveryDayHasItsOwnWeatherAndArrival() {
         let app = open("ready-trip")
         let second = app.buttons["ready.day.2"], way = element(app, "ready.day.way"), time = element(app, "ready.time")

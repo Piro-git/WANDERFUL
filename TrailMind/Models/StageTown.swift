@@ -99,7 +99,29 @@ struct DayEndChoice: Identifiable, Hashable {
     var id: String { town.id }
 }
 
+/// The next places at which one day gets shorter or longer. The night before decides for the last day.
+struct DayMoves: Hashable {
+    /// The day whose end moves.
+    let night: Int
+    let shorter: DayEndChoice?
+    let longer: DayEndChoice?
+}
+
 extension TrailRoute {
+    /// What a tap on minus or plus does for each day.
+    var dayMoves: [Int: DayMoves] {
+        let stages = HikingStage.of(self)
+        guard stages.count > 1 else { return [:] }
+        var moves: [Int: DayMoves] = [:]
+        for night in 1..<stages.count {
+            let choices = dayEndChoices(for: night), now = stages[night - 1].range.upperBound
+            let earlier = choices.last { !$0.isCurrent && $0.index < now }, later = choices.first { !$0.isCurrent && $0.index > now }
+            moves[night] = DayMoves(night: night, shorter: earlier, longer: later)
+            if night == stages.count - 1 { moves[stages.count] = DayMoves(night: night, shorter: later, longer: earlier) }
+        }
+        return moves
+    }
+
     /// Changes whenever the days could be split differently.
     var stagesID: Int {
         var hasher = Hasher()

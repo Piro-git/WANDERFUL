@@ -1,7 +1,8 @@
 import MapKit
 import SwiftUI
 
-/// All proposed routes on one map. The chosen one is green; a tap on another line chooses it.
+/// The chosen route in green, as large as the free part of the map allows. Another proposal only
+/// shows where it goes its own way, with its length; a tap on it chooses it.
 struct RouteComparisonMap: View {
     let routes: [TrailRoute]
     @Binding var selectedID: UUID?
@@ -12,23 +13,32 @@ struct RouteComparisonMap: View {
     var covered: CGFloat = 0
 
     @Environment(TrailTheme.self) private var theme
+    @Environment(AppLanguageController.self) private var languageController
     @Environment(BuddyLookStore.self) private var buddyLook: BuddyLookStore?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.buddyMovesFreely) private var movesFreely
     @State private var position: MapCameraPosition = .automatic
+    @State private var asides: [Aside] = []
     @State private var run: Run?
     @State private var hasSettled = false
     @State private var fits = 0
 
     private struct Run: Equatable { let route: UUID; let points: [CGPoint] }
+    /// The stretches another proposal does not share with the chosen one.
+    private struct Aside: Identifiable {
+        let id: UUID
+        let length: String
+        let parts: [[CLLocationCoordinate2D]]
+        let label: CLLocationCoordinate2D?
+    }
 
     private var selected: TrailRoute? { routes.first { $0.id == selectedID } ?? routes.first }
 
     var body: some View {
         MapReader { proxy in
             Map(position: $position, interactionModes: [.pan, .zoom]) {
-                ForEach(routes.filter { $0.id != selected?.id }) { route in
-                    RouteLine(points: line(route), color: Self.quietLine, width: 4.5)
+                ForEach(asides) { aside in
+                    ForEach(aside.parts.indices, id: \.self) { RouteLine(points: aside.parts[$0], color: Self.quietLine, width: 3.5, edge: .white.opacity(0.85)) }
                 }
                 if let selected {
                     let points = line(selected)
@@ -57,6 +67,18 @@ struct RouteComparisonMap: View {
                         }
                     }
                 }
+                ForEach(asides) { aside in
+                    if let label = aside.label {
+                        Annotation("", coordinate: label, anchor: .center) {
+                            Text(aside.length)
+                                .font(.system(.footnote, design: .rounded, weight: .bold))
+                                .foregroundStyle(Color(red: 0.25, green: 0.33, blue: 0.29))
+                                .padding(.horizontal, 9).padding(.vertical, 5)
+                                .background(.white, in: Capsule())
+                                .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+                        }
+                    }
+                }
             }
             .mapStyle(.standard(elevation: .realistic, emphasis: .muted, pointsOfInterest: .excludingAll))
             .onTapGesture { point in choose(at: point, proxy: proxy) }
@@ -66,35 +88,58 @@ struct RouteComparisonMap: View {
                 startRun(proxy)
             }
             .onMapCameraChange(frequency: .continuous) { _ in if hasSettled, run != nil { run = nil } }
-            .onChange(of: selectedID) { _, _ in startRun(proxy) }
             .overlay {
                 if let run {
                     BuddyRun(points: run.points) { self.run = nil }.id(run.route)
                 }
             }
         }
-        .onAppear { fit(routes) }
-        .onChange(of: routes) { _, routes in withAnimation(reduceMotion ? nil : .smooth) { fit(routes) } }
+        .onAppear { compare(); fit() }
+        .onChange(of: selected) { old, new in
+            compare()
+            withAnimation(reduceMotion ? nil : .smooth) { show(runs: old?.id != new?.id) }
+        }
         .onChange(of: covered) {
             // A map the person has moved stays where they put it.
             guard !position.positionedByUser else { return }
-            run = nil
-            hasSettled = false
-            fit(routes)
+            withAnimation(reduceMotion || !hasSettled ? nil : .smooth(duration: 0.4)) { show(runs: !hasSettled || run != nil) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Route map"))
+        .accessibilityValue(selected.map { route in
+            let copy = RouteLocalizedCopy(route: route, language: languageController.language)
+            return copy.headline + ", " + copy.distance
+        } ?? "")
         .accessibilityIdentifier("planning.map")
     }
 
+    /// Moves to the chosen route. Buddy runs along it once the map stands still.
+    private func show(runs: Bool) {
+        run = nil
+        hasSettled = !runs
+        fit()
+    }
+
     /// MapKit fits again only for a new position, so every fit differs by a hair from the last.
-    private func fit(_ routes: [TrailRoute]) {
+    private func fit() {
         fits += 1
-        guard let rect = MKMapRect.around(routes.flatMap(line), margin: 0.12 + Double(fits % 2) * 0.0005) else { return }
+        guard let selected, let rect = MKMapRect.around(line(selected), margin: 0.13 + Double(fits % 2) * 0.0005) else { return }
         position = .rect(rect)
     }
 
-    private static let quietLine = Color(red: 0.56, green: 0.66, blue: 0.61)
+    private func compare() {
+        guard let selected, let frame = MKMapRect.around(line(selected), margin: 0) else { return asides = [] }
+        asides = routes.filter { $0.id != selected.id }.map { other in
+            let parts = RouteGeometry.parts(of: other.path, awayFrom: selected.path, tolerance: 40)
+                .filter { RouteGeometry.kilometers(to: $0.count - 1, on: $0) >= 0.2 }.map { $0.map(\.mapPoint) }
+            // The label stands where its line can be seen beside the chosen route.
+            let seen = parts.map { $0.filter { frame.contains(MKMapPoint($0)) } }.max { $0.count < $1.count } ?? []
+            return Aside(id: other.id, length: RouteLocalizedCopy(route: other, language: languageController.language).distance,
+                         parts: parts, label: seen.isEmpty ? nil : seen[seen.count / 2])
+        }
+    }
+
+    private static let quietLine = Color(red: 0.45, green: 0.56, blue: 0.51)
 
     private func line(_ route: TrailRoute) -> [CLLocationCoordinate2D] {
         RouteThumbnailService.shared.geometry(for: route).mapPoints.map(\.mapPoint)
@@ -116,14 +161,11 @@ struct RouteComparisonMap: View {
     }
 
     private func choose(at point: CGPoint, proxy: MapProxy) {
-        var best: (id: UUID, distance: CGFloat)?
-        for route in routes {
-            for coordinate in line(route) {
-                guard let place = proxy.convert(coordinate, to: .local) else { continue }
-                let distance = hypot(place.x - point.x, place.y - point.y)
-                if distance < best?.distance ?? 26 { best = (route.id, distance) }
-            }
+        func reach(_ line: [CLLocationCoordinate2D]) -> CGFloat {
+            line.lazy.compactMap { proxy.convert($0, to: .local) }.map { hypot($0.x - point.x, $0.y - point.y) }.min() ?? .infinity
         }
-        if let best, best.id != selected?.id { selectedID = best.id }
+        let own = selected.map { reach(line($0)) } ?? .infinity
+        let nearest = asides.map { ($0.id, reach($0.parts.flatMap(\.self))) }.min { $0.1 < $1.1 }
+        if let nearest, nearest.1 < min(26, own) { selectedID = nearest.0 }
     }
 }

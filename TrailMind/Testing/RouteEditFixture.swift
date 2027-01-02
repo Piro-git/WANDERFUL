@@ -19,6 +19,12 @@ struct RouteEditFixture: RouteEditServing {
                                coordinate: point.coordinate, lineIndex: last - point.lineIndex, name: point.name, category: point.category)
             }
             return result(route, path: route.path.reversed(), points: turned)
+        case .command(.fewerDays):
+            // The tour ends where its last night was.
+            guard let night = points.lastIndex(where: { $0.kind == .night }), points[..<night].contains(where: { $0.kind == .night }) else { throw RouteEditKept(refusal: .noFewerDays) }
+            let last = points[night]
+            return result(route, path: Array(route.path[...last.lineIndex]), points: points[..<night] + [
+                RouteEditPoint(id: "end", kind: .end, coordinate: last.coordinate, lineIndex: last.lineIndex, name: last.name)])
         case .command(.shorter), .words: return removingLongest(route, points: points)
         case .command: return result(route, path: detour(route.path, at: route.path.count / 2, through: beside(route.path[route.path.count / 2])), points: points)
         case let .points(draft):
@@ -94,9 +100,9 @@ struct RouteEditFixture: RouteEditServing {
         changed.nearbyHighlights = route.nearbyHighlights
         changed.plannedStartAt = route.plannedStartAt
         changed.dynamicResearchStops = points.compactMap { $0.kind == .stop ? known[$0.id] : nil }
-        if let days = route.hikingDayCount {
+        if route.hikingDayCount != nil {
             let nights = points.filter { $0.kind == .night }
-            changed.hikingDayCount = days
+            changed.hikingDayCount = nights.count + 1
             changed.stageEnds = nights.map(\.lineIndex)
             changed.stageTowns = route.stageTowns.filter { town in nights.contains { $0.town == town.id } }
             changed.stageOptions = route.stageOptions

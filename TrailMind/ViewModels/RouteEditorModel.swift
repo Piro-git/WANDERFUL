@@ -12,8 +12,9 @@ final class RouteEditorModel {
         /// Where it runs somewhere else than the route the change began with, and what it replaced there.
         var changed: [Part] = []
         var replaced: [Part] = []
-        /// The days of a longer hike.
+        /// The days of a longer hike, and where each could end instead.
         let stages: [HikingStage]
+        let dayMoves: [Int: DayMoves]
 
         init(route: TrailRoute, points: [RouteEditPoint], changed: [Part] = [], replaced: [Part] = []) {
             self.route = route
@@ -21,6 +22,7 @@ final class RouteEditorModel {
             self.changed = changed
             self.replaced = replaced
             stages = HikingStage.of(route)
+            dayMoves = route.dayMoves
         }
     }
 
@@ -29,10 +31,10 @@ final class RouteEditorModel {
         let points: [GeoPoint]
     }
 
-    /// What Buddy has to say after a change.
+    /// What came out of a change.
     struct Remark: Identifiable, Equatable {
         enum Kind: Equatable {
-            case done(lost: [String], gained: [String])
+            case done(RouteEditCommand?, lost: [String], gained: [String])
             case refused(RouteEditKept, RouteEditCommand?)
             case failed(OutdoorAdventurePlanningClientFailure)
             case offline
@@ -77,6 +79,8 @@ final class RouteEditorModel {
     var canRedo: Bool { index < steps.count - 1 && !isWorking }
     var isLoop: Bool { RouteEditing.isLoop(original) }
     var stages: [HikingStage] { steps[index].stages }
+    /// The route before the latest change.
+    var previous: Step { steps[max(0, index - 1)] }
     /// Everything between the two ends, in walking order.
     var wayPoints: [RouteEditPoint] { Array(points.dropFirst().dropLast()) }
     /// The same without the nights.
@@ -108,7 +112,13 @@ final class RouteEditorModel {
         steps = Array(steps.prefix(index + 1)) + [Step(route: route, points: RouteEditDraft.placingNights(of: route, among: present.points),
                                                       changed: present.changed, replaced: present.replaced)]
         index = steps.count - 1
-        remark = Remark(kind: .done(lost: [], gained: []))
+        remark = Remark(kind: .done(nil, lost: [], gained: []))
+    }
+
+    /// The next place at which the day gets shorter or longer.
+    func makeDay(_ day: Int, longer: Bool) {
+        guard let moves = step.dayMoves[day], let choice = longer ? moves.longer : moves.shorter else { return }
+        endDay(moves.night, at: choice)
     }
 
     /// Asks for the same way once more, this time with the villages and lodgings at its day ends.
@@ -144,7 +154,6 @@ final class RouteEditorModel {
 
     func undo() { guard canUndo else { return }; index -= 1; remark = nil }
     func redo() { guard canRedo else { return }; index += 1; remark = nil }
-    func dismissRemark() { remark = nil }
 
     /// Stops the search. The present route stays.
     func cancel() {
@@ -213,7 +222,8 @@ final class RouteEditorModel {
                 replaced: RouteGeometry.parts(of: original.path, awayFrom: result.route.path).map { Part(points: $0) })]
             index = steps.count - 1
             let old = before.route.dynamicResearchStops, new = result.route.dynamicResearchStops
-            remark = Remark(kind: .done(lost: old.filter { stop in !new.contains { $0.id == stop.id } }.map(\.name),
+            let command: RouteEditCommand? = if case let .command(command) = change { command } else { nil }
+            remark = Remark(kind: .done(command, lost: old.filter { stop in !new.contains { $0.id == stop.id } }.map(\.name),
                                         gained: new.filter { stop in !old.contains { $0.id == stop.id } }.map(\.name)), left: result.left)
         case let .failure(error as RouteEditKept):
             let command: RouteEditCommand? = if case let .command(command) = change { command } else { nil }

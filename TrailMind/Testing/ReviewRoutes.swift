@@ -23,12 +23,20 @@ enum ReviewRoutes {
 
     static var routes: [TrailRoute] { suggestions.map(\.route) }
 
-    /// An example from one place to another, over one or several days.
-    static func oneWay(days: Int = 1) -> TrailRoute? {
+    /// An example from one place to another, over one or several days. With a detour it leaves
+    /// the first example in the middle and comes back to it.
+    static func oneWay(days: Int = 1, detour: Bool = false) -> TrailRoute? {
         guard let loop = routes.first, let first = loop.path.first else { return nil }
-        let path = Array(loop.path.prefix(loop.path.count * 4 / 5))
+        var path = Array(loop.path.prefix(loop.path.count * 4 / 5))
+        if detour {
+            let from = path.count * 3 / 10, to = path.count * 6 / 10
+            for index in from...to {
+                let pull = sin(Double(index - from) / Double(to - from) * .pi) * 0.014, point = path[index]
+                path[index] = GeoPoint(latitude: point.latitude + pull, longitude: point.longitude + pull * 0.6, elevationMeters: point.elevationMeters)
+            }
+        }
         guard let last = path.last else { return nil }
-        let distance = loop.distanceKilometers * 0.8, type: TrailRouteType = days > 1 ? .multiDay : .pointToPoint
+        let distance = loop.distanceKilometers * (detour ? 1.04 : 0.8), type: TrailRouteType = days > 1 ? .multiDay : .pointToPoint
         let provenance = RouteProvenance.routingEngineOutput(
             provider: .openRouteService, strategy: .backend, activity: .hiking, routeType: type, distanceKilometers: distance,
             elevationGainMeters: loop.elevationGainMeters, elevationLossMeters: loop.elevationLossMeters, durationHours: loop.durationHours,
@@ -37,7 +45,7 @@ enum ReviewRoutes {
             Waypoint(name: name, detail: "", distanceKilometers: kilometers, kind: kind, coordinate: point)
         }
         var route = TrailRoute(
-            id: UUID(uuidString: "88888888-8888-4888-8888-88888888889\(days % 10)")!, provenance: provenance, title: "Wehlen – Schmilka", location: "Wehlen",
+            id: UUID(uuidString: "88888888-8888-4888-8888-8888888888\(detour ? 7 : 9)\(days % 10)")!, provenance: provenance, title: "Wehlen – Schmilka", location: "Wehlen",
             activity: .hiking, distanceKilometers: distance, elevationGainMeters: loop.elevationGainMeters, elevationLossMeters: loop.elevationLossMeters,
             durationHours: loop.durationHours, difficulty: loop.difficulty, routeType: type, summary: "Example", whyItMatches: "Example",
             highlights: [], waypoints: [place("Wehlen", 0, .start, first), place("Schmilka", distance, .finish, last)], days: [], safetyNotes: [],

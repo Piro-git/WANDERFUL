@@ -14,6 +14,7 @@ struct RouteEditorWords {
         case .woods: text("More woods", "Mehr Wald")
         case .reverse: text("Turn around", "Umdrehen")
         case .longer: text("Longer", "Länger")
+        case .fewerDays: text("Fewer days", "Tag weniger")
         }
     }
 
@@ -24,20 +25,30 @@ struct RouteEditorWords {
         case .woods: "tree"
         case .reverse: "arrow.left.arrow.right"
         case .longer: "arrow.up.left.and.arrow.down.right"
+        case .fewerDays: "calendar.badge.minus"
         }
     }
 
-    func hint(overDays: Bool) -> String {
-        overDays ? text("Drag a moon to end a day somewhere else.", "Zieh einen Mond, um den Tag woanders zu beenden.")
-            : text("Drag a stop, or hold the map.", "Zieh einen Stopp oder halte die Karte gedrückt.")
+    /// What Buddy says in the panel: one sentence that counts, and what goes with it.
+    struct Speech: Equatable {
+        let title: String
+        var detail: String?
+        var all: String { [title, detail].compactMap(\.self).joined(separator: " ") }
     }
-    var searching: String { text("Looking for a good way …", "Ich such dir einen guten Weg …") }
 
-    /// Nil when the changed line says enough.
-    func remark(_ remark: RouteEditorModel.Remark, overDays: Bool = false) -> String? {
+    func question(overDays: Bool) -> Speech {
+        Speech(title: text("What should be different?", "Was soll anders sein?"),
+               detail: overDays ? text("− and + make one day shorter or longer.", "Mit − und + wird ein Tag kürzer oder länger.")
+                   : text("You can also drag a stop or hold the map.", "Du kannst auch einen Stopp ziehen oder die Karte halten."))
+    }
+    var searching: Speech { Speech(title: text("Looking for a good way …", "Ich such dir einen guten Weg …")) }
+
+    func speech(_ remark: RouteEditorModel.Remark, before: RouteEditorModel.Step, after: RouteEditorModel.Step) -> Speech {
+        let overDays = !after.stages.isEmpty
         var sentences: [String] = []
         switch remark.kind {
-        case let .done(lost, gained):
+        case let .done(command, lost, gained):
+            sentences.append(outcome(command, before: before, after: after))
             if !gained.isEmpty { sentences.append(text("\(list(gained)) \(gained.count == 1 ? "is" : "are") on the way now.", "\(list(gained)) \(gained.count == 1 ? "liegt" : "liegen") jetzt am Weg.")) }
             if !lost.isEmpty { sentences.append(text("This goes without \(list(lost)).", "Dafür ohne \(list(lost)).")) }
         case let .refused(kept, command): sentences.append(refusal(kept.refusal, detail: kept.detail, command: command, overDays: overDays))
@@ -45,7 +56,36 @@ struct RouteEditorWords {
         case let .failed(failure): sentences.append(failed(failure))
         }
         if let left = remark.left { sentences.append(refusal(left.refusal, detail: left.detail, command: nil, overDays: overDays)) }
-        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+        return Speech(title: sentences[0], detail: sentences.count > 1 ? sentences.dropFirst().joined(separator: " ") : nil)
+    }
+
+    /// The one thing that is different now, in measured numbers.
+    func outcome(_ command: RouteEditCommand?, before: RouteEditorModel.Step, after: RouteEditorModel.Step) -> String {
+        let old = before.route, new = after.route
+        let oldCopy = RouteLocalizedCopy(route: old, language: language), copy = RouteLocalizedCopy(route: new, language: language)
+        if before.stages.count != after.stages.count, !after.stages.isEmpty {
+            let days = text("Now \(after.stages.count) days and \(copy.distance)", "Jetzt \(after.stages.count) Tage und \(copy.distance)")
+            guard !RouteEditing.isLoop(new), let end = RouteLocalizedCopy.shortPlace(after.points.last?.name), end != RouteLocalizedCopy.shortPlace(before.points.last?.name) else { return days + "." }
+            return days + text(", ending in \(end).", ", Ende in \(end).")
+        }
+        let sameWay = abs(new.distanceKilometers - old.distanceKilometers) < 0.5
+        if command == nil, sameWay, let day = zip(before.stages, after.stages).first(where: { $0.town?.id != $1.town?.id || abs($0.finishKilometers - $1.finishKilometers) >= 0.5 })?.1, day.id < after.stages.count {
+            let length = length(day.kilometers)
+            guard let town = RouteLocalizedCopy.shortPlace(day.town?.name) else { return text("Day \(day.id) is \(length) now.", "Tag \(day.id) hat jetzt \(length).") }
+            return text("Day \(day.id) now ends in \(town), after \(length).", "Tag \(day.id) endet jetzt in \(town), nach \(length).")
+        }
+        switch command {
+        case .reverse: return text("Now the other way round.", "Jetzt andersherum.")
+        case .flatter where new.elevationGainMeters < old.elevationGainMeters:
+            return text("Now \(copy.climb) of climbing instead of \(oldCopy.climb).", "Jetzt \(copy.climb) Anstieg statt \(oldCopy.climb).")
+        case .woods:
+            if let now = new.guideStory?.forestPercent, let then = old.guideStory?.forestPercent, now > then {
+                return text("Now \(now)% in the woods instead of \(then)%.", "Jetzt \(now)\u{00A0}% im Wald statt \(then)\u{00A0}%.")
+            }
+        default: break
+        }
+        if copy.distance != oldCopy.distance { return text("Now \(copy.distance) instead of \(oldCopy.distance).", "Jetzt \(copy.distance) statt \(oldCopy.distance).") }
+        return text("Done. The new part is orange.", "Erledigt. Der neue Teil ist orange.")
     }
 
     private func list(_ names: [String]) -> String {
@@ -61,7 +101,7 @@ struct RouteEditorWords {
             case .flatter: return text("I can't find a flatter way here that isn't much longer.", "Flacher finde ich hier keinen Weg, der nicht viel länger ist.")
             case .woods: return text("I can't find a way with more woods nearby.", "Mehr Wald finde ich hier in der Nähe nicht.")
             case .longer: return text("I can't find a good longer way here.", "Länger finde ich hier keinen guten Weg.")
-            case .reverse, nil: return text("I can't find a better way for that.", "Dafür finde ich hier keinen besseren Weg.")
+            case .reverse, .fewerDays, nil: return text("I can't find a better way for that.", "Dafür finde ich hier keinen besseren Weg.")
             }
         case .woodsUnknown: return text("I don't know where the woods are here right now.", "Wo hier Wald ist, weiß ich gerade nicht.")
         case .wordsUnavailable: return text("I can't read sentences right now. The buttons and the map still work.", "Sätze verstehe ich gerade nicht. Die Knöpfe und die Karte gehen trotzdem.")
@@ -77,6 +117,7 @@ struct RouteEditorWords {
         case .noConnection: return text("I can't find a connected way there.", "Dahin finde ich keinen zusammenhängenden Weg.")
         case .dayOrder: return text("A day can only end between the days beside it.", "Ein Tag kann nur zwischen seinen Nachbartagen enden.")
         case .noOtherDayEnd: return text("I know no place nearby where that day could end instead.", "Für diesen Tag kenne ich hier kein anderes Tagesziel.")
+        case .noFewerDays: return text("One day less would make the days too long. Make the tour shorter first.", "Mit einem Tag weniger würden die Tage zu lang. Mach die Tour erst kürzer.")
         }
     }
 

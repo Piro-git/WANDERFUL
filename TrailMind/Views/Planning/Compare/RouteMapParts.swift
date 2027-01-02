@@ -15,7 +15,10 @@ extension MKMapRect {
         guard !coordinates.isEmpty else { return nil }
         let rect = coordinates.reduce(MKMapRect.null) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init(width: 0, height: 0))) }
         let side = max(rect.width, rect.height, 900)
-        return rect.insetBy(dx: -side * margin, dy: -side * margin)
+        var wide = rect.insetBy(dx: -side * margin, dy: -side * margin)
+        // The names stand below their markers, and below them the map names its source.
+        if margin > 0 { wide.size.height += side * 0.07 }
+        return wide
     }
 }
 

@@ -34,6 +34,18 @@ final class TourDaysTests: XCTestCase {
         XCTAssertTrue(trip.dayEndChoices(for: 0).isEmpty)
     }
 
+    func testEveryDayKnowsItsNextShorterAndLongerEnd() throws {
+        let trip = try trip(), moves = trip.dayMoves
+        XCTAssertEqual(moves.keys.sorted(), [1, 2, 3])
+        XCTAssertEqual(moves[1]?.shorter?.town.name, "Altendorf")
+        XCTAssertEqual(moves[1]?.longer?.town.name, "Porschdorf")
+        // The finish stays, so the last day changes with the night before it.
+        XCTAssertEqual(moves[3]?.night, 2)
+        XCTAssertEqual(moves[3]?.shorter, moves[2]?.longer)
+        XCTAssertEqual(moves[3]?.longer, moves[2]?.shorter)
+        XCTAssertTrue(try XCTUnwrap(ReviewRoutes.oneWay()).dayMoves.isEmpty)
+    }
+
     func testNoDayBecomesShorterThanAKilometre() throws {
         var trip = try trip()
         let along = HikingStage.distances(on: trip.path)

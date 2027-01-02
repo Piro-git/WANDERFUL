@@ -33,6 +33,10 @@ final class RouteEditorUITests: XCTestCase {
         XCTAssertFalse(undo.isEnabled)
         settle(stop)
         let stops = app.buttons["editor.stops"], before = stops.label
+        // The map fits the way between bar and panel. Handles above that lie beside their markers.
+        let start = points(app, "editor.point.start").firstMatch.frame
+        XCTAssertGreaterThan(start.midY, app.buttons["editor.close"].frame.maxY)
+        XCTAssertLessThan(points(app).allElementsBoundByIndex.map(\.frame.midY).max() ?? 0, app.buttons["editor.panel.toggle"].frame.minY)
 
         // A stop dragged somewhere else.
         let from = stop.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -76,10 +80,11 @@ final class RouteEditorUITests: XCTestCase {
         shorter.tap()
         let undo = app.buttons["editor.undo"]
         XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 8))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dafür ohne '")).firstMatch.waitForExistence(timeout: 4))
+        XCTAssertTrue(said(app, "Jetzt "))
+        XCTAssertTrue(said(app, "Dafür ohne "))
 
         app.buttons["editor.command.flatter"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Flacher finde ich hier'")).firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(said(app, "Flacher finde ich hier"))
 
         let words = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'editor.words'")).firstMatch
         words.tap()
@@ -96,6 +101,31 @@ final class RouteEditorUITests: XCTestCase {
         // Closing with changes asks first.
         app.buttons["editor.close"].tap()
         XCTAssertTrue(app.buttons["Verwerfen"].waitForExistence(timeout: 4))
+    }
+
+    /// Pulled down, the panel leaves one line and the map has the screen.
+    @MainActor func testThePanelGoesDownForTheMapAndComesBack() {
+        let app = open("editor")
+        let shorter = app.buttons["editor.command.shorter"], line = app.buttons["editor.panel.line"], toggle = app.buttons["editor.panel.toggle"]
+        XCTAssertTrue(shorter.waitForExistence(timeout: 12))
+        XCTAssertFalse(line.isHittable)
+        let high = toggle.frame.minY
+        let grab = toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grab.press(forDuration: 0.05, thenDragTo: grab.withOffset(CGVector(dx: 0, dy: 320)))
+        XCTAssertTrue(line.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertFalse(shorter.isHittable)
+        XCTAssertGreaterThan(toggle.frame.minY, high + 150)
+        // Stops can still be moved there.
+        let stop = points(app, "editor.point.osm").firstMatch
+        settle(stop)
+        XCTAssertTrue(stop.isHittable)
+        capture("editor-small")
+        line.tap()
+        XCTAssertTrue(shorter.wait(for: \.isHittable, toEqual: true, timeout: 4))
+    }
+
+    @MainActor private func said(_ app: XCUIApplication, _ words: String) -> Bool {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'editor.remark' AND label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: 6)
     }
 
     @MainActor func testAChangedRouteReplacesTheOneOnTheDetailPage() {

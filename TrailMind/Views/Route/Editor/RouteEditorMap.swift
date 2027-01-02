@@ -7,13 +7,16 @@ struct RouteEditorMap: View {
     let model: RouteEditorModel
     let photos: [String: UIImage]
     @Binding var selection: String?
-    /// The first touch on the map ends the hint.
+    /// Height the panel covers. When it changes, the route is fitted into the free part again.
+    var covered: CGFloat = 0
     let onTouch: () -> Void
 
     @Environment(TrailTheme.self) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position: MapCameraPosition = .automatic
     @State private var touch = MapTouch()
+    /// MapKit fits again only for a new position, so every fit differs by a hair from the last.
+    @State private var fits = 0
 
     static let space = "routeEditorMap"
 
@@ -32,6 +35,12 @@ struct RouteEditorMap: View {
         }
         .onAppear { position = Self.camera(for: model.route.path) }
         .onChange(of: model.index) { _, _ in showChange() }
+        .onChange(of: covered) {
+            // A map the person has moved stays where they put it.
+            guard !position.positionedByUser else { return }
+            fits += 1
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.4)) { position = Self.camera(for: model.route.path, margin: 0.12 + Double(fits % 2) * 0.0005) }
+        }
         .sensoryFeedback(.impact(weight: .medium), trigger: touch.lifted)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Route map"))
@@ -115,8 +124,8 @@ struct RouteEditorMap: View {
 
     // MARK: Camera
 
-    private static func camera(for path: [GeoPoint]) -> MapCameraPosition {
-        MKMapRect.around(path.map(\.mapPoint)).map(MapCameraPosition.rect) ?? .automatic
+    private static func camera(for path: [GeoPoint], margin: Double = 0.12) -> MapCameraPosition {
+        MKMapRect.around(path.map(\.mapPoint), margin: margin).map(MapCameraPosition.rect) ?? .automatic
     }
 
     /// Follows a change only when part of it would be out of sight.
@@ -185,11 +194,14 @@ private final class MapTouch {
     func drop() { held = nil; origin = nil }
 }
 
+/// The map's own space is the one the fingers are measured in. MapKit has to be asked for it as
+/// `.local`: with the name of the space it takes the safe area off twice, and every handle
+/// and every new point lies as far off as the bar is high.
 private extension MapProxy {
     func place(at point: CGPoint) -> DynamicResearchCoordinate? {
-        convert(point, from: .named(RouteEditorMap.space)).map { .init(latitude: $0.latitude, longitude: $0.longitude) }
+        convert(point, from: .local).map { .init(latitude: $0.latitude, longitude: $0.longitude) }
     }
-    func spot(of place: DynamicResearchCoordinate) -> CGPoint? { convert(place.mapPoint, to: .named(RouteEditorMap.space)) }
+    func spot(of place: DynamicResearchCoordinate) -> CGPoint? { convert(place.mapPoint, to: .local) }
 }
 
 /// Invisible handles above the markers. Map annotations cannot be dragged themselves.

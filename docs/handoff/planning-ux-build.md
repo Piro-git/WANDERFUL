@@ -121,10 +121,41 @@ Der rote Backend-Test ist `ownerPhoneAcceptance.test.js`. `scripts/owner-phone-p
 
 Drei Planungen und „Kürzer“ haben geklappt. Eine Änderung per Satz endete mit einem Fehler: Der Server wartete nur 4 Sekunden auf die KI, weil der allgemeine Grenzwert der Planung auch hier galt. Jetzt sind es 12 Sekunden (`READING_MS` in `backend/src/routeEditing/words.js`), die App wartet ohnehin bis zu 80. Backend danach: `npm test` 2945 Tests, 20 übersprungen, derselbe eine rot wie oben.
 
+### Vergleich und Anpassen nach dem dritten Handytest (2. Januar 2027)
+
+Rückmeldung des Owners mit Bild: Die Karte soll sich nach unten wegwischen lassen, zwei Routen untereinander verwirren, „Nur nach Kartendaten geplant“ klingt nach einem Fehler, „ein Tag kürzer“ ging nicht, das Anpassen wirkt unfertig.
+
+| Thema | Jetzt |
+|---|---|
+| Fläche über der Karte | `PullUpPanel` kennt drei Höhen: eine Zeile, erster Teil, alles. Im Vergleich und beim Anpassen gleich. Der Ausschnitt passt sich an, außer der Mensch hat die Karte selbst verschoben. |
+| Welche Route? | Oben stehen die Vorschläge als Kacheln, die gewählte trägt einen Haken. Alles darunter gehört nur zu ihr. Die zweite Liste ist weg. |
+| Andere Route auf der Karte | Nur noch dort, wo sie anders läuft, mit ihrer Länge. Vorher lag sie blass über derselben Strecke und sah aus wie ein doppelter Weg. |
+| Kartendaten | Keine Warnung mehr. Am Ende steht ruhig, woher Weg und Orte kommen und dass Öffnungszeiten nicht nachgesehen wurden (`RouteOriginNote`). |
+| Anpassen | Buddy fragt und antwortet in der Fläche, mit der gemessenen Zahl („Jetzt 41,1 km statt 45,6 km.“). Jeder Tag hat − und +. Neuer Knopf „Tag weniger“. |
+| „Ein Tag kürzer“ | Neuer Befehl `fewer_days`. Bis 20 km am Tag (Runden bis 28) bleibt der Weg und wird neu geteilt, sonst endet die Tour am letzten Übernachtungsort. „Mach einen Tag kürzer“ ohne Zahl kürzt den längsten Tag. |
+
+Zwei Fehler, die schon im Stand auf dem iPhone steckten und die Tests nicht sahen:
+
+- Karte und Kacheln sprachen von verschiedenen Nummern: Ein Vorschlag hat eine eigene `id`, die Karte suchte nach `route.id`. Bei echten Planungen blieb die Karte deshalb immer bei der ersten Route, egal welche Kachel gewählt war. Jetzt gilt überall `route.id`, und die Beispiele im Test haben wie in echt zwei verschiedene Nummern.
+- Beim Anpassen lagen die unsichtbaren Griffe und jeder gehaltene Punkt um die Höhe des oberen Rands daneben (im Simulator 116 Punkte gemessen, im Stand davor war der Rand 100). `MapProxy.convert` zieht bei einem benannten Koordinatenraum den Rand doppelt ab. Mit `.local` stimmt es. Ein UI-Test prüft, dass die Griffe zwischen Leiste und Fläche liegen.
+
+Reihenfolge: Das Backend mit `fewer_days` muss vor dieser App live sein.
+
+Prüfungen am 2. Januar:
+
+| Was | Ergebnis |
+|---|---|
+| Backend `npm run build`, `npm test` | Build ok; 2946 Tests, 2925 bestanden, 20 übersprungen, 1 rot (Sperre der Anbieterpreise, siehe „Offen für den Owner“ Punkt 3, auch auf `main` rot) |
+| `routeAcceptance`, `configure-research-app --check` | 10 von 10, ok |
+| iOS-Unit-Tests | 1470 Tests, 4 übersprungen. Rot sind nur die drei StoreKit- und der eine Schlüsselbund-Test, die im Simulator bekannt rot sind. `ReleaseSurfaceTruthTests` suchte den Knopf noch in der alten Datei und ist angepasst |
+| UI-Tests | Vergleich, Tagestouren, Anpassen, Bildkarte und `TrailMindCriticalPath`: am Ende alle grün. Drei Tests in Eingabe und Einstieg waren im langen Lauf einmal rot und in der Wiederholung grün |
+| Release-Build (Simulator) | ok |
+| Gespeicherte 3-Tage-Tour mit echten Diensten | „ein Tag kürzer“ → 2 Tage, 31,2 km; „mach einen Tag kürzer“ → 3 Tage, 45,4 km, längster Tag 18,0 km; je 3 bis 6 Sekunden |
+
 ## Nicht geprüft
 
 - Auf einem echten iPhone installiert (31.12.2026, signierter Debug-Build). Gesten auf der Karte, Haptik, VoiceOver mit Ton, WeatherKit und Sign in with Apple sind dort noch nicht abgenommen.
-- Der Stand vom 2. Januar ist seit diesem Tag auf dem iPhone, das Urteil des Owners steht noch aus. Das kleine iPhone (SE 3) und der Release-Prüfer liefen zuletzt am 30.12.
+- Der Umbau „nach dem dritten Handytest“ lief nur im Simulator. Das Wischen der Fläche und das Ziehen von Punkten fehlen noch auf einem echten iPhone; dort ist der Stand davor. Das kleine iPhone (SE 3) und der Release-Prüfer liefen zuletzt am 30.12.
 - Gemeinsame Ausflüge nur gegen Testdaten und eine lokale Datenbank, nie zwischen zwei Geräten.
 - Anpassen mit echtem Routing-Dienst und echter KI wurde lokal ausprobiert, nicht über den öffentlichen Server.
 

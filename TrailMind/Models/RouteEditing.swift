@@ -61,6 +61,8 @@ struct RouteEditDraft: Hashable, Sendable {
 
 enum RouteEditCommand: String, CaseIterable, Identifiable, Sendable {
     case shorter, flatter, woods, reverse, longer
+    /// Only for a hike over several days.
+    case fewerDays = "fewer_days"
     var id: Self { self }
 }
 
@@ -68,6 +70,14 @@ enum RouteEditChange: Hashable, Sendable {
     case points(RouteEditDraft)
     case command(RouteEditCommand)
     case words(String)
+
+    /// Every other change keeps the number of days.
+    var canTakeADayAway: Bool {
+        switch self {
+        case .command(.fewerDays), .words: true
+        case .command, .points: false
+        }
+    }
 }
 
 /// Why the present route stayed as it is.
@@ -87,6 +97,7 @@ enum RouteEditRefusal: String, Error, Sendable {
     case pointOffPaths = "point_off_paths"
     case dayOrder = "day_order"
     case noOtherDayEnd = "no_other_day_end"
+    case noFewerDays = "no_fewer_days"
 }
 
 struct RouteEditResult: Sendable {

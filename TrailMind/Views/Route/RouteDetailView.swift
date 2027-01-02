@@ -813,16 +813,12 @@ struct RouteDetailPage: View {
     @ViewBuilder
     private var notices: some View {
         let isBlocked = currentConditions?.blockingNoticeIds.isEmpty == false
-        let webResearchUnavailable = route.dynamicWebResearchStatus == .unavailable
         if presentation.verificationTitle != nil || route.researchVariant != nil ||
-            route.hikingTripComparison != nil || isBlocked || webResearchUnavailable {
+            route.hikingTripComparison != nil || isBlocked {
             VStack(alignment: .leading, spacing: 12) {
                 verificationNotice
                 ResearchRouteComparisonNotice(route: route)
                     .foregroundStyle(theme.onBrandPrimary)
-                if webResearchUnavailable {
-                    RouteWebResearchUnavailableNotice(route: route)
-                }
                 if isBlocked {
                     Button { showsConditions = true } label: {
                         HStack(alignment: .top, spacing: 12) {
@@ -905,6 +901,9 @@ struct RouteDetailPage: View {
             if route.dynamicRouteOutcome != nil {
                 Text(copy.summary)
                     .accessibilityIdentifier("route.quality.summary")
+            }
+            if route.dynamicWebResearchStatus == .unavailable {
+                Text(RouteOriginNote.words(for: route, language: languageController.language)).accessibilityIdentifier("route.origin")
             }
             Text(copy.text("Planning aid: check weather, local rules, trail conditions and water availability before starting.",
                            "Planungshilfe: Prüfe vor dem Start Wetter, lokale Regeln, Wegzustand und Wasserversorgung."))

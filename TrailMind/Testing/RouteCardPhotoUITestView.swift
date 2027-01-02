@@ -97,7 +97,7 @@ struct RouteCardPhotoUITestView: View {
         NavigationStack {
             ScrollView {
                 if !ProcessInfo.processInfo.arguments.contains("--card-photo-contention") || showContentionCard {
-                    RouteSuggestionCardRow(suggestion: suggestion, researchPresentation: nil, photoService: service)
+                    PhotoFixtureCard(suggestion: suggestion, photoService: service)
                         .padding(20)
                 }
             }
@@ -140,6 +140,36 @@ struct RouteCardPhotoUITestView: View {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
+    }
+}
+
+/// The photos of a route as the app shows them, above a button that opens it.
+private struct PhotoFixtureCard: View {
+    let suggestion: RouteSuggestion
+    let photoService: RouteCardStopPhotoService
+    @State private var photos: [RouteCardGalleryPhoto] = []
+    @Environment(AppLanguageController.self) private var languageController
+
+    var body: some View {
+        VStack(spacing: 12) {
+            RoutePhotos(route: suggestion.route, photos: photos)
+            NavigationLink { RouteDetailView(route: suggestion.route, researchPresentation: nil, photoService: photoService) } label: {
+                RouteCardSummary(route: suggestion.route).accessibilityElement(children: .ignore).accessibilityLabel(label)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("route.open." + suggestion.route.id.uuidString)
+        }
+        .task {
+            await photoService.loadGalleryUpdates(stops: RouteCardPhotoEligibility.stops(on: suggestion.route), path: suggestion.route.path) { photos = $0 }
+        }
+    }
+
+    private var label: String {
+        let language = languageController.language
+        let summary = RouteComparisonAccessibilitySummary(route: suggestion.route, comparisonLabel: suggestion.explanation,
+                                                          researchPresentation: nil, language: language).label
+        guard let stop = photos.lazy.compactMap(\.placeName).first else { return summary }
+        return summary + (language == .german ? ". Foto eines Routenstopps: " : ". Photo of a route stop: ") + stop
     }
 }
 

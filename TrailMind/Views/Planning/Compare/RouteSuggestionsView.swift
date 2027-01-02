@@ -27,8 +27,9 @@ struct RouteSuggestionsView: View {
     var outing: Outing?
     var onTake: ((RouteSuggestion) -> Void)?
     var photoService: RouteCardStopPhotoService = .shared
+    /// The id of the chosen route, which the map knows as well. A suggestion has an id of its own.
     @State private var selectedID: UUID?
-    @State private var isOpen = false
+    @State private var level = PanelLevel.middle
     @State private var showsPlanningNotes = false
     @State private var galleries: [UUID: [RouteCardGalleryPhoto]] = [:]
     @State private var panelHeight: CGFloat = 380
@@ -56,7 +57,7 @@ struct RouteSuggestionsView: View {
         onTake: ((RouteSuggestion) -> Void)? = nil,
         startsOpen: Bool = false
     ) {
-        _isOpen = State(initialValue: startsOpen)
+        _level = State(initialValue: startsOpen ? .open : .middle)
         self.prompt = prompt
         self.suggestions = suggestions
         self.notice = notice
@@ -75,7 +76,7 @@ struct RouteSuggestionsView: View {
         researchPresentations = ResearchPresentationProjector.routePresentations(suggestions: suggestions, context: researchContext)
     }
 
-    private var selected: RouteSuggestion? { suggestions.first { $0.id == selectedID } ?? suggestions.first }
+    private var selected: RouteSuggestion? { suggestions.first { $0.route.id == selectedID } ?? suggestions.first }
     private var isLarge: Bool { dynamicTypeSize.isAccessibilitySize }
     private var isGerman: Bool { languageController.language == .german }
     private func text(_ english: String, _ german: String) -> String { isGerman ? german : english }
@@ -86,7 +87,7 @@ struct RouteSuggestionsView: View {
                 largeTextPage
             } else {
                 ZStack(alignment: .bottom) {
-                    map(bottom: panelHeight + 8)
+                    map(top: proxy.safeAreaInsets.top + 54, bottom: panelHeight + 12)
                     panel(openHeight: proxy.size.height - 70)
                         .padding(.horizontal, 8)
                         .padding(.bottom, proxy.safeAreaInsets.bottom > 0 ? -proxy.safeAreaInsets.bottom + 10 : 8)
@@ -113,7 +114,7 @@ struct RouteSuggestionsView: View {
         .onChange(of: suggestions) { old, new in
             guard old.count == new.count else { return }
             for (before, after) in zip(old, new) where before.id != after.id { galleries[after.route.id] = nil }
-            if let index = old.firstIndex(where: { $0.id == selectedID }) { selectedID = new[index].id }
+            if let index = old.firstIndex(where: { $0.route.id == selectedID }) { selectedID = new[index].route.id }
         }
         .sensoryFeedback(.selection, trigger: selectedID)
         .dayEndSheet($dayEnd, of: selected?.route, onChange: { route in
@@ -123,9 +124,10 @@ struct RouteSuggestionsView: View {
 
     // MARK: Map and bar
 
-    private func map(bottom: CGFloat) -> some View {
+    /// The map reaches under the bar and the panel. The route stays between them.
+    private func map(top: CGFloat, bottom: CGFloat) -> some View {
         RouteComparisonMap(routes: suggestions.map(\.route), selectedID: $selectedID, photos: stopPhotos, stages: selected.flatMap { stages[$0.route.id] } ?? [], covered: bottom)
-            .safeAreaPadding(.top, 62)
+            .safeAreaPadding(.top, top)
             .safeAreaPadding(.bottom, bottom)
             .ignoresSafeArea()
     }
@@ -171,16 +173,28 @@ struct RouteSuggestionsView: View {
     // MARK: Panel
 
     private func panel(openHeight: CGFloat) -> some View {
-        PullUpPanel(isOpen: $isOpen, openHeight: openHeight,
-                    toggleLabel: { $0 ? text("Show less", "Weniger zeigen") : text("Show photos and details", "Fotos und Details zeigen") },
-                    toggleIdentifier: "planning.panel.toggle", scrollIdentifier: "planning.panel") {
+        PullUpPanel(level: $level, openHeight: openHeight, toggleLabel: toggleLabel,
+                    toggleIdentifier: "planning.panel.toggle", scrollIdentifier: "planning.panel", onRest: { panelHeight = $0 }) {
+            if let route = selected?.route {
+                let copy = RouteLocalizedCopy(route: route, language: languageController.language)
+                PanelLine(title: copy.headline, detail: [copy.distance, copy.duration, copy.climb + " ↑"].joined(separator: "  ·  "),
+                          identifier: "planning.panel.line") { level = .middle }
+            }
+        } summary: {
             summary.padding(.horizontal, 20)
         } more: {
             details.padding(.horizontal, 20).padding(.top, 22).padding(.bottom, 24)
         } actions: {
             actions.padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 20)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in if !isOpen { panelHeight = height } }
+    }
+
+    private func toggleLabel(_ level: PanelLevel) -> String {
+        switch level {
+        case .small: text("Show the route again", "Route wieder zeigen")
+        case .middle: text("Show photos and details", "Fotos und Details zeigen")
+        case .open: text("Show less", "Weniger zeigen")
+        }
     }
 
     private var largeTextPage: some View {
@@ -228,7 +242,14 @@ struct RouteSuggestionsView: View {
                     if !isLarge { photoButton(route) }
                 }
                 RouteNumbers(route: route)
-                if suggestions.count > 1 { switcher }
+                if suggestions.count > 1 {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(text("\(suggestions.count) ways to do it. Tap to switch.", "\(suggestions.count) Vorschläge. Tippe zum Wechseln."))
+                            .font(.footnote)
+                            .foregroundStyle(theme.inkSecondary)
+                        switcher
+                    }
+                }
                 if let days = dayEnds(route) { peekRow(days, identifier: "planning.daysPeek") }
                 if let peek { peekRow(peek, identifier: "planning.notesPeek") }
             }
@@ -239,7 +260,7 @@ struct RouteSuggestionsView: View {
     /// The first photo of the chosen route. It opens the photos and highlights below.
     @ViewBuilder private func photoButton(_ route: TrailRoute) -> some View {
         if let photos = galleries[route.id], let first = photos.first {
-            Button { withAnimation(.snappy) { isOpen = true } } label: {
+            Button { level = .open } label: {
                 Image(uiImage: first.image).resizable().scaledToFill()
                     .frame(width: 64, height: 58)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -286,7 +307,8 @@ struct RouteSuggestionsView: View {
         let isOn = suggestion.id == selected?.id
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         let copy = RouteLocalizedCopy(route: suggestion.route, language: languageController.language)
-        return Button { selectedID = suggestion.id } label: {
+        let own = copy.ownStop(among: suggestions.map(\.route))
+        return Button { selectedID = suggestion.route.id } label: {
             HStack(spacing: 10) {
                 RouteShapeGlyph(route: suggestion.route, color: isOn ? theme.selection : theme.inkSecondary.opacity(0.7))
                     .frame(width: 34, height: 46)
@@ -294,11 +316,12 @@ struct RouteSuggestionsView: View {
                     Text(copy.distance)
                         .font(.system(.body, design: .rounded, weight: .bold))
                         .foregroundStyle(theme.ink)
-                    Text(label)
-                        .font(.footnote)
-                        .foregroundStyle(isOn ? theme.onToken : theme.inkSecondary)
-                        .lineLimit(isLarge ? nil : 1)
-                        .minimumScaleFactor(0.85)
+                    ForEach([label, own].compactMap(\.self), id: \.self) { words in
+                        Text(words)
+                            .font(.footnote)
+                            .foregroundStyle(isOn ? theme.onToken : theme.inkSecondary)
+                            .lineLimit(isLarge ? nil : 1)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -306,6 +329,13 @@ struct RouteSuggestionsView: View {
             .frame(minWidth: suggestions.count > 2 && !isLarge ? 158 : nil, minHeight: 72)
             .background(isOn ? theme.token : theme.inset, in: shape)
             .overlay { if isOn { shape.strokeBorder(theme.selection, lineWidth: 2) } }
+            .overlay(alignment: .topTrailing) {
+                if isOn {
+                    Image(systemName: "checkmark.circle.fill").font(.body.weight(.semibold))
+                        .foregroundStyle(.white, theme.selection)
+                        .padding(9)
+                }
+            }
             .contentShape(shape)
         }
         .buttonStyle(PressableStyle())
@@ -323,9 +353,6 @@ struct RouteSuggestionsView: View {
         if startNote != nil || closerStart != nil {
             return Peek(words: text("Note about the start", "Hinweis zum Start"), symbol: "mappin.and.ellipse")
         }
-        if selected?.route.dynamicWebResearchStatus == .unavailable {
-            return Peek(words: text("Built from map data only", "Nur nach Kartendaten geplant"), symbol: "info.circle")
-        }
         if selected?.route.dynamicRouteOutcome?.isPartial == true {
             return Peek(words: text("Some wishes stay open", "Einige Wünsche bleiben offen"), symbol: "checklist.unchecked")
         }
@@ -340,7 +367,7 @@ struct RouteSuggestionsView: View {
     }
 
     private func peekRow(_ peek: Peek, identifier: String) -> some View {
-        Button { withAnimation(.snappy) { isOpen = true } } label: {
+        Button { level = .open } label: {
             HStack(spacing: 8) {
                 Image(systemName: peek.symbol).foregroundStyle(theme.meadowText)
                 Text(peek.words)
@@ -422,23 +449,13 @@ struct RouteSuggestionsView: View {
             if let closerStart, let onPlanFrom {
                 CloserStartHint(start: closerStart) { onPlanFrom(closerStart) }
             }
-            if let route = suggestions.first?.route, route.dynamicWebResearchStatus == .unavailable {
-                RouteWebResearchUnavailableNotice(route: route)
-            }
             if let route = selected?.route, let stages = stages[route.id], !stages.isEmpty { days(route, stages) }
-            Text(routeCountTitle)
-                .font(.wanderfulScreenTitle)
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(suggestions) { suggestion in
-                RouteSuggestionCardRow(
-                    suggestion: suggestion,
-                    researchPresentation: localizedResearchPresentations[suggestion.id],
-                    photoService: photoService,
-                    onOpen: openThroughGate,
-                    mediaHeight: isLarge ? 250 : 220,
-                    identifierPrefix: "route.card.open."
-                )
+            // Only the route that is chosen above. The other ones are one tap away in their tiles.
+            if let route = selected?.route {
+                if let photos = galleries[route.id], !photos.isEmpty {
+                    RoutePhotos(route: route, photos: photos, height: isLarge ? 250 : 220).id(route.id)
+                }
+                ResearchRouteComparisonNotice(route: route).foregroundStyle(theme.inkSecondary)
             }
             if localizedNotice != nil || requestedPreferenceDisclosure != nil || understanding?.hasPlanningDetails == true {
                 DisclosureGroup(isExpanded: $showsPlanningNotes) {
@@ -469,11 +486,12 @@ struct RouteSuggestionsView: View {
             }
             .buttonStyle(PressableStyle())
             .accessibilityIdentifier(PlanningAccessibilityID.startOver)
+            if let route = selected?.route, route.dynamicWebResearchStatus == .unavailable { RouteOriginNote(route: route) }
             Text("Always check local rules, weather, trail conditions and water availability before starting.")
                 .font(.footnote)
                 .foregroundStyle(theme.inkSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -555,13 +573,6 @@ struct RouteSuggestionsView: View {
         researchPresentations.mapValues {
             ResearchPresentationLocalizer.localized($0, language: languageController.language)
         }
-    }
-
-    private var routeCountTitle: String {
-        let loops = !suggestions.isEmpty && suggestions.allSatisfy { $0.route.routeType == .loop }
-        let count = suggestions.count
-        if isGerman { return "\(count) " + (loops ? (count == 1 ? "Rundtour" : "Rundtouren") : (count == 1 ? "Route" : "Routen")) }
-        return "\(count) " + (loops ? (count == 1 ? "loop" : "loops") : (count == 1 ? "route" : "routes"))
     }
 }
 
