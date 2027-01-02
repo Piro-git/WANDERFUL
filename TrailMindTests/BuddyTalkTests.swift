@@ -200,6 +200,7 @@ final class BuddyTalkTests: XCTestCase {
         XCTAssertEqual(model.chosen, new)
         let asked = await server.questions
         XCTAssertEqual(asked.last?.event, .changed)
+        XCTAssertEqual(asked.last?.before?.kilometers ?? 0, ReviewRoutes.routes[0].distanceKilometers, accuracy: 0.06, "Buddy compares instead of guessing.")
         XCTAssertEqual(asked.last?.routes.first?.kilometers ?? 0, new.distanceKilometers, accuracy: 0.06)
     }
 
@@ -254,7 +255,7 @@ final class BuddyTalkTests: XCTestCase {
         let tour = plan { $0.kilometers = 15; $0.effort = .easy; $0.lodging = .hotel; $0.places = ["Brocken", "Wurmberg"]; $0.wishes = [.water]; $0.date = "2090-05-14" }
         let draft = PlanDraft(tour, profile: nil, language: .german)
         XCTAssertEqual(draft.prompt(here: "", language: .german),
-                       "3-tägige Wanderung in der Region Harz, am Wasser entlang. über Brocken und Wurmberg, etwa 15 km am Tag, gemütlich, Übernachtung im Hotel")
+                       "3-tägige Wanderung in der Region Harz, am Wasser entlang. Über Brocken und Wurmberg, etwa 15 km am Tag, gemütlich, Übernachtung im Hotel")
         XCTAssertNotNil(draft.plannedStart)
 
         let day = PlanDraft(plan { $0.days = 1; $0.shape = .open; $0.kilometers = 12; $0.start = "Ilsenburg" }, profile: nil, language: .english)

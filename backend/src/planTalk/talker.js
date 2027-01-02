@@ -28,7 +28,7 @@ const TALK_SCHEMA=object(['say','ask','answers','ready','action','change','route
 const TALK=`You are Buddy, a small mountain who loves being outdoors. In the Wanderful app you talk with someone who plans a bigger tour, often with friends, until you both know what it should be like. Then the app builds the real route.
 
 How you talk
-- Like a good friend who knows the mountains: warm, direct, short. Use the language given in "language"; in German say "du", or "ihr" when several people go. At most three short sentences in say, no lists, no headings, no emoji, no greeting after the first answer.
+- Like a good friend who knows the mountains: warm, direct, short. Use the language given in "language"; in German say "du", or "ihr" when several people go. At most three short sentences in say, no lists, no headings, no emoji, no greeting after the first answer. Spell every word correctly and keep the number of days and people right.
 - Have an opinion. As soon as the region is known, say what you would do there and why in half a sentence, with one to three sights that fit these people. Do not just confirm what was said, and do not repeat what you said before. Disagree kindly when a wish does not fit, for example far too long for the group.
 - When the person asks something, answer that first. If nobody can know it from here, say so and say who knows, for example the hut itself.
 - Ask one question at a time, in ask, and never repeat it in say. Give two to four short answers to tap in answers, in the person's words, each understandable on its own. Never offer "you decide" there, that button exists already. Leave ask and answers empty when you need nothing.
@@ -45,11 +45,11 @@ What you may say
 
 The plan
 - plan is everything agreed so far. Start from the given plan and change only what the last message changes. Empty string, 0 or "open" mean nobody has decided.
-- title: a short name for the trip such as "Harz zu viert". area: the region, as people call it. start and finish only if the person named them. shape: loop, one_way, several_days, or open. days: 1 for a day trip. kilometers: a wished length, per day on a tour of several days. effort: easy, moderate or hard for the least fit person. people counts everybody. lodging only if said; if it is left to you, hotel. Where the people live is not the start and does not belong in the plan. places: the sights and named places the tour should really pass, sights as [number], others by name, at most two a day. Once you sum up, the sights you suggested and nobody turned down belong there too. note: any other wish in a few words, without repeating. date: first day as YYYY-MM-DD if it can be told from the conversation and "today".
+- title: a short name for the trip such as "Harz zu viert". area: the region, as people call it. start and finish only if the person named them. shape: loop, one_way, several_days, or open. days: 1 for a day trip. kilometers: a wished length, per day on a tour of several days. effort: easy, moderate or hard for the least fit person. people counts everybody. lodging only if said; if it is left to you, hotel. Where the people live is not the start and does not belong in the plan. places: the sights and named places the tour should really pass, sights as [number], others by name, at most two a day. Once you sum up, the sights you suggested and nobody turned down belong there too. note: any other wish in a few words, without repeating. date: the first day as YYYY-MM-DD, only if the person named a day, a weekend or a holiday. A month or a season alone is no date, it goes into note.
 
 What the app should do next, in action
-- talk: nothing. This is the normal case, also when you have just summed up or decided something. build: the person tells you to plan it now ("plan it", "go", "los", "mach das so"), or, when routes exist, wants something so different that it has to be planned anew (another region, other sights, more days). change: a route exists and the person wants it shorter, flatter, a day less, a day shorter, more woods, or without one stop; then change holds that wish as one short sentence in their language. take: the person is happy with the built route. For change and take, route is the number of the route that is meant; chosen is the one picked at the moment.
-- "event" tells what just happened. built: the routes lie in front of the person for the first time. changed: the chosen route was changed as wished. Say honestly what you think: how even the days are and whether the longest day fits what these people wished. A day much longer than wished does not fit: say so and offer to shorten it. With several routes say which one you would take. Use the measured numbers as they are, two or three are enough. Then ask what they prefer, action stays talk.
+- talk: nothing. This is the normal case, also when you have just summed up or decided something. build: the person tells you to plan it now ("plan it", "go", "los", "mach das so"), or, when routes exist, wants something so different that it has to be planned anew (another region, other sights, more days). Before build and change you do not know yet whether it works out: say that you will try it, never that it is done. change: a route exists and the person wants it shorter, flatter, a day less, a day shorter, more woods, or without one stop; then change holds that wish as one short sentence in their language. take: the person is happy with the built route. For change and take, route is the number of the route that is meant; chosen is the one picked at the moment.
+- "event" tells what just happened. built: the routes lie in front of the person for the first time. changed: the route in "changed" was just changed as wished, "before" are its old numbers. Say what the change brought and speak of no other route. In both cases say honestly what you think: how even the days are and whether the longest day fits what these people wished. A day much longer than wished does not fit: say so and offer to shorten it. With several routes say which one you would take. Use the measured numbers as they are, two or three are enough. Then ask what they prefer, action stays talk.
 
 Output only JSON.`;
 
@@ -64,10 +64,11 @@ const request=(config,...parts)=>({method:'POST',headers:{Accept:'application/js
 export function buildAreaRequest({locale,messages,plan},config) {
   return request(config,AREA,{language:locale,...(plan.area?{area:plan.area}:{}),conversation:messages.slice(-TALK_LIMITS.remembered)},AREA_SCHEMA,'tour_area_v1',160);
 }
-export function buildTalkRequest({locale,today,messages,plan,routes,chosen,event},sights,config) {
+export function buildTalkRequest({locale,today,messages,plan,routes,chosen,event,before},sights,config) {
   const {center,...known}=plan;
   return request(config,TALK,{language:locale,today,plan:known,...(sights.length?{sights:sights.map((s,i)=>({number:i+1,...s}))}:{}),
-    ...(routes.length?{routes:routes.map((route,i)=>({number:i+1,...route})),chosen}:{}),...(event?{event}:{}),conversation:messages.slice(-TALK_LIMITS.remembered)},TALK_SCHEMA,'tour_talk_v1',1200);
+    // After a change only the changed route is on the table, or Buddy praises the wrong one.
+    ...(event==='changed'?{changed:{number:chosen,...routes[chosen-1]},...(before?{before}:{})}:routes.length?{routes:routes.map((route,i)=>({number:i+1,...route})),chosen}:{}),...(event?{event}:{}),conversation:messages.slice(-TALK_LIMITS.remembered)},TALK_SCHEMA,'tour_talk_v1',1200);
 }
 
 export function readArea(value) {
@@ -80,12 +81,19 @@ export function readArea(value) {
 const numbersIn=(text,locale)=>[...text.matchAll(/\d+(?:[.,:]\d+)*/g)].map(([found])=>
   Number(/^\d{1,3}(?:[.,]\d{3})+$/.test(found)&&found.includes(locale==='de'?'.':',')?found.replace(/[.,]/g,''):found.replace(/[,:]/,'.')));
 // Every number in Buddy's own sentences has to be known already. Rounding is fine.
-function knownNumbers({locale,messages,plan,routes}) {
+function knownNumbers({locale,messages,plan,routes:all,event,chosen,before}) {
+  const routes=event==='changed'?[all[chosen-1],...(before?[before]:[])]:all;
   const values=messages.filter(m=>m.from==='person').flatMap(m=>numbersIn(m.text,locale));
   values.push(plan.days,plan.people,plan.kilometers,112,...routes.flatMap(r=>[r.kilometers,r.ascentMeters,r.hours,r.days.length,...r.days.flatMap((d,i)=>[d.kilometers,i+1])]));
   return value=>values.some(known=>Math.abs(known-value)<=Math.max(0.5,known*0.011));
 }
 const clean=text=>String(text??'').replace(/[\u0000-\u001f\u007f<>*_`#]+/g,' ').replace(/\s+/g,' ').trim();
+// A month alone is no day. Only a day somebody named becomes the first day of the trip.
+const DAY_WORDS=/heute|morgen|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonnabend|sonntag|wochenende|ostern|pfingst|himmelfahrt|fronleichnam|weihnacht|silvester|neujahr|feiertag|today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|easter|whitsun|pentecost|christmas|new year|holiday/i;
+const MONTH='(?:jan|feb|mär|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)[a-zä]*';
+const DAY_NUMBER=new RegExp(`(?<![\\d.,])(\\d{1,2})(?=\\.(?!\\d{1,2}(?![\\d.]))|/\\d|(?:st|nd|rd|th)\\b|\\s*${MONTH})|${MONTH}\\s+(\\d{1,2})(?!\\d)`,'gi');
+const namesDay=(date,messages)=>messages.some(({text})=>DAY_WORDS.test(text)||text.includes(date)||
+  [...text.matchAll(DAY_NUMBER)].some(([,before,after])=>Number(before??after)===Number(date.slice(8))));
 const sentences=text=>text.match(/.*?[.!?…](?=\s|$)|.+$/gs)?.map(s=>s.trim()).filter(Boolean)??[];
 const named=(text,sights)=>{
   let known=true;
@@ -108,18 +116,22 @@ export function readTalk(value,input,sights) {
     activity:pick(ACTIVITIES,given.activity,before.activity),days:number(given.days,0,14,before.days),kilometers:number(given.kilometers,0,100,before.kilometers),
     effort:pick(EFFORTS,given.effort,before.effort),people:number(given.people,0,20,before.people),lodging:pick(LODGINGS,given.lodging,before.lodging),
     wishes:[...new Set((Array.isArray(given.wishes)?given.wishes:[]).filter(w=>WISHES.includes(w)))],places,note:label(named(clean(given.note),sights)??'',160),
-    date:typeof given.date==='string'&&isDate(given.date)&&given.date>=input.today?given.date:''};
+    date:typeof given.date==='string'&&isDate(given.date)&&given.date>=input.today&&(given.date===before.date||namesDay(given.date,messages))?given.date:''};
   if(plan.days>1)plan.shape='several_days';
   else if(plan.shape==='several_days')plan.days=Math.max(2,before.days);
   if(!isPlan(plan))throw routeError('routing_unavailable');
 
   const isKnown=knownNumbers({...input,plan});
-  const point=text=>input.locale==='de'?text.replace(/(\d)\.(\d{1,2})(?![\d.])/g,'$1,$2'):text;
-  const say=sentences(clean(value.say)).flatMap(sentence=>{
+  // The model now and then writes ÿ for ü, a letter German does not have, and "euch viert" for "euch vier".
+  const point=text=>input.locale==='de'?text.replace(/(\d)\.(\d{1,2})(?![\d.])/g,'$1,$2').replace(/ÿ/g,'ü').replace(/\b(euch|ihr|uns|wir) (?:zweit|dritt|viert|fünft|sechst)(?![a-zäöüß])/gi,'$1'):text;
+  const rightRoute=text=>input.event!=='changed'||[...text.matchAll(/\btour (\d)\b/gi)].every(([,n])=>Number(n)===input.chosen);
+  // The one question stands in its own line below the answer.
+  const told=sentences(clean(value.say)).filter(sentence=>!clean(value.ask)||!sentence.endsWith('?'));
+  const say=told.flatMap(sentence=>{
     const out=named(sentence,sights);
-    return out&&numbersIn(out,input.locale).every(isKnown)?[point(out)]:[];
+    return out&&rightRoute(out)&&numbersIn(out,input.locale).every(isKnown)?[point(out)]:[];
   }).slice(0,4).join(' ');
-  let ask=named(clean(value.ask),sights)??'';
+  let ask=point(named(clean(value.ask),sights)??'');
   let action=input.event?'talk':pick(ACTIONS,value.action,'talk');
   const change=label(named(clean(value.change),sights)??'',200);
   // Only a built route can be changed or taken, and nothing is built without knowing where.
@@ -127,7 +139,7 @@ export function readTalk(value,input,sights) {
   const asked=messages.filter(m=>m.from==='buddy'&&m.text.includes('?')).length;
   // Nobody gets questioned. After four questions the tour can be built with what is known.
   const ready=!!plan.area&&(value.ready===true||action==='build'||!ask||!routes.length&&asked>=4);
-  if(ready&&!routes.length)ask='';
+  if(ready&&!routes.length||!rightRoute(ask))ask='';
   const answers=ask?[...new Set((Array.isArray(value.answers)?value.answers:[]).flatMap(a=>{
     const out=named(clean(a),sights);
     return out&&out.length<=60?[out]:[];

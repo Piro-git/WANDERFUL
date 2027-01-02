@@ -26,6 +26,8 @@ struct RouteSuggestionsView: View {
     /// The outing these routes were planned for. Taking one puts it there.
     var outing: Outing?
     var onTake: ((RouteSuggestion) -> Void)?
+    /// The routes belong to a talk with Buddy, which goes on behind them.
+    private let isInTalk: Bool
     /// Told which route is picked, where the choice goes on elsewhere.
     var onChoose: ((UUID) -> Void)?
     var photoService: RouteCardStopPhotoService = .shared
@@ -57,11 +59,13 @@ struct RouteSuggestionsView: View {
         onDaysChange: ((RouteSuggestion, TrailRoute) -> Void)? = nil,
         outing: Outing? = nil,
         onTake: ((RouteSuggestion) -> Void)? = nil,
+        isInTalk: Bool = false,
         chosen: UUID? = nil,
         onChoose: ((UUID) -> Void)? = nil,
         startsOpen: Bool = false
     ) {
         _selectedID = State(initialValue: chosen)
+        self.isInTalk = isInTalk
         self.onChoose = onChoose
         _level = State(initialValue: startsOpen ? .open : .middle)
         self.prompt = prompt
@@ -137,7 +141,7 @@ struct RouteSuggestionsView: View {
     private var bar: some View {
         HStack(spacing: 10) {
             if let onLeave {
-                FloatingIconButton(symbol: "chevron.left", label: "Back to start", identifier: "planning.leave", action: onLeave)
+                FloatingIconButton(symbol: "chevron.left", label: isInTalk ? "Back to the talk" : "Back to start", identifier: "planning.leave", action: onLeave)
             }
             requestPill
         }
@@ -162,8 +166,8 @@ struct RouteSuggestionsView: View {
                 Button(action: onEditRequest) { label }
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(), in: .capsule)
-                    .accessibilityHint(text("Changes your request. These routes stay until you plan again.",
-                                            "Ändert deinen Wunsch. Diese Routen bleiben, bis du neu planst."))
+                    .accessibilityHint(isInTalk ? text("Back to the talk with Buddy.", "Zurück zum Gespräch mit Buddy.")
+                        : text("Changes your request. These routes stay until you plan again.", "Ändert deinen Wunsch. Diese Routen bleiben, bis du neu planst."))
             } else {
                 label.glassEffect(.regular, in: .capsule)
             }
@@ -217,7 +221,7 @@ struct RouteSuggestionsView: View {
         // The way back stays in reach on this long page.
         .overlay(alignment: .topLeading) {
             if let onLeave {
-                FloatingIconButton(symbol: "chevron.left", label: "Back to start", identifier: "planning.leave", action: onLeave)
+                FloatingIconButton(symbol: "chevron.left", label: isInTalk ? "Back to the talk" : "Back to start", identifier: "planning.leave", action: onLeave)
                     .padding(12)
             }
         }
@@ -479,15 +483,17 @@ struct RouteSuggestionsView: View {
                 }
                 .tint(theme.inkSecondary)
             }
-            Button(action: onStartOver) {
-                Label("Plan something different", systemImage: "arrow.counterclockwise")
-                    .font(.system(.body, design: .rounded, weight: .semibold))
-                    .foregroundStyle(theme.onToken)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(theme.token, in: Capsule())
+            if !isInTalk {
+                Button(action: onStartOver) {
+                    Label("Plan something different", systemImage: "arrow.counterclockwise")
+                        .font(.system(.body, design: .rounded, weight: .semibold))
+                        .foregroundStyle(theme.onToken)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(theme.token, in: Capsule())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityIdentifier(PlanningAccessibilityID.startOver)
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityIdentifier(PlanningAccessibilityID.startOver)
             if let route = selected?.route, route.dynamicWebResearchStatus == .unavailable { RouteOriginNote(route: route) }
             Text("Always check local rules, weather, trail conditions and water availability before starting.")
                 .font(.footnote)

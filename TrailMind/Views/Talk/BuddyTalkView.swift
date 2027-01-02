@@ -294,7 +294,8 @@ struct BuddyTalkView: View {
     }
 
     @ViewBuilder private var answers: some View {
-        let asks = lines.last?.question != nil
+        // About a single finished tour there is nothing left to decide for somebody else.
+        let asks = lines.last?.question != nil && talk.routes.count != 1
         if !shownAnswers.isEmpty || asks {
             WrappingChipLayout(spacing: 8, alignment: hasBegun ? .leading : .center) {
                 ForEach(shownAnswers, id: \.self) { answer in chip(answer, isQuiet: false) { talk.say(answer) } }
@@ -378,6 +379,8 @@ struct BuddyTalkView: View {
         guard !talk.isBusy, !voice.state.isCapturing, !voice.trimmedPrompt.isEmpty else { return }
         let words = voice.trimmedPrompt
         voice.prompt = ""
+        // The answer and the next step need the room of the keyboard.
+        isWriting = false
         talk.say(words)
     }
 }

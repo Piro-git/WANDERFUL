@@ -91,6 +91,7 @@ struct PlanFlowView: View {
                         onDaysChange: { replace($0, with: $1) },
                         outing: talks.isOpen ? talkOuting : targetOuting,
                         onTake: { talks.isOpen ? takeFromTalk($0.route) : takeIntoOuting($0) },
+                        isInTalk: talks.isOpen,
                         chosen: talks.chosen?.id,
                         onChoose: talks.choose
                     )

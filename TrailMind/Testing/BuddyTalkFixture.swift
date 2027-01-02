@@ -32,8 +32,9 @@ struct BuddyTalkFixture: BuddyTalkServing {
         case 1:
             plan.title = plan.title.isEmpty ? text("Harz with friends", "Harz zu viert") : plan.title
             plan.area = plan.area.isEmpty ? "Harz" : plan.area
-            plan.days = max(plan.days, 3)
-            plan.shape = .severalDays
+            let isOneDay = words.contains("ein tag") || words.contains("one day")
+            plan.days = isOneDay ? 1 : max(plan.days, 3)
+            plan.shape = isOneDay ? .loop : .severalDays
             plan.people = 4
             return answer(text("The Harz suits you. I would go over the Brocken and sleep down in the valleys.", "Der Harz passt gut zu euch. Ich würde über den Brocken gehen und unten in den Orten schlafen."),
                           text("How fit is everybody?", "Wie fit seid ihr alle?"), [text("Easy-going", "Lieber gemütlich"), text("Medium", "Mittel"), text("Very fit", "Richtig fit")])
@@ -43,6 +44,7 @@ struct BuddyTalkFixture: BuddyTalkServing {
             return answer(text("Then short days.", "Dann eher kurze Tage."), text("Where would you like to sleep?", "Wo wollt ihr schlafen?"), [text("Hotel or inn", "Hotel oder Gasthof"), text("Campsite", "Campingplatz")])
         default:
             plan.lodging = .hotel
+            if plan.days == 1 { return answer(text("Then it’s an easy day in the Harz.", "Dann wird es ein gemütlicher Tag im Harz."), ready: true) }
             return answer(text("Then it’s three easy days in the Harz, over the Brocken, with nights in a hotel.", "Dann werden es drei gemütliche Tage im Harz, über den Brocken, mit Nächten im Hotel."), ready: true)
         }
     }

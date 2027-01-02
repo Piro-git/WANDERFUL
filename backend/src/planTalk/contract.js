@@ -40,12 +40,14 @@ const isRoute=route=>only(route,['name','kilometers','ascentMeters','hours','day
 
 export function validatePlanTalk(body) {
   const need=ok=>{if(!ok)throw routeError('invalid_request');};
-  need(only(body,['schemaVersion','locale','today','messages'],['plan','routes','chosen','event'])&&body.schemaVersion===1&&['de','en'].includes(body.locale)&&
+  need(only(body,['schemaVersion','locale','today','messages'],['plan','routes','chosen','event','before'])&&body.schemaVersion===1&&['de','en'].includes(body.locale)&&
     typeof body.today==='string'&&isDate(body.today));
-  const {messages,event=null}=body,plan={...EMPTY_PLAN,...plain(body.plan)?body.plan:{}},routes=body.routes??[],chosen=body.chosen??1;
+  const {messages,event=null}=body,plan={...EMPTY_PLAN,...plain(body.plan)?body.plan:{}},routes=body.routes??[],chosen=body.chosen??1,before=body.before??null;
   need(Array.isArray(messages)&&Array.isArray(routes)&&messages.length>0&&messages.length<=TALK_LIMITS.messages&&(event?EVENTS.includes(event)&&routes.length>0:messages.at(-1)?.from==='person')&&messages.every(m=>
     only(m,['from','text'])&&['person','buddy'].includes(m.from)&&typeof m.text==='string'&&m.text.trim()!==''&&
     m.text.length<=(m.from==='person'?TALK_LIMITS.personLength:TALK_LIMITS.buddyLength)&&!/[\u0000-\u0009\u000b-\u001f\u007f<>]/.test(m.text)));
-  need((body.plan===undefined||plain(body.plan))&&isPlan(plan)&&routes.length<=3&&routes.every(isRoute)&&Number.isInteger(chosen)&&chosen>=1&&chosen<=Math.max(1,routes.length));
-  return {locale:body.locale,today:body.today,messages:messages.map(({from,text})=>({from,text:text.trim()})),plan,routes,chosen,event};
+  need((body.plan===undefined||plain(body.plan))&&isPlan(plan)&&routes.length<=3&&routes.every(isRoute)&&Number.isInteger(chosen)&&chosen>=1&&chosen<=Math.max(1,routes.length)&&
+    // The numbers the changed route had before, so that nobody has to guess what the change brought.
+    (before===null||event==='changed'&&isRoute(before)));
+  return {locale:body.locale,today:body.today,messages:messages.map(({from,text})=>({from,text:text.trim()})),plan,routes,chosen,event,before};
 }

@@ -34,6 +34,8 @@ struct BuddyTalkQuestion: Sendable, Equatable {
     /// The picked route, counted from 1.
     var chosen = 1
     var event: Event?
+    /// The numbers of the changed route as they were.
+    var before: Route?
     var language: AppLanguage
     var today = OutingDay(.now)
 }
@@ -94,12 +96,14 @@ struct BackendBuddyTalkClient: BuddyTalkServing {
             let routes: [BuddyTalkQuestion.Route]?
             let chosen: Int?
             let event: String?
+            let before: BuddyTalkQuestion.Route?
         }
         let messages = question.lines.suffix(BuddyTalk.lineLimit).map {
             Message(from: $0.from.rawValue, text: BuddyTalk.clean($0.all, limit: $0.from == .person ? BuddyTalk.personLimit : BuddyTalk.buddyLimit))
         }
         return try JSONEncoder().encode(Body(
             locale: question.language == .german ? "de" : "en", today: TalkPlan.date(question.today), messages: messages, plan: question.plan,
-            routes: question.routes.isEmpty ? nil : question.routes, chosen: question.routes.isEmpty ? nil : question.chosen, event: question.event?.rawValue))
+            routes: question.routes.isEmpty ? nil : question.routes, chosen: question.routes.isEmpty ? nil : question.chosen, event: question.event?.rawValue,
+            before: question.event == .changed ? question.before : nil))
     }
 }

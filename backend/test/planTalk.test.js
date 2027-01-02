@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import test from 'node:test';
 import {EMPTY_PLAN,TALK_LIMITS,validatePlanTalk} from '../src/planTalk/contract.js';
 import {sightsAround} from '../src/planTalk/sights.js';
-import {createTalker,readArea,readTalk} from '../src/planTalk/talker.js';
+import {buildTalkRequest,createTalker,readArea,readTalk} from '../src/planTalk/talker.js';
 import {createPlanTalkEndpoint} from '../src/planTalk/talkEndpoint.js';
 import {createDevelopmentRouteAuthorizer} from '../src/routing/routeAuthorization.js';
 import {InMemoryRouteRateLimiter} from '../src/routing/routeRateLimiter.js';
@@ -140,4 +140,32 @@ test('the endpoint answers, keeps its allowance and logs nothing that was said',
   assert.doesNotMatch(JSON.stringify(logs),/Testgebirge|viert|gut/);
   const wrong=await endpoint({},{headers:{}});
   assert.equal(wrong.statusCode,400);
+});
+
+test('small slips of the model are put right',()=>{
+  const twice=readTalk(answer({say:'Das passt zu euch. Wie fit seid ihr?'}),input(),[]);
+  assert.deepEqual([twice.say,twice.ask],['Das passt zu euch.','Wie fit seid ihr?'],'asked once');
+  const say=text=>readTalk(answer({say:text}),input(),[]).say;
+  assert.equal(say('Das wird euch fÿhren.'),'Das wird euch führen.');
+  assert.equal(say('Ich wünsche euch viert viel Spaß.'),'Ich wünsche euch viel Spaß.');
+  assert.equal(say('Ihr geht zu viert.'),'Ihr geht zu viert.');
+});
+
+test('a month alone is no first day, a named day is',()=>{
+  const first=(text,date,before={})=>readTalk(answer({plan:{...answer().plan,date}}),input({messages:[{from:'person',text}],plan:plan(before)}),[]).plan.date;
+  for(const text of ['Im Mai drei Tage in den Harz','1 Tag im Mai, 1 km Anstieg','Im Mai, 1.5 Stunden'])assert.equal(first(text,'2027-05-01'),'',text);
+  for(const [text,date] of [['Ab dem 14. Mai','2027-05-14'],['vom 14.5. bis 16.5.','2027-05-14'],['May 14th','2027-05-14'],['on 14 May','2027-05-14'],['Nächstes Wochenende','2027-01-09'],['Übermorgen','2027-01-04']])
+    assert.equal(first(text,date),date,text);
+  assert.equal(first('Und zu viert','2027-05-14',{date:'2027-05-14'}),'2027-05-14','What the trip already knows stays.');
+});
+
+test('after a change Buddy only speaks about the changed route',()=>{
+  const flatter={...route,ascentMeters:900},other={...route,name:'Tour 2',ascentMeters:400};
+  const changed=input({event:'changed',routes:[flatter,other],chosen:1,before:route});
+  const asked=JSON.parse(buildTalkRequest(changed,[],{provider:'google',model:'m',apiKey:'k',url:'u'}).body).input;
+  assert.match(asked,/"changed":\{"number":1,.*"before":\{/);
+  assert.doesNotMatch(asked,/Tour 2/);
+  const said=readTalk(answer({say:'Tour 2 hat jetzt 400 Höhenmeter. Es sind jetzt 900 statt 1135 Höhenmeter.',ask:'Passt euch Tour 2 so?'}),changed,[]);
+  assert.deepEqual([said.say,said.ask,said.answers],['Es sind jetzt 900 statt 1135 Höhenmeter.','',[]]);
+  assert.throws(()=>input({event:'built',routes:[route],before:route}),'Old numbers only belong to a change.');
 });

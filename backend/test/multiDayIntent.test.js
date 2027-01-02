@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {multiDayCountOrNull, parseIntentEndpoint, sanitizeIntent, statedDurationDays, statesSingleDay} from '../src/parseIntent.js';
+import {multiDayCountOrNull, parseIntentEndpoint, sanitizeIntent, statedDailyKilometers, statedDurationDays, statesSingleDay} from '../src/parseIntent.js';
 import {intentJsonSchema} from '../src/intentSchema.js';
 import {wantsRouteStays} from '../src/dynamicResearch/routeStays.js';
 
@@ -288,4 +288,28 @@ test('the deterministic local intent carries the day count', async () => {
   assert.equal(trip.durationDays, 3);
   const day = await parseIntentEndpoint({prompt: 'Entspannte Rundwanderung um Schierke, 3 Stunden', locale: 'de'}, {env});
   assert.ok(!('durationDays' in day));
+});
+
+test('a length for each day is the length of the whole trip', () => {
+  const km = (prompt, days, extra = {}) => sanitizeIntent(raw(prompt, {durationDays: days, ...extra}), prompt);
+  // The wish of a talk with Buddy. The model took the 15 km for all three days.
+  const talked = '3-tägige Wanderung in der Region Harz. Über Brocken und Wurmberg, etwa 15 km am Tag, Übernachtung im Hotel';
+  assert.equal(km(talked, 3, {targetDistanceKm: 15}).targetDistanceKm, 45);
+  assert.equal(km(talked, 3, {targetDistanceKm: 45}).targetDistanceKm, 45, 'never twice');
+  assert.equal(km('Zwei Tage wandern im Harz, 10-15 km pro Tag', 2, {targetDistanceKm: 12.5}).targetDistanceKm, 25);
+  assert.equal(km('3-day hike in the Lake District, 12.5 km a day', 3, {targetDistanceKm: 12.5}).targetDistanceKm, 37.5);
+  const limited = km('3 Tage wandern im Harz, höchstens 15 km am Tag', 3, {targetDistanceKm: 15, understanding: {maximumDistanceKm: 15}});
+  assert.deepEqual([limited.targetDistanceKm, limited.understanding.maximumDistanceKm], [45, 45]);
+  const both = km('3 Tage wandern im Harz, 15 km am Tag, insgesamt höchstens 40 km', 3, {targetDistanceKm: 15, understanding: {maximumDistanceKm: 40}});
+  assert.deepEqual([both.targetDistanceKm, both.understanding.maximumDistanceKm], [40, 40]);
+  // More than a plan may be long: the days alone set the size.
+  assert.equal(km('6 Tage wandern in den Alpen, 20 km am Tag', 6, {targetDistanceKm: 20}).targetDistanceKm, null);
+  // Nothing else changes.
+  assert.equal(km('3 Tage wandern im Harz, insgesamt 50 km', 3, {targetDistanceKm: 50}).targetDistanceKm, 50);
+  assert.equal(km('3 Tage wandern im Harz, 12 km am Tag 2', 3, {targetDistanceKm: 50}).targetDistanceKm, 50);
+  assert.equal(km('Runde im Harz, etwa 15 km am Tag', null, {targetDistanceKm: 15}).targetDistanceKm, 15);
+  assert.equal(statedDailyKilometers('Tagesetappen von etwa 18 km').kilometers, 18);
+  assert.equal(statedDailyKilometers('jeden Tag 15 bis 20 Kilometer').upper, 20);
+  assert.equal(Math.round(statedDailyKilometers('three days, 10 miles a day').kilometers), 16);
+  for (const prompt of ['15 km', 'am Tag der Arbeit 15 km Runde', '115 km Radtour', 'nach 2 km Tagesziel']) assert.equal(statedDailyKilometers(prompt), null, prompt);
 });

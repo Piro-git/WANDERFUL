@@ -44,7 +44,10 @@ final class BuddyTalkModel {
     private var task: Task<Void, Never>?
     /// What has to be asked again after a failure or once it is allowed.
     private var waiting: Ask?
-    private struct Ask { let event: BuddyTalkQuestion.Event? }
+    private struct Ask {
+        let event: BuddyTalkQuestion.Event?
+        var before: TrailRoute?
+    }
 
     init(store: any BuddyTalkStoring = FileBuddyTalkStore.application,
          isAllowed: @escaping @Sendable () -> Bool = { OnlinePlanningConsent.isGranted() }) {
@@ -146,13 +149,13 @@ final class BuddyTalkModel {
 
     func retry() {
         guard let waiting, !isBusy else { return }
-        ask(waiting.event)
+        ask(waiting.event, before: waiting.before)
     }
 
     func continueAfterPermission() {
         needsPermission = false
         guard let waiting, isAllowed() else { return }
-        ask(waiting.event)
+        ask(waiting.event, before: waiting.before)
     }
 
     /// The permission sheet was closed. Without an answer the sentence waits.
@@ -185,9 +188,9 @@ final class BuddyTalkModel {
 
     // MARK: Asking
 
-    private func ask(_ event: BuddyTalkQuestion.Event?) {
+    private func ask(_ event: BuddyTalkQuestion.Event?, before: TrailRoute? = nil) {
         problem = nil
-        waiting = Ask(event: event)
+        waiting = Ask(event: event, before: before)
         guard let talk = current else { return }
         guard isAllowed() else {
             needsPermission = true
@@ -198,8 +201,9 @@ final class BuddyTalkModel {
             return
         }
         let numbered = routes.enumerated().map { BuddyTalkQuestion.Route($0.element, number: $0.offset + 1, language: language) }
-        let question = BuddyTalkQuestion(lines: talk.lines, plan: talk.plan, routes: numbered,
-                                         chosen: (routes.firstIndex { $0.id == chosenID } ?? 0) + 1, event: event, language: language)
+        let number = (routes.firstIndex { $0.id == chosenID } ?? 0) + 1
+        let question = BuddyTalkQuestion(lines: talk.lines, plan: talk.plan, routes: numbered, chosen: number, event: event,
+                                         before: before.map { BuddyTalkQuestion.Route($0, number: number, language: language) }, language: language)
         isThinking = true
         task = Task { [weak self] in
             let outcome: Result<BuddyTalkAnswer, Error>
@@ -264,7 +268,7 @@ final class BuddyTalkModel {
                 chosenID = result.route.id
                 routesAfter = current?.lines.last?.id
                 request = Request(kind: .changed(from: route.id, to: result.route))
-                ask(.changed)
+                ask(.changed, before: route)
             case let .failure(error):
                 let kind: RouteEditorModel.Remark.Kind
                 switch error {

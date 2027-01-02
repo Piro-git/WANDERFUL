@@ -222,7 +222,7 @@ extension PlanDraft {
             }
         }
         var own: [String] = []
-        if !plan.places.isEmpty { own.append(text("via ", "über ") + plan.places.joined(separator: text(" and ", " und "))) }
+        if !plan.places.isEmpty { own.append(text("via ", "über ") + plan.places.formatted(.list(type: .and).locale(language.locale))) }
         if shape == .multiDay, plan.kilometers > 0 {
             own.append(text("about \(Int(plan.kilometers.rounded())) km a day", "etwa \(Int(plan.kilometers.rounded())) km am Tag"))
         }
@@ -244,6 +244,8 @@ extension PlanDraft {
             let longer = words.isEmpty ? next : words + ", " + next
             if longer.count <= PlanDraft.maximumWishLength { words = longer }
         }
+        // Without a destination before it, this becomes a sentence of its own.
+        if shape == .loop || destination.isEmpty { extraWish = extraWish.prefix(1).uppercased() + extraWish.dropFirst() }
     }
 }
 
