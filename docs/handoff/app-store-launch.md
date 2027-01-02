@@ -32,7 +32,7 @@ Ausnahme: A4 ändert nur die Preiszahlen in den unten genannten Dateien.
 | A2 | Wanderplanung in Produktion: Kartendaten, Wegdienst, Kontingente, Kosten | `codex/launch-hiking-hosting` | `docs/release/HIKING_PRODUCTION_V1.md` | läuft |
 | A3 | Datenschutz, Einwilligung, Nennung der Quellen | `codex/launch-privacy` | Datenschutz- und Hilfeseiten der Website, `APP_STORE_SUBMISSION_V1.md` Abschnitt 3 | zusammengeführt (ac0a65d) |
 | A4 | Store-Eintrag: Texte, Altersfreigabe, Prüfhinweise, Preis 49,99 € | `codex/launch-store-pack` | übriges `APP_STORE_SUBMISSION_V1.md`, `APP_STORE_START_DE.md`, `LAUNCH_V1_SCOPE_2026-11.md` (Preise), `TESTFLIGHT_ACCEPTANCE_V1.md`, `scripts/app-store-copy.py` mit Test, `superwall/tests/pricing.test.mjs`, Preiszahlen in `UITestLaunchSupport.swift`, `Wanderful.storekit`, `StoreKitCatalogTests.swift`, `TrailMindCriticalPathUITests.swift` | zusammengeführt (e982221), Swift-Preise noch ohne Xcode-Test |
-| A5 | Archiv, Signierung, Upload zu TestFlight | `codex/launch-archive` | `docs/release/ARCHIVE_VERIFICATION.md`, neues Skript unter `scripts/` | läuft |
+| A5 | Archiv, Signierung, Upload zu TestFlight | `codex/launch-archive` | `docs/release/ARCHIVE_VERIFICATION.md`, neues Skript unter `scripts/` | zusammengeführt (c4a729e), echtes Archiv noch nie gebaut |
 | A6 | Unabhängige Prüfung mit dem Blick von App Review (nur lesen) | keiner | keine | fertig, Funde unten |
 
 Danach: Screenshots vom abgenommenen Stand, vollständige Tests auf dem
@@ -57,3 +57,7 @@ Von der Leitung im Code nachgeprüft, Stand fbc00ab. F1 bis F4 gehören dem Thre
 | F10 | A3 | Die Einwilligung sagt nicht deutlich, dass Gemini den genauen Start bekommt („Von hier“ = Standort, `planner.js:178`), und nennt OpenStreetMap und Wikidata nicht. Fertige Texte und Version 5 in [launch-privacy](launch-privacy.md) | vor dem Start |
 | F11 | A3 | `store: false` fehlt in drei Gemini-Aufrufen: `parseIntent.js:351`, `preparationEndpoint.js:61`, `selectedIntentPlanningAdapter.js:157`. Die übrigen setzen es | vor dem Start |
 | F12 | A3 | Routen von GraphHopper nennen OpenStreetMap weder in der GPX-Datei (`GPXExporter.swift:234`) noch auf der Routenseite (`RouteDetailView.swift:794`) | vor dem Start |
+| F13 | A5, Leitung | SuperwallKit 4.16.1 verweist auf Kamera und Fotos, im Handy-Build nachgesehen. Ohne `NSCameraUsageDescription` und `NSPhotoLibraryUsageDescription` lehnt Apple den Upload wahrscheinlich ab (ITMS-90683). `TrailMind-Info.plist`, `InfoPlist.xcstrings` und `release-contract.json` müssen gemeinsam geändert werden | vor dem ersten Upload |
+| F14 | A5 | Jede neue Build-Nummer muss vorher in `APP_ATTEST_ALLOWED_BUNDLE_VERSIONS` stehen, sonst weist der Server die App ab (`appAttestVerifier.js:285`) | Ablauf |
+
+Der neue Archiv-Test läuft bewusst nur lokal, weil GitHub-Minuten auf macOS zehnfach zählen.
