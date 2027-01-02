@@ -265,49 +265,11 @@ struct RouteEditorView: View {
     }
 
     private var sayField: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                TextField(text("Say what should be different", "Sag, was anders sein soll"), text: $voice.prompt, axis: .vertical)
-                    .lineLimit(1...3)
-                    .font(.body)
-                    .foregroundStyle(theme.ink)
-                    .focused($isWriting)
-                    .submitLabel(.send)
-                    .onSubmit(say)
-                    .disabled(model.isWorking || voice.state.isCapturing)
-                    .padding(.leading, 18)
-                    .padding(.vertical, 12)
-                    .accessibilityIdentifier("editor.words")
-                if canSay {
-                    Button(action: say) {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 19, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 46, height: 46)
-                            .background(theme.selection, in: Circle())
-                    }
-                    .buttonStyle(PressableStyle(scale: 0.92))
-                    .accessibilityLabel(text("Change the route", "Route ändern"))
-                    .accessibilityIdentifier("editor.say")
-                } else {
-                    VoiceButton(voice: voice, size: 46) { isWriting = false; Task { await voice.start() } }
-                        .disabled(model.isWorking)
-                }
-            }
-            .padding(5)
-            .background(theme.inset, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            // A second press or a line break sends, like in Messages.
-            .onChange(of: voice.prompt) { _, words in
-                guard words.contains("\n") else { return }
-                voice.prompt = words.replacingOccurrences(of: "\n", with: "")
-                say()
-            }
-            if showsVoiceStatus { VoiceStatusRow(voice: voice) }
-        }
+        SpokenField(voice: voice, placeholder: text("Say what should be different", "Sag, was anders sein soll"),
+                    sendLabel: text("Change the route", "Route ändern"), identifier: "editor", isBusy: model.isWorking, isWriting: $isWriting, onSend: say)
     }
 
     private var canSay: Bool { !voice.state.isCapturing && !voice.trimmedPrompt.isEmpty }
-    private var showsVoiceStatus: Bool { voice.state != .idle && voice.state != .completed }
 
     // MARK: One place
 

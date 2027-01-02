@@ -238,6 +238,7 @@ struct TrailMindApp: App {
                     }
                 }
                 .environment(\.routeEditClient, RouteEditFixture())
+                .environment(\.buddyTalkClient, BuddyTalkFixture())
                 .environment(\.dynamicTypeSize, uiTestComposition.dynamicTypeSize)
                 .environment(\.buddyMovesFreely, ProcessInfo.processInfo.arguments.contains("--trailmind-ui-motion"))
                 .preferredColorScheme(uiTestComposition.colorScheme)
@@ -340,7 +341,12 @@ struct AppShellView: View {
             .accessibilityIdentifier("tab.profile")
         }
         .tint(theme.meadowText)
-        .onAppear { appModel.outings.loadIfNeeded() }
+        .onAppear {
+            appModel.outings.loadIfNeeded()
+            appModel.talks.loadIfNeeded()
+        }
+        // What was said about a trip goes when the trip goes.
+        .onChange(of: appModel.outings.outings.map(\.id)) { _, ids in appModel.talks.prune(keeping: Set(ids)) }
         .task(id: scenePhase == .active) { if scenePhase == .active { await appModel.sharedOutings?.refresh() } }
         .sheet(item: Binding(get: { appModel.sharedOutings?.followed }, set: { appModel.sharedOutings?.followed = $0 })) { followed in
             if let shared = appModel.sharedOutings { JoinOutingSheet(link: followed.token, shared: shared) }

@@ -76,7 +76,10 @@ struct OutingView: View {
                     .padding(.horizontal, 6)
                     if let shared = appModel.sharedOutings { OutingSharingNotice(id: id, shared: shared) }
                     OutingDays(outing: outing, words: words, onTimes: { sheet = .times($0) }, onPrepare: { ready = $0 },
-                               onPlan: { plan(outing, day: $0) }, onPlanAll: { plan(outing, day: 0, isWholeTrip: true) }, onSaved: { sheet = .saved(day: $0) })
+                               onPlan: { plan(outing, day: $0) }, onPlanAll: { plan(outing, day: 0, isWholeTrip: true) }, onTalk: { talk(outing) }, onSaved: { sheet = .saved(day: $0) })
+                    if !outing.tours.isEmpty || outing.dayCount == 1 {
+                        OutingTalkRow(hasTalk: appModel.talks.talk(of: id) != nil, language: language) { talk(outing) }.padding(.top, 10)
+                    }
                     let row = isLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
                     row {
                         if !outing.tours.isEmpty {
@@ -201,6 +204,9 @@ struct OutingView: View {
             }
         }
     }
+
+    /// Goes to Buddy; the tour both agree on comes back here.
+    private func talk(_ outing: Outing) { appModel.outings.target = .init(outing: outing.id, day: 0, isWholeTrip: outing.dayCount > 1, isTalk: true) }
 
     /// Goes to the plan sheet; the finished tour comes back to this day.
     private func plan(_ outing: Outing, day: Int, isWholeTrip: Bool = false) {

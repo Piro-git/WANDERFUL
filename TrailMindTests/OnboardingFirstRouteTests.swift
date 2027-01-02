@@ -255,7 +255,7 @@ final class OnboardingFirstRouteTests: XCTestCase {
         let german = try XCTUnwrap(Bundle(path: path))
         XCTAssertEqual(
             german.localizedString(forKey: "NSMicrophoneUsageDescription", value: nil, table: "InfoPlist"),
-            "Wanderful nutzt das Mikrofon, um deine gesprochene Routenanfrage in Text umzuwandeln."
+            "Wanderful nutzt das Mikrofon, um deine Worte in Text umzuwandeln, für eine Routenanfrage oder eine Nachricht an Buddy."
         )
         XCTAssertEqual(
             german.localizedString(forKey: "NSSpeechRecognitionUsageDescription", value: nil, table: "InfoPlist"),

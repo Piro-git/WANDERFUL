@@ -11,6 +11,8 @@ struct PlanFlowView: View {
     @State private var session = PlanSession()
     @State private var hasPreparedSession = false
     @Environment(\.routeEditClient) private var routeEditClient
+    @Environment(\.buddyTalkClient) private var buddyTalkClient
+    @Environment(RouteAccessGate.self) private var routeAccess: RouteAccessGate?
     @State private var openedRoute: OpenedRouteSuggestion?
     @State private var adjusting: RouteSuggestion?
     @State private var isLocatingFirstRoute = false
@@ -18,6 +20,8 @@ struct PlanFlowView: View {
     @State private var hasLeftResults = false
     @State private var couldNotTake = false
     @State private var servedTarget: UUID?
+    /// The tours of a talk in front of it, on the big map.
+    @State private var showsTalkMap = false
 
     #if DEBUG && WANDERFUL_OWNER_PHONE_TEST
     private let ownerAcceptancePrompt: String?
@@ -48,7 +52,11 @@ struct PlanFlowView: View {
                 switch planner.state {
                 case .idle, .editing: start
 
-                case .suggestionsReady where session.isOpen || hasLeftResults: start
+                case .suggestionsReady where talks.isOpen ? !showsTalkMap : session.isOpen || hasLeftResults: start
+
+                // Buddy says himself what did not work, and the talk goes on.
+                case .noRoutes, .recoverableError, .cancelled:
+                    if talks.isOpen { start } else { recovery }
 
                 case .understanding, .resolvingLocations, .generatingRoutes, .preparingSuggestions:
                     GeneratingRouteView(planner: planner)
@@ -59,7 +67,7 @@ struct PlanFlowView: View {
                         clarification: clarification,
                         onSubmit: planner.submitClarification,
                         onCancel: planner.cancelGeneration,
-                        onEditPrompt: editRequest,
+                        onEditPrompt: talks.isOpen ? planner.reset : editRequest,
                         onPlanOneDay: planOneDayAction
                     )
                     .id(clarification.id)
@@ -75,44 +83,17 @@ struct PlanFlowView: View {
                         startNote: success.startNote,
                         closerStart: success.closerStart,
                         onPlanFrom: planFromCloserStart,
-                        onStartOver: startOver,
-                        onOpenRoute: take,
-                        onLeave: leaveResults,
-                        onEditRequest: { session.resume(prompt: planner.prompt) },
+                        onStartOver: talks.isOpen ? closeTalkMap : startOver,
+                        onOpenRoute: { talks.isOpen ? takeFromTalk($0.suggestion.route) : take($0) },
+                        onLeave: talks.isOpen ? closeTalkMap : leaveResults,
+                        onEditRequest: { if talks.isOpen { closeTalkMap() } else { session.resume(prompt: planner.prompt) } },
                         onAdjust: editClient == nil ? nil : { adjusting = $0 },
-                        onDaysChange: { planner.replaceRoute(of: $0.id, with: $1) },
-                        outing: targetOuting,
-                        onTake: takeIntoOuting
-                    )
-                    .transition(.opacity)
-
-                case let .noRoutes(recovery):
-                    PlanningRecoveryView(
-                        recovery: recovery,
-                        presentation: .noRoutes,
-                        onRetry: planner.retryGeneration,
-                        onEditPrompt: editRequest,
-                        onClose: startOver
-                    )
-                    .transition(.opacity)
-
-                case let .recoverableError(recovery):
-                    PlanningRecoveryView(
-                        recovery: recovery,
-                        presentation: .error,
-                        onRetry: planner.retryGeneration,
-                        onEditPrompt: editRequest,
-                        onClose: startOver
-                    )
-                    .transition(.opacity)
-
-                case let .cancelled(recovery):
-                    PlanningRecoveryView(
-                        recovery: recovery,
-                        presentation: .cancelled,
-                        onRetry: planner.retryGeneration,
-                        onEditPrompt: editRequest,
-                        onClose: startOver
+                        onDaysChange: { replace($0, with: $1) },
+                        outing: talks.isOpen ? talkOuting : targetOuting,
+                        onTake: { talks.isOpen ? takeFromTalk($0.route) : takeIntoOuting($0) },
+                        isInTalk: talks.isOpen,
+                        chosen: talks.chosen?.id,
+                        onChoose: talks.choose
                     )
                     .transition(.opacity)
                 }
@@ -123,12 +104,12 @@ struct PlanFlowView: View {
             .navigationDestination(item: $openedRoute) { opened in
                 RouteDetailView(route: opened.suggestion.route, researchPresentation: opened.researchPresentation,
                                 plannedStartAt: planner.plannedStartAt,
-                                onChange: { planner.replaceRoute(of: opened.suggestion.id, with: $0) })
+                                onChange: { replace(opened.suggestion, with: $0) })
             }
         }
         .fullScreenCover(item: $adjusting) { suggestion in
             RouteEditorView(route: suggestion.route, client: editClient, language: languageController.language) { route in
-                planner.replaceRoute(of: suggestion.id, with: route)
+                replace(suggestion, with: route)
                 adjusting = nil
             } onClose: { adjusting = nil }
         }
@@ -143,7 +124,10 @@ struct PlanFlowView: View {
         }
         .onChange(of: languageController.language, initial: true) { _, language in
             planner.interfaceLanguage = language
+            talks.language = language
         }
+        .onChange(of: planner.phase) { if talks.isOpen { tellBuddy() } }
+        .onChange(of: talks.request) { _, request in if let request { serve(request) } }
         .overlay(alignment: .top) {
             if isLocatingFirstRoute {
                 FirstRouteLocatingBadge()
@@ -182,9 +166,28 @@ struct PlanFlowView: View {
         #endif
     }
 
-    /// Home, or the plan sheet in front of it.
+    /// A plan that did not work out.
+    @ViewBuilder private var recovery: some View {
+        switch planner.state {
+        case let .noRoutes(recovery): page(recovery, .noRoutes)
+        case let .recoverableError(recovery): page(recovery, .error)
+        case let .cancelled(recovery): page(recovery, .cancelled)
+        default: EmptyView()
+        }
+    }
+
+    private func page(_ recovery: PlannerViewModel.PlanningRecovery, _ presentation: PlanningRecoveryPresentation) -> some View {
+        PlanningRecoveryView(recovery: recovery, presentation: presentation, onRetry: planner.retryGeneration, onEditPrompt: editRequest, onClose: startOver)
+            .transition(.opacity)
+    }
+
+    /// Home, the plan sheet in front of it, or a talk with Buddy.
     @ViewBuilder private var start: some View {
-        if session.isOpen {
+        if talks.isOpen {
+            BuddyTalkView(talk: talks, outing: talkOuting, isTaken: isTalkTourTaken, language: languageController.language, onShowMap: showTalkTour, onClose: closeTalk)
+                .subscriptionFailureAlert(routeAccess)
+                .transition(.opacity)
+        } else if session.isOpen {
             PlanSheetView(
                 session: session,
                 locationService: makeStartFromHereLocationProvider?(),
@@ -194,7 +197,7 @@ struct PlanFlowView: View {
             )
             .transition(.opacity)
         } else {
-            HomeView(session: session, readyRoutes: readyRoutes, onReturnToRoutes: { hasLeftResults = false })
+            HomeView(session: session, readyRoutes: readyRoutes, onReturnToRoutes: { hasLeftResults = false }, onTalk: { openTalk(nil) })
                 .transition(.opacity)
         }
     }
@@ -209,6 +212,8 @@ struct PlanFlowView: View {
         guard let outing = appModel.outings.outing(target.outing) else { return }
         hasPreparedSession = true
         openedRoute = nil
+        guard !target.isTalk else { return openTalk(outing) }
+        talks.close()
         planner.plannedStartAt = nil
         planner.reset()
         hasLeftResults = false
@@ -246,6 +251,103 @@ struct PlanFlowView: View {
                 couldNotTake = true
             }
         }
+    }
+
+    // MARK: Talking it over
+
+    private var talks: BuddyTalkModel { appModel.talks }
+    private var talkOuting: Outing? { talks.current?.outing.flatMap { appModel.outings.outing($0) } }
+
+    /// The picked tour lies in the trip just as it is.
+    private var isTalkTourTaken: Bool {
+        guard let chosen = talks.chosen, talkOuting?.tours.contains(where: { $0.id == chosen.id }) == true else { return false }
+        return appModel.savedRoute(chosen.id).map { $0.path == chosen.path && $0.stagesID == chosen.stagesID } ?? false
+    }
+
+    private func openTalk(_ outing: Outing?) {
+        talks.client = buddyTalkClient ?? BackendBuddyTalkClient.standard
+        talks.editClient = editClient
+        talks.language = languageController.language
+        session.isOpen = false
+        showsTalkMap = false
+        // Finished routes of another wish wait on Home.
+        hasLeftResults = true
+        talks.open(outing, tours: outing?.tours.compactMap { appModel.savedRoute($0.id) } ?? [])
+    }
+
+    private func closeTalk() {
+        let outing = appModel.outings.target?.outing
+        talks.close()
+        showsTalkMap = false
+        appModel.outings.target = nil
+        // Back to the trip it was opened from.
+        if let outing { appModel.outings.opening = outing }
+    }
+
+    private func closeTalkMap() { showsTalkMap = false }
+
+    private func showTalkTour(_ route: TrailRoute) {
+        if planner.suggestions.contains(where: { $0.route.id == route.id }) { showsTalkMap = true }
+        else { openedRoute = OpenedRouteSuggestion(suggestion: RouteSuggestion(route: route, explanation: route.dynamicResearchExplanation ?? ""), researchPresentation: nil) }
+    }
+
+    /// What came out of the planning goes back into the talk.
+    private func tellBuddy() {
+        switch planner.state {
+        case let .suggestionsReady(success):
+            showsTalkMap = false
+            talks.built(success.suggestions.map(\.route))
+        case let .noRoutes(recovery), let .recoverableError(recovery):
+            let reason = recovery.messageIsLocalized ? recovery.message : PlanningLocalizedCopy.string(recovery.message, locale: languageController.language.locale)
+            planner.reset()
+            talks.notBuilt((isGerman ? "Das hat noch nicht geklappt. " : "That didn’t work yet. ") + reason)
+        case .cancelled: planner.reset()
+        default: break
+        }
+    }
+
+    private func serve(_ request: BuddyTalkModel.Request) {
+        switch request.kind {
+        case .build:
+            guard let plan = talks.current?.plan else { return }
+            let language = languageController.language, draft = PlanDraft(plan, profile: appModel.hikingProfile, language: language)
+            startPlanning(.init(prompt: draft.prompt(here: "", language: language), routeType: draft.shape, plannedStart: draft.plannedStart))
+        case let .take(route):
+            if let routeAccess { routeAccess.open(route) { takeFromTalk(route) } } else { takeFromTalk(route) }
+        case let .changed(old, route):
+            if let suggestion = planner.suggestions.first(where: { $0.route.id == old }) { planner.replaceRoute(of: suggestion.id, with: route) }
+            Task { await appModel.updateSavedTour(route) }
+        }
+    }
+
+    /// The tour goes into its trip. A talk that began on Home gets a trip of its own.
+    private func takeFromTalk(_ route: TrailRoute) {
+        guard let talk = talks.current else { return }
+        var route = route
+        route.plannedStartAt = route.plannedStartAt ?? planner.plannedStartAt
+        Task {
+            if appModel.savedRoute(route.id) != nil { await appModel.updateSavedTour(route) }
+            guard let outing = talkOuting?.id ?? newOuting(for: route, plan: talk.plan), await appModel.put(route, into: outing, day: 0) else {
+                couldNotTake = true
+                return
+            }
+            talks.attach(to: outing)
+            talks.close()
+            showsTalkMap = false
+            leaveResults()
+            appModel.outings.opening = outing
+        }
+    }
+
+    private func newOuting(for route: TrailRoute, plan: TalkPlan) -> UUID? {
+        let title = [plan.title, plan.area].first { !$0.isEmpty } ?? RouteLocalizedCopy(route: route, language: languageController.language).headline
+        return appModel.outings.create(title: title, area: plan.area.isEmpty ? nil : plan.area, firstDay: plan.firstDay, dayCount: route.hikingDayCount ?? 1)?.id
+    }
+
+    /// A route that was changed by hand, wherever it is shown.
+    private func replace(_ suggestion: RouteSuggestion, with route: TrailRoute) {
+        planner.replaceRoute(of: suggestion.id, with: route)
+        talks.replace(suggestion.route.id, with: route)
     }
 
     private var editClient: (any RouteEditServing)? { routeEditClient ?? BackendRouteEditClient.standard }

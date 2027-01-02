@@ -37,6 +37,8 @@ final class OnlinePlanningConsentTests: XCTestCase {
             }
             XCTAssertTrue(copy.sharedData.contains("Google Gemini"))
             XCTAssertTrue(copy.sharedData.contains("Wikimedia"))
+            for place in ["OpenStreetMap", "Wikidata", "Buddy"] { XCTAssertTrue(copy.sharedData.contains(place) && copy.askBody.contains(place), "\(language) \(place)") }
+            XCTAssertTrue(copy.permissionScope.contains("Buddy"))
             XCTAssertTrue(copy.askBody.contains(language == .german ? "gerundete Routenpunkte" : "rounded route points"))
             let privateReport = copy.recheckDisclosure(includesPlaceDetails: true)
             let publicReport = copy.recheckDisclosure(includesPlaceDetails: false)

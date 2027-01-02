@@ -143,6 +143,7 @@ export class InMemoryAppAttestRepository extends AppAttestRepository {
   async consumeRouteAccess(input) {
     const now = this.now();
     const scope = input.scope === "intent" ? "intent" : "route";
+    const allowance = input.allowance === "talk" ? "talk" : scope;
     this.prune(now);
     const session = this.sessions.get(input.tokenHash);
     if (!session) throw appAttestError("route_session_invalid");
@@ -160,14 +161,14 @@ export class InMemoryAppAttestRepository extends AppAttestRepository {
     }
 
     const installationWindow = this.previewWindow({
-      key: `${scope}-installation:${session.installationId}`,
+      key: `${allowance}-installation:${session.installationId}`,
       cost: input.cost,
       maximumCost: input.installationMaximumCost,
       windowMs: input.installationWindowMs,
       now
     });
     const globalWindow = this.previewWindow({
-      key: `${scope}-provider:global`,
+      key: `${allowance}-provider:global`,
       cost: input.cost,
       maximumCost: input.globalMaximumCost,
       windowMs: input.globalWindowMs,

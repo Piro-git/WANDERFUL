@@ -770,9 +770,12 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
   const repairedIntent = repairIntent(rawIntent, rawPrompt);
   const activityType = enumOrNull(repairedIntent.activityType, ALLOWED_ACTIVITY_TYPES);
   const routeType = enumOrNull(repairedIntent.routeType, ALLOWED_ROUTE_TYPES);
-  const targetDistanceKm = saneNumberOrNull(repairedIntent.targetDistanceKm, 0.1, 300);
-  const targetDurationMinutes = saneNumberOrNull(repairedIntent.targetDurationMinutes, 5, 10080);
   const durationDays = multiDayCountOrNull(repairedIntent.durationDays, rawPrompt);
+  // "15 km am Tag" on a trip of three days is a trip of 45 km, whatever the model made of it.
+  const perDay = durationDays === null ? null : statedDailyKilometers(rawPrompt);
+  const targetDistanceKm = perDay ? wholeTripKilometers(perDay.kilometers, durationDays)
+    : saneNumberOrNull(repairedIntent.targetDistanceKm, 0.1, 300);
+  const targetDurationMinutes = saneNumberOrNull(repairedIntent.targetDurationMinutes, 5, 10080);
 
   let confidence = saneNumberOrNull(repairedIntent.confidence, 0, 1);
   if (confidence === null) {
@@ -806,6 +809,10 @@ export function sanitizeIntent(rawIntent, rawPrompt, options = {}) {
     endLocationQuery,
     regionQuery
   }, rawPrompt);
+  // A limit for each day limits the whole trip by as much.
+  if (perDay && understanding.maximumDistanceKm !== null && understanding.maximumDistanceKm <= perDay.upper + 0.05) {
+    understanding.maximumDistanceKm = wholeTripKilometers(perDay.upper, durationDays);
+  }
   // One sight the user wrote is enough to know where a day hike belongs.
   const [sight, ...otherSights] = understanding.mustVisitPlaces;
   const onlySight = activityType === "hiking" && routeType === "loop" && durationDays === null && !otherSights.length &&
@@ -1644,6 +1651,36 @@ export function statedDurationDays(prompt, { multiDayConfirmed = false } = {}) {
   const plain = text.match(PLAIN_DAY_COUNT_PATTERN);
   const days = plain ? dayCount(plain[1]) : null;
   return days !== null && days >= 2 && days <= 30 ? days : 2;
+}
+
+const DAILY_NUMBER = "(\\d{1,3}(?:[.,]\\d+)?)(?:\\s*(?:-|–|bis|to)\\s*(\\d{1,3}(?:[.,]\\d+)?))?\\s*-?\\s*";
+const DAILY_UNIT = "(km|kilometern?|kilomet(?:er|re)s?|miles|mi)";
+const DAILY_LENGTH_PATTERNS = [
+  // "15 km am Tag", "10-15 km pro Tag", "20 km/Tag", "12 miles a day"; "15 km am Tag 2" is one day only
+  new RegExp(`(?<![\\p{N}.,])${DAILY_NUMBER}${DAILY_UNIT}\\s*(?:(?:(?:am|pro|je|jeden|a|per|each|every)\\s+|/\\s*)(?:tag|day|tagesetappe|etappe|stage)|taglich|daily)(?![\\p{L}])(?!\\s*\\d)`, "u"),
+  // "Tagesetappen von etwa 15 km", "jeden Tag 15 km", "daily stages of about 15 km"
+  new RegExp(`(?:tagesetappen|etappen|daily stages|stages|jeden tag|every day|each day)\\s+(?:(?:von|mit|um|die|of|etwa|ca\\.?|ungefahr|rund|circa|about|around|roughly|hochstens|maximal|max\\.?|at most|up to|bis zu)\\s+){0,3}${DAILY_NUMBER}${DAILY_UNIT}(?![\\p{L}])`, "u")
+];
+
+/// The length the words give for each day of a trip, with the upper end of a range.
+export function statedDailyKilometers(prompt) {
+  if (typeof prompt !== "string") return null;
+  const text = foldedDayText(prompt);
+  for (const pattern of DAILY_LENGTH_PATTERNS) {
+    const match = text.match(pattern);
+    if (!match) continue;
+    const factor = match[3].startsWith("mi") ? 1.609344 : 1;
+    const low = Number(match[1].replace(",", ".")) * factor;
+    const high = match[2] ? Number(match[2].replace(",", ".")) * factor : low;
+    if (low >= 1 && high >= low) return { kilometers: (low + high) / 2, upper: high };
+  }
+  return null;
+}
+
+/// Planning takes lengths up to 100 km. Beyond that the number of days alone sets the size.
+function wholeTripKilometers(kilometersPerDay, days) {
+  const total = Math.round(kilometersPerDay * days * 10) / 10;
+  return total <= 100 ? total : null;
 }
 
 function durationMinutes(text) {

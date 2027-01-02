@@ -22,6 +22,8 @@ final class OutingsModel {
         let day: Int
         /// The whole trip at once instead of one day.
         var isWholeTrip = false
+        /// Talked over with Buddy first.
+        var isTalk = false
         /// Asking again for the same day is a new request.
         let id = UUID()
     }
