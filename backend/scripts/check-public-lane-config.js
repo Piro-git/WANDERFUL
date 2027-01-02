@@ -76,8 +76,9 @@ export const SUBMISSION_HIKING_KEYS = Object.freeze([
   "OPENROUTESERVICE_API_KEY", "DYNAMIC_HIKING_TERRAIN_ARCHIVE", "DYNAMIC_HIKING_JUNCTIONS_ARCHIVE", "DYNAMIC_HIKING_PLACES_ARCHIVE"
 ]);
 
+// The built pages, as the sources also hold hidden sentences for later.
 const readPrivacyPages = () => ["privacy.html", "datenschutz.html"].map(page =>
-  readFileSync(resolve(here, "../../wanderful-landing-trail-buddy", page), "utf8"));
+  readFileSync(resolve(here, "../../wanderful-landing-trail-buddy/site", page), "utf8"));
 
 export function parseEnvFile(text) {
   const env = Object.create(null);

@@ -34,7 +34,7 @@ Ausnahme: A4 ändert nur die Preiszahlen in den unten genannten Dateien.
 | A4 | Store-Eintrag: Texte, Altersfreigabe, Prüfhinweise, Preis 49,99 € | `codex/launch-store-pack` | übriges `APP_STORE_SUBMISSION_V1.md`, `APP_STORE_START_DE.md`, `LAUNCH_V1_SCOPE_2026-11.md` (Preise), `TESTFLIGHT_ACCEPTANCE_V1.md`, `scripts/app-store-copy.py` mit Test, `superwall/tests/pricing.test.mjs`, Preiszahlen in `UITestLaunchSupport.swift`, `Wanderful.storekit`, `StoreKitCatalogTests.swift`, `TrailMindCriticalPathUITests.swift` | zusammengeführt (e982221), Swift-Preise noch ohne Xcode-Test |
 | A5 | Archiv, Signierung, Upload zu TestFlight | `codex/launch-archive` | `docs/release/ARCHIVE_VERIFICATION.md`, neues Skript unter `scripts/` | zusammengeführt (c4a729e), echtes Archiv noch nie gebaut |
 | A6 | Unabhängige Prüfung mit dem Blick von App Review (nur lesen) | keiner | keine | fertig, Funde unten |
-| A7 | Buddy-Chat in Version 1.0: Store-Text, Altersangaben, Datenschutz, Prüfhinweise, Einwilligung als Text | `codex/launch-chat-pack` | `APP_STORE_SUBMISSION_V1.md`, `docs/release/app-store-v1/asc-fields.json`, `APP_STORE_START_DE.md`, `TESTFLIGHT_ACCEPTANCE_V1.md`, `DATA_FLOW_RETENTION_AND_DELETION.md`, Datenschutz- und Hilfeseiten der Website, `scripts/app-store-copy.py` mit Test, `docs/handoff/launch-privacy.md` | läuft |
+| A7 | Buddy-Chat in Version 1.0: Store-Text, Altersangaben, Datenschutz, Prüfhinweise, Einwilligung als Text | `codex/launch-chat-pack` | `APP_STORE_SUBMISSION_V1.md`, `docs/release/app-store-v1/asc-fields.json`, `APP_STORE_START_DE.md`, `TESTFLIGHT_ACCEPTANCE_V1.md`, `DATA_FLOW_RETENTION_AND_DELETION.md`, Datenschutz- und Hilfeseiten der Website, `scripts/app-store-copy.py` mit Test, `docs/handoff/launch-privacy.md` | zusammengeführt (7001cf4). Website-Sätze bleiben verborgen, bis der Chat live ist |
 
 Danach: Screenshots vom abgenommenen Stand, vollständige Tests auf dem
 zusammengeführten Stand, Gegenprüfung durch ein anderes Modell.
@@ -78,5 +78,13 @@ Von der Leitung im Code nachgeprüft, Stand fbc00ab. F1 bis F4 gehören dem Thre
 | F23 | A2 | „Versuch es in einer Minute noch mal“ erscheint auch, wenn das Tageskontingent aufgebraucht ist (`RouteEditorWords.swift:126`) | klein, gehört zu F3 |
 | F24 | Leitung | Nicht den GPS-Punkt an openrouteservice senden, sondern den nächsten Punkt auf einem öffentlichen Weg, siehe [Prüfung der Bedingungen](../release/OPENROUTESERVICE_TERMS_REVIEW.md) | vor dem Start |
 | F25 | Leitung | Jede Nachricht im Buddy-Chat kostet 3 Einheiten aus dem gemeinsamen Tageslimit (`planTalk/contract.js:8`). Zehn Nachrichten plus Planung sind 42 von 540, also etwa 12 solche Touren am Tag für alle | vor dem öffentlichen Start |
+| F26 | A7, Leitung | Die Einwilligung gilt nur für „spätere Routen“, nicht für das Gespräch (`OnlinePlanningConsent.swift:76` auf `codex/buddy-chat`). Fertige Texte in [launch-privacy](launch-privacy.md), Abschnitt 1, 5 und 6 | vor dem Start |
+| F27 | A7, Leitung | Buddys Antworten lassen sich nicht melden (Menü `BuddyTalkView.swift:82`), und der Aufruf setzt keine eigenen Sicherheitsfilter für Gemini (`talker.js:57`). Ob Apple beides verlangt, ist unklar | vor dem Start, empfohlen |
+| F28 | A7, Leitung | Buddys Anweisungen (`talker.js:35`, `:41`): „how fit everybody is“ lädt zu Gesundheitsangaben über andere ein, nichts zu medizinischem Rat, Selbstgefährdung und Flirten, und auf „Bist du ein Mensch?“ soll er ehrlich antworten dürfen | vor dem Start |
+| F29 | A7, Leitung | Der KI-Hinweis im Chat steht nur vor der ersten Nachricht (`BuddyTalkView.swift:184`). Er soll sichtbar bleiben | vor dem Start |
+| F30 | A7 | Lehnt Gemini eine Nachricht ab, bleibt sie im Verlauf und wird wieder gesendet. Das Gespräch kann festhängen (`BuddyTalkModel.swift:240`) | vor dem Start |
+| F31 | A7 | Der Chat braucht ein eigenes Tageslimit und einen eigenen Ausschalter auf dem Server, damit er die Planung nicht aufbraucht | vor dem Start |
+| F32 | A7 | Datenschutzseite in der App ohne Chat (`TrailMindAboutContent.swift:116`, `:221`), Mikrofon-Begründung nennt nur Routenwünsche (`TrailMind-Info.plist:101`) | vor dem Start |
+| F33 | A7, Leitung | Die Prüfung der Datenschutzseiten las auch verborgene Sätze. Sie liest jetzt die gebauten Seiten in `site/` | erledigt hier |
 
 Der neue Archiv-Test läuft bewusst nur lokal, weil GitHub-Minuten auf macOS zehnfach zählen.
