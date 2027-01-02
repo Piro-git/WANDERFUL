@@ -10,7 +10,7 @@ import {sightsAround} from './sights.js';
 // The model only chats and keeps the plan. Two things are checked afterwards, because a friendly
 // sentence is easily believed: a place is named by its number in a list of real places, and a
 // number has to come from the person or from a measured route.
-const AREA_MS=8000,TALK_MS=12000;
+const AREA_MS=8000,TALK_MS=20000,SECOND_MS=7000;
 const object=(required,properties)=>({type:'object',additionalProperties:false,required,properties});
 const words=maxLength=>({type:'string',maxLength}),whole=(minimum,maximum)=>({type:'integer',minimum,maximum}),one=values=>({type:'string',enum:values});
 
@@ -166,7 +166,31 @@ const declined=({locale,plan})=>({say:DECLINED[locale],ask:'',answers:[],ready:!
 const isRefused=(error,payload)=>error.privateProviderRejection?.diagnosticProviderRefused===true||
   Array.isArray(payload?.errors)&&payload.errors.some(e=>REFUSAL_CODES.has(e?.code))||payload?.choices?.[0]?.finish_reason==='content_filter';
 
-export function createTalker({env,fetchImpl=globalThis.fetch,logger,sights=sightsAround}) {
+const isWorthAnotherTry=error=>['timed_out','provider_unavailable'].includes(error.cause?.code)||error.cause instanceof SyntaxError;
+// A broken answer is asked for once more, and so is a slow one. The first good answer counts.
+async function firstGood(ask,afterMs,signal) {
+  const stop=new AbortController(),active=signal?AbortSignal.any([signal,stop.signal]):stop.signal;
+  let timer;
+  try {
+    return await new Promise((resolve,reject)=>{
+      let asked=0,open=0;
+      const next=()=>{
+        if(asked===2)return;
+        asked++;open++;
+        ask(active).then(resolve,error=>{
+          open--;
+          if(signal?.aborted||!isWorthAnotherTry(error))reject(error);
+          else if(asked<2)next();
+          else if(!open)reject(error);
+        });
+      };
+      timer=setTimeout(next,afterMs);
+      next();
+    });
+  } finally {clearTimeout(timer);stop.abort();}
+}
+
+export function createTalker({env,fetchImpl=globalThis.fetch,logger,sights=sightsAround,secondMs=SECOND_MS}) {
   const post=async(init,config,deadlineMs,signal)=>{
     let payload;
     try {
@@ -187,12 +211,7 @@ export function createTalker({env,fetchImpl=globalThis.fetch,logger,sights=sight
     };
     const speak=async current=>{
       const list=await sights(current.plan.center);
-      const ask=()=>post(buildTalkRequest(current,list,config),config,TALK_MS,signal);
-      // A slow or broken answer is asked for once more, so that nobody has to tap for it.
-      return readTalk(await ask().catch(error=>{
-        if(signal?.aborted||!['timed_out','provider_unavailable'].includes(error.cause?.code)&&!(error.cause instanceof SyntaxError))throw error;
-        return ask();
-      }),current,list);
+      return readTalk(await firstGood(active=>post(buildTalkRequest(current,list,config),config,TALK_MS,active),secondMs,signal),current,list);
     };
     const first=input.plan.center?input:await locate(input);
     let result;

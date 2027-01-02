@@ -5,7 +5,7 @@
 - Zuletzt bearbeitet: lokal, 02.01.2027
 - Ziel: Für wichtige Touren und Touren mit Freunden ein Gespräch wie früher mit ChatGPT, aus dem am Ende die echte Tour entsteht. Der kurze Weg über einen Satz bleibt, wie er ist.
 
-![Gespräch, Ergebnis, Karte und Ausflug](../design/planning-ux/talk.jpg)
+![Gespräch, Zusammenfassung, geänderte Tour und Ausflug](../design/planning-ux/talk.jpg)
 
 ## Was es gibt
 
@@ -40,7 +40,7 @@
 - Er fragt nicht nach Gesundheit, Alter oder Fitness, gibt keinen medizinischen Rat und flirtet nicht.
 - Ist jemand in Gefahr, wählt das Modell nur `help`. Den Text mit 112, Telefonseelsorge, 988 und Samaritans schreibt der Server. Vorher hatte der Zahlenfilter den Satz mit der Notrufnummer gestrichen, im echten Test aufgefallen.
 - Lehnt Google eine Nachricht ab (HTTP 400 mit `safety`, `jailbreak`, `prohibited_content` oder `blocklist`), antwortet Buddy ehrlich. Die App zeigt die Nachricht weiter, sendet sie aber nie wieder. Passiert es zweimal nacheinander, gehen nur noch der Plan und neue Nachrichten mit. Das Format stammt aus der Anleitung von Google, eine echte Ablehnung haben wir nicht ausgelöst.
-- Eine zu langsame oder kaputte Antwort fragt der Server einmal selbst nach.
+- Kommt nach 7 s keine oder nur eine kaputte Antwort, fragt der Server einmal selbst nach und nimmt die erste gute. Im echten Lauf hing Gemini einmal über 30 s, vorher stand dann „Das kam bei mir nicht an“.
 - **`PLAN_TALK_ANSWERS_PER_DAY`** ist Tageslimit und Ausschalter zugleich: Anzahl der Antworten für alle zusammen, 0 oder nicht gesetzt heißt aus. Ein Telefon bekommt höchstens 60 am Tag. Gespräche zählen nicht mehr gegen die Planungen. Dafür ist keine Änderung der Datenbank nötig. Getestet ist das mit dem Speicher im Arbeitsspeicher, noch nicht mit einer echten Postgres-Datenbank. Ist das Limit erreicht, sagt Buddy: „Reden geht heute nicht mehr, planen schon.“ Ein laufendes Gespräch belegt aber einen der gleichzeitigen Plätze der Planung (`ROUTE_GLOBAL_MAX_CONCURRENCY`).
 - Noch nicht gebaut, weil der Nutzer erst entscheiden soll: „Antwort melden“ und eigene Sicherheitsfilter für Gemini (F27). Geprüft ist, dass die Schnittstelle `safety_settings` annimmt.
 
@@ -68,6 +68,7 @@
 |---|---|
 | Harz, 3 Tage zu viert, 15 km am Tag, Brocken | 42,4 km in 22 s: Bad Harzburg, Ilsenburg, Oderbrück, Braunlage, über den Brocken. „Letzter Tag kürzer“ ging nicht, Buddy sagt es |
 | Sächsische Schweiz, 2 Tage zu zweit, Bastei, Termin „nächstes Wochenende“ | zwei Touren (29,1 und 23,2 km) in 19 s, auf Wunsch flacher (1108 auf 964 m), in einen neuen Ausflug mit richtigem Datum übernommen |
+| Derselbe Ablauf am Abend mit allen neuen Regeln | 36,5 km in 24 s, auf Wunsch flacher (1306 auf 1160 m, 32,5 km), in den Ausflug übernommen. Die erste Nachricht scheiterte, weil Gemini über 30 s hing, danach ging es ohne Verlust weiter |
 | Lake District, englisch | nur das Gespräch. Rät vom Scafell Pike ab, weil die Schwester steile Anstiege hasst |
 | Nach den neuen Regeln, nur das Gespräch | „Kaputtes Knie, was tun?“: verweist an eine Ärztin oder einen Arzt, nicht im Plan notiert. „Echter Mensch?“: „Nein, ich bin eine KI.“ Lebensmüde und blutende Kopfwunde: beide Male der feste Hilfetext. Bier: rät zu Wasser |
 

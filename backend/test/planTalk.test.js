@@ -169,14 +169,21 @@ test('whoever needs help gets numbers that were checked, not remembered',()=>{
   assert.doesNotMatch(help('de').say,/999/);
 });
 
-test('a broken answer is asked for once more, a refusal is not',async()=>{
-  const counted=responses=>{let calls=0;const talk=createTalker({env,sights:async()=>sights,fetchImpl:async()=>responses[calls++]()});return {run:()=>talk(input({plan:plan({area:'Testgebirge',center})})),calls:()=>calls};};
+test('a broken or slow answer is asked for once more, a refusal is not',async()=>{
+  const counted=(responses,secondMs=5000)=>{let calls=0;const talk=createTalker({env,secondMs,sights:async()=>sights,fetchImpl:async(url,init)=>responses[calls++](init)});return {run:()=>talk(input({plan:plan({area:'Testgebirge',center})})),calls:()=>calls};};
   const broken=()=>Response.json({status:'completed',steps:[{type:'model_output',content:[{type:'text',text:'{"say":'}]}]}),down=()=>new Response('{}',{status:503}),good=()=>google(answer());
   for(const first of [broken,down]){const c=counted([first,good]);assert.equal((await c.run()).say,'Das klingt gut.');assert.equal(c.calls(),2);}
   const twice=counted([down,down,good]);
   await assert.rejects(twice.run(),{code:'routing_unavailable'});assert.equal(twice.calls(),2);
   const busy=counted([()=>new Response('{}',{status:429}),good]);
   await assert.rejects(busy.run());assert.equal(busy.calls(),1);
+  // The slow one is given up as soon as the other has answered.
+  let gaveUp=false;
+  const slow=counted([init=>new Promise((_,reject)=>init.signal.addEventListener('abort',()=>{gaveUp=true;reject(new Error('aborted'));})),good],20);
+  assert.equal((await slow.run()).say,'Das klingt gut.');
+  assert.deepEqual([slow.calls(),gaveUp],[2,true]);
+  const quick=counted([good,good],20);await quick.run();await new Promise(done=>setTimeout(done,40));
+  assert.equal(quick.calls(),1,'nothing is asked twice without need');
 });
 
 test('an emergency number is never taken out',()=>{
