@@ -48,7 +48,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 // Either app language can be used in either storefront. These are sample
 // StoreKit responses. No billing amount should come from the language file.
 for (const [currencyCode, annualPrice, annualRaw, perWeek, weeklyPrice, weeklyRaw] of [
-  ["EUR", "44,99\u00a0€", 44.99, "0,87\u00a0€", "6,99\u00a0€", 6.99],
+  ["EUR", "49,99\u00a0€", 49.99, "0,96\u00a0€", "6,99\u00a0€", 6.99],
   ["USD", "$39.99", 39.99, "$0.77", "$5.99", 5.99],
 ]) for (const lang of ["en", "de"]) {
   test(`${lang} / ${currencyCode}: missing prices, retry, restore, late data, trial eligibility and plan changes`, async t => {

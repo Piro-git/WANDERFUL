@@ -100,9 +100,11 @@ screenshots. Campaign 107450 uses paywall 302366 v4 and placement
 
 - `com.trailmind.app.premium.annual` costs USD 39.99/year with a seven-day
   trial for eligible subscribers. `com.trailmind.app.premium.weekly` costs
-  USD 5.99/week without a trial. Both grant `wanderful_premium`. Germany showed
-  EUR 44.99/year and EUR 6.99/week with automatic equalization on December 17.
-  Always render the storefront price returned by Apple.
+  USD 5.99/week without a trial. Both grant `wanderful_premium`. In euros it
+  costs EUR 49.99/year and EUR 6.99/week. The yearly euro price was set by hand
+  in 24 storefronts on December 31; Montenegro stays at EUR 39.99. Do not use
+  Apple's "equalize" for the yearly plan. Always render the storefront price
+  returned by Apple.
 - Keep `MONETIZATION_ENABLED` false when enabling `SUPERWALL_ENABLED`.
   Verify both products in the same submission as version 1.0.
 - Verify Restore purchases and Manage subscription under Profile on TestFlight.

@@ -25,7 +25,7 @@ final class StoreKitCatalogTests: XCTestCase {
         XCTAssertNil(weekly["introductoryOffer"] as? [String: Any])
 
         let annual = try XCTUnwrap(subscriptions.first { $0["productID"] as? String == "test.app.wanderful.premium.annual" })
-        XCTAssertEqual(annual["displayPrice"] as? String, "44.99")
+        XCTAssertEqual(annual["displayPrice"] as? String, "49.99")
         XCTAssertEqual(annual["recurringSubscriptionPeriod"] as? String, "P1Y")
         let trial = try XCTUnwrap(annual["introductoryOffer"] as? [String: Any])
         XCTAssertEqual(trial["paymentMode"] as? String, "free")
@@ -63,7 +63,7 @@ final class StoreKitCatalogTests: XCTestCase {
         )
         XCTAssertEqual(annual.subscription?.subscriptionPeriod.unit, .year)
         XCTAssertEqual(annual.subscription?.subscriptionPeriod.value, 1)
-        XCTAssertEqual(annual.price, Decimal(string: "44.99"))
+        XCTAssertEqual(annual.price, Decimal(string: "49.99"))
         XCTAssertEqual(annual.subscription?.introductoryOffer?.paymentMode, .freeTrial)
         XCTAssertEqual(annual.subscription?.introductoryOffer?.period.unit, .week)
         XCTAssertEqual(annual.subscription?.introductoryOffer?.period.value, 1)

@@ -4,20 +4,22 @@
 und Prüflisten. Es enthält keine Zugangsdaten, echten Screenshots oder
 signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
 
-## Stand am 30. Dezember 2026
+## Stand am 2. Januar 2027
 
-- **Die nächste technische Hürde ist die öffentliche API.** Das Backend
-  antwortet auf seiner Vercel-Adresse. `api.getwanderful.app` erreicht Vercel,
-  ist aber keinem Deployment zugeordnet. Deshalb meldet `/healthz` HTTP 404
-  mit `DEPLOYMENT_NOT_FOUND`. Erst den öffentlichen Dienst freigeben, die
-  Adresse dem richtigen Backend zuordnen und `/healthz` sowie `/readyz`
-  prüfen. Danach den Zugriff vom iPhone testen. Die neuen Hilfs- und
-  Datenschutztexte sind noch unveröffentlicht.
-- **App Store Connect ist vorbereitet.** Laut den Projektprotokollen
-  vom 17. und 22. Dezember existieren App-Eintrag, Abogruppe und beide Abos
-  mit Prüfbildern. Vereinbarung, Bank- und US-Steuerangaben waren aktiv.
-  Den aktuellen Status einschließlich der EU-Händlerprüfung im Portal abgleichen.
-  Die Prüfbilder der Abos ersetzen die Screenshots der App nicht.
+- **Die nächste technische Hürde ist die öffentliche API.**
+  `api.getwanderful.app/healthz` antwortet mit HTTP 404
+  (`DEPLOYMENT_NOT_FOUND`), die Adresse ist keinem Deployment zugeordnet.
+  Das Backend muss außerdem den Stand mit Routen ändern und Unterkünften am
+  Tagesziel haben. Sonst stimmen Beschreibung und Prüfhinweise nicht.
+- **App Store Connect ist fast leer.** Am 2. Januar nur gelesen: App-Eintrag
+  und Version 1.0 existieren, kein Build, nur Englisch mit Namen. Untertitel,
+  Datenschutz-URL, Beschreibung, Kategorie, Altersfreigabe und Prüfhinweise
+  fehlen. Die Freigabe steht auf „automatisch“. Beide Abos sind
+  „Ready to Submit“, ihre Namen sind in beiden Sprachen eingetragen.
+- **Preise.** Jahresabo 49,99 €, Wochenabo 6,99 € (Montenegro 39,99 € und
+  5,99 €, USA 39,99 $ und 5,99 $). Beim Jahresabo in App Store Connect nie
+  „equalize“ wählen, das würde die von Hand gesetzten Europreise
+  überschreiben.
 - **Vor der Freigabe sind Entscheidungen nötig.** Zielmärkte, Kostenlimits,
   kommerzielle Nutzung der Dienste und die endgültigen Datenschutzangaben
   bestätigen. Das verbundene Vercel-Team nutzt den Tarif Hobby. Für den
@@ -34,6 +36,25 @@ signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
   weitere Schritte erfordern. Die Einstufung im Store und die Abfrage in
   der App sind getrennte Schritte.
 
+## In einem Durchgang ausfüllen
+
+`asc-fields.json` enthält alles, was in App Store Connect einzutragen ist, in
+den Namen, die Apple verwendet. Fünf Dinge trägst du selbst ein, sie stehen als
+Platzhalter in doppelten geschweiften Klammern darin: Rechteinhaber, Vorname,
+Nachname, E-Mail und Telefon. Diese Angaben nie in das Repository schreiben.
+
+| Schritt | Wo | Was du tust | Was danach dasteht |
+| --- | --- | --- | --- |
+| 1 | App-Informationen | Deutsch als zweite Sprache hinzufügen. Untertitel und Datenschutz-URL für beide Sprachen eintragen. | Beide Sprachen haben Name und Untertitel. |
+| 2 | App-Informationen | Kategorie Navigation, zweite Kategorie Reisen. | Beide Kategorien sind sichtbar. |
+| 3 | Altersfreigabe | Fragebogen nach Abschnitt 4 beantworten, dann auf 18+ anheben. | Die App zeigt **18+**. |
+| 4 | Version 1.0 | Beschreibung, Werbetext, Keywords und Support-URL je Sprache einfügen. Marketing-URL leer lassen. Rechteinhaber eintragen. | Kein Pflichtfeld ist rot. |
+| 5 | Version 1.0, App Review | „Anmeldung erforderlich“ aus. Prüfhinweise aus `review/app.txt`, Kontakt eintragen. | Die Hinweise sind vollständig zu sehen. |
+| 6 | Version 1.0, Freigabe | „Diese Version manuell freigeben“ wählen. | Nichts geht ohne deinen Klick live. |
+| 7 | Abonnements | Prüfhinweise beider Abos mit `review/annual.txt` und `review/weekly.txt` vergleichen. Preise nicht ändern. | Beide bleiben „Ready to Submit“. |
+
+Screenshots, App-Datenschutz, Länder, Build und das Absenden kommen danach.
+
 ## Wo gehört was hin?
 
 | Bereich in App Store Connect | Dateien im Export |
@@ -42,6 +63,7 @@ signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
 | Version 1.0 | Beschreibung, Werbetext, Keywords und Support-URL je Sprache. Die optionale Marketing-URL erst nach Freigabe der Landingpage verwenden. |
 | App-Datenschutz | Datenschutz-URL je Sprache. In `privacy-checks.csv` stehen alle 35 Datentypen. Abschnitt 3 von `APP_STORE_SUBMISSION_V1.md` erklärt die Annahmen. |
 | Abonnements | `subscriptions/annual/` und `subscriptions/weekly/` zum Abgleich mit den bestehenden Produkten. Die Produkt-IDs beibehalten. |
+| Alles auf einmal | `asc-fields.json` |
 | App Review | `review/app.txt` für die App sowie `review/annual.txt` und `review/weekly.txt` für die Abos. Persönliche Kontaktdaten direkt im Portal eintragen. |
 | TestFlight | `testflight/en-US/` und `testflight/de-DE/` für Beschreibung und Testhinweise |
 | Geräteprüfung | `testflight/TESTFLIGHT_ACCEPTANCE_V1.md` und `testflight/route-checks.csv` für einen privaten Durchlauf auf einem echten iPhone |
@@ -57,9 +79,8 @@ signierten Builds. Die Version wurde damit weder hochgeladen noch eingereicht.
    Die Hilfs- und Datenschutzseiten in beiden Sprachen veröffentlichen und
    mit den tatsächlich genutzten Diensten vergleichen.
 3. **Build und Abos prüfen.** Den final konfigurierten Build mit dem
-   richtigen Apple-Team signieren und validieren. Über TestFlight Anmeldung,
-   Routen, Wetter, Spracheingabe, Hintergrundführung, Käufe und Wiederherstellung
-   prüfen. Käufe in der [TestFlight-Sandbox](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox)
+   richtigen Apple-Team signieren und validieren. Über TestFlight die Liste in
+   `testflight/TESTFLIGHT_ACCEPTANCE_V1.md` durchgehen. Käufe in der [TestFlight-Sandbox](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox)
    werden nicht abgebucht. Maßgeblich ist der Preis auf Apples Kaufblatt.
 4. **Store-Eintrag abschließen.** Im bestehenden Eintrag für `app.getwanderful.ios`
    die Namen, Zielmärkte, Altersfreigabe, Rechte, Datenschutz, Exportangaben und

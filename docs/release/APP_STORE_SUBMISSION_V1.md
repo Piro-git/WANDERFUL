@@ -1,12 +1,24 @@
 # App Store submission pack — Wanderful V1
 
-**Candidate notes, 2026-12-30. Submission blocked.** These fields describe
+**Candidate notes, 2026-12-30; texts, review steps and age rating updated
+2027-01-02 for the redesigned app. Submission blocked.** These fields describe
 the intended TestFlight build. The repository defaults leave the public host,
 planning, Superwall, optional accounts and weather off. Before using the copy,
 repeat the steps on the build selected for review.
 
 - Apple registered `app.getwanderful.ios`. The store record already exists
-  (SKU `WANDERFUL-IOS-001`). Use that record and keep the original product IDs.
+  (Apple ID `6848115006`, SKU `WANDERFUL-IOS-001`). Use that record and keep
+  the original product IDs.
+- Read from App Store Connect on 2027-01-02 (nothing changed there): version 1.0
+  in Prepare for Submission without a build; only `en-US`, with the name set and
+  subtitle, privacy URL, description, categories, age rating answers and review
+  details empty; release set to automatic. Both subscriptions and their EN/DE
+  names are entered and `READY_TO_SUBMIT`. Germany, Austria and France show
+  EUR 49.99 / 6.99, the United States USD 39.99 / 5.99, Montenegro EUR 39.99 /
+  5.99.
+- Every value to enter is also in [`app-store-v1/asc-fields.json`](app-store-v1/asc-fields.json).
+  The file is generated from this document; `python3 scripts/app-store-copy.py`
+  fails if the two differ.
 - The [December 17 setup record](https://github.com/Piro-git/WANDERFUL/blob/602f4a8/docs/handoff/app-store-submission-v1.md)
   recorded the Paid Apps Agreement, bank and US tax forms as active. EU trader
   verification was in review. Recheck status before choosing EU availability.
@@ -46,13 +58,17 @@ Rules for using this pack:
 | Fact | Where it is in the code | Status |
 | --- | --- | --- |
 | Display name "Wanderful", bundle `app.getwanderful.ios`, version 1.0 (1), iPhone only, portrait, iOS 26.0+ | `Configuration/Production.xcconfig`, `scripts/release-contract.json` | Confirmed |
-| Hike, trail run and bike planning; loop, A→B and multi-day route types | `TrailMind/Models/PlanDraft.swift` (`shapes`), one plan sheet in `TrailMind/Views/Home/PlanSheetView.swift`, "Day by day" in `TrailMind/Views/Route/RouteDetailView.swift` | Confirmed |
-| Typed or spoken request goes to the Wanderful backend; Gemini reads it; GraphHopper calculates the path | `TrailMind/Services/OnlinePlanningConsent.swift` (consent copy names Google Gemini, research services, GraphHopper) | Confirmed in source; needs `PRODUCTION_RESEARCH_ENABLED` and a backend URL in Release (see Open questions) |
+| Hike, trail run and bike planning; loop and A→B. Several days with day-by-day stages are for hikes | `TrailMind/Models/PlanDraft.swift` (`shapes`), one plan sheet in `TrailMind/Views/Home/PlanSheetView.swift`, "Day by day" in `TrailMind/Views/Route/RouteDetailView.swift` | Confirmed |
+| Typed or spoken request goes to the Wanderful backend; Gemini reads it; a routing service (GraphHopper, openrouteservice or Geoapify) calculates the path | `TrailMind/Services/OnlinePlanningConsent.swift` (consent copy names all of them) | Confirmed in source; needs `PRODUCTION_RESEARCH_ENABLED` and a backend URL in Release (see Open questions) |
 | Opt-in before the first online request and again after revocation or a permission version change. Saved routes stay readable. | `OnlinePlanningConsent`, `OnlinePlanningConsentCard`, `RouteDetailView` and the photo services | Confirmed in source |
 | Voice input with Apple Speech (`SFSpeechRecognizer`, server recognition allowed; on-device is **not** forced) | `TrailMind/Services/VoicePlanningService.swift` (`AppleVoiceRecognitionManager`) | Confirmed |
 | Route Guidance with background location, When-In-Use only (no Always) | `UIBackgroundModes = location` and only `NSLocationWhenInUseUsageDescription` in `Configuration/TrailMind-Info.plist` | Confirmed in source; no physical acceptance yet |
 | "From here" planning uses the device location once | `PlanSheetView.swift` (`findStart` → `CoreLocationCurrentLocationService`) | Confirmed |
-| Finished routes can be changed by dragging, by command or in words; trips group routes by day on the device | `TrailMind/Views/Route/Editor`, `backend/src/routeEditing`, `TrailMind/Views/Outings` | Confirmed in source and with fixtures. Test the live edit service on the submitted build. |
+| Finished routes can be changed by dragging, by command or in words | `TrailMind/Views/Route/Editor`, `backend/src/routeEditing` | Confirmed in source and with fixtures. Needs the new backend deployed; test on the submitted build. |
+| Trips collect days and tours, who comes along and who brings what, on this iPhone. The plan can be sent as a text. Shared trips are off | `TrailMind/Views/Outings`, `WANDERFUL_SHARED_OUTINGS_ENABLED=false` | Confirmed in source |
+| "Get ready": day and start time, weather, darkness, packing list | `TrailMind/Views/Preparation/ReadyView.swift` | Confirmed in source |
+| Places to stay near the end of each day of a hike; start a single day | `DayEndSheet.swift`, `backend/src/dynamicResearch/stageTowns.js`, `RouteDetailView.swift` | Confirmed in source. Needs the new backend deployed. |
+| Choose and dress your own Buddy | `TrailMind/Views/Buddy/BuddyWardrobe.swift`, onboarding step "Choose your Buddy" | Confirmed in source |
 | Optional Sign in with Apple and account deletion under Profile → Account | `AccountAccess.swift`, `AccountView.swift`, `backend/src/accounts/appleSignIn.js` | Both account flags are off by default. Require the dedicated backend, signed capability and device acceptance. |
 | Route weather for a planned start | `RouteWeatherClient.swift` and `RouteWeatherCard.swift` | Signed device test passed. Confirm attribution and privacy in the release build. |
 | Paywall through Superwall placement `personal_route_preview`; first route free incl. Route Guidance, remembered in the Keychain | `TrailMind/Services/RouteAccessGate.swift`, `TrailMind/Services/FreeRouteClaimStore.swift` | Confirmed |
@@ -80,37 +96,53 @@ copies private. See Apple’s
 | --- | --- | --- |
 | Name | `Wanderful: AI Route Planner` | 27 / 30 |
 | Subtitle | `Hikes, runs & rides by voice` | 28 / 30 |
-| Promotional text | `Say or type the hike, trail run or bike ride you have in mind. Wanderful plans real route options on mapped paths, so you can compare them and head out.` | 152 / 170 |
+| Promotional text | `Say what you have in mind. Wanderful plans real hikes, trail runs and bike rides on mapped paths. Change them with a drag or a sentence, get ready and head out.` | 160 / 170 |
 | Keywords | `hiking,trail,loop,trailrun,bike,cycling,walk,gpx,outdoor,elevation,map,navigation,trek,multiday` | 95 / 100 |
 
-Description — 2,418 / 4,000 characters:
+Description — 2,746 / 4,000 characters:
 
 ```text
-Describe the outdoor day you have in mind, by voice or text. Wanderful reads your request with AI and builds real route options on mapped paths, with distance, estimated time and elevation you can compare before you go.
+Say or type the day outside you have in mind. Wanderful reads your request with AI and builds real routes on mapped paths, with distance, estimated time and climb.
 
-PLAN FROM AN IDEA
+PLAN YOUR WAY
+• Tap together what you want, or just say or write it
 • Hikes, trail runs and bike rides, as a loop or from A to B
-• Multi-day trips, laid out day by day
-• Tell Wanderful where to start, how far or how long to go and what you would like to see
-• Start from where you are or from a place you name
-• Add a Trail Profile with your usual preferences, or plan without one
+• Hikes over several days, laid out day by day
+• Start where you are or at a place you name
+• Add wishes like forest, water, views, quiet paths or a food stop
 
-COMPARE REAL ROUTES
-• Each option on the map, with distance, estimated time and elevation
-• Why an option fits your request, kept apart from the measured route facts
-• Wishes like views or quiet paths are shown as wishes unless map data confirms them
+COMPARE AND CHANGE
+• See the options together on one map and switch with a tap
+• Drag the line to go another way
+• Tap Shorter or Flatter, or say what should be different
+• Undo a change you do not like
+• Wishes stay wishes unless map data confirms them
 • Photos from Wikimedia Commons where available
-• A packing list for your hike
-• Choose a start time to see the forecast along your route when available
+
+GET READY
+• Pick a day and a start time
+• See the forecast along your route and when it gets dark, when available
+• Tick off a packing list made for your tour
+• Dress your own Buddy, your walking companion in the app
+
+HIKES OVER SEVERAL DAYS
+• See each day on its own and move where it ends
+• Find places to sleep near the end of a day, where the map lists them
+• Start one day at a time
+
+TRIPS
+• Collect the days and tours of a trip in one place
+• Note who comes along and who brings what
+• Send the plan to your friends as a message
 
 ON THE WAY
 • Follow your position and progress with Route Guidance
 • Save routes on your iPhone or share them as GPX files
 
-You can plan and save routes without an account. Sign in with Apple is optional. Your saved routes stay on this iPhone.
+No account needed. Sign in with Apple is optional. Your saved routes and trips are kept on this iPhone.
 
 PLAN WITH CARE
-Routes are planning aids. They do not guarantee safety, access, scenery or water. AI and source information can be incomplete or wrong. Check signs, weather, trail conditions, closures and local rules before you start. Wanderful is for adults aged 18 and over. Online planning requires an internet connection and your permission to share your request with the planning services, including Google Gemini. Route availability depends on local map and place data.
+Routes are planning aids. They do not guarantee safety, access, scenery, water or a free bed. AI and source information can be incomplete or wrong. Check signs, weather, trail conditions, closures and local rules before you start. Wanderful is for adults aged 18 and over. Online planning needs an internet connection and your permission to share your request with the planning services, including Google Gemini. Route availability depends on local map and place data.
 
 WANDERFUL PREMIUM
 Your first route is free, including Route Guidance. To open other routes, choose a yearly or weekly auto-renewing subscription. Eligible new subscribers can try the yearly plan free for 7 days. The weekly plan has no trial. You’ll see the local price before you subscribe. Apple charges your Apple Account when you confirm, or when your free trial ends. Your subscription renews automatically unless you cancel at least 24 hours before the end of the current period. To avoid a charge after the trial, cancel at least 24 hours before it ends. Manage or cancel in your Apple Account settings.
@@ -125,37 +157,53 @@ Privacy Policy: https://getwanderful.app/privacy
 | --- | --- | --- |
 | Name | `Wanderful: KI-Routenplaner` | 26 / 30 |
 | Untertitel | `Wandern, Laufen, Radeln` | 23 / 30 |
-| Werbetext | `Sag oder schreib, welche Wanderung, welchen Lauf oder welche Radtour du dir vorstellst. Wanderful plant echte Routen auf kartierten Wegen zum Vergleichen.` | 154 / 170 |
+| Werbetext | `Sag, was du vorhast. Wanderful plant Wanderungen, Trailruns und Radtouren auf kartierten Wegen. Ändere sie mit dem Finger oder einem Satz, mach dich bereit, geh los.` | 165 / 170 |
 | Keywords | `wanderung,rundwanderung,trailrunning,fahrrad,radtour,wanderweg,gpx,outdoor,höhenmeter,mehrtägig` | 95 Zeichen / 97 Bytes |
 
-Beschreibung — 2.720 / 4.000 Zeichen:
+Beschreibung — 3.163 / 4.000 Zeichen:
 
 ```text
-Beschreib deinen Tag draußen, per Sprache oder Text. Wanderful versteht deinen Wunsch mit KI und baut echte Routen auf kartierten Wegen, mit Länge, geschätzter Zeit und Höhenmetern, die du vor dem Start vergleichen kannst.
+Sag oder schreib, welchen Tag draußen du vorhast. Wanderful versteht deinen Wunsch mit KI und baut echte Routen auf kartierten Wegen, mit Länge, geschätzter Zeit und Höhenmetern.
 
-AUS EINER IDEE PLANEN
+PLAN AUF DEINE ART
+• Tipp dir zusammen, was du willst, oder sag und schreib es einfach
 • Wanderungen, Trailruns und Radtouren, als Runde oder von A nach B
-• Mehrtägige Touren, Tag für Tag aufgeteilt
-• Gib an, wo du starten, wie weit oder wie lange du unterwegs sein und was du sehen möchtest
+• Wanderungen über mehrere Tage, Tag für Tag aufgeteilt
 • Starte dort, wo du bist, oder an einem Ort deiner Wahl
-• Mit einem Trail-Profil für deine üblichen Vorlieben oder ganz ohne
+• Wünsch dir Wald, Wasser, Aussicht, ruhige Wege oder eine Einkehr
 
-ECHTE ROUTEN VERGLEICHEN
-• Jede Option auf der Karte, mit Länge, geschätzter Zeit und Höhenmetern
-• Warum eine Option zu deinem Wunsch passt, getrennt von den gemessenen Routendaten
-• Wünsche wie Aussicht oder ruhige Wege bleiben Wünsche, bis Kartendaten sie bestätigen
+VERGLEICHEN UND ÄNDERN
+• Alle Vorschläge auf einer Karte, mit einem Tipp wechseln
+• Zieh an der Linie, um anders zu gehen
+• Tipp auf Kürzer oder Flacher, oder sag, was anders sein soll
+• Mach eine Änderung rückgängig, wenn sie dir nicht gefällt
+• Wünsche bleiben Wünsche, bis Kartendaten sie bestätigen
 • Fotos von Wikimedia Commons, soweit verfügbar
-• Eine Packliste für deine Wanderung
-• Wähle eine Startzeit und sieh dir die Wettervorhersage entlang deiner Route an, sofern verfügbar
+
+BEREIT MACHEN
+• Wähle Tag und Startzeit
+• Sieh die Wettervorhersage entlang deiner Route und wann es dunkel wird, sofern verfügbar
+• Hak eine Packliste ab, die zu deiner Tour passt
+• Zieh deinen eigenen Buddy an, deinen Begleiter in der App
+
+WANDERN ÜBER MEHRERE TAGE
+• Sieh jeden Tag einzeln und verschieb, wo er endet
+• Finde Unterkünfte nahe am Tagesziel, soweit die Karte sie kennt
+• Starte einen Tag nach dem anderen
+
+AUSFLÜGE
+• Sammle die Tage und Touren eines Ausflugs an einem Ort
+• Halte fest, wer mitkommt und wer was mitbringt
+• Schick den Plan als Nachricht an deine Freunde
 
 UNTERWEGS
 • Behalte mit der Routenführung deine Position und deinen Fortschritt im Blick
-• Routen auf dem iPhone speichern oder als GPX-Datei teilen
+• Speichere Routen auf dem iPhone oder teile sie als GPX-Datei
 
-Du kannst ohne Konto planen und speichern. Die Anmeldung mit Apple ist freiwillig. Deine gespeicherten Routen bleiben auf diesem iPhone.
+Ein Konto brauchst du nicht. Die Anmeldung mit Apple ist freiwillig. Deine gespeicherten Routen und Ausflüge bleiben auf diesem iPhone.
 
 MIT BEDACHT PLANEN
-Routen sind eine Planungshilfe. Sie garantieren keine Sicherheit, keinen Zugang, keine Aussicht und kein Wasser. KI und Quellen können unvollständig oder falsch sein. Prüfe vor dem Start Beschilderung, Wetter, Wegzustand, Sperrungen und lokale Regeln. Wanderful ist für Erwachsene ab 18 Jahren gedacht. Für die Online-Planung brauchst du eine Internetverbindung und musst der Weitergabe deiner Anfrage an die Planungsdienste einschließlich Google Gemini zustimmen. Welche Routen möglich sind, hängt von den verfügbaren Karten- und Ortsdaten ab.
+Routen sind eine Planungshilfe. Sie garantieren keine Sicherheit, keinen Zugang, keine Aussicht, kein Wasser und kein freies Bett. KI und Quellen können unvollständig oder falsch sein. Prüfe vor dem Start Beschilderung, Wetter, Wegzustand, Sperrungen und lokale Regeln. Wanderful ist für Erwachsene ab 18 Jahren gedacht. Für die Online-Planung brauchst du eine Internetverbindung und musst der Weitergabe deiner Anfrage an die Planungsdienste einschließlich Google Gemini zustimmen. Welche Routen möglich sind, hängt von den verfügbaren Karten- und Ortsdaten ab.
 
 WANDERFUL PREMIUM
 Deine erste Route ist kostenlos, einschließlich Routenführung. Für weitere Routen wählst du ein Jahres- oder Wochenabo mit automatischer Verlängerung. Berechtigte Neukunden können das Jahresabo 7 Tage kostenlos testen. Das Wochenabo hat keine Testphase. Den Preis siehst du vor dem Kauf. Apple belastet deinen Apple Account bei der Bestätigung oder am Ende der kostenlosen Testphase. Dein Abo verlängert sich automatisch, wenn du es nicht mindestens 24 Stunden vor Ablauf des aktuellen Zeitraums kündigst. Kündige spätestens 24 Stunden vor Ende der Testphase, um eine Belastung zu vermeiden. Du kannst dein Abo in den Einstellungen deines Apple Accounts verwalten oder kündigen.
@@ -172,13 +220,32 @@ Datenschutz: https://getwanderful.app/datenschutz
   storefronts. The price, period and trial appear in the paywall and Apple's purchase
   sheet. The earlier November draft had fixed prices; the owner confirmed leaving
   them out on 2026-12-05.
-- Every bullet was checked against the code: multi-day "Day by day"
-  (`RouteDetailView.swift`), Trail Profile (`HikingPreferenceProfileStore.swift`),
-  Wikimedia Commons photos (`WikimediaCommonsPhotoResolver.swift`), packing list
-  (`TrailMind/Views/Preparation/HikePreparationView.swift`), GPX (`GPXExporter.swift`),
-  wishes shown as wishes (`PlanningViews.swift:943`, `HikingProfileViews.swift:124`),
-  background guidance (`UIBackgroundModes`). Verify guidance on a physical iPhone
-  and the availability of photos and packing lists on the launch service.
+- The claims were checked against the code of this branch, not on a device.
+  Where each one comes from:
+
+| Claim in the description | File |
+| --- | --- |
+| Say or write a wish; tap a sentence together | `TrailMind/Views/Home/PlanSheetView.swift`, `TrailMind/Services/VoicePlanningService.swift` |
+| Loop, one way, several days | `TrailMind/Views/Home/PlanEditors.swift`, `TrailMind/Models/PlanDraft.swift` |
+| Day-by-day stages for hikes only | `TrailMind/Services/DynamicResearchPlanningClient.swift` (`hikingDayCount`), `TrailMind/Models/HikingStages.swift` |
+| Wishes: forest, water, views, quiet, food stop | `TrailMind/Views/Home/PlanSheetView.swift` |
+| Options on one map, switch with a tap | `TrailMind/Views/Planning/Compare/RouteSuggestionsView.swift` |
+| Drag the line, Shorter, Flatter, own words, undo | `TrailMind/Views/Route/Editor/RouteEditorView.swift`, `RouteEditorMap.swift`, `RouteEditorWords.swift` |
+| Wishes stay wishes | `TrailMind/Views/Route/RouteWishCoverageView.swift` |
+| Wikimedia Commons photos | `TrailMind/Services/WikimediaCommonsPhotoResolver.swift` |
+| Day, start time, forecast, darkness, packing list | `TrailMind/Views/Preparation/ReadyView.swift`, `TourTrack.swift`, `ReadyPacking.swift` |
+| Dress your own Buddy | `TrailMind/Views/Buddy/BuddyWardrobe.swift` |
+| See each day, move where it ends, places to stay | `TrailMind/Views/Route/HikingStageList.swift`, `DayEndSheet.swift`, `backend/src/dynamicResearch/stageTowns.js` |
+| Start one day at a time | `TrailMind/Views/Route/RouteDetailView.swift`, `TrailMind/Models/TourDays.swift` |
+| Trips: days and tours, who comes, who brings what | `TrailMind/Views/Outings/OutingView.swift`, `OutingDays.swift`, `OutingThings.swift` |
+| Send the plan as a message | `TrailMind/Models/OutingWords.swift` (`message`) |
+| Route Guidance; GPX | `TrailMind/Views/Route/RouteGuidanceView.swift`, `TrailMind/Services/GPXExporter.swift` |
+| No account needed; routes and trips stay on the iPhone | `TrailMind/Views/Profile/AccountView.swift`, `TrailMind/ViewModels/OutingsModel.swift` |
+
+- Not mentioned on purpose: shared trips, chat with Buddy, offline maps,
+  turn-by-turn directions. Editing and places to stay need the new backend
+  deployed. Remove those lines if it is not live at submission.
+- The subtitle and keywords are unchanged; they still fit.
 
 ### URLs
 
@@ -215,9 +282,12 @@ requests, test App Attest or verify a purchase. The five offline test cases in
 The existing `Wanderful Premium` group has both products at level 1. Both
 grant `wanderful_premium`. The annual plan has a one-week introductory trial for
 eligible new subscribers. The weekly plan has no trial. Family Sharing was off
-at setup. The USD base prices are 39.99 yearly and 5.99 weekly. The owner
-selected automatic price equalization on December 17. Germany showed EUR 44.99
-and 6.99 at that check. Always display the current localized App Store prices.
+at setup. The USD base prices are 39.99 yearly and 5.99 weekly. The euro prices
+are EUR 49.99 yearly and 6.99 weekly. The yearly euro price was 44.99 until
+2026-12-31 and was then changed by hand in 24 euro storefronts; Montenegro stays
+at EUR 39.99. **Do not use Apple's "equalize" for the yearly plan**: it would
+overwrite the hand-set euro prices. Always display the current localized App
+Store prices.
 Product availability at setup covered 175 storefronts. Select app territories
 separately after confirming provider availability and compliance.
 
@@ -360,23 +430,47 @@ the manifest, disclosures and App Store Connect answers together.
 
 ## 4. Age rating
 
-Use [Apple's current age rating definitions](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/)
-and the exact questions in App Store Connect. These draft answers describe the
-planned public build. Check the final products, content and links on TestFlight.
+**Result: 18+.** The answers alone would give a low rating; `ageRatingOverrideV2`
+raises it to 18+. The fields are the ones App Store Connect returns for
+`ageRatingDeclarations`, answered from the code of this branch. Definitions:
+[Apple's age rating values](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/).
+Check content and links again on TestFlight. If the web form asks about
+AI-generated content, answer yes: route texts and packing ideas are AI-written.
 
-| Question area | Answer | Why |
+| Apple field | Answer | Reason in the code |
 | --- | --- | --- |
-| Parental controls / age assurance (in-app controls) | Verify the current questionnaire | The permission prompt includes an 18+ self-declaration. No parental controls, birth date, ID check or verified age range. |
-| Unrestricted web access | No, verify | The public service omits Google Search suggestions. Source links open externally. Confirm the Superwall offer and its legal links cannot be used to browse arbitrary sites within the app. |
-| User-generated content and social media | No | There is no public feed or in-app distribution of other users’ content. |
-| Shared location | Verify | Guidance does not broadcast the user’s position. The system share sheet can send a GPX file with a planned route, including a start near the device. Check the exact question against this export. |
-| Messaging, chat and dating | No | No messaging between users or personal companion. The AI interprets route requests. |
-| Advertising | No | |
-| Profanity, horror, alcohol/tobacco/drugs, sexual content, violence, weapons | None | |
-| Gambling, contests, loot boxes | None | |
-| Medical or treatment information | None | |
-| Health or wellness topics | Verify | Apple includes exercise recommendations. Review activity suggestions and packing guidance on food, hydration and sun protection against the live questionnaire. |
-| AI-generated content (if asked) | Yes | Route descriptions, "why it fits" text, packing suggestions ("AI-selected option") and research notes are AI-written. Answer honestly if the form asks. |
+| `advertising` | `false` | No ad SDK and no paid promotion. Superwall shows only Wanderful's own subscription (`TrailMind/Services/RouteAccessGate.swift`). |
+| `ageAssurance` | `false` | The consent line only asks the person to confirm 18+ (`TrailMind/Services/OnlinePlanningConsent.swift`, `permissionScope`). No Declared Age Range API, age estimate or ID check. |
+| `parentalControls` | `false` | None in `TrailMind/Views/Profile`. |
+| `unrestrictedWebAccess` | `false` | Links open outside the app. The one web view (`TrailMind/Views/Route/DynamicWebResearchView.swift`) has JavaScript off and cancels navigation. Check the Superwall links on the build. |
+| `userGeneratedContent` | `false` | No feed and no publishing. Trip names and lists stay on the iPhone (`TrailMind/ViewModels/OutingsModel.swift`); shared trips are off. |
+| `socialMedia` | `false` | No feed, profiles, likes or comments. |
+| `socialMediaAgeRestricted` | `false` | There are no social media features to restrict. |
+| `messagingAndChat` | `false` | No messages between users. "Send the plan" hands a text to the iOS share sheet (`TrailMind/Views/Outings/OutingView.swift`). The AI reads route wishes; there is no chat. |
+| `sharedLocation` | `false` | Location serves planning and guidance (`TrailMind/ViewModels/RouteGuidanceModel.swift`); no person sees it. A GPX file is a planned route that the user exports. |
+| `datingAndRelationships` | `false` | Buddy is a drawn mascot without chat (`TrailMind/Views/Buddy`). |
+| `gambling` | `false` | None. |
+| `lootBox` | `false` | Buddy's clothes are chosen freely (`TrailMind/Views/Buddy/BuddyWardrobe.swift`); nothing is bought or drawn. |
+| `healthOrWellnessTopics` | `true` | Suggests hikes, runs and rides, plus packing advice such as water and a first aid kit (`TrailMind/Models/HikePreparation.swift`). Apple counts exercise recommendations here. |
+| `alcoholTobaccoOrDrugUseOrReferences` | `NONE` | No such content in the app texts. |
+| `contests` | `NONE` | No contests or rankings. |
+| `gamblingSimulated` | `NONE` | No games of chance. |
+| `gunsOrOtherWeapons` | `NONE` | None. |
+| `medicalOrTreatmentInformation` | `NONE` | No diagnosis or treatment advice. A first aid kit is only an item on the packing list. |
+| `profanityOrCrudeHumor` | `NONE` | None in the app texts. |
+| `sexualContentGraphicAndNudity` | `NONE` | None. |
+| `sexualContentOrNudity` | `NONE` | None. Route photos come from Wikimedia Commons by place (`TrailMind/Services/WikimediaCommonsPhotoResolver.swift`). |
+| `horrorOrFearThemes` | `NONE` | None. |
+| `matureOrSuggestiveThemes` | `NONE` | None. |
+| `violenceCartoonOrFantasy` | `NONE` | None. |
+| `violenceRealisticProlongedGraphicOrSadistic` | `NONE` | None. |
+| `violenceRealistic` | `NONE` | None. |
+| `kidsAgeBand` | `null` | Not a Kids Category app. |
+| `ageRatingOverride` | `NONE` | Older field; the next row sets the rating. |
+| `ageRatingOverrideV2` | `EIGHTEEN_PLUS` | Owner decision 18+. The Gemini API terms ask for it. |
+| `koreaAgeRatingOverride` | `NONE` | No separate rating from the Korean board. |
+| `developerAgeRatingInfoUrl` | `null` | Not used. |
+| `gracRatingClassificationNumber` | `null` | Not used; the app is not a game. |
 
 **Owner decision on 2026-12-06 — 18+.** Complete the questionnaire accurately
 and use [Apple’s higher rating override](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating)
@@ -394,30 +488,30 @@ places a person can enter in the planner.
 
 ## 5. App Review notes (English, paste into "Notes")
 
-Paste the following only after testing both examples on the candidate build.
+Paste the following only after testing all three examples and the steps on the candidate build.
 Enter contact details in App Review Information.
 
 ```text
 Wanderful plans hikes, trail runs and bike rides for adults aged 18 and over. No account or sign-in is required. Planning requires an internet connection.
 
 HOW TO TEST
-1. Choose English. Tap Skip on the welcome screen, then Look around first to reach Home. If you complete setup instead, tap Later to skip Sign in with Apple.
-2. On Home, tap “Describe your tour” and type “Easy 5 km walk in Central Park, New York”. No location or microphone access is needed for this example. To try Route Guidance on your free route, use a nearby park and city instead. Read the disclosure and tap Allow & plan route if you agree and are 18 or older. If permission is already on, tap Plan route. You can turn permission off in Profile > Online planning.
-3. Choose a start if asked. All results share one map. Choose one and tap Take it. Adjust changes a route by dragging or in your own words. The first route you open is free, including Route Guidance. To try another request, use “8 mile trail run near Boulder, Colorado”. Available routes and exact distances vary.
-4. To test guidance, tap Start Route on a route you can try near your location. Grant precise location access when prompted. The location background mode keeps progress updated while the screen is locked or another app is open. Pause or end guidance to stop updates. Wanderful does not request Always access.
-5. Go back and open a DIFFERENT route to see Premium. You can choose another result or make a new request. The free route’s ID is kept in the device Keychain. If a route was already claimed on this device, a new route may show the paywall immediately.
-
-6. On the route detail screen, tap Get ready. Move the start time within the forecast window; weather, daylight and the packing list follow. The forecast uses route points and the planned time. Apple Weather attribution links to the data sources.
+1. Choose English and tap Continue. On the welcome screen tap Skip, then Look around first. (If you complete setup instead, tap Later to skip Sign in with Apple.)
+2. On the Plan tab, tap “Describe your tour” and type “Easy 5 km walk in Central Park, New York”. No location or microphone access is needed. To try Route Guidance, name a park near you instead. Read the disclosure and, if you agree and are 18 or older, tap Allow & plan route (Plan route if permission is already on). If the app asks a question, answer it.
+3. The results share one map. Tap another tile to switch. Tap Adjust to change the route: drag the line, tap Shorter or Flatter, or type what should be different, then Done. Tap Take it. The first route you open is free, including Route Guidance.
+4. To test guidance, tap Start Route on a route near you and allow precise location. The location background mode keeps progress updated while the screen is locked or another app is open. Pause or end guidance to stop updates. Wanderful does not request Always access.
+5. On the route page, scroll to Before you go and tap Get ready. Tap Choose a day at the top and pick a day and start time within ten days. Weather, daylight and the packing list follow. Apple Weather attribution links to the data sources. With a future day chosen, the route page shows Get ready instead of Start Route.
+6. Go back and open a DIFFERENT route to see Premium, for example “2 day hike from Keswick, England”, then Take it. The free route’s ID is kept in the device Keychain, so a device that already claimed it may show the offer at once. After a sandbox purchase, Day by day shows each day: tap a night for places to stay, or start a single day.
+7. The Trips tab collects days and tours on this iPhone. Tap New trip to add tours and note who comes along and who brings what. Invite only adds names to the list; no account or message is involved. Send the plan opens the iOS share sheet with a text.
 
 OPTIONAL ACCOUNT
 You can use the app and subscribe as a guest. To test Sign in with Apple, open Profile > Account. To delete a test account, choose Delete account and confirm again with Apple. This removes the server account and its sessions. Saved routes stay on the iPhone. Manage the subscription separately through Apple.
 
 SUBSCRIPTIONS
-Premium unlocks additional routes. The yearly subscription (com.trailmind.app.premium.annual) offers a 7-day free trial to eligible new subscribers. The weekly subscription (com.trailmind.app.premium.weekly) has no trial. Use Profile > Premium subscription to restore purchases or manage a subscription. Terms and Privacy are linked on the offer and available under Profile > Help & legal.
+Premium unlocks additional routes. The yearly subscription (com.trailmind.app.premium.annual) offers a 7-day free trial to eligible new subscribers. The weekly subscription (com.trailmind.app.premium.weekly) has no trial. Use Profile > Premium subscription to restore purchases or manage a subscription. Terms and Privacy are linked on the offer and under Profile > Help & legal.
 
 DATA AND PERMISSIONS
-Online planning sends the request, relevant preferences and places or coordinates to our backend. Google Gemini interprets the request, research services look up places and GraphHopper calculates the route. With online planning on, Wikimedia can receive rounded route points for photos. To check local reports, Wanderful sends the route path and planned start time to our server. Regional coverage varies. Optional AI packing suggestions send only trip style, distance and duration to our server and Gemini. Turn off online planning in Profile. Routes are planning aids. Review conditions before starting.
-“From here” uses location once to set a start. Voice input is optional. Tap the microphone to dictate and review the transcript before sending it. Apple Speech may process audio on Apple servers. Our backend receives the submitted transcript and no audio.
+Online planning sends the request, relevant preferences and places or coordinates to our backend. Google Gemini interprets the request, research services look up places and a routing service (GraphHopper, openrouteservice by HeiGIT or Geoapify) calculates the route. With online planning on, Wikimedia can receive rounded route points for photos. To check local reports, Wanderful sends the route path and planned start time to our server. Regional coverage varies. Optional AI packing suggestions send only trip style, distance and duration to our server and Gemini. Turn off online planning in Profile. Routes are planning aids. Review conditions before starting.
+“From here” uses location once to set a start. Voice input is optional; review the transcript before sending it. Apple Speech may process audio on Apple servers. Our backend receives the submitted text and no audio.
 ```
 
 German purpose strings (shown in the German interface; from `TrailMind/InfoPlist.xcstrings`):
@@ -482,12 +576,12 @@ without alpha channels. No iPad set or optional preview video is planned.
 | # | Screen | Caption EN | Chars | Caption DE | Chars |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Home with a typed request | Describe your next hike | 23 | Beschreib deine nächste Tour | 28 |
-| 2 | Voice transcript before submission | Plan by voice | 13 | Per Sprache planen | 18 |
+| 2 | Route editor with the line being changed | Change it with a drag | 21 | Zieh die Route um | 17 |
 | 3 | Route options on one map with their numbers | Compare real route options | 26 | Echte Routen im Vergleich | 25 |
 | 4 | Route detail with the path and elevation | See the climb ahead | 19 | Höhenmeter im Blick | 19 |
 | 5 | Multi-day route with stages | Plan day by day | 15 | Tag für Tag planen | 18 |
 | 6 | Hourly route weather with Apple credit | Check the forecast | 18 | Wetter unterwegs | 16 |
-| 7 | Packing list | Pack for your hike | 18 | Packliste für deine Tour | 24 |
+| 7 | Get ready page with the packing list | Pack for your hike | 18 | Packliste für deine Tour | 24 |
 | 8 | Active Route Guidance | Follow your progress | 20 | Dein Fortschritt unterwegs | 26 |
 
 Keep Apple’s attribution legible. Never include a test purchase sheet, an Apple ID,
@@ -503,6 +597,10 @@ a local file check. Verify the pictures, displayed language, visible personal
 information, attribution and matching build manually before uploading.
 
 ## 8. Open questions for the owner
+
+Before anything else: the backend on `main` must include route editing, places to
+stay at day ends and the shorter-tour command before the review notes and the
+description are true.
 
 1. **Production configuration remains off.** Qualify `https://api.getwanderful.app/` with public HTTPS and App Attest first.
    Verify `APP_ATTEST_ALLOWED_VALIDATION_CATEGORIES=2,4` on this shared origin
@@ -633,7 +731,8 @@ information, attribution and matching build manually before uploading.
     subscriptions to the same draft submission before submitting it.
 14. App Review Information: sign-in required **off**, contact `<owner contact>`, notes
     from section 5.
-15. Version release: choose "Manually release this version".
+15. Version release: choose "Manually release this version". It was set to
+    automatic when read on 2027-01-02.
 16. Before pressing Submit: run the review-risk checks in section 10.
 17. Submit for review.
 
@@ -653,13 +752,13 @@ to Wanderful.
 
 | Guideline | Typical rejection | Status / check before submitting |
 |---|---|---|
-| 2.1 App completeness | Review cannot plan or purchase | Verify public access and both typed examples in TestFlight without a personal token. Test poor connectivity, ambiguous places, no result and recovery. Confirm agreements and product availability in each storefront. |
+| 2.1 App completeness | Review cannot plan or purchase | Verify public access and all typed examples in TestFlight without a personal token. Test poor connectivity, ambiguous places, no result and recovery. Confirm agreements and product availability in each storefront. |
 | 2.1(b) IAP | Missing subscriptions | Check the draft submission includes the app version and both first subscriptions. |
 | 3.1.2 Subscriptions | Unclear billing or trial, missing restore or broken links | Test eligible and ineligible accounts, both durations, a missing price and a retry without a purchase. Check total price, auto-renewal, first charge, restore, Terms and Privacy. See [Apple’s subscription guidance](https://developer.apple.com/app-store/subscriptions/). |
 | 5.1.1 Privacy | Broken policy link; App Privacy answers that do not match the app or its SDKs | Open both language links from the offer and Profile. Verify section 3 against the signed build and Superwall data flows, including the normalized route outline. |
 | 5.1.2(i) Third-party AI | Personal data sent to an external AI without naming it and asking first | Verify no planning data leaves before opt-in. The prompt names Google Gemini, explains sharing and includes an 18+ self-declaration. Test declining and revoking in Profile, including retries. Reopen a saved route with permission off. Verify no photo lookups or uploads after declining local reports or AI packing suggestions. |
 | 2.5.4 Background location | Reviewer cannot see why the location background mode is needed | Review notes (section 5) explain Route Guidance with the screen locked; the free first route lets the reviewer start guidance without paying. |
-| 2.3 Metadata | Screenshots or text that do not match the app; features not live; discount prices in store images (2.3.14) | Only advertise weather after checking the final TestFlight build. Screenshots: real app screens only, no "Save 87%" or prices in the images. |
+| 2.3 Metadata | Screenshots or text that do not match the app; features not live; discount prices in store images (2.3.14) | Only advertise weather after checking the final TestFlight build. Screenshots: real app screens only, no savings percentage (euro paywall 86%, US dollar 87%) or prices in the images. |
 | 5.1.1(v) Account deletion | Account creation without in-app deletion | Confirm optional sign-in and deletion under Profile → Account, including reauthentication, failure recovery and subscription management. |
 | 1.5 Support URL | Support link does not work | Open `/support` without signing in and confirm the support contact is reachable. |
 | Tooling | Outdated SDK | [Apple requires Xcode 26 or later and the iOS 26 SDK or later](https://developer.apple.com/support/upcoming-requirements/requirement-20260428a). Local Xcode 26.5 meets that minimum. Recheck before upload. |
@@ -677,17 +776,19 @@ review notes and omit any unavailable features.
 ### Beta App Description (en-US)
 
 ```text
-Wanderful helps adults aged 18 and over plan hikes, trail runs and bike rides by voice or text. With your permission, online planning uses Google Gemini to interpret your request and routing services to calculate paths. Compare routes, save one and try Route Guidance. Routes are planning aids. Check access, weather and local conditions before going out.
+Wanderful helps adults aged 18 and over plan hikes, trail runs and bike rides by voice, text or taps. With your permission, online planning uses Google Gemini to interpret your request and routing services to calculate paths. Compare routes, change them, get ready for the day, collect tours in a trip and try Route Guidance. Routes are planning aids. Check access, weather and local conditions before going out.
 ```
 
 ### What to Test (en-US)
 
 ```text
-Try a loop from a public park, then a point-to-point route. Start by typing without location access. Check that you can decline online planning, allow it later and turn it off in Profile. Try voice input and edit the transcript before sending it.
+Try a loop from a public park, then a route from A to B. Start by typing without location access. Check that you can decline online planning, allow it later and turn it off in Profile. Try voice input and edit the text before sending it.
 
-Open your first route, save it and reopen it after restarting the app. Try another route, check the subscription price and period, then close the offer. Switch languages and check the privacy link. Only test purchase and restore in the TestFlight sandbox.
+Before you take a route, tap Adjust: drag the line, try Shorter, Flatter and a sentence of your own, then Undo. Take the route and reopen it after restarting the app. Try another route, check the subscription price and period, then close the offer. Only test purchase and restore in the TestFlight sandbox.
 
-Try the app without an account. If you create a disposable test account with Sign in with Apple, sign out and back in. Delete only that test account under Profile > Account. Confirm that local routes remain available. On a route, open Weather, change the start time, check the Apple attribution and try again without a connection. With guidance active, lock the screen, switch apps, pause and end the trip.
+Tap Get ready: choose a day and start time, check Weather and the Apple attribution, tick off the packing list and try again without a connection. Plan a hike over several days, look at the places to stay and start a single day. In Trips, create a trip, add tours and names, and send the plan. Dress your Buddy in Profile.
+
+Try the app without an account. If you create a disposable test account with Sign in with Apple, sign out and back in. Delete only that test account under Profile > Account. Confirm that local routes remain. With guidance active, lock the screen, switch apps, pause and end. Switch languages and check the privacy link.
 
 In your feedback, include the steps, the expected result, what happened, your iPhone model and iOS version. Omit private locations and payment details. Crop identifying information from screenshots.
 ```
@@ -695,17 +796,19 @@ In your feedback, include the steps, the expected result, what happened, your iP
 ### Beta App Description (de-DE)
 
 ```text
-Mit Wanderful planst du ab 18 Jahren Wanderungen, Trailruns und Radtouren per Sprache oder Text. Mit deiner Zustimmung nutzt die Online-Planung Google Gemini, um deine Anfrage zu verstehen. Routingdienste berechnen die Wege. Vergleiche Routen, speichere eine davon und probiere die Routenführung aus. Die Routen helfen dir bei der Planung. Prüfe vor dem Start, ob die Wege zugänglich sind und wie Wetter und Bedingungen vor Ort aussehen.
+Mit Wanderful planst du ab 18 Jahren Wanderungen, Trailruns und Radtouren per Sprache, Text oder Antippen. Mit deiner Zustimmung nutzt die Online-Planung Google Gemini, um deine Anfrage zu verstehen. Routingdienste berechnen die Wege. Vergleiche und ändere Routen, mach dich für den Tag bereit, sammle Touren in einem Ausflug und probiere die Routenführung aus. Die Routen helfen dir bei der Planung. Prüfe vor dem Start, ob die Wege zugänglich sind und wie Wetter und Bedingungen vor Ort aussehen.
 ```
 
 ### What to Test (de-DE)
 
 ```text
-Plane eine Runde ab einem öffentlichen Park und danach eine Route von A nach B. Tippe zuerst ohne Standortzugriff. Lehne die Online-Planung ab, erlaube sie später und schalte sie im Profil wieder aus. Probiere die Spracheingabe aus und bearbeite den Text vor dem Senden.
+Plane eine Runde ab einem öffentlichen Park und danach eine Strecke von A nach B. Tippe zuerst ohne Standortzugriff. Lehne die Online-Planung ab, erlaube sie später und schalte sie im Profil wieder aus. Probiere die Spracheingabe aus und bearbeite den Text vor dem Senden.
 
-Öffne deine erste Route, speichere sie und rufe sie nach einem Neustart wieder auf. Öffne eine andere Route, prüfe Preis und Laufzeit des Abos und schließe das Angebot. Wechsle die Sprache und prüfe den Link zum Datenschutz. Teste Kauf und Wiederherstellung nur in der TestFlight-Sandbox.
+Tipp vor dem Nehmen auf „Anpassen“: Zieh an der Linie, probier „Kürzer“, „Flacher“ und einen eigenen Satz, dann den Pfeil zurück. Nimm die Route und öffne sie nach einem Neustart wieder. Öffne eine andere Route, prüfe Preis und Laufzeit des Abos und schließe das Angebot. Teste Kauf und Wiederherstellung nur in der TestFlight-Sandbox.
 
-Probiere die App ohne Konto aus. Wenn du mit Apple ein eigenes Testkonto erstellst, melde dich ab und wieder an. Lösche nur dieses Testkonto unter Profil > Konto. Prüfe, ob deine lokalen Routen erhalten bleiben. Öffne das Routenwetter, ändere die Startzeit und prüfe die Apple-Quellenangabe. Probiere es auch ohne Netz. Sperre während der Routenführung den Bildschirm, wechsle die App, pausiere und beende die Tour.
+Tipp auf „Bereit machen“: Wähle Tag und Startzeit, prüfe das Routenwetter und die Apple-Quellenangabe, hak die Packliste ab und probier es auch ohne Netz. Plane eine Wanderung über mehrere Tage, sieh dir die Unterkünfte an und starte einen einzelnen Tag. Leg unter „Ausflüge“ einen Ausflug an, füg Touren und Namen hinzu und schick den Plan. Zieh im Profil deinen Buddy um.
+
+Probiere die App ohne Konto aus. Wenn du mit Apple ein eigenes Testkonto erstellst, melde dich ab und wieder an. Lösche nur dieses Testkonto unter Profil > Konto. Prüfe, ob deine lokalen Routen erhalten bleiben. Sperre während der Routenführung den Bildschirm, wechsle die App, pausiere und beende die Tour. Wechsle die Sprache und prüfe den Link zum Datenschutz.
 
 Beschreibe in deinem Feedback die Schritte, das erwartete Ergebnis und was tatsächlich passiert ist. Nenne dein iPhone-Modell und die iOS-Version. Lass private Orte und Zahlungsdaten weg und entferne persönliche Angaben aus Screenshots.
 ```

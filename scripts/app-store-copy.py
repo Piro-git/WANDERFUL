@@ -14,6 +14,29 @@ DEVICE_CHECKS = ROOT / "docs/release/TESTFLIGHT_ACCEPTANCE_V1.md"
 START = ROOT / "docs/release/APP_STORE_START_DE.md"
 PAYWALL = ROOT / "superwall/paywalls/wanderful-dein-n-chstes-abenteuer/config.ts"
 CAPTURE_SIZES = ("1206x2622", "1320x2868")
+ASC_FIELDS = ROOT / "docs/release/app-store-v1/asc-fields.json"
+
+# The names App Store Connect returns for ageRatingDeclarations.
+AGE_BOOLEANS = (
+    "advertising", "ageAssurance", "parentalControls", "unrestrictedWebAccess", "userGeneratedContent",
+    "socialMedia", "socialMediaAgeRestricted", "messagingAndChat", "sharedLocation",
+    "datingAndRelationships", "gambling", "lootBox", "healthOrWellnessTopics",
+)
+AGE_LEVELS = (
+    "alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons",
+    "medicalOrTreatmentInformation", "profanityOrCrudeHumor", "sexualContentGraphicAndNudity",
+    "sexualContentOrNudity", "horrorOrFearThemes", "matureOrSuggestiveThemes", "violenceCartoonOrFantasy",
+    "violenceRealisticProlongedGraphicOrSadistic", "violenceRealistic",
+)
+AGE_OTHERS = {
+    "kidsAgeBand": ("null",),
+    "ageRatingOverride": ("NONE",),
+    "ageRatingOverrideV2": ("EIGHTEEN_PLUS",),
+    "koreaAgeRatingOverride": ("NONE",),
+    "developerAgeRatingInfoUrl": ("null",),
+    "gracRatingClassificationNumber": ("null",),
+}
+CATEGORIES = {"Navigation": "NAVIGATION", "Travel": "TRAVEL", "Health & Fitness": "HEALTH_AND_FITNESS"}
 
 
 def require(condition, message):
@@ -112,6 +135,96 @@ def fields(guide, contract, paywall):
     return result
 
 
+def age_rating(guide):
+    section = unique(r"^## 4\. Age rating\n([\s\S]+?)^## 5\. ", guide, "age rating section")
+    rows = re.findall(r"^\| `(\w+)` \| `(\w+)` \| [^|\n]+ \|$", section, re.MULTILINE)
+    answers = dict(rows)
+    expected = {*AGE_BOOLEANS, *AGE_LEVELS, *AGE_OTHERS}
+    require(len(rows) == len(answers) and set(answers) == expected,
+            f"Answer each age rating field once; check {sorted(set(answers) ^ expected)}")
+    result = {}
+    for name, value in rows:
+        allowed = (("true", "false") if name in AGE_BOOLEANS else
+                   ("NONE", "INFREQUENT_OR_MILD", "FREQUENT_OR_INTENSE", "INFREQUENT", "FREQUENT")
+                   if name in AGE_LEVELS else AGE_OTHERS[name])
+        require(value in allowed, f"Check the age rating answer for {name}")
+        result[name] = {"true": True, "false": False, "null": None}.get(value, value)
+    return result
+
+
+def asc_fields(guide, contract, copy):
+    """Everything typed into App Store Connect, taken from the checked copy."""
+    text = lambda key: copy[key + ".txt"]
+    locales = ("en-US", "de-DE")
+
+    def category(rank):
+        name = unique(r"^\| " + rank + r" \| \*\*([^*]+)\*\* \|", guide, f"{rank} category")
+        require(name in CATEGORIES, f"Unknown {rank} category {name}")
+        return CATEGORIES[name]
+
+    return {
+        "_generated": "From docs/release/APP_STORE_SUBMISSION_V1.md. Edit that file, then run "
+                      "python3 scripts/app-store-copy.py --write-asc-fields.",
+        "app": {"appleId": "6848115006", "bundleId": contract["product"]["bundle_identifier"],
+                "sku": "WANDERFUL-IOS-001", "primaryLocale": "en-US", "versionString": "1.0",
+                "price": "Free", "contentRightsDeclaration": "USES_THIRD_PARTY_CONTENT"},
+        "appInfo": {
+            "primaryCategory": category("Primary"),
+            "secondaryCategory": category("Secondary"),
+            "localizations": {locale: {
+                "name": text(f"{locale}/name"),
+                "subtitle": text(f"{locale}/subtitle"),
+                "privacyPolicyUrl": text(f"{locale}/privacy-policy-url"),
+            } for locale in locales},
+        },
+        "appStoreVersion": {
+            "copyright": "2026 {{COPYRIGHT_HOLDER}}",
+            "releaseType": "MANUAL",
+            "localizations": {locale: {
+                "description": text(f"{locale}/description"),
+                "keywords": text(f"{locale}/keywords"),
+                "promotionalText": text(f"{locale}/promotional-text"),
+                "supportUrl": text(f"{locale}/support-url"),
+                "marketingUrl": None,
+                "whatsNew": None,
+            } for locale in locales},
+        },
+        "ageRatingDeclaration": age_rating(guide),
+        "appStoreReviewDetail": {
+            "demoAccountRequired": False,
+            "contactFirstName": "{{CONTACT_FIRST_NAME}}",
+            "contactLastName": "{{CONTACT_LAST_NAME}}",
+            "contactEmail": "{{CONTACT_EMAIL}}",
+            "contactPhone": "{{CONTACT_PHONE}}",
+            "notes": text("review/app"),
+        },
+        "subscriptionGroup": {"referenceName": "Wanderful Premium",
+                              "localizations": {locale: {"name": "Wanderful Premium"} for locale in locales}},
+        "subscriptions": [{
+            "productId": text(f"subscriptions/{period}/product-id"),
+            "reviewNote": text(f"review/{period}"),
+            "localizations": {locale: {
+                "name": text(f"subscriptions/{period}/{locale}/display-name"),
+                "description": text(f"subscriptions/{period}/{locale}/description"),
+            } for locale in locales},
+        } for period in ("annual", "weekly")],
+        "testFlight": {locale: {
+            "betaAppDescription": text(f"testflight/{locale}/description"),
+            "whatsNew": text(f"testflight/{locale}/what-to-test"),
+        } for locale in locales},
+        "exportCompliance": {"usesNonExemptEncryption": False},
+        "ownerFillsIn": ["{{COPYRIGHT_HOLDER}}", "{{CONTACT_FIRST_NAME}}", "{{CONTACT_LAST_NAME}}",
+                         "{{CONTACT_EMAIL}}", "{{CONTACT_PHONE}}"],
+        "ownerConfirms": ["app.contentRightsDeclaration (section 8, provider checks)"],
+        "notInThisFile": ["screenshots (section 7)", "App Privacy answers (section 3)",
+                          "territories and prices (already set for the subscriptions)"],
+    }
+
+
+def asc_json(guide, contract, copy):
+    return json.dumps(asc_fields(guide, contract, copy), ensure_ascii=False, indent=2) + "\n"
+
+
 def worksheets(guide, prompts):
     """Derive the local capture plan and blank device log from the same reviewed copy."""
     captions = re.findall(r"^\| (\d+) \| ([^|\n]+) \| ([^|\n]+) \| (\d+) \| ([^|\n]+) \| (\d+) \|$",
@@ -182,17 +295,21 @@ def standalone_guide(guide):
     """Keep local links usable after taking the review pack out of the repository."""
     def relative_link(match):
         label, target = match.groups()
+        if target.endswith("/" + ASC_FIELDS.name):
+            return f"[{label}]({ASC_FIELDS.name})"
         if target in (DEVICE_CHECKS.name, PROMPTS.name):
             return f"[{label}](testflight/{target})"
         repo_file = posixpath.normpath(f"docs/release/{target}")
         return f"{label} (repository file `{repo_file}`)"
 
-    return re.sub(r"\[([^\]\n]+)\]\(((?!https?://)[^)\n]+\.md)\)", relative_link, guide)
+    return re.sub(r"\[([^\]\n]+)\]\(((?!https?://)[^)\n]+\.(?:md|json))\)", relative_link, guide)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Create a new directory of plain-text drafts")
+    parser.add_argument("--write-asc-fields", action="store_true",
+                        help=f"Rewrite {ASC_FIELDS.relative_to(ROOT)} from the submission guide")
     args = parser.parse_args()
     guide = GUIDE.read_text(encoding="utf-8")
     contract = json.loads((ROOT / "scripts/release-contract.json").read_text(encoding="utf-8"))
@@ -204,6 +321,11 @@ def main():
         require(contract["product"]["bundle_identifier"] in instructions, "Check German bundle identifier")
         sheets = worksheets(guide, prompts)
         sheets["privacy-checks.csv"] = privacy_worksheet(guide, contract)
+        entry = asc_json(guide, contract, copy)
+        if args.write_asc_fields:
+            ASC_FIELDS.write_text(entry, encoding="utf-8")
+        require(ASC_FIELDS.read_text(encoding="utf-8") == entry,
+                f"{ASC_FIELDS.name} differs from the guide; run with --write-asc-fields")
         if args.output:
             args.output.mkdir()
             for filename, value in copy.items():
@@ -212,6 +334,7 @@ def main():
                 target.write_text(value, encoding="utf-8")
             (args.output / GUIDE.name).write_text(standalone_guide(guide), encoding="utf-8")
             (args.output / "LIESMICH.md").write_text(instructions, encoding="utf-8")
+            (args.output / ASC_FIELDS.name).write_text(entry, encoding="utf-8")
             (args.output / "testflight" / PROMPTS.name).write_text(prompts, encoding="utf-8")
             (args.output / "testflight" / DEVICE_CHECKS.name).write_text(checks, encoding="utf-8")
             for filename, rows in sheets.items():
